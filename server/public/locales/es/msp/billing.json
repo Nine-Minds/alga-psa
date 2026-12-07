@@ -526,7 +526,8 @@
   "templateRenderer": {
     "loading": "Cargando vista previa de la plantilla...",
     "errorPrefix": "Error:",
-    "empty": "Seleccione una factura y una plantilla para obtener una vista previa."
+    "empty": "Seleccione una factura y una plantilla para obtener una vista previa.",
+    "frameTitle": "Vista previa de la factura"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -685,7 +686,8 @@
       "duplicate": "Esta asignación de contrato del cliente ya existe.",
       "missingField": "Falta un campo obligatorio del contrato del cliente.",
       "missingFieldNamed": "Falta un campo obligatorio del contrato del cliente: {{field}}.",
-      "alreadyActiveScheduled": "Este contrato ya está activo y comienza el {{startDate}}; no hay nada que activar."
+      "alreadyActiveScheduled": "Este contrato ya está activo y comienza el {{startDate}}; no hay nada que activar.",
+      "clientScopeDenied": "Permiso denegado: no puede cambiar las asignaciones de contrato de este cliente"
     },
     "cycle": {
       "cannotCreateNext": "No se puede crear el siguiente ciclo de facturación en este momento"
@@ -717,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "No se encontró el registro de uso. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "bucketUpdateFailed": "No se puede actualizar el consumo de la bolsa de horas para este registro de uso. Actualice la página e inténtelo de nuevo.",
+      "bucketPeriodConflict": "El período de la bolsa de horas se superpone con un consumo ya registrado. Revise los períodos de consumo anteriores de esta bolsa antes de registrar más consumo.",
       "invalidValue": "El registro de uso, cliente, servicio o línea de contrato seleccionado no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "El cliente, servicio o línea de contrato seleccionado ya no es válido. Actualice la página e inténtelo de nuevo.",
       "duplicate": "Ya existe un registro de uso en conflicto. Actualice la página e inténtelo de nuevo.",
@@ -794,7 +797,9 @@
         "preview": "Permiso denegado: no se pueden previsualizar las plantillas de documento",
         "readSalesOrders": "Permiso denegado: no se pueden leer los pedidos de venta"
       },
-      "existingNotFound": "Documento no encontrado."
+      "existingNotFound": "Documento no encontrado.",
+      "labelQrContent": "Un código QR de etiqueta solo puede contener el enlace del registro; «{{node}}» contiene otra cosa.",
+      "labelQrContentProduct": "Un código QR de etiqueta de producto solo puede contener el enlace del registro o el SKU del producto; «{{node}}» contiene otra cosa."
     },
     "billingProfile": {
       "periodOrder": "Elija un período cuyo inicio sea anterior o igual a su fin.",
@@ -806,5 +811,17 @@
       "alreadyInvoiced": "Ese elemento ya se facturó.",
       "contractLineNotFound": "Esa línea de contrato ya no existe."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} por período {{cycle}}; valor mensual {{billedMonthly}} (frecuencia registrada: {{authoredMonthly}}/mes).",
+    "amountDormant": "Hoy no factura: la línea de contrato, su contrato o su asignación al cliente está inactiva, o sus fechas no incluyen el día de hoy. Cuando esté activa, se cobra la tarifa una vez por período de facturación del cliente.",
+    "amountUnavailable": "Importe por período no disponible; abra la línea del contrato para ver los precios.",
+    "loadError": "No se pudieron cargar más líneas de contrato. Inténtelo de nuevo.",
+    "initialLoadError": "No se pudo cargar la revisión de la frecuencia de facturación de las líneas de contrato. Inténtelo de nuevo.",
+    "title": "Líneas de contrato que facturan con una frecuencia distinta de la definida",
+    "description": "{{count}} línea(s) de contrato se facturan según el calendario de facturación del cliente, pero indican otra frecuencia de facturación. Cada una cobra su tarifa completa una vez por período de facturación del cliente mientras está activa. Abra la línea de contrato y factúrela según el calendario propio del contrato o confirme la tarifa por período del cliente.",
+    "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, factura en cada período {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, facturaría en cada período {{cycle}}",
+    "more": "y {{count}} más"
   }
 }

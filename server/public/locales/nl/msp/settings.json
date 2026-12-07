@@ -269,6 +269,7 @@
         "sendInvitation": "Kan uitnodiging niet verzenden",
         "sendInvitationManual": "Kan uitnodiging niet verzenden. U kunt deze handmatig verzenden vanuit de gebruikerslijst.",
         "createClientPortalUser": "Kan klantenportaalgebruiker niet aanmaken",
+        "portalRoleNotConfigured": "Er is geen klantportaalrol ingesteld voor deze organisatie. Stel een klantportaalrol in en probeer het opnieuw.",
         "clipboardUnavailable": "Klembord-API is niet beschikbaar in deze browser.",
         "copyPortalLink": "Kan portaalinloglink niet kopiëren",
         "fillRequiredFields": "Vul alle verplichte velden in",
@@ -286,6 +287,8 @@
         "contactNotFound": "Contactpersoon niet gevonden.",
         "contactMissingEmailGeneric": "Het contactpersoon heeft geen e-mailadres. Voeg een e-mailadres toe aan het contactpersoon voordat u een uitnodiging verstuurt.",
         "contactInvalidEmail": "Het contactpersoon heeft een ongeldig e-mailadres. Werk het contactpersoon bij met een geldig e-mailadres voordat u een uitnodiging verstuurt.",
+        "contactInactive": "Dit contact is inactief. Activeer het contact opnieuw voordat u het uitnodigt voor het klantenportaal.",
+        "invitationRateLimited": "Te veel uitnodigingspogingen voor dit contact. Probeer het later opnieuw.",
         "invalidEmail": "Voer een geldig e-mailadres in",
         "noDefaultClient": "Geen standaardklant geconfigureerd voor deze tenant. Stel een standaardklant in bij Algemene instellingen.",
         "noDefaultLocation": "De standaardklant moet een standaardlocatie hebben om portaluitnodigingen te versturen.",
@@ -307,7 +310,14 @@
       "description": "Uitgenodigde teamleden die hun account nog niet hebben ingesteld.",
       "expiresPrefix": "Verloopt:",
       "revoke": "Intrekken",
-      "revoking": "Bezig met intrekken..."
+      "revoking": "Bezig met intrekken...",
+      "validityLabel": "Geldigheid van de uitnodiging",
+      "validityHelp": "Hoe lang een uitnodigingslink voor teamleden bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode. Een openstaande uitnodiging houdt een gebruikerslicentie bezet totdat deze wordt geaccepteerd of verloopt; een langere periode houdt die licentie dus langer bezet.",
+      "validityOption_one": "{{count}} dag",
+      "validityOption_other": "{{count}} dagen",
+      "validityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
+      "validityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
+      "validityUpdateFailed": "De geldigheid van teamuitnodigingen kon niet worden bijgewerkt"
     },
     "seatTechnicians": {
       "title": "Seat-technici",
@@ -637,7 +647,8 @@
         "down": "Omlaag",
         "remove": "Verwijderen",
         "addStatus": "Status toevoegen",
-        "back": "Terug naar Borden"
+        "back": "Terug naar Borden",
+        "changeBoardType": "Bordtype wijzigen"
       },
       "fields": {
         "boardName": {
@@ -670,6 +681,7 @@
           "label": "Standaardprioriteit",
           "placeholder": "Selecteer standaardprioriteit",
           "help": "Nieuwe tickets op dit bord gebruiken standaard deze prioriteit",
+          "mismatch": "De opgeslagen standaardprioriteit is geen prioriteit die dit bord aanbiedt en wordt daarom genegeerd. Kies een prioriteit voor dit bord.",
           "none": "Geen"
         },
         "slaPolicy": {
@@ -726,6 +738,12 @@
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
           "help": "Nieuwe tickets die via het klantportaal worden ingediend, komen op dit bord terecht. Slechts één bord kan het standaardbord zijn."
+        },
+        "boardType": {
+          "label": "Bordtype",
+          "itil": "Standaard ITIL-categorieën en -prioriteiten",
+          "custom": "Eigen categorieën en prioriteiten van deze werkruimte",
+          "mixed": "Categorieën: {{categories}}. Prioriteiten: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +767,20 @@
         "importNewName": "Importeren met een andere naam:",
         "importWithOrder": "Importeren met volgorde {{order}}",
         "importWithResolutions": "Importeren met oplossingen",
-        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:"
+        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:",
+        "changeBoardTypeTitle": "Bordtype wijzigen",
+        "changeBoardTypeConfirm": "Bordtype wijzigen",
+        "changeBoardTypeLoading": "Controleren wat er op dit bord staat…",
+        "changeBoardTypeToItil": "Bord “{{board}}” gaat de standaard ITIL-categorieën en -prioriteiten gebruiken.",
+        "changeBoardTypeToCustom": "Bord “{{board}}” gaat de eigen categorieën en prioriteiten van deze werkruimte gebruiken.",
+        "changeBoardTypeKeeps": "Er wordt niets op het bord overschreven. Deze behouden een prioriteit die het bord niet meer aanbiedt en vragen aandacht:",
+        "changeBoardTypeTickets": "{{count}} openstaande tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} standaardwaarden voor inkomende e-mail",
+        "changeBoardTypeTemplates": "{{count}} ticketsjablonen",
+        "changeBoardTypeSchedules": "{{count}} terugkerende planningen",
+        "changeBoardTypeSlaNone": "Dit bord heeft geen SLA-beleid, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaNoTargets": "Beleid “{{policy}}” heeft geen doelen voor de prioriteiten die dit bord gaat gebruiken, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaOk": "Beleid “{{policy}}” blijft aan dit bord toegewezen."
       },
       "importTable": {
         "active": "Actief"
@@ -801,7 +832,10 @@
           "created": "Bord succesvol aangemaakt",
           "updated": "Bord succesvol bijgewerkt",
           "deleted": "Bord succesvol verwijderd",
-          "imported": "Borden succesvol geïmporteerd"
+          "imported": "Borden succesvol geïmporteerd",
+          "deletedWithCategories": "Bord verwijderd. Verwijderde categorieën: {{deletedCount}}. Behouden categorieën voor tickets op andere borden: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Verwijderde ITIL-prioriteiten: {{count}}.",
+          "itilPrioritiesRetained": "Sommige ITIL-prioriteiten zijn behouden omdat ze nog in gebruik zijn."
         },
         "error": {
           "fetchFailed": "Kan borden niet laden",
@@ -868,7 +902,7 @@
           "assignment": "Toewijzing & SLA",
           "assignmentHelp": "Standaardroutering, SLA en bordbeheerder",
           "notifications": "Meldingen",
-          "notificationsHelp": "Technici op de hoogte brengen van nieuwe tickets en statuswijzigingen, en standaardvolgers instellen",
+          "notificationsHelp": "Technici op de hoogte brengen van nieuwe tickets, statuswijzigingen en reacties van klanten op niet-toegewezen tickets, en standaardvolgers instellen",
           "notificationsRulesLabel": "Meldingsregels",
           "notificationsRulesHelp": "Ontvangers krijgen één melding per gebeurtenis. Ze worden niet als volger toegevoegd.",
           "notificationsAddRule": "Regel toevoegen",
@@ -876,6 +910,7 @@
           "notificationsRuleEnabled": "Ingeschakeld",
           "notificationsRemoveRule": "Regel verwijderen",
           "notificationsOnCreate": "Wanneer een ticket op dit bord wordt aangemaakt",
+          "notificationsOnClientReplyUnassigned": "Wanneer een klant reageert op een niet-toegewezen ticket",
           "notificationsOnStatus": "Wanneer een ticket de status krijgt",
           "notificationsNoStatuses": "Statussen kunnen worden geselecteerd zodra het bord is opgeslagen.",
           "notificationsRecipients": "Melden aan",
@@ -888,7 +923,7 @@
           "notificationsDefaultWatchers": "Standaardvolgers",
           "notificationsDefaultWatchersPlaceholder": "Selecteer gebruikers...",
           "notificationsDefaultWatchersHelp": "Toegevoegd aan de volgerslijst van elk nieuw ticket op dit bord en op de hoogte gebracht van elke latere update.",
-          "notificationsTriggerRequired": "Elke meldingsregel heeft minstens één trigger nodig: het aanmaken van een ticket of een status.",
+          "notificationsTriggerRequired": "Elke meldingsregel heeft minstens één trigger nodig: het aanmaken van een ticket, een reactie van een klant op een niet-toegewezen ticket of een status.",
           "notificationsRecipientRequired": "Elke meldingsregel heeft minstens één gebruiker, team of e-mailadres nodig om te informeren.",
           "notificationsFetchFailed": "Meldingsinstellingen laden mislukt",
           "notificationsStatusRemapFailed": "Het bord is aangemaakt, maar de status van een meldingsregel kon niet aan het nieuwe bord worden gekoppeld. Voeg de meldingsregels opnieuw toe.",
@@ -980,6 +1015,9 @@
         "cannedResponses_other": "standaardantwoorden van het bord",
         "cannedResponses_few": "standaardantwoorden van het bord",
         "cannedResponses_many": "standaardantwoorden van het bord"
+      },
+      "errors": {
+        "noCustomPriorities": "Deze organisatie heeft geen eigen ticketprioriteiten. Daarom kan een bord niet van ITIL-prioriteiten worden omgeschakeld. Maak eerst een prioriteit aan."
       }
     },
     "priorities": {
@@ -1432,7 +1470,13 @@
       "appointmentsHelp": "Sta klanten toe om afspraken in het klantenportaal te bekijken en aan te vragen.",
       "appointmentsEnabled": "Afspraken zijn nu beschikbaar in het klantenportaal",
       "appointmentsDisabled": "Afspraken zijn nu verborgen in het klantenportaal",
-      "updateFailed": "De functies van het klantenportaal konden niet worden bijgewerkt"
+      "updateFailed": "De functies van het klantenportaal konden niet worden bijgewerkt",
+      "invitationValidityLabel": "Geldigheid van de uitnodiging",
+      "invitationValidityHelp": "Hoe lang een uitnodigingslink voor het klantenportaal bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode.",
+      "invitationValidityOption_one": "{{count}} dag",
+      "invitationValidityOption_other": "{{count}} dagen",
+      "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
+      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig"
     },
     "branding": {
       "title": "Huisstijl en uiterlijk",
@@ -1448,6 +1492,7 @@
         "secondaryColor": "Secundaire kleur",
         "supportEmail": "Support-e-mail",
         "supportPhone": "Support-telefoonnummer",
+        "supportContactDisplay": "Weergeven in het klantenportaal",
         "heroGradient": "Verloop van dashboardkop",
         "sidebarStyle": "Kleur van zijpaneel",
         "sidebarColor": "Eigen kleur zijpaneel",
@@ -1463,13 +1508,19 @@
         "companyLogoWideDark": "Optioneel. Wordt gebruikt zolang de achtergrond van het zijpaneel donker is. Valt terug op het brede logo.",
         "primaryColor": "Wordt gebruikt voor knoppen, links en accenten",
         "secondaryColor": "Wordt gebruikt voor accenten en secundaire acties",
-        "supportEmail": "Wordt aan klanten getoond in afspraakbevestigingen en andere uitgaande e-mails als contactadres voor hulp.",
-        "supportPhone": "Optioneel. Wordt naast het support-e-mailadres weergegeven in e-mails aan klanten.",
+        "supportEmail": "Wordt gebruikt in uitgaande e-mails zoals afspraakbevestigingen en getoond in het paneel ‘Hulp nodig?’ van het klantenportaal zodra u dit ernaast selecteert. Als dit leeg blijft, gebruikt het portaal het e-mailadres van de locatie van uw eigen bedrijf.",
+        "supportPhone": "Optioneel. Wordt gebruikt in e-mails aan klanten en getoond in het paneel ‘Hulp nodig?’ van het klantenportaal zodra u dit ernaast selecteert. Als dit leeg blijft, gebruikt het portaal het telefoonnummer van de locatie van uw eigen bedrijf.",
+        "supportContactDisplay": "Kies wat het paneel ‘Hulp nodig?’ van het klantenportaal aan uw klanten toont. Er wordt niets getoond zolang u geen regel selecteert. Het adres komt altijd van de locatie van uw eigen bedrijf.",
         "heroGradient": "Bepaalt het verloop van de welkomstbanner op het klantendashboard.",
         "sidebarStyle": "Geeft het zijpaneel van het klantenportaal uw primaire of secundaire kleur.",
         "sidebarColor": "Elke kleur die u wilt. Het paneel gebruikt een donkerdere tint zodat de lichte tekst in het zijpaneel leesbaar blijft.",
         "followTheme": "Als dit aanstaat, gebruikt het klantenportaal het thema dat is gekozen bij Instellingen → Weergave. Staat het uit, dan overschrijven de kleuren hieronder dat thema.",
         "followThemeActive": "De kleuren hieronder blijven bewaard maar worden niet toegepast zolang het portaal het organisatiethema volgt."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefoonnummer",
+        "email": "E-mailadres",
+        "address": "Adres"
       },
       "cropHelp": "Sleep en zoom om het deel te kiezen dat in het zijpaneel van het portaal en in elke ronde omlijsting wordt getoond. Uw brede logo verandert niet.",
       "cropHelpFromSquare": "Sleep en zoom om het deel te kiezen dat in het zijpaneel van het portaal en in elke ronde omlijsting wordt getoond. Alleen het merkteken wordt gewijzigd, dus u kunt het later opnieuw aanpassen.",
@@ -1526,6 +1577,7 @@
       "navProjects": "Projecten",
       "navServiceRequests": "Serviceverzoeken",
       "navTickets": "Tickets",
+      "needHelp": "Hulp nodig?",
       "serviceRequests": "Serviceverzoeken",
       "upcomingShort": "Aankomend",
       "upcomingVisits": "Aankomende bezoeken",
@@ -2540,7 +2592,15 @@
         "missingRequired": "Niet-gekoppelde verplichte velden: {{fields}}",
         "duplicate": "Een aangepast veld is meerdere keren gekoppeld. Kies een uniek doel voor elke bron.",
         "samples_few": "{{sample}} · {{count}} gegevensrijen",
-        "samples_many": "{{sample}} · {{count}} gegevensrijen"
+        "samples_many": "{{sample}} · {{count}} gegevensrijen",
+        "kinds": {
+          "text": "Tekst",
+          "number": "Getal",
+          "boolean": "Booleaans",
+          "date": "Datum",
+          "select": "Keuzelijst",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Terug naar migraties",
@@ -2552,7 +2612,8 @@
         "noImportableRecords": "Dit pakket bevatte geen importeerbare records.",
         "permissionDenied": "U hebt geen toestemming om gegevens te importeren of exporteren.",
         "invalidSpreadsheet": "Dat spreadsheet kon niet worden gelezen. Controleer of het een geldig CSV- of XLSX-bestand is en probeer het opnieuw.",
-        "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp- of .sqlite-bestand.",
+        "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp-bestand.",
+        "unsupportedAmpFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "tooLarge": "Deze upload is groter dan de maximaal toegestane grootte.",
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
@@ -2562,7 +2623,30 @@
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
         "loadJobs": "Migratieachtergrondtaken konden niet worden geladen.",
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
-        "jobNotFound": "Migratieachtergrondtaak niet gevonden."
+        "jobNotFound": "Migratieachtergrondtaak niet gevonden.",
+        "cwFilesInvalid": "Selecteer alle zes niet-lege ConnectWise CSV-bestanden met de gedocumenteerde bestandsnamen.",
+        "cwFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de zes vermelde ConnectWise CSV-bestandsnamen.",
+        "mspFilesInvalid": "Selecteer de acht niet-lege bestanden met hun originele namen.",
+        "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
+        "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
+        "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen.",
+        "mspAccountInvalid": "Gebruik 1–80 letters, cijfers, punten, underscores of koppeltekens, beginnend met een letter of cijfer.",
+        "notAuthenticated": "Geen geauthenticeerde gebruiker gevonden.",
+        "noTenant": "Geen tenant gevonden.",
+        "configurationState": "De configuratie kan niet worden gewijzigd zolang de taak de status ‘{{state}}’ heeft.",
+        "preflightState": "Voorafgaande controle is niet mogelijk voor een taak met de status ‘{{state}}’.",
+        "cancelState": "Een taak met de status ‘{{state}}’ kan niet worden geannuleerd.",
+        "cleanPreflightRequired": "Alleen een taak met een geslaagde voorafgaande controle kan worden uitgevoerd. Voer eerst de controle uit.",
+        "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven."
+      },
+      "carried": {
+        "title": "Behouden geschiedenis",
+        "description": "Aantallen gecontroleerd aan de hand van opgeslagen records van deze import, inclusief hergebruikte records bij herhaling. Mislukte of verworpen waarden tellen niet mee.",
+        "ticketCreatedAt": "Tickets met hun oorspronkelijke openingsdatum",
+        "ticketClosedAt": "Tickets met hun oorspronkelijke afsluitdatum",
+        "ticketSourceNumber": "Tickets met het nummer uit het bronsysteem",
+        "commentCreatedAt": "Opmerkingen met hun oorspronkelijke datum",
+        "commentAuthor": "Opmerkingen met de naam van de auteur"
       },
       "preflight": {
         "title": "Voorcontrole",
@@ -2604,7 +2688,23 @@
       },
       "run": {
         "queued": "Migratie in wachtrij",
-        "applying": "Migratie wordt uitgevoerd"
+        "applying": "Migratie wordt uitgevoerd",
+        "description": "Entiteiten worden in afhankelijkheidsvolgorde toegepast, één fase tegelijk. Deze weergave wordt om de paar seconden automatisch vernieuwd.",
+        "cancel": "Migratie annuleren",
+        "cancelError": "Annulering aanvragen mislukt.",
+        "waiting": "Wachten tot het achtergrondproces de voortgang per entiteit meldt…",
+        "cancelTitle": "Deze migratie annuleren?",
+        "cancelMessage": "Het achtergrondproces stopt bij het volgende controlepunt. Reeds toegepaste records blijven behouden en worden in de resultaten vermeld; er wordt niets teruggedraaid.",
+        "keepRunning": "Doorgaan",
+        "columns": {
+          "phase": "Fase",
+          "entity": "Entiteit",
+          "state": "Status",
+          "applied": "Toegepast",
+          "skipped": "Overgeslagen",
+          "failed": "Mislukt",
+          "planned": "Gepland"
+        }
       },
       "badges": {
         "nothingImported": "Niets geïmporteerd"
@@ -2717,7 +2817,8 @@
         "general": {
           "title": "Algemeen",
           "defaultClient": "Standaardklant voor records zonder organisatie",
-          "defaultClientHelp": "Contacten en assets waarvan de organisatie niet kan worden bepaald, worden aan deze klant gekoppeld."
+          "defaultClientHelp": "Contacten en assets waarvan de organisatie niet kan worden bepaald, worden aan deze klant gekoppeld.",
+          "clearDefaultClient": "Wissen"
         },
         "saved": "Configuratie opgeslagen. Voer de voorcontrole uit om deze te controleren aan de hand van de klaargezette records.",
         "saving": "Opslaan…",
@@ -2738,7 +2839,11 @@
           "descriptionPrefix": "Een Alga Migration Package (",
           "descriptionSuffix": ") is een overdraagbaar, gevalideerd archief met organisaties, locaties, contacten, tickets, opmerkingen en assets die uit een ander systeem zijn geëxporteerd. Upload een pakket om de inhoud te inspecteren, de referentiegegevens aan deze tenant te koppelen en een vooraf gecontroleerde import uit te voeren die veilig kan worden herhaald.",
           "docsLink": "Lees de documentatie over AMP-pakketten"
-        }
+        },
+        "failedCount_one": "{{count}} mislukt",
+        "failedCount_other": "{{count}} mislukt",
+        "failedCount_few": "{{count}} mislukt",
+        "failedCount_many": "{{count}} mislukt"
       },
       "upload": {
         "title": "Migratiepakket uploaden",
@@ -2750,7 +2855,9 @@
         "stagedWithDiagnostics": "De records uit het pakket zijn klaargezet, maar sommige brongegevens vereisen uw aandacht voordat u de import uitvoert:",
         "continueToConfigure": "Doorgaan naar configuratie",
         "uploading": "Uploaden…",
-        "submit": "Uploaden"
+        "submit": "Uploaden",
+        "tableCaption": "(tabel: {{table}})",
+        "recordCaption": "(gegevensrecord: {{recordId}})"
       },
       "detail": {
         "source": "Bron: {{system}}",
@@ -2763,6 +2870,234 @@
         "inspectingRefresh": ". Deze weergave wordt automatisch vernieuwd.",
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
         "rejectionDetails": "Details van de afwijzing"
+      },
+      "connectWise": {
+        "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden.",
+        "omissions": "Tijdregistraties, overeenkomsten, facturen, bijlagen, documenten, borden, technici en workflowregels worden niet geïmporteerd. Koppel ticketstatussen, prioriteiten en categorieën tijdens de configuratie.",
+        "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde ConnectWise-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
+      },
+      "mspManager": {
+        "source": "Importbron",
+        "generic": "AMP-pakket of algemene CSV/XLSX",
+        "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden.",
+        "omissions": "Users levert alleen auteursnamen; er worden geen Alga-gebruikers aangemaakt. Tijdregistraties, bijlagen, kennisbankitems (inclusief inloggegevens), diensten, facturen, projecten, wachtrijen en technicustoewijzingen worden niet geïmporteerd.",
+        "accountLabel": "Sleutel van bronaccount",
+        "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
+      },
+      "boardMapping": {
+        "selectBoard": "Selecteer een bord om de geldige statussen, prioriteiten en categorieën te zien.",
+        "reset": "Bord gewijzigd. Selecteer de koppelingen en standaardwaarden voor statussen, prioriteiten en categorieën opnieuw.",
+        "defaultStatusId": "Standaardstatus voor tickets zonder bronstatus",
+        "defaultPriorityId": "Standaardprioriteit voor tickets zonder bronprioriteit",
+        "categories": "Categoriekoppeling",
+        "categoryHint": "Optioneel. Niet-gekoppelde broncategorieën blijven in de ticketkenmerken staan.",
+        "defaultCategory": "Standaardcategorie",
+        "category": "Categorie",
+        "subcategory": "Subcategorie"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Selecteer een doelbord binnen deze tenant.",
+        "BOARD_STATUS_INVALID": "De geselecteerde status is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "BOARD_PRIORITY_INVALID": "De geselecteerde prioriteit is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "BOARD_CATEGORY_INVALID": "De geselecteerde categorie is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "BOARD_SUBCATEGORY_INVALID": "De subcategorie moet bij de geselecteerde categorie op het doelbord horen.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "De ticketdatums kunnen niet worden behouden: ze moeten geldig, niet toekomstig, chronologisch en in overeenstemming met de gekoppelde status zijn. De importtijd wordt gebruikt.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "De reactiedatum kan niet worden behouden: deze moet geldig, niet toekomstig en op of na de werkelijke openingsdatum van het ticket zijn. De importtijd wordt gebruikt.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Contactlocatie {{locationId}} is niet geïmporteerd. Het contact is zonder die locatie geïmporteerd.",
+        "SOURCE_NUMBER_CONFLICT": "Het oorspronkelijke ticketnummer conflicteert met een bestaande koppeling. Het ticket is zonder dat nummer geïmporteerd.",
+        "PRODUCT_SKU_MATCHED": "Het bestaande product “{{productName}}” is gekoppeld via SKU {{sku}}; het is niet gewijzigd.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Het toepassen van de migratie vereist een directe PostgreSQL-verbinding. Vraag uw beheerder om DB_HOST_ADMIN en DB_PORT_ADMIN naar PostgreSQL te laten verwijzen en niet naar PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Het broncontact is niet geïmporteerd. De reactie behoudt de naam van de oorspronkelijke auteur als tekst.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "Het broncontact is niet geïmporteerd en de bron bevat geen auteursnaam. De reactie heeft geen auteurstoewijzing."
+      },
+      "sourceHistory": {
+        "title": "Geschiedenis in het bronpakket",
+        "description": "Aantallen vóór het importeren. Ongeldige datums of conflicterende nummers worden mogelijk niet behouden; bekijk de waarschuwingen en resultaten.",
+        "ticketCreatedAt": "Tickets met openingsdatum",
+        "ticketClosedAt": "Tickets met sluitingsdatum",
+        "ticketSourceNumber": "Tickets met bronnummer",
+        "commentCreatedAt": "Reacties met datum",
+        "commentAuthor": "Reacties met auteursgegevens"
+      },
+      "conversion": {
+        "row": "Rij {{row}}",
+        "invalidValue": "Ongeldige waarde in {{column}}; de waarde is weggelaten.",
+        "emptyRichText": "De opgemaakte tekst bevat geen leesbare tekst en is weggelaten.",
+        "richText": "Opgemaakte tekst is omgezet naar platte tekst. Opmaak en ingesloten afbeeldingen worden niet meegenomen.",
+        "noUsers": "De Users-export ontbreekt. Auteurs gebruiken de naam of het adres van de afzender van elke notitie.",
+        "emptyRow": "De lege rij is overgeslagen.",
+        "missingRequired": "Verplichte velden ontbreken: {{columns}}. De rij is overgeslagen.",
+        "duplicate": "Een herhaalde bronrecord-ID is overgeslagen.",
+        "unmapped": "Kolom {{column}} is behouden als aangepaste veldwaarde.",
+        "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
+        "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
+        "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten."
+      },
+      "entities": {
+        "organizations": "Organisaties",
+        "locations": "Locaties",
+        "contacts": "Contacten",
+        "tickets": "Tickets",
+        "ticket_comments": "Ticketopmerkingen",
+        "assets": "Assets",
+        "products": "Producten",
+        "vendor_products": "Leveranciersprijslijst",
+        "people": "Personen",
+        "work_boards": "Borden",
+        "work_statuses": "Statussen",
+        "work_priorities": "Prioriteiten",
+        "projects": "Projecten",
+        "project_phases": "Projectfasen",
+        "project_states": "Projectstatussen",
+        "work_items": "Taken",
+        "work_dependencies": "Taakafhankelijkheden",
+        "work_checklists": "Taakcontrolelijsten",
+        "work_messages": "Taakopmerkingen",
+        "work_reactions": "Taakreacties",
+        "time_periods": "Tijdperioden",
+        "time_sheets": "Urenstaten",
+        "time_records": "Tijdsvermeldingen",
+        "time_comments": "Opmerkingen bij urenstaten",
+        "calendar_entries": "Agenda-items",
+        "interactions": "Interacties",
+        "appointments": "Afspraken",
+        "meetings": "Vergaderingen",
+        "document_types": "Documenttypen",
+        "documents": "Documenten",
+        "document_revisions": "Documentrevisies",
+        "document_text": "Documenttekst",
+        "document_blocks": "Documentblokken",
+        "knowledge_articles": "Kennisbankartikelen",
+        "knowledge_relations": "Relaties tussen kennisbankartikelen",
+        "workflow_definitions": "Workflowdefinities",
+        "workflow_versions": "Workflowversies",
+        "workflow_forms": "Workflowformulieren",
+        "workflow_form_schemas": "Workflowformulierschema’s",
+        "workflow_task_types": "Workflowtaaktypen",
+        "workflow_tasks": "Workflowtaken",
+        "workflow_history": "Workflowgeschiedenis",
+        "teams": "Teams",
+        "roles": "Rollen",
+        "permissions": "Machtigingen",
+        "ticket_checklists": "Ticketcontrolelijsten",
+        "ticket_reactions": "Ticketreacties",
+        "business_calendars": "Bedrijfskalenders",
+        "business_hours": "Openingstijden",
+        "holidays": "Feestdagen",
+        "service_policies": "Servicebeleid",
+        "service_targets": "Servicedoelen",
+        "time_change_requests": "Wijzigingsverzoeken voor tijdsvermeldingen",
+        "availability": "Beschikbaarheid",
+        "availability_exceptions": "Beschikbaarheidsuitzonderingen",
+        "document_folders": "Documentmappen",
+        "knowledge_reviewers": "Beoordelaars van kennisbankartikelen",
+        "knowledge_templates": "Sjablonen voor kennisbankartikelen",
+        "files": "Bestanden",
+        "meeting_artifacts": "Vergadermateriaal",
+        "document_links": "Documentkoppelingen",
+        "interaction_kinds": "Interactietypen",
+        "service_types": "Servicetypen",
+        "services": "Services",
+        "team_memberships": "Teamlidmaatschappen",
+        "person_roles": "Gebruikersrollen",
+        "role_grants": "Rolmachtigingen",
+        "calendar_assignees": "Aan agenda-items toegewezen personen",
+        "working_hours": "Werktijden",
+        "project_ticket_links": "Projectticketkoppelingen",
+        "conversation_threads": "Gespreksthreads",
+        "conversation_files": "Gespreksbestanden",
+        "workspaces": "Werkruimten",
+        "work_categories": "Categorieën",
+        "ticket_assignments": "Tickettoewijzingen",
+        "work_assignments": "Taaktoewijzingen",
+        "checklist_templates": "Controlelijstsjablonen",
+        "checklist_template_items": "Items van controlelijstsjablonen",
+        "checklist_rules": "Controlelijstregels",
+        "time_rules": "Tijdperioderegels",
+        "asset_kinds": "Assettypen",
+        "asset_workstations": "Werkstationassets",
+        "asset_servers": "Serverassets",
+        "asset_network_devices": "Netwerkapparaatassets",
+        "asset_printers": "Printerassets",
+        "asset_mobile_devices": "Mobiele apparaten (assets)",
+        "software": "Software",
+        "software_installations": "Software-installaties",
+        "asset_facts": "Assetgegevens",
+        "asset_changes": "Assetwijzigingen",
+        "asset_relationships": "Assetrelaties",
+        "asset_service_records": "Assetserviceregistraties",
+        "asset_maintenance_rules": "Assetonderhoudsregels",
+        "asset_maintenance_records": "Assetonderhoudsregistraties",
+        "asset_maintenance_occurrences": "Assetonderhoudsmomenten",
+        "asset_documents": "Assetdocumenten",
+        "asset_tickets": "Assettickets",
+        "contact_phone_labels": "Telefoontypen van contacten",
+        "contact_email_labels": "E-mailtypen van contacten",
+        "contact_phones": "Telefoonnummers van contacten",
+        "contact_emails": "E-mailadressen van contacten",
+        "historical_people": "Historische personen",
+        "work_severities": "Ernstniveaus",
+        "work_urgencies": "Urgenties",
+        "work_impacts": "Impactniveaus",
+        "work_activity": "Ticketactiviteit",
+        "handoff_activity": "Overdrachtsactiviteit",
+        "asset_links": "Assetkoppelingen",
+        "time_period_kinds": "Tijdperiodetypen",
+        "service_policy_settings": "Instellingen voor servicebeleid",
+        "service_policy_alerts": "Waarschuwingen voor servicebeleid",
+        "service_categories": "Servicecategorieën",
+        "document_folder_rules": "Documentmapregels"
+      },
+      "states": {
+        "uploaded": "Geüpload",
+        "inspecting": "Wordt geïnspecteerd",
+        "needs_configuration": "Configuratie vereist",
+        "rejected": "Afgewezen",
+        "preflighting": "Voorafgaande controle actief",
+        "ready": "Klaar voor uitvoering",
+        "blocked": "Geblokkeerd",
+        "queued": "In wachtrij",
+        "applying": "Wordt toegepast",
+        "completed": "Voltooid",
+        "completed_with_errors": "Voltooid met fouten",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd",
+        "pending": "In afwachting"
+      },
+      "steps": {
+        "inspect": "Inspecteren",
+        "configure": "Configureren",
+        "preflight": "Voorafgaande controle",
+        "run": "Uitvoeren",
+        "results": "Resultaten"
+      },
+      "targetEntities": {
+        "client": "Klant",
+        "client_location": "Klantlocatie",
+        "contact": "Contact",
+        "ticket": "Ticket",
+        "comment": "Opmerking",
+        "asset": "Asset",
+        "product": "Product",
+        "vendor": "Leverancier",
+        "audit_logs": "Auditlogboeken"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Er staan tickets klaar, maar er is geen ticketconfiguratie opgegeven (bord, status- en prioriteitskoppelingen, klant die als standaardaanvrager is ingesteld).",
+        "CONFIG_BOARD_NOT_FOUND": "Het ingestelde doelbord bestaat niet in deze tenant.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "De klant die als standaardaanvrager is ingesteld, bestaat niet in deze tenant.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "De ingestelde standaardverantwoordelijke bestaat niet in deze tenant.",
+        "CONFIG_ASSETS_MISSING": "Er staan assets klaar, maar er is geen assettypekoppeling opgegeven.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Koppelingen voor aangepaste velden moeten verwijzen naar velden van een aangepast type dat aan minstens één brontype is gekoppeld. Doelsleutels mogen niet dubbel voorkomen.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "Het ingestelde productservicetype bestaat niet of is inactief in deze tenant.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Sommige productbedragen hebben geen valuta en deze tenant heeft geen standaardvaluta voor facturatie. Stel er een in bij de facturatie-instellingen of voeg een valutakolom toe.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "De ingestelde standaardklant bestaat niet in deze tenant.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
+        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0."
       }
     },
     "jobDetails": {
@@ -4141,7 +4476,9 @@
     "users": {
       "invalidValue": "Een van de geselecteerde gebruikers is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "Een van de geselecteerde gebruikers bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
-      "readClientInfoPermission": "Toestemming geweigerd: klantgegevens van de gebruiker kunnen niet worden gelezen"
+      "readClientInfoPermission": "Toestemming geweigerd: klantgegevens van de gebruiker kunnen niet worden gelezen",
+      "settingsReadPermission": "Toestemming geweigerd: instellingen kunnen niet worden gelezen",
+      "settingsUpdatePermission": "Toestemming geweigerd: instellingen kunnen niet worden bijgewerkt"
     },
     "roles": {
       "userNotFound": "Gebruiker niet gevonden. Vernieuw de gebruikerslijst en probeer het opnieuw.",
@@ -4158,7 +4495,8 @@
       "builtInRename": "Ingebouwde rollen kunnen niet worden hernoemd.",
       "duplicateName": "Er bestaat al een rol met de naam \"{{name}}\" voor dit portaal.",
       "lastMspAdmin": "Een tenant moet ten minste één actieve MSP-Admin-gebruiker houden.",
-      "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze."
+      "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze.",
+      "managedRole": "Deze rol wordt beheerd door Co-managed IT en kan hier niet worden gewijzigd."
     },
     "secrets": {
       "tenantContextMissing": "De tenantcontext ontbreekt. Vernieuw de pagina en probeer het opnieuw.",
@@ -4244,7 +4582,7 @@
   },
   "loginPolicy": {
     "title": "Aanmeldbeleid",
-    "description": "Bepaal hoe medewerkers en klantportaalgebruikers zich met een wachtwoord mogen aanmelden. Deze regels worden op de server afgedwongen.",
+    "description": "Bepaal hoe medewerkers en klantportaalgebruikers zich mogen aanmelden, met een wachtwoord of single sign-on. Deze regels worden op de server afgedwongen.",
     "requireSso": {
       "title": "Single sign-on verplichten voor MSP-medewerkers",
       "body": "Interne gebruikers moeten zich aanmelden met Google, Microsoft of uw Keycloak-provider. Aanmelden met een wachtwoord en het opnieuw instellen van wachtwoorden zijn geblokkeerd, behalve voor de noodbeheerders hieronder.",
@@ -4276,10 +4614,21 @@
         "not_found": "De gebruiker bestaat niet meer."
       }
     },
+    "clientPortalSso": {
+      "title": "Aanmeldopties voor het klantportaal",
+      "body": "Kies welke single sign-on-providers op de aanmeldpagina van het klantportaal verschijnen. Alleen providers waarmee uw organisatie zich kan aanmelden worden getoond. Aanmelden met een wachtwoord blijft ongewijzigd.",
+      "providers": {
+        "google": "Google",
+        "azure-ad": "Microsoft",
+        "keycloak": "Keycloak"
+      },
+      "noneAvailable": "Er zijn geen single sign-on-providers geconfigureerd voor uw organisatie. Stel er een in via de single sign-on-instellingen om die in het klantportaal aan te bieden."
+    },
     "guard": {
       "sso_provider_required": "Stel minstens één single sign-on-provider in voordat u single sign-on verplicht stelt.",
       "break_glass_required": "Selecteer minstens één noodbeheerder voordat u single sign-on verplicht stelt.",
-      "break_glass_invalid_user": "Noodgebruikers moeten actieve beheerders zijn met tweefactorauthenticatie ingeschakeld."
+      "break_glass_invalid_user": "Noodgebruikers moeten actieve beheerders zijn met tweefactorauthenticatie ingeschakeld.",
+      "client_portal_sso_provider_invalid": "Kies alleen ondersteunde single sign-on-providers."
     },
     "errors": {
       "load": "Het aanmeldbeleid kan niet worden geladen.",
@@ -4613,7 +4962,6 @@
       "title": "Assetnummering",
       "description": "Eén tenantbrede reeks wordt opgemaakt met het voorvoegsel van elke klant. Voorbeelden en afdrukken wijzen geen nummers toe. Uitgegeven nummers die worden verlaten, laten gaten achter en worden nooit hergebruikt.",
       "clientPrefixes": "Klantvoorvoegsels",
-      "noPrefix": "Geen voorvoegsel",
       "prefixSaved": "Klantvoorvoegsel opgeslagen",
       "uniquenessEnabled": "Unieke assetlabels zijn geactiveerd",
       "legacyAudit": "Controle van bestaande labels",
@@ -4627,7 +4975,35 @@
       "continuationReview": "De controle van bestaande gegevens heeft {{scanned}} opgeslagen labels onderzocht; {{numeric}} hebben numerieke achtervoegsels. Het hoogste achtervoegsel is {{maximum}}; controleer een beginwaarde van {{next}}. Dit is alleen een advies. Voer hierboven de goedgekeurde vervolgwaarde in en sla deze op; deze controle verbruikt geen waarde uit de reeks.",
       "continuationExamples": "Voorbeelden: {{examples}}",
       "blankTag": "(leeg label)",
-      "normalizedTag": "Genormaliseerd: {{tag}}"
+      "normalizedTag": "Genormaliseerd: {{tag}}",
+      "loadFailed": "Instellingen voor assetnummering konden niet worden geladen",
+      "readOnly": "U kunt de assetnummering bekijken. Om deze te wijzigen hebt u toestemming nodig om systeeminstellingen bij te werken.",
+      "columns": {
+        "client": "Klant",
+        "prefix": "Prefix"
+      },
+      "addPrefix": "Prefix toevoegen",
+      "addPrefixTitle": "Klantprefix toevoegen",
+      "editPrefixTitle": "Klantprefix bewerken",
+      "prefixHelp": "Maximaal 10 letters, cijfers of koppeltekens.",
+      "edit": "Bewerken",
+      "remove": "Verwijderen",
+      "removeTitle": "Prefix verwijderen?",
+      "removeMessage": "Prefix voor {{client}} verwijderen? Nieuwe assetnummers voor deze klant krijgen geen prefix. Bestaande labels worden niet gewijzigd.",
+      "prefixRemoved": "Klantprefix verwijderd",
+      "noPrefixes": "Nog geen klantprefixen.",
+      "openMenu": "Menu openen",
+      "inactive": "Inactief"
     }
+  },
+  "managedRole": {
+    "badge": "Beheerd door Co-managed IT",
+    "readOnlyNotice": "Alga beheert deze rol. De naam, rechten en leden kunnen hier niet worden gewijzigd.",
+    "scopeHint": "Om te wijzigen tot welke borden en projecten een technicus toegang heeft, bewerkt u de co-managed overeenkomst van de klant.",
+    "openArrangement": "Co-managed IT openen",
+    "permissionsLocked": "De rechten van {{role}} worden beheerd door Co-managed IT en kunnen hier niet worden gewijzigd.",
+    "viewDetails": "Rechten bekijken",
+    "detailsTitle": "{{role}} (alleen-lezen)",
+    "assignedHint": "Toegewezen via een co-managed plek. Toegangswijzigingen doet u in de overeenkomst van de klant."
   }
 }

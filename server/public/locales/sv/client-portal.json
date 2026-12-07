@@ -46,7 +46,11 @@
     "goToDashboard": "Gå till översikten",
     "logoAlt": "Kundportalens logotyp",
     "expandSidebar": "Expandera sidofältet",
-    "collapseSidebar": "Fäll ihop sidofältet"
+    "collapseSidebar": "Fäll ihop sidofältet",
+    "needHelp": {
+      "title": "Behöver du hjälp?",
+      "trigger": "Visa supportkontakt"
+    }
   },
   "devices": {
     "pageTitle": "Mina enheter",
@@ -225,7 +229,9 @@
       "emailPlaceholder": "Ange din e-postadress",
       "sendResetButton": "Skicka återställningslänk",
       "backToLogin": "← Tillbaka till inloggningen",
-      "resetLinkSent": "Om det finns ett konto med den här e-postadressen har en länk för att återställa lösenordet skickats."
+      "resetLinkSent": "Om det finns ett konto med den här e-postadressen har en länk för att återställa lösenordet skickats.",
+      "rateLimited_one": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minut och försök igen.",
+      "rateLimited_other": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minuter och försök igen."
     },
     "resetPassword": "Återställ lösenord",
     "backToSignIn": "Tillbaka till inloggningen",
@@ -297,14 +303,19 @@
         "contactNotFound": "Kontakten hittades inte.",
         "contactMissingEmail": "Kontakten saknar e-postadress.",
         "contactInvalidEmail": "Kontakten har en ogiltig e-postadress.",
+        "contactInactive": "Den här kontakten är inte längre aktiv. Kontakta din tjänsteleverantör.",
         "userExistsForContact": "Det finns redan ett användarkonto för den här kontakten.",
-        "portalUserAlreadyExists": "Det finns redan en portalanvändare för den här kontakten.",
+        "portalUserAlreadyExists": "Det finns redan ett konto för den här e-postadressen. Logga in eller återställ ditt lösenord på inloggningssidan.",
         "noDefaultClient": "Ingen standardkund har konfigurerats för den här organisationen.",
         "noDefaultLocation": "Ingen standardplats har konfigurerats för standardkunden.",
         "noLocationEmail": "Ingen e-postadress för kontakt har konfigurerats för kundplatsen.",
         "baseUrlNotConfigured": "Programmets bas-URL är inte konfigurerad.",
         "invitationNotFound": "Inbjudan hittades inte.",
-        "revokeFailed": "Det gick inte att återkalla inbjudan. Försök igen."
+        "revokeFailed": "Det gick inte att återkalla inbjudan. Försök igen.",
+        "batchLimitExceeded": "För många kontakter i en begäran. Bjud in färre kontakter åt gången.",
+        "noTargetsSelected": "Välj minst en kontakt att bjuda in.",
+        "invitationStateMismatch": "Den här inbjudan är inte längre giltig. Be din tjänsteleverantör om en ny.",
+        "rateLimited": "För många försök. Vänta några minuter och försök igen."
       }
     },
     "features": {
@@ -349,6 +360,8 @@
       "submitting": "Skickar…",
       "invalidEmail": "Ange en giltig e-postadress",
       "linksSent": "Kontrollera din e-post för inloggningslänkar",
+      "rateLimited_one": "För många förfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minut och försök igen.",
+      "rateLimited_other": "För många förfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minuter och försök igen.",
       "sent": {
         "title": "Kontrollera din e-post",
         "description": "Om det finns ett konto med den e-postadressen har vi skickat inloggningslänkar för varje organisation du har åtkomst till.",

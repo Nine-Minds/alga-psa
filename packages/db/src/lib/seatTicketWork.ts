@@ -193,7 +193,7 @@ export async function releaseSeatTicketOnMove(
     // Additional agents are keyed to the primary assignee, so they go with it, as on any unassignment.
     const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, null);
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
-    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, updated_at: new Date() });
+    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null, updated_at: new Date() });
     await finalizeResources();
     settled.assigneeCleared = true;
   }

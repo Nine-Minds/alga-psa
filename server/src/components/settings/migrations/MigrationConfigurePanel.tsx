@@ -1,19 +1,23 @@
 'use client';
 
+import { translateMigrationMessage } from './migrationMessages';
+
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import {
   getMigrationConfigurationOptions,
   saveMigrationConfiguration,
   type MigrationConfigurationOptions,
 } from '@/lib/migrations/migrationActions';
-import type { MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationErrorMessage } from './migrationUi';
+import { pruneTicketBoardSelections, ticketBoardSelectionErrors } from '@/lib/migrations/ticketBoardSelections';
+import type { TicketMigrationConfiguration, MigrationJobDetails } from '@/lib/migrations/types';
+import { migrationAssetTypeLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationFieldKindLabel } from './migrationUi';
 
 export function seedCustomAssetFieldMappings(
   mapping: Record<string, string>,
@@ -55,14 +59,14 @@ interface MigrationConfigurePanelProps {
  */
 const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  // Error copy reads the latest translator through a ref: depending on `t` would reseed
-  // the form from the saved configuration whenever the namespace loads, dropping edits.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t: tAssets } = useTranslation('msp/assets');
   const [options, setOptions] = useState<MigrationConfigurationOptions | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
 
+  const [ticketDefaults, setTicketDefaults] = useState<Partial<TicketMigrationConfiguration>>({});
+  const [categoryMapping, setCategoryMapping] = useState<NonNullable<TicketMigrationConfiguration['categoryMapping']>>({});
+  const [boardChanged, setBoardChanged] = useState(false);
   const [boardId, setBoardId] = useState('');
   const [defaultRequesterClientId, setDefaultRequesterClientId] = useState('');
   const [defaultAssigneeId, setDefaultAssigneeId] = useState('');
@@ -74,7 +78,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   const [productServiceTypeId, setProductServiceTypeId] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<MigrationDisplayError | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState(false);
 
   useEffect(() => {
@@ -94,8 +98,14 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         setBoardId(configuration.tickets?.boardId ?? '');
         setDefaultRequesterClientId(configuration.tickets?.defaultRequesterClientId ?? '');
         setDefaultAssigneeId(configuration.tickets?.defaultAssigneeId ?? '');
-        setStatusMapping(configuration.tickets?.statusMapping ?? {});
-        setPriorityMapping(configuration.tickets?.priorityMapping ?? {});
+        const saved = configuration.tickets;
+        const choices = loaded.ticketChoicesByBoard?.[saved?.boardId ?? ''] ?? { statuses: [], priorities: [], categories: [] };
+        const valid = saved ? pruneTicketBoardSelections(saved, choices) : undefined;
+        setBoardChanged(Boolean(saved && ticketBoardSelectionErrors(saved, choices).length));
+        setStatusMapping(valid?.statusMapping ?? {});
+        setPriorityMapping(valid?.priorityMapping ?? {});
+        setCategoryMapping(valid?.categoryMapping ?? {});
+        setTicketDefaults({ defaultStatusId: valid?.defaultStatusId, defaultPriorityId: valid?.defaultPriorityId, defaultCategoryId: valid?.defaultCategoryId, defaultSubcategoryId: valid?.defaultSubcategoryId });
         setAssetTypeMapping(configuration.assets?.assetTypeMapping ?? {});
         const savedFieldMapping = configuration.assets?.customFieldMapping ?? {};
         setCustomFieldMapping(seedCustomAssetFieldMappings(configuration.assets?.assetTypeMapping ?? {}, savedFieldMapping, loaded.assetTypes, loaded.packageAssetCustomFields));
@@ -104,7 +114,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.configure.errors.loadOptions', { defaultValue: 'Failed to load configuration options.' })));
+          setLoadError({ error, key: 'importExport.migration.configure.errors.loadOptions', defaultValue: 'Failed to load configuration options.' });
         }
       })
       .finally(() => {
@@ -128,22 +138,18 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     () => (options?.boards ?? []).map((board) => ({ value: board.id, label: board.name })),
     [options]
   );
-  const statusOptions = useMemo(
-    () => (options?.statuses ?? []).map((status) => ({ value: status.id, label: status.name })),
-    [options]
-  );
-  const priorityOptions = useMemo(
-    () => (options?.priorities ?? []).map((priority) => ({ value: priority.id, label: priority.name })),
-    [options]
-  );
+  const choices = options?.ticketChoicesByBoard?.[boardId];
+  const statusOptions = (choices?.statuses ?? []).map((row) => ({ value: row.id, label: row.name }));
+  const priorityOptions = (choices?.priorities ?? []).map((row) => ({ value: row.id, label: row.name }));
+  const categoryOptions = (choices?.categories ?? []).filter((row) => !row.parentId).map((row) => ({ value: row.id, label: row.name }));
+  const subcategoryOptions = (parent?: string | null) => (choices?.categories ?? []).filter((row) => Boolean(parent) && row.parentId === parent).map((row) => ({ value: row.id, label: row.name }));
   const assetTypeOptions = useMemo(
-    () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: assetType.name })),
-    [options]
+    () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: migrationAssetTypeLabel(assetType, tAssets) })),
+    [options, tAssets]
   );
-  const clientOptions = useMemo(
-    () => (options?.clients ?? []).map((client) => ({ value: client.id, label: client.name })),
-    [options]
-  );
+  // Default clients are picked by server search; the panel never loads the tenant's client list.
+  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
+  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const userOptions = useMemo(
     () => (options?.users ?? []).map((user) => ({ value: user.id, label: user.name })),
     [options]
@@ -167,6 +173,8 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         ...(hasTickets
           ? {
               tickets: {
+                ...ticketDefaults,
+                categoryMapping,
                 boardId,
                 statusMapping,
                 priorityMapping,
@@ -181,12 +189,23 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       setSaveSucceeded(true);
       await onSaved();
     } catch (error) {
-      setSaveError(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' })));
+      // Board validation returns space-separated message codes (BOARD_REQUIRED,
+      // BOARD_STATUS_INVALID, ...); translate those up front since they are not
+      // modeled by MigrationDisplayError's generic action-error lookup. Any other
+      // message passes through unchanged and stays deferred for locale changes.
+      const rawMessage = error instanceof Error ? error.message : undefined;
+      setSaveError({
+        error: rawMessage ? new Error(translateMigrationMessage(rawMessage, t)) : error,
+        key: 'importExport.migration.configure.errors.save',
+        defaultValue: 'Failed to save the configuration.',
+      });
     } finally {
       setIsSaving(false);
     }
   }, [
     assetTypeMapping,
+    ticketDefaults,
+    categoryMapping,
     customFieldMapping,
     boardId,
     defaultAssigneeId,
@@ -215,7 +234,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   if (loadError || !options) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>{loadError ?? t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
+        <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
       </Alert>
     );
   }
@@ -242,7 +261,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
                 id="amp-config-board-select"
                 options={boardOptions}
                 value={boardId}
-                onValueChange={setBoardId}
+                onValueChange={(value) => { if (value === boardId) return; setBoardId(value); setStatusMapping({}); setPriorityMapping({}); setCategoryMapping({}); setTicketDefaults({}); setBoardChanged(true); setSaveSucceeded(false); }}
                 placeholder={t('importExport.migration.configure.tickets.boardPlaceholder', { defaultValue: 'Select a board' })}
               />
             </div>
@@ -250,12 +269,16 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               <Label htmlFor="amp-config-default-requester-select">
                 {t('importExport.migration.configure.tickets.defaultRequester', { defaultValue: 'Default requester client' })} <span className="text-destructive">*</span>
               </Label>
-              <CustomSelect
+              <ClientPicker
                 id="amp-config-default-requester-select"
-                options={clientOptions}
-                value={defaultRequesterClientId}
-                onValueChange={setDefaultRequesterClientId}
+                selectedClientId={defaultRequesterClientId || null}
+                onSelect={(clientId) => setDefaultRequesterClientId(clientId ?? '')}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
                 placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
+                className="w-full"
               />
               <p className="text-xs text-muted-foreground">
                 {t('importExport.migration.configure.tickets.defaultRequesterHelp', { defaultValue: "Used when a ticket's organization cannot be resolved." })}
@@ -274,7 +297,15 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             </div>
           </div>
 
-          <MappingGrid
+          {!boardId && <p className="text-sm" role="status">{t('importExport.migration.boardMapping.selectBoard')}</p>}
+          {boardChanged && <p className="text-sm" role="status">{t('importExport.migration.boardMapping.reset')}</p>}
+          <div className="grid gap-4 md:grid-cols-2">
+            {(['defaultStatusId', 'defaultPriorityId'] as const).map((field) => <div key={field}>
+              <Label htmlFor={`amp-config-${field}`}>{t(`importExport.migration.boardMapping.${field}`)}</Label>
+              <CustomSelect id={`amp-config-${field}`} disabled={!boardId} allowClear value={ticketDefaults[field] ?? ''} options={field === 'defaultStatusId' ? statusOptions : priorityOptions} onValueChange={(value) => setTicketDefaults({ ...ticketDefaults, [field]: value || null })} />
+            </div>)}
+          </div>
+          <MappingGrid disabled={!boardId}
             title={t('importExport.migration.configure.statusMapping.title', { defaultValue: 'Status mapping' })}
             description={t('importExport.migration.configure.statusMapping.description', { defaultValue: 'Every status name in the package must map to a ticket status in this tenant.' })}
             idPrefix="amp-config-status-mapping"
@@ -285,7 +316,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             emptyMessage={t('importExport.migration.configure.statusMapping.empty', { defaultValue: "The package's tickets carry no status names." })}
           />
 
-          <MappingGrid
+          <MappingGrid disabled={!boardId}
             title={t('importExport.migration.configure.priorityMapping.title', { defaultValue: 'Priority mapping' })}
             description={t('importExport.migration.configure.priorityMapping.description', { defaultValue: 'Every priority name in the package must map to a priority in this tenant.' })}
             idPrefix="amp-config-priority-mapping"
@@ -295,6 +326,21 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             onChange={setPriorityMapping}
             emptyMessage={t('importExport.migration.configure.priorityMapping.empty', { defaultValue: "The package's tickets carry no priority names." })}
           />
+          <div className="space-y-2">
+            <h5 className="text-sm font-medium">{t('importExport.migration.boardMapping.categories')}</h5>
+            <p className="text-xs text-muted-foreground">{t('importExport.migration.boardMapping.categoryHint')}</p>
+            {[null, ...(options.packageCategoryNames ?? [])].map((sourceName, index) => {
+              const pair = sourceName === null ? { categoryId: ticketDefaults.defaultCategoryId, subcategoryId: ticketDefaults.defaultSubcategoryId } : categoryMapping[sourceName] ?? {};
+              const update = (next: typeof pair) => sourceName === null
+                ? setTicketDefaults({ ...ticketDefaults, defaultCategoryId: next.categoryId, defaultSubcategoryId: next.subcategoryId })
+                : setCategoryMapping({ ...categoryMapping, [sourceName]: next });
+              return <div key={sourceName ?? '__default'} className="grid gap-2 md:grid-cols-3">
+                <span>{sourceName ?? t('importExport.migration.boardMapping.defaultCategory')}</span>
+                <CustomSelect id={`amp-config-category-${index}`} disabled={!boardId} allowClear options={categoryOptions} value={pair.categoryId ?? ''} placeholder={t('importExport.migration.boardMapping.category')} onValueChange={(value) => update({ categoryId: value || null, subcategoryId: null })} />
+                <CustomSelect id={`amp-config-subcategory-${index}`} disabled={!boardId || !pair.categoryId} allowClear options={subcategoryOptions(pair.categoryId)} value={pair.subcategoryId ?? ''} placeholder={t('importExport.migration.boardMapping.subcategory')} onValueChange={(value) => update({ ...pair, subcategoryId: value || null })} />
+              </div>;
+            })}
+          </div>
         </section>
       )}
 
@@ -321,7 +367,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             const sourceRows = options.packageAssetCustomFields.filter((field) => Object.entries(assetTypeMapping).some(([sourceType, targetSlug]) => targetSlug === slug && sourceType === field.assetTypeName));
             const sourceNames = [...new Set(sourceRows.map((field) => field.fieldName))];
             const mapping = customFieldMapping[slug] ?? {};
-            const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${field.kind}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
+            const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${migrationFieldKindLabel(field.kind, t)}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
             const duplicateTargets = Object.values(mapping).filter(Boolean).filter((key, index, values) => values.indexOf(key) !== index);
             const missingRequired = type.fields.filter((field) => field.required && !Object.values(mapping).includes(field.key));
             return <section key={slug} className="space-y-3 rounded-md border border-border p-4">
@@ -378,14 +424,29 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.general.title', { defaultValue: 'General' })}</h4>
           <div className="max-w-md space-y-2">
             <Label htmlFor="amp-config-default-client-select">{t('importExport.migration.configure.general.defaultClient', { defaultValue: 'Default client for orphaned records' })}</Label>
-            <CustomSelect
-              id="amp-config-default-client-select"
-              options={clientOptions}
-              value={defaultClientId}
-              onValueChange={setDefaultClientId}
-              placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
-              allowClear
-            />
+            <div className="flex items-center gap-2">
+              <ClientPicker
+                id="amp-config-default-client-select"
+                selectedClientId={defaultClientId || null}
+                onSelect={(clientId) => setDefaultClientId(clientId ?? '')}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
+                className="w-full"
+              />
+              {defaultClientId && (
+                <Button
+                  id="amp-config-default-client-clear"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDefaultClientId('')}
+                >
+                  {t('importExport.migration.configure.general.clearDefaultClient', { defaultValue: 'Clear' })}
+                </Button>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">
               {t('importExport.migration.configure.general.defaultClientHelp', { defaultValue: 'Contacts and assets whose organization cannot be resolved are attached to this client.' })}
             </p>
@@ -395,7 +456,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
 
       {saveError && (
         <Alert variant="destructive">
-          <AlertDescription>{saveError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(saveError, t)}</AlertDescription>
         </Alert>
       )}
       {saveSucceeded && !saveError && (
@@ -407,7 +468,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       )}
 
       <div className="flex justify-end">
-        <Button id="amp-save-configuration-button" onClick={() => void handleSave()} disabled={isSaving || hasDuplicateCustomFieldMappings}>
+        <Button id="amp-save-configuration-button" onClick={() => void handleSave()} disabled={isSaving || (hasTickets && !boardId) || hasDuplicateCustomFieldMappings}>
           {isSaving ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" />
@@ -431,6 +492,7 @@ const MappingGrid = ({
   mapping,
   onChange,
   emptyMessage,
+  disabled = false,
   allowClear = false,
   preserveClears = false,
   detail,
@@ -443,6 +505,7 @@ const MappingGrid = ({
   mapping: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
   emptyMessage: string;
+  disabled?: boolean;
   allowClear?: boolean;
   preserveClears?: boolean;
   detail?: (sourceName: string) => string;
@@ -469,6 +532,7 @@ const MappingGrid = ({
             </span>
             <CustomSelect
               id={`${idPrefix}-${index}-select`}
+              disabled={disabled}
               options={targetOptions}
               value={Object.prototype.hasOwnProperty.call(mapping, sourceName) ? mapping[sourceName] : ''}
               placeholder={t('importExport.migration.configure.mappingPlaceholder', { defaultValue: 'Select a mapping' })}

@@ -14,8 +14,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { getAllClients } from '@alga-psa/clients/actions';
-import type { IClient } from '@alga-psa/types';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { AlertCircle, CheckCircle, RefreshCw, ShieldAlert, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -28,6 +27,7 @@ import {
   type HuntressConnectionStatus,
 } from '../../../lib/actions/integrations/huntressActions';
 import HuntressOrganizationMappingManager from './huntress/OrganizationMappingManager';
+import { filterPrioritiesForBoard } from '@alga-psa/tickets/lib/boardDefaultPriority';
 
 type RoutingOptions = Awaited<ReturnType<typeof getHuntressRoutingOptions>>;
 
@@ -35,7 +35,6 @@ const HuntressIntegrationSettings: React.FC = () => {
   const { t } = useTranslation('msp/integrations');
   const [status, setStatus] = useState<HuntressConnectionStatus | null>(null);
   const [routingOptions, setRoutingOptions] = useState<RoutingOptions | null>(null);
-  const [clients, setClients] = useState<IClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -61,14 +60,12 @@ const HuntressIntegrationSettings: React.FC = () => {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [statusResult, optionsResult, clientsResult] = await Promise.all([
+      const [statusResult, optionsResult] = await Promise.all([
         getHuntressConnectionStatus(),
         getHuntressRoutingOptions(),
-        getAllClients(false),
       ]);
       setStatus(statusResult);
       setRoutingOptions(optionsResult);
-      setClients(clientsResult ?? []);
 
       const s = statusResult.settings;
       if (s) {
@@ -218,9 +215,14 @@ const HuntressIntegrationSettings: React.FC = () => {
 
   const boardOptions =
     routingOptions?.boards.map((b: any) => ({ value: b.board_id, label: b.board_name })) ?? [];
-  const priorityOptions =
-    routingOptions?.priorities.map((p: any) => ({ value: p.priority_id, label: p.priority_name })) ??
-    [];
+  // R3/F094: the severity map offers the priorities the selected board uses, so an incident is
+  // never routed with a priority that board's family does not include.
+  const selectedBoardPriorityType = routingOptions?.boards.find((b: any) => b.board_id === boardId)
+    ?.priority_type;
+  const priorityOptions = filterPrioritiesForBoard(
+    routingOptions?.priorities ?? [],
+    selectedBoardPriorityType,
+  ).map((p: any) => ({ value: p.priority_id, label: p.priority_name }));
   const categoryOptions = [
     { value: '', label: t('integrations.rmm.huntress.routing.noCategory', { defaultValue: 'None' }) },
     ...(routingOptions?.categories
@@ -389,7 +391,7 @@ const HuntressIntegrationSettings: React.FC = () => {
                   </label>
                   <ClientPicker
                     id="huntress-fallback-client"
-                    clients={clients}
+                    searchClients={searchClientsForPicker}
                     selectedClientId={fallbackClientId}
                     onSelect={(id) => setFallbackClientId(id)}
                     filterState="active"

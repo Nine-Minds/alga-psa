@@ -1,3 +1,6 @@
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { predictHistoryIssues } from './historyPlanning';
+import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -5,7 +8,9 @@ import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import {
   MIGRATION_PHASE_ORDER,
+  parseConfiguration,
   type MigrationJobConfiguration,
+  type PreflightCarriedSummary,
   type PreflightEntityPlan,
   type PreflightIssue,
   type PreflightResult,
@@ -25,7 +30,7 @@ export class MigrationPlanner {
     private readonly tenant: string
   ) {}
 
-  async preflight(migrationJobId: string): Promise<PreflightResult> {
+  async preflight(migrationJobId: string, options: { applying?: boolean } = {}): Promise<PreflightResult> {
     const db = tenantDb(this.knex, this.tenant);
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
     if (!job) {
@@ -52,6 +57,9 @@ export class MigrationPlanner {
     }
     issues.push(...(await this.checkLocationRequirements(migrationJobId)));
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
+
+    const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
+    issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
 
     const skipCounts = await this.identityMappedCounts(migrationJobId);
     const blockedCounts = await this.blockedCounts(migrationJobId);
@@ -81,7 +89,7 @@ export class MigrationPlanner {
     await withTransaction(this.knex, async (trx) => {
       const tx = tenantDb(trx, this.tenant);
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        state,
+        ...(options.applying ? {} : { state }),
         preflighted_at: trx.fn.now(),
         updated_at: trx.fn.now(),
       });
@@ -93,11 +101,74 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, preflightedAt }),
+        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt }),
       });
     });
 
-    return { state, issues, plan, preflightedAt };
+    return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
+  }
+
+  /**
+   * Count what the package carries beyond the records themselves, so the plan
+   * can say whether ticket history survives this import. Read-only.
+   */
+  private async summarizeCarriedHistory(
+    migrationJobId: string,
+    stagedCounts: Partial<Record<AmpEntityType, number>>
+  ): Promise<PreflightCarriedSummary | undefined> {
+    if ((stagedCounts.tickets ?? 0) === 0 && (stagedCounts.ticket_comments ?? 0) === 0) {
+      return undefined;
+    }
+    const db = tenantDb(this.knex, this.tenant);
+    const staged = (entityType: AmpEntityType) =>
+      db.table('migration_staged_records').where({ migration_job_id: migrationJobId, entity_type: entityType });
+    const count = async (entityType: AmpEntityType, predicate: string): Promise<number> => {
+      const row = await staged(entityType).whereRaw(predicate).count({ count: '*' }).first();
+      return Number(row?.count ?? 0);
+    };
+    const present = (column: string) => `COALESCE(BTRIM(payload ->> '${column}'), '') <> ''`;
+
+    return {
+      ticketsWithCreatedAt: await count('tickets', present('created_at')),
+      ticketsWithClosedAt: await count('tickets', present('closed_at')),
+      ticketsWithSourceNumber: await count('tickets', present('source_ticket_number')),
+      commentsWithCreatedAt: await count('ticket_comments', present('created_at')),
+      // An author is showable when the package names a contact to match or
+      // carries the writer's own name; anything else lands as a system note.
+      commentsWithResolvableAuthor: await count(
+        'ticket_comments',
+        `(${present('author_package_record_id')} OR ${present('author_name')})`
+      ),
+    };
+  }
+
+  /** Use the write-time rules, including the effective opening date on re-runs. */
+  private async checkCarriedDates(
+    migrationJobId: string,
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    configuration: MigrationJobConfiguration,
+  ): Promise<PreflightIssue[]> {
+    if (!(stagedCounts.tickets || stagedCounts.ticket_comments)) return [];
+    const db = tenantDb(this.knex, this.tenant);
+    const tickets = await db.table('migration_staged_records as s')
+      .leftJoin('migration_identity_mappings as m', function () {
+        this.on('m.tenant', 's.tenant').andOn('m.namespace', 's.namespace')
+          .andOn('m.entity_type', 's.entity_type').andOn('m.source_record_id', 's.source_record_id');
+      })
+      .leftJoin('tickets as t', function () {
+        this.on('t.tenant', 's.tenant').andOn('t.ticket_id', 'm.target_entity_id');
+      })
+      .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'tickets' })
+      .select('s.package_record_id', 's.payload', this.knex.raw('t.entered_at::text as "existingEnteredAt"'));
+    const comments = await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'ticket_comments' })
+      .select('package_record_id', 'payload');
+    const statuses = await db.table('statuses').where({ status_type: 'ticket' }).select('status_id', 'is_closed');
+    const boardDefaultStatusId = configuration.tickets?.boardId
+      ? await withTransaction(this.knex, (trx) => TicketModel.getDefaultStatusId(this.tenant, trx, configuration.tickets!.boardId))
+      : null;
+    return predictHistoryIssues(tickets, comments, configuration.tickets,
+      new Map(statuses.map((status) => [status.status_id, status.is_closed === true])), new Date(), boardDefaultStatusId);
   }
 
   private async stagedCountsByEntity(
@@ -180,6 +251,9 @@ export class MigrationPlanner {
       return issues;
     }
 
+    for (const message of await validateTicketBoardConfiguration(this.knex, this.tenant, ticketConfig)) {
+      issues.push({ severity: 'blocking', code: 'CONFIG_TICKET_BOARD_MISMATCH', message, entityType: 'tickets' });
+    }
     const board = await db.table('boards').where({ board_id: ticketConfig.boardId }).first();
     if (!board) {
       issues.push({
@@ -222,7 +296,7 @@ export class MigrationPlanner {
         unmappedCode: 'TICKET_STATUS_UNMAPPED',
         missingTargetCode: 'CONFIG_STATUS_NOT_FOUND',
         label: 'status',
-        targetFilter: (query) => query.where({ status_type: 'ticket' }),
+        targetFilter: (query) => query.where({ status_type: 'ticket', board_id: ticketConfig.boardId }),
       }))
     );
     issues.push(
@@ -682,12 +756,4 @@ function hasPresentCustomValue(value: unknown): boolean {
   return value !== undefined && value !== null && (typeof value !== 'string' || value.trim().length > 0);
 }
 
-export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
-  if (raw === null || raw === undefined) {
-    return {};
-  }
-  if (typeof raw === 'string') {
-    return JSON.parse(raw) as MigrationJobConfiguration;
-  }
-  return raw as MigrationJobConfiguration;
-}
+export { parseConfiguration } from './types';

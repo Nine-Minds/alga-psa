@@ -25,6 +25,7 @@ function buildTrx() {
     if (table === 'tickets') {
       return {
         where: () => ({
+          forUpdate() { return this; },
           first: async () => currentTicket,
           update: (data: Record<string, unknown>) => {
             updates.push(data);

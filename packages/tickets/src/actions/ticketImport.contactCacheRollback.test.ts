@@ -9,6 +9,20 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
+import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+
+const locale = vi.hoisted(() => ({ current: 'en' }));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const { createInstance } = await import('i18next');
+    const { readFileSync } = await import('node:fs');
+    const messages = JSON.parse(readFileSync(new URL(`../../../../server/public/locales/${locale.current}/features/tickets.json`, import.meta.url), 'utf8'));
+    const i18n = createInstance();
+    await i18n.init({ lng: locale.current, resources: { [locale.current]: { [namespace]: messages } }, interpolation: { escapeValue: false } });
+    return { t: i18n.getFixedT(locale.current, namespace) };
+  },
+}));
 
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(async () => undefined) }));
@@ -85,6 +99,11 @@ const fake = vi.hoisted(() => {
       async first() {
         return (await resolve())[0];
       },
+      // R2: the import asks which boards own the standard ITIL categories before it decides what a
+      // row's category may be, and it asks with `pluck`.
+      async pluck(column: string) {
+        return (await resolve()).map((row) => row[column]);
+      },
       then(onFulfilled: any, onRejected: any) {
         return resolve().then(onFulfilled, onRejected);
       },
@@ -133,10 +152,15 @@ vi.mock('@alga-psa/shared/lib/contacts/contactEvents', () => ({
   queueContactCreated: queueContactCreatedMock,
 }));
 
-vi.mock('@alga-psa/auth', () => ({
+// The command's own gates and insert are covered by contactCreateCommand*.integration.test.ts. Here it writes to the
+// fake store, and the importer must call it with queueCreatedEvent off (it owns the one post-loop publish).
+const createContactAsMock = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({ createContactAs: createContactAsMock }));
+
+vi.mock('@alga-psa/auth', async () => ({
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
-  localizeActionError: async (result: unknown) => result,
+  localizeActionError: (await import('../../../auth/src/lib/localizeActionError')).localizeActionError,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', () => ({
@@ -190,6 +214,13 @@ function ticketRow(overrides: Record<string, unknown>) {
 beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
+  locale.current = 'en';
+  delete fake.store.teams;
+
+  createContactAsMock.mockImplementation(async (trx: any, { input }: { input: Row }) => {
+    const [row] = await fake.builder('contacts').insert({ ...input }).returning([]);
+    return row;
+  });
 
   let ticketSeq = 0;
   createTicketMock.mockImplementation(async (input: Row) => {
@@ -210,6 +241,57 @@ beforeEach(() => {
 });
 
 describe('importTickets contact cache after a per-row rollback', () => {
+  it('localizes the complete leadless-team preflight row in German', async () => {
+    locale.current = 'de';
+    fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: null }];
+    const result: any = await importTickets([ticketRow({ rowNumber: 7, assigned_team_id: 'team-1' })] as any, [], [], [], [], [], 'board-1');
+    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1, errors: ['Zeile 7: Das Team „Support“ hat keine Teamleitung'] });
+    expect(createTicketMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['team_lead_missing', 'Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.'],
+    ['team_not_found', 'Team nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.'],
+  ] as const)('localizes a core refusal after preflight (%s) and its full row context', async (kind, expectedReason) => {
+    locale.current = 'de';
+    fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: 'lead' }];
+    createTicketMock.mockRejectedValue(new TeamAssignmentError(kind));
+    const result: any = await importTickets([ticketRow({ rowNumber: 7, title: 'Printer', contact_id: null, assigned_team_id: 'team-1' })] as any, [], [], [], [], [], 'board-1');
+    expect(result.ticketsSkipped).toBe(1);
+    expect(result.ticketsCreated).toBe(0);
+    expect(result.errors[0]).toContain('Zeile 7: Ticket „Printer“ konnte nicht erstellt werden: ');
+    expect(result.errors[0]).toContain(expectedReason);
+    expect(result.errors[0]).not.toMatch(/Team (lead )?not found|Row 7|Failed to create/);
+    expect(fake.store.tickets).toEqual([]);
+  });
+  it.each([
+    [new HumanWorkAssigneeInvalidError(['lead']), 'aktive interne Agenten'],
+    [new HumanWorkAssigneeInvalidError(['lead'], 'seat_out_of_scope'), 'Zuständigkeitsbereichs'],
+    [new Error('unexpected storage failure'), 'Pflichtfelder'],
+  ])('localizes guard refusals and unexpected row failures (%s)', async (error, reason) => {
+    locale.current = 'de';
+    fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: 'lead' }];
+    createTicketMock.mockRejectedValue(error);
+    const result: any = await importTickets([ticketRow({ rowNumber: 7, title: 'Printer', contact_id: null, assigned_team_id: 'team-1' })] as any, [], [], [], [], [], 'board-1');
+    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1 });
+    expect(result.errors[0]).toContain('Zeile 7:');
+    expect(result.errors[0]).toContain(reason);
+    expect(result.errors[0]).not.toMatch(/Unable to save|One or more|outside their scope/);
+    expect(fake.store.tickets).toEqual([]);
+  });
+
+  it('reports a leadless team as a skipped row before attempting ticket creation', async () => {
+    fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: null }];
+    const result: any = await importTickets(
+      [ticketRow({ rowNumber: 7, assigned_team_id: 'team-1' })] as any,
+      [], [], [], [], [], 'board-1',
+    );
+    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1, errors: ['Row 7: team "Support" has no team lead'] });
+    expect(createTicketMock).not.toHaveBeenCalled();
+    expect(fake.store.tickets).toHaveLength(0);
+    delete fake.store.teams;
+  });
+
   it('lets a later row reuse a contact name after an earlier row rolled back', async () => {
     const result: any = await importTickets(
       [
@@ -240,6 +322,10 @@ describe('importTickets contact cache after a per-row rollback', () => {
     expect(queueContactCreatedMock.mock.calls[0][2]).toMatchObject({
       contact_name_id: fake.store.contacts[0].contact_name_id,
     });
+
+    // Every contact create went through the command with its own event off; the importer's post-loop publish is the only one.
+    expect(createContactAsMock).toHaveBeenCalled();
+    for (const [, params] of createContactAsMock.mock.calls) expect(params).toMatchObject({ queueCreatedEvent: false });
 
     // The surviving ticket points at a contact that actually exists.
     expect(fake.store.tickets).toHaveLength(1);

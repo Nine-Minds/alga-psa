@@ -6,6 +6,10 @@ describe('getRmmProviderDisplayName', () => {
     expect(getRmmProviderDisplayName('tacticalrmm')).toBe('Tactical RMM');
   });
 
+  it('renders xcitium as Xcitium', () => {
+    expect(getRmmProviderDisplayName('xcitium')).toBe('Xcitium');
+  });
+
   it('renders tanium as Tanium', () => {
     expect(getRmmProviderDisplayName('tanium')).toBe('Tanium');
   });

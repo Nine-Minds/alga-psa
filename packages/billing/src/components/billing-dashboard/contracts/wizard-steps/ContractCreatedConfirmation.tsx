@@ -39,7 +39,7 @@ export function ContractCreatedConfirmation({ data }: ContractCreatedConfirmatio
             key={group.key}
             id={index === 0 ? 'contract-wizard-created-first-invoice' : `contract-wizard-created-first-invoice-${index}`}
             className="space-y-1"
-            cadenceOwner={data.cadence_owner}
+            cadenceOwner={group.cadenceOwner}
             billingTiming={group.billingTiming}
             billingFrequency={group.billingFrequency}
             startDate={data.start_date}

@@ -12,9 +12,8 @@ const simulator = vi.hoisted(() => ({
 }));
 
 vi.mock("@enterprise/lib/billing/simulator", () => simulator);
-vi.mock("@alga-psa/core/logger", () => ({
-  default: { error: vi.fn(),  debug: vi.fn(), warn: vi.fn(), info: vi.fn() },
-}));
+const log = vi.hoisted(() => ({ error: vi.fn(), debug: vi.fn(), warn: vi.fn(), info: vi.fn() }));
+vi.mock("@alga-psa/core/logger", () => ({ default: log }));
 const guards = vi.hoisted(() => {
   process.env.EDITION = "ee"; // @alga-psa/core/features reads the edition at import
   return {
@@ -37,12 +36,18 @@ vi.mock("@alga-psa/licensing/lib/tenant-tier", () => ({
 vi.mock("@alga-psa/licensing", async () => ({
   ...(await vi.importActual<any>("@alga-psa/licensing")),
 }));
-vi.mock("@alga-psa/auth/withAuth", () => ({
-  withAuth:
-    (fn: (...args: any[]) => unknown) =>
-    (...args: unknown[]) =>
-      fn(guards.currentUser, { tenant: "t" }, ...args),
-}));
+vi.mock("@alga-psa/auth/withAuth", async () => {
+  const { CodedError: Coded } = await import("@alga-psa/ui/lib/errorHandling");
+  return {
+    withAuth:
+      (fn: (...args: any[]) => unknown) =>
+      async (...args: unknown[]) => {
+        // Mirrors withAuth: no session rejects before the action body runs.
+        if (!guards.currentUser) throw new Coded("user is not logged in", "NOT_AUTHENTICATED");
+        return fn(guards.currentUser, { tenant: "t" }, ...args);
+      },
+  };
+});
 
 const refusal = () =>
   new CodedError(
@@ -126,7 +131,6 @@ const actionCalls: Array<[string, (a: any) => Promise<unknown>]> = [
   ["runContractSimulation", (a) => a.runContractSimulation(scenario)],
   ["getRecentContractSimulationAssumptions", (a) => a.getRecentContractSimulationAssumptions(scenario)],
   ["getContractSimulationReplayAssumptions", (a) => a.getContractSimulationReplayAssumptions(scenario, "a", "b")],
-  ["listContractSimulationClients", (a) => a.listContractSimulationClients()],
 ];
 
 describe("contractSimulationActions access guard", () => {
@@ -140,20 +144,38 @@ describe("contractSimulationActions access guard", () => {
     guards.currentUser = { user_id: "u", user_type: "internal" };
   });
 
-  it.each(actionCalls)("%s throws TierAccessError below Pro without loading the simulator or the database", async (_name, call) => {
-    guards.resolveTenantTier.mockResolvedValue("solo");
-    const actions = await import("./contractSimulationActions");
-    await expect(call(actions)).rejects.toBeInstanceOf(TierAccessError);
+  const expectDenial = (name: string, outcome: any, code: string, key: string) => {
+    const diagnostic = name === "runContractSimulation" ? outcome.diagnostics?.[0] : outcome.diagnostic;
+    if (name === "runContractSimulation") {
+      expect(outcome.periods).toEqual([]);
+    } else {
+      expect(outcome.refused).toBe(true);
+    }
+    expect(diagnostic).toMatchObject({
+      severity: "error",
+      code,
+      message_key: `msp/contracts:contractSimulator.errors.${key}`,
+    });
+    expect(diagnostic.message).not.toMatch(/tenant|user_id|portal-/i);
+  };
+  const expectNoAccess = () => {
     expect(guards.createTenantKnex).not.toHaveBeenCalled();
     Object.values(simulator).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+  };
+
+  it.each(actionCalls)("%s returns a tier-required denial below Pro without loading the simulator or the database", async (name, call) => {
+    guards.resolveTenantTier.mockResolvedValue("solo");
+    const actions = await import("./contractSimulationActions");
+    expectDenial(name, await call(actions), "CONTRACT_SIMULATOR_TIER_REQUIRED", "tierRequired");
+    expectNoAccess();
   });
 
-  it.each(actionCalls)("%s refuses a user without billing:read before checking the tier", async (_name, call) => {
+  it.each(actionCalls)("%s denies a user without billing:read before checking the tier", async (name, call) => {
     guards.hasPermission.mockResolvedValue(false);
     const actions = await import("./contractSimulationActions");
-    await expect(call(actions)).rejects.toThrow(/Permission denied/);
+    expectDenial(name, await call(actions), "CONTRACT_SIMULATOR_FORBIDDEN", "permissionDenied");
     expect(guards.resolveTenantTier).not.toHaveBeenCalled();
-    expect(guards.createTenantKnex).not.toHaveBeenCalled();
+    expectNoAccess();
   });
 
   it.each(["Client Admin", "Finance"]) (
@@ -162,16 +184,128 @@ describe("contractSimulationActions access guard", () => {
       guards.currentUser = { user_id: `portal-${roleName}`, user_type: "client", roleName };
       const actions = await import("./contractSimulationActions");
 
-      for (const [, call] of actionCalls) {
-        await expect(call(actions)).rejects.toThrow(/internal users/);
+      for (const [name, call] of actionCalls) {
+        expectDenial(name, await call(actions), "CONTRACT_SIMULATOR_FORBIDDEN", "permissionDenied");
       }
 
       expect(guards.hasPermission).not.toHaveBeenCalled();
       expect(guards.resolveTenantTier).not.toHaveBeenCalled();
-      expect(guards.createTenantKnex).not.toHaveBeenCalled();
-      Object.values(simulator).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+      expectNoAccess();
     },
   );
+
+  it("denies in CE too without reporting not_enterprise to an unpermitted user", async () => {
+    process.env.EDITION = "ce";
+    delete process.env.NEXT_PUBLIC_EDITION;
+    guards.currentUser = { user_id: "portal", user_type: "client" };
+    const { getContractScenarioSnapshot } = await import("./contractSimulationActions");
+    expect(await (getContractScenarioSnapshot as any)("c1")).toMatchObject({
+      refused: true,
+      diagnostic: { code: "CONTRACT_SIMULATOR_FORBIDDEN" },
+    });
+  });
+
+  it.each(actionCalls)("%s rethrows a non-tier error from the tier check", async (_name, call) => {
+    guards.resolveTenantTier.mockRejectedValue(new Error("tier lookup exploded"));
+    const actions = await import("./contractSimulationActions");
+    await expect(call(actions)).rejects.toThrow(/tier lookup exploded/);
+    expectNoAccess();
+  });
+
+  it.each(actionCalls)("%s lets an authorized user reach the simulator", async (name, call) => {
+    simulator.snapshotContractToScenario.mockResolvedValue({ scenario_id: "ok" });
+    simulator.draftContractToScenario.mockResolvedValue({ scenario_id: "ok" });
+    simulator.simulateContractScenario.mockResolvedValue({ periods: [] });
+    simulator.loadRecentAverageAssumptions.mockResolvedValue({ ok: 1 });
+    simulator.loadReplayAssumptions.mockResolvedValue({ ok: 1 });
+    const actions = await import("./contractSimulationActions");
+    const outcome: any = await call(actions);
+    expect(outcome.refused).toBeUndefined();
+    expect(Object.values(simulator).some((fn) => fn.mock.calls.length > 0)).toBe(true);
+    expect(name).toBeTruthy();
+  });
+
+  it("keeps NOT_AUTHENTICATED thrown from inside the simulator", async () => {
+    simulator.snapshotContractToScenario.mockRejectedValue(
+      new CodedError("user is not logged in", "NOT_AUTHENTICATED"),
+    );
+    const { getContractScenarioSnapshot } = await import("./contractSimulationActions");
+    await expect((getContractScenarioSnapshot as any)("c1")).rejects.toThrow(/not logged in/);
+  });
+
+  it("maps a permission error raised inside the simulator to the forbidden diagnostic without its raw text", async () => {
+    simulator.snapshotContractToScenario.mockRejectedValue(
+      new Error("Permission denied: Cannot read secret_table for tenant abc"),
+    );
+    simulator.simulateContractScenario.mockRejectedValue(new TierAccessError("contract_simulator" as any, "pro" as any, "solo" as any));
+    const actions: any = await import("./contractSimulationActions");
+    const snap = await actions.getContractScenarioSnapshot("c1");
+    expect(snap).toMatchObject({ refused: true, diagnostic: { code: "CONTRACT_SIMULATOR_FORBIDDEN" } });
+    expect(JSON.stringify(snap)).not.toMatch(/secret_table|abc/);
+    const run = await actions.runContractSimulation(scenario);
+    expect(run.diagnostics[0]).toMatchObject({ code: "CONTRACT_SIMULATOR_TIER_REQUIRED" });
+  });
+
+  it.each(actionCalls)("%s still rejects with NOT_AUTHENTICATED when logged out", async (_name, call) => {
+    guards.currentUser = null;
+    const actions = await import("./contractSimulationActions");
+    await expect(call(actions)).rejects.toMatchObject({ code: "NOT_AUTHENTICATED" });
+    expect(guards.hasPermission).not.toHaveBeenCalled();
+    expectNoAccess();
+  });
+
+  it("maps a permission error raised inside prefill and replay to the forbidden diagnostic and logs it as a warning", async () => {
+    log.warn.mockClear();
+    log.error.mockClear();
+    const raw = new Error("Permission denied: Cannot read invoices for client 9f2c");
+    simulator.loadRecentAverageAssumptions.mockRejectedValue(raw);
+    simulator.loadReplayAssumptions.mockRejectedValue(raw);
+    simulator.simulateContractScenario.mockRejectedValue(raw);
+    const actions: any = await import("./contractSimulationActions");
+    const outcomes = [
+      await actions.getRecentContractSimulationAssumptions(scenario),
+      await actions.getContractSimulationReplayAssumptions(scenario, "a", "b"),
+    ];
+    for (const outcome of outcomes) {
+      expect(outcome).toMatchObject({
+        refused: true,
+        diagnostic: {
+          code: "CONTRACT_SIMULATOR_FORBIDDEN",
+          message_key: "msp/contracts:contractSimulator.errors.permissionDenied",
+        },
+      });
+    }
+    const run = await actions.runContractSimulation(scenario);
+    expect(run.diagnostics[0]).toMatchObject({ code: "CONTRACT_SIMULATOR_FORBIDDEN" });
+    expect(JSON.stringify([...outcomes, run])).not.toMatch(/invoices|9f2c/);
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.stringContaining("replay assumptions denied"),
+      { userId: "u", tenant: "t" },
+    );
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unexpected error redacted on every non-run action", async () => {
+    const boom = new Error("relation \"secret_table\" does not exist");
+    simulator.snapshotContractToScenario.mockRejectedValue(boom);
+    simulator.draftContractToScenario.mockRejectedValue(boom);
+    simulator.loadRecentAverageAssumptions.mockRejectedValue(boom);
+    simulator.loadReplayAssumptions.mockRejectedValue(boom);
+    const actions: any = await import("./contractSimulationActions");
+    const outcomes = [
+      await actions.getContractScenarioSnapshot("c1"),
+      await actions.getContractDraftSimulationScenario({}),
+      await actions.getRecentContractSimulationAssumptions(scenario),
+      await actions.getContractSimulationReplayAssumptions(scenario, "a", "b"),
+    ];
+    for (const outcome of outcomes) {
+      expect(outcome).toMatchObject({
+        refused: true,
+        diagnostic: { code: "CONTRACT_SIMULATION_UNEXPECTED" },
+      });
+    }
+    expect(JSON.stringify(outcomes)).not.toMatch(/secret_table/);
+  });
 
   it("rejects portal replay assumptions carrying another client's scenario before protected reads", async () => {
     guards.currentUser = { user_id: "portal-finance", user_type: "client" };
@@ -182,7 +316,7 @@ describe("contractSimulationActions access guard", () => {
     };
 
     await expect(actions.getContractSimulationReplayAssumptions(foreignScenario, "2026-01-01", "2026-02-01"))
-      .rejects.toThrow(/internal users/);
+      .resolves.toMatchObject({ refused: true, diagnostic: { code: "CONTRACT_SIMULATOR_FORBIDDEN" } });
     expect(guards.createTenantKnex).not.toHaveBeenCalled();
     expect(simulator.loadReplayAssumptions).not.toHaveBeenCalled();
   });
@@ -192,56 +326,6 @@ describe("contractSimulationActions access guard", () => {
     const { runContractSimulation } = await import("./contractSimulationActions");
     await expect((runContractSimulation as any)(scenario)).resolves.toEqual({ periods: [] });
     expect(guards.resolveTenantTier).toHaveBeenCalledWith("t");
-  });
-
-  it("requires client:read before reading the client picker data", async () => {
-    guards.hasPermission.mockImplementation(async (...args: unknown[]) => args[1] === "billing");
-    const actions: any = await import("./contractSimulationActions");
-
-    await expect(actions.listContractSimulationClients()).rejects.toThrow(/Cannot read clients/);
-    expect(guards.hasPermission).toHaveBeenNthCalledWith(1, guards.currentUser, "billing", "read");
-    expect(guards.hasPermission).toHaveBeenNthCalledWith(2, guards.currentUser, "client", "read");
-    expect(guards.createTenantKnex).not.toHaveBeenCalled();
-  });
-
-  it("lists only active clients in the authenticated tenant for an internal client reader", async () => {
-    const rows = [
-      { tenant: "t", client_id: "allowed", client_name: "Allowed Co", is_inactive: false },
-      { tenant: "t", client_id: "inactive", client_name: "Inactive Co", is_inactive: true },
-      { tenant: "other-tenant", client_id: "foreign", client_name: "Foreign Co", is_inactive: false },
-    ];
-    const query: any = {
-      filtered: [...rows],
-      where(criteria: Record<string, unknown>) {
-        this.filtered = this.filtered.filter((row: any) =>
-          Object.entries(criteria).every(([key, value]) => row[key] === value),
-        );
-        return this;
-      },
-      orderBy(key: string, direction: string) {
-        this.filtered.sort((a: any, b: any) => direction === "asc" ? a[key].localeCompare(b[key]) : b[key].localeCompare(a[key]));
-        return this;
-      },
-      select(...columns: string[]) {
-        return Promise.resolve(this.filtered.map((row: any) => Object.fromEntries(columns.map((column) => [column, row[column]]))));
-      },
-    };
-    guards.tenantDb.mockImplementation((_knex: unknown, tenant: string) => ({
-      table: () => {
-        query.filtered = rows.filter((row) => row.tenant === tenant);
-        return query;
-      },
-    }));
-    guards.createTenantKnex.mockResolvedValue({ knex: () => query } as any);
-    guards.hasPermission.mockResolvedValue(true);
-    const actions: any = await import("./contractSimulationActions");
-
-    await expect(actions.listContractSimulationClients()).resolves.toEqual([
-      { client_id: "allowed", client_name: "Allowed Co" },
-    ]);
-    expect(guards.hasPermission).toHaveBeenNthCalledWith(1, guards.currentUser, "billing", "read");
-    expect(guards.hasPermission).toHaveBeenNthCalledWith(2, guards.currentUser, "client", "read");
-    expect(guards.tenantDb).toHaveBeenCalledWith(expect.any(Function), "t");
   });
 
   it("still returns not_enterprise in CE", async () => {
@@ -264,24 +348,51 @@ describe("contractSimulationActions horizon bounds", () => {
   beforeEach(() => {
     process.env.EDITION = "ee";
     Object.values(simulator).forEach((fn) => fn.mockReset());
+    // An authorized caller, so these cases reach the bounds check rather than
+    // the access guard (and don't depend on what earlier blocks left behind).
+    guards.hasPermission.mockReset().mockResolvedValue(true);
+    guards.resolveTenantTier.mockReset().mockResolvedValue("pro");
     guards.createTenantKnex.mockClear();
+    guards.currentUser = { user_id: "u", user_type: "internal" };
   });
 
-  it.each([MAX_SIMULATION_PERIODS + 1, 100000])("rejects %i periods before the EE module or database is touched", async (count) => {
+  const horizonRefusal = {
+    severity: "error",
+    code: "CONTRACT_SIMULATION_HORIZON_TOO_LONG",
+    message_key: "msp/contracts:contractSimulator.errors.horizonTooLong",
+    message_params: { maxPeriods: MAX_SIMULATION_PERIODS },
+  };
+
+  it.each([MAX_SIMULATION_PERIODS + 1, 100000])("refuses %i periods before the EE module or database is touched", async (count) => {
     const actions: any = await import("./contractSimulationActions");
-    await expect(actions.runContractSimulation(withCount(count))).rejects.toBeInstanceOf(ContractSimulationBoundsError);
-    await expect(actions.getRecentContractSimulationAssumptions(withCount(count))).rejects.toBeInstanceOf(ContractSimulationBoundsError);
-    await expect(actions.getContractSimulationReplayAssumptions(withCount(count), "a", "b")).rejects.toBeInstanceOf(ContractSimulationBoundsError);
-    await expect(actions.getRecentContractSimulationAssumptions(scenario, count)).rejects.toBeInstanceOf(ContractSimulationBoundsError);
+    const run = await actions.runContractSimulation(withCount(count));
+    expect(run.periods).toEqual([]);
+    expect(run.diagnostics[0]).toMatchObject(horizonRefusal);
+    for (const outcome of [
+      await actions.getRecentContractSimulationAssumptions(withCount(count)),
+      await actions.getContractSimulationReplayAssumptions(withCount(count), "a", "b"),
+      await actions.getRecentContractSimulationAssumptions(scenario, count),
+    ]) {
+      expect(outcome).toMatchObject({ refused: true, diagnostic: horizonRefusal });
+    }
     expect(guards.createTenantKnex).not.toHaveBeenCalled();
     Object.values(simulator).forEach((fn) => expect(fn).not.toHaveBeenCalled());
   });
 
-  it.each(["100000", 2.5, Number.NaN, undefined])("rejects a non-integer period_count (%s) at the action boundary", async (count) => {
+  it.each(["100000", 2.5, Number.NaN, undefined])("refuses a non-integer period_count (%s) at the action boundary", async (count) => {
     const actions: any = await import("./contractSimulationActions");
-    await expect(actions.runContractSimulation(withCount(count as any))).rejects.toBeInstanceOf(ContractSimulationBoundsError);
+    const run = await actions.runContractSimulation(withCount(count as any));
+    expect(run.diagnostics[0]).toMatchObject({ code: "CONTRACT_SIMULATION_HORIZON_TOO_LONG" });
     expect(guards.createTenantKnex).not.toHaveBeenCalled();
     Object.values(simulator).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+  });
+
+  it("keeps ContractSimulationBoundsError a coded refusal", () => {
+    const error = new ContractSimulationBoundsError(MAX_SIMULATION_PERIODS + 1);
+    expect(error).toMatchObject({
+      code: "CONTRACT_SIMULATION_HORIZON_TOO_LONG",
+      messageKey: "msp/contracts:contractSimulator.errors.horizonTooLong",
+    });
   });
 
   it("accepts MAX_SIMULATION_PERIODS itself", async () => {

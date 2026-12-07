@@ -533,11 +533,16 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "true",
+      "MacBook Air 13\"",
+      "Dell Latitude 5450",
+      "Lenovo ThinkPad T14",
       "{{actor}} • {{eventType}}",
       "Markdown",
       "{{from}} → {{to}}",
       "{{field}}: {{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "RMA {{number}} · {{status}}",
       "Datto RMM",
       "TeamViewer",
@@ -749,10 +754,12 @@
       "Version {{version}}",
       "(Standard)", "Gigabyte", "Terabyte", "Liter", "Kilogram", "Meter", "Epic", "Onboarding", "Try",
       "Auto", "Normal (400)", "auto | 50% | 120px", "In",
-      "Presentation"
+      "Presentation",
+      "Xcitium",
+      "{{devices}}; {{contacts}}."
     ],
     "caseInsensitive": [
-      "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "router", "server", "status", "support", "team", "webhook"
+      "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"
     ],
     "patterns": [
       "^\\s*$",

@@ -3,11 +3,14 @@ import CurrencyPicker from "@alga-psa/ui/components/CurrencyPicker";
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getDefaultBillingSettings, updateDefaultBillingSettings } from "../../../actions/billingSettingsActions";
+import { updateDefaultBillingSettings } from "../../../actions/billingSettingsActions";
 import type { BillingSettings } from "../../../actions/billingSettingsActions";
+import { useDefaultBillingSettings } from "./DefaultBillingSettingsProvider";
 
 const DefaultCurrencySettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
+  // One read for the whole General tab; on its own, this card still loads for itself.
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [settings, setSettings] = React.useState<BillingSettings>({
     zeroDollarInvoiceHandling: 'normal',
     suppressZeroDollarInvoices: false,
@@ -17,7 +20,7 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
   React.useEffect(() => {
     const loadSettings = async () => {
       try {
-        const currentSettings = await getDefaultBillingSettings();
+        const currentSettings = await loadBillingSettings();
         setSettings(currentSettings);
       } catch (error) {
         handleError(error, t('general.currency.errors.load', { defaultValue: 'Failed to load settings' }));
@@ -25,7 +28,7 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
     };
 
     loadSettings();
-  }, []);
+  }, [loadBillingSettings]);
 
   const handleCurrencyChange = async (value: string) => {
     try {
@@ -36,6 +39,7 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
       }
       if (result.success) {
         setSettings((current) => ({ ...current, defaultCurrencyCode: value }));
+        applySaved({ defaultCurrencyCode: value });
         if (
           typeof result.propagatedClientCount === 'number' &&
           typeof result.preservedClientCount === 'number'

@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createInstance } from 'i18next';
 import { AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 
 let currentUser: any;
+let currentLocale = 'en';
+const localesRoot = path.resolve(__dirname, '../../../../server/public/locales');
+const locales = readdirSync(localesRoot).filter(locale =>
+  readdirSync(path.join(localesRoot, locale)).includes('features'));
+const ticketMessages = (locale: string) => JSON.parse(readFileSync(path.join(localesRoot, locale, 'features/tickets.json'), 'utf8'));
 
 const hasPermissionMock = vi.fn();
 const resolveBundleRulesMock = vi.hoisted(() => vi.fn<(
@@ -40,9 +48,22 @@ vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
   captureTicketTransitionSnapshot: vi.fn(async () => null),
 }));
 
-vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: any) => async (...args: any[]) =>
-    action(currentUser, { tenant: currentUser.tenant }, ...args),
+vi.mock('@alga-psa/auth', async () => {
+  const { localizeActionError } = await import('../../../auth/src/lib/localizeActionError');
+  return {
+    withAuth: (action: any) => async (...args: any[]) =>
+      localizeActionError(await action(currentUser, { tenant: currentUser.tenant }, ...args)),
+  };
+});
+
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: currentLocale, fallbackLng: false, resources: {
+      [currentLocale]: { 'features/tickets': ticketMessages(currentLocale) },
+    } });
+    return { t: i18n.getFixedT(currentLocale, namespace) };
+  },
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -78,6 +99,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
+    tenantJoin: (query: any) => query,
   }),
   withTransaction: async (...args: any[]) => {
     try {
@@ -101,6 +123,11 @@ vi.mock('@alga-psa/db', () => ({
   },
   // After-commit publication dispatch re-reads the comment on a fresh connection.
   getConnection: async () => lastTrx,
+}));
+
+// The resource helper imports the facade directly rather than the db barrel.
+vi.mock('../../../db/src/lib/tenantDb', () => ({
+  tenantDb: (conn: any) => ({ table: (table: string) => conn(table) }),
 }));
 
 let lastTrx: any;
@@ -315,8 +342,11 @@ function buildTrx(params: {
   childTickets?: Array<Record<string, unknown>>;
   boards?: Array<{ board_id: string; is_inactive: boolean }>;
   tenantSettings?: Record<string, unknown>;
+  resources?: Array<Record<string, unknown>>;
+  teamLead?: string | null;
 }) {
   const currentTicket = { ...makeTicket(), ...(params.currentTicket ?? {}) };
+  const resources = params.resources ?? [];
   const boards = params.boards ?? [{ board_id: 'board-1', is_inactive: false }, { board_id: 'board-2', is_inactive: false }];
   let childTickets = (params.childTickets ?? []).map((child) => ({ ...child }));
   const bundleSettings = params.bundleSettings;
@@ -332,10 +362,12 @@ function buildTrx(params: {
     where(whereArgs: Record<string, unknown>) {
       if ('ticket_id' in whereArgs) {
         return {
-          first: vi.fn(async () => currentTicket),
+          forUpdate: vi.fn().mockReturnThis(),
+          first: vi.fn(async () => ({ ...currentTicket })),
           update: vi.fn((data: Record<string, unknown>) => {
             ticketUpdates.push(data);
-            return makeUpdateResult(1, [{ ...currentTicket, ...data, updated_at: '2026-05-07T12:00:00.000Z' }]);
+            Object.assign(currentTicket, data, { updated_at: '2026-05-07T12:00:00.000Z' });
+            return makeUpdateResult(1, [{ ...currentTicket }]);
           }),
         };
       }
@@ -433,12 +465,45 @@ function buildTrx(params: {
       return bundleSettingsTable;
     }
 
+    if (table === 'teams') {
+      return { where: () => ({ first: async () => ({ manager_id: params.teamLead === undefined ? 'lead-1' : params.teamLead }) }) };
+    }
+
+    if (table === 'team_members') {
+      const query: any = {
+        where: () => query,
+        andWhere: () => query,
+        select: async () => [{ user_id: 'lead-1' }, { user_id: 'member-1' }],
+      };
+      return query;
+    }
+
     if (table === 'ticket_resources') {
       return {
-        where: vi.fn(() => ({
-          delete: vi.fn(async () => 0),
-          select: vi.fn(async () => []),
-        })),
+        where: (where: Record<string, unknown>) => {
+          let matches = (row: Record<string, unknown>) => Object.entries(where).every(([key, value]) => row[key] === value);
+          const query: any = {
+            whereIn: (key: string, values: unknown[]) => {
+              const previous = matches;
+              matches = row => previous(row) && values.includes(row[key]);
+              return query;
+            },
+            delete: async () => {
+              const remaining = resources.filter(row => !matches(row));
+              resources.splice(0, resources.length, ...remaining);
+            },
+            select: async () => resources.filter(matches).map(row => ({ ...row })),
+          };
+          return query;
+        },
+        insert: async (input: Record<string, unknown> | Array<Record<string, unknown>>) => {
+          for (const row of Array.isArray(input) ? input : [input]) {
+            if (!row.assigned_to) throw new Error('ticket_resources.assigned_to is NOT NULL');
+            expect(row.assigned_to).toBe(currentTicket.assigned_to);
+            expect(row.additional_user_id).not.toBe(row.assigned_to);
+            resources.push(row);
+          }
+        },
       };
     }
 
@@ -488,6 +553,7 @@ function buildTrx(params: {
 
 describe('updateTicketWithCache live updates', () => {
   beforeEach(async () => {
+    currentLocale = 'en';
     await resetTicketUpdatePublisherClientForTests();
     vi.clearAllMocks();
     auditLogInserts.length = 0;
@@ -540,6 +606,110 @@ describe('updateTicketWithCache live updates', () => {
       'alga-psa:ticket-updates:tenant-1:ticket-1',
       expect.stringContaining('"updatedFields":["status_id"]')
     );
+  });
+
+  it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async (explicitTeam) => {
+    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1', role: 'team_member' }];
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }),
+      resources,
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', {
+      assigned_to: null,
+      ...(explicitTeam ? { assigned_team_id: 'team-2' } : {}),
+    })).toBe('success');
+    expect(resources).toEqual(explicitTeam ? [expect.objectContaining({ assigned_to: 'lead-1', additional_user_id: 'member-1' })] : []);
+    const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(explicitTeam ? 1 : 0);
+    if (explicitTeam) expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1', assignedTeamId: 'team-2' });
+  });
+
+  it('keeps a person-only reassignment individual when the ticket retains its team', async () => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }),
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: 'explicit-user' })).toBe('success');
+    const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0].payload).toMatchObject({ previousAssigneeId: 'old-user', newAssigneeId: 'explicit-user' });
+    expect(assignments[0].payload).not.toHaveProperty('assignedTeamId');
+  });
+
+  it('announces a team change once while preserving the principal and old resources', async () => {
+    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'explicit-user', additional_user_id: 'old-member', role: 'support' }];
+    const trx = buildTrx({ currentTicket: makeTicket({ assigned_to: 'explicit-user', assigned_team_id: 'team-1' }), resources });
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
+    expect(resources.map(row => row.additional_user_id).sort()).toEqual(['lead-1', 'member-1', 'old-member']);
+    expect(resources.every(row => row.assigned_to === 'explicit-user')).toBe(true);
+    const assignments = () => publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments()).toHaveLength(1);
+    expect(assignments()[0].payload).toMatchObject({ newAssigneeId: 'explicit-user', assignedTeamId: 'team-2' });
+    expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
+    expect(assignments()).toHaveLength(1);
+    expect(resources).toHaveLength(3);
+  });
+
+  it('allows explicitly clearing both team and principal', async () => {
+    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1' }];
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }), resources,
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: null, assigned_team_id: null })).toBe('success');
+    expect(resources).toEqual([]);
+    expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
+  });
+
+  it('drops a leadless team without an assignment announcement', async () => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }), teamLead: null,
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: null })).toBe('success');
+    expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
+  });
+
+  it.each(locales)('localizes a team-only sync child refusal in %s before writes or events', async locale => {
+    currentLocale = locale;
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
+      bundleSettings: { mode: 'sync_updates' },
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    const expected = ticketMessages(locale).errors.action.bundledAssignmentLocked;
+    expect(expected).toBeTruthy();
+    if (locale !== 'en') expect(expected).not.toBe(ticketMessages('en').errors.action.bundledAssignmentLocked);
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-1' })).toEqual({
+      messageKey: 'features/tickets:errors.action.bundledAssignmentLocked',
+      actionError: expected,
+    });
+    expect(ticketUpdates).toEqual([]);
+    expect(auditLogInserts).toEqual([]);
+    expect(afterCommitHooksQueue).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(publishRedisMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { patch: { assigned_to: 'user-2' }, fields: 'assigned_to' },
+    { patch: { status_id: 'status-2', assigned_team_id: 'team-1' }, fields: 'status_id, assigned_to' },
+  ])('preserves the explicit bundle-lock refusal for $fields', async ({ patch, fields }) => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
+      bundleSettings: { mode: 'sync_updates' },
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', patch)).toEqual({
+      actionError: `This ticket is bundled; workflow fields are locked (${fields}). Update the master ticket instead.`,
+    });
+    expect(ticketUpdates).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(publishRedisMock).not.toHaveBeenCalled();
   });
 
   it('status clock: a status change includes the status_changed_at CASE patch in the tickets UPDATE', async () => {
@@ -852,20 +1022,6 @@ describe('updateTicketWithCache live updates', () => {
 
   it('publishes suppression flags on TICKET_CLOSED', async () => {
     const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    const slaEvents = await import('@alga-psa/shared/services/tickets/ticketSlaStageEvents');
-    (slaEvents.buildTicketResolutionSlaStageCompletionEvent as any).mockReturnValueOnce({
-      eventType: 'TICKET_SLA_STAGE_MET',
-      payload: {
-        tenantId: 'tenant-1',
-        ticketId: 'ticket-1',
-        stage: 'resolution',
-        occurredAt: '2026-05-07T12:00:00.000Z',
-        targetAt: '2026-05-08T12:00:00.000Z',
-        completedAt: '2026-05-07T12:00:00.000Z',
-      },
-      idempotencyKey: 'sla:ticket-1:resolution:met',
-    });
-
     await expect(
       updateTicketWithCache(
         'ticket-1',
@@ -884,16 +1040,8 @@ describe('updateTicketWithCache live updates', () => {
         }),
       })
     );
-    expect(publishWorkflowEventMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        eventType: 'TICKET_SLA_STAGE_MET',
-        payload: expect.objectContaining({
-          ticketId: 'ticket-1',
-          stage: 'resolution',
-        }),
-        idempotencyKey: 'sla:ticket-1:resolution:met',
-      })
-    );
+    // The resolution subscriber publishes the stage once for every close surface.
+    expect(publishWorkflowEventMock.mock.calls.filter(([event]) => event.eventType.startsWith('TICKET_SLA_STAGE_'))).toEqual([]);
   });
 
   it.each(['lookup failure', 'record outside bundle scope'] as const)(

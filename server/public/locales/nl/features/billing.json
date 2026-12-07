@@ -309,8 +309,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Wekelijks",
+      "bi-weekly": "Tweewekelijks",
       "monthly": "Maandelijks",
       "quarterly": "Per kwartaal",
+      "semi-annually": "Halfjaarlijks",
       "annually": "Jaarlijks"
     },
     "contractLineType": {
@@ -367,6 +369,7 @@
     },
     "billingPeriod": {
       "weekly": "per week",
+      "bi-weekly": "per twee weken",
       "monthly": "per maand",
       "quarterly": "per kwartaal",
       "semi-annually": "per halfjaar",

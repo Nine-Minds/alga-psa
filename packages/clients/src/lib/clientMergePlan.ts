@@ -428,6 +428,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   { table: 'checklist_templates', label: 'checklist template' },
   { table: 'ticket_templates', label: 'ticket template' },
   { table: 'ticket_materials', label: 'ticket material' },
+  { table: 'ticket_fixed_fee_services', label: 'ticket fixed-fee service' },
   { table: 'project_materials', label: 'project material' },
   { table: 'survey_invitations', label: 'survey invitation' },
   { table: 'survey_responses', label: 'survey response' },
@@ -530,6 +531,12 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
  * re-derive that half of these columns are not Alga clients at all.
  */
 export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: string }> = [
+  {
+    table: 'co_managed_seat_trials',
+    reason:
+      'Live arrangements block the merge. The retained trial claim keeps the original client identity '
+      + 'to match its arrangement and preserve the sponsor’s trial history.',
+  },
   {
     table: 'co_managed_seat_arrangements',
     reason:

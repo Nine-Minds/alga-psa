@@ -173,7 +173,9 @@
       "emailPlaceholder": "Voer uw e-mailadres in",
       "sendResetButton": "Verstuur resetlink",
       "backToLogin": "← Terug naar inloggen",
-      "resetLinkSent": "Als er een account met dit e-mailadres bestaat, is er een link verzonden waarmee u uw wachtwoord opnieuw kunt instellen."
+      "resetLinkSent": "Als er een account met dit e-mailadres bestaat, is er een link verzonden waarmee u uw wachtwoord opnieuw kunt instellen.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw."
     },
     "resetPassword": "Wachtwoord opnieuw instellen",
     "backToSignIn": "Terug naar aanmelden",
@@ -245,14 +247,19 @@
         "contactNotFound": "Contact niet gevonden.",
         "contactMissingEmail": "Het contact heeft geen e-mailadres.",
         "contactInvalidEmail": "Het contact heeft een ongeldig e-mailadres.",
+        "contactInactive": "Dit contact is niet langer actief. Neem contact op met uw serviceprovider.",
         "userExistsForContact": "Er bestaat al een gebruikersaccount voor dit contact.",
-        "portalUserAlreadyExists": "Er bestaat al een portaalgebruiker voor dit contact.",
+        "portalUserAlreadyExists": "Er bestaat al een account voor dit e-mailadres. Meld u aan of stel uw wachtwoord opnieuw in via de aanmeldpagina.",
         "noDefaultClient": "Er is geen standaardklant geconfigureerd voor deze tenant.",
         "noDefaultLocation": "De standaardklant heeft geen standaardlocatie geconfigureerd.",
         "noLocationEmail": "De klantlocatie heeft geen contact-e-mail geconfigureerd.",
         "baseUrlNotConfigured": "De basis-URL van de applicatie is niet geconfigureerd.",
         "invitationNotFound": "Uitnodiging niet gevonden.",
-        "revokeFailed": "De uitnodiging kon niet worden ingetrokken. Probeer het opnieuw."
+        "revokeFailed": "De uitnodiging kon niet worden ingetrokken. Probeer het opnieuw.",
+        "batchLimitExceeded": "Te veel contacten in één verzoek. Nodig minder contacten tegelijk uit.",
+        "noTargetsSelected": "Selecteer ten minste één contact om uit te nodigen.",
+        "invitationStateMismatch": "Deze uitnodiging is niet langer geldig. Vraag uw serviceprovider om een nieuwe.",
+        "rateLimited": "Te veel pogingen. Wacht een paar minuten en probeer het opnieuw."
       }
     },
     "features": {
@@ -297,6 +304,8 @@
       "submitting": "Bezig met verzenden...",
       "invalidEmail": "Voer een geldig e-mailadres in",
       "linksSent": "Controleer uw e-mail voor de aanmeldlinks",
+      "rateLimited_one": "Te veel verzoeken voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "sent": {
         "title": "Controleer uw e-mail",
         "description": "Als er een account bestaat met dat e-mailadres, hebben wij u aanmeldlinks gestuurd voor elke organisatie waartoe u toegang heeft.",
@@ -918,7 +927,11 @@
     "goToDashboard": "Naar dashboard",
     "logoAlt": "Klantenportaal-logo",
     "expandSidebar": "Zijbalk uitvouwen",
-    "collapseSidebar": "Zijbalk inklappen"
+    "collapseSidebar": "Zijbalk inklappen",
+    "needHelp": {
+      "title": "Hulp nodig?",
+      "trigger": "Supportcontact tonen"
+    }
   },
   "devices": {
     "pageTitle": "Mijn apparaten",

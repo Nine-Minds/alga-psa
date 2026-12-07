@@ -1,3 +1,7 @@
+import {
+  readNotificationGate,
+  type NotificationGate,
+} from '@alga-psa/notifications/lib/ticketEmailNotificationGate';
 import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { getEventBus } from '../index';
 import {
@@ -10,7 +14,15 @@ import {
   TicketAssignedEvent,
   TicketCommentAddedEvent
 } from '@alga-psa/event-schemas';
-import { sendEventEmail, SendEmailParams } from '../../notifications/sendEventEmail';
+import { sendEventEmail, resolveEventEmailLocale, SendEmailParams } from '../../notifications/sendEventEmail';
+import {
+  buildTicketEmailDetailBlocksFromRows,
+  emptyTicketEmailDetailBlocks,
+  fetchTicketEmailDetailRows,
+  type TicketEmailDetailBlocks,
+  type TicketDetailRows,
+  type HourBlockMinutesResolver,
+} from '../../notifications/ticketEmailDetailBlocks';
 import { resolveCoManagedCommentStep, audienceRecipients, coManagedSendFields } from '../../notifications/coManagedCommentDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { EventEmailRetryQueue } from '../../notifications/EventEmailRetryQueue';
@@ -30,6 +42,7 @@ import {
   type ResolvedRecipient,
 } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
+import { getAvailableHourBlockMinutes } from '@alga-psa/shared/billingClients/hourBlockService';
 import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { buildTenantPortalSlug } from '@shared/utils/tenantSlug';
 import { TenantEmailService } from '@alga-psa/email';
@@ -42,6 +55,7 @@ import {
 } from '../../notifications/NotificationAccumulator';
 import { isValidEmail } from '@alga-psa/core';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
 import {
   countryDateFormat,
@@ -49,7 +63,11 @@ import {
   type CountryDateFormat,
 } from '@alga-psa/core/i18n/countryDateFormat';
 import { resolveEffectiveTimeZone } from '../../utils/workDate';
-import { rewriteTicketCommentImagesToCid } from './ticketCommentInlineImageEmail';
+import { rewriteTicketImagesToCid } from './ticketCommentInlineImageEmail';
+import {
+  buildTicketDescriptionEmailParts,
+  resolveTicketRawDescription,
+} from './ticketDescriptionEmail';
 import {
   normalizeRecipientEmail,
   extractActiveWatcherEmails,
@@ -94,7 +112,12 @@ type TicketEmailAudience = ReadonlyArray<AudienceContent<Record<string, unknown>
  * copied address) or `msp` (staff). A send names the internal template and the person; the
  * template, the variables and `recipient.isInternal` follow in `sendTicketEmailMessage`.
  */
-type AudiencedSendEmailParams = SendEmailParams & { audienceContent?: TicketEmailAudience; addressedAs: TicketRendering };
+type TicketDetailsForLocale = (locale: SupportedLocale) => Promise<TicketEmailDetailBlocks>;
+type AudiencedSendEmailParams = SendEmailParams & {
+  audienceContent?: TicketEmailAudience;
+  addressedAs: TicketRendering;
+  detailBlocksForLocale?: TicketDetailsForLocale;
+};
 type TicketNotificationParams = Omit<AudiencedSendEmailParams, 'mailClass' | 'boardId'> & { boardId?: string };
 
 /** Stable ledger consumer id for the ticket email subscriber. */
@@ -172,7 +195,7 @@ function shouldSendTicketClosedWatcherEmail(
 }
 
 function resolveAccumulatedTicketNotificationSuppression(
-  accumulatedEvents: AccumulatedTicketEvent[]
+  accumulatedEvents: AccumulatedTicketEvent[],
 ): TicketNotificationSuppression {
   // Suppress the accumulated send only when every event in the batch asked
   // for it — one silent update must not swallow a later loud update that
@@ -181,13 +204,49 @@ function resolveAccumulatedTicketNotificationSuppression(
     suppressContactNotifications:
       accumulatedEvents.length > 0 &&
       accumulatedEvents.every(
-        (accumulatedEvent) => accumulatedEvent.payload?.suppressContactNotifications === true
+        (accumulatedEvent) => isContactSuppressedEvent(accumulatedEvent.payload)
       ),
     suppressInternalNotifications:
       accumulatedEvents.length > 0 &&
       accumulatedEvents.every(
         (accumulatedEvent) => accumulatedEvent.payload?.suppressInternalNotifications === true
       ),
+  };
+}
+
+/**
+ * Splits a batch of accumulated TICKET_UPDATED events into the full change
+ * list (internal recipients see every change in the batch, unchanged) and the
+ * contact-facing subset — only the changes from events that did not ask to
+ * suppress the customer's copy.
+ *
+ * This is what keeps a status change paired 1:1 with a customer-visible
+ * comment (forced suppressContactNotifications on that one event) from
+ * leaking into the customer's "Ticket Updated" email, or into a line of one,
+ * while an unrelated loud change in the same accumulation window still
+ * reaches the customer — listing only the loud changes. The blanket
+ * every()-based {@link resolveAccumulatedTicketNotificationSuppression} rule
+ * cannot make this distinction: it is all-or-nothing for the whole batch.
+ */
+function splitAccumulatedChangesForContact(
+  accumulatedEvents: AccumulatedTicketEvent[],
+): { allChanges: AccumulatedChange[]; contactFacingChanges: AccumulatedChange[] } {
+  const withContactFlag = accumulatedEvents
+    .map((accumulatedEvent) => ({
+      timestamp: accumulatedEvent.timestamp,
+      userId: accumulatedEvent.userId,
+      changes: (
+        (accumulatedEvent.payload as {
+          changes?: Record<string, { old?: unknown; new?: unknown }>;
+        }).changes ?? {}
+      ),
+      suppressContactNotifications: isContactSuppressedEvent(accumulatedEvent.payload),
+    }))
+    .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
+
+  return {
+    allChanges: withContactFlag,
+    contactFacingChanges: withContactFlag.filter((changeSet) => !changeSet.suppressContactNotifications),
   };
 }
 
@@ -437,13 +496,6 @@ async function getCachedTicketForEmail(
  * (tenant, subtypeName) and reused across every recipient of a single event,
  * so a team-wide fan-out doesn't repeat four small lookups per recipient.
  */
-type NotificationGate =
-  | { kind: 'allowed'; subtype: { id: number; category_id: number } }
-  | { kind: 'globally-disabled' }
-  | { kind: 'subtype-missing' }
-  | { kind: 'subtype-disabled' }
-  | { kind: 'category-disabled'; categoryId: number };
-
 const NOTIFICATION_GATE_CACHE_TTL_MS = 30_000;
 const notificationGateCache = new Map<
   string,
@@ -462,39 +514,7 @@ async function resolveNotificationGate(
     return cached.value;
   }
 
-  const scopedDb = tenantDb(knex, tenantId);
-  const settings = await scopedDb.table('notification_settings').first();
-
-  let gate: NotificationGate;
-
-  if (settings && !settings.is_enabled) {
-    gate = { kind: 'globally-disabled' };
-  } else {
-    const subtype = await scopedDb.table('notification_subtypes')
-      .where({ name: subtypeName })
-      .first();
-
-    if (!subtype) {
-      gate = { kind: 'subtype-missing' };
-    } else {
-      const [subtypeSetting, categorySetting] = await Promise.all([
-        scopedDb.table('tenant_notification_subtype_settings')
-          .where({ subtype_id: subtype.id })
-          .first(),
-        scopedDb.table('tenant_notification_category_settings')
-          .where({ category_id: subtype.category_id })
-          .first(),
-      ]);
-
-      if (subtypeSetting && !subtypeSetting.is_enabled) {
-        gate = { kind: 'subtype-disabled' };
-      } else if (categorySetting && !categorySetting.is_enabled) {
-        gate = { kind: 'category-disabled', categoryId: subtype.category_id };
-      } else {
-        gate = { kind: 'allowed', subtype: { id: subtype.id, category_id: subtype.category_id } };
-      }
-    }
-  }
+  const gate = await readNotificationGate(knex, tenantId, subtypeName);
 
   notificationGateCache.set(key, { value: gate, expiresAt: now + NOTIFICATION_GATE_CACHE_TTL_MS });
   if (notificationGateCache.size > 256) {
@@ -503,6 +523,11 @@ async function resolveNotificationGate(
     }
   }
   return gate;
+}
+
+/** Preserve the event's contact policy, even if comment-email settings change. */
+function isContactSuppressedEvent(payload: Record<string, unknown> | undefined): boolean {
+  return payload?.suppressContactNotifications === true;
 }
 
 function extractErrorText(error: unknown): string {
@@ -692,7 +717,7 @@ async function sendTicketEmailMessage(
   recipientUserId?: string
 ): Promise<boolean> {
   // `audienceContent` and `addressedAs` are read here and never travel further (email service, retry queue).
-  const { audienceContent, addressedAs, ...unaudienced } = audiencedParams;
+  const { audienceContent, addressedAs, detailBlocksForLocale, ...unaudienced } = audiencedParams;
   let params: SendEmailParams = unaudienced;
   try {
     const scopedDb = tenantDb(knex, params.tenantId);
@@ -738,6 +763,24 @@ async function sendTicketEmailMessage(
             },
           },
         } : {}),
+      };
+    }
+
+    if (detailBlocksForLocale) {
+      const locale = await resolveEventEmailLocale({ ...params, recipientUserId });
+      const details = await detailBlocksForLocale(locale);
+      const ticketContext = params.context.ticket;
+      if (!ticketContext || typeof ticketContext !== 'object' || Array.isArray(ticketContext)) {
+        throw new Error('Ticket email details require a ticket context');
+      }
+      params = {
+        ...params,
+        locale,
+        recipientUserId,
+        context: {
+          ...params.context,
+          ticket: { ...ticketContext, ...toPortal(details) },
+        },
       };
     }
 
@@ -913,9 +956,9 @@ function escapeHtml(value: string): string {
 
 const CHANGE_LIST_STYLE = 'margin:0;padding:0;list-style:none;';
 const CHANGE_ITEM_STYLE = 'margin:0 0 10px 0;padding:0;';
-const CHANGE_FIELD_LABEL_STYLE = 'font-weight:600;color:#1f2933;';
-const CHANGE_OLD_VALUE_STYLE = 'color:#94595d;text-decoration:line-through;word-break:break-word;';
-const CHANGE_NEW_VALUE_STYLE = 'color:#0a7c3c;font-weight:600;word-break:break-word;';
+const CHANGE_FIELD_LABEL_STYLE = 'font-size:13px;font-weight:600;color:#475467;';
+const CHANGE_OLD_VALUE_STYLE = 'color:#667085;text-decoration:line-through;word-break:break-word;';
+const CHANGE_NEW_VALUE_STYLE = 'color:#1f2933;font-weight:600;word-break:break-word;';
 const CHANGE_SINGLE_VALUE_STYLE = 'color:#1f2933;word-break:break-word;';
 const CHANGE_SECTION_STYLE = 'margin:0 0 14px 0;padding:0 0 12px 0;border-bottom:1px solid rgba(146,64,14,0.15);';
 const CHANGE_SECTION_LAST_STYLE = 'margin:0;padding:0;';
@@ -923,42 +966,79 @@ const CHANGE_SECTION_HEADER_STYLE = 'font-size:13px;color:#92400e;font-weight:60
 const CHANGE_SECTION_TIMESTAMP_STYLE = 'color:#9a6c1f;font-weight:500;';
 
 /**
- * Render a single field change (old → new) as an HTML <li>.
+ * One field change, as stock templates lay it out with {{#each ticket.changeItems}}.
+ * Templates own the colors, so a tenant's email branding restyles the list; the
+ * pre-rendered `ticket.changes` HTML is kept for templates customized before this.
  */
-function renderChangeItemHtml(fieldLabel: string, oldValue: string | null, newValue: string): string {
-  const fieldHtml = `<div style="${CHANGE_FIELD_LABEL_STYLE}">${escapeHtml(fieldLabel)}</div>`;
-  if (oldValue === null) {
-    return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_SINGLE_VALUE_STYLE}">${escapeHtml(newValue)}</div></li>`;
-  }
-  return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_OLD_VALUE_STYLE}">${escapeHtml(oldValue)}</div><div style="${CHANGE_NEW_VALUE_STYLE}">${escapeHtml(newValue)}</div></li>`;
+interface EmailChangeItem {
+  label: string;
+  /** '' when the change carries no previous value: shown as a single value. */
+  oldValue: string;
+  newValue: string;
+  /** Bundled updates only: the updater on the first item of each update, '' otherwise. */
+  updatedBy: string;
+  /** Bundled updates only: when that update happened, on the same item as updatedBy. */
+  updatedAt: string;
+}
+
+interface EmailChangeGroup {
+  updatedBy: string;
+  updatedAt: string;
+  items: EmailChangeItem[];
+}
+
+function changeItem(label: string, oldValue: string | null, newValue: string): EmailChangeItem {
+  return { label, oldValue: oldValue ?? '', newValue, updatedBy: '', updatedAt: '' };
 }
 
 /**
- * Format changes record into an HTML fragment for use in the "Changes Made" email box.
+ * Render a single field change (old → new) as an HTML <li>.
  */
-async function formatChanges(db: any, changes: Record<string, unknown>, tenantId: string, timeZone: string = 'UTC', locale: string = 'en'): Promise<string> {
-  const items = await Promise.all(
-    Object.entries(changes).map(async ([field, value]): Promise<string> => {
+function renderChangeItemHtml(item: EmailChangeItem): string {
+  const fieldHtml = `<div style="${CHANGE_FIELD_LABEL_STYLE}">${escapeHtml(item.label)}</div>`;
+  if (!item.oldValue) {
+    return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_SINGLE_VALUE_STYLE}">${escapeHtml(item.newValue)}</div></li>`;
+  }
+  return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_OLD_VALUE_STYLE}">${escapeHtml(item.oldValue)}</div><div style="${CHANGE_NEW_VALUE_STYLE}">${escapeHtml(item.newValue)}</div></li>`;
+}
+
+/** The legacy `ticket.changes` fragment for one update. */
+function renderChangeItemsHtml(items: EmailChangeItem[]): string {
+  if (items.length === 0) {
+    return '';
+  }
+  return `<ul style="${CHANGE_LIST_STYLE}">${items.map(renderChangeItemHtml).join('')}</ul>`;
+}
+
+/**
+ * Resolve a changes record (ids → names, dates → local time) into change items.
+ */
+async function resolveChangeItems(db: any, changes: Record<string, unknown>, tenantId: string, timeZone: string = 'UTC', locale: string = 'en'): Promise<EmailChangeItem[]> {
+  return Promise.all(
+    Object.entries(changes).map(async ([field, value]): Promise<EmailChangeItem> => {
       const fieldLabel = formatFieldName(field);
       if (typeof value === 'object' && value !== null && ('old' in value || 'new' in value)) {
         const { old: oldVal, new: newVal } = value as { old?: unknown; new?: unknown };
         if (oldVal !== undefined && newVal !== undefined) {
           const resolvedOldValue = await resolveValue(db, field, oldVal, tenantId, timeZone, locale);
           const resolvedNewValue = await resolveValue(db, field, newVal, tenantId, timeZone, locale);
-          return renderChangeItemHtml(fieldLabel, resolvedOldValue, resolvedNewValue);
+          return changeItem(fieldLabel, resolvedOldValue, resolvedNewValue);
         }
         const presentVal = newVal !== undefined ? newVal : oldVal;
         const resolvedValue = await resolveValue(db, field, presentVal, tenantId, timeZone, locale);
-        return renderChangeItemHtml(fieldLabel, null, resolvedValue);
+        return changeItem(fieldLabel, null, resolvedValue);
       }
       const resolvedValue = await resolveValue(db, field, value, tenantId, timeZone, locale);
-      return renderChangeItemHtml(fieldLabel, null, resolvedValue);
+      return changeItem(fieldLabel, null, resolvedValue);
     })
   );
-  if (items.length === 0) {
-    return '';
-  }
-  return `<ul style="${CHANGE_LIST_STYLE}">${items.join('')}</ul>`;
+}
+
+/**
+ * Format changes record into an HTML fragment for use in the "Changes Made" email box.
+ */
+async function formatChanges(db: any, changes: Record<string, unknown>, tenantId: string, timeZone: string = 'UTC', locale: string = 'en'): Promise<string> {
+  return renderChangeItemsHtml(await resolveChangeItems(db, changes, tenantId, timeZone, locale));
 }
 
 /**
@@ -1174,7 +1254,8 @@ function formatTicketDateTime(
  * Shared "ticket summary" email context (the ticket-created body variables).
  * Used by the ticket-created handler and the board status-entered handler.
  */
-async function buildTicketSummaryEmailContext(
+// Exported for unit tests of the description sanitising path.
+export async function buildTicketSummaryEmailContext(
   db: Knex,
   tenantId: string,
   ticket: NonNullable<TicketEmailRow>,
@@ -1270,37 +1351,20 @@ async function buildTicketSummaryEmailContext(
   }
   const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-  let rawDescription = '';
-  if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-    rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-  }
-  if (!rawDescription && 'description' in ticket) {
-    rawDescription = safeString((ticket as Record<string, unknown>).description);
-  }
-  // Email-ingested tickets store the inbound body as the first comment, not
-  // on the ticket row. Fall back to the initial-description comment (or the
-  // oldest comment) so the "New Ticket" email carries the user's original
-  // message instead of "No description provided".
-  if (!rawDescription) {
-    const descriptionComment = await tenantDb(db, tenantId).table('comments')
-      .select('note')
-      .where({ ticket_id: ticket.ticket_id })
-      .orderBy('created_at', 'asc')
-      .first();
-    if (descriptionComment?.note) {
-      rawDescription = safeString(descriptionComment.note);
-    }
-  }
-  // formatBlockNoteContent returns { html:'', text:'' } when the input is
-  // empty or is a BlockNote blob that has no extractable text — do NOT fall
-  // back to rawDescription here because it may be raw JSON which we'd
-  // otherwise leak into the email body.
-  const descriptionFormatting = formatBlockNoteContent(rawDescription);
-  const descriptionText = descriptionFormatting.text.trim();
-  const description = descriptionText || 'No description provided.';
-  const descriptionHtml = descriptionText
-    ? descriptionFormatting.html
-    : `<p>${description}</p>`;
+  // Email-ingested tickets store the inbound body as the first comment, not on
+  // the ticket row, so the summary emails look there too.
+  const rawDescription = await resolveTicketRawDescription(
+    ticket as Record<string, unknown>,
+    { db, tenantId }
+  );
+  const descriptionParts = await buildTicketDescriptionEmailParts({
+    db,
+    tenantId,
+    ticketId: ticket.ticket_id,
+    rawDescription,
+  });
+  const description = descriptionParts.text;
+  const descriptionHtml = descriptionParts.html;
 
   const requesterDetailsForText = requesterDetails;
   const assignedDetailsForText = assignedDetails;
@@ -1336,7 +1400,15 @@ async function buildTicketSummaryEmailContext(
     metaLine
   };
 
-  return { baseTicketContext, priorityName, boardName, internalUrl, portalUrl };
+  return {
+    baseTicketContext,
+    priorityName,
+    boardName,
+    internalUrl,
+    portalUrl,
+    // Inline images of the description, as CID parts every send of this context must carry.
+    descriptionAttachments: descriptionParts.attachments,
+  };
 }
 
 async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
@@ -1462,7 +1534,7 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       });
     }
 
-    const { baseTicketContext, priorityName, boardName, internalUrl, portalUrl } =
+    const { baseTicketContext, priorityName, boardName, internalUrl, portalUrl, descriptionAttachments } =
       await buildTicketSummaryEmailContext(db, tenantId, ticket, creatorUserId);
 
     const buildContext = (url: string) => ({
@@ -1500,7 +1572,15 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       }
 
       sentEmails.add(key);
-      await sendNotificationIfEnabled({ ...params, audienceContent: TICKET_FACTS_AUDIENCE, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id }, subtypeName, recipientUserId ?? undefined);
+      // Every template this handler sends (ticket-created, its client variant and
+      // ticket-board-created) renders the description, so its inline images ride along.
+      await sendNotificationIfEnabled({
+        ...params,
+        attachments: params.attachments ?? descriptionAttachments,
+        audienceContent: TICKET_FACTS_AUDIENCE,
+        mailClass: 'ticket',
+        boardId: params.boardId ?? ticket.board_id,
+      }, subtypeName, recipientUserId ?? undefined);
     };
     const activeWatcherEmails = extractActiveWatcherEmails(ticket.attributes);
 
@@ -1676,7 +1756,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
       return;
     }
 
-    const { baseTicketContext, priorityName, boardName, internalUrl } =
+    const { baseTicketContext, priorityName, boardName, internalUrl, descriptionAttachments } =
       await buildTicketSummaryEmailContext(db, tenantId, ticket, actorUserId);
 
     const statusNames = await tenantDb(db, tenantId).table('statuses')
@@ -1712,6 +1792,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
         subject: statusSubject,
         template: 'ticket-board-status-entered',
         context,
+        attachments: descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
         mailClass: 'ticket',
         boardId: ticket.board_id,
@@ -1734,6 +1815,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
         subject: statusSubject,
         template: 'ticket-board-status-entered',
         context,
+        attachments: descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
         mailClass: 'ticket',
         boardId: ticket.board_id,
@@ -1776,7 +1858,6 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
 
   const { payload } = event;
   const { tenantId } = payload;
-  const suppression = resolveTicketNotificationSuppression(payload);
   // Resolve userId from domain-specific field (updatedByUserId) or base field (actorUserId),
   // falling back to legacy userId for backward compatibility
   const updaterUserId = (payload as any).updatedByUserId || payload.actorUserId || (payload as any).userId;
@@ -1804,6 +1885,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       ticketId: payload.ticketId
     });
     const db = await getConnection(tenantId);
+    const suppression = resolveTicketNotificationSuppression(payload);
 
     console.log('[EmailSubscriber] Fetching ticket details from database:', {
       ticketId: payload.ticketId,
@@ -1916,22 +1998,21 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The ticket-updated templates show the change list, not the description, so
+    // its images are not inlined here (they would ride along as orphan parts).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     // Format changes with database lookups
-    const formattedChanges = await formatChanges(db, payload.changes || {}, tenantId, emailTimeZone, emailLocale);
+    const changeItems = await resolveChangeItems(db, payload.changes || {}, tenantId, emailTimeZone, emailLocale);
+    const formattedChanges = renderChangeItemsHtml(changeItems);
 
     // Get updater's name
     const updater = updaterUserId
@@ -1946,6 +2027,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -1965,6 +2047,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       categoryDetails,
       locationSummary,
       changes: formattedChanges,
+      changeItems,
       updatedBy: updater ? `${updater.first_name} ${updater.last_name}` : 'System'
     };
 
@@ -2117,31 +2200,30 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
 }
 
 /**
- * Format multiple accumulated changes into an HTML fragment.
- * Each updater gets a header (name · timestamp) followed by a list of field changes.
+ * Resolve bundled updates into one group per update: the updater (never a raw id),
+ * the local timestamp, and that update's change items.
  */
-async function formatAccumulatedChanges(
+async function resolveAccumulatedChangeGroups(
   db: any,
   accumulatedChanges: AccumulatedChange[],
   tenantId: string,
   timeZone: string = 'UTC',
   locale: string = 'en'
-): Promise<string> {
-  const formattedSections: string[] = [];
+): Promise<EmailChangeGroup[]> {
+  const groups: EmailChangeGroup[] = [];
 
-  for (let i = 0; i < accumulatedChanges.length; i += 1) {
-    const changeSet = accumulatedChanges[i];
+  for (const changeSet of accumulatedChanges) {
     const updater = changeSet.userId
       ? await tenantDb(db, tenantId).table('users')
           .where({ user_id: changeSet.userId })
           .first()
       : null;
     // Never render a raw id: no user row (or no userId at all) reads as System.
-    const updaterName = updater
+    const updatedBy = updater
       ? `${updater.first_name} ${updater.last_name}`
       : 'System';
 
-    const timestamp = new Date(changeSet.timestamp).toLocaleString(locale, {
+    const updatedAt = new Date(changeSet.timestamp).toLocaleString(locale, {
       month: 'short',
       day: '2-digit',
       year: 'numeric',
@@ -2151,33 +2233,48 @@ async function formatAccumulatedChanges(
       timeZoneName: 'short'
     });
 
-    const items = await Promise.all(
-      Object.entries(changeSet.changes).map(async ([field, value]): Promise<string> => {
-        const fieldLabel = formatFieldName(field);
-        if (typeof value === 'object' && value !== null && ('old' in value || 'new' in value)) {
-          const { old: oldVal, new: newVal } = value as { old?: unknown; new?: unknown };
-          if (oldVal !== undefined && newVal !== undefined) {
-            const resolvedOldValue = await resolveValue(db, field, oldVal, tenantId, timeZone, locale);
-            const resolvedNewValue = await resolveValue(db, field, newVal, tenantId, timeZone, locale);
-            return renderChangeItemHtml(fieldLabel, resolvedOldValue, resolvedNewValue);
-          }
-          const presentVal = newVal !== undefined ? newVal : oldVal;
-          const resolvedValue = await resolveValue(db, field, presentVal, tenantId, timeZone);
-          return renderChangeItemHtml(fieldLabel, null, resolvedValue);
-        }
-        const resolvedValue = await resolveValue(db, field, value, tenantId, timeZone, locale);
-        return renderChangeItemHtml(fieldLabel, null, resolvedValue);
-      })
-    );
-
-    const isLast = i === accumulatedChanges.length - 1;
-    const sectionStyle = isLast ? CHANGE_SECTION_LAST_STYLE : CHANGE_SECTION_STYLE;
-    const header = `<div style="${CHANGE_SECTION_HEADER_STYLE}">${escapeHtml(updaterName)} <span style="${CHANGE_SECTION_TIMESTAMP_STYLE}">· ${escapeHtml(timestamp)}</span></div>`;
-    const list = items.length > 0 ? `<ul style="${CHANGE_LIST_STYLE}">${items.join('')}</ul>` : '';
-    formattedSections.push(`<div style="${sectionStyle}">${header}${list}</div>`);
+    const items = await resolveChangeItems(db, changeSet.changes, tenantId, timeZone, locale);
+    groups.push({ updatedBy, updatedAt, items });
   }
 
-  return formattedSections.join('');
+  return groups;
+}
+
+/**
+ * Flatten bundled updates for {{#each ticket.changeItems}}: the first item of each
+ * update carries its updater and time so a template can print a heading there.
+ */
+function flattenChangeGroups(groups: EmailChangeGroup[]): EmailChangeItem[] {
+  return groups.flatMap((group) =>
+    group.items.map((item, index) =>
+      index === 0 ? { ...item, updatedBy: group.updatedBy, updatedAt: group.updatedAt } : item
+    )
+  );
+}
+
+/**
+ * The legacy `ticket.changes` fragment for bundled updates: each updater gets a
+ * header (name · timestamp) followed by a list of field changes.
+ */
+function renderChangeGroupsHtml(groups: EmailChangeGroup[]): string {
+  return groups.map((group, i) => {
+    const sectionStyle = i === groups.length - 1 ? CHANGE_SECTION_LAST_STYLE : CHANGE_SECTION_STYLE;
+    const header = `<div style="${CHANGE_SECTION_HEADER_STYLE}">${escapeHtml(group.updatedBy)} <span style="${CHANGE_SECTION_TIMESTAMP_STYLE}">· ${escapeHtml(group.updatedAt)}</span></div>`;
+    return `<div style="${sectionStyle}">${header}${renderChangeItemsHtml(group.items)}</div>`;
+  }).join('');
+}
+
+/**
+ * Format multiple accumulated changes into the legacy `ticket.changes` HTML fragment.
+ */
+async function formatAccumulatedChanges(
+  db: any,
+  accumulatedChanges: AccumulatedChange[],
+  tenantId: string,
+  timeZone: string = 'UTC',
+  locale: string = 'en'
+): Promise<string> {
+  return renderChangeGroupsHtml(await resolveAccumulatedChangeGroups(db, accumulatedChanges, tenantId, timeZone, locale));
 }
 
 /** Display string for the "Updated By" row of an accumulated-update email. */
@@ -2238,8 +2335,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       return;
     }
 
-    const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents);
     const db = await getConnection(tenantId);
+    // Pairing is fixed by the published event, not mutable delivery-time settings.
+    const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents);
 
     // Get current ticket details (may have changed since accumulation started)
     const ticket = await getCachedTicketForEmail(db, tenantId, ticketId);
@@ -2252,17 +2350,14 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       return;
     }
 
-    const accumulatedChanges: AccumulatedChange[] = accumulatedEvents
-      .map((accumulatedEvent) => ({
-        timestamp: accumulatedEvent.timestamp,
-        userId: accumulatedEvent.userId,
-        changes: (
-          (accumulatedEvent.payload as {
-            changes?: Record<string, { old?: unknown; new?: unknown }>;
-          }).changes ?? {}
-        ),
-      }))
-      .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
+    // Internal recipients (assignee, additional resources, internal watchers)
+    // keep today's rule below (every()-based) and see every change in the
+    // batch; contact-facing recipients (the primary contact, external
+    // watchers) only ever see the subset `contactFacingChanges` carries. See
+    // splitAccumulatedChangesForContact for why the two differ.
+    const { allChanges: accumulatedChanges, contactFacingChanges } = splitAccumulatedChangesForContact(
+      accumulatedEvents,
+    );
 
     if (accumulatedChanges.length === 0) {
       logger.info('[TicketEmailSubscriber] Skipping accumulated ticket update with no changes', {
@@ -2345,29 +2440,48 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The ticket-updated templates show the change list, not the description, so
+    // its images are not inlined here (they would ride along as orphan parts).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     // Resolve timezone for email formatting (tenant-level, no single userId for accumulated changes)
     const emailTimeZone = await resolveEffectiveTimeZone(db, tenantId);
     // Tenant-level locale (no single recipient); falls back to system default 'en'.
     const emailLocale = await getTenantDefaultLocale(tenantId);
 
-    // Format all accumulated changes
-    const formattedChanges = await formatAccumulatedChanges(db, accumulatedChanges, tenantId, emailTimeZone, emailLocale);
+    // Format all accumulated changes (internal recipients see this full set).
+    const changeGroups = await resolveAccumulatedChangeGroups(db, accumulatedChanges, tenantId, emailTimeZone, emailLocale);
+    const changeItems = flattenChangeGroups(changeGroups);
+    const formattedChanges = renderChangeGroupsHtml(changeGroups);
+
+    // The contact-facing subset — only ever smaller, often empty. When no event
+    // in the batch asked for suppression it *is* the full set (the common case),
+    // so the resolved groups are reused rather than resolved a second time: each
+    // resolution costs a users lookup per change-set plus the change-item lookups.
+    const contactChangeGroups = contactFacingChanges.length === accumulatedChanges.length
+      ? changeGroups
+      : contactFacingChanges.length > 0
+        ? await resolveAccumulatedChangeGroups(db, contactFacingChanges, tenantId, emailTimeZone, emailLocale)
+        : [];
+    const contactChangesAreAllChanges = contactChangeGroups === changeGroups;
+    const contactChangeItems = contactChangesAreAllChanges ? changeItems : flattenChangeGroups(contactChangeGroups);
+    const contactFormattedChanges = contactChangesAreAllChanges ? formattedChanges : renderChangeGroupsHtml(contactChangeGroups);
 
     const updatedByDisplay = await resolveUpdatedByDisplay(db, tenantId, accumulatedChanges);
+    // "Updated by" has to name the same people the copy's change list does: an agent
+    // whose only change in the batch was suppressed for the contact (a status that rode
+    // with a customer reply) is not in the contact's list and must not be in its byline.
+    const contactUpdatedByDisplay = contactChangesAreAllChanges
+      ? updatedByDisplay
+      : await resolveUpdatedByDisplay(db, tenantId, contactFacingChanges);
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -2375,6 +2489,7 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -2393,14 +2508,29 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       subcategory: subcategoryName || 'Not specified',
       categoryDetails,
       locationSummary,
-      changes: formattedChanges,
       updatedBy: updatedByDisplay,
-      updateCount: accumulatedChanges.length,
     };
 
+    // Internal recipients (assignee, additional resources, internal watchers):
+    // every change in the batch, as before.
     const buildContext = (url: string) => ({
       ticket: {
         ...baseTicketContext,
+        changes: formattedChanges,
+        changeItems,
+        updateCount: accumulatedChanges.length,
+        url,
+      },
+    });
+    // Contact-facing recipients (the primary contact, external watchers): only
+    // the changes from events that did not suppress their copy.
+    const buildContactContext = (url: string) => ({
+      ticket: {
+        ...baseTicketContext,
+        changes: contactFormattedChanges,
+        changeItems: contactChangeItems,
+        updateCount: contactFacingChanges.length,
+        updatedBy: contactUpdatedByDisplay,
         url,
       },
     });
@@ -2434,8 +2564,10 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
 
     // Build subject line indicating multiple updates if applicable
     const subjectSuffix = accumulatedChanges.length > 1 ? ` (${accumulatedChanges.length} updates)` : '';
+    // The contact's copy only ever counts the changes it will actually show.
+    const contactSubjectSuffix = contactFacingChanges.length > 1 ? ` (${contactFacingChanges.length} updates)` : '';
 
-    if (!shouldSendContactFacingTicketEmail(suppression)) {
+    if (!shouldSendContactFacingTicketEmail(suppression) || contactFacingChanges.length === 0) {
       logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated contact notification due to suppression', {
         ticketId,
         tenantId,
@@ -2447,9 +2579,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
         contactId: primaryContactId,
         to: primaryEmail,
         addressedAs: 'client',
-        subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+        subject: `Ticket Updated: ${ticket.title}${contactSubjectSuffix}`,
         template: 'ticket-updated',
-        context: buildContext(portalUrl),
+        context: buildContactContext(portalUrl),
         replyContext: {
           ticketId: ticket.ticket_id || ticketId,
           threadId: ticket.email_metadata?.threadId
@@ -2506,7 +2638,13 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       activeWatcherEmails,
       async (watcherEmail) => {
         const isInternalWatcher = internalWatcherEmails.has(normalizeRecipientEmail(watcherEmail));
-        if (!shouldSendTicketWatcherEmail(suppression, isInternalWatcher)) {
+        // An external (contact-like) watcher follows the same per-event
+        // filtering as the primary contact — an internal watcher keeps seeing
+        // every change in the batch.
+        if (
+          !shouldSendTicketWatcherEmail(suppression, isInternalWatcher)
+          || (!isInternalWatcher && contactFacingChanges.length === 0)
+        ) {
           logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated watcher email due to suppression', {
             ticketId,
             tenantId,
@@ -2520,9 +2658,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
           ...emailEntityContext,
           to: watcherEmail,
           addressedAs: isInternalWatcher ? 'msp' : 'client',
-          subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+          subject: `Ticket Updated: ${ticket.title}${isInternalWatcher ? subjectSuffix : contactSubjectSuffix}`,
           template: 'ticket-updated',
-          context: buildContext(isInternalWatcher ? internalUrl : portalUrl),
+          context: isInternalWatcher ? buildContext(internalUrl) : buildContactContext(portalUrl),
           replyContext: {
             ticketId: ticket.ticket_id || ticketId,
             threadId: ticket.email_metadata?.threadId
@@ -2662,19 +2800,17 @@ async function sendTicketAssignedNotifications(
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // ticket-assigned and ticket-team-assigned both render the description, so its
+    // images go out as CID parts on every send that carries this context.
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+    });
+    const description = descriptionParts.text;
+    const descriptionAttachments = descriptionParts.attachments;
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -2682,6 +2818,7 @@ async function sendTicketAssignedNotifications(
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -2758,6 +2895,7 @@ async function sendTicketAssignedNotifications(
         subject: `You have been assigned to ticket: ${ticket.title}`,
         template: 'ticket-assigned',
         context: buildContext(internalUrl),
+        attachments: descriptionAttachments,
         replyContext
       }, 'Ticket Assigned', ticket.assigned_to);
     }
@@ -2803,6 +2941,7 @@ async function sendTicketAssignedNotifications(
         subject: `Team Assigned to Your Ticket: ${ticket.title}`,
         template: 'ticket-team-assigned',
         context: teamContext,
+        attachments: descriptionAttachments,
         replyContext
       }, 'Ticket Team Assigned');
     } else if (isValidEmail(primaryEmail) && ticket.assigned_to) {
@@ -2874,6 +3013,7 @@ async function sendTicketAssignedNotifications(
             subject: `You have been added as additional resource to ticket: ${ticket.title}`,
             template: 'ticket-assigned',
             context: buildContext(internalUrl),
+            attachments: descriptionAttachments,
             replyContext
           }, 'Ticket Assigned', resource.user_id);
         }
@@ -2901,6 +3041,7 @@ async function sendTicketAssignedNotifications(
             context: {
               ticket: { ...baseTicketContext, teamName, url: isInternalWatcher ? internalUrl : portalUrl },
             },
+            attachments: descriptionAttachments,
             replyContext
           }, 'Ticket Team Assigned');
         },
@@ -3112,19 +3253,17 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The comment templates quote the comment, not the description, so the
+    // description's images are not inlined here (they would ride along as orphan parts).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     // Get all additional resources
     const additionalResources = await fetchAdditionalTicketResources(db, tenantId, payload.ticketId);
@@ -3134,11 +3273,12 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     const inlineCommentImageRewrite = await optionalEmailData(
       'the comment inline images',
       { html: commentFormatting.html, attachments: [], outcomes: [] },
-      () => rewriteTicketCommentImagesToCid({
+      () => rewriteTicketImagesToCid({
         db,
         tenantId,
         ticketId: payload.ticketId,
         html: commentFormatting.html,
+        cidScope: 'comment',
       }),
       { tenantId, ticketId: payload.ticketId, commentId: payload.comment?.id },
     );
@@ -3171,6 +3311,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -3249,7 +3390,23 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     // One-off Cc/Bcc are a public-reply feature. Ignore them on an internal
     // note even if the row carries them, so a hand-edited row can never leak
     // an internal note outside the MSP.
-    const oneOffRecipients = isPublicComment ? commentEmailRecipients : null;
+    let oneOffRecipients = isPublicComment ? commentEmailRecipients : null;
+    if (oneOffRecipients && (suppression.suppressContactNotifications || suppression.suppressInternalNotifications)) {
+      // Filter before building either the requester headers or the fallback.
+      // Bare addresses use the same tenant/ticket-scoped classification as watchers.
+      const internalEmails = await resolveInternalWatcherEmails(
+        db, tenantId,
+        [...oneOffRecipients.cc, ...oneOffRecipients.bcc].map((entry) => entry.email),
+        { ticketId: payload.ticketId },
+      );
+      const allowed = (entry: CommentEmailRecipient) => shouldSendTicketCommentNotification(
+        suppression, internalEmails.has(normalizeRecipientEmail(entry.email)) ? 'internal' : 'contact',
+      );
+      oneOffRecipients = {
+        cc: oneOffRecipients.cc.filter(allowed),
+        bcc: oneOffRecipients.bcc.filter(allowed),
+      };
+    }
     // The requester is the `To` of the combined message and the author already
     // knows what they wrote, so neither belongs in Cc/Bcc.
     const {
@@ -3432,8 +3589,8 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     }
 
     // No requester mail went out (no address, suppressed, or the requester is
-    // the author) but the agent still chose explicit recipients. Send them the
-    // comment directly rather than dropping it. A message with several Bcc
+    // the author) but the agent still chose unsuppressed explicit recipients.
+    // Send them the comment directly. A message with several Bcc
     // addresses and an empty To is rejected by some providers, so a Bcc-only
     // list becomes one message per address.
     // A tenant that switched comment notifications off also lands here, and the
@@ -3639,6 +3796,81 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
+    // Board notification rules (trigger: client replied on an unassigned ticket). The reply flips
+    // the response state to "waiting on internal" but reaches nobody when the ticket has no
+    // assignee, so the rule's users and teams are mailed. `author_type` (already read from the
+    // comment row above) is the single author classification: 'client' is a portal user or an
+    // inbound email from a contact. Deliberately NOT deduped against watchers the way the
+    // created/status triggers are: a client-authored comment sends watchers no standard email, so
+    // excluding them would silence a watcher who is a rule recipient. `sentEmails` already keeps
+    // every recipient to one message.
+    if (
+      isPublicComment &&
+      commentAuthorType === 'client' &&
+      !ticket.assigned_to &&
+      !ticket.is_closed &&
+      ticket.board_id &&
+      shouldSendTicketCommentNotification(suppression, 'internal')
+    ) {
+      const { users: ruleUsers, addresses: ruleAddresses } = await resolveBoardNotificationAudience(
+        db,
+        tenantId,
+        { kind: 'client_reply_unassigned', boardId: ticket.board_id },
+        { excludeUserIds: [commentAuthorUserId] }
+      );
+      // Only principals go through the visibility filter. Plain addresses have no principal.
+      const ruleRecipients = ruleUsers.length > 0
+        ? await filterRecipientsWhoCanReadTicket(db, tenantId, payload.ticketId, ruleUsers)
+        : [];
+      const boardReplySubject = `Client Reply, Unassigned on ${boardName} • ${ticket.title}`;
+      const boardReplyReplyContext = {
+        ticketId: ticket.ticket_id || payload.ticketId,
+        commentId: payload.comment?.id,
+        threadId: ticket.email_metadata?.threadId,
+      };
+      for (const recipient of ruleRecipients) {
+        await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          to: recipient.email,
+          addressedAs: 'msp',
+          subject: boardReplySubject,
+          template: 'ticket-board-client-reply-unassigned',
+          context: buildContext(internalUrl),
+          replyContext: boardReplyReplyContext,
+          attachments: inlineCommentImageAttachments,
+        }, 'Board Client Reply Unassigned', recipient.userId);
+      }
+
+      // Address recipients: same template and subtype as users, no recipientUserId (no principal,
+      // so no per-user preference). `issueReplyToken: false` keeps the thread headers but mints no
+      // reply token, so a reply is matched by thread headers, which check the sender.
+      let addressesSent = 0;
+      for (const address of ruleAddresses) {
+        const sentToAddress = await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          to: address.email,
+          addressedAs: 'msp',
+          subject: boardReplySubject,
+          template: 'ticket-board-client-reply-unassigned',
+          context: buildContext(internalUrl),
+          replyContext: { ...boardReplyReplyContext, issueReplyToken: false },
+          attachments: inlineCommentImageAttachments,
+        }, 'Board Client Reply Unassigned');
+        if (sentToAddress) addressesSent += 1;
+      }
+      if (addressesSent > 0) {
+        // Never log the addresses themselves.
+        logger.info('[TicketEmailSubscriber] Sent board notification rule emails to address recipients (client reply on unassigned ticket)', {
+          eventId: event.id,
+          ticketId: payload.ticketId,
+          boardId: ticket.board_id,
+          addressCount: addressesSent,
+        });
+      }
+    }
+
   } catch (error) {
     logger.error('Error handling ticket comment added event:', {
       error,
@@ -3776,19 +4008,17 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The close templates show the resolution and the detail blocks, not the
+    // description, so its images are not inlined here (orphan parts otherwise).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     const optionalMeta = { tenantId, ticketId: payload.ticketId };
     const changes = await optionalEmailData('the close change list', '',
@@ -3829,10 +4059,60 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
+    // One hour-block lookup per client per event, shared by the master ticket
+    // and every bundled child (bundle children normally share the master's client).
+    const hourBlockByClient = new Map<string, Promise<number>>();
+    const resolveHourBlockMinutes: HourBlockMinutesResolver = (clientId) => {
+      let lookup = hourBlockByClient.get(clientId);
+      if (!lookup) {
+        lookup = getAvailableHourBlockMinutes(db, tenantId, clientId);
+        hourBlockByClient.set(clientId, lookup);
+      }
+      return lookup;
+    };
+
+    // Fetch each ticket's data once; format it after the actual recipient and locale are known.
+    const masterDetailRows = await fetchTicketEmailDetailRows(
+      db, tenantId, [ticket.ticket_id],
+    ).catch((error): Map<string, TicketDetailRows> | null => {
+      logger.warn('[TicketEmailSubscriber] Failed to fetch ticket email detail rows; sending without details:', {
+        ticketId: ticket.ticket_id,
+        tenantId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return null;
+    });
+    const detailBlocksByTicketAndLocale = new Map<string, Promise<TicketEmailDetailBlocks>>();
+    const detailsForTicket = (
+      ticketId: string,
+      clientId: string | null | undefined,
+      rows: Map<string, TicketDetailRows> | null,
+    ): TicketDetailsForLocale => (locale) => {
+      const key = JSON.stringify([ticketId, locale]);
+      let blocks = detailBlocksByTicketAndLocale.get(key);
+      if (!blocks) {
+        blocks = rows
+          ? buildTicketEmailDetailBlocksFromRows(
+            ticketId, clientId, rows, emailTimeZone, locale, resolveHourBlockMinutes,
+          ).catch((error) => {
+            logger.warn('[TicketEmailSubscriber] Failed to build ticket email detail blocks; sending without details:', {
+              ticketId,
+              tenantId,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            });
+            return emptyTicketEmailDetailBlocks(locale);
+          })
+          : Promise.resolve(emptyTicketEmailDetailBlocks(locale));
+        detailBlocksByTicketAndLocale.set(key, blocks);
+      }
+      return blocks;
+    };
+    const masterDetailsForLocale = detailsForTicket(ticket.ticket_id, ticket.client_id, masterDetailRows);
     const baseTicketContext = {
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -3853,6 +4133,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       locationSummary,
       changes,
       closedBy,
+      ...emptyTicketEmailDetailBlocks(emailLocale),
       // Client-safe by default: every context that spreads this base is
       // external except internalContext, which overrides the body below.
       resolution: externalResolutionHtml
@@ -3914,6 +4195,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       // fallback below never treats a gated send as "the requester was reached".
       return sendNotificationIfEnabled({
         ...params,
+        detailBlocksForLocale: params.detailBlocksForLocale ?? masterDetailsForLocale,
         audienceContent: params.context === internalContext ? internalCloseAudience : TICKET_FACTS_AUDIENCE,
         mailClass: 'ticket',
         boardId: params.boardId ?? ticket.board_id,
@@ -3961,6 +4243,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
         tenantId,
         ...emailEntityContext,
         contactId: primaryContactId,
+        recipientClientId: ticket.client_id || undefined,
         to: primaryEmail,
         addressedAs: 'client',
         subject: `Ticket Closed: ${ticket.title}`,
@@ -4026,6 +4309,18 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
 
       if (bundleChildren.length > 0) {
         const bundlePortalCtx = await resolvePortalLinkContext(db, tenantId);
+        // Same supplemental rule as the master: one batched fetch for every
+        // child; if it fails, children are still sent without details.
+        const childDetailRows = await fetchTicketEmailDetailRows(
+          db, tenantId, bundleChildren.map((child) => child.ticket_id),
+        ).catch((error): Map<string, TicketDetailRows> | null => {
+          logger.warn('[TicketEmailSubscriber] Failed to fetch bundled child detail rows; sending without details:', {
+            ticketIds: bundleChildren.map((child) => child.ticket_id),
+            tenantId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          });
+          return null;
+        });
         for (const child of bundleChildren) {
           const childPrimaryEmail = safeString(child.contact_email) || safeString(child.client_email);
           if (!childPrimaryEmail) continue;
@@ -4040,11 +4335,11 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
           }
 
           const { portalUrl: childPortalUrl } = buildTicketLinks(bundlePortalCtx, child.ticket_id);
-
           await sendIfUnique({
             tenantId,
             entityType: 'ticket',
             entityId: child.ticket_id,
+            detailBlocksForLocale: detailsForTicket(child.ticket_id, child.client_id, childDetailRows),
             to: childPrimaryEmail,
             addressedAs: 'client',
             subject: `Ticket Closed: ${ticket.title}`,
@@ -4268,6 +4563,9 @@ async function dispatchTicketEmailHandlers(validatedEvent: any): Promise<void> {
 export const ticketEmailSubscriberTestHarness = {
   resolveTicketNotificationSuppression,
   resolveAccumulatedTicketNotificationSuppression,
+  splitAccumulatedChangesForContact,
+  isContactSuppressedEvent,
+  handleAccumulatedTicketUpdates,
   shouldSendContactFacingTicketEmail,
   shouldSendInternalTicketEmail,
   shouldSendTicketCommentNotification,
@@ -4282,6 +4580,9 @@ export const ticketEmailSubscriberTestHarness = {
   handleTicketClosed,
   handleTicketEvent,
   formatAccumulatedChanges,
+  resolveChangeItems,
+  resolveAccumulatedChangeGroups,
+  flattenChangeGroups,
   resolveUpdatedByDisplay,
 };
 

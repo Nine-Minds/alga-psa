@@ -1,3 +1,8 @@
+import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
+import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment, assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
+import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
  * Shared Ticket Model - Core business logic for ticket operations
@@ -11,9 +16,13 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
-  nativeReplyAudience, nativeThreadAudience, type CommentAudienceReader, type NativeCommentAudience,
+  nativeReplyAudience,
+  nativeThreadAudience,
+  type NativeCommentAudience,
 } from '../lib/commentAudience';
+import { type ContentAudienceReader } from '../lib/contentAudience';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { assertHumanWorkAssignee } from '../lib/humanWork/assertHumanWorkAssignee';
 import { v4 as uuidv4 } from 'uuid';
@@ -27,11 +36,23 @@ import { prepareCommentEmailRecipients } from '../lib/tickets/commentEmailRecipi
 import { loadTicketRequesterIdentity, resolveTicketRequesterLabel } from '../lib/ticketRequesterDisplay';
 import { SharedNumberingService } from '../services/numberingService';
 import { applyBoardDefaultWatchers } from '../lib/tickets/boardDefaultWatchers';
+import { applyBoardDefaultTeam, resolveBoardDefaultRouting } from '../lib/tickets/boardDefaultRouting';
 import { TicketWatcherService } from '../services/tickets/ticketWatcherService';
 import { parseTicketWatchListAttributes } from '../lib/tickets/watchList';
 import { resolveAssetBillingProfileId } from './assetBillingProfileModel';
 import { resolveContactLocationId, shouldResolveContactLocation } from './contactLocation';
+import {
+  BoardFieldRuleError,
+  prepareTicketCreateFields,
+  prepareTicketFieldPatch,
+  type BoardFieldPolicy,
+} from '../lib/tickets/boardFieldRules';
+import {
+  recordBoardFieldFallback,
+  type BoardFieldSelection,
+} from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -41,6 +62,15 @@ const TICKET_ORIGINS = {
   API: 'api',
   RECURRING: 'recurring',
 } as const;
+
+/** The activity source that matches how the ticket arrived. */
+function ticketActivitySourceForOrigin(origin?: string | null, source?: string | null): string {
+  if (origin === TICKET_ORIGINS.INBOUND_EMAIL || source === 'email') return TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL;
+  if (source === 'workflow') return TICKET_ACTIVITY_SOURCE.WORKFLOW;
+  if (origin === TICKET_ORIGINS.CLIENT_PORTAL) return TICKET_ACTIVITY_SOURCE.CLIENT_PORTAL;
+  if (origin === TICKET_ORIGINS.API) return TICKET_ACTIVITY_SOURCE.API;
+  return TICKET_ACTIVITY_SOURCE.SYSTEM;
+}
 
 // =============================================================================
 // VALIDATION SCHEMAS
@@ -144,6 +174,9 @@ export const ticketUpdateSchema = ticketSchema.partial().omit({
   duplicated_from_ticket_id: true,
   is_closed: true,
   created_from_template_id: true,
+  // D8: the ITIL level is the level of the ticket's priority, read from the priority row, so no
+  // caller (workflow `update_fields`, inbound webhook update) may send it.
+  itil_priority_level: true,
 });
 
 // Comment validation schema
@@ -189,8 +222,8 @@ export interface CreateTicketInput {
    */
   billing_profile_id?: string | null;
   status_id?: string;
-  assigned_to?: string;
-  assigned_team_id?: string;
+  assigned_to?: string | null;
+  assigned_team_id?: string | null;
   priority_id?: string;
   category_id?: string;
   subcategory_id?: string;
@@ -280,6 +313,13 @@ export interface ValidationOptions {
   skipSubcategoryValidation?: boolean;
   skipStatusBoardValidation?: boolean;
   allowEmptyFields?: boolean;
+  /**
+   * R6. How a priority or category that does not fit the board is handled: `refuse` (the default)
+   * throws a `BoardFieldRuleError` naming the field, `fallback` repairs the values — the board's
+   * default priority, no category — so an automated path never loses the ticket. Every creation
+   * path funnels through `createTicket`, so this is where the rule is applied once.
+   */
+  boardFieldPolicy?: BoardFieldPolicy;
 }
 
 export interface BusinessRuleResult {
@@ -342,7 +382,45 @@ export interface CreateCommentInput {
   /** Who may read this comment (see `nativeThreadAudience`). */
   collaboration_audience?: NativeCommentAudience;
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
-  audience_author?: CommentAudienceReader | null;
+  audience_author?: ContentAudienceReader | null;
+  /**
+   * Marks the comment as an imported record, whatever stamp it ends up with:
+   * it never moves the ticket's response state, so an import can neither start
+   * nor satisfy an SLA first-response clock and never publishes
+   * TICKET_RESPONSE_STATE_CHANGED. Silence is a property of the import, not of
+   * the date: a source comment whose stamp is unusable (so `historical` is
+   * dropped) and a source that carries no dates at all are just as silent.
+   */
+  imported?: boolean;
+  /**
+   * Stores the comment with its source timestamp instead of now. An author who
+   * is neither an Alga user nor a contact keeps their source name through
+   * `retained_attribution`. Implies `imported`.
+   *
+   * Invariants (shared with the REST historical path through
+   * `historicalCommentViolation`): the stamp is a real instant, not in the
+   * future, not before the ticket's `entered_at`, and not before the parent
+   * comment's `created_at`.
+   */
+  historical?: HistoricalCommentInput;
+  /**
+   * Retained attribution for an author with no Alga identity: the owner-local
+   * `collaboration_actor_references` row plus its name snapshot, rendered as
+   * "Name (Organization)". Requires `author_type: 'internal'` with no
+   * `author_id` and no `contact_id`, as the comments collaboration-actor
+   * CHECK does.
+   */
+  retained_attribution?: RetainedCommentAttribution;
+}
+
+export interface HistoricalCommentInput {
+  created_at: string;
+}
+
+export interface RetainedCommentAttribution {
+  actor_reference_id: string;
+  actor_display_name: string;
+  actor_organization_name: string;
 }
 
 export interface CreateCommentOutput {
@@ -579,7 +657,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
   },
   status_id: { kind: 'column', column: 'status_id' },
   assigned_to: { kind: 'column', column: 'assigned_to' },
-  assigned_team_id: { kind: 'column', column: 'assigned_team_id' },
+  assigned_team_id: { kind: 'excluded', reason: 'applied through the team assignment core after insert' },
   priority_id: { kind: 'column', column: 'priority_id' },
   category_id: { kind: 'column', column: 'category_id' },
   subcategory_id: { kind: 'column', column: 'subcategory_id' },
@@ -671,41 +749,13 @@ export function buildTicketCreateRow(
  * Message prefix for historical-input failures; the field path is embedded so
  * API callers can map the error to a 400 with a field path.
  */
-export const HISTORICAL_TICKET_ERROR_PREFIX = 'Invalid historical ticket';
+export { HISTORICAL_TICKET_ERROR_PREFIX } from '../lib/tickets/historicalTicket';
 
-function historicalTicketError(field: 'entered_at' | 'closed_at' | 'closed_by' | 'historical', message: string): Error {
-  return new Error(`${HISTORICAL_TICKET_ERROR_PREFIX} [${field}]: ${message}`);
-}
+/** Same contract for the comment side, so an importer can retry without the backdate. */
+export const HISTORICAL_COMMENT_ERROR_PREFIX = 'Invalid historical comment';
 
-/**
- * Checks the date invariants of `historical` that do not depend on the status.
- * Returns the parsed instants.
- */
-function validateHistoricalDates(
-  historical: HistoricalTicketInput,
-  now: Date,
-): { enteredAt: Date; closedAt: Date | null } {
-  const enteredAt = new Date(historical.entered_at);
-  if (Number.isNaN(enteredAt.getTime())) {
-    throw historicalTicketError('entered_at', 'entered_at must be a valid datetime');
-  }
-  if (enteredAt.getTime() > now.getTime()) {
-    throw historicalTicketError('entered_at', 'entered_at must not be in the future');
-  }
-  let closedAt: Date | null = null;
-  if (historical.closed_at) {
-    closedAt = new Date(historical.closed_at);
-    if (Number.isNaN(closedAt.getTime())) {
-      throw historicalTicketError('closed_at', 'closed_at must be a valid datetime');
-    }
-    if (closedAt.getTime() > now.getTime()) {
-      throw historicalTicketError('closed_at', 'closed_at must not be in the future');
-    }
-    if (closedAt.getTime() < enteredAt.getTime()) {
-      throw historicalTicketError('closed_at', 'closed_at must not be before entered_at');
-    }
-  }
-  return { enteredAt, closedAt };
+function historicalCommentError(violation: HistoricalCommentViolation): Error {
+  return new Error(`${HISTORICAL_COMMENT_ERROR_PREFIX} [${violation.field}]: ${violation.message}`);
 }
 
 // =============================================================================
@@ -946,6 +996,45 @@ export class TicketModel {
   }
 
   /**
+   * R2/R4/R6 on a create: resolves the board-owned fields in place.
+   *
+   * A standard category of another board becomes this board's copy; Impact × Urgency decides the
+   * priority on an ITIL board; a value that still does not fit is refused with a field error or
+   * repaired, depending on the policy the caller passed (R6). A create without a board has no
+   * board rule to apply.
+   *
+   * What the fall-back changed is written down by `recordBoardFieldFallback` after the row exists;
+   * the caller keeps the values it configured, because this one resolves them in place.
+   */
+  static async applyBoardFieldRules(
+    input: CreateTicketInput,
+    tenant: string,
+    trx: Knex.Transaction,
+    policy: BoardFieldPolicy
+  ): Promise<void> {
+    if (!input.board_id) return;
+
+    const prepared = await prepareTicketCreateFields(trx, tenant, {
+      boardId: input.board_id,
+      priorityId: input.priority_id ?? null,
+      categoryId: input.category_id ?? null,
+      subcategoryId: input.subcategory_id ?? null,
+      itilImpact: input.itil_impact ?? null,
+      itilUrgency: input.itil_urgency ?? null,
+      policy,
+    });
+
+    const [problem] = prepared.problems;
+    if (problem) throw new BoardFieldRuleError(problem);
+
+    input.priority_id = prepared.priority_id ?? undefined;
+    input.category_id = prepared.category_id ?? undefined;
+    input.subcategory_id = prepared.subcategory_id ?? undefined;
+    input.itil_impact = prepared.itil_impact ?? undefined;
+    input.itil_urgency = prepared.itil_urgency ?? undefined;
+  }
+
+  /**
    * Create a new ticket with retry logic for deadlock handling
    */
   static async createTicketWithRetry(
@@ -1075,6 +1164,19 @@ export class TicketModel {
       }
     }
 
+    // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
+    // whether a value that does not fit the board is refused (a person or API caller sees the
+    // error) or repaired (nobody would).
+    const boardFieldPolicy = validationOptions.boardFieldPolicy ?? 'refuse';
+    // What the caller asked for, before the rules resolve the fields in place: the fall-back's
+    // trace is written from this and the row, once the row exists.
+    const configuredBoardFields: BoardFieldSelection = {
+      priority_id: cleanedInput.priority_id ?? null,
+      category_id: cleanedInput.category_id ?? null,
+      subcategory_id: cleanedInput.subcategory_id ?? null,
+    };
+    await this.applyBoardFieldRules(cleanedInput, tenant, trx, boardFieldPolicy);
+
     // Perform business rule validation
     const businessRuleValidation = await this.validateBusinessRules(
       cleanedInput,
@@ -1101,15 +1203,7 @@ export class TicketModel {
         .where({ status_id: cleanedInput.status_id })
         .first('is_closed');
       historicalStatusIsClosed = status?.is_closed === true;
-      if (historicalStatusIsClosed && !historical.closed_at) {
-        throw historicalTicketError('closed_at', 'closed_at is required when status_id is a closed status');
-      }
-      if (!historicalStatusIsClosed && (historical.closed_at || historical.closed_by)) {
-        throw historicalTicketError(
-          historical.closed_at ? 'closed_at' : 'closed_by',
-          'closed_at and closed_by are only allowed when status_id is a closed status'
-        );
-      }
+      validateHistoricalStatus(historical, historicalStatusIsClosed);
     }
 
     // Single numbering entry point: applies the tenant's prefix, padding and
@@ -1139,6 +1233,10 @@ export class TicketModel {
     // (e.g. inbound To/Cc watchers) win over the defaults.
     const attributes: Record<string, unknown> =
       (await applyBoardDefaultWatchers(trx, tenant, cleanedInput.board_id, baseAttributes)) ?? {};
+    const boardDefaults = await resolveBoardDefaultRouting(trx, tenant, cleanedInput);
+    if (boardDefaults.assignedTo !== undefined) {
+      cleanedInput.assigned_to = boardDefaults.assignedTo;
+    }
 
     // Assemble the insert row through the exhaustive field-handling map so
     // every CreateTicketInput key is either persisted, transformed, or
@@ -1148,7 +1246,7 @@ export class TicketModel {
         ticket_id: ticketId,
         tenant,
         ticket_number: ticketNumber,
-        entered_at: enteredAt.toISOString(),
+        entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
         updated_at: now.toISOString(),
       },
       {
@@ -1187,8 +1285,38 @@ export class TicketModel {
     // Insert the ticket
     await tenantDb(trx, tenant).table('tickets').insert(dbData);
 
-    // A ticket a seat technician raises for their own client starts with client IT. Nothing is written for any other creator.
+    // Initialize the creator's seat responsibility before team routing can
+    // advance its revision. Both bookkeeping calls may write the same work row.
     await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
+
+    // Apply the team through the same core used by explicit team assignment.
+    // This stays in the creation transaction and precedes TICKET_CREATED so
+    // subscribers observe the final routing. Stale defaults are soft failures.
+    if (cleanedInput.assigned_team_id) {
+      cleanedInput.assigned_to = await assignTeamToTicketCore(trx, tenant, userId ?? null, ticketId, cleanedInput.assigned_team_id);
+    } else if (boardDefaults.defaultTeamId) {
+      await applyBoardDefaultTeam(
+        trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
+      );
+    }
+
+    // The fall-back's trace (R6/D7): one activity entry naming each configured board-owned field
+    // that did not fit and the value the ticket was saved with. The same function the writers that
+    // insert their own row call, so there is one opinion about what an adjustment is.
+    if (boardFieldPolicy === 'fallback') {
+      await recordBoardFieldFallback(trx, tenant, {
+        ticketId,
+        configured: configuredBoardFields,
+        used: {
+          priority_id: dbData.priority_id ?? null,
+          category_id: dbData.category_id ?? null,
+          subcategory_id: dbData.subcategory_id ?? null,
+        },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
+    }
 
     // Bring ticket_watchers in line with the initial attributes.watch_list (inbound To/Cc,
     // board defaults); the mirror is then rewritten from the table.
@@ -1297,7 +1425,7 @@ export class TicketModel {
       severity_id: cleanedInput.severity_id ?? null,
       urgency_id: cleanedInput.urgency_id ?? null,
       impact_id: cleanedInput.impact_id ?? null,
-      entered_at: enteredAt.toISOString(),
+      entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
       tenant
     };
   }
@@ -1392,11 +1520,12 @@ export class TicketModel {
 
     const validatedData = validation.data;
 
-    // Get current ticket state
+    // Serialize the assignment snapshot with its mutation, including team drops.
     const db = tenantDb(trx, tenant);
 
     const currentTicket = await db.table('tickets')
       .where({ ticket_id: ticketId })
+      .forUpdate()
       .first();
 
     if (!currentTicket) {
@@ -1404,7 +1533,11 @@ export class TicketModel {
     }
 
     // Clean up the data before update
+    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+    const nextTeamId = validatedData.assigned_team_id ?? null;
+    await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
+    delete updateData.assigned_team_id;
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&
@@ -1447,23 +1580,19 @@ export class TicketModel {
       }
     }
 
-    // If updating category or subcategory, ensure they are compatible
-    if (!validationOptions.skipCategoryValidation && ('subcategory_id' in updateData || 'category_id' in updateData)) {
-      const newSubcategoryId = updateData.subcategory_id;
-      const newCategoryId = updateData.category_id || currentTicket?.category_id;
-
-      if (newSubcategoryId) {
-        const categoryResult = await this.validateCategorySubcategoryRelationship(
-          newSubcategoryId,
-          newCategoryId,
-          tenant,
-          trx
-        );
-        if (!categoryResult.valid && categoryResult.error) {
-          throw new Error(categoryResult.error);
-        }
-      }
-    }
+    // R2/R4/R5/R6 for an update, applied in the model so the paths with no funnel of their own —
+    // workflow `tickets.update_fields` and the inbound webhook update — are covered too. Only what
+    // the patch touches is checked, so an unrelated edit still saves on a ticket whose stored
+    // values already break a rule (D3).
+    const patchProblems = await prepareTicketFieldPatch(
+      trx,
+      tenant,
+      currentTicket,
+      updateData,
+      validationOptions.boardFieldPolicy ?? 'refuse'
+    );
+    const [patchProblem] = patchProblems;
+    if (patchProblem) throw new BoardFieldRuleError(patchProblem);
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
@@ -1475,6 +1604,10 @@ export class TicketModel {
     }
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
+
+    let finalizeResourceReassignment = reassigning
+      ? await prepareTicketResourceReassignment(trx, tenant, ticketId, currentTicket.assigned_to, updateData.assigned_to)
+      : null;
 
     // Update the ticket
     const [updatedTicket] = await db.table('tickets')
@@ -1490,15 +1623,44 @@ export class TicketModel {
       throw new Error('Ticket not found or update failed');
     }
 
+    // A null intermediate principal may still resolve an explicitly supplied team.
+    // Keep detached resources until then; explicit principals finalize before seat cleanup.
+    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
+    }
+
     if ('assigned_to' in updateData && (updateData.assigned_to ?? null) !== (currentTicket.assigned_to ?? null)) {
       // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
       await recordTicketAssigneeChange(trx, tenant, ticketId);
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
+
+    // Clearing a principal drops its team unless this patch explicitly supplies one.
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, input.updated_by ?? userId ?? null, ticketId, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+    }
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Settle placement after explicit team resolution and resource finalization.
+      await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
+    const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
 
     // Publish update event if publisher provided
     if (eventPublisher) {
@@ -1507,7 +1669,7 @@ export class TicketModel {
           tenantId: tenant,
           ticketId: ticketId,
           userId: userId,
-          changes: buildTicketModelChanges(currentTicket, updateData),
+          changes: buildTicketModelChanges(currentTicket, finalChanges),
           metadata: {
             updated_fields: Object.keys(updateData)
           }
@@ -1536,105 +1698,6 @@ export class TicketModel {
       } catch (error) {
         console.error('Failed to track ticket update analytics:', error);
       }
-    }
-
-    return updatedTicket;
-  }
-
-  /**
-   * Handle assignment changes with ticket_resources table management
-   * This is the complex assignment logic extracted from server actions
-   */
-  static async updateTicketWithAssignmentChange(
-    ticketId: string,
-    updateData: UpdateTicketInput,
-    tenant: string,
-    trx: Knex.Transaction
-  ): Promise<any> {
-    const db = tenantDb(trx, tenant);
-
-    // Get current ticket state
-    const currentTicket = await db.table('tickets')
-      .where({ ticket_id: ticketId })
-      .first();
-
-    if (!currentTicket) {
-      throw new Error('Ticket not found');
-    }
-
-    // Check if we're updating the assigned_to field
-    const isChangingAssignment = 'assigned_to' in updateData &&
-                                updateData.assigned_to !== currentTicket.assigned_to;
-
-    if (!isChangingAssignment) {
-      // Regular update without changing assignment
-      return this.updateTicket(ticketId, updateData, tenant, trx);
-    }
-
-    // Handle the complex assignment change logic from server actions
-    // Step 1: Delete any ticket_resources where the new assigned_to is an additional_user_id
-    // to avoid constraint violations after the update
-    await db.table('ticket_resources')
-      .where({
-        ticket_id: ticketId,
-        additional_user_id: updateData.assigned_to
-      })
-      .delete();
-    
-    // Step 2: Get existing resources with the old assigned_to value
-    const existingResources = await db.table('ticket_resources')
-      .where({
-        ticket_id: ticketId,
-        assigned_to: currentTicket.assigned_to
-      })
-      .select('*');
-      
-    // Step 3: Store resources for recreation, excluding those that would violate constraints
-    // Explicitly type to avoid never[] inference
-    const resourcesToRecreate: any[] = [];
-    for (const resource of existingResources) {
-      // Skip resources where additional_user_id would equal the new assigned_to
-      if (resource.additional_user_id !== updateData.assigned_to) {
-        // Clone the resource but exclude the primary key fields
-        const { assignment_id, ...resourceData } = resource;
-        resourcesToRecreate.push(resourceData);
-      }
-    }
-    
-    // Step 4: Delete the existing resources with the old assigned_to
-    if (existingResources.length > 0) {
-      await db.table('ticket_resources')
-        .where({
-          ticket_id: ticketId,
-          assigned_to: currentTicket.assigned_to
-        })
-        .delete();
-    }
-    
-    // Step 5: Update the ticket with the new assigned_to
-    const [updatedTicket] = await db.table('tickets')
-      .where({ ticket_id: ticketId })
-      .update({
-        ...updateData,
-        ...ticketStatusClockPatch(trx, updateData.status_id),
-        ...ticketUpdateStamp(trx, updateData.updated_by ?? null)
-      })
-      .returning('*');
-      
-    // Step 6: Re-create the resources with the new assigned_to
-    for (const resourceData of resourcesToRecreate) {
-      await db.table('ticket_resources').insert({
-        ...resourceData,
-        assigned_to: updateData.assigned_to
-      });
-    }
-
-    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-    await recordTicketAssigneeChange(trx, tenant, ticketId);
-
-    // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if (updatedTicket && (await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
-      updatedTicket.assigned_to = null;
     }
 
     return updatedTicket;
@@ -1681,7 +1744,10 @@ export class TicketModel {
     const db = tenantDb(trx, tenant);
 
     // Verify ticket exists and belongs to tenant
-    const ticket = await db.table('tickets')
+    const ticketQuery = db.table('tickets');
+    // Read text for historical bounds: the PG Date parser discards microseconds.
+    if (input.historical) ticketQuery.select('*', trx.raw('entered_at::text as entered_at'));
+    const ticket = await ticketQuery
       .where({
         ticket_id: validatedData.ticket_id
       })
@@ -1710,6 +1776,24 @@ export class TicketModel {
     // Set only for a labelled (co-managed) thread; stays undefined for every native comment.
     let labelledAudience: string | undefined;
     const now = new Date();
+    // An imported comment is stored with the stamp it had in the source
+    // system. The ticket bound is checked here; the parent bound is checked
+    // once the parent row is loaded below.
+    const historical = input.historical;
+    // Imported either way: an importer that could not carry a date (or whose
+    // source has none) still gets the import's silence, not a live reply's
+    // side effects.
+    const imported = input.imported === true || Boolean(historical);
+    if (historical) {
+      const violation = historicalCommentViolation(historical.created_at, {
+        ticketEnteredAt: ticket.entered_at,
+        now,
+      });
+      if (violation) {
+        throw historicalCommentError(violation);
+      }
+    }
+    const stamp = historical ? historicalTimestamp(historical.created_at)! : now.toISOString();
 
     // Map legacy/alias author types to current enum: internal | client | unknown
     // Map to DB enum/text values that align with comment_author_type_new
@@ -1735,6 +1819,7 @@ export class TicketModel {
           ticket_id: 'parent.ticket_id',
           thread_id: 'parent.thread_id',
           deleted_at: 'parent.deleted_at',
+          parent_created_at: historical ? trx.raw('parent.created_at::text') : 'parent.created_at',
           thread_is_internal: 'thread.is_internal',
           thread_audience: 'thread.collaboration_audience',
         })
@@ -1742,6 +1827,7 @@ export class TicketModel {
         | {
             ticket_id: string;
             deleted_at?: Date | string | null;
+            parent_created_at?: Date | string | null;
             thread_id: string;
             thread_is_internal?: boolean | null;
             thread_audience?: string | null;
@@ -1758,6 +1844,16 @@ export class TicketModel {
 
       if (parent.deleted_at) {
         throw new Error('Cannot reply to a deleted comment');
+      }
+
+      if (historical) {
+        const violation = historicalCommentViolation(historical.created_at, {
+          parentCreatedAt: parent.parent_created_at,
+          now,
+        });
+        if (violation) {
+          throw historicalCommentError(violation);
+        }
       }
 
       // D1 (alga-2026-0002798): a client/contact author can never create an
@@ -1803,6 +1899,17 @@ export class TicketModel {
       ? { ...(validatedData.metadata ?? {}), email_recipients: emailRecipients }
       : validatedData.metadata;
 
+    // A source author with no Alga identity keeps their name through the
+    // owner-local collaboration reference; the CHECK requires author_type
+    // 'internal' with no user_id and no contact_id, so a caller that names
+    // either one is refused here rather than at the constraint.
+    const attribution = input.retained_attribution;
+    if (attribution && (dbAuthorType !== 'internal' || validatedData.author_id || validatedData.contact_id)) {
+      throw new Error(
+        'TicketModel.createComment: retained_attribution requires author_type "internal" with no author_id and no contact_id'
+      );
+    }
+
     const baseCommentData: any = {
       comment_id: commentId,
       tenant,
@@ -1817,8 +1924,9 @@ export class TicketModel {
       metadata: commentMetadata ? JSON.stringify(commentMetadata) : null,
       thread_id: threadId,
       parent_comment_id: parentCommentId,
-      created_at: now,
-      updated_at: now
+      created_at: stamp,
+      updated_at: stamp,
+      ...(attribution ?? {}),
     };
 
     if (!parentCommentId) {
@@ -1831,8 +1939,8 @@ export class TicketModel {
         is_internal: commentIsInternal,
         ...threadAudience,
         reply_count: 0,
-        last_activity_at: now,
-        created_at: now,
+        last_activity_at: stamp,
+        created_at: stamp,
         created_by: validatedData.author_id || null,
       });
     }
@@ -1845,11 +1953,16 @@ export class TicketModel {
         .where({ thread_id: threadId })
         .update({
           reply_count: trx.raw('reply_count + 1'),
-          last_activity_at: now,
+          // A historical reply must not move a newer thread's activity backwards.
+          last_activity_at: historical
+            ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
+            : stamp,
         });
     }
 
-    if (validatedData.author_type === 'contact') {
+    // An imported comment is not a live client reply: it never changes the
+    // response state, so it can never start or satisfy an SLA clock.
+    if (validatedData.author_type === 'contact' && !imported) {
       await applyCommentResponseState(trx, {
         tenant,
         ticketId: validatedData.ticket_id,
@@ -1944,7 +2057,7 @@ export class TicketModel {
       content: validatedData.content,
       author_type: validatedData.author_type || 'system',
       is_internal: commentIsInternal,
-      created_at: now.toISOString()
+      created_at: stamp
     };
   }
 
@@ -1986,46 +2099,6 @@ export class TicketModel {
       .first();
 
     return firstStatus?.status_id || null;
-  }
-
-  /**
-   * Find or create a board by name
-   */
-  static async findOrCreateBoard(
-    boardName: string,
-    tenant: string,
-    trx: Knex.Transaction,
-    description?: string
-  ): Promise<string> {
-    // Try to find existing board
-    const db = tenantDb(trx, tenant);
-
-    const existingBoard = await db.table('boards')
-      .where({
-        board_name: boardName
-      })
-      .first();
-
-    if (existingBoard) {
-      return existingBoard.board_id;
-    }
-
-    // Create new board
-    const boardId = uuidv4();
-    const now = new Date();
-
-    await db.table('boards').insert({
-      board_id: boardId,
-      tenant,
-      board_name: boardName,
-      description: description || '',
-      is_default: false,
-      is_active: true,
-      created_at: now,
-      updated_at: now
-    });
-
-    return boardId;
   }
 
   /**

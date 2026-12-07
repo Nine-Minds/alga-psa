@@ -13,12 +13,14 @@ import MigrationConfigurePanel from './MigrationConfigurePanel';
 import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
+import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_STEPS,
-  MIGRATION_STEP_LABELS,
+  migrationStepLabel,
   formatMigrationTimestamp,
   isMigrationStateTransient,
-  migrationErrorMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
   migrationOutcomeBadge,
   migrationStepForState,
   migrationStepsAvailable,
@@ -33,14 +35,10 @@ interface MigrationJobDetailProps {
 }
 
 const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t, i18n } = useTranslation('msp/settings');
   const [details, setDetails] = useState<MigrationJobDetails | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   // Operator-chosen step within the steps the state allows; null follows the state.
   const [stepOverride, setStepOverride] = useState<MigrationStep | null>(null);
   const isMountedRef = useRef(true);
@@ -62,7 +60,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
       return next;
     } catch (error) {
       if (isMountedRef.current) {
-        setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJob', { defaultValue: 'Failed to load the migration job.' })));
+        setLoadError({ error, key: 'importExport.migration.errors.loadJob', defaultValue: 'Failed to load the migration job.' });
       }
       return null;
     } finally {
@@ -121,7 +119,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
       <Card>
         <CardContent className="space-y-4 pt-6">
           <Alert variant="destructive">
-            <AlertDescription>{loadError ?? t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
+            <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
           </Alert>
           <Button id="amp-job-error-back-button" variant="outline" onClick={onBack}>
             {t('importExport.migration.actions.back', { defaultValue: 'Back to migrations' })}
@@ -147,7 +145,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
                 : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
               {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
-              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt) })}`}
+              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
           <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">
@@ -167,7 +165,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
               {details.error && details.state !== 'failed' && (
                 <Alert variant="destructive">
-                  <AlertDescription>{details.error}</AlertDescription>
+                  <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
                 </Alert>
               )}
 
@@ -229,7 +227,7 @@ const MigrationStepper = ({
               }`}
             >
               <span className="text-xs tabular-nums">{index + 1}</span>
-              {MIGRATION_STEP_LABELS[step]}
+              {migrationStepLabel(step, t)}
             </button>
           </li>
         );

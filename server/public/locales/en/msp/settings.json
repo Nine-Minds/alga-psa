@@ -269,6 +269,7 @@
         "sendInvitation": "Failed to send invitation",
         "sendInvitationManual": "Failed to send invitation. You can send it manually from the user list.",
         "createClientPortalUser": "Failed to create client portal user",
+        "portalRoleNotConfigured": "No client portal role is configured for this organization. Configure a client portal role and try again.",
         "clipboardUnavailable": "Clipboard API is not available in this browser.",
         "copyPortalLink": "Failed to copy portal login link",
         "fillRequiredFields": "Please fill in all required fields",
@@ -286,6 +287,8 @@
         "contactNotFound": "Contact not found.",
         "contactMissingEmailGeneric": "Contact does not have an email address. Please add an email address to the contact before sending an invitation.",
         "contactInvalidEmail": "Contact has an invalid email address. Please update the contact with a valid email address before sending an invitation.",
+        "contactInactive": "This contact is inactive. Reactivate the contact before inviting it to the client portal.",
+        "invitationRateLimited": "Too many invitation attempts for this contact. Try again later.",
         "invalidEmail": "Please enter a valid email address",
         "noDefaultClient": "No default client configured for this tenant. Please set a default client in General Settings.",
         "noDefaultLocation": "Default client must have a default location configured to send portal invitations.",
@@ -307,7 +310,14 @@
       "description": "Invited team members who haven't set up their account yet.",
       "expiresPrefix": "Expires:",
       "revoke": "Revoke",
-      "revoking": "Revoking..."
+      "revoking": "Revoking...",
+      "validityLabel": "Invitation validity",
+      "validityHelp": "How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again. A pending invitation holds a licensed user seat until it is accepted or expires, so a longer period holds that seat longer.",
+      "validityOption_one": "{{count}} day",
+      "validityOption_other": "{{count}} days",
+      "validityUpdated_one": "New invitations will stay valid for {{count}} day",
+      "validityUpdated_other": "New invitations will stay valid for {{count}} days",
+      "validityUpdateFailed": "Failed to update the team invitation validity"
     },
     "seatTechnicians": {
       "title": "Seat technicians",
@@ -637,7 +647,8 @@
         "down": "Down",
         "remove": "Remove",
         "addStatus": "Add Status",
-        "back": "Back to Boards"
+        "back": "Back to Boards",
+        "changeBoardType": "Change board type"
       },
       "fields": {
         "boardName": {
@@ -670,6 +681,7 @@
           "label": "Default Priority",
           "placeholder": "Select default priority",
           "help": "New tickets on this board will use this priority by default",
+          "mismatch": "The saved default priority is not one this board offers, so it is ignored. Choose a priority for this board.",
           "none": "None"
         },
         "slaPolicy": {
@@ -726,6 +738,12 @@
         "defaultBoard": {
           "label": "Default board for client portal tickets",
           "help": "New tickets submitted from the client portal land on this board. Only one board can be the default."
+        },
+        "boardType": {
+          "label": "Board type",
+          "itil": "Standard ITIL categories and priorities",
+          "custom": "This workspace's own categories and priorities",
+          "mixed": "Categories: {{categories}}. Priorities: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +767,20 @@
         "importNewName": "Import with different name:",
         "importWithOrder": "Import with order {{order}}",
         "importWithResolutions": "Import with Resolutions",
-        "removesIntro": "Deleting this board will also remove:"
+        "removesIntro": "Deleting this board will also remove:",
+        "changeBoardTypeTitle": "Change board type",
+        "changeBoardTypeConfirm": "Change board type",
+        "changeBoardTypeLoading": "Checking what is on this board…",
+        "changeBoardTypeToItil": "Board “{{board}}” will use the standard ITIL categories and priorities.",
+        "changeBoardTypeToCustom": "Board “{{board}}” will use this workspace’s own categories and priorities.",
+        "changeBoardTypeKeeps": "Nothing on the board is rewritten. These keep a priority the board will no longer offer, and need attention:",
+        "changeBoardTypeTickets": "{{count}} open tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} inbound email defaults",
+        "changeBoardTypeTemplates": "{{count}} ticket templates",
+        "changeBoardTypeSchedules": "{{count}} recurring schedules",
+        "changeBoardTypeSlaNone": "This board has no SLA policy, so new tickets get no due dates.",
+        "changeBoardTypeSlaNoTargets": "Policy “{{policy}}” has no targets for the priorities this board will use, so new tickets get no due dates.",
+        "changeBoardTypeSlaOk": "Policy “{{policy}}” stays assigned to this board."
       },
       "importTable": {
         "active": "Active"
@@ -801,7 +832,10 @@
           "created": "Board created successfully",
           "updated": "Board updated successfully",
           "deleted": "Board deleted successfully",
-          "imported": "Boards imported successfully"
+          "imported": "Boards imported successfully",
+          "deletedWithCategories": "Board deleted. Categories deleted: {{deletedCount}}. Categories kept for tickets on other boards: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "ITIL priorities deleted: {{count}}.",
+          "itilPrioritiesRetained": "Some ITIL priorities were kept because they are still in use."
         },
         "error": {
           "fetchFailed": "Failed to load boards",
@@ -868,7 +902,7 @@
           "assignment": "Assignment & SLA",
           "assignmentHelp": "Default routing, SLA and board manager",
           "notifications": "Notifications",
-          "notificationsHelp": "Notify technicians about new tickets and status changes, and set default watchers",
+          "notificationsHelp": "Notify technicians about new tickets, status changes and client replies on unassigned tickets, and set default watchers",
           "notificationsRulesLabel": "Notification rules",
           "notificationsRulesHelp": "Recipients get one notification per event. They are not added as watchers.",
           "notificationsAddRule": "Add rule",
@@ -876,6 +910,7 @@
           "notificationsRuleEnabled": "Enabled",
           "notificationsRemoveRule": "Remove rule",
           "notificationsOnCreate": "When a ticket is created on this board",
+          "notificationsOnClientReplyUnassigned": "When a client replies on an unassigned ticket",
           "notificationsOnStatus": "When a ticket enters",
           "notificationsNoStatuses": "Statuses can be selected once the board has been saved.",
           "notificationsRecipients": "Notify",
@@ -888,7 +923,7 @@
           "notificationsDefaultWatchers": "Default watchers",
           "notificationsDefaultWatchersPlaceholder": "Select users...",
           "notificationsDefaultWatchersHelp": "Added to the watch list of every new ticket on this board, and notified of every later update.",
-          "notificationsTriggerRequired": "Each notification rule needs at least one trigger: ticket creation or a status.",
+          "notificationsTriggerRequired": "Each notification rule needs at least one trigger: ticket creation, a client reply on an unassigned ticket, or a status.",
           "notificationsRecipientRequired": "Each notification rule needs at least one user, team or email address to notify.",
           "notificationsFetchFailed": "Failed to load notification settings",
           "notificationsStatusRemapFailed": "The board was created, but a notification rule status could not be matched to the new board. Re-add the notification rules.",
@@ -980,6 +1015,9 @@
         "cannedResponses_other": "board canned responses",
         "cannedResponses_few": "board canned responses",
         "cannedResponses_many": "board canned responses"
+      },
+      "errors": {
+        "noCustomPriorities": "This tenant has no ticket priorities of its own, so a board cannot be switched away from the ITIL priorities. Create a priority first."
       }
     },
     "priorities": {
@@ -1432,7 +1470,13 @@
       "appointmentsHelp": "Allow clients to view and request appointments from the client portal.",
       "appointmentsEnabled": "Appointments are now available in the client portal",
       "appointmentsDisabled": "Appointments are now hidden from the client portal",
-      "updateFailed": "Failed to update client portal features"
+      "updateFailed": "Failed to update client portal features",
+      "invitationValidityLabel": "Invitation validity",
+      "invitationValidityHelp": "How long a client portal invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.",
+      "invitationValidityOption_one": "{{count}} day",
+      "invitationValidityOption_other": "{{count}} days",
+      "invitationValidityUpdated_one": "New invitations will stay valid for {{count}} day",
+      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days"
     },
     "branding": {
       "title": "Branding & Appearance",
@@ -1448,6 +1492,7 @@
         "secondaryColor": "Secondary Color",
         "supportEmail": "Support Email",
         "supportPhone": "Support Phone",
+        "supportContactDisplay": "Show in the client portal",
         "heroGradient": "Dashboard hero gradient",
         "sidebarStyle": "Side panel color",
         "sidebarColor": "Custom side panel color",
@@ -1463,13 +1508,19 @@
         "companyLogoWideDark": "Optional. Used while the side panel background is dark. Falls back to the wide logo.",
         "primaryColor": "Used for buttons, links, and highlights",
         "secondaryColor": "Used for accents and secondary actions",
-        "supportEmail": "Shown to clients in appointment confirmations and other outbound emails as the address to contact for help.",
-        "supportPhone": "Optional. Shown alongside the support email in client-facing emails.",
+        "supportEmail": "Used in outbound emails such as appointment confirmations, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the email on your own company’s location.",
+        "supportPhone": "Optional. Used in client-facing emails, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the phone on your own company’s location.",
+        "supportContactDisplay": "Pick what the client portal’s Need help? panel shows your clients. Nothing is shown until you select a line. The address always comes from your own company’s location.",
         "heroGradient": "Controls the welcome banner gradient on the client dashboard.",
         "sidebarStyle": "Tints the client portal side panel with your primary or secondary color.",
         "sidebarColor": "Any color you like. The panel uses a darkened shade of it so the light side panel text stays readable.",
         "followTheme": "When on, the client portal uses the theme chosen under Settings → Appearance. When off, the colors below override it.",
         "followThemeActive": "The colors below are kept but not applied while the portal follows the organization theme."
+      },
+      "supportContactDisplay": {
+        "phone": "Phone",
+        "email": "Email",
+        "address": "Address"
       },
       "cropHelp": "Drag and zoom to choose the part shown in the portal side panel and every circular frame. Your wide logo is not changed.",
       "cropHelpFromSquare": "Drag and zoom to choose the part shown in the portal side panel and every circular frame. Only the mark is changed, so you can adjust it again later.",
@@ -1526,6 +1577,7 @@
       "navProjects": "Projects",
       "navServiceRequests": "Service Requests",
       "navTickets": "Tickets",
+      "needHelp": "Need help?",
       "serviceRequests": "Service requests",
       "upcomingShort": "Upcoming",
       "upcomingVisits": "Upcoming visits",
@@ -2540,7 +2592,15 @@
         "missingRequired": "Required fields not mapped: {{fields}}",
         "duplicate": "A custom field is mapped more than once. Choose a unique target for each source.",
         "samples_few": "{{sample}} · {{count}} records",
-        "samples_many": "{{sample}} · {{count}} records"
+        "samples_many": "{{sample}} · {{count}} records",
+        "kinds": {
+          "text": "Text",
+          "number": "Number",
+          "boolean": "Boolean",
+          "date": "Date",
+          "select": "Select",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Back to migrations",
@@ -2552,7 +2612,8 @@
         "noImportableRecords": "This package contained no importable records.",
         "permissionDenied": "You do not have permission to import or export data.",
         "invalidSpreadsheet": "That spreadsheet could not be read. Check that it is a valid CSV or XLSX file and try again.",
-        "notAmpPackage": "That file is not an AMP package. Upload a .amp or .sqlite file.",
+        "notAmpPackage": "That file is not an AMP package. Upload a .amp file.",
+        "unsupportedAmpFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
         "tooLarge": "This upload is larger than the maximum allowed size.",
         "sizeMismatch": "The upload did not complete. Please try again.",
         "noRecognizedHeaders": "None of the columns in that spreadsheet were recognized. Check the header row and try again.",
@@ -2562,7 +2623,30 @@
         "unknown": "The upload failed. Please try again.",
         "loadJobs": "Failed to load migration jobs.",
         "loadJob": "Failed to load the migration job.",
-        "jobNotFound": "Migration job not found."
+        "jobNotFound": "Migration job not found.",
+        "cwFilesInvalid": "Select all six non-empty ConnectWise CSV files with their documented filenames.",
+        "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.",
+        "mspFilesInvalid": "Select the eight non-empty feed files with their original filenames.",
+        "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
+        "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
+        "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+        "mspAccountInvalid": "Use 1–80 letters, digits, dots, underscores or hyphens, starting with a letter or digit.",
+        "notAuthenticated": "No authenticated user found.",
+        "noTenant": "No tenant found.",
+        "configurationState": "Configuration cannot change while the job is {{state}}.",
+        "preflightState": "A job in state {{state}} cannot be preflighted.",
+        "cancelState": "A job in state {{state}} cannot be cancelled.",
+        "cleanPreflightRequired": "Only a job with a clean preflight can run. Preflight it first.",
+        "schedulingFailed": "Migration job scheduling completed without returning a job id."
+      },
+      "carried": {
+        "title": "History retained",
+        "description": "Counts verified against saved records for this import, including records reused on a re-run. Failed or discarded values are excluded.",
+        "ticketCreatedAt": "Tickets keeping their original open date",
+        "ticketClosedAt": "Tickets keeping their original close date",
+        "ticketSourceNumber": "Tickets keeping the source system number",
+        "commentCreatedAt": "Comments keeping their original date",
+        "commentAuthor": "Comments keeping a named author"
       },
       "preflight": {
         "title": "Preflight",
@@ -2604,7 +2688,23 @@
       },
       "run": {
         "queued": "Migration queued",
-        "applying": "Migration in progress"
+        "applying": "Migration in progress",
+        "description": "Entities are applied in dependency order, one phase at a time. This view refreshes automatically every few seconds.",
+        "cancel": "Cancel migration",
+        "cancelError": "Failed to request cancellation.",
+        "waiting": "Waiting for the worker to report per-entity progress…",
+        "cancelTitle": "Cancel this migration?",
+        "cancelMessage": "The worker stops at the next checkpoint. Records already applied stay in place and are reported in the results; nothing is rolled back.",
+        "keepRunning": "Keep running",
+        "columns": {
+          "phase": "Phase",
+          "entity": "Entity",
+          "state": "State",
+          "applied": "Applied",
+          "skipped": "Skipped",
+          "failed": "Failed",
+          "planned": "Planned"
+        }
       },
       "badges": {
         "nothingImported": "Nothing imported"
@@ -2717,7 +2817,8 @@
         "general": {
           "title": "General",
           "defaultClient": "Default client for orphaned records",
-          "defaultClientHelp": "Contacts and assets whose organization cannot be resolved are attached to this client."
+          "defaultClientHelp": "Contacts and assets whose organization cannot be resolved are attached to this client.",
+          "clearDefaultClient": "Clear"
         },
         "saved": "Configuration saved. Run preflight to validate it against the staged records.",
         "saving": "Saving…",
@@ -2738,7 +2839,11 @@
           "descriptionPrefix": "An Alga Migration Package (",
           "descriptionSuffix": ") is a portable, validated archive of organizations, locations, contacts, tickets, comments, and assets exported from another system. Upload one to inspect its contents, map its reference data to this tenant, and run a preflighted, repeat-safe import.",
           "docsLink": "Read the AMP package reference"
-        }
+        },
+        "failedCount_one": "{{count}} failed",
+        "failedCount_other": "{{count}} failed",
+        "failedCount_few": "{{count}} failed",
+        "failedCount_many": "{{count}} failed"
       },
       "upload": {
         "title": "Upload migration package",
@@ -2750,7 +2855,9 @@
         "stagedWithDiagnostics": "The package staged, but some source data needs your attention before you run the import:",
         "continueToConfigure": "Continue to configure",
         "uploading": "Uploading…",
-        "submit": "Upload"
+        "submit": "Upload",
+        "tableCaption": "(table: {{table}})",
+        "recordCaption": "(record: {{recordId}})"
       },
       "detail": {
         "source": "Source: {{system}}",
@@ -2763,6 +2870,234 @@
         "inspectingRefresh": ". This view refreshes automatically.",
         "rejectedBody": "This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.",
         "rejectionDetails": "Rejection details"
+      },
+      "connectWise": {
+        "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved.",
+        "omissions": "Time entries, agreements, invoices, attachments, documents, boards, technicians and workflow rules are not imported. Map ticket statuses, priorities and categories during Configure.",
+        "accountHelp": "Reuse this key for every export from the same ConnectWise account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
+      },
+      "mspManager": {
+        "source": "Import source",
+        "generic": "AMP package or generic CSV/XLSX",
+        "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved.",
+        "omissions": "Users supplies author names only; no Alga users are created. Time entries, attachments, knowledge base items (including credentials), service items, bills, invoices, projects, queues and technician assignments are not imported.",
+        "accountLabel": "Source account key",
+        "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
+      },
+      "boardMapping": {
+        "selectBoard": "Select a board to see its valid statuses, priorities and categories.",
+        "reset": "Board changed. Select the status, priority and category mappings and defaults again.",
+        "defaultStatusId": "Default status for tickets without a source status",
+        "defaultPriorityId": "Default priority for tickets without a source priority",
+        "categories": "Category mapping",
+        "categoryHint": "Optional. Unmapped source category names remain in the ticket attributes.",
+        "defaultCategory": "Default category",
+        "category": "Category",
+        "subcategory": "Subcategory"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Select a destination board in this tenant.",
+        "BOARD_STATUS_INVALID": "The selected status is not valid for the destination board. Select it again.",
+        "BOARD_PRIORITY_INVALID": "The selected priority is not valid for the destination board. Select it again.",
+        "BOARD_CATEGORY_INVALID": "The selected category is not valid for the destination board. Select it again.",
+        "BOARD_SUBCATEGORY_INVALID": "The selected subcategory must belong to the selected category on the destination board.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Source ticket dates cannot be retained: they must be valid, not in the future, ordered from opening to closure, and consistent with the mapped open or closed status. The import uses the current time instead.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Contact location {{locationId}} was not imported. The contact was imported without it.",
+        "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number.",
+        "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution."
+      },
+      "sourceHistory": {
+        "title": "History in the source package",
+        "description": "Source-package counts before applying. Invalid dates or conflicting numbers may not be retained; review the warnings and results.",
+        "ticketCreatedAt": "Tickets with an opening date",
+        "ticketClosedAt": "Tickets with a closing date",
+        "ticketSourceNumber": "Tickets with a source number",
+        "commentCreatedAt": "Comments with a date",
+        "commentAuthor": "Comments with author information"
+      },
+      "conversion": {
+        "row": "Row {{row}}",
+        "invalidValue": "Invalid value in {{column}}; the value was omitted.",
+        "emptyRichText": "The rich-text body contains no readable text; it was omitted.",
+        "richText": "Rich-text bodies were converted to plain text. Formatting and inline images are not carried.",
+        "noUsers": "The Users feed is missing. Authors use the sender name or address from each note.",
+        "emptyRow": "The empty row was skipped.",
+        "missingRequired": "Required fields are missing: {{columns}}. The row was skipped.",
+        "duplicate": "A repeated source record ID was skipped.",
+        "unmapped": "Column {{column}} was retained as a custom field value.",
+        "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
+        "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
+        "tooLarge": "A value exceeded the allowed size and was omitted."
+      },
+      "entities": {
+        "organizations": "Organizations",
+        "locations": "Locations",
+        "contacts": "Contacts",
+        "tickets": "Tickets",
+        "ticket_comments": "Ticket comments",
+        "assets": "Assets",
+        "products": "Products",
+        "vendor_products": "Vendor price list",
+        "people": "People",
+        "work_boards": "Boards",
+        "work_statuses": "Statuses",
+        "work_priorities": "Priorities",
+        "projects": "Projects",
+        "project_phases": "Project phases",
+        "project_states": "Project statuses",
+        "work_items": "Tasks",
+        "work_dependencies": "Task dependencies",
+        "work_checklists": "Task checklists",
+        "work_messages": "Task comments",
+        "work_reactions": "Task reactions",
+        "time_periods": "Time periods",
+        "time_sheets": "Timesheets",
+        "time_records": "Time entries",
+        "time_comments": "Timesheet comments",
+        "calendar_entries": "Calendar entries",
+        "interactions": "Interactions",
+        "appointments": "Appointments",
+        "meetings": "Meetings",
+        "document_types": "Document types",
+        "documents": "Documents",
+        "document_revisions": "Document revisions",
+        "document_text": "Document text",
+        "document_blocks": "Document blocks",
+        "knowledge_articles": "Knowledge base articles",
+        "knowledge_relations": "Knowledge article relations",
+        "workflow_definitions": "Workflow definitions",
+        "workflow_versions": "Workflow versions",
+        "workflow_forms": "Workflow forms",
+        "workflow_form_schemas": "Workflow form schemas",
+        "workflow_task_types": "Workflow task types",
+        "workflow_tasks": "Workflow tasks",
+        "workflow_history": "Workflow history",
+        "teams": "Teams",
+        "roles": "Roles",
+        "permissions": "Permissions",
+        "ticket_checklists": "Ticket checklists",
+        "ticket_reactions": "Ticket reactions",
+        "business_calendars": "Business calendars",
+        "business_hours": "Business hours",
+        "holidays": "Holidays",
+        "service_policies": "Service policies",
+        "service_targets": "Service targets",
+        "time_change_requests": "Time entry change requests",
+        "availability": "Availability",
+        "availability_exceptions": "Availability exceptions",
+        "document_folders": "Document folders",
+        "knowledge_reviewers": "Knowledge article reviewers",
+        "knowledge_templates": "Knowledge article templates",
+        "files": "Files",
+        "meeting_artifacts": "Meeting artifacts",
+        "document_links": "Document links",
+        "interaction_kinds": "Interaction types",
+        "service_types": "Service types",
+        "services": "Services",
+        "team_memberships": "Team memberships",
+        "person_roles": "User roles",
+        "role_grants": "Role permissions",
+        "calendar_assignees": "Calendar assignees",
+        "working_hours": "Working hours",
+        "project_ticket_links": "Project ticket links",
+        "conversation_threads": "Conversation threads",
+        "conversation_files": "Conversation files",
+        "workspaces": "Workspaces",
+        "work_categories": "Categories",
+        "ticket_assignments": "Ticket assignments",
+        "work_assignments": "Task assignments",
+        "checklist_templates": "Checklist templates",
+        "checklist_template_items": "Checklist template items",
+        "checklist_rules": "Checklist rules",
+        "time_rules": "Time period rules",
+        "asset_kinds": "Asset types",
+        "asset_workstations": "Workstation assets",
+        "asset_servers": "Server assets",
+        "asset_network_devices": "Network device assets",
+        "asset_printers": "Printer assets",
+        "asset_mobile_devices": "Mobile device assets",
+        "software": "Software",
+        "software_installations": "Software installations",
+        "asset_facts": "Asset facts",
+        "asset_changes": "Asset changes",
+        "asset_relationships": "Asset relationships",
+        "asset_service_records": "Asset service records",
+        "asset_maintenance_rules": "Asset maintenance rules",
+        "asset_maintenance_records": "Asset maintenance records",
+        "asset_maintenance_occurrences": "Asset maintenance occurrences",
+        "asset_documents": "Asset documents",
+        "asset_tickets": "Asset tickets",
+        "contact_phone_labels": "Contact phone labels",
+        "contact_email_labels": "Contact email labels",
+        "contact_phones": "Contact phone numbers",
+        "contact_emails": "Contact email addresses",
+        "historical_people": "Historical people",
+        "work_severities": "Severities",
+        "work_urgencies": "Urgencies",
+        "work_impacts": "Impacts",
+        "work_activity": "Ticket activity",
+        "handoff_activity": "Handoff activity",
+        "asset_links": "Asset links",
+        "time_period_kinds": "Time period types",
+        "service_policy_settings": "Service policy settings",
+        "service_policy_alerts": "Service policy alerts",
+        "service_categories": "Service categories",
+        "document_folder_rules": "Document folder rules"
+      },
+      "states": {
+        "uploaded": "Uploaded",
+        "inspecting": "Inspecting",
+        "needs_configuration": "Needs configuration",
+        "rejected": "Rejected",
+        "preflighting": "Preflight running",
+        "ready": "Ready to run",
+        "blocked": "Blocked",
+        "queued": "Queued",
+        "applying": "Applying",
+        "completed": "Completed",
+        "completed_with_errors": "Completed with errors",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "pending": "Pending"
+      },
+      "steps": {
+        "inspect": "Inspect",
+        "configure": "Configure",
+        "preflight": "Preflight",
+        "run": "Run",
+        "results": "Results"
+      },
+      "targetEntities": {
+        "client": "Client",
+        "client_location": "Client location",
+        "contact": "Contact",
+        "ticket": "Ticket",
+        "comment": "Comment",
+        "asset": "Asset",
+        "product": "Product",
+        "vendor": "Vendor",
+        "audit_logs": "Audit logs"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.",
+        "CONFIG_BOARD_NOT_FOUND": "The configured target board does not exist in this tenant.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "The configured default requester client does not exist in this tenant.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "The configured default assignee does not exist in this tenant.",
+        "CONFIG_ASSETS_MISSING": "Assets are staged but no asset type mapping has been provided.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Custom field mappings must target fields on a custom type that is mapped from at least one source type, without duplicate target keys.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "The configured product service type does not exist or is inactive in this tenant.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Some product amounts have no currency and this tenant has no default billing currency; set one in billing settings or add a currency column.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "The configured default client does not exist in this tenant.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Vendor price-list rows with no existing or staged product matching their SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Records without an organization ({{entity}}): {{count}}. Configure a default client for them.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Location records missing required address fields: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
+        "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0."
       }
     },
     "jobDetails": {
@@ -4141,7 +4476,9 @@
     "users": {
       "invalidValue": "One of the selected users is invalid. Please refresh and try again.",
       "referenceMissing": "One of the selected users no longer exists. Please refresh and try again.",
-      "readClientInfoPermission": "Permission denied: Cannot read user client info"
+      "readClientInfoPermission": "Permission denied: Cannot read user client info",
+      "settingsReadPermission": "Permission denied: Cannot read settings",
+      "settingsUpdatePermission": "Permission denied: Cannot update settings"
     },
     "roles": {
       "userNotFound": "User not found. Refresh the user list and try again.",
@@ -4158,7 +4495,8 @@
       "builtInRename": "Built-in roles cannot be renamed.",
       "duplicateName": "A role named \"{{name}}\" already exists for this portal.",
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
-      "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
+      "lastRole": "A user must keep at least one role. Assign another role first, then remove this one.",
+      "managedRole": "This role is managed by Co-managed IT and can't be changed here."
     },
     "secrets": {
       "tenantContextMissing": "Tenant context is missing. Please refresh and try again.",
@@ -4244,7 +4582,7 @@
   },
   "loginPolicy": {
     "title": "Sign-in policy",
-    "description": "Control how staff and client portal users may sign in with a password. These rules are enforced on the server.",
+    "description": "Control how staff and client portal users may sign in, with a password or single sign-on. These rules are enforced on the server.",
     "requireSso": {
       "title": "Require single sign-on for MSP staff",
       "body": "Internal users must sign in with Google, Microsoft or your Keycloak provider. Password sign-in and password reset are blocked, except for the break-glass administrators below.",
@@ -4276,10 +4614,21 @@
         "not_found": "The user no longer exists."
       }
     },
+    "clientPortalSso": {
+      "title": "Client portal sign-in options",
+      "body": "Choose which single sign-on providers appear on your client portal sign-in page. Only providers that can sign in for your organization are listed. Password sign-in is not affected.",
+      "providers": {
+        "google": "Google",
+        "azure-ad": "Microsoft",
+        "keycloak": "Keycloak"
+      },
+      "noneAvailable": "No single sign-on providers are configured for your organization. Set one up in the single sign-on settings to offer it on the client portal."
+    },
     "guard": {
       "sso_provider_required": "Configure at least one single sign-on provider before requiring single sign-on.",
       "break_glass_required": "Select at least one break-glass administrator before requiring single sign-on.",
-      "break_glass_invalid_user": "Break-glass users must be active administrators with two-factor authentication enabled."
+      "break_glass_invalid_user": "Break-glass users must be active administrators with two-factor authentication enabled.",
+      "client_portal_sso_provider_invalid": "Choose only supported single sign-on providers."
     },
     "errors": {
       "load": "Unable to load the sign-in policy.",
@@ -4613,7 +4962,6 @@
       "title": "Asset numbering",
       "description": "One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.",
       "clientPrefixes": "Client prefixes",
-      "noPrefix": "No prefix",
       "prefixSaved": "Client prefix saved",
       "uniquenessEnabled": "Asset tag uniqueness is active",
       "legacyAudit": "Legacy tag audit",
@@ -4627,7 +4975,35 @@
       "continuationReview": "Legacy review scanned {{scanned}} stored tags; {{numeric}} have numeric suffixes. The highest suffix is {{maximum}}; review a starting value of {{next}}. This is an advisory only. Enter and save the approved continuation value above; no sequence value is consumed by this review.",
       "continuationExamples": "Examples: {{examples}}",
       "blankTag": "(blank tag)",
-      "normalizedTag": "Normalized: {{tag}}"
+      "normalizedTag": "Normalized: {{tag}}",
+      "loadFailed": "Could not load asset numbering settings",
+      "readOnly": "You can view asset numbering. Changing it requires permission to update system settings.",
+      "columns": {
+        "client": "Client",
+        "prefix": "Prefix"
+      },
+      "addPrefix": "Add prefix",
+      "addPrefixTitle": "Add client prefix",
+      "editPrefixTitle": "Edit client prefix",
+      "prefixHelp": "Up to 10 letters, digits, or hyphens.",
+      "edit": "Edit",
+      "remove": "Remove",
+      "removeTitle": "Remove prefix?",
+      "removeMessage": "Remove the prefix for {{client}}? New asset numbers for this client will have no prefix. Existing tags are not changed.",
+      "prefixRemoved": "Client prefix removed",
+      "noPrefixes": "No client prefixes yet.",
+      "openMenu": "Open menu",
+      "inactive": "Inactive"
     }
+  },
+  "managedRole": {
+    "badge": "Managed by Co-managed IT",
+    "readOnlyNotice": "Alga manages this role. Its name, permissions and members can't be changed here.",
+    "scopeHint": "To change which boards and projects a technician can reach, edit the client's co-managed arrangement.",
+    "openArrangement": "Open Co-managed IT",
+    "permissionsLocked": "The permissions of {{role}} are managed by Co-managed IT and can't be changed here.",
+    "viewDetails": "View permissions",
+    "detailsTitle": "{{role}} (read-only)",
+    "assignedHint": "Assigned through a co-managed seat. Access changes are made on the client's arrangement."
   }
 }

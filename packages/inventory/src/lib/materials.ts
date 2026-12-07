@@ -2,16 +2,20 @@ import {
   admitOperationalWrite,
   registerAfterCommit,
   registerAfterCommitWithConnection,
+  tenantDb,
   withTransaction,
 } from '@alga-psa/db';
 import { Knex } from 'knex';
 import {
+  type AssetOwnership,
   IProjectMaterial,
   IServicePrice,
   IStockUnit,
   ITicketMaterial,
   type ProjectMaterialBillingDestination,
+  type TicketMaterialBillingMode,
 } from '@alga-psa/types';
+import { queryActiveClientContracts } from './activeClientContracts';
 import { recordStockConsumption, reverseStockConsumption, type ConsumeClaimant } from './consume';
 import { publishInventoryEvent } from './inventoryEvents';
 import { collectDefaultLocationStockLowSignalAfterConsume, collectStockLowSignalAfterConsume } from './stockLowSignal';
@@ -67,6 +71,8 @@ const PARENTS = {
 export type MaterialRow = (ITicketMaterial | IProjectMaterial) & {
   service_name?: string | null;
   sku?: string | null;
+  /** Ticket parents only: display name of the covering contract. */
+  contract_name?: string | null;
 };
 
 export interface AddMaterialInput {
@@ -85,12 +91,21 @@ export interface AddMaterialInput {
   billing_schedule_entry_id?: string | null;
   /** Serialized: the picked stock unit to deliver. Required for serialized tracked products. */
   unit_id?: string | null;
+  /** Ticket-only. Defaults to 'billable'. Project parents reject non-default values. */
+  billing_mode?: TicketMaterialBillingMode;
+  /** Ticket-only, valid only with billing_mode 'contract_covered'. */
+  contract_id?: string | null;
   /**
    * Explicitly consume stock soft-reserved for a sales order (non-serialized). Never lets a
    * hard hold be consumed. Set only after the user confirmed the InsufficientStockError
    * whose `overrideable` was true.
    */
   allow_reserved_override?: boolean;
+  /**
+   * Serialized, creates_asset_on_delivery: ownership of the asset created for the delivered unit.
+   * Overrides the product's default_asset_ownership; omit to use the product default.
+   */
+  asset_ownership?: AssetOwnership | null;
 }
 
 /**
@@ -143,6 +158,52 @@ export function isProjectMaterialEligible(
   }
 }
 
+export interface TicketMaterialBillingFields {
+  billing_mode: TicketMaterialBillingMode;
+  rate: number;
+  contract_id: string | null;
+}
+
+const TICKET_MATERIAL_BILLING_MODES: readonly TicketMaterialBillingMode[] = ['billable', 'non_billable', 'contract_covered'];
+
+/**
+ * The one rule set for a ticket material's billing mode, rate and contract. addMaterial and
+ * updateTicketMaterial both call it with their *effective* values (input over existing row),
+ * so add and edit cannot drift. Throws MaterialValidationError naming the failing field.
+ * `rate` must already be a whole number of cents; the caller decides how to default it.
+ */
+export async function validateTicketMaterialBilling(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string | null,
+  fields: { billing_mode: unknown; rate: number; contract_id: string | null | undefined },
+): Promise<TicketMaterialBillingFields> {
+  const mode = fields.billing_mode as TicketMaterialBillingMode;
+  if (!TICKET_MATERIAL_BILLING_MODES.includes(mode)) {
+    throw new MaterialValidationError('billing_mode must be billable, non_billable or contract_covered', 'billing_mode');
+  }
+  if (!Number.isFinite(fields.rate) || fields.rate < 0) {
+    throw new MaterialValidationError('rate must be 0 or greater', 'rate');
+  }
+  if (mode !== 'billable' && fields.rate !== 0) {
+    throw new MaterialValidationError(`rate must be 0 for ${mode} materials`, 'rate');
+  }
+  const contractId = fields.contract_id ?? null;
+  if (contractId && mode !== 'contract_covered') {
+    throw new MaterialValidationError('contract_id is only valid for contract_covered materials', 'contract_id');
+  }
+  if (contractId) {
+    const active = clientId ? await queryActiveClientContracts(trx, tenant, clientId) : [];
+    if (!active.some((contract) => contract.contract_id === contractId)) {
+      throw new MaterialValidationError(
+        'contract_id must be an active contract assigned to this ticket\'s client',
+        'contract_id',
+      );
+    }
+  }
+  return { billing_mode: mode, rate: fields.rate, contract_id: contractId };
+}
+
 export async function listMaterials(
   db: Knex,
   tenant: string,
@@ -151,28 +212,55 @@ export async function listMaterials(
 ): Promise<MaterialRow[]> {
   const cfg = PARENTS[parentType];
   return runInTransaction(db, async (trx: Knex.Transaction) => {
-    const query = trx(`${cfg.table} as m`)
-      .leftJoin('service_catalog as sc', function () {
-        this.on('m.service_id', '=', 'sc.service_id').andOn('m.tenant', '=', 'sc.tenant');
-      })
-      .where({ 'm.tenant': tenant, [`m.${cfg.parentCol}`]: parentId })
+    const scoped = tenantDb(trx, tenant);
+    const query = scoped.table(`${cfg.table} as m`)
+      .where({ [`m.${cfg.parentCol}`]: parentId })
       .select(
         'm.*',
         'sc.service_name as service_name',
         'sc.sku as sku',
         'sc.cost as catalog_unit_cost',
         'sc.cost_currency as catalog_cost_currency',
+        // Citus only plans this correlated EXISTS when the subquery is pinned to the
+        // tenant shard by a literal parameter, not just the correlation to m.tenant.
+        trx.raw(`(COALESCE(pis.is_serialized, false) OR EXISTS (
+          SELECT 1 FROM stock_movements sm
+          WHERE sm.tenant = ? AND sm.tenant = m.tenant AND sm.source_doc_type = ?
+            AND sm.source_doc_id = m.?? AND sm.unit_id IS NOT NULL
+        )) as is_serialized`, [tenant, cfg.sourceDocType, cfg.pk]),
       )
       .orderBy('m.created_at', 'desc');
+    scoped.tenantJoin(query, 'service_catalog as sc', 'm.service_id', 'sc.service_id', { type: 'left' });
+    scoped.tenantJoin(query, 'product_inventory_settings as pis', 'm.service_id', 'pis.service_id', { type: 'left' });
+    if (parentType === 'ticket') {
+      scoped.tenantJoin(query, 'contracts as ctr', 'm.contract_id', 'ctr.contract_id', { type: 'left' });
+      query.select('ctr.contract_name as contract_name');
+      // Ownership of the asset the delivery created: material -> its consume movement's unit ->
+      // the unit's linked asset. NULL for rows that delivered no serialized unit / created no asset
+      // (and after an unwind, which unlinks the unit). Pinned to the tenant shard like is_serialized.
+      query.select(trx.raw(`(
+        SELECT a.ownership FROM stock_movements sm
+        JOIN stock_units su ON su.tenant = sm.tenant AND su.unit_id = sm.unit_id
+        JOIN assets a ON a.tenant = su.tenant AND a.asset_id = su.asset_id
+        WHERE sm.tenant = ? AND sm.tenant = m.tenant AND sm.source_doc_type = ?
+          AND sm.source_doc_id = m.?? AND sm.movement_type = 'consume' AND sm.unit_id IS NOT NULL
+        ORDER BY sm.created_at DESC LIMIT 1
+      ) as asset_ownership`, [tenant, cfg.sourceDocType, cfg.pk]));
+    }
     if (parentType === 'project') {
       // C6: which materials were installed from staging (the drawer marks them).
-      query
-        .leftJoin('project_staging_lines as psl', function () {
-          this.on('psl.project_material_id', '=', 'm.project_material_id').andOn('psl.tenant', '=', 'm.tenant');
-        })
-        .select('psl.staging_line_id as from_staging_line_id');
+      scoped.tenantJoin(query, 'project_staging_lines as psl', 'm.project_material_id', 'psl.project_material_id', { type: 'left' });
+      query.select('psl.staging_line_id as from_staging_line_id');
     }
-    return (await query) as MaterialRow[];
+    const materials = (await query) as MaterialRow[];
+    if (parentType !== 'ticket' || materials.length === 0) return materials;
+
+    return materials.map((material) => {
+      if (!('ticket_material_id' in material)) {
+        throw new Error('Ticket material query returned a project material row');
+      }
+      return { ...material, quantity_locked: material.is_serialized === true };
+    });
   });
 }
 
@@ -193,9 +281,17 @@ export async function addMaterial(
   if (!Number.isFinite(quantity) || quantity < 1) {
     throw new MaterialValidationError('quantity must be greater than 0', 'quantity');
   }
-  const rate = Math.round(Number(input.rate));
+  let rate = Math.round(Number(input.rate));
   if (!Number.isFinite(rate) || rate < 0) {
     throw new MaterialValidationError('rate must be 0 or greater', 'rate');
+  }
+  if (input.parent_type === 'project'
+    && ((input.billing_mode ?? 'billable') !== 'billable' || input.contract_id)) {
+    throw new MaterialValidationError('billing_mode and contract_id are only supported for ticket materials', 'billing_mode');
+  }
+
+  if (input.asset_ownership != null && input.asset_ownership !== 'client' && input.asset_ownership !== 'msp') {
+    throw new MaterialValidationError("asset_ownership must be 'client' or 'msp'", 'asset_ownership');
   }
 
   const row = await runInTransaction(db, async (trx: Knex.Transaction) => {
@@ -212,9 +308,20 @@ export async function addMaterial(
       throw new MaterialValidationError(`${cfg.label} must be associated with a client`, 'client_id');
     }
 
+    // Validate billing before any stock or unit work so a rejection never touches inventory.
+    let ticketBilling: TicketMaterialBillingFields | null = null;
+    if (input.parent_type === 'ticket') {
+      ticketBilling = await validateTicketMaterialBilling(trx, tenant, clientId, {
+        billing_mode: input.billing_mode ?? 'billable',
+        rate,
+        contract_id: input.contract_id,
+      });
+      rate = ticketBilling.rate;
+    }
+
     const product = await trx('service_catalog')
       .where({ tenant, service_id: input.service_id, item_kind: 'product' })
-      .select('service_id')
+      .select('service_id', 'manufacturer')
       .first();
     if (!product) {
       throw new MaterialValidationError('service_id must reference an existing product', 'service_id');
@@ -228,7 +335,7 @@ export async function addMaterial(
       if (!input.unit_id) {
         throw new MaterialValidationError('A serial-numbered unit must be selected for this product', 'unit_id');
       }
-      if (quantity !== 1) {
+      if (Number(input.quantity) !== 1) {
         throw new MaterialValidationError('Serialized products are added one unit at a time', 'quantity');
       }
     }
@@ -293,6 +400,7 @@ export async function addMaterial(
         currency_code: materialCurrency,
         description: input.description ?? null,
         is_billed: false,
+        ...(ticketBilling ? { billing_mode: ticketBilling.billing_mode, contract_id: ticketBilling.contract_id } : {}),
         ...(projectBillingDestination ? {
           billing_destination: projectBillingDestination,
           billing_schedule_entry_id: projectBillingDestination === 'schedule_entry'
@@ -371,10 +479,20 @@ export async function addMaterial(
 
     if (pendingAsset) {
       // F029: delivered assets commit independently, so link them only after this transaction commits.
+      // The parent ticket/project is carried along so the asset also lands in the entity's
+      // asset section (asset_associations) once created.
+      const assetLink = {
+        ...pendingAsset,
+        manufacturer: (product as { manufacturer?: string | null }).manufacturer ?? null,
+        parentType: input.parent_type,
+        parentId: input.parent_id,
+        createdBy: performedBy,
+        assetOwnership: input.asset_ownership ?? null,
+      };
       registerAfterCommitWithConnection(trx, async (rootConnection) => {
         try {
           const { createAndLinkDeliveredAsset } = await import('./assetLink');
-          await createAndLinkDeliveredAsset(rootConnection, tenant, pendingAsset);
+          await createAndLinkDeliveredAsset(rootConnection, tenant, assetLink);
         } catch (e) {
           console.error(`Asset creation for delivered ${cfg.label}-material unit failed:`, e);
         }
@@ -413,7 +531,9 @@ export async function updateProjectMaterialBilling(
       })
       .where({ 'material.tenant': tenant, 'material.project_material_id': projectMaterialId })
       .select('material.*', 'config.config_id', 'config.currency as project_currency')
-      .forUpdate()
+      // The optional billing config is on the nullable side of the join and
+      // cannot be row-locked by PostgreSQL. Lock the material and its parent.
+      .forUpdate('material', 'project')
       .first();
 
     if (!material) {
@@ -483,7 +603,8 @@ export interface RemovedMaterial {
 }
 
 /**
- * Delete an unbilled material and restore the stock it consumed, inside the caller's transaction.
+ * Delete an unbilled material and restore the stock it consumed (unwinding the asset a serialized
+ * delivery created), inside the caller's transaction.
  * Returns null when the material does not exist; throws on billed materials. Does not touch a
  * staging line that installed it (callers decide: deleteMaterial releases it, undo install
  * re-claims it).
@@ -499,7 +620,7 @@ export async function removeMaterialInTransaction(
   await admitOperationalWrite(trx, tenant, cfg.table, 'remove-material');
   const row = await trx(cfg.table)
     .where({ tenant, [cfg.pk]: materialId })
-    .select('is_billed', 'service_id', 'quantity')
+    .select('is_billed', 'service_id', 'quantity', cfg.parentCol)
     .forUpdate()
     .first();
 
@@ -516,6 +637,18 @@ export async function removeMaterialInTransaction(
     source_doc_id: materialId,
     performed_by: performedBy,
   });
+
+  // Serialized installs create a client asset linked to this ticket/project; undo it along
+  // with the delivery so remove + re-add does not leave a duplicate active asset behind.
+  if (restored.unit_id) {
+    const { unwindDeliveredAsset } = await import('./assetLink');
+    await unwindDeliveredAsset(trx, tenant, {
+      unitId: restored.unit_id,
+      parentType,
+      parentId: row[cfg.parentCol],
+      materialId,
+    });
+  }
 
   return {
     service_id: row.service_id,
@@ -562,6 +695,7 @@ export async function deleteMaterial(
 // ---- Shared picker queries (single implementation behind the tickets/projects wrappers) ----
 
 export interface CatalogPickerSearchOptions {
+  category_id?: string;
   search?: string;
   page?: number;
   limit?: number;
@@ -585,6 +719,8 @@ export interface CatalogPickerQueryRow {
   on_hand_total?: number | null;
   free_total?: number | null;
   reorder_point?: number | null;
+  creates_asset_on_delivery?: boolean;
+  default_asset_ownership?: AssetOwnership | null;
 }
 
 export async function queryCatalogPickerItems(
@@ -607,6 +743,9 @@ export async function queryCatalogPickerItems(
   }
   if (options.billing_methods?.length) {
     base.andWhere((qb) => qb.whereIn('sc.billing_method', options.billing_methods!));
+  }
+  if (options.category_id) {
+    base.andWhere('sc.category_id', options.category_id);
   }
   if (searchTerm) {
     base.andWhere((qb) => {
@@ -638,6 +777,8 @@ export async function queryCatalogPickerItems(
       'sc.cost_currency',
       'pis.track_stock',
       'pis.reorder_point',
+      'pis.creates_asset_on_delivery',
+      'pis.default_asset_ownership',
       trx.raw(
         `(SELECT COALESCE(SUM(sl.quantity_on_hand), 0) FROM stock_levels sl
           WHERE sl.tenant = sc.tenant AND sl.service_id = sc.service_id) as on_hand_total`
@@ -653,6 +794,11 @@ export async function queryCatalogPickerItems(
             )) as free_total`
       ),
     )
+    // An exact SKU hit (a scanned barcode) outranks the name order.
+    .modify((qb) => {
+      const exactSku = options.search?.trim();
+      if (exactSku) qb.orderByRaw('CASE WHEN LOWER(sc.sku) = LOWER(?) THEN 0 ELSE 1 END', [exactSku]);
+    })
     .orderBy('sc.service_name', 'asc')
     .limit(limit)
     .offset(offset);
@@ -664,6 +810,8 @@ export async function queryCatalogPickerItems(
       on_hand_total: r.track_stock ? Number(r.on_hand_total ?? 0) : null,
       free_total: r.track_stock ? Number(r.free_total ?? 0) : null,
       reorder_point: r.reorder_point ?? null,
+      creates_asset_on_delivery: !!r.creates_asset_on_delivery,
+      default_asset_ownership: r.default_asset_ownership ?? null,
     })) as CatalogPickerQueryRow[],
     totalCount,
   };

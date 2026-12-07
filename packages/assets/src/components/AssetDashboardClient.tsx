@@ -24,6 +24,7 @@ import {
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -50,7 +51,6 @@ import { formatClientLocation } from '../lib/formatClientLocation';
 import { QuickAddAsset } from './QuickAddAsset';
 import Link from 'next/link';
 import LabelFirstAssetIntake from './LabelFirstAssetIntake';
-import { AssetTagScanLookup } from './AssetTagScanLookup';
 import { AssetCommandPalette } from './AssetCommandPalette';
 import { AssetTypeBreakdownCard } from './AssetTypeBreakdownCard';
 import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
@@ -73,28 +73,7 @@ import {
   tabToPanelParam,
   type AssetDrawerServerData,
 } from './AssetDetailDrawer.types';
-import {
-  Monitor,
-  Server,
-  Smartphone,
-  Printer,
-  Network,
-  Boxes,
-  Clock,
-  AlertTriangle,
-  TrendingUp,
-  Filter,
-  Search,
-  MoreVertical,
-  ChevronDown,
-  RefreshCw,
-  X,
-  Settings2,
-  Trash2,
-  MapPin,
-  CircleDot,
-  UserPlus,
-} from 'lucide-react';
+import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useListViews } from '@alga-psa/list-views/hooks';
@@ -1549,26 +1528,28 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                 {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
               </Button>
               {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
-              {canCreate && <Link href="/msp/assets/new" className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium">Full add</Link>}
+              {canCreate && (
+                <Button asChild id="full-add-asset-button" variant="outline">
+                  <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
+                </Button>
+              )}
               {canCreate && <LabelFirstAssetIntake />}
             </div>
           </div>
-
-          <AssetTagScanLookup />
 
           <Card className="p-4 space-y-4" {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-1 items-center gap-3">
                 <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <Input
+                  <SearchInput
                     id="asset-search-input"
                     placeholder={t('assetDashboardClient.filters.searchPlaceholder', {
                       defaultValue: 'Search by name, tag, or serial number'
                     })}
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
-                    className="pl-9"
+                    onClear={() => setSearchTerm('')}
+                    className="w-full h-9 text-sm"
                   />
                 </div>
                   <Button

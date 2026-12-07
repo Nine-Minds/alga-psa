@@ -1,3 +1,4 @@
+import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
@@ -20,6 +21,12 @@ export type MigrationJobState =
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
 export interface TicketMigrationConfiguration {
   boardId: string;
+  defaultStatusId?: string | null;
+  defaultPriorityId?: string | null;
+  defaultCategoryId?: string | null;
+  defaultSubcategoryId?: string | null;
+  /** Optional category mapping; unmapped source names remain in ticket attributes. */
+  categoryMapping?: Record<string, { categoryId?: string | null; subcategoryId?: string | null }>;
   /** Source status_name → tenant status_id. Every staged status name must map. */
   statusMapping: Record<string, string>;
   /** Source priority_name → tenant priority_id. Every staged priority name must map. */
@@ -44,6 +51,12 @@ export interface ProductMigrationConfiguration {
   serviceTypeId?: string | null;
 }
 
+export interface MigrationTargetPolicies {
+  createTargetTenant: true;
+  deactivateImportedUsers: true;
+  requireReauthForConnections: true;
+  pauseDispatch: true;
+}
 export interface MigrationJobConfiguration {
   /** Client that receives orphaned contacts/assets (no resolvable organization). */
   defaultClientId?: string | null;
@@ -103,10 +116,31 @@ export interface PreflightEntityPlan {
   blocked: number;
 }
 
+/**
+ * What the package carries over besides the records themselves, counted before
+ * anything is applied. These are source-package counts, not retention claims.
+ * The results service separately measures retained values in destination rows.
+ * Absent on a report written before this existed.
+ */
+export interface PreflightCarriedSummary {
+  /** Tickets carrying a source opening time. */
+  ticketsWithCreatedAt: number;
+  /** Tickets carrying a source closure time. */
+  ticketsWithClosedAt: number;
+  /** Staged tickets carrying the source system's own ticket number. */
+  ticketsWithSourceNumber: number;
+  /** Comments carrying a source timestamp. */
+  commentsWithCreatedAt: number;
+  /** Staged comments whose author can be shown (matched contact or source name). */
+  commentsWithResolvableAuthor: number;
+}
+
 export interface PreflightResult {
   state: Extract<MigrationJobState, 'ready' | 'blocked'>;
   issues: PreflightIssue[];
   plan: PreflightEntityPlan[];
+  /** Omitted when the package stages neither tickets nor comments. */
+  carried?: PreflightCarriedSummary;
   preflightedAt: string;
 }
 
@@ -118,12 +152,35 @@ export interface MigrationOutcomeSummary {
 }
 
 /**
- * Machine-readable prefix of the outcome warning an applier writes when it
- * matched an existing product by SKU; the report service turns it into
- * MigrationOutcomeClaim.matchReason.
+ * Machine-readable prefix of the outcome warning appliers wrote when they
+ * matched an existing product by SKU, before the warning became a code; the
+ * report service turns either spelling into MigrationOutcomeClaim.matchReason.
  */
-// LEVERAGE: friction outcome-structured-reason — migration_record_outcomes has no reason column, so a skip's cause rides as a prefixed free-text warning.
+// LEVERAGE: friction outcome-structured-reason — migration_record_outcomes has no reason column, so a skip's cause rides in its warnings.
 export const SKU_MATCH_WARNING_PREFIX = 'sku_match: ';
+
+/**
+ * The SKU match now rides as a code with its own context, like every other
+ * outcome message: the server records what happened and the browser chooses
+ * the language, rather than storing an English sentence that renders raw on a
+ * translated screen.
+ */
+export const SKU_MATCH_WARNING_CODE = 'PRODUCT_SKU_MATCHED';
+
+export function skuMatchWarning(productName: string, sku: string): string {
+  return JSON.stringify({ code: SKU_MATCH_WARNING_CODE, context: { productName, sku } });
+}
+
+/** True for both the code form and the warnings written before it. */
+export function isSkuMatchWarning(warning: string): boolean {
+  if (warning.startsWith(SKU_MATCH_WARNING_PREFIX)) return true;
+  if (!warning.startsWith('{')) return false;
+  try {
+    return (JSON.parse(warning) as { code?: unknown }).code === SKU_MATCH_WARNING_CODE;
+  } catch {
+    return false;
+  }
+}
 
 /** The prior migration whose identity mapping claimed a skipped record. */
 export interface MigrationOutcomeClaim {
@@ -145,6 +202,12 @@ export interface MigrationOutcomeRecord {
   targetEntityType: string | null;
   targetEntityId: string | null;
   errors: string[];
+  /**
+   * What the record lost on the way in, when it still applied: a source date
+   * the model refused, a source ticket number another ticket already claims.
+   * Never a failure — the record is in the tenant.
+   */
+  warnings: string[];
   createdAt: string;
   /** Set for a skip that matched an identity mapping; null otherwise. */
   claimedBy: MigrationOutcomeClaim | null;
@@ -177,21 +240,46 @@ export interface MigrationUploadResult {
 }
 
 /** Entity application order (dependency order). */
-export const MIGRATION_PHASE_ORDER: readonly AmpEntityType[] = [
-  'organizations',
-  'locations',
-  'contacts',
-  'tickets',
-  'ticket_comments',
-  'assets',
-  // Vendor offers reference products, so products always apply first.
-  'products',
-  'vendor_products',
-];
+/** Dependency order comes from the interchange graph, not a second hand-maintained roster. */
+function orderedEntities(): AmpEntityType[] {
+  const ordered: AmpEntityType[] = [], pending = new Set<AmpEntityType>(AMP_ENTITY_TABLES);
+  while (pending.size) {
+    let progressed = false;
+    for (const entity of pending) {
+      if (AMP_POLYMORPHIC_REFERENCES[entity]?.targetTables.some(target => pending.has(target))) continue;
+      if (AMP_ENTITY_REFERENCES[entity].some(edge => !edge.deferred && edge.targetTable !== entity && pending.has(edge.targetTable))) continue;
+      ordered.push(entity); pending.delete(entity); progressed = true;
+    }
+    if (!progressed) throw new Error('AMP dependency graph has a cycle');
+  }
+  return ordered;
+}
+export const MIGRATION_PHASE_ORDER: readonly AmpEntityType[] = orderedEntities();
 
 export function migrationPhaseFor(entityType: AmpEntityType): number {
   return MIGRATION_PHASE_ORDER.indexOf(entityType) + 1;
 }
 
 /** AMP packages get their own cap — deliberately not the legacy asset-CSV cap. */
-export const MAX_MIGRATION_PACKAGE_BYTES = 250 * 1024 * 1024;
+export const MAX_MIGRATION_PACKAGE_BYTES = AMP_LIMITS.packageBytes;
+
+export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
+  if (raw === null || raw === undefined) {
+    return {};
+  }
+  if (typeof raw === 'string') {
+    return JSON.parse(raw) as MigrationJobConfiguration;
+  }
+  return raw as MigrationJobConfiguration;
+}
+
+/** Only engine-owned job columns can authorize a full workspace target. Editable configuration
+ * never grants this policy, even if a caller sends a similarly named configuration property. */
+export function migrationTargetPolicies(job: { created_target?: unknown; target_policies?: unknown }): MigrationTargetPolicies | undefined {
+  if (job.created_target !== true) return undefined;
+  const raw = typeof job.target_policies === 'string' ? JSON.parse(job.target_policies) : job.target_policies;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const value = raw as Record<string, unknown>;
+  if (!['createTargetTenant', 'deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
+  return value as unknown as MigrationTargetPolicies;
+}

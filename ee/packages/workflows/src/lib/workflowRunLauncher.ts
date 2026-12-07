@@ -1,10 +1,12 @@
 import type { Knex } from 'knex';
 import { createHash } from 'crypto';
 
+import logger from '@alga-psa/core/logger';
 import {
   WorkflowDefinitionModelV2,
   WorkflowDefinitionVersionModelV2,
   WorkflowRunModelV2,
+  evaluateWorkflowAutoPause,
   type WorkflowDefinitionVersionRecord,
 } from '@alga-psa/workflows/persistence';
 import {
@@ -141,6 +143,24 @@ const isTriggerFireKeyDuplicateError = (error: unknown): boolean => {
   return candidate?.code === '23505' && candidate?.constraint === WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE;
 };
 
+/**
+ * Enforces the workflow's auto-pause setting after a failed run. Never throws:
+ * the failure the caller is reporting must not be masked by the pause check.
+ */
+async function applyWorkflowAutoPause(
+  knex: Knex,
+  tenantId: string | null | undefined,
+  workflowId: string,
+  runId: string
+): Promise<void> {
+  if (!tenantId) return;
+  try {
+    await evaluateWorkflowAutoPause(knex, tenantId, workflowId, { triggeredByRunId: runId });
+  } catch (error) {
+    logger.warn('Workflow auto-pause evaluation failed', { runId, workflowId, error });
+  }
+}
+
 export async function recordFailedWorkflowRunLaunch(
   knex: Knex,
   request: WorkflowRunLaunchFailureRequest
@@ -180,6 +200,8 @@ export async function recordFailedWorkflowRunLaunch(
     started_at: now,
     completed_at: now
   });
+
+  await applyWorkflowAutoPause(knex, request.tenantId, request.workflowId, run.run_id);
 
   return {
     runId: run.run_id,
@@ -329,6 +351,7 @@ export async function launchPublishedWorkflowRun(
           : { raw: error }
       }
     }, tenant);
+    await applyWorkflowAutoPause(knex, tenant, request.workflowId, runId);
     throw new WorkflowRunLaunchError({ runId, workflowVersion: versionRecord.version, cause: error });
   }
 

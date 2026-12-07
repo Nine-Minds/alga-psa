@@ -11,7 +11,8 @@
       "oneTime": "Único",
       "other": "Otro",
       "quarterly": "Trimestral",
-      "semiAnnually": "Semestral"
+      "semiAnnually": "Semestral",
+      "weekly": "Semanal"
     },
     "cadenceTotal": "Total {{cadence}}",
     "currency": "Moneda",
@@ -29,6 +30,7 @@
     "invoiceTitle": "FACTURA",
     "issueDate": "Fecha de emisión",
     "locationSubtotal": "Subtotal por ubicación",
+    "unassignedLocation": "Toda la cotización",
     "monthly": "Mensual",
     "monthlyItems": "Artículos mensuales",
     "monthlyTotal": "Total mensual",
@@ -140,7 +142,31 @@
     "replacementSerial": "Número de serie del reemplazo",
     "shipping": "Envío",
     "returnBy": "Devolver antes de",
-    "returnShipTo": "Enviar devolución a"
+    "returnShipTo": "Enviar devolución a",
+    "yes": "Sí",
+    "no": "No",
+    "worksheet": {
+      "ticketNumber": "Ticket n.º",
+      "customer": "Cliente",
+      "assetTag": "Etiqueta del activo",
+      "serial": "N.º de serie",
+      "custodyLocation": "Ubicación de custodia",
+      "nextAction": "Próxima acción",
+      "assetSpecifications": "Especificaciones del activo",
+      "ticketDetails": "Detalles del ticket",
+      "imageNotIncluded": "[Imagen no incluida]",
+      "imageNotIncludedNamed": "[Imagen no incluida: {{name}}]",
+      "assetName": "Nombre",
+      "make": "Fabricante",
+      "model": "Modelo",
+      "os": "Sistema operativo",
+      "cpu": "Procesador",
+      "ram": "Memoria RAM",
+      "storage": "Almacenamiento",
+      "cpuCoreCount_one": "{{count}} núcleo",
+      "cpuCoreCount_other": "{{count}} núcleos",
+      "cpuCoreCount_many": "{{count}} núcleos"
+    }
   },
   "errors": {
     "permissions": {

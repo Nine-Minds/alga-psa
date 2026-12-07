@@ -255,14 +255,21 @@ const nextConfig = {
       '@alga-psa/auth/actions': '../packages/auth/src/actions/index.ts',
       '@alga-psa/auth/components': '../packages/auth/src/components/index.ts',
       '@product/service-principals/entry': (() => {
-        const eePath = path.join(__dirname, '../packages/product-service-principals/ee/entry.ts');
-        const ossPath = path.join(__dirname, '../packages/product-service-principals/oss/entry.ts');
-        return isEE ? eePath : ossPath;
+        // Keep this in the same server-relative form as the package aliases
+        // above; Turbopack interpreted the absolute target as a server-relative
+        // module path and could not resolve it.
+        return isEE
+          ? '../packages/product-service-principals/ee/entry.ts'
+          : '../packages/product-service-principals/oss/entry.ts';
       })(),
-      // SSO provider buttons - swap between CE stub and EE implementation
-      '@alga-psa/auth/sso/entry': isEE
-        ? '../ee/server/src/components/auth/SsoProviderButtons.tsx'
-        : '../packages/auth/src/components/SsoProviderButtons.tsx',
+      '@ee': isEE ? '../ee/server/src' : '../packages/ee/src',
+      '@ee/': isEE ? '../ee/server/src/' : '../packages/ee/src/',
+      // The EE entry imports this package through a tsconfig path alias. Give
+      // Turbopack the edition-specific module target explicitly so it does not
+      // fall back to the CE tsconfig path during compilation.
+      ...(isEE ? { '@ee/lib/service-principals': '../ee/server/src/lib/service-principals' } : {}),
+      // SSO provider buttons - one shared component for both editions (edition is decided at render time)
+      '@alga-psa/auth/sso/entry': '../packages/auth/src/components/SsoProviderButtons.tsx',
       // Notifications package
       '@alga-psa/notifications': '../packages/notifications/src',
       '@alga-psa/notifications/': '../packages/notifications/src/',
@@ -462,9 +469,6 @@ const nextConfig = {
       '@product/mcp/entry': isEE
         ? '@product/mcp/ee/entry'
         : '@product/mcp/oss/entry',
-      '@product/service-principals/entry': isEE
-        ? '@product/service-principals/ee/entry'
-        : '@product/service-principals/oss/entry',
       '@product/ext-proxy/handler': isEE
         ? '@product/ext-proxy/ee/handler'
         : '@product/ext-proxy/oss/handler',
@@ -762,10 +766,8 @@ const nextConfig = {
         console.log(`[WEBPACK ALIAS DEBUG] @product/mcp/entry -> ${selectedPath} (isEE: ${isEE})`);
         return selectedPath;
       })(),
-      // SSO provider buttons - swap between CE stub and EE implementation
-      '@alga-psa/auth/sso/entry': isEE
-        ? path.join(__dirname, '../ee/server/src/components/auth/SsoProviderButtons.tsx')
-        : path.join(__dirname, '../packages/auth/src/components/SsoProviderButtons.tsx'),
+      // SSO provider buttons - one shared component for both editions (edition is decided at render time)
+      '@alga-psa/auth/sso/entry': path.join(__dirname, '../packages/auth/src/components/SsoProviderButtons.tsx'),
       '@alga-psa/ee-stubs': isEE
         ? path.join(__dirname, '../ee/server/src')
         : path.join(__dirname, '../packages/ee/src'),
@@ -1139,10 +1141,6 @@ const nextConfig = {
         const userActivitiesWorkflowTasksServerEe = path.join(__dirname, '../ee/server/src/user-activities/workflowTasks.server.ts');
         const userActivitiesWorkflowTaskActionsServerEe = path.join(__dirname, '../ee/server/src/user-activities/workflowTaskActions.server.ts');
         const userActivitiesWorkflowTasksClientEe = path.join(__dirname, '../ee/server/src/user-activities/workflowTasks.client.tsx');
-        const authSsoButtonsEeEntry = path.join(
-          __dirname,
-          '../ee/server/src/components/auth/SsoProviderButtons.tsx',
-        );
         config.plugins = config.plugins || [];
         // Force the MCP seam to the EE implementation before resolution, so the
         // tsconfig `paths` CE default (@product/mcp/entry -> oss) can't win via
@@ -1188,12 +1186,6 @@ const nextConfig = {
             }
             if (req === '@alga-psa/user-activities/client/workflow-tasks') {
               resource.request = userActivitiesWorkflowTasksClientEe;
-              return;
-            }
-            // Same issue for auth SSO provider buttons: tsconfig may point `@alga-psa/auth/sso/entry`
-            // at the CE stub. Force the EE implementation for enterprise builds.
-            if (req === '@alga-psa/auth/sso/entry') {
-              resource.request = authSsoButtonsEeEntry;
               return;
             }
             // IMPORTANT:
@@ -1319,6 +1311,7 @@ const nextConfig = {
     removeConsole: { exclude: ['error', 'warn'] },
   },
   experimental: {
+    agentUpgrade: 'security',
     // We alias certain EE-only modules directly into `../ee/server/src/**` (outside this Next.js app root).
     // Ensure Next is allowed to import/compile source files from outside `server/`.
     externalDir: true,
@@ -1340,6 +1333,12 @@ const nextConfig = {
     // also skip the API-key gate and CORS handling, so the cap stays and is not to be raised.
     // Keep equal to NEXT_PROXY_MAX_BODY_BYTES (packages/storage/src/ingest/bufferedCap.ts; pinned by test).
     proxyClientMaxBodySize: '100mb',
+    // Opt-in for isolated Turbopack production-build benchmarks. Next 16.4
+    // supports build filesystem caching experimentally; keep it disabled for
+    // the active Webpack production path until the Turbopack trial is validated.
+    ...(truthyEnv(process.env.ALGA_TURBOPACK_BUILD_CACHE)
+      ? { turbopackFileSystemCacheForBuild: true }
+      : {}),
     // Next build "Collecting page data" uses a worker pool sized from this value.
     // Default-capped (see buildCpus above) to bound peak memory; override with
     // NEXT_BUILD_CPUS. In large repos the uncapped default (== host CPU count)
@@ -1359,9 +1358,6 @@ const nextConfig = {
     // Disable server source maps (RSC + server actions). Build-only — does
     // not affect production error traces from Sentry or similar tools.
     serverSourceMaps: false,
-    // Tried turbopackPersistentCaching — Next 16.2 only supports
-    // turbopackFileSystemCacheForDev (dev mode), not production builds.
-    // Revisit when Next exposes persistent build cache.
     // Tried optimizePackageImports (broad list, then just lucide-react) —
     // both regressed cold builds by 20 s and 480 s respectively in this
     // monorepo's webpack+SWC setup. Leaving it off.
@@ -1370,6 +1366,8 @@ const nextConfig = {
   // This prevents Turbopack from bundling them with mangled names.
   serverExternalPackages: [
     'puppeteer',
+    // Read off disk and injected into the headless page by previewPagination.server; never bundled.
+    'pagedjs',
     'sharp',
     '@opentelemetry/sdk-node',
     '@opentelemetry/auto-instrumentations-node',

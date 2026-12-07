@@ -168,9 +168,10 @@ const hoisted = vi.hoisted(() => {
     store.contacts.push(contact);
     return contact;
   });
+  const createContactAs = vi.fn(async (trx: any, params: any) => createContact(params.input, params.tenant, trx));
   const publishWorkflowEvent = vi.fn(async () => undefined);
 
-  return { store, reset, createQuery, knexMock, trx, createContact, publishWorkflowEvent };
+  return { store, reset, createQuery, knexMock, trx, createContact, createContactAs, publishWorkflowEvent };
 });
 
 vi.mock('@alga-psa/db', () => ({
@@ -189,6 +190,12 @@ vi.mock('@alga-psa/shared/models/contactModel', () => ({
   },
 }));
 
+// The create command (RBAC, scope, duplicate check, insert, queued contact.created) is tested on its own; here it
+// delegates to the model double so these tests keep asserting what the completion hands it.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  createContactAs: hoisted.createContactAs,
+}));
+
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: hoisted.publishWorkflowEvent,
   publishEvent: vi.fn(async () => undefined),
@@ -204,8 +211,8 @@ vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
   buildContactCreatedPayload: (params: Record<string, unknown>) => ({ ...params }),
 }));
 
+import { completeThreecxPendingContact } from './pendingContact';
 import {
-  completeThreecxPendingContact,
   createContactFromThreecx,
   dismissThreecxPendingContact,
   listThreecxContactQueue,
@@ -218,6 +225,7 @@ import {
 const TENANT = 'tenant-1';
 const OTHER_TENANT = 'tenant-2';
 const BASE_URL = 'https://app.example.com';
+const ACTOR = { user_id: 'admin-1', user_type: 'internal', tenant: TENANT } as any;
 const CTX = { tenantId: TENANT, baseUrl: BASE_URL };
 
 function seedClient(clientId: string, clientName: string, overrides: Record<string, unknown> = {}) {
@@ -269,6 +277,7 @@ const body = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   hoisted.reset();
   hoisted.createContact.mockClear();
+  hoisted.createContactAs.mockClear();
   hoisted.publishWorkflowEvent.mockClear();
 });
 
@@ -604,7 +613,7 @@ describe('completeThreecxPendingContact', () => {
   });
 
   it('creates the contact with the entered email and deletes the pending row', async () => {
-    const result = await completeThreecxPendingContact(TENANT, {
+    const result = await completeThreecxPendingContact(TENANT, ACTOR, {
       pendingId: 'pending-1',
       firstName: 'Bob',
       lastName: 'Builder',
@@ -621,13 +630,32 @@ describe('completeThreecxPendingContact', () => {
       client_id: 'c-acme',
       phone_numbers: [{ phone_number: '+15550001111', canonical_type: 'work', is_default: true, display_order: 0 }],
     });
-    expect(hoisted.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+    // The command is the single publisher; the completion publishes nothing inline.
+    expect(hoisted.createContactAs).toHaveBeenCalledTimes(1);
+    expect(hoisted.createContactAs.mock.calls[0][1]).toMatchObject({ tenant: TENANT, actor: ACTOR });
+    expect(hoisted.publishWorkflowEvent).not.toHaveBeenCalled();
     expect(mappingRows()).toHaveLength(0);
+  });
+
+  it('a refused actor (no contact:create, or client out of scope) writes no contact and keeps the pending row', async () => {
+    hoisted.createContactAs.mockRejectedValueOnce(new Error('Permission denied: Cannot create contacts'));
+    await expect(
+      completeThreecxPendingContact(TENANT, ACTOR, {
+        pendingId: 'pending-1',
+        firstName: 'Bob',
+        lastName: 'Builder',
+        email: 'bob@example.com',
+        number: '',
+        clientId: 'c-acme',
+      }),
+    ).rejects.toThrow(/Permission denied/);
+    expect(hoisted.store.contacts).toHaveLength(0);
+    expect(mappingRows()).toHaveLength(1);
   });
 
   it('refuses an invalid email and keeps the row', async () => {
     await expect(
-      completeThreecxPendingContact(TENANT, {
+      completeThreecxPendingContact(TENANT, ACTOR, {
         pendingId: 'pending-1',
         firstName: 'Bob',
         lastName: 'B',
@@ -642,7 +670,7 @@ describe('completeThreecxPendingContact', () => {
 
   it('refuses an unknown pending id', async () => {
     await expect(
-      completeThreecxPendingContact(TENANT, {
+      completeThreecxPendingContact(TENANT, ACTOR, {
         pendingId: 'pending-missing',
         firstName: 'Bob',
         lastName: 'B',
@@ -658,7 +686,7 @@ describe('completeThreecxPendingContact', () => {
   it('keeps the row when the model refuses the contact', async () => {
     seedContact({ email: 'bob@example.com' });
     await expect(
-      completeThreecxPendingContact(TENANT, {
+      completeThreecxPendingContact(TENANT, ACTOR, {
         pendingId: 'pending-1',
         firstName: 'Bob',
         lastName: 'B',

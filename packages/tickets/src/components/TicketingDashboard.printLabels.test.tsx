@@ -82,7 +82,10 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   useCatalogShortcut: () => undefined,
   useShortcutScope: () => undefined,
 }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', () => ({
+  useTagPermissions: () => undefined,
+  useSeedTags: () => undefined,
+}));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
   ReflectionContainer: ({ children }: any) => <div>{children}</div>,
 }));
@@ -207,6 +210,9 @@ function renderDashboard(count: number, workspaceReadOnly = false) {
     <TicketsRouteProvider>
     <TicketingDashboard
       initialTickets={tickets}
+      loadedAt={Date.now()}
+      loadedFilters={{}}
+      onRefreshListForChanges={async () => true}
       initialBoards={[]}
       initialStatuses={[]}
       initialPriorities={[]}

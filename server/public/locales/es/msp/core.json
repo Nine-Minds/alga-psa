@@ -113,8 +113,12 @@
     "signOut": "Cerrar sesión",
     "coManaged": "TI cogestionada",
     "coManagedArchive": "Archivo de TI cogestionada",
+    "coManagedSla": "Asignaciones de prioridad de SLA",
+    "coManagedExport": "Exportar espacio de trabajo",
     "coManagedAdministration": "Acceso y administración",
-    "assetsAudits": "Auditorías de sitios"
+    "assetsAudits": "Auditorías de sitios",
+    "serviceRequestsManage": "Gestionar solicitudes",
+    "serviceRequestsSubmit": "Enviar en nombre de…"
   },
   "sidebar": {
     "backToMain": "Volver al inicio",
@@ -212,6 +216,10 @@
         "product": {
           "label": "Producto",
           "description": "Agregar un nuevo producto a su catálogo"
+        },
+        "serviceRequest": {
+          "label": "Solicitud de servicio",
+          "description": "Enviar una solicitud de servicio para un contacto del cliente"
         }
       }
     },
@@ -237,6 +245,7 @@
       "descriptionPlaceholder": "Indique qué esperaba, qué ocurrió y qué cliente o factura está involucrado.",
       "replyTo": "Las respuestas se envían a {{email}}",
       "success": "Enviado al soporte de Nine Minds. Las respuestas se envían a {{email}}.",
+      "successWithTicket": "Enviado al soporte de Nine Minds como ticket {{ticketNumber}}. Las respuestas se envían a {{email}}.",
       "submit": "Enviar a Nine Minds",
       "sending": "Enviando…",
       "cancel": "Cancelar",

@@ -27,23 +27,27 @@
  * describe the row itself.
  */
 import { tagSet } from '@alga-psa/predicates/sql';
-import type { Attribute, ComputedAttribute, PredicateOperator, QuerySchema, SqlFragment } from '@alga-psa/predicates';
+import type { Attribute, ComputedAttribute, PredicateLiteral, PredicateOperator, PredicateValue, QuerySchema, SqlFragment } from '@alga-psa/predicates';
 import { ticketSlaBreachedSql } from './ticketSlaSql';
 
-type Resolver = (alias: string, value: unknown, nowIso: string, operator: PredicateOperator) => SqlFragment;
+type Resolver = (alias: string, value: PredicateValue | undefined, nowIso: string, operator: PredicateOperator, tenant: string | undefined) => SqlFragment;
 
-const scalar = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
+const scalar = (value: PredicateValue | undefined): PredicateLiteral => {
+  const result = Array.isArray(value) ? value[0] : value;
+  if (result === undefined) throw new Error('Computed ticket predicate requires a scalar value');
+  return result;
+};
+const list = (value: PredicateValue | undefined): PredicateLiteral[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
 
 const COMPUTED_RESOLVERS = (() => {
   // Computed attributes return positive, two-valued predicates; the compiler supplies complements.
   // LEVERAGE: friction computed-scalar-comparisons — computed expressions repeat the compiler's scalar operators; an expression resolver would let the compiler own those comparisons.
-  const compare = (expression: SqlFragment, type: 'string' | 'uuid', operator: PredicateOperator, value: unknown): SqlFragment => {
+  const compare = (expression: SqlFragment, type: 'string' | 'uuid', operator: PredicateOperator, value: PredicateValue | undefined): SqlFragment => {
     const repeat = () => [...expression.bindings, ...expression.bindings];
     if (operator === 'is_not_empty') return type === 'string'
       ? { sql: `(${expression.sql}) IS NOT NULL AND (${expression.sql}) <> ''`, bindings: repeat() }
       : { sql: `(${expression.sql}) IS NOT NULL`, bindings: expression.bindings };
-    if ((operator === 'equals' || operator === 'not_equals') && value === null) {
+    if ((operator === 'equals' || operator === 'not_equals') && scalar(value) === null) {
       const present = compare(expression, type, 'is_not_empty', undefined);
       return operator === 'equals' ? { sql: `NOT (${present.sql})`, bindings: present.bindings } : present;
     }
@@ -52,10 +56,10 @@ const COMPUTED_RESOLVERS = (() => {
       return values.length ? { sql: `COALESCE((${expression.sql}) IN (${values.map(() => '?').join(', ')}), FALSE)`, bindings: [...expression.bindings, ...values] } : { sql: 'FALSE', bindings: [] };
     }
     if (operator === 'equals' || operator === 'not_equals') return {
-      sql: `COALESCE((${expression.sql}) ${operator === 'equals' ? '=' : '<>'} ?, FALSE)`, bindings: [...expression.bindings, value],
+      sql: `COALESCE((${expression.sql}) ${operator === 'equals' ? '=' : '<>'} ?, FALSE)`, bindings: [...expression.bindings, scalar(value)],
     };
     if (operator === 'contains' || operator === 'starts_with' || operator === 'ends_with') {
-      const escaped = String(value).replace(/[\\%_]/g, (character) => `\\${character}`);
+      const escaped = String(scalar(value)).replace(/[\\%_]/g, (character) => `\\${character}`);
       const pattern = operator === 'contains' ? `%${escaped}%` : operator === 'starts_with' ? `${escaped}%` : `%${escaped}`;
       return { sql: `COALESCE((${expression.sql}) LIKE ? ESCAPE '\\', FALSE)`, bindings: [...expression.bindings, pattern] };
     }
@@ -67,50 +71,82 @@ const COMPUTED_RESOLVERS = (() => {
     sql: `alga_predicate_lower_v1(alga_checklist_description_v1(??))`,
     bindings: [`${alias}.attributes`],
   }, 'string', operator, value),
-  from_service_request: (alias, value) => value === null ? { sql: 'FALSE', bindings: [] } : ({
-    sql: `EXISTS (SELECT 1 FROM service_request_submissions AS __sr WHERE __sr.tenant = ?? AND __sr.created_ticket_id = ??) = ?`,
-    bindings: [`${alias}.tenant`, `${alias}.ticket_id`, scalar(value)],
-  }),
-  service_request_definition_id: (alias, value, _now, operator) => compare({
-    sql: `(SELECT __sr.definition_id FROM service_request_submissions AS __sr WHERE __sr.tenant = ?? AND __sr.created_ticket_id = ?? LIMIT 1)`,
-    bindings: [`${alias}.tenant`, `${alias}.ticket_id`],
-  }, 'uuid', operator, value),
+  from_service_request: (alias, value, _now, _operator, tenant) => {
+    if (value === null) return { sql: 'FALSE', bindings: [] };
+    const sr = tenantScope('__sr', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM service_request_submissions AS __sr WHERE ${sr.sql} AND __sr.created_ticket_id = ??) = ?`,
+      bindings: [...sr.bindings, `${alias}.ticket_id`, scalar(value)],
+    };
+  },
+  service_request_definition_id: (alias, value, _now, operator, tenant) => {
+    const sr = tenantScope('__sr', alias, tenant);
+    return compare({
+      sql: `(SELECT __sr.definition_id FROM service_request_submissions AS __sr WHERE ${sr.sql} AND __sr.created_ticket_id = ?? LIMIT 1)`,
+      bindings: [...sr.bindings, `${alias}.ticket_id`],
+    }, 'uuid', operator, value);
+  },
 
   /** `board_inactive equals true|false`: the ticket's board is (not) marked inactive. No board: false. */
-  board_inactive: (alias, value) => ({
-    sql: `EXISTS (SELECT 1 FROM boards AS __cb WHERE __cb.tenant = ??
+  board_inactive: (alias, value, _now, _operator, tenant) => {
+    const cb = tenantScope('__cb', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM boards AS __cb WHERE ${cb.sql}
       AND __cb.board_id = ?? AND __cb.is_inactive = ?)`,
-    bindings: [`${alias}.tenant`, `${alias}.board_id`, scalar(value) === true],
-  }),
+      bindings: [...cb.bindings, `${alias}.board_id`, scalar(value) === true],
+    };
+  },
 
   /** `status_closed equals true|false`: the ticket's status is (not) a closed status. */
-  status_closed: (alias, value) => ({
-    sql: `EXISTS (SELECT 1 FROM statuses AS __cs WHERE __cs.tenant = ??
+  status_closed: (alias, value, _now, _operator, tenant) => {
+    const cs = tenantScope('__cs', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM statuses AS __cs WHERE ${cs.sql}
       AND __cs.status_id = ?? AND __cs.is_closed = ?)`,
-    bindings: [`${alias}.tenant`, `${alias}.status_id`, scalar(value) === true],
-  }),
+      bindings: [...cs.bindings, `${alias}.status_id`, scalar(value) === true],
+    };
+  },
 
   /** `status_name equals <name>`: the ticket's status has this exact name (statuses are per board). */
-  status_name: (alias, value) => ({
-    sql: `EXISTS (SELECT 1 FROM statuses AS __sn WHERE __sn.tenant = ??
+  status_name: (alias, value, _now, _operator, tenant) => {
+    const sn = tenantScope('__sn', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM statuses AS __sn WHERE ${sn.sql}
       AND __sn.status_id = ?? AND __sn.name = ?)`,
-    bindings: [`${alias}.tenant`, `${alias}.status_id`, scalar(value)],
-  }),
+      bindings: [...sn.bindings, `${alias}.status_id`, scalar(value)],
+    };
+  },
 
   /**
    * `category in [ids]`: the ticket's category OR subcategory is one of the ids. Selecting a parent
    * matches its subcategorized tickets; selecting a subcategory matches via subcategory_id.
    * `not_in` is the compiler's negation, so a ticket with neither is kept.
+   *
+   * R9: an id that names a standard category also matches the other boards' copies of the same
+   * standard row, so one filter entry spans every ITIL board and a stored id keeps matching.
    */
-  category: (alias, value) => {
+  category: (alias, value, _now, _operator, tenant) => {
     const ids = list(value);
     if (ids.length === 0) return { sql: 'FALSE', bindings: [] };
-    const marks = ids.map(() => '?').join(', ');
+    const onCategory = sameCategoryOrStandardCopy(alias, 'category_id', ids, tenant);
+    const onSubcategory = sameCategoryOrStandardCopy(alias, 'subcategory_id', ids, tenant);
     return {
-      sql: `COALESCE(?? IN (${marks}) OR ?? IN (${marks}), FALSE)`,
-      bindings: [`${alias}.category_id`, ...ids, `${alias}.subcategory_id`, ...ids],
+      sql: `COALESCE(${onCategory.sql} OR ${onSubcategory.sql}, FALSE)`,
+      bindings: [...onCategory.bindings, ...onSubcategory.bindings],
     };
   },
+
+  /**
+   * `category_id` and `subcategory_id` as the checklist apply rules and the saved-view rows name
+   * them: a column comparison, widened by R9 so a standard category matches every board's copy of
+   * the same standard row. A category with no standard link behaves exactly as the column did.
+   *
+   * They are computed rather than plain columns *because* of R9: a checklist rule's category
+   * predicate is evaluated here (`shared/lib/ticketChecklists/applyTemplates.ts` compiles the rule
+   * against this schema), not in the ticket list's legacy-filter codec.
+   */
+  category_id: (alias, value, _nowIso, operator, tenant) => categoryColumnFragment(alias, 'category_id', value, operator, tenant),
+  subcategory_id: (alias, value, _nowIso, operator, tenant) => categoryColumnFragment(alias, 'subcategory_id', value, operator, tenant),
 
   /**
    * `sla_state equals on_track|breached|paused`. `breached` is the shared definition in
@@ -161,21 +197,23 @@ const COMPUTED_RESOLVERS = (() => {
    * `involves_user equals <user id>`: the user is the assignee, an additional agent
    * (ticket_resources), or a member of the assigned team. Backs "assigned to me".
    */
-  involves_user: (alias, value) => {
+  involves_user: (alias, value, _now, _operator, tenant) => {
     const userId = scalar(value);
+    const tr = tenantScope('__tr', alias, tenant);
+    const tm = tenantScope('__tm', alias, tenant);
     return {
       sql: `(?? = ?
-        OR EXISTS (SELECT 1 FROM ticket_resources AS __tr WHERE __tr.tenant = ??
+        OR EXISTS (SELECT 1 FROM ticket_resources AS __tr WHERE ${tr.sql}
           AND __tr.ticket_id = ?? AND __tr.additional_user_id = ?)
-        OR EXISTS (SELECT 1 FROM team_members AS __tm WHERE __tm.tenant = ??
+        OR EXISTS (SELECT 1 FROM team_members AS __tm WHERE ${tm.sql}
           AND __tm.team_id = ?? AND __tm.user_id = ?))`,
       bindings: [
         `${alias}.assigned_to`,
         userId,
-        `${alias}.tenant`,
+        ...tr.bindings,
         `${alias}.ticket_id`,
         userId,
-        `${alias}.tenant`,
+        ...tm.bindings,
         `${alias}.assigned_team_id`,
         userId,
       ],
@@ -189,25 +227,117 @@ const COMPUTED_RESOLVERS = (() => {
    * client's current arrangement the ticket starts with the MSP. A ticket whose client has no live
    * arrangement has no responsibility, so it matches neither value.
    */
-  seat_responsibility: (alias, value) => {
-    const live = `EXISTS (SELECT 1 FROM co_managed_seat_arrangements AS __sa WHERE __sa.tenant = ??
+  seat_responsibility: (alias, value, _now, _operator, tenant) => {
+    const sa = tenantScope('__sa', alias, tenant);
+    const sw = tenantScope('__sw', alias, tenant);
+    const live = `EXISTS (SELECT 1 FROM co_managed_seat_arrangements AS __sa WHERE ${sa.sql}
         AND __sa.client_id = ?? AND __sa.state = 'active'`;
-    const clientIt = `EXISTS (SELECT 1 FROM co_managed_seat_ticket_work AS __sw WHERE __sw.tenant = ??
+    const clientIt = `EXISTS (SELECT 1 FROM co_managed_seat_ticket_work AS __sw WHERE ${sw.sql}
         AND __sw.ticket_id = ?? AND __sw.responsibility = 'client_it'
-        AND EXISTS (SELECT 1 FROM co_managed_seat_arrangements AS __sa WHERE __sa.tenant = ??
+        AND EXISTS (SELECT 1 FROM co_managed_seat_arrangements AS __sa WHERE ${sa.sql}
           AND __sa.arrangement_id = __sw.arrangement_id AND __sa.client_id = ?? AND __sa.state = 'active'))`;
-    const itBindings = [`${alias}.tenant`, `${alias}.ticket_id`, `${alias}.tenant`, `${alias}.client_id`];
+    const itBindings = [...sw.bindings, `${alias}.ticket_id`, ...sa.bindings, `${alias}.client_id`];
     switch (scalar(value)) {
       case 'client_it':
         return { sql: clientIt, bindings: itBindings };
       case 'msp':
-        return { sql: `${live}) AND NOT ${clientIt}`, bindings: [`${alias}.tenant`, `${alias}.client_id`, ...itBindings] };
+        return { sql: `${live}) AND NOT ${clientIt}`, bindings: [...sa.bindings, `${alias}.client_id`, ...itBindings] };
       default:
         return { sql: 'FALSE', bindings: [] };
     }
   },
   } satisfies Record<string, Resolver>;
 })();
+
+/**
+ * Tenant scope of a subquery row: correlated to the outer row and, when the tenant is known, also
+ * filtered by value. Citus cannot route a subquery under OR that is only correlated. A function
+ * declaration so both the resolvers above and the R9 helpers below share the one definition.
+ */
+function tenantScope(subAlias: string, alias: string, tenant: string | undefined): SqlFragment {
+  return tenant === undefined
+    ? { sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }
+    : { sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] };
+}
+
+/**
+ * R9. "This category, or any board's copy of the same standard category."
+ *
+ * A category id with a `standard_category_id` names a standard category, and every ITIL board owns
+ * its own copy of it (D9); a stored filter, link or rule holding one board's copy must keep
+ * matching the same tickets on every board. The migration journal retains the identity of old
+ * rows whose links were cleared; boardless settings intentionally still name those ids. Other
+ * custom ids match themselves only.
+ *
+ * Both category rows are tenant-scoped through `tenantScope`, so a known tenant pins them by value
+ * and Citus can route the subquery even under OR.
+ */
+export function sameCategoryOrStandardCopy(alias: string, column: string, ids: PredicateLiteral[], tenant: string | undefined): SqlFragment {
+  if (!ids.length) return { sql: 'FALSE', bindings: [] };
+  const marks = ids.map(() => '?').join(', ');
+  const target = tenantScope('__ctarget', '__cself', tenant);
+  const self = tenantScope('__cself', alias, tenant);
+  const historical = tenantScope('__cremap', '__cself', tenant);
+  return {
+    sql: `(?? IN (${marks}) OR EXISTS (
+      SELECT 1 FROM categories AS __cself
+      WHERE ${self.sql}
+        AND __cself.category_id = ??
+        AND __cself.standard_category_id IS NOT NULL
+        AND (EXISTS (
+          SELECT 1 FROM categories AS __ctarget
+          WHERE ${target.sql}
+            AND __ctarget.standard_category_id = __cself.standard_category_id
+            AND __ctarget.category_id IN (${marks}))
+          OR EXISTS (
+          SELECT 1 FROM itil_category_remap AS __cremap
+          WHERE ${historical.sql}
+            AND __cremap.standard_category_id = __cself.standard_category_id
+            AND __cremap.old_category_id IN (${marks})))))`,
+    bindings: [
+      `${alias}.${column}`, ...ids,
+      ...self.bindings, `${alias}.${column}`,
+      ...target.bindings, ...ids,
+      ...historical.bindings, ...ids,
+    ],
+  };
+}
+
+/** The column operators of `category_id`/`subcategory_id`, widened by R9. */
+function categoryColumnFragment(
+  alias: string,
+  column: string,
+  value: PredicateValue | undefined,
+  operator: PredicateOperator,
+  tenant: string | undefined
+): SqlFragment {
+  const colBinding = `${alias}.${column}`;
+  if (operator === 'is_not_empty') {
+    return { sql: '?? IS NOT NULL', bindings: [colBinding] };
+  }
+
+  const ids = list(value).filter((id) => id !== null && id !== undefined);
+  if (operator === 'in') {
+    if (ids.length === 0) return { sql: 'FALSE', bindings: [] };
+    const match = sameCategoryOrStandardCopy(alias, column, ids, tenant);
+    return { sql: `COALESCE(${match.sql}, FALSE)`, bindings: match.bindings };
+  }
+
+  // `equals`/`not_equals` against null ask "is there a value", as every column does.
+  if (ids.length === 0) {
+    if (operator === 'not_equals') return { sql: '?? IS NOT NULL', bindings: [colBinding] };
+    return { sql: '?? IS NULL', bindings: [colBinding] };
+  }
+
+  const match = sameCategoryOrStandardCopy(alias, column, [ids[0]], tenant);
+  if (operator === 'not_equals') {
+    return {
+      sql: `COALESCE(?? IS NOT NULL AND NOT ${match.sql}, FALSE)`,
+      bindings: [colBinding, ...match.bindings],
+    };
+  }
+  return { sql: `COALESCE(${match.sql}, FALSE)`, bindings: match.bindings };
+}
 
 export type TicketComputedAttributeName = keyof typeof COMPUTED_RESOLVERS;
 
@@ -221,6 +351,8 @@ const COMPUTED_META: Record<TicketComputedAttributeName, Pick<ComputedAttribute,
   status_closed: { type: 'boolean', operators: ['equals'] },
   status_name: { type: 'string', operators: ['equals'] },
   category: { type: 'uuid', operators: ['in', 'not_in'] },
+  category_id: { type: 'uuid', operators: ['equals', 'not_equals', 'in', 'not_in', 'is_empty', 'is_not_empty'] },
+  subcategory_id: { type: 'uuid', operators: ['equals', 'not_equals', 'in', 'not_in', 'is_empty', 'is_not_empty'] },
   sla_state: { type: 'string', operators: ['equals'] },
   involves_user: { type: 'uuid', operators: ['equals'] },
   seat_responsibility: { type: 'string', operators: ['equals'] },
@@ -232,7 +364,7 @@ const computed = (name: TicketComputedAttributeName, nowIso: () => string): Comp
   kind: 'computed',
   name,
   ...COMPUTED_META[name],
-  resolve: ({ alias, value, operator }) => (COMPUTED_RESOLVERS[name] as Resolver)(alias, value, nowIso(), operator),
+  resolve: ({ alias, value, operator, tenant }) => (COMPUTED_RESOLVERS[name] as Resolver)(alias, value, nowIso(), operator, tenant),
 });
 
 const uuidColumn = (column: string, operators?: ComputedAttribute['operators']): Attribute => ({
@@ -259,8 +391,8 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       board_id: uuidColumn('board_id'),
       status_id: uuidColumn('status_id'),
       priority_id: uuidColumn('priority_id'),
-      category_id: uuidColumn('category_id'),
-      subcategory_id: uuidColumn('subcategory_id'),
+      category_id: computed('category_id', nowIso),
+      subcategory_id: computed('subcategory_id', nowIso),
       location_id: uuidColumn('location_id', ['equals', 'in', 'not_in', 'is_empty', 'is_not_empty']),
       assigned_to: uuidColumn('assigned_to'),
       assigned_team_id: uuidColumn('assigned_team_id'),
@@ -284,7 +416,7 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
         local: 'client_id',
         foreign: 'client_id',
         attributes: {
-          id: uuidColumn('client_id', ['equals', 'in']),
+          id: uuidColumn('client_id', ['equals', 'in', 'not_in']),
           tags: tagSet({ taggedType: 'client', local: 'client_id' }),
         },
       },

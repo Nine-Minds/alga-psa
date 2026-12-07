@@ -1,11 +1,12 @@
 import { SERVICE_REQUEST_EXECUTION_MODES } from '../../domain';
 import { WorkflowEventPublisher } from '@shared/workflow/adapters/workflowEventPublisher';
 import type { ServiceRequestExecutionProvider } from '../contracts';
+import { TICKET_ORIGINS } from '@alga-psa/types';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { TicketModel } from '@shared/models/ticketModel';
 import { ticketCreatedPublishedByCaller } from '@shared/lib/tickets/ticketLifecycleEvents';
 import type { Knex } from 'knex';
-import { calculateItilPriority } from '@alga-psa/tickets/lib/itilUtils';
+import { resolveTicketPriorityFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import {
@@ -13,6 +14,11 @@ import {
   renderServiceRequestTemplate,
   type ServiceRequestTemplateFormat,
 } from '../../ticketTextTemplate';
+import {
+  describeFormAnswer,
+  getFieldElementKind,
+  groupFormElementsBySection,
+} from '../../formSchema';
 
 function getStringConfig(config: Record<string, unknown>, key: string): string | undefined {
   const value = config[key];
@@ -86,33 +92,31 @@ const textCell = (text: string, bold = false) => [
   { type: 'text', text, styles: bold ? { bold: true } : {} },
 ];
 
-const paragraph = (text: string) => ({ type: 'paragraph', content: textCell(text) });
+const paragraph = (text: string, bold = false) => ({
+  type: 'paragraph',
+  content: textCell(text, bold),
+});
 
-// LEVERAGE: pattern service-request-answer-display — the portal submission page (submissionFieldPresentation.ts) resolves the same label/option/checkbox display values.
 function describeAnswer(
   field: FormFieldSnapshot | undefined,
   value: unknown,
   format: ServiceRequestTemplateFormat
 ): string {
-  if (value === null || value === undefined || value === '') {
-    return '—';
-  }
-  if (field?.type === 'checkbox') {
-    return value === true || value === 'true' || value === 'on' || value === '1' ? format.yes : format.no;
-  }
-  if (field?.type === 'select' && Array.isArray(field.options)) {
-    const selected = field.options.find((option) => option?.value === String(value));
-    if (typeof selected?.label === 'string' && selected.label.trim()) {
-      return selected.label;
-    }
-  }
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return describeFormAnswer(field, value, { ...format, empty: '—' });
+}
+
+function elementLabel(element: FormFieldSnapshot): string {
+  return typeof element?.label === 'string' && element.label.trim()
+    ? element.label.trim()
+    : String(element?.key ?? '');
 }
 
 /**
- * The ticket description as serialized rich-text blocks: the configured prefix,
- * then one row per answer with the field's label, in form order. Cells use the
- * inline-array form, which the ticket editor and the notification email
+ * The ticket description as serialized rich-text blocks: the configured prefix, then the
+ * answers in form order. A form with sections gets one labelled block per section — the
+ * section's name, then a table of its answers — so the technician reads the request in the
+ * shape it was asked. Answers the schema does not describe follow in a table of their own.
+ * Cells use the inline-array form, which the ticket editor and the notification email
  * renderer both read.
  */
 export function buildTicketDescription(
@@ -135,27 +139,56 @@ export function buildTicketDescription(
     ? (formSchema.fields as FormFieldSnapshot[]).filter((field) => typeof field?.key === 'string')
     : [];
   const fieldByKey = new Map(fields.map((field) => [field.key as string, field]));
-  const orderedKeys = [
-    ...fields.map((field) => field.key as string).filter((key) => key in payload),
-    ...Object.keys(payload).filter((key) => !fieldByKey.has(key)),
-  ];
 
-  if (orderedKeys.length === 0) {
+  // One table per section, in form order; a form without sections stays a single table.
+  const tables: Array<{ label?: string; keys: string[] }> = [];
+  for (const group of groupFormElementsBySection(fields)) {
+    const keys = group.elements
+      .filter(
+        (element) =>
+          typeof element?.key === 'string' &&
+          getFieldElementKind(element.type) === 'input' &&
+          element.key in payload
+      )
+      .map((element) => element.key as string);
+    if (keys.length === 0) {
+      continue;
+    }
+    tables.push({ label: group.section ? elementLabel(group.section) : undefined, keys });
+  }
+
+  // Answers the schema does not describe (a key removed from a later draft) still show up.
+  const undescribedKeys = Object.keys(payload).filter((key) => !fieldByKey.has(key));
+  if (undescribedKeys.length > 0) {
+    const last = tables[tables.length - 1];
+    if (last && last.label === undefined) {
+      last.keys.push(...undescribedKeys);
+    } else {
+      tables.push({ keys: undescribedKeys });
+    }
+  }
+
+  if (tables.length === 0) {
     blocks.push(paragraph(emptySummary));
     return JSON.stringify(blocks);
   }
 
-  blocks.push({
-    type: 'table',
-    content: {
-      type: 'tableContent',
-      rows: orderedKeys.map((key) => {
-        const field = fieldByKey.get(key);
-        const label = typeof field?.label === 'string' && field.label.trim() ? field.label.trim() : key;
-        return { cells: [textCell(label, true), textCell(describeAnswer(field, payload[key], text.format))] };
-      }),
-    },
-  });
+  for (const table of tables) {
+    if (table.label) {
+      blocks.push(paragraph(table.label, true));
+    }
+    blocks.push({
+      type: 'table',
+      content: {
+        type: 'tableContent',
+        rows: table.keys.map((key) => {
+          const field = fieldByKey.get(key);
+          const label = typeof field?.label === 'string' && field.label.trim() ? field.label.trim() : key;
+          return { cells: [textCell(label, true), textCell(describeAnswer(field, payload[key], text.format))] };
+        }),
+      },
+    });
+  }
   return JSON.stringify(blocks);
 }
 
@@ -202,6 +235,20 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
       // hooks are only run by the transaction-owning frame, never for a savepoint, so
       // TICKET_CREATED is registered on the outer transaction once the savepoint has succeeded.
       // With a plain Knex there is no outer transaction: withTransaction owns the commit.
+      // The acting user is the submitter when staff filed on the requester's behalf, else the
+      // requester. The contact (context.contactId) stays the ticket's contact either way, and
+      // origin follows the door: staff-entered submissions are INTERNAL/msp, portal ones are
+      // CLIENT_PORTAL.
+      const actorUserId = context.submittedByUserId ?? context.requesterUserId;
+      if (!actorUserId) {
+        return {
+          status: 'failed',
+          errorSummary: 'Ticket execution requires a requester or submitting user.',
+        } as const;
+      }
+      const ticketSource = context.submittedByUserId ? 'msp' : 'client_portal';
+      const ticketOrigin = context.submittedByUserId ? TICKET_ORIGINS.INTERNAL : TICKET_ORIGINS.CLIENT_PORTAL;
+
       const outerIsTransaction = typeof (context.knex as unknown as { commit?: unknown }).commit === 'function';
       let outerTrx: Knex.Transaction | undefined = outerIsTransaction
         ? (context.knex as unknown as Knex.Transaction)
@@ -250,26 +297,26 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
           } as const;
         }
 
-        let priorityId =
-          configuredPriorityId ??
-          (
-            await db.table('priorities')
-              .orderBy('order_number', 'asc')
-              .first<{ priority_id: string }>('priority_id')
-          )?.priority_id;
-
-        if (configuredItilImpact && configuredItilUrgency) {
-          const priorityLevel = calculateItilPriority(configuredItilImpact, configuredItilUrgency);
-          const itilPriorityRecord = await db.table('priorities')
-            .where('is_from_itil_standard', true)
-            .where('priority_name', 'like', `P${priorityLevel} -%`)
-            .where('item_type', 'ticket')
-            .first<{ priority_id: string }>('priority_id');
-
-          if (itilPriorityRecord?.priority_id) {
-            priorityId = itilPriorityRecord.priority_id;
-          }
-        }
+        // R4/R6: one rule resolves the priority with the Impact/Urgency pair for this board.
+        // Impact × Urgency decides the priority only on a board that uses ITIL priorities and is
+        // found by `itil_priority_level` (D8), never by a `P{n} -` name; on a board with the
+        // tenant's own priorities neither value is stored. Nobody watches a service request being
+        // executed, so a configured priority that does not fit the board falls back to the board's
+        // default (R7) rather than failing the request.
+        //
+        // This resolve answers one question: has the board any priority at all? The create funnel is
+        // handed what the definition CONFIGURED (below), not what came back here, so it applies the
+        // same rule once and records the fall-back's trace on the ticket (R6/D7). Handing it the
+        // resolved value would show it a priority that already fits, and a swapped priority — the
+        // thing an admin needs to see — would leave no entry.
+        const resolvedPriority = await resolveTicketPriorityFields(trx, context.tenant, {
+          boardId,
+          priorityId: configuredPriorityId ?? null,
+          itilImpact: configuredItilImpact ?? null,
+          itilUrgency: configuredItilUrgency ?? null,
+          policy: 'fallback',
+        });
+        const priorityId = resolvedPriority.priority_id ?? undefined;
 
         if (!priorityId) {
           return {
@@ -296,24 +343,29 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
             description,
             board_id: boardId,
             status_id: statusId,
-            priority_id: priorityId,
+            // The configured values, so the funnel resolves them and reports what it changed; the
+            // board's default stands in only where the definition named no priority.
+            priority_id: configuredPriorityId ?? priorityId,
             category_id: configuredCategoryId,
             subcategory_id: configuredSubcategoryId,
             assigned_to: configuredAssignedTo,
             client_id: context.clientId,
             contact_id: context.contactId ?? undefined,
-            itil_impact: configuredItilImpact,
-            itil_urgency: configuredItilUrgency,
-            entered_by: context.requesterUserId,
-            source: 'client_portal',
-            ticket_origin: 'client_portal',
+            itil_impact: configuredItilImpact ?? undefined,
+            itil_urgency: configuredItilUrgency ?? undefined,
+            entered_by: actorUserId,
+            source: ticketSource,
+            ticket_origin: ticketOrigin,
           },
           context.tenant,
           trx,
-          {},
+          // R6: nobody watches a service request execute, so a configured priority that does not fit
+          // the board falls back to its default and a category that is not the board's is dropped,
+          // rather than failing the request. Both are recorded on the ticket by the funnel.
+          { boardFieldPolicy: 'fallback' },
           ticketCreatedPublishedByCaller('published on the owning transaction after the savepoint succeeds'),
           undefined,
-          context.requesterUserId,
+          actorUserId,
           1,
           { serviceRequestSubmissionId: context.submissionId }
         );
@@ -321,9 +373,9 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
         await new WorkflowEventPublisher({ transaction: outerTrx! }).publishTicketCreated({
           tenantId: context.tenant,
           ticketId: ticket.ticket_id,
-          userId: context.requesterUserId,
+          userId: actorUserId,
           metadata: {
-            source: 'client_portal',
+            source: ticketSource,
             board_id: boardId,
             priority_id: priorityId,
             client_id: context.clientId,

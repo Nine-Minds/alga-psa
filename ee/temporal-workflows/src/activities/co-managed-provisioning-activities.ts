@@ -66,7 +66,8 @@ async function deliverInvitation(input: CoManagedProvisioningWorkflowInput): Pro
     link.searchParams.set('token', invitation.token);
     return sendTeamInvitationEmail({ tenant: invitation.customerTenant, email: invitation.email,
       teamMemberName: invitation.administratorName, tenantName: invitation.workspaceName, roleName: 'Admin',
-      invitedByName: owner?.client_name || 'Your IT provider', inviteLink: link.toString(), expirationTime: '24 hours' });
+      // These rows still carry the seat flow's own 24-hour expiry, so one day is what the email may promise.
+      invitedByName: owner?.client_name || 'Your IT provider', inviteLink: link.toString(), validityDays: 1 });
   });
 }
 

@@ -147,7 +147,8 @@
       "viewDetails": "Afficher les détails",
       "editAsset": "Modifier l'élément",
       "createTicket": "Créer un ticket",
-      "refreshData": "Actualiser les données"
+      "refreshData": "Actualiser les données",
+      "fullAdd": "Ajout complet"
     },
     "table": {
       "name": "Nom",
@@ -1995,6 +1996,10 @@
       "tagAlreadyExists": "Cette étiquette d’actif est déjà utilisée ou réservée. Scannez-la pour retrouver l’actif existant ou saisissez une autre étiquette.",
       "notFoundRefresh": "Actif introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "ticketNotFound": "Ticket introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
+      "teamLeadNotFound": "L’équipe sélectionnée n’a pas de responsable. Choisissez une autre équipe ou désignez d’abord un responsable.",
+      "teamNotFound": "Équipe introuvable. Elle a peut-être été supprimée. Veuillez actualiser la page et réessayer.",
+      "assigneeInvalid": "Un ou plusieurs agents sélectionnés ne peuvent pas être affectés. Choisissez des agents internes actifs et réessayez.",
+      "assigneeOutOfScope": "Cela laisserait un technicien informatique client sur une tâche hors de son périmètre. Ces techniciens travaillent uniquement sur les tickets de leur propre client, dans les tableaux partagés avec eux.",
       "alreadyLinkedToTicket": "Cet actif est déjà lié au ticket.",
       "clientNotFound": "Client introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "maintenanceNotFound": "Planning de maintenance introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
@@ -2470,6 +2475,7 @@
   },
   "scanLookup": {
     "title": "Scanner une étiquette d’actif",
+    "help": "Scannez une étiquette imprimée avec un lecteur de codes-barres ou saisissez l’étiquette exactement telle qu’elle est imprimée. La fiche de réception correspondante s’ouvre.",
     "input": "Scanner ou saisir une étiquette",
     "loading": "Recherche en cours…",
     "find": "Rechercher un actif",
@@ -2484,13 +2490,14 @@
   },
   "labelFirstIntake": {
     "start": "Réception par étiquette préalable",
-    "title": "Démarrer la réception par étiquette préalable",
     "help": "Créez une fiche d’actif permanente avec les informations minimales, puis imprimez deux exemplaires de son étiquette. Scannez l’un des exemplaires plus tard pour compléter cette même fiche.",
     "client": "Client",
     "clientRequired": "Choisissez un client pour continuer.",
     "createFailed": "Impossible de créer la fiche de réception.",
     "name": "Description courte (facultatif)",
     "creating": "Création en cours…",
-    "createPrint": "Créer et imprimer la paire"
+    "createPrint": "Créer et imprimer la paire",
+    "modePrint": "Imprimer de nouvelles étiquettes",
+    "modeResume": "Reprendre depuis une étiquette"
   }
 }

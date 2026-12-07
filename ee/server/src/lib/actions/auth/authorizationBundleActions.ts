@@ -91,12 +91,6 @@ export interface AuthorizationBundleDraftEditorPayload {
   }>;
   availableTemplates: string[];
   availableConstraints: string[];
-  availableClients: Array<{
-    client_id: string;
-    client_name: string;
-    is_inactive: boolean;
-    client_type: 'company' | 'individual' | null;
-  }>;
   availableBoards: Array<{
     board_id: string;
     board_name: string;
@@ -426,7 +420,8 @@ export const getAuthorizationBundleDraftEditorAction = withAuth(
       throw new Error('Draft or published revision not found for bundle in tenant scope.');
     }
 
-    const [rules, publishedRules, availableClients, availableBoards] = await Promise.all([
+    // Clients are not listed here: the editor picks them by server search and names the selected ones by id.
+    const [rules, publishedRules, availableBoards] = await Promise.all([
       listBundleRulesForRevision(knex, {
         tenant,
         revisionId: draftRevisionId,
@@ -437,16 +432,6 @@ export const getAuthorizationBundleDraftEditorAction = withAuth(
             revisionId: bundle.published_revision_id,
           })
         : Promise.resolve([]),
-      tenantScopedTable(knex, tenant, 'clients')
-        .orderBy('client_name', 'asc')
-        .select<
-          Array<{
-            client_id: string;
-            client_name: string;
-            is_inactive: boolean | null;
-            client_type: 'company' | 'individual' | null;
-          }>
-        >('client_id', 'client_name', 'is_inactive', 'client_type'),
       tenantScopedTable(knex, tenant, 'boards')
         .orderBy('board_name', 'asc')
         .select<Array<{ board_id: string; board_name: string; is_inactive: boolean | null }>>(
@@ -524,10 +509,6 @@ export const getAuthorizationBundleDraftEditorAction = withAuth(
       })),
       availableTemplates: [...AUTHORIZATION_TEMPLATE_CATALOG],
       availableConstraints: [...AUTHORIZATION_CONSTRAINT_CATALOG],
-      availableClients: availableClients.map((client) => ({
-        ...client,
-        is_inactive: client.is_inactive === true,
-      })),
       availableBoards: availableBoards.map((board) => ({
         ...board,
         is_inactive: board.is_inactive === true,
@@ -654,7 +635,8 @@ export const listAuthorizationBundleAssignmentsAction = withAuth(
       apiKeyIds.length > 0
         ? tenantScopedTable(knex, tenant, 'api_keys').whereIn('api_key_id', apiKeyIds).select<{ api_key_id: string; description: string | null }[]>('api_key_id', 'description')
         : Promise.resolve([]),
-      tenantScopedTable(knex, tenant, 'roles').orderBy('role_name', 'asc').select<{ role_id: string; role_name: string; msp: boolean; client: boolean }[]>('role_id', 'role_name', 'msp', 'client'),
+      // A capability-owned role is never a manual choice: its access is not assigned through bundles.
+      tenantScopedTable(knex, tenant, 'roles').whereNull('managed_by').orderBy('role_name', 'asc').select<{ role_id: string; role_name: string; msp: boolean; client: boolean }[]>('role_id', 'role_name', 'msp', 'client'),
       tenantScopedTable(knex, tenant, 'teams').orderBy('team_name', 'asc').select<{ team_id: string; team_name: string }[]>('team_id', 'team_name'),
       tenantScopedTable(knex, tenant, 'users').orderBy('username', 'asc').select<{ user_id: string; first_name: string | null; last_name: string | null; username: string | null; email: string | null }[]>('user_id', 'first_name', 'last_name', 'username', 'email'),
       tenantScopedTable(knex, tenant, 'api_keys as ak')
@@ -796,7 +778,7 @@ export const listAuthorizationSimulationRecordsAction = withAuth(
     const { knex } = await createTenantKnex();
 
     if (input.resourceType === 'ticket') {
-      return listSimulationTicketOptions(knex, tenant, input.search);
+      return listSimulationTicketOptions(knex, tenant, input.search, user);
     }
 
     if (input.resourceType === 'document') {

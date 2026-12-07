@@ -11,6 +11,7 @@ import { prepareAssetIdentity } from '@alga-psa/shared/services/assetNumbering';
 const KNOWN_RMM_PROVIDERS = new Set<RmmProvider>([
   'ninjaone',
   'tacticalrmm',
+  'xcitium',
   'tanium',
   'levelio',
   'unifi',

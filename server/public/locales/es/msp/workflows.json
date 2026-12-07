@@ -741,6 +741,7 @@
       "pauseTitle": "Activo: los eventos nuevos inician ejecuciones. Haga clic para pausarlo.",
       "pausedBadge": "En pausa",
       "activeBadge": "Activo",
+      "autoPausedTitle": "En pausa automática tras {{rate}}% de fallos ({{failed}} de {{finished}} ejecuciones). Haga clic para activarlo.",
       "runPausedReason": "En pausa: reanude el flujo de trabajo para ejecutarlo.",
       "pauseTitleDate": "Activo: las ejecuciones se inician en las fechas que vigila este flujo de trabajo. Haga clic para pausarlo.",
       "resumeTitleDate": "En pausa: las fechas vigiladas no inician ejecuciones. Haga clic para activarlo.",
@@ -1395,6 +1396,7 @@
       "autoPauseFailureRate": "Pausa automática por tasa de fallos",
       "failureRateThreshold": "Umbral de tasa de fallos",
       "minRunsBeforeAutoPause": "Ejecuciones mínimas antes de pausa automática",
+      "autoPausedNotice": "En pausa automática tras {{rate}}% de fallos ({{failed}} de {{finished}} ejecuciones).",
       "resizeHint": "Arrastre para cambiar el tamaño. Haga doble clic para ensanchar o estrechar."
     },
     "trigger": {

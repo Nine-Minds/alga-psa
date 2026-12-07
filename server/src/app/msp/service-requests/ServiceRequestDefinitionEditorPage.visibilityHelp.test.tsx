@@ -39,6 +39,7 @@ vi.mock('./actions', () => stubModule({
 vi.mock('./ServiceRequestAudienceEditor', () => ({ ServiceRequestAudienceEditor: () => <div data-testid="audience-editor" /> }));
 vi.mock('./AnswerMappingSection', () => ({ AnswerMappingSection: () => null }));
 vi.mock('./SubmissionMappingPanel', () => ({ SubmissionMappingPanel: () => null }));
+vi.mock('./DeleteServiceRequestDefinitionDialog', () => ({ DeleteServiceRequestDefinitionDialog: () => null }));
 vi.mock('./ServiceRequestIconPicker', () => ({ ServiceRequestIconPicker: () => null, default: () => null }));
 vi.mock('@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient', () => ({ default: () => null }));
 vi.mock('@alga-psa/user-composition/actions', () => stubModule());

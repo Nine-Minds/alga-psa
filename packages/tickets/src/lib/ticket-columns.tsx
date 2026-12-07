@@ -142,9 +142,16 @@ type TicketingDisplaySettings = {
 
 interface CreateTicketColumnsOptions {
   categories: ITicketCategory[];
+  /**
+   * R9 alias map (another board's copy of a standard category → the kept
+   * representative in `categories`). Lets the category subtitle resolve a
+   * ticket's own board-specific category id instead of reporting it unknown.
+   */
+  categoryAliases?: Readonly<Record<string, string>>;
   boards: IBoard[];
   displaySettings?: TicketingDisplaySettings;
   onTicketClick: (ticketId: string) => void;
+  isTicketChanged?: (ticketId: string) => boolean;
   ticketTagsRef?: React.MutableRefObject<Record<string, ITag[]>>;
   onTagsChange?: (ticketId: string, tags: ITag[]) => void;
   tagSize?: TagSize;
@@ -183,9 +190,11 @@ interface CreateTicketColumnsOptions {
 export function createTicketColumns(options: CreateTicketColumnsOptions): ColumnDefinition<ITicketListItem>[] {
   const {
     categories,
+    categoryAliases,
     boards: _boards,
     displaySettings,
     onTicketClick,
+    isTicketChanged,
     ticketTagsRef,
     onTagsChange,
     tagSize = 'md',
@@ -241,7 +250,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       render: (value: string, record: ITicketListItem) => {
         const isBundleMaster = !record.master_ticket_id && (record.bundle_child_count ?? 0) > 0;
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
-        const categoryLabel = formatCategoryLabel(record, categories);
+        const categoryLabel = formatCategoryLabel(record, categories, categoryAliases);
         return (
           <div className="flex items-start gap-2 overflow-hidden">
             {showBundleToggle && (
@@ -263,6 +272,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               </button>
             )}
             <div className="flex flex-col gap-0.5 overflow-hidden">
+              <div className="flex min-w-0 items-center gap-2">
               <Link
                 href={`/msp/tickets/${record.ticket_id}`}
                 prefetch={false}
@@ -276,6 +286,8 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               >
                 {value}
               </Link>
+              {record.ticket_id && isTicketChanged?.(record.ticket_id) && <span className="chip-primary shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium">{t('live.updatedBadge', 'Updated')}</span>}
+              </div>
               {(showTicketNumberSubtitle || showCategorySubtitle) && (
                 <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
                   {showTicketNumberSubtitle && (
