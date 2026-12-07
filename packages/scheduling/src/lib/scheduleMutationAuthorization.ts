@@ -36,6 +36,9 @@ export type ScheduleMutationAuthorizationResult =
       existingEntry: IScheduleEntry;
       access: CalendarAccess;
       readScope: ScheduleEntryReadScope;
+      code?: undefined;
+      error?: undefined;
+      isPrivateError?: undefined;
     }
   | {
       allowed: false;
@@ -45,6 +48,7 @@ export type ScheduleMutationAuthorizationResult =
       masterEntryId: string;
       existingEntry?: IScheduleEntry;
       access?: CalendarAccess;
+      readScope?: undefined;
     };
 
 export interface AuthorizeScheduleEntryMutationInput {

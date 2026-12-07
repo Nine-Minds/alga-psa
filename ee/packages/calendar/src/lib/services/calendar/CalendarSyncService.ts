@@ -2181,7 +2181,14 @@ export class CalendarSyncService {
     action: 'update' | 'delete',
     proposed?: { assigned_user_ids?: string[]; calendar_id?: string | null }
   ): Promise<
-    | { allowed: true; entry: IScheduleEntry; access: CalendarAccess; archived: false }
+    | {
+        allowed: true;
+        entry: IScheduleEntry;
+        access: CalendarAccess;
+        archived: false;
+        code?: undefined;
+        reason?: undefined;
+      }
     | {
         allowed: false;
         archived: boolean;
