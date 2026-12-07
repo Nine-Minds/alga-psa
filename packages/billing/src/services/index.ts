@@ -230,3 +230,19 @@ export {
   type CommittedQuoteLinkDecision,
   type QuoteLinkDecisionHooks,
 } from './quoteLinkDecisionService';
+
+export {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplates,
+  fetchContractTemplateById,
+  fetchContractTemplateLines,
+  fetchContractTemplateLineById,
+  updateContractTemplateLineInTransaction,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+  type CanonicalContractTemplateLine,
+  type ListContractTemplatesOptions,
+  type UpdateContractTemplateLineInput,
+  type UpdateContractTemplateLineResult,
+} from '../repositories/contractTemplateLineRepository';

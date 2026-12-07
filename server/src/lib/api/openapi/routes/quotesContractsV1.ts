@@ -30,6 +30,41 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({ contractId: zOpenApi.string().guid().describe('Contract UUID from contracts.contract_id.') }),
   );
 
+  const ContractTemplateIdParam = registry.registerSchema(
+    'ContractTemplateIdParamV1',
+    zOpenApi.object({
+      templateId: zOpenApi.string().guid().describe('Contract template UUID from contract_templates.template_id.'),
+    }),
+  );
+
+  const ContractTemplateLineParams = registry.registerSchema(
+    'ContractTemplateLineParamsV1',
+    zOpenApi.object({
+      templateId: zOpenApi.string().guid().describe('Contract template UUID from contract_templates.template_id.'),
+      templateLineId: zOpenApi.string().guid().describe('Contract template line UUID from contract_template_lines.template_line_id.'),
+    }),
+  );
+
+  const UpdateContractTemplateLineBody = registry.registerSchema(
+    'UpdateContractTemplateLineBodyV1',
+    zOpenApi.object({
+      template_line_name: zOpenApi.string().min(1).max(255).optional().describe('Template line display name.'),
+      contract_line_name: zOpenApi.string().min(1).max(255).optional().describe('Alias for template_line_name.'),
+      billing_frequency: zOpenApi.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']).optional(),
+      billing_timing: zOpenApi.enum(['arrears', 'advance']).optional().describe('Advance is allowed on Fixed template lines only; Hourly/Usage lines must use arrears.'),
+      cadence_owner: zOpenApi.enum(['client', 'contract']).optional(),
+      custom_rate: zOpenApi.number().min(0).nullable().optional().describe('Template line rate in minor units; synchronized with base_rate on Fixed template lines.'),
+      base_rate: zOpenApi.number().min(0).nullable().optional().describe('Fixed template line base_rate in minor units; synchronized with custom_rate.'),
+      enable_proration: zOpenApi.boolean().optional().describe('Partial-period proration setting for Fixed template lines.'),
+      billing_cycle_alignment: zOpenApi.enum(['start', 'end', 'prorated']).optional().describe('Billing cycle alignment for Fixed template lines.'),
+      invoice_line_description: zOpenApi.string().max(500).nullable().optional(),
+      invoice_line_subtitle: zOpenApi.string().max(500).nullable().optional(),
+      minimum_billable_time: zOpenApi.number().int().min(0).nullable().optional(),
+      round_up_to_nearest: zOpenApi.number().int().min(0).nullable().optional(),
+      is_active: zOpenApi.boolean().optional(),
+    }).strict(),
+  );
+
   const ListQuery = registry.registerSchema(
     'QuotesContractsListQueryV1',
     zOpenApi.object({
@@ -303,6 +338,12 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'delete', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Delete contract assignment', description: 'Removes an assignment unless invoices reference it (409; end it with an update instead). 204 on success.', family: 'contract' },
     { method: 'post', path: '/api/v1/contracts/{contractId}/contract-lines', summary: 'Attach contract line', description: 'Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).', family: 'contract' },
     { method: 'delete', path: '/api/v1/contracts/{contractId}/contract-lines/{contractLineId}', summary: 'Detach contract line', description: 'Detaches contract line from contract via removeContractLine().', family: 'contract' },
+
+    { method: 'get', path: '/api/v1/contract-templates', summary: 'List contract templates', description: 'Lists canonical contract templates from contract_templates. Requires billing:read.', family: 'contract' },
+    { method: 'get', path: '/api/v1/contract-templates/{templateId}', summary: 'Get contract template', description: 'Gets a contract template together with its canonical lines from contract_template_lines and contract_template_line_fixed_config. Requires billing:read.', family: 'contract' },
+    { method: 'get', path: '/api/v1/contract-templates/{templateId}/lines/{templateLineId}', summary: 'Get contract template line', description: 'Gets one canonical contract template line (including Fixed enable_proration, billing_cycle_alignment, and base_rate). Requires billing:read.', family: 'contract' },
+    { method: 'put', path: '/api/v1/contract-templates/{templateId}/lines/{templateLineId}', summary: 'Update contract template line', description: 'Updates a canonical contract template line in contract_template_lines and contract_template_line_fixed_config (the sole supported REST endpoint for editing template lines; shared with the template editor). Requires billing:update.', family: 'contract' },
+    { method: 'patch', path: '/api/v1/contract-templates/{templateId}/lines/{templateLineId}', summary: 'Patch contract template line', description: 'Partial update alias of PUT /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.', family: 'contract' },
   ];
 
   function requestFor(def: Def) {
@@ -313,8 +354,10 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     if (def.path.includes('/contracts/{contractId}/contract-lines/{contractLineId}')) req.params = ContractLineParams;
     else if (def.path.includes('/contracts/{contractId}/assignments/{clientContractId}')) req.params = AssignmentParams;
     else if (def.path.includes('/contracts/{contractId}')) req.params = ContractIdParam;
+    else if (def.path.includes('/contract-templates/{templateId}/lines/{templateLineId}')) req.params = ContractTemplateLineParams;
+    else if (def.path.includes('/contract-templates/{templateId}')) req.params = ContractTemplateIdParam;
 
-    if (def.path === '/api/v1/quotes' || def.path === '/api/v1/contracts') req.query = ListQuery;
+    if (def.path === '/api/v1/quotes' || def.path === '/api/v1/contracts' || def.path === '/api/v1/contract-templates') req.query = ListQuery;
 
     if (def.path === '/api/v1/quotes' && def.method === 'post') req.body = { schema: CreateQuoteBody };
     if (def.path.startsWith('/api/v1/quotes/') && ['post', 'put'].includes(def.method)) req.body = { schema: GenericBody };
@@ -328,6 +371,9 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     if (def.path === '/api/v1/contracts/{contractId}' && ['put', 'patch'].includes(def.method)) req.body = { schema: UpdateContractBody };
     if (def.path === '/api/v1/contracts/{contractId}/assignments' && def.method === 'post') req.body = { schema: CreateAssignmentBody };
     if (def.path === '/api/v1/contracts/{contractId}/assignments/{clientContractId}' && ['put', 'patch'].includes(def.method)) req.body = { schema: UpdateAssignmentBody };
+    if (def.path === '/api/v1/contract-templates/{templateId}/lines/{templateLineId}' && ['put', 'patch'].includes(def.method)) {
+      req.body = { schema: UpdateContractTemplateLineBody };
+    }
     if (def.path === '/api/v1/contracts/{contractId}/contract-lines') {
       req.body = {
         schema: zOpenApi.object({
@@ -364,6 +410,10 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
       responses[200] = { description: 'Paginated contracts returned.', schema: ApiPaginatedContracts };
       return responses;
     }
+    if (def.path === '/api/v1/contract-templates' && def.method === 'get') {
+      responses[200] = { description: 'Paginated contract templates returned.', schema: ApiPaginated };
+      return responses;
+    }
 
     responses[200] = { description: 'Operation succeeded.', schema: ApiSuccess };
 
@@ -387,7 +437,14 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
         schema: ApiError,
       };
     }
-    if (def.path.includes('{id}') || def.path.includes('{itemId}') || def.path.includes('{contractId}') || def.path.includes('{contractLineId}')) {
+    if (
+      def.path.includes('{id}')
+      || def.path.includes('{itemId}')
+      || def.path.includes('{contractId}')
+      || def.path.includes('{contractLineId}')
+      || def.path.includes('{templateId}')
+      || def.path.includes('{templateLineId}')
+    ) {
       responses[404] = { description: 'Target record not found.', schema: ApiError };
     }
 

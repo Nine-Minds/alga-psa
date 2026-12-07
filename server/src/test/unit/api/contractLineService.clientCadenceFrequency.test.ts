@@ -57,6 +57,8 @@ vi.mock('@alga-psa/billing/models/contractLine', () => ({ default: class Contrac
 vi.mock('@alga-psa/billing/models/contractLineFixedConfig', () => ({ default: class ContractLineFixedConfig {} }));
 vi.mock('@alga-psa/billing/services', () => ({
   ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
+  ContractTemplateLineNotFoundError: class ContractTemplateLineNotFoundError extends Error {},
+  ContractTemplateLineValidationError: class ContractTemplateLineValidationError extends Error {},
 }));
 vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishEvent: vi.fn(),
@@ -166,6 +168,12 @@ function makeTrx(
     }
     if (table === 'invoice_charge_details as iid') {
       return makeHistoryBuilder(history.invoiceDetails ?? []);
+    }
+    if (table === 'contract_template_lines') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => undefined);
+      return builder;
     }
     if (table === 'contract_lines') {
       const builder: any = {};
@@ -337,6 +345,12 @@ describe('ContractLineService: client-cadence billing frequency', () => {
     // divergent stored frequency is refused until the user resolves it.
     const updates: Array<Record<string, unknown>> = [];
     const trx = (table: string): any => {
+      if (table === 'contract_template_lines') {
+        const builder: any = {};
+        builder.where = vi.fn(() => builder);
+        builder.first = vi.fn(async () => undefined);
+        return builder;
+      }
       if (table === 'contract_lines') {
         const builder: any = {};
         builder.where = vi.fn(() => builder);
@@ -422,6 +436,12 @@ async function assignTemplateLine(options: {
         template_contract_id: 'template-contract-1',
         contract_id: 'live-contract-1',
       }));
+      return builder;
+    }
+    if (table === 'contract_template_lines') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => undefined);
       return builder;
     }
     if (table === 'contract_lines') {
@@ -591,6 +611,12 @@ function makeNewLineTrx(options: {
   return (table: string): any => {
     if (table === 'contracts' || table === 'client_contracts') {
       return makeContractScopeBuilder();
+    }
+    if (table === 'contract_template_lines') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => undefined);
+      return builder;
     }
     if (table === 'contract_lines') {
       const builder: any = {};

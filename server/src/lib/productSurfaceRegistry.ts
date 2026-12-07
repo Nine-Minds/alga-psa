@@ -360,6 +360,7 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/v1/financial',
       '/api/v1/quotes',
       '/api/v1/contracts',
+      '/api/v1/contract-templates',
       '/api/v1/contract-lines',
       '/api/v1/services',
       '/api/v1/service-requests',

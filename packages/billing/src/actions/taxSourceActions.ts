@@ -30,25 +30,19 @@ export interface ClientTaxSourceInfo {
 type TaxSourceActionError = ActionMessageError | ActionPermissionError;
 
 /**
- * Get the effective tax source for a client.
- * Checks client override first, then falls back to tenant settings.
- * Note: The adapter is NOT returned here - it's determined at export time
- * based on which accounting system the invoice is exported to.
+ * Internal helper to read a client's effective tax source on an existing
+ * tenant-scoped connection/transaction once the caller has already authorized
+ * the parent billing or invoice operation.
  */
-export const getEffectiveTaxSourceForClient = withAuth(async (
-  _user,
-  { tenant },
-  clientId: string
-): Promise<ClientTaxSourceInfo | TaxSourceActionError> => {
-  if (!await hasPermission(_user, 'billing', 'read')) {
-    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
-  }
-  const { knex } = await createTenantKnex();
-
+export async function resolveEffectiveTaxSourceForClientInternal(
+  knex: Knex | Knex.Transaction,
+  tenant: string | null | undefined,
+  clientId: string,
+): Promise<ClientTaxSourceInfo> {
   if (!tenant) {
     return {
       taxSource: 'internal',
-      isOverride: false
+      isOverride: false,
     };
   }
 
@@ -63,7 +57,7 @@ export const getEffectiveTaxSourceForClient = withAuth(async (
   if (clientSettings?.tax_source_override) {
     return {
       taxSource: clientSettings.tax_source_override as TaxSource,
-      isOverride: true
+      isOverride: true,
     };
   }
 
@@ -74,8 +68,26 @@ export const getEffectiveTaxSourceForClient = withAuth(async (
 
   return {
     taxSource: (tenantSettings?.default_tax_source as TaxSource) || 'internal',
-    isOverride: false
+    isOverride: false,
   };
+}
+
+/**
+ * Get the effective tax source for a client.
+ * Checks client override first, then falls back to tenant settings.
+ * Note: The adapter is NOT returned here - it's determined at export time
+ * based on which accounting system the invoice is exported to.
+ */
+export const getEffectiveTaxSourceForClient = withAuth(async (
+  _user,
+  { tenant },
+  clientId: string
+): Promise<ClientTaxSourceInfo | TaxSourceActionError> => {
+  if (!await hasPermission(_user, 'billing', 'read')) {
+    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  }
+  const { knex } = await createTenantKnex();
+  return resolveEffectiveTaxSourceForClientInternal(knex, tenant, clientId);
 });
 
 /**

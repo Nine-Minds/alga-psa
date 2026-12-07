@@ -334,6 +334,8 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
           contract_line_id: zOpenApi.string().guid().optional(),
           description: zOpenApi.string().min(1).max(500),
           quantity: zOpenApi.number().min(0),
+          unit_code: zOpenApi.string().nullable().optional().describe('UN/ECE Rec 20 unit code (e.g. C62, HUR). Derived from unit_label or linked service_catalog when omitted.'),
+          unit_label: zOpenApi.string().nullable().optional().describe('Display unit label (e.g. License, Each, Hour). Takes precedence over linked service_catalog when supplied.'),
           unit_price: zOpenApi.number().int().min(0),
           total_price: zOpenApi.number().int().min(0).optional(),
           tax_amount: zOpenApi.number().int().min(0),

@@ -38,6 +38,7 @@ import {
 import { 
   hasPermission 
 } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import {
   ApiRequest,
   AuthenticatedApiRequest,
@@ -178,6 +179,31 @@ export class ApiInvoiceController extends ApiBaseController {
   }
 
   /**
+   * Recurring invoice preview and generation require `invoice:create` or
+   * `invoice:generate`, enforced through `hasApiContextPermission` so both the
+   * delegating principal (`viaPrincipalUserId`) and effective user must hold access.
+   */
+  private async requireRecurringInvoicePermission(
+    apiRequest: AuthenticatedApiRequest,
+    operation: 'generate' | 'preview',
+  ): Promise<void> {
+    if (!apiRequest.context.user) {
+      throw new UnauthorizedError('User context required');
+    }
+
+    const knex = await getConnection(apiRequest.context.tenant);
+    const hasCreate = await hasApiContextPermission(apiRequest.context, 'invoice', 'create', knex);
+    const hasGenerate = hasCreate || await hasApiContextPermission(apiRequest.context, 'invoice', 'generate', knex);
+    if (!hasGenerate) {
+      throw new ForbiddenError(
+        operation === 'preview'
+          ? 'Permission denied: Cannot preview invoices'
+          : 'Permission denied: Cannot generate invoices',
+      );
+    }
+  }
+
+  /**
    * Generate recurring invoice from canonical selector input
    */
   generateRecurringInvoice() {
@@ -186,10 +212,10 @@ export class ApiInvoiceController extends ApiBaseController {
         // Authenticate
         const apiRequest = await this.authenticate(req);
         
-        // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
-          // Check permissions
-          await this.checkPermission(apiRequest, 'create');
+        // Establish API-key user AND tenant context for downstream `withAuth` actions
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          // Check permissions (supports invoice:create or invoice:generate with dual-principal intersection)
+          await this.requireRecurringInvoicePermission(apiRequest, 'generate');
 
           // Validate request body
           const body = await req.json();
@@ -242,10 +268,10 @@ export class ApiInvoiceController extends ApiBaseController {
         // Authenticate
         const apiRequest = await this.authenticate(req);
         
-        // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
-          // Check permissions
-          await this.checkPermission(apiRequest, 'read');
+        // Establish API-key user AND tenant context for downstream `withAuth` actions
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          // Check permissions (matches previewInvoiceForSelectionInput: invoice:create or invoice:generate)
+          await this.requireRecurringInvoicePermission(apiRequest, 'preview');
 
           // Validate request body
           const body = await req.json();

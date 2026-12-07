@@ -37,6 +37,8 @@ import {
   copyContractLineSchema,
   createPlanTemplateSchema,
   createPlanFromTemplateSchema,
+  contractTemplateListQuerySchema,
+  updateContractTemplateLineSchema,
   
   // Activation schemas
   planActivationSchema,
@@ -85,6 +87,7 @@ import { createApiResponse, createErrorResponse, createPaginatedResponse } from 
 import { getHateoasLinks } from '../utils/hateoas';
 import { requireRequestContext } from '../utils/requestContext';
 import { hasPermission } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { getConnection } from '../../db/db';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../middleware/apiMiddleware';
 
@@ -593,9 +596,97 @@ export class ApiContractLineController {
       throw new UnauthorizedError('User context required');
     }
     const knex = await getConnection(context.tenant);
-    if (!(await hasPermission(context.user as any, 'billing', action, knex))) {
+    if (!(await hasApiContextPermission(context, 'billing', action, knex))) {
       throw new ForbiddenError(`Permission denied: Cannot ${action} billing`);
     }
+  }
+
+  /**
+   * GET /api/v1/contract-templates
+   */
+  listContractTemplates() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
+      const validation = contractTemplateListQuerySchema.safeParse(query);
+      if (!validation.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', validation.error.issues);
+      }
+
+      const result = await this.contractLineService.listContractTemplates(validation.data, requestContext);
+      return createPaginatedResponse(result.data, {
+        page: validation.data.page,
+        limit: validation.data.limit,
+        total: result.total,
+      });
+    };
+  }
+
+  /**
+   * GET /api/v1/contract-templates/{templateId}
+   */
+  getContractTemplate() {
+    return async (
+      req: NextRequest,
+      context: { params: Promise<{ templateId: string }> },
+    ): Promise<NextResponse> => {
+      const params = await context.params;
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+
+      const template = await this.contractLineService.getContractTemplate(params.templateId, requestContext);
+      return createApiResponse(template);
+    };
+  }
+
+  /**
+   * GET /api/v1/contract-templates/{templateId}/lines/{templateLineId}
+   */
+  getContractTemplateLine() {
+    return async (
+      req: NextRequest,
+      context: { params: Promise<{ templateId: string; templateLineId: string }> },
+    ): Promise<NextResponse> => {
+      const params = await context.params;
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+
+      const line = await this.contractLineService.getContractTemplateLine(
+        params.templateId,
+        params.templateLineId,
+        requestContext,
+      );
+      return createApiResponse(line);
+    };
+  }
+
+  /**
+   * PUT|PATCH /api/v1/contract-templates/{templateId}/lines/{templateLineId}
+   */
+  updateContractTemplateLine() {
+    return async (
+      req: NextRequest,
+      context: { params: Promise<{ templateId: string; templateLineId: string }> },
+    ): Promise<NextResponse> => {
+      const params = await context.params;
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
+
+      const validation = updateContractTemplateLineSchema.safeParse(await req.json());
+      if (!validation.success) {
+        return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
+      }
+
+      const line = await this.contractLineService.updateContractTemplateLine(
+        params.templateId,
+        params.templateLineId,
+        validation.data,
+        requestContext,
+      );
+      return createApiResponse(line);
+    };
   }
 
   /**
