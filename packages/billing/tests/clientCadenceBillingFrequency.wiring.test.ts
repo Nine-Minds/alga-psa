@@ -93,7 +93,7 @@ describe('client-cadence frequency: every write path is wired', () => {
 
   it('the line editor can send a frequency, and a frequency change reshapes periods', () => {
     const source = read('../src/actions/contractLineSaveAction.ts');
-    expect(source).toMatch(/'billing_timing',\s*'cadence_owner',\s*'cadence_anchor',\s*'billing_frequency'/);
+    expect(source).toMatch(/'billing_timing',\s*'cadence_owner',\s*'billing_frequency',\s*'cadence_anchor'/);
     expect(source).toContain('before.billing_frequency !== after.billing_frequency');
   });
 
