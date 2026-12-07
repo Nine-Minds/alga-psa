@@ -59,7 +59,7 @@ export function registerCoManagedTicketSlaHandlers(): void {
   registerTicketLifecycleHandler('resolved', onResolved);
   registerTicketLifecycleHandler('reopened', onReopened);
   registerTicketLifecycleHandler('awaitingClient', onAwaitingClient);
-  // The seat shape's SLA pause: its own release gate (flag AND `co-managed-seat`), independent of participation above.
+  // The seat shape's SLA pause: its own release gate (`co-managed-seat`), independent of participation above.
   registerCoManagedSeatSla();
 }
 

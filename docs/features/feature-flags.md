@@ -261,6 +261,13 @@ then `admits` is flag AND eligibility.
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
 
+**Seat surfaces on the hot path.** With no release flag to answer first, the seat surfaces ask
+`serves('co-managed-seat')` only where the authorization facts loaded with the reader say a seat
+subject exists: the technician's list views need their own live scope, and the MSP list's
+responsibility column and handoff need the tenant to hold a seat subject at all (the native
+tenant probe loads those facts only then). A PSA tenant with no seat technician therefore still
+reads no co-managed table on the ticket list and ticket screen paths.
+
 **Purchase surface.** A purchase is how the first entitlement row comes to exist, so the
 purchase/offer surface cannot be gated by `admits`. It is open for every tenant that reaches it
 (hosted Pro, `account_management` read+update) whenever a co-managed offer is configured, and is
