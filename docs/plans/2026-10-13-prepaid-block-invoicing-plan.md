@@ -443,6 +443,8 @@ replenishmentBucketUsageId?, notes })`.
     not the Hourly stream's later arrears invoice window or another line's schedule. An already-invoiced
     hourly period does not prevent listing a new block issuance. Missing contract service-period
     coverage is logged with the line and due date so it can be repaired.
+    Contract line schedule uses that line's materialized, line-anchored service period, not the
+    contract assignment anniversary; creation persists the selected cadence anchor before period sync.
   - **Readiness.** Only `due_date <= tenant business date` makes a block generatable. The invoice
     window groups the charge; it must not defer an otherwise-due block. Blocks do not claim a
     `billing_cycle_id`. Hourly time and overage continue to use their unchanged arrears periods.

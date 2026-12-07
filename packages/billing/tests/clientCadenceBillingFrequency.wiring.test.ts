@@ -372,7 +372,8 @@ describe('client-cadence frequency: the authoring screens', () => {
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
     expect(customLine).toContain('pointerTarget="cadence-above"');
-    expect(customLine).toContain('cadence_owner: cadenceOwner');
+    expect(customLine).toContain("cadence_owner: followsClientSchedule ? 'client' : 'contract'");
+    expect(customLine).toContain("cadence_anchor: cadenceSchedule === 'contract_line' ? 'line' : 'assignment'");
   });
 
   it('the contract header states the billed cycle instead of offering a frequency', () => {
