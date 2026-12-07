@@ -19,6 +19,7 @@ import { defineCoManagedSlaObservationJob } from './handlers/coManagedSlaObserva
 import { initializeJobRunner } from './initializeJobRunner';
 import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanupHandler';
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
+import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
 // (packages/types/src/constants/maintenanceFanoutSchedules.ts). They are
@@ -42,6 +43,7 @@ export function registerServerMaintenanceJobs(): void {
   // Descriptor-declared jobs (capability-gated; idempotent) resolve in the same registry as the maintenance map.
   wireJobCapabilityFilter();
   defineCoManagedSlaObservationJob();
+  defineScheduleReminderScanJob();
 
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.recoverFileUploads, {
     scope: 'tenant',

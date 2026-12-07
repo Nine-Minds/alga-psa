@@ -51,6 +51,11 @@
       "import": "./dist/lib/fanout/index.mjs",
       "require": "./dist/lib/fanout/index.js"
     },
+    "./lib/jobDescriptors": {
+      "types": "./src/lib/jobDescriptors.ts",
+      "import": "./dist/lib/jobDescriptors.mjs",
+      "require": "./dist/lib/jobDescriptors.js"
+    },
     "./runner": {
       "types": "./src/lib/jobRunnerAccessor.ts",
       "import": "./dist/lib/jobRunnerAccessor.mjs",

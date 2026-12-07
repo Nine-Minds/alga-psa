@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseCalendarDateTime } from '@alga-psa/core';
 
 /**
  * Regression tests for the recurring-import defect: a Google series marked
@@ -202,11 +203,11 @@ vi.mock('@alga-psa/shared/models/scheduleEntry', () => {
 
       if (updateType === 'single' && master.recurrence_pattern) {
         const pattern = parseRecurrencePattern(master.recurrence_pattern);
-        const exceptionDate = new Date(timestamp ? Number(timestamp) : changes.scheduled_start);
-        exceptionDate.setUTCHours(0, 0, 0, 0);
+        const start = new Date(timestamp ? Number(timestamp) : changes.scheduled_start);
+        const exception = { kind: 'instant', value: start.toISOString() };
         master.recurrence_pattern = {
           ...pattern,
-          exceptions: [...(pattern.exceptions ?? []), exceptionDate],
+          occurrenceExceptions: [...(pattern.occurrenceExceptions ?? []), exception],
         };
 
         db.sequence += 1;
@@ -288,8 +289,8 @@ function productionInstances(count = 730): any[] {
     const firstOfMonth = new Date(Date.UTC(year, month, 1));
     const offsetToThursday = (4 - firstOfMonth.getUTCDay() + 7) % 7;
     const day = 1 + offsetToThursday;
-    const isEdt = month >= 2 && month <= 10;
-    const startIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T${isEdt ? '14' : '15'}:15:00.000Z`;
+    const local = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T10:15:00`;
+    const startIso = parseCalendarDateTime(local, 'America/New_York').toISOString();
     instances.push(googleOccurrence(startIso));
     month += 1;
     if (month > 11) { month = 0; year += 1; }
@@ -458,7 +459,7 @@ describe('CalendarSyncService recurring import', () => {
     expect(mappings()).toHaveLength(1);
     const master = masterEntry();
     expect(master.notes).toBe('Daily sync');
-    expect(master.recurrence_pattern.exceptions ?? []).toHaveLength(0);
+    expect(master.recurrence_pattern.occurrenceExceptions ?? []).toHaveLength(0);
   });
 
   it('turns a moved occurrence into an exception date plus a standalone override', async () => {
@@ -478,8 +479,8 @@ describe('CalendarSyncService recurring import', () => {
     expect(result.success).toBe(true);
     expect(db.entries.size).toBe(2);
     const master = masterEntry();
-    expect(master.recurrence_pattern.exceptions.map((date: Date) => new Date(date).toISOString())).toEqual([
-      '2026-12-03T00:00:00.000Z',
+    expect(master.recurrence_pattern.occurrenceExceptions).toEqual([
+      { kind: 'instant', value: '2026-12-03T15:15:00.000Z' },
     ]);
     const override = [...db.entries.values()].find((entry) => !entry.is_recurring);
     expect(override.title).toBe('Advisories (moved) @alga');
@@ -506,8 +507,8 @@ describe('CalendarSyncService recurring import', () => {
 
     expect(result.success).toBe(true);
     expect(db.entries.size).toBe(2);
-    expect(masterEntry().recurrence_pattern.exceptions.map((date: Date) => new Date(date).toISOString()))
-      .toEqual(['2026-11-05T00:00:00.000Z']);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions)
+      .toEqual([{ kind: 'instant', value: '2026-11-05T15:15:00.000Z' }]);
     const override = [...db.entries.values()].find((entry) => !entry.is_recurring);
     expect(new Date(override.scheduled_end).toISOString()).toBe('2026-11-05T16:15:00.000Z');
     expect(mappings().find((row) => row.external_event_id === lengthened.id).schedule_entry_id)
@@ -527,7 +528,7 @@ describe('CalendarSyncService recurring import', () => {
     expect(result.success).toBe(true);
     expect(db.entries.size).toBe(1);
     expect(masterEntry().is_recurring).toBe(true);
-    expect(masterEntry().recurrence_pattern.exceptions).toHaveLength(1);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions).toHaveLength(1);
     expect(mappings()).toHaveLength(1);
     expect(adapterState.deleteEventCalls).toEqual([]);
   });
@@ -545,7 +546,7 @@ describe('CalendarSyncService recurring import', () => {
 
     expect(result.success).toBe(true);
     expect(db.entries.size).toBe(1);
-    expect(masterEntry().recurrence_pattern.exceptions).toHaveLength(1);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions).toHaveLength(1);
     expect(adapterState.deleteEventCalls).toEqual([]);
   });
 
@@ -563,7 +564,7 @@ describe('CalendarSyncService recurring import', () => {
 
     expect(result.success).toBe(true);
     expect(adapterState.getEventCalls).toContain(instances[1].id);
-    expect(masterEntry().recurrence_pattern.exceptions).toHaveLength(1);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions).toHaveLength(1);
   });
 
   it('skips an unmapped Google delete the provider no longer serves, adding no exception', async () => {
@@ -579,7 +580,7 @@ describe('CalendarSyncService recurring import', () => {
     const result = await service.handleInboundExternalDelete(instances[1].id, 'provider-1');
 
     expect(result).toMatchObject({ success: true, skipped: true });
-    expect(masterEntry().recurrence_pattern.exceptions ?? []).toHaveLength(0);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions ?? []).toHaveLength(0);
     expect(db.entries.size).toBe(1);
     expect(mappings()).toHaveLength(1);
   });
@@ -630,8 +631,8 @@ describe('CalendarSyncService recurring import', () => {
     expect(adapterState.getEventCalls).toEqual([]);
     expect(db.entries.size).toBe(1);
     expect(masterEntry().is_recurring).toBe(true);
-    expect(masterEntry().recurrence_pattern.exceptions.map((date: Date) => new Date(date).toISOString()))
-      .toEqual(['2026-11-05T00:00:00.000Z']);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions)
+      .toEqual([{ kind: 'instant', value: '2026-11-05T15:15:00.000Z' }]);
     expect(adapterState.deleteEventCalls).toEqual([]);
   });
 
@@ -701,7 +702,7 @@ describe('CalendarSyncService recurring import', () => {
 
     await service.syncExternalEventToSchedule(instances[0].id, 'provider-1');
     await service.syncExternalEventToSchedule(cancelled.id, 'provider-1');
-    expect(masterEntry().recurrence_pattern.exceptions).toHaveLength(1);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions).toHaveLength(1);
 
     // The provider's recurrence[] never lists a cancelled occurrence, so a
     // re-read would otherwise resurrect it.
@@ -712,8 +713,8 @@ describe('CalendarSyncService recurring import', () => {
 
     await service.syncExternalEventToSchedule(later.id, 'provider-1');
 
-    expect(masterEntry().recurrence_pattern.exceptions.map((date: Date) => new Date(date).toISOString()))
-      .toEqual(['2026-11-05T00:00:00.000Z']);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions)
+      .toEqual([{ kind: 'instant', value: '2026-11-05T15:15:00.000Z' }]);
   });
 
   it('removes a Microsoft override on master delete, despite its unrelated id', async () => {

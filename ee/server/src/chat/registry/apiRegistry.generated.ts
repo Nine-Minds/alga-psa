@@ -27403,6 +27403,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "isPrepayment": {
           "type": "boolean"
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
         }
       },
       "required": [

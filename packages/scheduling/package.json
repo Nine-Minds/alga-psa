@@ -73,6 +73,10 @@
       "import": "./src/lib/scheduleWorkItemDescriptor.ts",
       "types": "./src/lib/scheduleWorkItemDescriptor.ts"
     },
+    "./lib/sharedWorkScheduling": {
+      "import": "./src/lib/sharedWorkScheduling.ts",
+      "types": "./src/lib/sharedWorkScheduling.ts"
+    },
     "./lib/appointmentApprovers": {
       "import": "./src/lib/appointmentApprovers.ts",
       "types": "./src/lib/appointmentApprovers.ts"
