@@ -12,15 +12,18 @@ const reads = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/assets/actions/clientLookupActions', () => ({ getClientByIdForAssets: reads.client }));
-vi.mock('@alga-psa/clients/actions', () => ({
-  canManageEntraSync: reads.entraPermission,
-  listClientInboundEmailDomains: reads.inboundDomains,
+// Each read is mocked at its own action module. The loader runs in the MSP layout's RSC graph, so it must
+// import those modules directly, never an /actions barrel (every 'use server' file of the package would
+// join each route's server-reference manifest); a barrel import would bypass these mocks and fail here.
+vi.mock('@alga-psa/clients/actions/clientInboundEmailDomainActions', () => ({ listClientInboundEmailDomains: reads.inboundDomains }));
+vi.mock('@alga-psa/clients/actions/clientNameAliasActions', () => ({ listClientNameAliases: reads.aliases }));
+vi.mock('@alga-psa/clients/actions/entraClientSyncActions', () => ({ canManageEntraSync: reads.entraPermission }));
+vi.mock('@alga-psa/clients/actions/inboundTicketDestinationActions', () => ({
   listInboundTicketDestinationOptions: reads.inboundDestinations,
-  listClientNameAliases: reads.aliases,
 }));
 vi.mock('@alga-psa/sla/actions/slaActions', () => ({ getSlaPolicies: reads.slaPolicies }));
-vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityId: reads.tags }));
-vi.mock('@alga-psa/user-composition/actions', () => ({ getAllUsersBasic: reads.users }));
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityId: reads.tags }));
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsersBasic: reads.users }));
 
 import { loadClientQuickView } from './loadClientQuickView';
 

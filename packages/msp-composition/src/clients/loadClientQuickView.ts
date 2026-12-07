@@ -1,15 +1,13 @@
 'use server';
 
 import { getClientByIdForAssets } from '@alga-psa/assets/actions/clientLookupActions';
-import {
-  canManageEntraSync,
-  listClientInboundEmailDomains,
-  listClientNameAliases,
-  listInboundTicketDestinationOptions,
-} from '@alga-psa/clients/actions';
+import { listClientInboundEmailDomains } from '@alga-psa/clients/actions/clientInboundEmailDomainActions';
+import { listClientNameAliases } from '@alga-psa/clients/actions/clientNameAliasActions';
+import { canManageEntraSync } from '@alga-psa/clients/actions/entraClientSyncActions';
+import { listInboundTicketDestinationOptions } from '@alga-psa/clients/actions/inboundTicketDestinationActions';
 import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
-import { findTagsByEntityId } from '@alga-psa/tags/actions';
-import { getAllUsersBasic } from '@alga-psa/user-composition/actions';
+import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
+import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
 
 export async function loadClientQuickView(clientId: string) {
   const client = await getClientByIdForAssets(clientId);
