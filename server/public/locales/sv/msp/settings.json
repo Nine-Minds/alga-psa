@@ -2505,7 +2505,7 @@
   },
   "importExport": {
     "title": "Arbetsyta för import och export",
-    "description": "Konfigurera import, export och automatiserade dataflöden från en gemensam kontrollpanel.",
+    "description": "Konfigurera import och export av den här organisationens data från en gemensam kontrollpanel.",
     "history": {
       "title": "Import- och exporthistorik",
       "description": "Granska alla import- och exportjobb på ett ställe.",
@@ -2521,6 +2521,8 @@
       }
     },
     "tabs": {
+      "imports": "Importer",
+      "exports": "Exporter",
       "assetImport": "Tillgångsimport",
       "assetExport": "Tillgångsexport",
       "templatesAutomation": "Mallar och automatisering"
@@ -2574,7 +2576,103 @@
       }
     },
     "export": {
-      "comingSoon": "Verktyg för tillgångsexport kommer snart. Planerade funktioner omfattar export av filtrerade tillgångslistor, granskningsdata och mappningsmallar direkt till CSV/XLSX."
+      "home": {
+        "title": "Exporter",
+        "description": "Exportera en kopia av den här organisationens data: hela affärsboken som ett AMP-paket som kan importeras tillbaka, som en ZIP med CSV-filer för kalkylblad, eller båda. Exporter körs i bakgrunden och nedladdningen upphör efter sju dagar. Hemligheter följer aldrig med.",
+        "activeExplanation": "En export körs i taget. Vänta tills den pågående är klar, eller avbryt den.",
+        "progress": "{{entity}} · {{rows}} poster · {{files}} filer",
+        "empty": {
+          "title": "Inga exporter än",
+          "amp": "Ett AMP-paket (.amp) är ett flyttbart, validerat arkiv med den här organisationens poster och filer, som kan importeras tillbaka till Alga.",
+          "csv": "Ett CSV-paket är en ZIP med ett kalkylblad per posttyp, för att läsa samma data utanför Alga.",
+          "docsLink": "Läs referensen för AMP-paketet"
+        }
+      },
+      "columns": {
+        "started": "Startad",
+        "startedBy": "Startad av",
+        "formats": "Format",
+        "state": "Tillstånd",
+        "size": "Storlek",
+        "expires": "Upphör",
+        "actions": "Åtgärder",
+        "sha256": "SHA-256",
+        "downloadedAt": "Nedladdad",
+        "downloadedBy": "Av"
+      },
+      "states": {
+        "queued": "I kö",
+        "running": "Pågår",
+        "completed": "Slutförd",
+        "failed": "Misslyckades",
+        "cancelled": "Avbruten",
+        "expired": "Utgången"
+      },
+      "formats": {
+        "amp": "AMP-paket",
+        "csv": "CSV-paket"
+      },
+      "actions": {
+        "new": "Ny export",
+        "download": "Ladda ner {{format}}",
+        "cancel": "Avbryt",
+        "runAgain": "Kör igen",
+        "close": "Avbryt",
+        "back": "Tillbaka till exporter"
+      },
+      "dialog": {
+        "title": "Ny export",
+        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar och resten av arbetsytan. Inloggningsuppgifter, sessioner och leverantörstoken följer aldrig med, och exporten listar allt som lämnats utanför.",
+        "estimateTotals": "{{records}} poster · {{files}} filer · {{bytes}}",
+        "estimateMore": "och {{types}} fler posttyper",
+        "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",
+        "formatLabel": "Format",
+        "formatBoth": "AMP-paket och CSV-paket",
+        "formatHelp": "AMP-paketet kan importeras tillbaka till Alga. CSV-paketet har ett kalkylblad per posttyp, för läsning.",
+        "includeFilesLabel": "Ta med filer",
+        "includeFilesHelp": "Innehållet i dokument och bilagor följer med posterna. Stäng av det här för en export med bara poster.",
+        "start": "Starta export",
+        "starting": "Startar…"
+      },
+      "detail": {
+        "title": "Export från {{started}}",
+        "startedBy": "Startad av {{name}}",
+        "formats": "Format: {{formats}}",
+        "withFiles": "med filer",
+        "recordsOnly": "bara poster",
+        "expires": "Nedladdningarna upphör {{expires}}",
+        "expired": "Den här exportens artefakter har tagits bort; anteckningen om vad som exporterades finns kvar.",
+        "artifacts": "Artefakter",
+        "counts": "Exporterade poster",
+        "exclusions": "Utanför den här exporten",
+        "downloads": "Nedladdningshistorik",
+        "noDownloads": "Ingen har laddat ner den här exporten än."
+      },
+      "exclusionReasons": {
+        "secret": "Hemligheter, exporteras aldrig",
+        "commercial": "Kommersiellt och faktureringsgenererat innehåll",
+        "msp_private": "Privat för den MSP som sköter driften",
+        "deferred": "Ingår inte i den här exporten",
+        "attachment_unreadable": "Filen kunde inte läsas"
+      },
+      "limits": {
+        "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
+        "attachmentBytes": "{{actual}} fil(er) är större än gränsen {{value}} byte per fil och listas som undantag.",
+        "zipEntries": "Organisationen har {{actual}} filer, mer än de {{value}} ett enda paket får innehålla.",
+        "rowsPerEntity": "{{entity}} har {{actual}} poster, mer än de {{value}} en entitet får ha i ett paket.",
+        "rowsPerPackage": "Organisationen har {{actual}} poster, mer än de {{value}} ett enda paket får innehålla."
+      },
+      "errors": {
+        "load": "Exporterna kunde inte hämtas.",
+        "cancel": "Exporten kunde inte avbrytas.",
+        "estimate": "Beräkningen för exporten kunde inte hämtas.",
+        "start": "Exporten kunde inte startas.",
+        "notFound": "Exporten hittades inte.",
+        "slotTaken": "En export körs redan för organisationen. Vänta tills den är klar, eller avbryt den först.",
+        "noFormat": "Välj minst ett exportformat.",
+        "schedulingFailed": "Schemaläggningen av exporten avslutades utan ett jobb-id.",
+        "cancelState": "En export med tillståndet {{state}} kan inte avbrytas."
+      }
     },
     "templates": {
       "comingSoon": "Här kommer mappningsmallar och schemalagda importer att finnas. Spara kolumnmappningar, dela dem med teamet och konfigurera återkommande bakgrundsjobb."

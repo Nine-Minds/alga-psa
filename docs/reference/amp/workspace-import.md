@@ -64,6 +64,55 @@ consult the co-managed capability, so `FORCE_CAPABILITIES=co-managed:off` does n
 
 The behaviours are pinned by `server/src/test/unit/migrations/migrationsRoutesBehavior.test.ts`.
 
+## Tenant data export (Settings > Import/Export > Exports)
+
+Any tenant admin with `import_export:manage` can export the tenant's own data from
+**Settings > Import/Export > Exports**, in both editions. The export runs as a background
+`tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
+Enterprise), so it survives the admin leaving the page.
+
+**Profile.** The export uses the **tenant-owner** profile of `WorkspaceExportProfile`
+(`server/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as
+the co-managed customer-admin export, but without the co-managed admission boundary: private, draft
+and unclassified documents and their bytes travel, unclassified folder rules travel, and no
+msp_private redaction is applied to conversation attachments. The credential vault, provider tokens
+and sessions are excluded by construction and declared as a `secret` exclusion. Billing-generated
+and commercially linked documents stay out and are declared as a `commercial` exclusion. The
+co-managed profile keeps its previous behaviour exactly.
+
+**Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
+artifacts always agree:
+
+| Format | Artifact | Contents |
+| --- | --- | --- |
+| `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
+| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. |
+
+Cells beginning with `=`, `+`, `-`, `@`, a tab or a carriage return are prefixed with an apostrophe,
+so no spreadsheet executes exported text; entry names under `files/` are reduced to a sanitised
+basename and de-duplicated.
+
+**Limits.** The dialog estimates record counts and file bytes before anything runs and names any AMP
+limit the tenant would exceed (`packages/migration-spec/src/limits.ts`). An over-limit file total can
+be worked around by exporting records only, which declares a files-not-requested exclusion. A limit
+hit mid-run fails the job with a message naming the limit and the entity.
+
+**Storage, download and retention.** Artifacts are stored under the tenant's own storage prefix as
+file-store objects with no `documents` row, so they never appear in a document list. They are served
+only by `GET /api/migrations/exports/<exportJobId>/download?artifact=amp|csv`, which re-checks
+`import_export:manage`, the internal user type, the session tenant, the export state and the expiry
+at download time, requires a same-origin request, and streams the bytes under
+`Cache-Control: no-store`, `nosniff` and a sandbox CSP. Every download writes a
+`tenant_export_downloads` row. Artifacts expire 7 days after completion; the
+`tenant-export-retention` maintenance job deletes the bytes and marks the export `expired`, keeping
+who ran it and what it contained.
+
+**One at a time.** `tenant_export_jobs` carries a partial unique index on `(tenant)` over the
+`queued` and `running` states, so starting an export is the slot claim and a second concurrent start
+is refused by the database. A cancel request is honoured at entity and file boundaries and deletes
+partial artifacts; an export whose worker died is reconciled to `failed` on the next list or detail
+read, which frees the slot.
+
 ## Developer validation
 
 The workspace suite requires a migrated, disposable database named `amp_*_test`. The setup below

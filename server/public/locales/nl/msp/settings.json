@@ -2505,7 +2505,7 @@
   },
   "importExport": {
     "title": "Import & Export werkruimte",
-    "description": "Configureer imports, exports en geautomatiseerde gegevensstromen vanuit één centraal punt.",
+    "description": "Configureer imports en exports van de gegevens van deze tenant vanuit één centraal punt.",
     "history": {
       "title": "Import- & exportgeschiedenis",
       "description": "Bekijk elke import- of exporttaak op één plek.",
@@ -2521,6 +2521,8 @@
       }
     },
     "tabs": {
+      "imports": "Imports",
+      "exports": "Exports",
       "assetImport": "Asset-import",
       "assetExport": "Asset-export",
       "templatesAutomation": "Sjablonen en automatisering"
@@ -2574,7 +2576,103 @@
       }
     },
     "export": {
-      "comingSoon": "Asset-exporttools komen binnenkort beschikbaar. Geplande mogelijkheden omvatten het exporteren van gefilterde assetlijsten, auditgegevens en toewijzingssjablonen rechtstreeks naar CSV/XLSX."
+      "home": {
+        "title": "Exports",
+        "description": "Exporteer een kopie van de gegevens van deze tenant: de hele klantenportefeuille als herimporteerbaar AMP-pakket, als ZIP met CSV-bestanden die klaar zijn voor een spreadsheet, of beide. Exports lopen op de achtergrond en de download verloopt na zeven dagen. Geheimen worden nooit meegestuurd.",
+        "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
+        "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
+        "empty": {
+          "title": "Nog geen exports",
+          "amp": "Een AMP-pakket (.amp) is een overdraagbaar, gevalideerd archief van de records en bestanden van deze tenant dat weer in Alga kan worden geïmporteerd.",
+          "csv": "Een CSV-pakket is een ZIP met één spreadsheet per recordtype, om dezelfde gegevens buiten Alga te lezen.",
+          "docsLink": "Lees de AMP-pakketreferentie"
+        }
+      },
+      "columns": {
+        "started": "Gestart",
+        "startedBy": "Gestart door",
+        "formats": "Formaten",
+        "state": "Status",
+        "size": "Grootte",
+        "expires": "Verloopt",
+        "actions": "Acties",
+        "sha256": "SHA-256",
+        "downloadedAt": "Gedownload",
+        "downloadedBy": "Door"
+      },
+      "states": {
+        "queued": "In wachtrij",
+        "running": "Bezig",
+        "completed": "Voltooid",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd",
+        "expired": "Verlopen"
+      },
+      "formats": {
+        "amp": "AMP-pakket",
+        "csv": "CSV-pakket"
+      },
+      "actions": {
+        "new": "Nieuwe export",
+        "download": "{{format}} downloaden",
+        "cancel": "Annuleren",
+        "runAgain": "Opnieuw uitvoeren",
+        "close": "Annuleren",
+        "back": "Terug naar exports"
+      },
+      "dialog": {
+        "title": "Nieuwe export",
+        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen en de rest van de werkruimte. Inloggegevens, sessies en providertokens worden nooit meegestuurd, en de export somt alles op wat is weggelaten.",
+        "estimateTotals": "{{records}} records · {{files}} bestanden · {{bytes}}",
+        "estimateMore": "en {{types}} andere recordtypen",
+        "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
+        "formatLabel": "Formaat",
+        "formatBoth": "AMP-pakket en CSV-pakket",
+        "formatHelp": "Het AMP-pakket kan weer in Alga worden geïmporteerd. Het CSV-pakket bevat één spreadsheet per recordtype, om te lezen.",
+        "includeFilesLabel": "Bestanden meenemen",
+        "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
+        "start": "Export starten",
+        "starting": "Starten…"
+      },
+      "detail": {
+        "title": "Export van {{started}}",
+        "startedBy": "Gestart door {{name}}",
+        "formats": "Formaten: {{formats}}",
+        "withFiles": "met bestanden",
+        "recordsOnly": "alleen records",
+        "expires": "Downloads verlopen op {{expires}}",
+        "expired": "De artefacten van deze export zijn verwijderd; de vastlegging van wat is geëxporteerd blijft bewaard.",
+        "artifacts": "Artefacten",
+        "counts": "Geëxporteerde records",
+        "exclusions": "Weggelaten uit deze export",
+        "downloads": "Downloadgeschiedenis",
+        "noDownloads": "Niemand heeft deze export al gedownload."
+      },
+      "exclusionReasons": {
+        "secret": "Geheimen, nooit geëxporteerd",
+        "commercial": "Commerciële en door facturatie gemaakte inhoud",
+        "msp_private": "Privé voor de beherende MSP",
+        "deferred": "Hoort niet bij deze export",
+        "attachment_unreadable": "Bestand kon niet worden gelezen"
+      },
+      "limits": {
+        "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
+        "attachmentBytes": "{{actual}} bestand(en) zijn groter dan de grens van {{value}} bytes per bestand en worden als uitsluiting vermeld.",
+        "zipEntries": "Deze tenant heeft {{actual}} bestanden, meer dan de {{value}} die één pakket mag bevatten.",
+        "rowsPerEntity": "{{entity}} heeft {{actual}} records, meer dan de {{value}} die één entiteit in een pakket mag hebben.",
+        "rowsPerPackage": "Deze tenant heeft {{actual}} records, meer dan de {{value}} die één pakket mag bevatten."
+      },
+      "errors": {
+        "load": "De exports konden niet worden geladen.",
+        "cancel": "De export kon niet worden geannuleerd.",
+        "estimate": "De schatting voor de export kon niet worden geladen.",
+        "start": "De export kon niet worden gestart.",
+        "notFound": "Export niet gevonden.",
+        "slotTaken": "Er loopt al een export voor deze tenant. Wacht tot die klaar is of annuleer die eerst.",
+        "noFormat": "Kies minstens één exportformaat.",
+        "schedulingFailed": "Het inplannen van de export eindigde zonder taak-id.",
+        "cancelState": "Een export met status {{state}} kan niet worden geannuleerd."
+      }
     },
     "templates": {
       "comingSoon": "Toewijzingssjablonen en geplande imports komen hier. Sla kolomtoewijzingen op, deel ze met het team en configureer terugkerende taken."

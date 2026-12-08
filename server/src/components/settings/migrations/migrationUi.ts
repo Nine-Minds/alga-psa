@@ -397,7 +397,23 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
   'Migration job scheduling completed without returning a job id.': {
     key: 'importExport.migration.errors.schedulingFailed',
     defaultValue: 'Migration job scheduling completed without returning a job id.',
-  }
+  },
+  'Export not found': {
+    key: 'importExport.export.errors.notFound',
+    defaultValue: 'Export not found.',
+  },
+  'An export is already running for this tenant. Wait for it to finish, or cancel it first.': {
+    key: 'importExport.export.errors.slotTaken',
+    defaultValue: 'An export is already running for this tenant. Wait for it to finish, or cancel it first.',
+  },
+  'Choose at least one export format.': {
+    key: 'importExport.export.errors.noFormat',
+    defaultValue: 'Choose at least one export format.',
+  },
+  'Export scheduling completed without returning a job id.': {
+    key: 'importExport.export.errors.schedulingFailed',
+    defaultValue: 'Export scheduling completed without returning a job id.',
+  },
 };
 
 /** Keep error state untranslated so existing errors follow locale changes. */
@@ -427,6 +443,13 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
     if (match && Object.hasOwn(MIGRATION_STATE_BADGES, match[1])) {
       return translate(`importExport.migration.errors.${entry.key}`, { defaultValue: entry.defaultValue, state: migrationStateBadge(match[1] as MigrationJobState, translate).label });
     }
+  }
+  const exportState = error.message.match(/^An export that is (\w+) cannot be cancelled\.$/);
+  if (exportState && Object.hasOwn(TENANT_EXPORT_STATE_BADGES, exportState[1])) {
+    return translate('importExport.export.errors.cancelState', {
+      defaultValue: 'An export that is {{state}} cannot be cancelled.',
+      state: exportStateBadge(exportState[1] as TenantExportState, translate).label,
+    });
   }
   return error.message;
 }

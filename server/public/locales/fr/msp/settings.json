@@ -2505,7 +2505,7 @@
   },
   "importExport": {
     "title": "Espace de travail Importation et Exportation",
-    "description": "Configurez les importations, les exportations et les flux de données automatisés depuis un centre de contrôle unique.",
+    "description": "Configurez les importations et les exportations des données de ce locataire depuis un centre de contrôle unique.",
     "history": {
       "title": "Historique des importations et exportations",
       "description": "Consultez chaque tâche d'importation ou d'exportation en un seul endroit.",
@@ -2521,6 +2521,8 @@
       }
     },
     "tabs": {
+      "imports": "Importations",
+      "exports": "Exportations",
       "assetImport": "Importation d'actifs",
       "assetExport": "Exportation d'actifs",
       "templatesAutomation": "Modèles et automatisation"
@@ -2574,7 +2576,103 @@
       }
     },
     "export": {
-      "comingSoon": "Les outils d'exportation d'actifs arrivent bientôt. Les fonctionnalités prévues incluent l'exportation de listes d'actifs filtrées, de données d'audit et de modèles de correspondance directement en CSV/XLSX."
+      "home": {
+        "title": "Exportations",
+        "description": "Exportez une copie des données de ce locataire : tout le portefeuille sous forme de paquet AMP réimportable, de ZIP de fichiers CSV prêts pour un tableur, ou les deux. Les exportations s’exécutent en arrière-plan et le téléchargement expire au bout de sept jours. Les secrets ne sont jamais inclus.",
+        "activeExplanation": "Une seule exportation s’exécute à la fois. Attendez la fin de l’actuelle ou annulez-la.",
+        "progress": "{{entity}} · {{rows}} enregistrements · {{files}} fichiers",
+        "empty": {
+          "title": "Aucune exportation pour le moment",
+          "amp": "Un paquet AMP (.amp) est une archive portable et validée des enregistrements et fichiers de ce locataire, qui peut être réimportée dans Alga.",
+          "csv": "Un paquet CSV est un ZIP contenant un tableur par type d’enregistrement, pour lire les mêmes données hors d’Alga.",
+          "docsLink": "Lire la référence du paquet AMP"
+        }
+      },
+      "columns": {
+        "started": "Démarré",
+        "startedBy": "Démarré par",
+        "formats": "Formats",
+        "state": "État",
+        "size": "Taille",
+        "expires": "Expire",
+        "actions": "Actions",
+        "sha256": "SHA-256",
+        "downloadedAt": "Téléchargé",
+        "downloadedBy": "Par"
+      },
+      "states": {
+        "queued": "En file d’attente",
+        "running": "En cours",
+        "completed": "Terminé",
+        "failed": "Échoué",
+        "cancelled": "Annulé",
+        "expired": "Expiré"
+      },
+      "formats": {
+        "amp": "Paquet AMP",
+        "csv": "Paquet CSV"
+      },
+      "actions": {
+        "new": "Nouvelle exportation",
+        "download": "Télécharger {{format}}",
+        "cancel": "Annuler",
+        "runAgain": "Relancer",
+        "close": "Annuler",
+        "back": "Retour aux exportations"
+      },
+      "dialog": {
+        "title": "Nouvelle exportation",
+        "scope": "Cette exportation couvre tout le portefeuille de ce locataire : clients, contacts, tickets et leurs commentaires, actifs, projets, documents, articles de connaissance et le reste de l’espace de travail. Les identifiants, les sessions et les jetons de fournisseur ne sont jamais inclus, et l’exportation énumère tout ce qu’elle a laissé de côté.",
+        "estimateTotals": "{{records}} enregistrements · {{files}} fichiers · {{bytes}}",
+        "estimateMore": "et {{types}} autres types d’enregistrement",
+        "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",
+        "formatLabel": "Format",
+        "formatBoth": "Paquet AMP et paquet CSV",
+        "formatHelp": "Le paquet AMP peut être réimporté dans Alga. Le paquet CSV contient un tableur par type d’enregistrement, pour la lecture.",
+        "includeFilesLabel": "Inclure les fichiers",
+        "includeFilesHelp": "Le contenu des documents et des pièces jointes accompagne les enregistrements. Désactivez cette option pour une exportation limitée aux enregistrements.",
+        "start": "Lancer l’exportation",
+        "starting": "Lancement…"
+      },
+      "detail": {
+        "title": "Exportation du {{started}}",
+        "startedBy": "Lancée par {{name}}",
+        "formats": "Formats : {{formats}}",
+        "withFiles": "avec les fichiers",
+        "recordsOnly": "enregistrements seuls",
+        "expires": "Les téléchargements expirent le {{expires}}",
+        "expired": "Les artefacts de cette exportation ont été supprimés ; la trace de ce qui a été exporté est conservée.",
+        "artifacts": "Artefacts",
+        "counts": "Enregistrements exportés",
+        "exclusions": "Exclu de cette exportation",
+        "downloads": "Historique des téléchargements",
+        "noDownloads": "Personne n’a encore téléchargé cette exportation."
+      },
+      "exclusionReasons": {
+        "secret": "Secrets, jamais exportés",
+        "commercial": "Contenu commercial et généré par la facturation",
+        "msp_private": "Privé au MSP qui gère",
+        "deferred": "Ne fait pas partie de cette exportation",
+        "attachment_unreadable": "Le fichier n’a pas pu être lu"
+      },
+      "limits": {
+        "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",
+        "attachmentBytes": "{{actual}} fichier(s) dépassent la limite de {{value}} octets par fichier et seront énumérés comme exclusions.",
+        "zipEntries": "Ce locataire a {{actual}} fichiers, plus que les {{value}} qu’un seul paquet peut contenir.",
+        "rowsPerEntity": "{{entity}} compte {{actual}} enregistrements, plus que les {{value}} qu’une entité peut contenir dans un paquet.",
+        "rowsPerPackage": "Ce locataire a {{actual}} enregistrements, plus que les {{value}} qu’un seul paquet peut contenir."
+      },
+      "errors": {
+        "load": "Échec du chargement des exportations.",
+        "cancel": "L’exportation n’a pas pu être annulée.",
+        "estimate": "L’estimation de l’exportation n’a pas pu être chargée.",
+        "start": "L’exportation n’a pas pu être lancée.",
+        "notFound": "Exportation introuvable.",
+        "slotTaken": "Une exportation est déjà en cours pour ce locataire. Attendez sa fin ou annulez-la d’abord.",
+        "noFormat": "Choisissez au moins un format d’exportation.",
+        "schedulingFailed": "La planification de l’exportation s’est terminée sans renvoyer d’identifiant.",
+        "cancelState": "Une exportation à l’état {{state}} ne peut pas être annulée."
+      }
     },
     "templates": {
       "comingSoon": "Les modèles de correspondance et les importations planifiées seront disponibles ici. Enregistrez les correspondances de colonnes, partagez-les avec l'équipe et configurez des tâches récurrentes."

@@ -2505,7 +2505,7 @@
   },
   "importExport": {
     "title": "Espaço de trabalho de importação e exportação",
-    "description": "Configure importações, exportações e fluxos de dados automatizados a partir de um único centro de controle.",
+    "description": "Configure importações e exportações dos dados deste inquilino a partir de um único centro de controle.",
     "history": {
       "title": "Histórico de importação e exportação",
       "description": "Revise todos os trabalhos de importação ou exportação em um só lugar.",
@@ -2521,6 +2521,8 @@
       }
     },
     "tabs": {
+      "imports": "Importações",
+      "exports": "Exportações",
       "assetImport": "Importação de ativos",
       "assetExport": "Exportação de ativos",
       "templatesAutomation": "Modelos e automação"
@@ -2574,7 +2576,103 @@
       }
     },
     "export": {
-      "comingSoon": "As ferramentas de exportação de ativos estarão disponíveis em breve. Os recursos planejados incluem a exportação de listas de ativos filtrados, dados de auditoria e modelos de mapeamento diretamente para CSV/XLSX."
+      "home": {
+        "title": "Exportações",
+        "description": "Exporte uma cópia dos dados deste inquilino: toda a carteira de negócios como pacote AMP reimportável, como ZIP de arquivos CSV prontos para planilha, ou os dois. As exportações rodam em segundo plano e o download expira depois de sete dias. Segredos nunca são incluídos.",
+        "activeExplanation": "Apenas uma exportação roda por vez. Aguarde a atual terminar ou cancele-a.",
+        "progress": "{{entity}} · {{rows}} registros · {{files}} arquivos",
+        "empty": {
+          "title": "Nenhuma exportação ainda",
+          "amp": "Um pacote AMP (.amp) é um arquivo portátil e validado com os registros e arquivos deste inquilino, que pode ser importado de volta para o Alga.",
+          "csv": "Um pacote CSV é um ZIP com uma planilha por tipo de registro, para ler os mesmos dados fora do Alga.",
+          "docsLink": "Leia a referência do pacote AMP"
+        }
+      },
+      "columns": {
+        "started": "Iniciado",
+        "startedBy": "Iniciado por",
+        "formats": "Formatos",
+        "state": "Estado",
+        "size": "Tamanho",
+        "expires": "Expira",
+        "actions": "Ações",
+        "sha256": "SHA-256",
+        "downloadedAt": "Baixado",
+        "downloadedBy": "Por"
+      },
+      "states": {
+        "queued": "Na fila",
+        "running": "Em execução",
+        "completed": "Concluído",
+        "failed": "Falhou",
+        "cancelled": "Cancelado",
+        "expired": "Expirado"
+      },
+      "formats": {
+        "amp": "Pacote AMP",
+        "csv": "Pacote CSV"
+      },
+      "actions": {
+        "new": "Nova exportação",
+        "download": "Baixar {{format}}",
+        "cancel": "Cancelar",
+        "runAgain": "Executar de novo",
+        "close": "Cancelar",
+        "back": "Voltar às exportações"
+      },
+      "dialog": {
+        "title": "Nova exportação",
+        "scope": "Esta exportação abrange toda a carteira de negócios deste inquilino: clientes, contatos, tickets com seus comentários, ativos, projetos, documentos, artigos de conhecimento e o restante do espaço de trabalho. Credenciais, sessões e tokens de provedor nunca são incluídos, e a exportação lista tudo o que deixou de fora.",
+        "estimateTotals": "{{records}} registros · {{files}} arquivos · {{bytes}}",
+        "estimateMore": "e mais {{types}} tipos de registro",
+        "recordsOnlyOffer": "Exporte apenas registros e a exportação caberá. Os arquivos são listados como exclusão para que nada se perca em silêncio.",
+        "formatLabel": "Formato",
+        "formatBoth": "Pacote AMP e pacote CSV",
+        "formatHelp": "O pacote AMP pode ser importado de volta para o Alga. O pacote CSV traz uma planilha por tipo de registro, para leitura.",
+        "includeFilesLabel": "Incluir arquivos",
+        "includeFilesHelp": "O conteúdo dos documentos e anexos viaja com os registros. Desligue esta opção para exportar apenas registros.",
+        "start": "Iniciar exportação",
+        "starting": "Iniciando…"
+      },
+      "detail": {
+        "title": "Exportação de {{started}}",
+        "startedBy": "Iniciada por {{name}}",
+        "formats": "Formatos: {{formats}}",
+        "withFiles": "com arquivos",
+        "recordsOnly": "apenas registros",
+        "expires": "Os downloads expiram em {{expires}}",
+        "expired": "Os artefatos desta exportação foram excluídos; o histórico do que foi exportado permanece.",
+        "artifacts": "Artefatos",
+        "counts": "Registros exportados",
+        "exclusions": "Deixado fora desta exportação",
+        "downloads": "Histórico de downloads",
+        "noDownloads": "Ninguém baixou esta exportação ainda."
+      },
+      "exclusionReasons": {
+        "secret": "Segredos, nunca exportados",
+        "commercial": "Conteúdo comercial e gerado pelo faturamento",
+        "msp_private": "Privado do MSP que administra",
+        "deferred": "Não faz parte desta exportação",
+        "attachment_unreadable": "Não foi possível ler o arquivo"
+      },
+      "limits": {
+        "packageBytes": "Os arquivos deste inquilino somam {{actual}} bytes, mais do que os {{value}} bytes que um pacote pode conter.",
+        "attachmentBytes": "{{actual}} arquivo(s) ultrapassam o limite de {{value}} bytes por arquivo e serão listados como exclusões.",
+        "zipEntries": "Este inquilino tem {{actual}} arquivos, mais do que os {{value}} que um único pacote pode conter.",
+        "rowsPerEntity": "{{entity}} tem {{actual}} registros, mais do que os {{value}} que uma entidade pode conter em um pacote.",
+        "rowsPerPackage": "Este inquilino tem {{actual}} registros, mais do que os {{value}} que um único pacote pode conter."
+      },
+      "errors": {
+        "load": "Não foi possível carregar as exportações.",
+        "cancel": "Não foi possível cancelar a exportação.",
+        "estimate": "Não foi possível carregar a estimativa da exportação.",
+        "start": "Não foi possível iniciar a exportação.",
+        "notFound": "Exportação não encontrada.",
+        "slotTaken": "Já há uma exportação em execução para este inquilino. Aguarde o término ou cancele-a primeiro.",
+        "noFormat": "Escolha pelo menos um formato de exportação.",
+        "schedulingFailed": "O agendamento da exportação terminou sem devolver um identificador.",
+        "cancelState": "Uma exportação no estado {{state}} não pode ser cancelada."
+      }
     },
     "templates": {
       "comingSoon": "Os modelos de mapeamento e as importações programadas ficarão aqui. Salve mapeamentos de colunas, compartilhe-os com toda a equipe e configure trabalhos recorrentes."

@@ -2505,7 +2505,7 @@
   },
   "importExport": {
     "title": "Import & Export Arbeitsbereich",
-    "description": "Konfigurieren Sie Importe, Exporte und automatisierte Datenflüsse von einer zentralen Steuerungsstelle aus.",
+    "description": "Konfigurieren Sie Importe und Exporte der Daten dieses Mandanten von einer zentralen Steuerungsstelle aus.",
     "history": {
       "title": "Import- & Exportverlauf",
       "description": "Überprüfen Sie jeden Import- oder Export-Auftrag an einem Ort.",
@@ -2521,6 +2521,8 @@
       }
     },
     "tabs": {
+      "imports": "Importe",
+      "exports": "Exporte",
       "assetImport": "Asset-Import",
       "assetExport": "Asset-Export",
       "templatesAutomation": "Vorlagen & Automatisierung"
@@ -2574,7 +2576,103 @@
       }
     },
     "export": {
-      "comingSoon": "Asset-Export-Werkzeuge kommen in Kürze. Geplante Funktionen umfassen den Export von gefilterten Asset-Listen, Prüfdaten und Zuordnungsvorlagen direkt nach CSV/XLSX."
+      "home": {
+        "title": "Exporte",
+        "description": "Exportieren Sie eine Kopie der Daten dieses Mandanten: das gesamte Geschäftsbuch als wieder importierbares AMP-Paket, als ZIP mit tabellenfertigen CSV-Dateien oder beides. Exporte laufen im Hintergrund, und der Download läuft nach sieben Tagen ab. Geheimnisse werden niemals mitgegeben.",
+        "activeExplanation": "Es läuft immer nur ein Export. Warten Sie, bis der aktuelle fertig ist, oder brechen Sie ihn ab.",
+        "progress": "{{entity}} · {{rows}} Datensätze · {{files}} Dateien",
+        "empty": {
+          "title": "Noch keine Exporte",
+          "amp": "Ein AMP-Paket (.amp) ist ein portables, geprüftes Archiv der Datensätze und Dateien dieses Mandanten, das wieder in Alga importiert werden kann.",
+          "csv": "Ein CSV-Paket ist ein ZIP mit einer Tabelle pro Datensatzart, um dieselben Daten außerhalb von Alga zu lesen.",
+          "docsLink": "AMP-Paketreferenz lesen"
+        }
+      },
+      "columns": {
+        "started": "Gestartet",
+        "startedBy": "Gestartet von",
+        "formats": "Formate",
+        "state": "Status",
+        "size": "Größe",
+        "expires": "Läuft ab",
+        "actions": "Aktionen",
+        "sha256": "SHA-256",
+        "downloadedAt": "Heruntergeladen",
+        "downloadedBy": "Von"
+      },
+      "states": {
+        "queued": "In Warteschlange",
+        "running": "Läuft",
+        "completed": "Abgeschlossen",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen",
+        "expired": "Abgelaufen"
+      },
+      "formats": {
+        "amp": "AMP-Paket",
+        "csv": "CSV-Paket"
+      },
+      "actions": {
+        "new": "Neuer Export",
+        "download": "{{format}} herunterladen",
+        "cancel": "Abbrechen",
+        "runAgain": "Erneut ausführen",
+        "close": "Abbrechen",
+        "back": "Zurück zu den Exporten"
+      },
+      "dialog": {
+        "title": "Neuer Export",
+        "scope": "Dieser Export umfasst das gesamte Geschäftsbuch dieses Mandanten: Kunden, Kontakte, Tickets mit ihren Kommentaren, Assets, Projekte, Dokumente, Wissensartikel und den übrigen Arbeitsbereich. Zugangsdaten, Sitzungen und Anbieter-Token werden niemals mitgegeben, und der Export listet alles auf, was er weggelassen hat.",
+        "estimateTotals": "{{records}} Datensätze · {{files}} Dateien · {{bytes}}",
+        "estimateMore": "und {{types}} weitere Datensatzarten",
+        "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",
+        "formatLabel": "Format",
+        "formatBoth": "AMP-Paket und CSV-Paket",
+        "formatHelp": "Das AMP-Paket kann wieder in Alga importiert werden. Das CSV-Paket enthält eine Tabelle pro Datensatzart zum Lesen.",
+        "includeFilesLabel": "Dateien einschließen",
+        "includeFilesHelp": "Dokument- und Anhangsinhalte reisen mit den Datensätzen. Schalten Sie dies aus, um nur Datensätze zu exportieren.",
+        "start": "Export starten",
+        "starting": "Wird gestartet…"
+      },
+      "detail": {
+        "title": "Export vom {{started}}",
+        "startedBy": "Gestartet von {{name}}",
+        "formats": "Formate: {{formats}}",
+        "withFiles": "mit Dateien",
+        "recordsOnly": "nur Datensätze",
+        "expires": "Downloads laufen am {{expires}} ab",
+        "expired": "Die Artefakte dieses Exports wurden gelöscht; der Nachweis darüber, was exportiert wurde, bleibt erhalten.",
+        "artifacts": "Artefakte",
+        "counts": "Exportierte Datensätze",
+        "exclusions": "Aus diesem Export ausgenommen",
+        "downloads": "Download-Verlauf",
+        "noDownloads": "Dieser Export wurde noch nicht heruntergeladen."
+      },
+      "exclusionReasons": {
+        "secret": "Geheimnisse, werden nie exportiert",
+        "commercial": "Kommerzielle und abrechnungserzeugte Inhalte",
+        "msp_private": "Privat für den betreuenden MSP",
+        "deferred": "Nicht Teil dieses Exports",
+        "attachment_unreadable": "Datei konnte nicht gelesen werden"
+      },
+      "limits": {
+        "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
+        "attachmentBytes": "{{actual}} Datei(en) sind größer als die Grenze von {{value}} Bytes pro Datei und werden als Ausschlüsse aufgeführt.",
+        "zipEntries": "Dieser Mandant hat {{actual}} Dateien, mehr als die {{value}}, die ein einzelnes Paket aufnehmen kann.",
+        "rowsPerEntity": "{{entity}} hat {{actual}} Datensätze, mehr als die {{value}}, die eine Entität in einem Paket haben darf.",
+        "rowsPerPackage": "Dieser Mandant hat {{actual}} Datensätze, mehr als die {{value}}, die ein einzelnes Paket aufnehmen kann."
+      },
+      "errors": {
+        "load": "Die Exporte konnten nicht geladen werden.",
+        "cancel": "Der Export konnte nicht abgebrochen werden.",
+        "estimate": "Die Exportschätzung konnte nicht geladen werden.",
+        "start": "Der Export konnte nicht gestartet werden.",
+        "notFound": "Export nicht gefunden.",
+        "slotTaken": "Für diesen Mandanten läuft bereits ein Export. Warten Sie, bis er fertig ist, oder brechen Sie ihn zuerst ab.",
+        "noFormat": "Wählen Sie mindestens ein Exportformat.",
+        "schedulingFailed": "Die Exportplanung wurde ohne Auftrags-ID abgeschlossen.",
+        "cancelState": "Ein Export mit dem Status {{state}} kann nicht abgebrochen werden."
+      }
     },
     "templates": {
       "comingSoon": "Zuordnungsvorlagen und geplante Importe werden hier verfügbar sein. Speichern Sie Spaltenzuordnungen, teilen Sie sie mit dem Team und konfigurieren Sie wiederkehrende Aufträge."

@@ -2505,7 +2505,7 @@
   },
   "importExport": {
     "title": "Importa ed esporta area di lavoro",
-    "description": "Configura importazioni, esportazioni e flussi di dati automatizzati da un unico centro di controllo.",
+    "description": "Configura importazioni ed esportazioni dei dati di questo tenant da un unico centro di controllo.",
     "history": {
       "title": "Cronologia importazioni ed esportazioni",
       "description": "Esamini ogni operazione di importazione o esportazione in un unico posto.",
@@ -2521,6 +2521,8 @@
       }
     },
     "tabs": {
+      "imports": "Importazioni",
+      "exports": "Esportazioni",
       "assetImport": "Importazione asset",
       "assetExport": "Esportazione asset",
       "templatesAutomation": "Modelli e automazione"
@@ -2574,7 +2576,103 @@
       }
     },
     "export": {
-      "comingSoon": "Gli strumenti di esportazione degli asset saranno disponibili a breve. Le funzionalità previste includono l'esportazione di elenchi di asset filtrati, dati di audit e modelli di mappatura direttamente in CSV/XLSX."
+      "home": {
+        "title": "Esportazioni",
+        "description": "Esporta una copia dei dati di questo tenant: l’intero portafoglio come pacchetto AMP reimportabile, come ZIP di file CSV pronti per il foglio di calcolo, o entrambi. Le esportazioni vengono eseguite in background e il download scade dopo sette giorni. I segreti non vengono mai inclusi.",
+        "activeExplanation": "Viene eseguita una sola esportazione alla volta. Attenda il termine di quella in corso oppure la annulli.",
+        "progress": "{{entity}} · {{rows}} record · {{files}} file",
+        "empty": {
+          "title": "Nessuna esportazione finora",
+          "amp": "Un pacchetto AMP (.amp) è un archivio portatile e validato dei record e dei file di questo tenant, che può essere reimportato in Alga.",
+          "csv": "Un pacchetto CSV è uno ZIP con un foglio di calcolo per tipo di record, per leggere gli stessi dati fuori da Alga.",
+          "docsLink": "Leggi il riferimento del pacchetto AMP"
+        }
+      },
+      "columns": {
+        "started": "Avviato",
+        "startedBy": "Avviato da",
+        "formats": "Formati",
+        "state": "Stato",
+        "size": "Dimensione",
+        "expires": "Scade",
+        "actions": "Azioni",
+        "sha256": "SHA-256",
+        "downloadedAt": "Scaricato",
+        "downloadedBy": "Da"
+      },
+      "states": {
+        "queued": "In coda",
+        "running": "In esecuzione",
+        "completed": "Completato",
+        "failed": "Non riuscito",
+        "cancelled": "Annullato",
+        "expired": "Scaduto"
+      },
+      "formats": {
+        "amp": "Pacchetto AMP",
+        "csv": "Pacchetto CSV"
+      },
+      "actions": {
+        "new": "Nuova esportazione",
+        "download": "Scarica {{format}}",
+        "cancel": "Annulla",
+        "runAgain": "Esegui di nuovo",
+        "close": "Annulla",
+        "back": "Torna alle esportazioni"
+      },
+      "dialog": {
+        "title": "Nuova esportazione",
+        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base e il resto dell’area di lavoro. Credenziali, sessioni e token dei provider non vengono mai inclusi e l’esportazione elenca tutto ciò che ha lasciato fuori.",
+        "estimateTotals": "{{records}} record · {{files}} file · {{bytes}}",
+        "estimateMore": "e altri {{types}} tipi di record",
+        "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",
+        "formatLabel": "Formato",
+        "formatBoth": "Pacchetto AMP e pacchetto CSV",
+        "formatHelp": "Il pacchetto AMP può essere reimportato in Alga. Il pacchetto CSV contiene un foglio di calcolo per tipo di record, da leggere.",
+        "includeFilesLabel": "Includi i file",
+        "includeFilesHelp": "Il contenuto di documenti e allegati viaggia con i record. Disattivi questa opzione per esportare solo i record.",
+        "start": "Avvia esportazione",
+        "starting": "Avvio…"
+      },
+      "detail": {
+        "title": "Esportazione del {{started}}",
+        "startedBy": "Avviata da {{name}}",
+        "formats": "Formati: {{formats}}",
+        "withFiles": "con i file",
+        "recordsOnly": "solo record",
+        "expires": "I download scadono il {{expires}}",
+        "expired": "Gli artefatti di questa esportazione sono stati eliminati; resta la traccia di ciò che è stato esportato.",
+        "artifacts": "Artefatti",
+        "counts": "Record esportati",
+        "exclusions": "Escluso da questa esportazione",
+        "downloads": "Cronologia dei download",
+        "noDownloads": "Nessuno ha ancora scaricato questa esportazione."
+      },
+      "exclusionReasons": {
+        "secret": "Segreti, mai esportati",
+        "commercial": "Contenuti commerciali e generati dalla fatturazione",
+        "msp_private": "Privato dell’MSP che gestisce",
+        "deferred": "Non fa parte di questa esportazione",
+        "attachment_unreadable": "Non è stato possibile leggere il file"
+      },
+      "limits": {
+        "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
+        "attachmentBytes": "{{actual}} file superano il limite di {{value}} byte per file e saranno elencati come esclusioni.",
+        "zipEntries": "Questo tenant ha {{actual}} file, più dei {{value}} che un singolo pacchetto può contenere.",
+        "rowsPerEntity": "{{entity}} ha {{actual}} record, più dei {{value}} che un’entità può contenere in un pacchetto.",
+        "rowsPerPackage": "Questo tenant ha {{actual}} record, più dei {{value}} che un singolo pacchetto può contenere."
+      },
+      "errors": {
+        "load": "Non è stato possibile caricare le esportazioni.",
+        "cancel": "Non è stato possibile annullare l’esportazione.",
+        "estimate": "Non è stato possibile caricare la stima dell’esportazione.",
+        "start": "Non è stato possibile avviare l’esportazione.",
+        "notFound": "Esportazione non trovata.",
+        "slotTaken": "Per questo tenant è già in esecuzione un’esportazione. Attenda il termine oppure la annulli prima.",
+        "noFormat": "Scelga almeno un formato di esportazione.",
+        "schedulingFailed": "La pianificazione dell’esportazione è terminata senza restituire un identificativo.",
+        "cancelState": "Un’esportazione nello stato {{state}} non può essere annullata."
+      }
     },
     "templates": {
       "comingSoon": "I modelli di mappatura e le importazioni pianificate saranno disponibili qui. Salva le mappature delle colonne, condividile con il team e configura operazioni ricorrenti."
