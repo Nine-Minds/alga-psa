@@ -269,5 +269,14 @@
       "F068"
     ],
     "implemented": true
+  },
+  {
+    "id": "T028",
+    "commitGroup": "C05",
+    "description": "Unit: a connector that raises AmpConnectorValidationError leaves the job rejected with persisted findings and the count behind the thread's bound, not failed",
+    "featureIds": [
+      "F069"
+    ],
+    "implemented": true
   }
 ]

@@ -182,6 +182,19 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
       });
     } catch (error) {
       const code = failureCodeOf(error);
+      if (code === 'package_rejected') {
+        // A connector validates its own output and raises the refusal instead
+        // of returning it, but it is the same refusal the .amp and spreadsheet
+        // paths report through `valid: false`: the package does not conform and
+        // nothing was staged. One outcome, one state — `rejected`, with the
+        // validator's findings — rather than "Failed" for a ConnectWise export
+        // and "Rejected" for a spreadsheet that broke the same limit.
+        await reject(knex, tenantId, migrationJobId, refusalOf(error));
+        logger.info('[migration_prepare] package refused by the validator', {
+          tenant: tenantId, migrationJobId, findings: diagnosticsOf(error).length,
+        });
+        return;
+      }
       await fail(knex, tenantId, migrationJobId, code, error, diagnosticsOf(error));
       logger.error('[migration_prepare] failed', {
         tenant: tenantId, migrationJobId, failureCode: code,
@@ -472,6 +485,18 @@ function failureCodeOf(error: unknown): MigrationFailureCode {
 
 function diagnosticsOf(error: unknown): ConversionValidation['diagnostics'] {
   return error instanceof ConversionWorkerError ? error.diagnostics : [];
+}
+
+/** A raised refusal, in the shape a returned one has, so both are persisted alike. */
+function refusalOf(error: unknown): ConversionValidation {
+  const diagnostics = diagnosticsOf(error);
+  return {
+    valid: false,
+    diagnostics,
+    diagnosticCount: error instanceof ConversionWorkerError ? error.diagnosticCount : diagnostics.length,
+    manifest: null,
+    rowCounts: {},
+  };
 }
 
 /**

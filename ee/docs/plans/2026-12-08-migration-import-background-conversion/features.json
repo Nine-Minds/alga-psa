@@ -685,5 +685,16 @@
       "FR2"
     ],
     "implemented": true
+  },
+  {
+    "id": "F069",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "A package the validator refuses lands in `rejected` with its findings whether the converter returned the refusal or raised it",
+    "prdRefs": [
+      "FR12",
+      "FR22"
+    ],
+    "implemented": true
   }
 ]

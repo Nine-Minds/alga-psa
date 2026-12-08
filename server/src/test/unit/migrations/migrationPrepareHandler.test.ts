@@ -302,6 +302,35 @@ describe('migration_prepare', () => {
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
   });
 
+  it('rejects a package the connector itself refused, in the same state as a returned refusal', async () => {
+    // A connector validates its own output and raises `AmpConnectorValidationError`
+    // instead of returning an invalid validation, but the operator's outcome is
+    // identical: the package does not conform and nothing was staged. An
+    // over-limit ConnectWise export must not read as "Failed" while an
+    // over-limit spreadsheet reads as "Rejected".
+    hoisted.job = connectWiseJob('uploaded');
+    const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');
+    hoisted.runConversionTask.mockRejectedValue(new ConversionWorkerError(
+      'package_rejected',
+      'The produced package does not conform to AMP 2.0',
+      [{ code: 'AMP_LIMIT_EXCEEDED', message: 'tickets exceeds rows-per-entity' } as never],
+      640,
+    ));
+
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    const refusal = hoisted.updates.at(-1)!.update;
+    expect(refusal.state).toBe('rejected');
+    expect(refusal.failure_code).toBe('package_rejected');
+    expect(JSON.parse(String(refusal.failure_diagnostics))).toHaveLength(1);
+    // The count behind the thread's bound survives the raise.
+    expect(String(refusal.error)).toContain('+639 more');
+    // The findings are readable on the job, and nothing was handed to staging.
+    expect(hoisted.reports.filter((row) => row.report_type === 'inspection')).toHaveLength(1);
+    expect(hoisted.scheduled).toEqual([]);
+    expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
   it('fails the job with the memory reason and does not ask for another attempt', async () => {
     hoisted.job = connectWiseJob('uploaded');
     const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');

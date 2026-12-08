@@ -95,11 +95,19 @@ export interface ConversionSuccess {
 export class ConversionWorkerError extends Error {
   readonly code: MigrationFailureCode;
   readonly diagnostics: AmpDiagnostic[];
+  /** Findings before bounding, so a persisted list can say what it left out. */
+  readonly diagnosticCount: number;
 
-  constructor(code: MigrationFailureCode, message: string, diagnostics: AmpDiagnostic[] = []) {
+  constructor(
+    code: MigrationFailureCode,
+    message: string,
+    diagnostics: AmpDiagnostic[] = [],
+    diagnosticCount = diagnostics.length,
+  ) {
     super(message);
     this.code = code;
     this.diagnostics = diagnostics;
+    this.diagnosticCount = diagnosticCount;
     this.name = 'ConversionWorkerError';
   }
 }
@@ -190,14 +198,16 @@ export async function runConversionTask(
     }, timeoutMs);
     timer.unref?.();
 
-    worker.on('message', (message: { ok?: boolean; result?: ConversionSuccess; failure?: { code?: string; message?: string; diagnostics?: AmpDiagnostic[] } }) => {
+    worker.on('message', (message: { ok?: boolean; result?: ConversionSuccess; failure?: { code?: string; message?: string; diagnostics?: AmpDiagnostic[]; diagnosticCount?: number } }) => {
       finish(() => {
         if (message?.ok && message.result) return resolvePromise(message.result);
         const failure = message?.failure ?? {};
+        const diagnostics = failure.diagnostics ?? [];
         rejectPromise(new ConversionWorkerError(
           failureCode(failure.code),
           failure.message ?? 'Conversion failed without a reason',
-          failure.diagnostics ?? [],
+          diagnostics,
+          failure.diagnosticCount ?? diagnostics.length,
         ));
       });
     });
