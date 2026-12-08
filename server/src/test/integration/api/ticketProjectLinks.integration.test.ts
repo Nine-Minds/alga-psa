@@ -63,7 +63,22 @@ vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
-  return { ...actual, createTenantKnex: async () => ({ knex: db, tenant: actual.getTenantContext() }) };
+  return {
+    ...actual,
+    createTenantKnex: async (tenantId?: string | null) => ({ knex: db, tenant: tenantId ?? actual.getTenantContext() ?? null }),
+  };
+});
+// BaseService -- which ProjectService extends, including the instance
+// ApiProjectController builds for itself -- reaches the tenant factory through
+// @alga-psa/db's own relative import, so the specifier mock above never sees
+// that call. Route the internal module too, or the controller's reads would run
+// against the shared pool instead of this database.
+vi.mock('../../../../../packages/db/src/lib/tenant', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../../packages/db/src/lib/tenant')>();
+  return {
+    ...actual,
+    createTenantKnex: async (tenantId?: string | null) => ({ knex: db, tenant: tenantId ?? actual.getTenantContext() ?? null }),
+  };
 });
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => db) }));
 
