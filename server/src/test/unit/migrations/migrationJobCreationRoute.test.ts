@@ -271,19 +271,20 @@ describe('migration job creation endpoint', () => {
     expect(hoisted.inserted).toHaveLength(0);
   });
 
-  it('does not apply the single-request body cap to a chunk-uploaded set', async () => {
-    const { MAX_MIGRATION_UPLOAD_BYTES } = await import('@/lib/migrations/types');
+  it('accepts files far larger than a single request could ever have carried', async () => {
     const fileIds = await connectWiseSet();
     // Each file was bounded by the storage upload limit when its session was
-    // created; the proxy's body cap is not a second, smaller ceiling here.
+    // created. The old single-request path truncated anything over 100 MB; this
+    // one has no such ceiling of its own.
     for (const id of fileIds) {
       const row = hoisted.sessions.get(id)!;
-      hoisted.sessions.set(id, { ...row, declared_size: MAX_MIGRATION_UPLOAD_BYTES });
+      hoisted.sessions.set(id, { ...row, declared_size: 400 * 1024 * 1024 });
     }
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 });

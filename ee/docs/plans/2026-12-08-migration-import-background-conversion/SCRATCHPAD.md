@@ -131,6 +131,31 @@ tsx-dependent copy — `benchmarkConversionWorker.mjs` is gone), and
 real conversion in the thread, watches a 50 ms timer throughout it, and trips a
 16 MB ceiling to see `memory_limit`.
 
+## What C06 removed, and where its coverage went
+
+The body-carrying routes are gone (`/api/migrations/spreadsheet`,
+`/api/migrations/upload`) and with them three suites that drove them:
+`migrationSpreadsheetRoute.test.ts`, `migrationsRoutesBehavior.test.ts` and
+`ampUploadRoutes.contract.test.ts`. What they asserted, and where it lives now:
+
+- Route-shaped refusals (headers, declared sizes, body truncation, the C02
+  stopgap): gone with the routes. The job-creation endpoint has its own refusal
+  tests (`migrationJobCreationRoute.test.ts`), and file-set validation is the
+  same `validateConnectWiseFiles`/`validateMspManagerFiles` code either way.
+- Connector semantics (MSP Manager and ConnectWise conversions, reference
+  preservation, source-account isolation, identity stability): these are the
+  connectors' own behaviour and are covered in `packages/migration-connectors`
+  (8 files, 76 tests) plus the real thread conversion in
+  `conversionWorkerThread.test.ts`.
+- Namespace derivation from the uploaded bytes and the fixed AMP MIME type on
+  the stored package: asserted in `migrationPrepareHandler.test.ts`.
+- The dialog's own behaviour: rewritten in `migrationUploadSource.test.tsx`
+  against the session client.
+
+Worth adding when an integration environment is at hand: a DB-level prepare run
+(storage + Postgres) that replaces what the route tests used to prove end to
+end.
+
 ## Test shapes in C05
 
 T004 and T006–T008/T011 are specified as DB integration in the plan and ship as

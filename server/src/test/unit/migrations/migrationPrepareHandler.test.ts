@@ -163,7 +163,14 @@ describe('migration_prepare', () => {
     expect(task).toMatchObject({ kind: 'connector', connector: 'connectwise-psa-csv' });
     expect(hoisted.workDirectories[0]).toBe(dirname(task.outputPath));
     expect(hoisted.uploadStream).toHaveBeenCalledTimes(1);
-    expect(hoisted.uploadStream.mock.calls[0][3]).toMatchObject({ origin: 'system-artifact' });
+    // The MIME is ours, stated in code, and the package is a system artifact
+    // rather than a document.
+    expect(hoisted.uploadStream.mock.calls[0][2]).toBe('ConnectWise-PSA.amp');
+    expect(hoisted.uploadStream.mock.calls[0][3]).toMatchObject({
+      origin: 'system-artifact', mime_type: 'application/vnd.alga.amp+zip', uploaded_by_id: 'user-1',
+    });
+    // The connector's identities are namespaced by the source account.
+    expect(task.namespace).toContain('account:default');
 
     const [name, payload] = hoisted.scheduled[0];
     expect(name).toBe('migration_stage');
@@ -270,5 +277,26 @@ describe('migration_prepare', () => {
     expect(hoisted.updates.at(-1)!.update).toMatchObject({
       state: 'inspecting', source_file_id: CONNECTWISE_IDS[0], package_sha256: 'a'.repeat(64),
     });
+  });
+
+  it('namespaces a spreadsheet conversion by the uploaded bytes, so a retry keeps its identities', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.csv',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts',
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+
+    await runPrepare();
+    const first = hoisted.runConversionTask.mock.calls[0][0];
+    expect(first).toMatchObject({ kind: 'spreadsheet', entityType: 'contacts', sourceSystem: 'csv-upload', defaultCurrency: 'USD' });
+    // The digest comes from the stored bytes, so the same upload prepared twice
+    // produces the same namespace — and a different tenant never collides.
+    expect(first.namespace).toContain(`sha-${CONNECTWISE_IDS[0]}`.slice(0, 8));
+
+    hoisted.job.state = 'failed';
+    await runPrepare();
+    expect(hoisted.runConversionTask.mock.calls[1][0].namespace).toBe(first.namespace);
   });
 });

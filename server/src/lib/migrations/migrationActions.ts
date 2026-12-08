@@ -7,10 +7,13 @@ import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
+import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { isMigrationFailureCode } from './migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
   type MigrationEntityProgress,
@@ -58,6 +61,17 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   return jobs.map((job) => toSummary(job, entities));
 }
 
+/**
+ * The one upload limit, read from the storage policy rather than restated in
+ * the browser: the dialog shows it in its hint and refuses a larger selection
+ * before it sends a byte (FR4, FR7).
+ */
+export async function getMigrationUploadLimit(): Promise<{ maxFileSize: number }> {
+  await requirePermission('manage');
+  const { maxFileSize } = await getUploadPolicy();
+  return { maxFileSize };
+}
+
 export async function getMigrationJobDetails(migrationJobId: string): Promise<MigrationJobDetails> {
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
@@ -72,6 +86,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
 
   return {
     ...toSummary(job, entities),
+    failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
     error: job.error ?? null,
@@ -530,6 +545,7 @@ function toSummary(
   return {
     migrationJobId: String(job.migration_job_id),
     state: job.state as MigrationJobSummary['state'],
+    failureCode: isMigrationFailureCode(job.failure_code) ? job.failure_code : null,
     sourceFileName: String(job.source_file_name),
     packageId: (job.package_id as string | null) ?? null,
     sourceSystem: (job.source_system as string | null) ?? null,
@@ -540,4 +556,10 @@ function toSummary(
     ownerUserId: String(job.owner_user_id),
     entityCounts,
   };
+}
+
+/** Persisted validator findings, however the driver hands back the jsonb. */
+function parseDiagnostics(raw: unknown): AmpDiagnostic[] {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return Array.isArray(value) ? (value as AmpDiagnostic[]) : [];
 }

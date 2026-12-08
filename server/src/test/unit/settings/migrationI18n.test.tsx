@@ -25,7 +25,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
-const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
+const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
   getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,
@@ -33,6 +33,13 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   listMigrationJobs: actions.jobs, getMigrationJobDetails: actions.details,
   getMigrationConfigurationOptions: actions.options, getMigrationPreflightReport: actions.preflight,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
+  getMigrationUploadLimit: actions.limit,
+}));
+// Source files travel through the chunked session client now; the dialog's own
+// behaviour is what these cases are about, not the transport.
+vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/documents/lib/uploadSessionClient')>()),
+  uploadFileInSession: actions.upload,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange, placeholder }: any) => (
   <select id={id} value={value} onChange={event => onValueChange(event.target.value)}>
@@ -250,14 +257,22 @@ it('renders all six field kinds while preserving custom field names and saved va
   expect(actions.options).toHaveBeenCalledOnce();
 });
 
-it('renders translated upload captions and failed counts while retaining protocol identifiers', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ state: 'rejected', migrationJobId: 'rejected-1', diagnostics: [{ code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' }] }) }));
+it('renders translated failed counts in the job list', async () => {
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   await screen.findByText('Customer.amp');
   expect(screen.getAllByText(`(${translator()('importExport.migration.home.failedCount', { count: 2 })})`)).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: copy().actions.upload }));
-  fireEvent.change(element('amp-package-file-input'), { target: { files: [new File(['amp'], 'Customer.amp')] } });
-  fireEvent.click(screen.getByRole('button', { name: copy().upload.submit }));
+});
+
+it('renders a rejected job\'s persisted findings with translated captions and protocol identifiers', async () => {
+  // The findings used to be the upload response; a conversion now outlives the
+  // dialog, so they are read from the job the background job wrote them on.
+  actions.details.mockResolvedValue({
+    ...details,
+    state: 'rejected',
+    failureCode: 'package_rejected',
+    failureDiagnostics: [{ code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText('AMP_UNKNOWN_TABLE');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
@@ -371,6 +386,7 @@ it('updates the state inside an existing cancellation error on a language switch
 
 it('updates an upload error without resubmitting the file', async () => {
   locale.language = 'en';
+  // The job endpoint refuses after the bytes are already in storage.
   const fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }) });
   vi.stubGlobal('fetch', fetch);
   const onSelectJob = vi.fn();

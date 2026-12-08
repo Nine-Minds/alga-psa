@@ -2615,7 +2615,6 @@
         "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp-bestand.",
         "unsupportedAmpFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "tooLarge": "Migratiepakketten mogen niet groter zijn dan {{megabytes}} MB.",
-        "conversionTooLarge": "Deze import is te groot om in één aanvraag te converteren. Uploads van spreadsheets en bronexports zijn beperkt tot {{megabytes}} MB totdat de conversie op de achtergrond draait.",
         "packageRejected": "Het pakket is afgewezen en er zijn geen records klaargezet. Los deze problemen in het bronpakket op en upload het opnieuw:",
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
@@ -2640,7 +2639,9 @@
         "preflightState": "Voorafgaande controle is niet mogelijk voor een taak met de status ‘{{state}}’.",
         "cancelState": "Een taak met de status ‘{{state}}’ kan niet worden geannuleerd.",
         "cleanPreflightRequired": "Alleen een taak met een geslaagde voorafgaande controle kan worden uitgevoerd. Voer eerst de controle uit.",
-        "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven."
+        "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven.",
+        "sourceTypeNotAllowed": "Dit bestandstype kan niet als migratiebron worden gebruikt. Upload CSV-, XLSX-, OData-JSON- of .amp-bestanden.",
+        "uploadInterrupted": "De upload is voor het einde onderbroken. Selecteer de bestanden opnieuw en probeer het nog eens."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -2850,18 +2851,15 @@
       },
       "upload": {
         "title": "Migratiepakket uploaden",
-        "tooLarge": "Migratiepakketten mogen niet groter zijn dan {{megabytes}} MB.",
         "fileLabel": "Pakket of spreadsheet",
-        "fileHint": "AMP (.amp) of CSV/XLSX, maximaal {{megabytes}} MB. Spreadsheets worden omgezet in een AMP-pakket voordat de records worden klaargezet; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
-        "conversionLimitHint": "Spreadsheets en bronexports worden voorlopig in de aanvraag geconverteerd en zijn daarom beperkt tot {{megabytes}} MB. Een kant-en-klaar .amp-pakket heeft geen conversiestap en houdt de hogere limiet.",
+        "fileHint": "AMP (.amp) of CSV/XLSX, tot {{megabytes}} MB per bestand. Spreadsheets en bronexports worden op de achtergrond geconverteerd; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
         "entityLabel": "Type records in het spreadsheet",
-        "rejected": "Het pakket is afgewezen en er zijn geen records klaargezet. Los deze problemen in het bronpakket op en upload het opnieuw:",
-        "stagedWithDiagnostics": "De records uit het pakket zijn klaargezet, maar sommige brongegevens vereisen uw aandacht voordat u de import uitvoert:",
-        "continueToConfigure": "Doorgaan naar configuratie",
         "uploading": "Uploaden…",
         "submit": "Uploaden",
         "tableCaption": "(tabel: {{table}})",
-        "recordCaption": "(gegevensrecord: {{recordId}})"
+        "recordCaption": "(gegevensrecord: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) of CSV/XLSX. Spreadsheets en bronexports worden op de achtergrond geconverteerd; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
+        "progressOverall": "{{uploaded}} van {{total}} MB geüpload"
       },
       "detail": {
         "source": "Bron: {{system}}",
@@ -2873,7 +2871,10 @@
         "packageSuffix": "(pakket {{packageId}})",
         "inspectingRefresh": ". Deze weergave wordt automatisch vernieuwd.",
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
-        "rejectionDetails": "Details van de afwijzing"
+        "rejectionDetails": "Details van de afwijzing",
+        "converting": "De geüploade bestanden worden op de achtergrond geconverteerd en gevalideerd",
+        "findings": "Wat de validatie heeft gevonden",
+        "failureDetails": "Details van de fout"
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden.",
@@ -3103,6 +3104,23 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
         "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0."
+      },
+      "failures": {
+        "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",
+        "conversionTimeout": "Het converteren van deze import duurde te lang en is gestopt. Splits de export in kleinere bestanden en probeer het opnieuw.",
+        "conversionFailed": "Deze import kon niet worden geconverteerd. Controleer de exportbestanden en probeer het opnieuw.",
+        "workerUnavailable": "Deze installatie kan migratieconversie niet uitvoeren. Vraag uw beheerder de achtergrondworker te controleren.",
+        "schedulingFailed": "De voorbereiding kon niet worden gestart. Upload de bestanden opnieuw en vraag uw beheerder de achtergrondworker te controleren.",
+        "packageRejected": "Het geconverteerde pakket is niet door de validatie gekomen. Er is niets voorbereid.",
+        "packageTooLarge": "Het geconverteerde pakket is groter dan deze installatie accepteert. Splits de export in kleinere imports.",
+        "sourceUnreadable": "Een van de geüploade bestanden kon niet worden gelezen. Exporteer het opnieuw en probeer het nog eens.",
+        "sourceMissing": "De geüploade bestanden zijn niet meer beschikbaar. Upload ze opnieuw.",
+        "spreadsheetUnrecognized": "Geen van de kolommen in dat spreadsheet is herkend. Controleer de koprij en upload het opnieuw.",
+        "unsupportedFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
+        "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
+        "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
+        "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
+        "unknown": "Deze import kon niet worden voorbereid."
       }
     },
     "jobDetails": {

@@ -5,6 +5,10 @@ import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
 } from '@/lib/migrations/migrationUploadErrors';
+import {
+  MIGRATION_FAILURE_CODES,
+  type MigrationFailureCode,
+} from '@/lib/migrations/migrationFailure';
 import type {
   MigrationEntityProgress,
   MigrationJobState,
@@ -521,11 +525,6 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.tooLarge',
     defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
   },
-  // The caller supplies {{megabytes}}.
-  AMP_CONVERSION_TOO_LARGE: {
-    key: 'importExport.migration.errors.conversionTooLarge',
-    defaultValue: 'This import is too large to convert in one request. Spreadsheet and source-export uploads are limited to {{megabytes}} MB until conversion runs in the background.',
-  },
   // The caller supplies {{files}}.
   AMP_SOURCE_FILES_UNKNOWN: {
     key: 'importExport.migration.errors.sourceFilesUnknown',
@@ -560,6 +559,14 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.uploadFailed',
     defaultValue: 'The package could not be uploaded. Please try again.',
   },
+  AMP_SOURCE_TYPE_NOT_ALLOWED: {
+    key: 'importExport.migration.errors.sourceTypeNotAllowed',
+    defaultValue: 'That file type cannot be used as a migration source. Upload CSV, XLSX, OData JSON or .amp files.',
+  },
+  AMP_UPLOAD_INTERRUPTED: {
+    key: 'importExport.migration.errors.uploadInterrupted',
+    defaultValue: 'The upload was interrupted before it finished. Select the files again and retry.',
+  },
 };
 
 const MIGRATION_UPLOAD_ERROR_FALLBACK: MigrationUploadErrorCopy = {
@@ -578,6 +585,82 @@ export function migrationUploadErrorCopy(code: string): MigrationUploadErrorCopy
 
 /** Every code the routes emit, exposed so a test can assert copy coverage. */
 export const MIGRATION_UPLOAD_CODES: readonly MigrationUploadErrorCode[] = MIGRATION_UPLOAD_ERROR_CODES;
+
+/**
+ * Why preparing a job failed, in the operator's language (F032). The job row
+ * carries a code; this is the only place it becomes a sentence.
+ */
+const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorCopy> = {
+  memory_limit: {
+    key: 'importExport.migration.failures.memoryLimit',
+    defaultValue: 'This import needed more memory than one conversion may use. Split the export into smaller files and try again.',
+  },
+  conversion_timeout: {
+    key: 'importExport.migration.failures.conversionTimeout',
+    defaultValue: 'Converting this import took too long and was stopped. Split the export into smaller files and try again.',
+  },
+  conversion_failed: {
+    key: 'importExport.migration.failures.conversionFailed',
+    defaultValue: 'This import could not be converted. Check the export files and try again.',
+  },
+  conversion_worker_unavailable: {
+    key: 'importExport.migration.failures.workerUnavailable',
+    defaultValue: 'This deployment cannot run migration conversion. Ask your administrator to check the background worker.',
+  },
+  scheduling_failed: {
+    key: 'importExport.migration.failures.schedulingFailed',
+    defaultValue: 'Preparation could not be started. Upload the files again, and ask your administrator to check the background worker.',
+  },
+  package_rejected: {
+    key: 'importExport.migration.failures.packageRejected',
+    defaultValue: 'The converted package did not pass validation. Nothing was staged.',
+  },
+  package_too_large: {
+    key: 'importExport.migration.failures.packageTooLarge',
+    defaultValue: 'The converted package is larger than this deployment accepts. Split the export into smaller imports.',
+  },
+  source_unreadable: {
+    key: 'importExport.migration.failures.sourceUnreadable',
+    defaultValue: 'One of the uploaded files could not be read. Export it again and retry.',
+  },
+  source_missing: {
+    key: 'importExport.migration.failures.sourceMissing',
+    defaultValue: 'The uploaded files are no longer available. Upload them again.',
+  },
+  spreadsheet_unrecognized: {
+    key: 'importExport.migration.failures.spreadsheetUnrecognized',
+    defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
+  },
+  unsupported_format: {
+    key: 'importExport.migration.failures.unsupportedFormat',
+    defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
+  },
+  no_importable_records: {
+    key: 'importExport.migration.failures.noImportableRecords',
+    defaultValue: 'This import contained no records that could be staged.',
+  },
+  checksum_mismatch: {
+    key: 'importExport.migration.failures.checksumMismatch',
+    defaultValue: 'The stored package changed after it was validated, so nothing was staged. Upload it again.',
+  },
+  staging_failed: {
+    key: 'importExport.migration.failures.stagingFailed',
+    defaultValue: 'The validated package could not be staged. Please try again.',
+  },
+};
+
+/** The translated reason a job failed, or null when it carries no code. */
+export function migrationFailureMessage(
+  code: string | null | undefined,
+  translate: MigrationTranslate,
+): string | null {
+  if (!code || !Object.hasOwn(MIGRATION_FAILURE_COPY, code)) return null;
+  const copy = MIGRATION_FAILURE_COPY[code as MigrationFailureCode];
+  return translate(copy.key, { defaultValue: copy.defaultValue });
+}
+
+/** Every failure code, exposed so a test can assert copy coverage. */
+export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {

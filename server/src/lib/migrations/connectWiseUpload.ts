@@ -1,5 +1,4 @@
 import { MspManagerUploadError, type FeedUpload, type FileSetBounds } from './mspManagerUpload';
-import { MAX_MIGRATION_UPLOAD_BYTES } from './types';
 
 export const CONNECTWISE_EXPORT_FILES = [
   'companies.csv', 'sites.csv', 'contacts.csv', 'service_tickets.csv',
@@ -22,7 +21,7 @@ export function validateConnectWiseFiles(input: unknown, bounds: FileSetBounds =
   });
   const missing = CONNECTWISE_EXPORT_FILES.filter(name => !seen.has(name));
   if (missing.length) throw new MspManagerUploadError('AMP_CW_FEED_MISSING', missing);
-  const maxTotalBytes = bounds.maxTotalBytes === undefined ? MAX_MIGRATION_UPLOAD_BYTES : bounds.maxTotalBytes;
+  const maxTotalBytes = bounds.maxTotalBytes ?? null;
   if (maxTotalBytes !== null && files.reduce((sum, file) => sum + file.size, 0) > maxTotalBytes) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;
 }

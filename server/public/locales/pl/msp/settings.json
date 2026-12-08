@@ -2623,7 +2623,6 @@
         "notAmpPackage": "Ten plik nie jest pakietem AMP. Prześlij plik .amp.",
         "unsupportedAmpFormat": "Ten pakiet używa starszego formatu AMP (samodzielny plik SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "tooLarge": "Rozmiar pakietu migracyjnego nie może przekraczać {{megabytes}} MB.",
-        "conversionTooLarge": "Ten import jest zbyt duży, aby przekształcić go w jednym żądaniu. Przesyłanie arkuszy i eksportów źródłowych jest ograniczone do {{megabytes}} MB, dopóki przekształcanie nie będzie działać w tle.",
         "packageRejected": "Pakiet został odrzucony i nie przygotowano żadnych danych. Rozwiąż poniższe problemy w pakiecie źródłowym i prześlij go ponownie:",
         "sizeMismatch": "Przesyłanie nie zostało ukończone. Spróbuj ponownie.",
         "noRecognizedHeaders": "Nie rozpoznano żadnej z kolumn tego arkusza. Sprawdź wiersz nagłówka i spróbuj ponownie.",
@@ -2648,7 +2647,9 @@
         "preflightState": "Nie można przeprowadzić kontroli wstępnej zadania w stanie „{{state}}”.",
         "cancelState": "Nie można anulować zadania w stanie „{{state}}”.",
         "cleanPreflightRequired": "Można uruchomić tylko zadanie z pomyślną kontrolą wstępną. Najpierw przeprowadź kontrolę.",
-        "schedulingFailed": "Planowanie zadania migracji zakończyło się bez zwrócenia identyfikatora zadania."
+        "schedulingFailed": "Planowanie zadania migracji zakończyło się bez zwrócenia identyfikatora zadania.",
+        "sourceTypeNotAllowed": "Tego typu pliku nie można użyć jako źródła migracji. Prześlij pliki CSV, XLSX, JSON OData lub .amp.",
+        "uploadInterrupted": "Przesyłanie zostało przerwane przed zakończeniem. Wybierz pliki ponownie i spróbuj jeszcze raz."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2862,18 +2863,15 @@
       },
       "upload": {
         "title": "Prześlij pakiet migracyjny",
-        "tooLarge": "Rozmiar pakietu migracyjnego nie może przekraczać {{megabytes}} MB.",
         "fileLabel": "Pakiet lub arkusz",
-        "fileHint": "AMP (.amp) lub CSV/XLSX, do {{megabytes}} MB. Arkusze są przekształcane w pakiet AMP przed przygotowaniem danych; import rozpocznie się dopiero po uruchomieniu migracji.",
-        "conversionLimitHint": "Arkusze i eksporty źródłowe są na razie przekształcane w żądaniu, więc są ograniczone do {{megabytes}} MB. Gotowy pakiet .amp nie ma etapu przekształcania i zachowuje wyższy limit.",
+        "fileHint": "AMP (.amp) lub CSV/XLSX, do {{megabytes}} MB na plik. Arkusze i eksporty źródłowe są konwertowane w tle; nic nie zostanie zaimportowane, dopóki nie uruchomisz migracji.",
         "entityLabel": "Rekordy w arkuszu reprezentują",
-        "rejected": "Pakiet został odrzucony i nie przygotowano żadnych danych. Rozwiąż poniższe problemy w pakiecie źródłowym i prześlij go ponownie:",
-        "stagedWithDiagnostics": "Dane z pakietu zostały przygotowane, ale niektóre dane źródłowe wymagają uwagi przed uruchomieniem importu:",
-        "continueToConfigure": "Przejdź do konfiguracji",
         "uploading": "Przesyłanie…",
         "submit": "Prześlij",
         "tableCaption": "(tabela: {{table}})",
-        "recordCaption": "(rekord: {{recordId}})"
+        "recordCaption": "(rekord: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) lub CSV/XLSX. Arkusze i eksporty źródłowe są konwertowane w tle; nic nie zostanie zaimportowane, dopóki nie uruchomisz migracji.",
+        "progressOverall": "Przesłano {{uploaded}} z {{total}} MB"
       },
       "detail": {
         "source": "Źródło: {{system}}",
@@ -2885,7 +2883,10 @@
         "packageSuffix": "(pakiet {{packageId}})",
         "inspectingRefresh": ". Ten widok odświeża się automatycznie.",
         "rejectedBody": "Ten pakiet został odrzucony podczas sprawdzania; nie przygotowano żadnych danych i nic nie zostanie z niego zaimportowane. Popraw pakiet w systemie źródłowym i prześlij nowy.",
-        "rejectionDetails": "Szczegóły odrzucenia"
+        "rejectionDetails": "Szczegóły odrzucenia",
+        "converting": "Przesłane pliki są konwertowane i sprawdzane w tle",
+        "findings": "Co wykryła walidacja",
+        "failureDetails": "Szczegóły błędu"
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",
@@ -3115,6 +3116,23 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Rekordy lokalizacji bez wymaganych pól adresowych: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0."
+      },
+      "failures": {
+        "memoryLimit": "Ten import wymagał więcej pamięci, niż może zająć jedna konwersja. Podziel eksport na mniejsze pliki i spróbuj ponownie.",
+        "conversionTimeout": "Konwersja tego importu trwała zbyt długo i została przerwana. Podziel eksport na mniejsze pliki i spróbuj ponownie.",
+        "conversionFailed": "Nie udało się przekonwertować tego importu. Sprawdź pliki eksportu i spróbuj ponownie.",
+        "workerUnavailable": "Ta instalacja nie może wykonać konwersji migracji. Poproś administratora o sprawdzenie procesu w tle.",
+        "schedulingFailed": "Nie udało się rozpocząć przygotowania. Prześlij pliki ponownie i poproś administratora o sprawdzenie procesu w tle.",
+        "packageRejected": "Przekonwertowany pakiet nie przeszedł walidacji. Nic nie zostało przygotowane.",
+        "packageTooLarge": "Przekonwertowany pakiet jest większy, niż dopuszcza ta instalacja. Podziel eksport na mniejsze importy.",
+        "sourceUnreadable": "Nie udało się odczytać jednego z przesłanych plików. Wyeksportuj go ponownie i spróbuj jeszcze raz.",
+        "sourceMissing": "Przesłane pliki nie są już dostępne. Prześlij je ponownie.",
+        "spreadsheetUnrecognized": "Nie rozpoznano żadnej kolumny w tym arkuszu. Sprawdź wiersz nagłówka i prześlij go ponownie.",
+        "unsupportedFormat": "Ten pakiet używa starszego formatu AMP (zwykłego pliku SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
+        "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
+        "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
+        "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
+        "unknown": "Nie udało się przygotować tego importu."
       }
     },
     "jobDetails": {

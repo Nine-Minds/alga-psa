@@ -1,7 +1,7 @@
-import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES } from '@alga-psa/migration-spec';
+import type { MigrationFailureCode } from './migrationFailure';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
-import { NEXT_PROXY_MAX_BODY_BYTES } from '@alga-psa/storage/ingest/bufferedCap';
 
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
@@ -85,6 +85,8 @@ export interface MigrationJobConfiguration {
 export interface MigrationJobSummary {
   migrationJobId: string;
   state: MigrationJobState;
+  /** Why preparation failed, when it did; the browser turns it into copy. */
+  failureCode: MigrationFailureCode | null;
   sourceFileName: string;
   packageId: string | null;
   sourceSystem: string | null;
@@ -106,6 +108,8 @@ export interface MigrationEntityProgress {
 }
 
 export interface MigrationJobDetails extends MigrationJobSummary {
+  /** Validator findings behind a refusal, as persisted on the job (bounded). */
+  failureDiagnostics: AmpDiagnostic[];
   manifest: AmpManifest | null;
   configuration: MigrationJobConfiguration;
   error: string | null;
@@ -276,12 +280,6 @@ export const MIGRATION_PHASE_ORDER: readonly AmpEntityType[] = orderedEntities()
 export function migrationPhaseFor(entityType: AmpEntityType): number {
   return MIGRATION_PHASE_ORDER.indexOf(entityType) + 1;
 }
-
-/** AMP packages get their own cap — deliberately not the legacy asset-CSV cap. */
-export const MAX_MIGRATION_PACKAGE_BYTES = AMP_LIMITS.packageBytes;
-
-/** Most a single-request upload can carry: Next's proxy truncates a larger body. The dialog and both upload routes share it. */
-export const MAX_MIGRATION_UPLOAD_BYTES = NEXT_PROXY_MAX_BODY_BYTES;
 
 export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
   if (raw === null || raw === undefined) {

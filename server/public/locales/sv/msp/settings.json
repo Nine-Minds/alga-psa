@@ -2615,7 +2615,6 @@
         "notAmpPackage": "Filen är inte ett AMP-paket. Ladda upp en .amp-fil.",
         "unsupportedAmpFormat": "Det här paketet använder ett äldre AMP-format (en fristående SQLite-fil, AMP 1.x) som inte längre stöds. Exportera det igen som ett AMP 2-paket.",
         "tooLarge": "Migreringspaket får vara högst {{megabytes}} MB.",
-        "conversionTooLarge": "Den här importen är för stor för att konverteras i en enda förfrågan. Uppladdningar av kalkylblad och källexporter är begränsade till {{megabytes}} MB till dess att konverteringen körs i bakgrunden.",
         "packageRejected": "Paketet avvisades och inget mellanlagrades. Åtgärda följande problem i källpaketet och ladda upp det igen:",
         "sizeMismatch": "Uppladdningen slutfördes inte. Försök igen.",
         "noRecognizedHeaders": "Inga kolumner i kalkylbladet kändes igen. Kontrollera rubrikraden och försök igen.",
@@ -2640,7 +2639,9 @@
         "preflightState": "Förkontroll kan inte köras för ett jobb med status ”{{state}}”.",
         "cancelState": "Ett jobb med status ”{{state}}” kan inte avbrytas.",
         "cleanPreflightRequired": "Endast ett jobb med godkänd förkontroll kan köras. Kör förkontrollen först.",
-        "schedulingFailed": "Schemaläggningen av migreringsjobbet slutfördes utan att returnera ett jobb-ID."
+        "schedulingFailed": "Schemaläggningen av migreringsjobbet slutfördes utan att returnera ett jobb-ID.",
+        "sourceTypeNotAllowed": "Den filtypen kan inte användas som migreringskälla. Ladda upp CSV-, XLSX-, OData-JSON- eller .amp-filer.",
+        "uploadInterrupted": "Uppladdningen avbröts innan den var klar. Välj filerna igen och försök på nytt."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -2850,18 +2851,15 @@
       },
       "upload": {
         "title": "Ladda upp migreringspaket",
-        "tooLarge": "Migreringspaket får vara högst {{megabytes}} MB.",
         "fileLabel": "Paket eller kalkylblad",
-        "fileHint": "AMP (.amp) eller CSV/XLSX, upp till {{megabytes}} MB. Kalkylblad omvandlas till ett AMP-paket före mellanlagringen. Inget importeras förrän du kör migreringen.",
-        "conversionLimitHint": "Kalkylblad och källexporter konverteras för tillfället i förfrågan och är därför begränsade till {{megabytes}} MB. Ett färdigt .amp-paket har inget konverteringssteg och behåller den högre gränsen.",
+        "fileHint": "AMP (.amp) eller CSV/XLSX, upp till {{megabytes}} MB per fil. Kalkylblad och källexporter konverteras i bakgrunden. Inget importeras förrän du kör migreringen.",
         "entityLabel": "Posterna i kalkylbladet representerar",
-        "rejected": "Paketet avvisades och inget mellanlagrades. Åtgärda följande problem i källpaketet och ladda upp det igen:",
-        "stagedWithDiagnostics": "Paketet har mellanlagrats, men vissa källdata kräver din uppmärksamhet innan du kör importen:",
-        "continueToConfigure": "Fortsätt till konfiguration",
         "uploading": "Laddar upp…",
         "submit": "Ladda upp",
         "tableCaption": "(tabell: {{table}})",
-        "recordCaption": "(post: {{recordId}})"
+        "recordCaption": "(post: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) eller CSV/XLSX. Kalkylblad och källexporter konverteras i bakgrunden. Inget importeras förrän du kör migreringen.",
+        "progressOverall": "{{uploaded}} av {{total}} MB uppladdade"
       },
       "detail": {
         "source": "Källa: {{system}}",
@@ -2873,7 +2871,10 @@
         "packageSuffix": "(paket {{packageId}})",
         "inspectingRefresh": ". Den här vyn uppdateras automatiskt.",
         "rejectedBody": "Paketet avvisades under granskningen. Inget mellanlagrades och inget kommer att importeras från det. Åtgärda paketet i källsystemet och ladda upp ett nytt.",
-        "rejectionDetails": "Information om avvisningen"
+        "rejectionDetails": "Information om avvisningen",
+        "converting": "De uppladdade filerna konverteras och valideras i bakgrunden",
+        "findings": "Vad valideringen hittade",
+        "failureDetails": "Information om felet"
       },
       "connectWise": {
         "instructions": "Välj alla sex CSV-exporter från ConnectWise tillsammans: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Använd de dokumenterade kolumnrubrikerna. Ärendedatum, ursprungliga nummer, kommentarsdatum, kontaktreferenser och synlighet bevaras.",
@@ -3103,6 +3104,23 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Platsposter som saknar obligatoriska adressfält: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
         "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0."
+      },
+      "failures": {
+        "memoryLimit": "Den här importen behövde mer minne än en konvertering får använda. Dela upp exporten i mindre filer och försök igen.",
+        "conversionTimeout": "Konverteringen av den här importen tog för lång tid och avbröts. Dela upp exporten i mindre filer och försök igen.",
+        "conversionFailed": "Den här importen kunde inte konverteras. Kontrollera exportfilerna och försök igen.",
+        "workerUnavailable": "Den här installationen kan inte köra migreringskonvertering. Be administratören kontrollera bakgrundsarbetaren.",
+        "schedulingFailed": "Förberedelsen kunde inte startas. Ladda upp filerna igen och be administratören kontrollera bakgrundsarbetaren.",
+        "packageRejected": "Det konverterade paketet klarade inte valideringen. Ingenting mellanlagrades.",
+        "packageTooLarge": "Det konverterade paketet är större än vad den här installationen tillåter. Dela upp exporten i mindre importer.",
+        "sourceUnreadable": "En av de uppladdade filerna kunde inte läsas. Exportera den igen och försök på nytt.",
+        "sourceMissing": "De uppladdade filerna finns inte längre. Ladda upp dem igen.",
+        "spreadsheetUnrecognized": "Ingen av kolumnerna i kalkylbladet kändes igen. Kontrollera rubrikraden och ladda upp det igen.",
+        "unsupportedFormat": "Det här paketet använder ett äldre AMP-format (en ren SQLite-fil, AMP 1.x) som inte längre stöds. Exportera det igen som ett AMP 2-paket.",
+        "noImportableRecords": "Den här importen innehöll inga poster som kunde mellanlagras.",
+        "checksumMismatch": "Det lagrade paketet ändrades efter valideringen, så ingenting mellanlagrades. Ladda upp det igen.",
+        "stagingFailed": "Det validerade paketet kunde inte mellanlagras. Försök igen.",
+        "unknown": "Den här importen kunde inte förberedas."
       }
     },
     "jobDetails": {

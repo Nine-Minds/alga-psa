@@ -12,24 +12,6 @@
  */
 
 /**
- * Largest source upload the web process may still convert inside the request.
- *
- * Conversion occupies the event loop for its whole duration — the benchmark
- * measures a loop utilization of 1.000 while it runs — so the bound is a time
- * budget, not a memory one, and the budget is the liveness probe's 10 s
- * timeout. Measured rates: 0.125 MB of source per second in the benchmark's
- * 2-CPU container, and 0.48 MB/s on the 8-CPU web pod that the 2026-12-08
- * incident blocked (57 MB in about 120 s). 1 MiB is 2.2 s at the pod's rate and
- * 8.4 s at the container's, so even the slower measurement stays inside one
- * probe timeout; the 3.8x gap between the two rates is the margin.
- *
- * This is the stopgap of FR24: it exists only until the upload goes through the
- * chunked session API and conversion happens in `migration_prepare`, and it is
- * removed with the body-carrying routes.
- */
-export const MAX_IN_REQUEST_CONVERSION_BYTES = 1024 * 1024;
-
-/**
  * Memory ceiling for the conversion worker thread
  * (`resourceLimits.maxOldGenerationSizeMb`).
  *

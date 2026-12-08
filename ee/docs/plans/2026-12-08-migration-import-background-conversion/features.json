@@ -57,7 +57,7 @@
     "prdRefs": [
       "FR3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",
@@ -67,7 +67,7 @@
     "prdRefs": [
       "FR3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -77,7 +77,7 @@
     "prdRefs": [
       "FR4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
@@ -127,7 +127,7 @@
     "prdRefs": [
       "FR7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
@@ -290,7 +290,7 @@
     "prdRefs": [
       "UX"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F030",
@@ -301,7 +301,7 @@
       "UX",
       "FR11"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F031",
@@ -312,7 +312,7 @@
       "UX",
       "FR12"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F032",
@@ -322,7 +322,7 @@
     "prdRefs": [
       "UX"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F033",

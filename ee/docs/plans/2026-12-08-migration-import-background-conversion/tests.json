@@ -157,14 +157,14 @@
   {
     "id": "T016",
     "commitGroup": "C06",
-    "description": "UI: dialog uploads files through the session client, shows progress, creates the job and closes; job detail shows findings for a failed conversion",
+    "description": "UI: the dialog uploads each file through the session client with per-file progress and cancel, creates the job and closes to it; the job detail lists a rejected job\u2019s persisted findings",
     "featureIds": [
       "F006",
       "F007",
       "F029",
       "F031"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T017",

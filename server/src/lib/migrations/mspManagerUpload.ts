@@ -1,8 +1,4 @@
-import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { MigrationUploadErrorCode } from './migrationUploadErrors';
-import { MAX_MIGRATION_UPLOAD_BYTES } from './types';
 
 export const MSP_MANAGER_FEEDS = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'] as const;
 /** Stable across re-exports and independent of the package checksum. GUID source
@@ -16,10 +12,10 @@ export function mspManagerImportNamespace(tenant: string, account = 'default'): 
 export interface FeedUpload { name: string; size: number }
 
 /**
- * How large the whole selection may be. A single-request upload is bounded by
- * the proxy's body cap (the default); a chunked upload is not, because each file
- * was already bounded by the storage upload limit when its session was created —
- * those callers pass `null` rather than a second, smaller ceiling.
+ * How large the whole selection may be. Each file was already bounded by the
+ * storage upload limit when its upload session was created, so the migration
+ * path passes `null` rather than a second ceiling; the option stays because a
+ * caller with a smaller budget of its own is a reasonable thing to be.
  */
 export interface FileSetBounds { maxTotalBytes?: number | null }
 export class MspManagerUploadError extends Error {
@@ -42,40 +38,7 @@ export function validateMspManagerFiles(input: unknown, bounds: FileSetBounds = 
   });
   const missing = MSP_MANAGER_FEEDS.filter((feed) => !seen.has(feed));
   if (missing.length) throw new MspManagerUploadError('AMP_MSP_FEED_MISSING', missing);
-  const maxTotalBytes = bounds.maxTotalBytes === undefined ? MAX_MIGRATION_UPLOAD_BYTES : bounds.maxTotalBytes;
+  const maxTotalBytes = bounds.maxTotalBytes ?? null;
   if (maxTotalBytes !== null && files.reduce((sum, file) => sum + file.size, 0) > maxTotalBytes) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;
-}
-
-/** The browser sends a Blob of the files in manifest order. Stream bounded slices
- * to disk without buffering a multipart request (exports may be large). */
-export async function receiveMspManagerFiles(body: ReadableStream<Uint8Array>, files: FeedUpload[], directory: string): Promise<string> {
-  const reader = body.getReader();
-  let pending: Uint8Array = new Uint8Array(0);
-  const hashes: Array<[string, string]> = [];
-  try {
-    for (const file of files) {
-      const handle = await open(join(directory, file.name), 'wx', 0o600);
-      const hash = createHash('sha256');
-      let remaining = file.size;
-      try {
-        while (remaining > 0) {
-          if (!pending.length) {
-            const next = await reader.read();
-            if (next.done) throw new MspManagerUploadError('AMP_UPLOAD_SIZE_MISMATCH');
-            pending = next.value;
-          }
-          const chunk = pending.subarray(0, remaining);
-          await handle.writeFile(chunk);
-          hash.update(chunk);
-          remaining -= chunk.length;
-          pending = pending.subarray(chunk.length);
-        }
-      } finally { await handle.close(); }
-      hashes.push([file.name, hash.digest('hex')]);
-    }
-    if (pending.length || !(await reader.read()).done) throw new MspManagerUploadError('AMP_UPLOAD_SIZE_MISMATCH');
-    // Content fingerprint only: never use this as the source-account identity.
-    return createHash('sha256').update(JSON.stringify(hashes.sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
-  } finally { await reader.cancel(); reader.releaseLock(); }
 }
