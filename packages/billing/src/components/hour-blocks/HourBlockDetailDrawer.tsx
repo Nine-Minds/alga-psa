@@ -7,6 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCalendarDate, formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
+import { useDateFormat } from '@alga-psa/ui/lib/dateFormat/useDateFormat';
 import type { IHourBlock, IHourBlockAllocation, IHourBlockAuditEntry } from '@alga-psa/types';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
 import { getHourBlockDetail } from '@alga-psa/billing/actions/hourBlockActions';
@@ -70,6 +71,7 @@ function auditLabel(t: TranslateFn, entry: IHourBlockAuditEntry): string {
 export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetailDrawerProps) {
   const { t } = useTranslation('msp/hour-blocks');
   const { locale } = useFormatters();
+  const dateFormat = useDateFormat();
 
   const [data, setData] = useState<{
     block: IHourBlock;
@@ -239,9 +241,11 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                             </p>
                           )}
                           <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                            {(allocation.minutes / 60).toFixed(1)} hrs
+                            <span className="font-semibold text-[rgb(var(--color-text-700))]">
+                              {(allocation.minutes / 60).toFixed(1)} hrs
+                            </span>
                             {allocation.user_name ? ` · ${allocation.user_name}` : ''}
-                            {allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date) ?? ''}` : ''}
+                            {allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date, dateFormat.datePattern) ?? ''}` : ''}
                           </p>
                         </div>
                       </li>
