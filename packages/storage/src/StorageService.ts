@@ -583,27 +583,52 @@ export class StorageService {
         }
     }
 
+    /**
+     * Delete a product-generated artifact: the object and its `file_stores`
+     * row, with no `DOCUMENT_DELETED` workflow event. The upload side
+     * (`uploadStream` with `origin: 'system-artifact'`) publishes no document
+     * event either, so an artifact that was never a document does not announce
+     * its deletion to the document indexer or to tenant workflow triggers.
+     */
+    static async deleteSystemArtifact(file_id: string, deleted_by_id: string, transaction?: Knex.Transaction): Promise<void> {
+        try {
+            await this.removeStoredFile(file_id, deleted_by_id, transaction);
+        } catch (error) {
+            if (error instanceof StorageError) {
+                throw error;
+            }
+            throw new Error('Failed to delete file: ' + (error as Error).message);
+        }
+    }
+
+    /** The object and the row; the event, if any, is the caller's concern. */
+    private static async removeStoredFile(
+        file_id: string,
+        deleted_by_id: string,
+        transaction?: Knex.Transaction
+    ): Promise<{ fileRecord: FileStore; knex: Knex }> {
+        const { knex: connection } = await createTenantKnex();
+        const knex = transaction ?? connection;
+        const fileRecord = await FileStoreModel.findById(knex, file_id);
+        if (!fileRecord) {
+            throw new Error('File not found');
+        }
+
+        // Get storage provider
+        const provider = await StorageProviderFactory.createProvider();
+
+        // Delete file from storage provider
+        await provider.delete(fileRecord.storage_path);
+
+        // Soft delete file record
+        await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
+        return { fileRecord, knex };
+    }
+
     static async deleteFile(file_id: string, deleted_by_id: string, transaction?: Knex.Transaction): Promise<void> {
         try {
-            // Get file record
-            const { knex: connection, tenant } = await createTenantKnex();
-            const knex = transaction ?? connection;
-            const fileRecord = await FileStoreModel.findById(knex, file_id);
-            if (!fileRecord) {
-                throw new Error('File not found');
-            }
-
-            const config = await getStorageConfig();
-            const providerConfig = await this.getTypedProviderConfig<LocalProviderConfig | S3ProviderConfig>(config.defaultProvider);
-
-            // Get storage provider
-            const provider = await StorageProviderFactory.createProvider();
-
-            // Delete file from storage provider
-            await provider.delete(fileRecord.storage_path);
-
-            // Soft delete file record
-            await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
+            const { tenant } = await createTenantKnex();
+            const { fileRecord, knex } = await this.removeStoredFile(file_id, deleted_by_id, transaction);
 
             try {
               const deletedRecord = await FileStoreModel.findById(knex, file_id);

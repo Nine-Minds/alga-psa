@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
@@ -101,8 +102,13 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
   const fileBytes = Number(fileTotals?.bytes ?? 0);
   const oversizeFileCount = Number(oversizeFiles?.count ?? 0);
 
+  // An artifact also has to be storable: the provider's own per-file ceiling
+  // (STORAGE_*_MAX_FILE_SIZE, 500 MiB by default) can be lower than the AMP
+  // package limit, and it is the one that would refuse the finished export.
+  const packageBytes = Math.min(AMP_LIMITS.packageBytes, (await getUploadPolicy()).maxFileSize);
+
   const exceeded: TenantExportEstimate['exceeded'] = [];
-  if (fileBytes > AMP_LIMITS.packageBytes) exceeded.push({ limit: 'packageBytes', value: AMP_LIMITS.packageBytes, actual: fileBytes });
+  if (fileBytes > packageBytes) exceeded.push({ limit: 'packageBytes', value: packageBytes, actual: fileBytes });
   if (fileCount > AMP_LIMITS.zipEntries) exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: fileCount });
   if (oversizeFileCount > 0) exceeded.push({ limit: 'attachmentBytes', value: AMP_LIMITS.attachmentBytes, actual: oversizeFileCount });
   const largestEntity = entities[0];

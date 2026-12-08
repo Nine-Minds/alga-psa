@@ -7,6 +7,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_FORMAT_VERSION } from '@alga-psa/migration-spec';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { runWithTenant } from '@/lib/db';
 import { getConnection } from '@/lib/db/db';
 import { AmpExportService } from './AmpExportService';
@@ -36,6 +37,20 @@ export class TenantExportSlotTakenError extends Error {
   constructor() {
     super('An export is already queued or running for this tenant.');
     this.name = 'TenantExportSlotTakenError';
+  }
+}
+
+/** The finished artifact is bigger than this installation's per-file storage ceiling. */
+export class TenantExportArtifactTooLargeError extends Error {
+  constructor(
+    readonly kind: TenantExportFormat,
+    readonly size: number,
+    readonly limit: number
+  ) {
+    super(
+      `The ${kind} artifact came to ${size} bytes, more than the ${limit} bytes this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.`
+    );
+    this.name = 'TenantExportArtifactTooLargeError';
   }
 }
 
@@ -167,6 +182,20 @@ export class TenantExportJobRepository {
       .update({ progress: JSON.stringify(progress), updated_at: this.knex.fn.now() });
   }
 
+  /**
+   * Touch the row while a long write is in flight. Recovery reads `updated_at`
+   * to tell a live export from a worker that died under one, and the write
+   * phase (SQLite build, ZIP, validation, upload) reports no progress of its
+   * own.
+   */
+  async heartbeat(exportJobId: string): Promise<void> {
+    await this.db
+      .table('tenant_export_jobs')
+      .where({ export_job_id: exportJobId, state: 'running' })
+      .update({ updated_at: this.knex.fn.now() });
+  }
+
+  /** False when the row is no longer ours to complete: recovery or a cancel got there first. */
   async complete(
     exportJobId: string,
     result: {
@@ -176,8 +205,8 @@ export class TenantExportJobRepository {
       artifacts: readonly TenantExportArtifact[];
       expiresAt: Date;
     }
-  ): Promise<void> {
-    await this.db
+  ): Promise<boolean> {
+    const completed = await this.db
       .table('tenant_export_jobs')
       .where({ export_job_id: exportJobId })
       .whereIn('state', tenantExportStatesInto('completed'))
@@ -192,6 +221,7 @@ export class TenantExportJobRepository {
         expires_at: result.expiresAt,
         updated_at: this.knex.fn.now(),
       });
+    return completed > 0;
   }
 
   /** Record a readable reason and free the tenant slot. */
@@ -232,6 +262,11 @@ export class TenantExportJobRepository {
       });
   }
 
+  /**
+   * The bytes are gone, the record of them is not: an expired row still says
+   * what it contained and how big it was. The download route refuses any state
+   * but `completed`, so keeping the inventory offers nothing to download.
+   */
   async markExpired(exportJobId: string): Promise<void> {
     await this.db
       .table('tenant_export_jobs')
@@ -239,7 +274,6 @@ export class TenantExportJobRepository {
       .whereIn('state', tenantExportStatesInto('expired'))
       .update({
         state: 'expired',
-        artifacts: JSON.stringify([]),
         updated_at: this.knex.fn.now(),
       });
   }
@@ -312,6 +346,9 @@ const PROGRESS_INTERVAL_MS = 2_000;
 /** An export whose row has not been touched for this long had its worker die under it. */
 export const TENANT_EXPORT_STALE_MINUTES = 20;
 
+/** How often a running export touches its row, well inside TENANT_EXPORT_STALE_MINUTES. */
+export const TENANT_EXPORT_HEARTBEAT_MS = 60_000;
+
 const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
   amp: 'application/vnd.alga.amp+zip',
   csv: 'application/zip',
@@ -351,15 +388,31 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
     if (!record) return;
 
     const stored: TenantExportArtifact[] = [];
+    // The write phase reports no progress of its own, so the row is touched on
+    // a timer: without it a large export looks abandoned to recovery.
+    const heartbeat = setInterval(() => {
+      void repository.heartbeat(exportJobId).catch(error =>
+        console.warn('[tenant-export] could not record a heartbeat', error)
+      );
+    }, TENANT_EXPORT_HEARTBEAT_MS);
+    heartbeat.unref?.();
     try {
       const result = await runTenantExport({ knex, tenant: tenantId, userId, record, repository, stored });
-      await repository.complete(exportJobId, {
+      const completed = await repository.complete(exportJobId, {
         packageId: result.packageId,
         rowCounts: result.rowCounts,
         exclusions: result.exclusions,
         artifacts: stored,
         expiresAt: new Date(Date.now() + TENANT_EXPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000),
       });
+      // Someone else ended this export while we were writing (a cancel, or
+      // recovery deciding the worker was lost). Nothing will ever offer these
+      // bytes for download, and retention only sweeps completed rows, so they
+      // are deleted here rather than left in tenant storage forever.
+      if (!completed) {
+        console.warn('[tenant-export] export %s was ended elsewhere; discarding its artifacts', exportJobId);
+        await discardArtifacts(stored, userId);
+      }
     } catch (error) {
       // A cancelled or failed export keeps no artifact: the bytes are a snapshot
       // nobody asked for any more, and the row must not offer a download.
@@ -370,6 +423,8 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
       }
       await repository.fail(exportJobId, tenantExportFailureReason(error));
       throw error;
+    } finally {
+      clearInterval(heartbeat);
     }
   });
 }
@@ -377,6 +432,7 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
 /** What the history row shows a tenant admin; never a stack or a connection string. */
 export function tenantExportFailureReason(error: unknown): string {
   if (error instanceof WorkspaceExportLimitError) return error.message;
+  if (error instanceof TenantExportArtifactTooLargeError) return error.message;
   const message = error instanceof Error ? error.message : String(error);
   return message.trim().length > 0
     ? message
@@ -484,6 +540,12 @@ async function storeArtifact(input: {
 }): Promise<TenantExportArtifact> {
   const sha256 = await sha256OfFile(input.path);
   const { size } = await stat(input.path);
+  // The provider's per-file ceiling can be lower than the AMP package limit, so
+  // say so in the tenant's own terms rather than relaying a byte count.
+  const { maxFileSize } = await getUploadPolicy();
+  if (size > maxFileSize) {
+    throw new TenantExportArtifactTooLargeError(input.kind, size, maxFileSize);
+  }
   const file = await StorageService.uploadStream(input.tenant, createReadStream(input.path), input.fileName, {
     mime_type: ARTIFACT_MEDIA_TYPES[input.kind],
     uploaded_by_id: input.userId,
@@ -495,8 +557,10 @@ async function storeArtifact(input: {
 
 async function discardArtifacts(artifacts: readonly TenantExportArtifact[], userId: string): Promise<void> {
   for (const artifact of artifacts) {
-    // Already-missing bytes are the desired end state, so a failure here is logged, never raised.
-    await StorageService.deleteFile(artifact.fileId, userId).catch(error =>
+    // An export artifact was never a document, so its deletion publishes no
+    // document event either. Already-missing bytes are the desired end state,
+    // so a failure here is logged, never raised.
+    await StorageService.deleteSystemArtifact(artifact.fileId, userId).catch(error =>
       console.warn('[tenant-export] could not delete a partial export artifact', error)
     );
   }
@@ -506,7 +570,11 @@ async function discardArtifacts(artifacts: readonly TenantExportArtifact[], user
  * Best-effort recovery on the read screens, modeled on the migration runner's:
  * an export whose runner row reports failure, or whose row has not been touched
  * for TENANT_EXPORT_STALE_MINUTES, had its worker die and is marked failed so
- * the tenant can start another export.
+ * the tenant can start another export. A live run touches its row every
+ * TENANT_EXPORT_HEARTBEAT_MS even while writing an artifact, so a long export
+ * is never mistaken for an abandoned one; and if this call races a worker that
+ * is about to finish, that worker's `complete()` matches no row and it deletes
+ * its own artifacts instead of orphaning them.
  */
 export async function reconcileTenantExportRunnerFailure(
   knex: Knex,
