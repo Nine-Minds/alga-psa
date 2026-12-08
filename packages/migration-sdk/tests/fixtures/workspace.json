@@ -207,7 +207,12 @@
       "timezone": "timezone example",
       "state": "state example",
       "ticket_package_record_id": null,
-      "work_item_package_record_id": "work_items-example"
+      "work_item_package_record_id": "work_items-example",
+      "billable_minutes": 60,
+      "service_package_record_id": "services-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "tax_region": "tax_region example",
+      "tax_percentage": 1.5
     }
   ],
   "time_comments": [
@@ -1400,6 +1405,234 @@
       "name": "name example",
       "client_visible": 0,
       "position": 1
+    }
+  ],
+  "contracts": [
+    {
+      "package_record_id": "contracts-example",
+      "source_record_id": "source-contracts",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "description": "description example",
+      "billing_frequency": "billing_frequency example",
+      "active": 1
+    }
+  ],
+  "client_contracts": [
+    {
+      "package_record_id": "client_contracts-example",
+      "source_record_id": "source-client_contracts",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "contract_package_record_id": "contracts-example",
+      "organization_package_record_id": "org-acme",
+      "starts_on": "2026-11-01T12:00:00Z",
+      "ends_on": "2026-11-01T12:00:00Z",
+      "active": 1
+    }
+  ],
+  "contract_lines": [
+    {
+      "package_record_id": "contract_lines-example",
+      "source_record_id": "source-contract_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "description": "description example",
+      "billing_frequency": "billing_frequency example",
+      "line_kind": "line_kind example",
+      "custom": 1,
+      "active": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": 1.5,
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": 1.5
+    }
+  ],
+  "contract_line_services": [
+    {
+      "package_record_id": "contract_line_services-example",
+      "source_record_id": "source-contract_line_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "contract_line_package_record_id": "contract_lines-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "custom_rate": 1.5
+    }
+  ],
+  "contract_line_service_configs": [
+    {
+      "package_record_id": "contract_line_service_configs-example",
+      "source_record_id": "source-contract_line_service_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "contract_line_package_record_id": "contract_lines-example",
+      "service_package_record_id": "services-example",
+      "configuration_kind": "configuration_kind example",
+      "custom_rate": 1.5,
+      "quantity": 1
+    }
+  ],
+  "tax_regions": [
+    {
+      "package_record_id": "tax_regions-example",
+      "source_record_id": "source-tax_regions",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "code": "code example",
+      "name": "name example",
+      "active": 1
+    }
+  ],
+  "tax_rates": [
+    {
+      "package_record_id": "tax_rates-example",
+      "source_record_id": "source-tax_rates",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "region": "region example",
+      "percentage": 1.5,
+      "description": "description example",
+      "starts_on": "2026-11-01",
+      "ends_on": "2026-11-01"
+    }
+  ],
+  "tax_rate_components": [
+    {
+      "package_record_id": "tax_rate_components-example",
+      "source_record_id": "source-tax_rate_components",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "rate_package_record_id": "tax_rates-example",
+      "name": "name example",
+      "rate": 1,
+      "sequence": 1,
+      "compound": 1,
+      "starts_on": "2026-11-01",
+      "ends_on": "2026-11-01"
+    }
+  ],
+  "service_prices": [
+    {
+      "package_record_id": "service_prices-example",
+      "source_record_id": "source-service_prices",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "service_package_record_id": "services-example",
+      "currency_code": "USD",
+      "rate_minor": 1000
+    }
+  ],
+  "invoices": [
+    {
+      "package_record_id": "invoices-example",
+      "source_record_id": "source-invoices",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "client_contract_package_record_id": "client_contracts-example",
+      "number": "number example",
+      "invoice_date": "2026-11-01T12:00:00Z",
+      "due_date": "2026-11-01T12:00:00Z",
+      "currency_code": "USD",
+      "subtotal_minor": 1000,
+      "tax_minor": 1000,
+      "total_minor": 1000,
+      "credit_applied_minor": 1000,
+      "state": "state example",
+      "manual": 1,
+      "purchase_order_number": "purchase_order_number example",
+      "tax_source": "tax_source example",
+      "finalized_at": "2026-11-01T12:00:00Z"
+    }
+  ],
+  "invoice_charges": [
+    {
+      "package_record_id": "invoice_charges-example",
+      "source_record_id": "source-invoice_charges",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "invoice_package_record_id": "invoices-example",
+      "service_package_record_id": "services-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "client_contract_package_record_id": "client_contracts-example",
+      "parent_package_record_id": null,
+      "description": "description example",
+      "quantity": 1.5,
+      "unit_price_minor": 1000,
+      "total_minor": 1000,
+      "tax_minor": 1000,
+      "net_minor": 1000,
+      "tax_region": "tax_region example",
+      "tax_rate_percent": 1.5,
+      "taxable": 1,
+      "manual": 1,
+      "discount": 1,
+      "discount_kind": "discount_kind example",
+      "discount_percentage": 1.5,
+      "service_period_start": "2026-11-01T12:00:00Z",
+      "service_period_end": "2026-11-01T12:00:00Z",
+      "billing_timing": "billing_timing example"
+    }
+  ],
+  "quotes": [
+    {
+      "package_record_id": "quotes-example",
+      "source_record_id": "source-quotes",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "contact_package_record_id": "contact-jane",
+      "number": "number example",
+      "title": "title example",
+      "description": "description example",
+      "quote_date": "2026-11-01T12:00:00Z",
+      "valid_until": "2026-11-01T12:00:00Z",
+      "state": "state example",
+      "revision": 1,
+      "currency_code": "USD",
+      "subtotal_minor": 1000,
+      "discount_total_minor": 1000,
+      "tax_minor": 1000,
+      "total_minor": 1000,
+      "purchase_order_number": "purchase_order_number example",
+      "client_notes": "client_notes example",
+      "terms": "terms example",
+      "sent_at": "2026-11-01T12:00:00Z",
+      "accepted_at": "2026-11-01T12:00:00Z",
+      "rejected_at": "2026-11-01T12:00:00Z",
+      "expired_at": "2026-11-01T12:00:00Z",
+      "converted_at": "2026-11-01T12:00:00Z"
+    }
+  ],
+  "quote_items": [
+    {
+      "package_record_id": "quote_items-example",
+      "source_record_id": "source-quote_items",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "quote_package_record_id": "quotes-example",
+      "service_package_record_id": "services-example",
+      "description": "description example",
+      "quantity": 1.5,
+      "unit_price_minor": 1000,
+      "total_minor": 1000,
+      "tax_minor": 1000,
+      "net_minor": 1000,
+      "unit_of_measure": "unit_of_measure example",
+      "position": 1,
+      "optional": 1,
+      "selected": 1,
+      "recurring": 1,
+      "billing_frequency": "billing_frequency example",
+      "discount": 1,
+      "discount_kind": "discount_kind example",
+      "discount_percentage": 1.5,
+      "taxable": 1,
+      "tax_region": "tax_region example"
     }
   ]
 }

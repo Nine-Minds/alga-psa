@@ -5,13 +5,13 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.1.0';
+export const AMP_FORMAT_VERSION = '2.2.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 1,
+  supportedMinor: 2,
 } as const;
 
 /**
@@ -22,6 +22,10 @@ export const AMP_COMPATIBILITY = {
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tickets: ['source_ticket_number'],
+  // 2.2 added the billing fields of a time record. The billing entities 2.2
+  // introduces are whole tables, which a reader simply does not find in an
+  // older package, so only these columns need declaring.
+  time_records: ['billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_percentage'],
 };
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

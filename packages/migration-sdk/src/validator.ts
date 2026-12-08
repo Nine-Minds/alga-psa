@@ -48,8 +48,11 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const ENTITY_TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at', 'scheduled_at', 'published_at'];
 const ENTITY_DATE_COLUMNS = ['purchase_date'];
+/** Textual kinds: a required one must be a non-empty string. */
+const TEXTUAL_KINDS = ['text', 'reference', 'currency', 'json', 'date', 'timestamp'];
+
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
-  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required && TEXTUAL_KINDS.includes(f.kind)).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
   locations: ['organization_package_record_id', 'name'],
   contacts: [],
@@ -441,12 +444,28 @@ function validateEntityRow(
     let valid = true;
     if (['text', 'reference', 'date', 'timestamp', 'json'].includes(spec.kind)) valid = typeof value === 'string';
     if (spec.kind === 'integer') valid = Number.isSafeInteger(value);
+    // Minor units only: a fractional amount would mean the producer sent currency units.
+    if (spec.kind === 'money') valid = Number.isSafeInteger(value);
+    if (spec.kind === 'currency') valid = typeof value === 'string' && /^[A-Z]{3}$/.test(value);
     if (spec.kind === 'number') valid = typeof value === 'number' && Number.isFinite(value);
     if (spec.kind === 'flag') valid = value === 0 || value === 1;
     if (spec.kind === 'date') valid = typeof value === 'string' && DATE_ONLY.test(value) && Number.isFinite(Date.parse(value));
     if (spec.kind === 'timestamp') valid = typeof value === 'string' && RFC3339_UTC.test(value) && Number.isFinite(Date.parse(value));
     if (spec.kind === 'json') { try { const parsed = JSON.parse(String(value)); valid = Buffer.byteLength(String(value)) <= limits.extensionJsonBytes && jsonDepth(parsed) <= limits.extensionJsonDepth; } catch { valid = false; } }
     if (!valid) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+  }
+
+  // A required numeric amount (a tax percentage, a price in minor units) must be
+  // present; its type was already checked above.
+  for (const [field, spec] of Object.entries(workspaceFields(table))) {
+    if (!spec.required || TEXTUAL_KINDS.includes(spec.kind) || row[field] != null) continue;
+    diagnostics.push({
+      code: 'AMP_INVALID_VALUE',
+      message: `"${field}" is required on ${table} records.`,
+      table,
+      recordId,
+      field,
+    });
   }
 
   for (const field of ENTITY_REQUIRED_TEXT[table]) {

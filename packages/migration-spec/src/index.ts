@@ -64,7 +64,7 @@ export type {
   AmpPackageRows,
 } from './types';
 
-export { AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
+export { AMP_MONEY_CURRENCY_SOURCES, AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, moneyFields, workspaceFields } from './workspace';
 export type { AmpWorkspaceEntity, WorkspaceField } from './workspace';
 export { orderAmpRecords } from './graph';
 export { AMP_CONTENT_COLUMNS, ampContentUri, parseAmpContentUri } from './content';
