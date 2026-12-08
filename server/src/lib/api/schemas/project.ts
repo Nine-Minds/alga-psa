@@ -330,6 +330,21 @@ export const createProjectTicketLinkSchema = z.object({
   bill_under_project: z.boolean().optional().default(true)
 });
 
+// POST /api/v1/tickets/{id}/project-links: the same rule set as the schema
+// above, minus the ticket, which the path carries. Naming only a phase makes a
+// phase-level link (task_id null), the shape the UI also writes.
+export const createTicketProjectLinkSchema = createProjectTicketLinkSchema
+  .omit({ ticket_id: true })
+  .refine((body) => Boolean(body.task_id || body.phase_id), {
+    message: 'task_id or phase_id is required',
+    path: ['task_id']
+  });
+
+// PATCH /api/v1/tickets/{id}/project-links/{linkId}: the one mutable field.
+export const updateProjectTicketLinkSchema = z.object({
+  bill_under_project: z.boolean()
+});
+
 export const projectTicketLinkResponseSchema = z.object({
   link_id: uuidSchema,
   project_id: uuidSchema,
