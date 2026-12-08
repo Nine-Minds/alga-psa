@@ -287,5 +287,14 @@
       "F070"
     ],
     "implemented": true
+  },
+  {
+    "id": "T030",
+    "commitGroup": "C06",
+    "description": "Unit: GET /api/migrations/export still answers with an AMP 2 ZIP (content type, length, filename, row counts), disposes the temporary package, and refuses a caller without import_export:manage",
+    "featureIds": [
+      "F013"
+    ],
+    "implemented": true
   }
 ]
