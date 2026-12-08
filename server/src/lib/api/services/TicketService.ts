@@ -1,6 +1,7 @@
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
+import { addTicketLinkInTransaction } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
@@ -1926,6 +1927,41 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   /**
+   * Links the ticket being created to `project_task.task_id`. The task's own
+   * phase and project are resolved here; the link itself (and all of its
+   * authorization) is written by the Projects package core the UI link path
+   * uses, inside the create transaction so nothing survives a refusal.
+   */
+  private async linkProjectTaskOnCreate(
+    ticketId: string,
+    projectTask: { task_id: string; bill_under_project?: boolean },
+    context: ServiceContext,
+    trx: Knex.Transaction,
+  ): Promise<void> {
+    const db = tenantDb(trx, context.tenant);
+    const query = db.table('project_tasks as pt');
+    db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+    const target = await query
+      .where({ 'pt.task_id': projectTask.task_id })
+      .first<{ phase_id: string; project_id: string }>('pt.phase_id', 'pp.project_id');
+
+    if (!target) {
+      throw new ValidationError('Validation failed', [{
+        path: ['project_task', 'task_id'],
+        message: `task_id ${projectTask.task_id} was not found`,
+      }]);
+    }
+
+    await addTicketLinkInTransaction(trx, context.tenant, context.user as TicketServiceUser, {
+      projectId: target.project_id,
+      taskId: projectTask.task_id,
+      ticketId,
+      phaseId: target.phase_id,
+      billUnderProject: projectTask.bill_under_project,
+    });
+  }
+
+  /**
    * Create new ticket
     // Override for BaseService compatibility  
     async create(data: Partial<ITicket>, context: ServiceContext): Promise<ITicket>;
@@ -2081,6 +2117,15 @@ export class TicketService extends BaseService<ITicket> {
               created_at: linkedAt,
             }))
           );
+        }
+
+        // Link the ticket to the named project task in the same transaction,
+        // through the same core the Projects UI links with, so the
+        // authorization, the duplicate rule and the billing default are one
+        // shared rule set. A task the caller may not update rolls the whole
+        // create back, exactly as a rejected asset does.
+        if (data.project_task) {
+          await this.linkProjectTaskOnCreate(ticketResult.ticket_id, data.project_task, context, trx);
         }
 
         // Persist ticket-level external links in the same transaction so a bot's
