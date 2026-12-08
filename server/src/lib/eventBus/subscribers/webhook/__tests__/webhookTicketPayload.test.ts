@@ -23,7 +23,7 @@ import {
 const TENANT = '11111111-1111-1111-1111-111111111111';
 const TICKET_ID = 'ticket-1234';
 
-function makeTicketRow() {
+function makeTicketRow(overrides: Record<string, unknown> = {}) {
   return {
     ticket_id: TICKET_ID,
     ticket_number: 'TKT-100',
@@ -49,6 +49,9 @@ function makeTicketRow() {
     updated_at: '2026-05-06T11:00:00.000Z',
     closed_at: null,
     due_date: '2026-05-20T00:00:00.000Z',
+    ticket_origin: 'inbound_email',
+    source: 'email',
+    ...overrides,
   };
 }
 
@@ -126,6 +129,8 @@ describe('buildTicketWebhookPayload (T020)', () => {
       'updated_at',
       'closed_at',
       'due_date',
+      'ticket_origin',
+      'source',
       'tags',
       'url',
       'suppress_contact_notifications',
@@ -143,10 +148,25 @@ describe('buildTicketWebhookPayload (T020)', () => {
     expect(payload.tags).toEqual([]);
 
     expect(payload.ticket_id).toBe(TICKET_ID);
+    expect(payload.ticket_origin).toBe('inbound_email');
+    expect(payload.source).toBe('email');
     expect(payload.is_closed).toBe(false);
     expect(payload.suppress_contact_notifications).toBe(false);
     expect(payload.suppress_internal_notifications).toBe(false);
     expect(payload.url.endsWith(`/msp/tickets/${TICKET_ID}`)).toBe(true);
+  });
+
+  it('normalizes missing or null ticket_origin and source columns to null without undefined leaks', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex } = createFakeKnex(makeTicketRow({ ticket_origin: undefined, source: null }));
+
+    const payload = await buildTicketWebhookPayload(ASSIGNED_EVENT, knex);
+
+    expect(payload.ticket_origin).toBeNull();
+    expect(payload.source).toBeNull();
+    for (const value of Object.values(payload)) {
+      expect(value).not.toBeUndefined();
+    }
   });
 
   it('forwards tag_text values from TagMapping.getByEntity into the payload tags array', async () => {

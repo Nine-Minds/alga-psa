@@ -113,6 +113,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'board_close_rules', parent: 'boards', column: 'board_id', deleteRule: 'CASCADE', name: 'board_close_rules_board_fkey' },
   { child: 'board_default_watchers', parent: 'boards', column: 'board_id', deleteRule: 'CASCADE', name: 'board_default_watchers_board_fkey' },
   { child: 'board_default_watchers', parent: 'users', column: 'user_id', deleteRule: 'NO ACTION', name: 'board_default_watchers_user_fkey' },
+  { child: 'board_notification_rule_escalations', parent: 'board_notification_rules', column: 'rule_id', deleteRule: 'CASCADE', name: 'board_notification_rule_escalations_rule_fkey' },
+  { child: 'board_notification_rule_escalations', parent: 'tickets', column: 'ticket_id', deleteRule: 'CASCADE', name: 'board_notification_rule_escalations_ticket_fkey' },
   { child: 'board_notification_rule_recipients', parent: 'board_notification_rules', column: 'rule_id', deleteRule: 'CASCADE', name: 'board_notification_rule_recipients_rule_fkey' },
   { child: 'board_notification_rule_recipients', parent: 'teams', column: 'team_id', deleteRule: 'NO ACTION', name: 'board_notification_rule_recipients_team_fkey' },
   { child: 'board_notification_rule_recipients', parent: 'users', column: 'user_id', deleteRule: 'NO ACTION', name: 'board_notification_rule_recipients_user_fkey' },

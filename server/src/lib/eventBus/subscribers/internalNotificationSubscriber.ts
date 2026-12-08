@@ -1,7 +1,7 @@
 import { resolveCoManagedCommentStep, audienceRecipients } from '../../notifications/coManagedCommentDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { CO_MANAGED_LEDGER } from '@shared/lib/deliveryLedger';
-import { isInteractiveUserType } from '@alga-psa/types';
+import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
 
 import { readTicketNotificationActor, resolveTicketNotificationActorName } from '../../notifications/ticketNotificationContext';
 
@@ -29,7 +29,7 @@ import {
 } from '@alga-psa/shared/services/email/inboundEmailConsumerDedupe';
 import { resolveTicketSubjectLabel, usableDisplayName } from '@alga-psa/shared/lib/ticketRequesterDisplay';
 import { isInboundOutboxEvent } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
-import { resolveBoardNotificationAudience } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
+import { resolveBoardNotificationAudience, type ResolvedRecipient } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { deliverCoManagedSeatSharedNoteNotifications } from '../../notifications/coManagedSeatNotifications';
@@ -1811,14 +1811,15 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
     // Read from the rows, and only if a seat technician is among the recipients.
     const commentAudience = lazyAudience(() => readTicketCommentAudience(db, tenantId, comment?.id));
 
-    // Get ticket details including contact. board_id, is_closed and client_id are read for the
-    // board notification rule step at the end of this handler.
+    // Get ticket details including contact. assigned_team_id, board_id, is_closed and client_id
+    // are read for the unassigned customer-reply fallback and board notification rule steps below.
     const ticket = await tenantScopedTable(db, 'tickets', tenantId)
       .select(
         'ticket_id',
         'ticket_number',
         'title',
         'assigned_to',
+        'assigned_team_id',
         'contact_name_id',
         'tenant',
         'board_id',
@@ -1833,18 +1834,39 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
       return;
     }
 
+    let authorUserType: string | null | undefined;
     // No user row means a system/contact actor (inbound email); the payload
     // already carries the real sender identity, so prefer it over 'Someone'.
     const authorName = await resolveTicketNotificationActorName(tenantId, actor, async () => {
       // userId is absent for inbound-email/system comments.
       const author = userId
         ? await tenantScopedTable(db, 'users', tenantId)
-            .select('first_name', 'last_name')
+            .select('first_name', 'last_name', 'user_type')
             .where('user_id', userId)
             .first()
         : null;
+      authorUserType = author?.user_type;
       return userDisplayName(author, usableDisplayName(comment?.author) || (userId ? 'Someone' : 'System'));
     });
+
+    // The comment row is the single source of author classification (the same
+    // `author_type` the email handler reads): 'client' is a portal user or an
+    // inbound email from a contact. Resolved lazily so paths that never emit
+    // ticket-comment-added or evaluate unassigned fallback do not touch comments.
+    let resolvedAuthorType: 'client' | 'internal' | undefined;
+    const resolveCommentAuthorType = async (): Promise<'client' | 'internal'> => {
+      if (resolvedAuthorType) return resolvedAuthorType;
+      const commentAuthorRow = comment?.id
+        ? await tenantScopedTable(db, 'comments', tenantId)
+            .select('author_type')
+            .where({ comment_id: comment.id })
+            .first()
+        : null;
+      resolvedAuthorType = commentAuthorRow?.author_type
+        ? (commentAuthorRow.author_type === 'client' ? 'client' : 'internal')
+        : (isClientUserType(authorUserType) ? 'client' : 'internal');
+      return resolvedAuthorType;
+    };
 
     // Extract comment text preview from BlockNote content
     let commentPreview = '';
@@ -1977,6 +1999,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         if (!shouldCreateTicketCommentNotification(suppression, isRequester ? 'contact' : 'internal')) continue;
         const link = isSponsor ? '/msp/co-managed' : isRequester ? ticketPortalUrl : ticketUrl;
         if (!link) continue;
+        const coManagedAuthorType = !isRequester ? await resolveCommentAuthorType() : undefined;
         await createNotificationFromTemplateInternal(isSponsor ? await getConnection(targetTenant) : db, {
           tenant: targetTenant,
           user_id: recipient.principalId,
@@ -1989,6 +2012,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
           metadata: {
             ticketId: ticket.ticket_id,
             ticketNumber: projectedTicketNumber,
+            ...(coManagedAuthorType ? { authorType: coManagedAuthorType } : {}),
             comment: { id: comment?.id, text: sponsorProjection?.conversationSuppressed ? '' : commentPreview, author: projectedAuthorName,
               ...(userId && sponsorProjection?.authorName !== null ? { authorId: userId } : {}), isInternal: false },
           },
@@ -2019,6 +2043,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
 
       for (const assigneeId of allAssignees) {
         if (assigneeId !== userId && !notifiedUserIds.has(assigneeId)) {
+          const authorType = await resolveCommentAuthorType();
           await createNotificationFromTemplateInternal(db, {
             tenant: tenantId,
             user_id: assigneeId,
@@ -2035,6 +2060,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
             metadata: {
               ticketId: ticket.ticket_id,
               ticketNumber: ticket.ticket_number || 'New Ticket',
+              authorType,
               comment: {
                 id: comment?.id,
                 text: commentPreview,
@@ -2107,28 +2133,117 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
       }
     }
 
+    // Customer reply on an unassigned open ticket: fall back to active internal members of the
+    // ticket's assigned team (or, when unset, the board's default assigned team) who can read the
+    // ticket. Runs before board notification rules and records notifiedUserIds to prevent duplicates.
+    const mayBeUnassignedOpenReply = Boolean(
+      !comment?.isInternal &&
+      !ticket.assigned_to &&
+      !ticket.is_closed &&
+      (ticket.assigned_team_id || ticket.board_id) &&
+      shouldCreateTicketCommentNotification(suppression, 'internal')
+    );
+    const isUnassignedOpenClientReply = mayBeUnassignedOpenReply
+      ? (await resolveCommentAuthorType()) === 'client'
+      : false;
+
+    if (isUnassignedOpenClientReply) {
+      let fallbackTeamId: string | null = ticket.assigned_team_id || null;
+      if (!fallbackTeamId && ticket.board_id) {
+        const board = await tenantScopedTable(db, 'boards', tenantId)
+          .select('default_assigned_team_id')
+          .where({ board_id: ticket.board_id })
+          .first();
+        fallbackTeamId = board?.default_assigned_team_id || null;
+      }
+
+      if (fallbackTeamId) {
+        const scopedDb = tenantDb(db, tenantId);
+        const teamMembersQuery = tenantScopedTable(db, 'team_members', tenantId);
+        scopedDb.tenantJoin(teamMembersQuery, 'users', 'team_members.user_id', 'users.user_id');
+        const teamMembers = await teamMembersQuery
+          .select(
+            'team_members.user_id as user_id',
+            'users.email as email',
+            'users.first_name as first_name',
+            'users.last_name as last_name'
+          )
+          .where({
+            'team_members.team_id': fallbackTeamId,
+            'users.is_inactive': false,
+            'users.user_type': 'internal',
+          });
+
+        const seenCandidateIds = new Set<string>();
+        const candidates: ResolvedRecipient[] = [];
+        for (const member of teamMembers as Array<{
+          user_id?: string | null;
+          email?: string | null;
+          first_name?: string | null;
+          last_name?: string | null;
+        }>) {
+          if (!member.user_id) continue;
+          if (member.user_id === userId || notifiedUserIds.has(member.user_id)) continue;
+          if (seenCandidateIds.has(member.user_id)) continue;
+          seenCandidateIds.add(member.user_id);
+          candidates.push({
+            userId: member.user_id,
+            email: member.email || '',
+            displayName: userDisplayName(member, member.email || ''),
+          });
+        }
+
+        const visibleFallbackRecipients = candidates.length > 0
+          ? await filterRecipientsWhoCanReadTicket(db, tenantId, ticketId, candidates)
+          : [];
+
+        for (const recipient of visibleFallbackRecipients) {
+          await createNotificationFromTemplateInternal(db, {
+            tenant: tenantId,
+            user_id: recipient.userId,
+            template_name: 'ticket-comment-added',
+            ticketAudience: { ticketId, audience: commentAudience },
+            type: 'info',
+            category: 'tickets',
+            link: ticketUrl,
+            data: {
+              authorName,
+              ticketId: ticket.ticket_number || 'New Ticket',
+              commentPreview
+            },
+            metadata: {
+              ticketId: ticket.ticket_id,
+              ticketNumber: ticket.ticket_number || 'New Ticket',
+              authorType: 'client',
+              comment: {
+                id: comment?.id,
+                text: commentPreview,
+                author: authorName,
+                ...(userId ? { authorId: userId } : {}),
+                ...(actor.actorReference ? { actorReference: actor.actorReference } : {}),
+                isInternal: false
+              }
+            }
+          });
+          notifiedUserIds.add(recipient.userId);
+        }
+
+        if (visibleFallbackRecipients.length > 0) {
+          logger.info('[InternalNotificationSubscriber] Created unassigned team fallback notifications for customer ticket reply', {
+            ticketId,
+            teamId: fallbackTeamId,
+            recipientCount: visibleFallbackRecipients.length,
+            tenantId
+          });
+        }
+      }
+    }
+
     // Board notification rules (trigger: client replied on an unassigned ticket). A client reply
     // flips the response state to "waiting on internal" but reaches nobody when the ticket has no
     // assignee, so the rule's users and teams get the queue alert. Fires on every qualifying
     // reply — there is no per-ticket state — and never assigns or touches the watch list.
-    const mayBeClientReplyOnUnassigned = Boolean(
-      comment?.id &&
-      !comment.isInternal &&
-      !ticket.assigned_to &&
-      !ticket.is_closed &&
-      ticket.board_id &&
-      shouldCreateTicketCommentNotification(suppression, 'internal')
-    );
-    // The comment row is the single source of author classification (the same
-    // `author_type` the email handler reads): 'client' is a portal user or an
-    // inbound email from a contact.
-    const clientReplyAuthorType = mayBeClientReplyOnUnassigned
-      ? (await tenantScopedTable(db, 'comments', tenantId)
-          .select('author_type')
-          .where({ comment_id: comment!.id })
-          .first())?.author_type
-      : undefined;
-    if (clientReplyAuthorType === 'client') {
+    if (isUnassignedOpenClientReply && comment?.id && ticket.board_id) {
       // Users only: plain-address recipients are email-only (no in-app).
       const { users: ruleRecipients } = await resolveBoardNotificationAudience(
         db,
