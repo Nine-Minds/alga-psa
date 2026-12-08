@@ -15,6 +15,7 @@ import NewExportDialog from './NewExportDialog';
 import {
   AMP_DOCS_URL,
   exportArtifactLabel,
+  exportArtifactsAreContent,
   exportFailureMessage,
   exportStateBadge,
   formatMigrationCount,
@@ -196,7 +197,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{record.artifacts.length > 0 ? formatBytes(exportTotalBytes(record)) : '—'}</TableCell>
+                      <TableCell>{exportArtifactsAreContent(record) ? formatBytes(exportTotalBytes(record)) : '—'}</TableCell>
                       <TableCell>
                         {record.state === 'completed' && record.expiresAt
                           ? formatMigrationTimestamp(record.expiresAt, i18n.language)

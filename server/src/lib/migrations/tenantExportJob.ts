@@ -191,6 +191,31 @@ export class TenantExportJobRepository {
     return claimed > 0;
   }
 
+  /**
+   * Record a stored artifact the moment its bytes exist. Only `complete()` used
+   * to write the artifact list, so a worker killed between two uploads left a
+   * full copy of the tenant's data in object storage that no screen listed and
+   * no sweep could ever find. The runner owns this row while it is running, so
+   * the read-modify-write races nothing.
+   */
+  async recordArtifact(exportJobId: string, artifact: TenantExportArtifact): Promise<void> {
+    const current = await this.get(exportJobId);
+    if (!current) return;
+    const artifacts = [...current.artifacts.filter(stored => stored.fileId !== artifact.fileId), artifact];
+    await this.db
+      .table('tenant_export_jobs')
+      .where({ export_job_id: exportJobId })
+      .update({ artifacts: JSON.stringify(artifacts), updated_at: this.knex.fn.now() });
+  }
+
+  /** What is left in storage for this export; retention sweeps whatever stays. */
+  async setArtifacts(exportJobId: string, artifacts: readonly TenantExportArtifact[]): Promise<void> {
+    await this.db
+      .table('tenant_export_jobs')
+      .where({ export_job_id: exportJobId })
+      .update({ artifacts: JSON.stringify([...artifacts]), updated_at: this.knex.fn.now() });
+  }
+
   async saveProgress(exportJobId: string, progress: TenantExportProgress): Promise<void> {
     await this.db
       .table('tenant_export_jobs')
@@ -246,6 +271,11 @@ export class TenantExportJobRepository {
    * Record a readable reason and free the tenant slot. The reason is stored
    * twice: the English sentence for logs and support, and the code plus values
    * the Exports screen renders in the admin's language.
+   *
+   * The artifact list is left alone: a failed export may own bytes its worker
+   * never got to delete, and that list is the only record retention has of
+   * them. Nothing offers them for download — the route serves `completed` rows
+   * only.
    */
   async fail(exportJobId: string, failure: TenantExportFailure): Promise<void> {
     await this.db
@@ -257,7 +287,6 @@ export class TenantExportJobRepository {
         error: failure.message.slice(0, 2000),
         error_code: failure.code,
         error_values: failure.values ? JSON.stringify(failure.values) : null,
-        artifacts: JSON.stringify([]),
         completed_at: this.knex.fn.now(),
         updated_at: this.knex.fn.now(),
       });
@@ -273,6 +302,7 @@ export class TenantExportJobRepository {
     return marked > 0;
   }
 
+  /** Artifacts, as in `fail()`, are whatever is still in storage for retention to sweep. */
   async markCancelled(exportJobId: string): Promise<void> {
     await this.db
       .table('tenant_export_jobs')
@@ -280,7 +310,6 @@ export class TenantExportJobRepository {
       .whereIn('state', tenantExportStatesInto('cancelled'))
       .update({
         state: 'cancelled',
-        artifacts: JSON.stringify([]),
         completed_at: this.knex.fn.now(),
         updated_at: this.knex.fn.now(),
       });
@@ -492,16 +521,16 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
       });
       // Someone else ended this export while we were writing (a cancel, or
       // recovery deciding the worker was lost). Nothing will ever offer these
-      // bytes for download, and retention only sweeps completed rows, so they
-      // are deleted here rather than left in tenant storage forever.
+      // bytes for download, so they are deleted here; whatever storage refuses
+      // to delete stays on the row for retention to sweep.
       if (!completed) {
         console.warn('[tenant-export] export %s was ended elsewhere; discarding its artifacts', exportJobId);
-        await discardArtifacts(tenantId, stored, userId);
+        await releaseArtifacts(repository, tenantId, exportJobId, stored, userId);
       }
     } catch (error) {
-      // A cancelled or failed export keeps no artifact: the bytes are a snapshot
-      // nobody asked for any more, and the row must not offer a download.
-      await discardArtifacts(tenantId, stored, userId);
+      // A cancelled or failed export keeps no downloadable artifact: the bytes
+      // are a snapshot nobody asked for any more.
+      await releaseArtifacts(repository, tenantId, exportJobId, stored, userId);
       if (error instanceof WorkspaceExportCancelledError) {
         await repository.markCancelled(exportJobId);
         return;
@@ -585,6 +614,12 @@ async function runTenantExport(context: {
     );
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
+    // The row learns of an artifact as soon as its bytes exist: a worker killed
+    // between two uploads must not leave bytes nothing can name.
+    const keep = async (artifact: TenantExportArtifact) => {
+      stored.push(artifact);
+      await repository.recordArtifact(record.exportJobId, artifact);
+    };
 
     if (record.formats.includes('amp')) {
       // writeAmpPackage runs the SDK validator and refuses a non-conforming
@@ -592,7 +627,7 @@ async function runTenantExport(context: {
       const amp = await service.writeAmpPackage(snapshot);
       try {
         packageId = amp.manifest.package_id;
-        stored.push(await storeArtifact({
+        await keep(await storeArtifact({
           tenant, userId, exportJobId: record.exportJobId, kind: 'amp', path: amp.path,
           fileName: `alga-export-${amp.manifest.package_id}.amp`,
         }));
@@ -620,7 +655,7 @@ async function runTenantExport(context: {
         },
       });
       try {
-        stored.push(await storeArtifact({
+        await keep(await storeArtifact({
           tenant, userId, exportJobId: record.exportJobId, kind: 'csv', path: bundle.path,
           fileName: `alga-export-${packageId}-csv.zip`,
         }));
@@ -670,24 +705,46 @@ async function storeArtifact(input: {
  * Delete stored artifact bytes. An export artifact was never a document, so its
  * deletion publishes no document event either, and bytes storage has already
  * lost are the desired end state. A failure is logged rather than raised and
- * reported back, so a caller that promised the bytes are gone (retention) can
- * leave the row alone and sweep it again instead of claiming otherwise.
+ * reported back as the artifact that is still there, so a caller that promised
+ * the bytes are gone (retention) can leave the row alone and sweep it again
+ * instead of claiming otherwise.
  */
 async function discardArtifacts(
   tenant: string,
   artifacts: readonly TenantExportArtifact[],
   userId: string
-): Promise<{ failed: number }> {
-  let failed = 0;
+): Promise<{ remaining: TenantExportArtifact[] }> {
+  const remaining: TenantExportArtifact[] = [];
   for (const artifact of artifacts) {
     try {
       await StorageService.deleteSystemArtifact(tenant, artifact.fileId, userId);
     } catch (error) {
-      failed += 1;
+      remaining.push(artifact);
       console.warn('[tenant-export] could not delete an export artifact', error);
     }
   }
-  return { failed };
+  return { remaining };
+}
+
+/**
+ * Give up the artifacts of an export that will never be downloaded, and leave
+ * the row holding exactly what is still in storage: an artifact storage refused
+ * to delete has to stay findable, or its bytes — a full copy of the tenant's
+ * data — would sit in the tenant prefix with nothing able to name them.
+ */
+async function releaseArtifacts(
+  repository: TenantExportJobRepository,
+  tenant: string,
+  exportJobId: string,
+  artifacts: readonly TenantExportArtifact[],
+  userId: string
+): Promise<void> {
+  const { remaining } = await discardArtifacts(tenant, artifacts, userId);
+  try {
+    await repository.setArtifacts(exportJobId, remaining);
+  } catch (error) {
+    console.warn('[tenant-export] could not record the artifacts left in storage', error);
+  }
 }
 
 /**
@@ -740,35 +797,52 @@ export async function reconcileTenantExportRunnerFailure(
  * `expired`, keeping who ran it, when, and what it contained. Idempotent, and
  * tolerant of artifacts storage has already lost.
  *
- * A row is only marked `expired` once its bytes are provably gone: the state is
- * the product's statement that the artifacts were deleted, and this sweep only
- * selects `completed` rows, so a row marked while a deletion failed would never
- * be retried. The download route refuses anything past `expires_at`, so a row
- * left `completed` for the next sweep offers nothing to download meanwhile.
+ * A `completed` row is only marked `expired` once its bytes are provably gone:
+ * the state is the product's statement that the artifacts were deleted, so a row
+ * marked while a deletion failed would never be retried. The download route
+ * refuses anything past `expires_at`, so a row left `completed` for the next
+ * sweep offers nothing to download meanwhile.
+ *
+ * A `failed` or `cancelled` row owns bytes only when its worker died before it
+ * could delete them (or storage refused). Those are partial artifacts nothing
+ * can download, so they go on the first sweep rather than at an expiry they
+ * never had, and the row's artifact list is cleared once they are gone.
  */
 export async function expireTenantExports(knex: Knex, tenant: string): Promise<number> {
   const db = tenantDb(knex, tenant);
   const rows = await db
     .table('tenant_export_jobs')
-    .where({ state: 'completed' })
-    .whereNotNull('expires_at')
-    .where('expires_at', '<=', knex.fn.now())
+    .whereIn('state', ['completed', 'failed', 'cancelled'])
+    .whereNotNull('artifacts')
+    .whereNot('artifacts', '[]')
+    .where(candidate =>
+      candidate.whereIn('state', ['failed', 'cancelled']).orWhere(expired =>
+        expired
+          .where({ state: 'completed' })
+          .whereNotNull('expires_at')
+          .where('expires_at', '<=', knex.fn.now())
+      )
+    )
     .limit(200);
   const repository = new TenantExportJobRepository(knex, tenant);
-  let expired = 0;
+  let swept = 0;
   for (const row of rows) {
     const record = toTenantExportRecord(row);
-    const { failed } = await discardArtifacts(tenant, record.artifacts, record.requestedBy);
-    if (failed > 0) {
+    if (record.artifacts.length === 0) continue;
+    const { remaining } = await discardArtifacts(tenant, record.artifacts, record.requestedBy);
+    if (remaining.length > 0) {
       console.warn(
         '[tenant-export] %d artifact(s) of export %s could not be deleted; retrying on the next sweep',
-        failed,
+        remaining.length,
         record.exportJobId
       );
       continue;
     }
-    await repository.markExpired(record.exportJobId);
-    expired += 1;
+    // An expired export still says what it contained and how big it was; an
+    // ended one has nothing to account for, so its list goes with its bytes.
+    if (record.state === 'completed') await repository.markExpired(record.exportJobId);
+    else await repository.setArtifacts(record.exportJobId, []);
+    swept += 1;
   }
-  return expired;
+  return swept;
 }

@@ -847,6 +847,19 @@ export function exportStateBadge(state: TenantExportState, translate: MigrationT
     : { label: state, variant: 'default' };
 }
 
+/**
+ * Whether an export's artifact list describes what it produced. A failed or
+ * cancelled export may still name bytes its worker could not delete, which
+ * retention sweeps on its next pass: those are not an inventory to show, and
+ * nothing offers them for download.
+ */
+export function exportArtifactsAreContent(record: {
+  state: TenantExportState;
+  artifacts: readonly unknown[];
+}): boolean {
+  return record.artifacts.length > 0 && (record.state === 'completed' || record.state === 'expired');
+}
+
 export function exportArtifactLabel(kind: string, translate: MigrationTranslate): string {
   if (kind === 'amp') return translate('importExport.export.formats.amp', { defaultValue: 'AMP package' });
   if (kind === 'csv') return translate('importExport.export.formats.csv', { defaultValue: 'CSV bundle' });

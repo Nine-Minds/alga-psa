@@ -119,15 +119,49 @@ describe('what an ended export still says about itself', () => {
     expect(expired?.rowCounts).toEqual({ tickets: 3 });
   });
 
-  it('keeps no artifact on a cancelled export', async () => {
+  it('keeps no artifact on a cancelled export whose bytes were deleted', async () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
     await repository.claim(record.exportJobId, 'runner-1');
     expect(await repository.requestCancel(record.exportJobId)).toBe(true);
+    await repository.setArtifacts(record.exportJobId, []);
     await repository.markCancelled(record.exportJobId);
 
     const cancelled = await repository.get(record.exportJobId);
     expect(cancelled?.state).toBe('cancelled');
     expect(cancelled?.artifacts).toEqual([]);
+  });
+
+  /**
+   * An artifact's identity used to be written only by `complete()`, and `fail()`
+   * blanked the list — so a worker killed between the .amp upload and the CSV
+   * phase left a full copy of the tenant's book of business in object storage
+   * that no row named and no sweep could find.
+   */
+  it('names an artifact as soon as its bytes exist, and keeps naming it after a failure', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.recordArtifact(record.exportJobId, ARTIFACTS[0]);
+
+    expect((await repository.get(record.exportJobId))?.artifacts).toEqual([ARTIFACTS[0]]);
+
+    // The pod is restarted mid-CSV; recovery ends the row.
+    await repository.fail(record.exportJobId, { message: 'worker lost', code: 'RUNNER_LOST' });
+    const failed = await repository.get(record.exportJobId);
+    expect(failed?.state).toBe('failed');
+    expect(failed?.artifacts).toEqual([ARTIFACTS[0]]);
+  });
+
+  it('records each artifact once, even when an attempt stores it again', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.recordArtifact(record.exportJobId, ARTIFACTS[0]);
+    await repository.recordArtifact(record.exportJobId, ARTIFACTS[1]);
+    await repository.recordArtifact(record.exportJobId, { ...ARTIFACTS[0], size: 4096 });
+
+    expect((await repository.get(record.exportJobId))?.artifacts).toEqual([
+      ARTIFACTS[1],
+      { ...ARTIFACTS[0], size: 4096 },
+    ]);
   });
 });
 
@@ -196,6 +230,50 @@ describe('retention', () => {
 
     expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
     expect((await repository.get(record.exportJobId))?.state).toBe('expired');
+  });
+
+  /**
+   * A failed or cancelled export has no `expires_at` to reach: the bytes its
+   * dead worker left are partial artifacts nothing can download, so they go on
+   * the first sweep instead of staying in storage forever.
+   */
+  it('sweeps the artifacts a dead worker left on a failed export', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.recordArtifact(record.exportJobId, ARTIFACTS[0]);
+    await repository.fail(record.exportJobId, { message: 'worker lost', code: 'RUNNER_LOST' });
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect(deleteSystemArtifact.mock.calls).toEqual([['tenant-a', 'file-amp', 'user-a']]);
+    const swept = await repository.get(record.exportJobId);
+    expect(swept).toMatchObject({ state: 'failed', artifacts: [] });
+
+    deleteSystemArtifact.mockClear();
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    expect(deleteSystemArtifact).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed export’s artifact listed until its bytes are provably gone', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['csv'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.recordArtifact(record.exportJobId, ARTIFACTS[1]);
+    await repository.markCancelled(record.exportJobId);
+    deleteSystemArtifact.mockRejectedValueOnce(new Error('storage provider unreachable'));
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    expect((await repository.get(record.exportJobId))?.artifacts).toEqual([ARTIFACTS[1]]);
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect((await repository.get(record.exportJobId))?.artifacts).toEqual([]);
+  });
+
+  it('leaves a failed export that stored nothing alone', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.fail(record.exportJobId, { message: 'connect ETIMEDOUT', code: 'UNKNOWN' });
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    expect(deleteSystemArtifact).not.toHaveBeenCalled();
   });
 });
 

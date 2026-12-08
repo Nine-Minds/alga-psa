@@ -13,6 +13,7 @@ import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/ten
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
+  exportArtifactsAreContent,
   exportExclusionDetailMessage,
   exportExclusionReasonLabel,
   exportFailureMessage,
@@ -185,7 +186,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
             </CardContent>
           </Card>
 
-          {record.artifacts.length > 0 && (
+          {exportArtifactsAreContent(record) && (
             <Card>
               <CardHeader>
                 <CardTitle>{t('importExport.export.detail.artifacts', { defaultValue: 'Artifacts' })}</CardTitle>

@@ -283,6 +283,24 @@ describe('one export in detail (T055, T056, T058)', () => {
     expect(screen.getAllByText('Ada Lovelace').length).toBeGreaterThan(0);
   });
 
+  /**
+   * A failed export may still name the bytes its worker could not delete, so
+   * retention can find them. Those are not an inventory: nothing offers them,
+   * and the next sweep deletes them.
+   */
+  it('shows no artifact inventory for a failed export whose bytes are awaiting the sweep', async () => {
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({
+      state: 'failed',
+      error: 'connect ETIMEDOUT',
+      errorCode: 'UNKNOWN',
+    })));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+
+    expect(await screen.findByText(/connect ETIMEDOUT/)).toBeTruthy();
+    expect(screen.queryByText('Artifacts')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
+  });
+
   // The label promised another export; it has to ask for one.
   it('asks for another export from a failed one, and not from a completed one', async () => {
     const onRunAgain = vi.fn();

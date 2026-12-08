@@ -148,7 +148,11 @@ at download time, requires a same-origin request, and streams the bytes under
 `tenant-export-retention` maintenance job deletes the bytes and marks the export `expired`, keeping
 who ran it and what it contained, including each artifact's size and digest. `expired` is the
 product's statement that the bytes are gone, so a row whose deletion failed stays `completed` and is
-swept again — the download route refuses anything past `expires_at` meanwhile. Artifact deletion
+swept again — the download route refuses anything past `expires_at` meanwhile. An artifact is
+recorded on its export row as soon as its bytes exist, not only when the export completes, and a
+failed or cancelled export keeps that record: the bytes its worker never got to delete are swept on
+the next retention pass (there is no expiry to wait for, and nothing can download them), and the
+list is cleared once they are provably gone. Artifact deletion
 goes through `StorageService.deleteSystemArtifact(tenant, …)`, which takes its tenant as an argument
 rather than inheriting one (the maintenance fan-out calls its handlers with no tenant in async
 context, and a `file_stores` read without one cannot resolve a row at all); an export artifact is
