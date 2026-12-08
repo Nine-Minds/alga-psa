@@ -64,6 +64,14 @@ export interface ReconciliationResult {
   ticketed: number;
   /** Ingested alerts no ticket-creating rule matched. */
   recordedWithoutTicket: number;
+  /**
+   * Every alert the cycle resolved, whichever pass closed it: a reset the
+   * fetcher reported as recovery evidence, or a synthesized stale reset.
+   * Condition-derived providers only ever use the first pass, so
+   * `resetsSynthesized` alone would always read zero for them.
+   */
+  resolved: number;
+  /** The subset of `resolved` the stale pass closed because the RMM no longer lists the alert. */
   resetsSynthesized: number;
   warnings: string[];
 }
@@ -91,7 +99,7 @@ export async function runRmmAlertReconciliation(
   const warnings: string[] = [];
   const fetcher = getRmmAlertFetcher(args.provider);
   if (!fetcher) {
-    return { skipped: true, remoteActive: 0, ingested: 0, ticketed: 0, recordedWithoutTicket: 0, resetsSynthesized: 0, warnings };
+    return { skipped: true, remoteActive: 0, ingested: 0, ticketed: 0, recordedWithoutTicket: 0, resolved: 0, resetsSynthesized: 0, warnings };
   }
 
   const fetchArgs = {
@@ -107,6 +115,7 @@ export async function runRmmAlertReconciliation(
   let ingested = 0;
   let ticketed = 0;
   let recordedWithoutTicket = 0;
+  let resolved = 0;
   for (const event of remote) {
     const stamped: NormalizedRmmAlertEvent = {
       ...event,
@@ -127,6 +136,9 @@ export async function runRmmAlertReconciliation(
       if (result.outcome !== 'skipped' && result.outcome !== 'deferred') ingested += 1;
       if (result.outcome === 'ticket_created' || result.outcome === 'occurrence_appended') ticketed += 1;
       if (result.outcome === 'recorded_only') recordedWithoutTicket += 1;
+      // Recovery arrives as a reset event from fetchers that derive alerts
+      // from observed conditions; it never reaches the stale pass below.
+      if (result.outcome === 'resolved') resolved += 1;
     } catch (error) {
       warnings.push(`Failed to ingest alert ${event.externalAlertId}: ${errorMessage(error)}`);
     }
@@ -181,7 +193,10 @@ export async function runRmmAlertReconciliation(
         raw: { [RECONCILIATION_INGEST_MARKER]: 'reconciliation', reason: 'no_longer_active_in_rmm' },
       });
       warnings.push(...result.warnings);
-      if (result.outcome === 'resolved') resetsSynthesized += 1;
+      if (result.outcome === 'resolved') {
+        resetsSynthesized += 1;
+        resolved += 1;
+      }
     } catch (error) {
       warnings.push(`Failed to reset alert ${row.external_alert_id}: ${errorMessage(error)}`);
     }
@@ -193,6 +208,7 @@ export async function runRmmAlertReconciliation(
     ingested,
     ticketed,
     recordedWithoutTicket,
+    resolved,
     resetsSynthesized,
     warnings,
   };

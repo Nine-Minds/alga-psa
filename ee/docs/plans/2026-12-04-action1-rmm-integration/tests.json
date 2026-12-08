@@ -894,5 +894,13 @@
     "featureIds": [
       "F080"
     ]
+  },
+  {
+    "id": "T107",
+    "description": "Reconciliation counts a recovery the fetcher reports as a reset event in its own resolved total (the stale-reset pass a condition-derived provider never reaches stays zero), so Check conditions now reports the tickets it auto-resolved; the emulator lifecycle asserts the reported count after all four signals recover",
+    "implemented": true,
+    "featureIds": [
+      "F076"
+    ]
   }
 ]

@@ -74,10 +74,11 @@ describe('active alert snapshot held IDs', () => {
 });
 
 describe('reconciliation outcome counts', () => {
-  const triggered = (id: string) => ({
+  const event = (id: string, kind: 'triggered' | 'reset') => ({
     tenantId: 'tenant-a', integrationId: 'integration-a', provider: 'counts-test',
-    kind: 'triggered', externalAlertId: id, severity: 'major', occurredAt: '2026-12-05T00:00:00.000Z', raw: {},
+    kind, externalAlertId: id, severity: 'major', occurredAt: '2026-12-05T00:00:00.000Z', raw: {},
   });
+  const triggered = (id: string) => event(id, 'triggered');
   const fetchArgs: Array<Record<string, unknown>> = [];
 
   beforeEach(() => {
@@ -114,5 +115,22 @@ describe('reconciliation outcome counts', () => {
     // the live row as a settled redelivery.
     expect(fetchArgs[0]).toMatchObject({ retryUnticketed: true });
     expect(processRmmAlertEvent.mock.calls[0][2]).toMatchObject({ reprocessSuppressed: true, retryUnticketed: true });
+  });
+
+  it('counts recovery reported as a reset event, which never reaches the stale pass', async () => {
+    // How a condition-derived fetcher reports recovery: an explicit reset in
+    // its own events, with the still-firing alerts held back. Counting only
+    // the stale pass would report zero resolved for every such provider.
+    registerRmmAlertFetcher('counts-test', {
+      async fetchActiveAlerts() { return []; },
+      async fetchActiveAlertSnapshot() {
+        return { events: [event('counts-1', 'reset'), event('counts-2', 'reset')] as any, heldExternalAlertIds: ['datto-open-1'] };
+      },
+    });
+    const result = await runRmmAlertReconciliation(
+      { knex: {} as any },
+      { tenantId: 'tenant-a', integrationId: 'integration-a', provider: 'counts-test' },
+    );
+    expect(result).toMatchObject({ resolved: 2, resetsSynthesized: 0, ticketed: 0, recordedWithoutTicket: 0 });
   });
 });

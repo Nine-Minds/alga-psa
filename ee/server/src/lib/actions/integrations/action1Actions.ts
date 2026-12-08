@@ -148,7 +148,7 @@ export const runAction1AlertCheck = action('update', async (_user, tenant) => {
   return {
     opened: result.ticketed,
     recorded: result.recordedWithoutTicket,
-    resolved: result.resetsSynthesized,
+    resolved: result.resolved,
     warnings: result.warnings.length,
   };
 });

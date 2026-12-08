@@ -315,12 +315,14 @@ describe('Action1 on-demand condition check', () => {
 
   it('counts the tickets it opened, not the conditions it recorded', async () => {
     h.existing = withSignal(true);
-    // Three conditions ingested, two of them with no rule to ticket them.
+    // Three conditions ingested, two of them with no rule to ticket them, and
+    // two recoveries. Recovery is a reset event the fetcher reports, so it
+    // lands in `resolved`; the stale pass this provider never uses stays zero.
     h.reconcileAlerts.mockResolvedValue({
-      ingested: 3, ticketed: 1, recordedWithoutTicket: 2, resetsSynthesized: 1, warnings: [], remoteActive: 3,
+      ingested: 3, ticketed: 1, recordedWithoutTicket: 2, resolved: 2, resetsSynthesized: 0, warnings: [], remoteActive: 3,
     });
     expect(await invoke(runAction1AlertCheck)).toEqual({
-      success: true, data: { opened: 1, recorded: 2, resolved: 1, warnings: 0 },
+      success: true, data: { opened: 1, recorded: 2, resolved: 2, warnings: 0 },
     });
     expect(h.registerFetcher).toHaveBeenCalledWith('action1', expect.anything());
     // The retry is what makes this the admin's way out of a condition that was

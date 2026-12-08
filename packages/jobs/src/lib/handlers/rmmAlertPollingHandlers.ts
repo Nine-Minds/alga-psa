@@ -283,6 +283,7 @@ export async function rmmAlertReconciliationHandler(
     ...data,
     remoteActive: result.remoteActive,
     ingested: result.ingested,
+    resolved: result.resolved,
     resetsSynthesized: result.resetsSynthesized,
   });
 }

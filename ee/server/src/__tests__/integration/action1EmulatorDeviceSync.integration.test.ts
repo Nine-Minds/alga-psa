@@ -642,7 +642,10 @@ describe('Action1 against the emulator', { shuffle: false, concurrent: false }, 
     await emulatorAction('set-reboot-required', { endpointId: reboot.id, rebootRequired: false });
     await emulatorAction('set-patch-state', { endpointId: updates.id, missing_updates: { critical: 0, other: 0 } });
     await emulatorAction('set-patch-state', { endpointId: vulns.id, vulnerabilities: { critical: 0, other: 0 } });
-    await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+    const recovered = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+    // What the panel reports back after "Check conditions now": the count has
+    // to come from the resets the fetcher reported, not from the stale pass.
+    expect(recovered.resolved, JSON.stringify(recovered.warnings)).toBeGreaterThanOrEqual(4);
     const stillActive = await tenantTable('rmm_alerts').where({ status: 'active' })
       .whereIn('external_device_id', [offline.id, reboot.id, updates.id, vulns.id])
       .select('alert_id', 'activity_type', 'external_device_id');
