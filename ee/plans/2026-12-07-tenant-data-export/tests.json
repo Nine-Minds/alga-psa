@@ -12,7 +12,7 @@
   {
     "id": "T002",
     "description": "DB: inserting a second queued or running export for one tenant violates the unique index; a completed one does not block",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-jobs-schema",
     "featureIds": [
       "F002"
@@ -21,7 +21,7 @@
   {
     "id": "T003",
     "description": "DB: repository methods never read or update another tenant's export",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-jobs-schema",
     "featureIds": [
       "F004"
@@ -30,7 +30,7 @@
   {
     "id": "T004",
     "description": "Unit: state transitions reject illegal moves (completed to running, expired to completed)",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-jobs-schema",
     "featureIds": [
       "F004"
@@ -111,7 +111,7 @@
   {
     "id": "T013",
     "description": "Unit: exceeding rowsPerEntity raises the typed limit error naming the entity",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-profile",
     "featureIds": [
       "F013"
@@ -129,7 +129,7 @@
   {
     "id": "T015",
     "description": "Unit: bundle has one CSV per non-empty entity and none for empty entities",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F014"
@@ -138,7 +138,7 @@
   {
     "id": "T016",
     "description": "Unit: per-entity counts in manifest.json equal the CSV data row counts and the AMP row counts",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F014",
@@ -148,7 +148,7 @@
   {
     "id": "T017",
     "description": "Unit: exclusions.csv lists every exclusion with reason and detail; README.txt is present",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F016"
@@ -157,7 +157,7 @@
   {
     "id": "T018",
     "description": "Unit: files.csv paths resolve to entries in the ZIP whose sha256 match the attachment index",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F017"
@@ -166,7 +166,7 @@
   {
     "id": "T019",
     "description": "Unit: non-ASCII text, embedded quotes, commas and newlines round-trip through a CSV parser",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F018"
@@ -175,7 +175,7 @@
   {
     "id": "T020",
     "description": "Unit: timestamps are ISO-8601 with offset; nulls are empty cells",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F018"
@@ -184,7 +184,7 @@
   {
     "id": "T021",
     "description": "Unit: a contact row carries organization id and organization name columns",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F019"
@@ -193,7 +193,7 @@
   {
     "id": "T022",
     "description": "Unit: cells starting with = + - @ tab and CR are neutralised; ordinary negative numbers in numeric columns are preserved",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F020"
@@ -211,7 +211,7 @@
   {
     "id": "T024",
     "description": "Unit: file names with path separators, .. and duplicates produce distinct entries inside files/",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "csv-bundle",
     "featureIds": [
       "F022"
@@ -220,7 +220,7 @@
   {
     "id": "T025",
     "description": "Unit: tenant_export handler is registered in both runner registries",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-runner",
     "featureIds": [
       "F023"
@@ -293,7 +293,7 @@
   {
     "id": "T033",
     "description": "Integration: export left running past the recovery threshold is marked failed",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-runner",
     "featureIds": [
       "F030"
@@ -330,7 +330,7 @@
   {
     "id": "T037",
     "description": "Integration: cleanup deletes artifacts past expiry and marks the export expired; unexpired exports are untouched",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "retention",
     "featureIds": [
       "F033"
@@ -339,7 +339,7 @@
   {
     "id": "T038",
     "description": "Integration: cleanup run twice, and with an artifact already missing, succeeds",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "retention",
     "featureIds": [
       "F034"
@@ -438,7 +438,7 @@
   {
     "id": "T049",
     "description": "UI: switching views updates the URL and a direct link opens the Exports view",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F045"
@@ -447,7 +447,7 @@
   {
     "id": "T050",
     "description": "UI: empty state renders with both format explanations; history renders rows after an export exists",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F046",
@@ -457,7 +457,7 @@
   {
     "id": "T051",
     "description": "UI: dialog shows the estimate and submits the chosen formats and file switch",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F047"
@@ -466,7 +466,7 @@
   {
     "id": "T052",
     "description": "UI: over-limit estimate shows the warning and the records-only path",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F048"
@@ -475,7 +475,7 @@
   {
     "id": "T053",
     "description": "UI: New export is disabled while an export is active and re-enabled after it ends",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F049"
@@ -493,7 +493,7 @@
   {
     "id": "T055",
     "description": "UI: completed row shows both downloads, counts, grouped exclusions and expiry",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F051"
@@ -502,7 +502,7 @@
   {
     "id": "T056",
     "description": "UI: failed row shows the reason and Run again starts a new export; Cancel on a running row cancels it",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F052"
@@ -511,7 +511,7 @@
   {
     "id": "T057",
     "description": "UI: expired row has no download control",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F053"
@@ -520,7 +520,7 @@
   {
     "id": "T058",
     "description": "UI: row detail lists downloads with user and time",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F054"
@@ -529,7 +529,7 @@
   {
     "id": "T059",
     "description": "UI: user with read only sees history and no start, cancel or download controls",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-ui",
     "featureIds": [
       "F055"
@@ -538,7 +538,7 @@
   {
     "id": "T060",
     "description": "Unit: every importExport.export key exists in every locale and no hardcoded string remains in the export components",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "i18n-docs",
     "featureIds": [
       "F057"
@@ -547,7 +547,7 @@
   {
     "id": "T061",
     "description": "Unit: every interactive element in the export components has a kebab-case id",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "i18n-docs",
     "featureIds": [
       "F057"
@@ -556,7 +556,7 @@
   {
     "id": "T062",
     "description": "Unit: removed coming-soon key is absent from every locale and not referenced in code",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "i18n-docs",
     "featureIds": [
       "F058"
@@ -575,7 +575,7 @@
   {
     "id": "T064",
     "description": "Spec: schema, JSON schema and reference graph validate for every billing entity",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-spec",
     "featureIds": [
       "F061",
@@ -587,7 +587,7 @@
   {
     "id": "T065",
     "description": "Spec: a 2.0.x package and a 2.1.x package both pass compatibility; 3.x is rejected",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-spec",
     "featureIds": [
       "F065"
@@ -596,7 +596,7 @@
   {
     "id": "T066",
     "description": "SDK: sample package with billing entities passes producer conformance",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-spec",
     "featureIds": [
       "F066"
@@ -605,7 +605,7 @@
   {
     "id": "T067",
     "description": "Spec: a money field with a fractional value or missing currency fails validation",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-spec",
     "featureIds": [
       "F067"
@@ -679,7 +679,7 @@
   {
     "id": "T075",
     "description": "Unit: bundle contains a CSV for each non-empty billing entity",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-surface",
     "featureIds": [
       "F074"
@@ -688,7 +688,7 @@
   {
     "id": "T076",
     "description": "Unit: decimal column equals minor units divided by the currency's exponent for 0-, 2- and 3-decimal currencies",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-surface",
     "featureIds": [
       "F075"
@@ -706,7 +706,7 @@
   {
     "id": "T078",
     "description": "UI: dialog and row detail list billing entities and counts",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-surface",
     "featureIds": [
       "F077"
@@ -715,7 +715,7 @@
   {
     "id": "T079",
     "description": "Docs: data dictionary lists every billing entity and field",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-surface",
     "featureIds": [
       "F078"

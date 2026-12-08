@@ -138,7 +138,15 @@ export class TenantExportJobRepository {
         .returning('*');
       return toTenantExportRecord(row);
     } catch (error) {
-      if (String((error as { code?: string }).code) === '23505') throw new TenantExportSlotTakenError();
+      // Postgres says 23505; the uniqueness itself is the slot, so a driver that
+      // reports it differently still has to read as "an export is already running".
+      const message = error instanceof Error ? error.message : '';
+      if (
+        String((error as { code?: string }).code) === '23505' ||
+        (/tenant_export_jobs/.test(message) && /unique/i.test(message))
+      ) {
+        throw new TenantExportSlotTakenError();
+      }
       throw error;
     }
   }

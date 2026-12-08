@@ -16,7 +16,9 @@ const {
   TENANT_EXPORT_STALE_MINUTES,
   TenantExportArtifactTooLargeError,
   TenantExportJobRepository,
+  TenantExportSlotTakenError,
   expireTenantExports,
+  reconcileTenantExportRunnerFailure,
   tenantExportFailureReason,
 } = await import('@/lib/migrations/tenantExportJob');
 
@@ -29,7 +31,8 @@ const SCHEMA = `CREATE TABLE tenant_export_jobs (
   created_at text DEFAULT CURRENT_TIMESTAMP, updated_at text DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (tenant, export_job_id));
 CREATE UNIQUE INDEX tenant_export_jobs_active_uk ON tenant_export_jobs (tenant)
-  WHERE state IN ('queued', 'running');`;
+  WHERE state IN ('queued', 'running');
+CREATE TABLE jobs (tenant text, job_id text, status text);`;
 
 const ARTIFACTS = [
   { kind: 'amp' as const, fileId: 'file-amp', fileName: 'export.amp', size: 2048, sha256: 'a'.repeat(64) },
@@ -177,6 +180,16 @@ describe('retention', () => {
     expect((await repository.get(record.exportJobId))?.state).toBe('expired');
   });
 
+  it('leaves an export inside its retention window alone', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await complete(record.exportJobId); // expires in 2030
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    expect(deleteSystemArtifact).not.toHaveBeenCalled();
+    expect((await repository.get(record.exportJobId))?.state).toBe('completed');
+  });
+
   it('treats bytes storage has already lost as deleted', async () => {
     const record = await expiredExport();
     deleteSystemArtifact.mockResolvedValue(false);
@@ -225,5 +238,64 @@ describe('a failure a tenant admin can act on', () => {
       code: 'UNKNOWN',
     });
     expect(tenantExportFailureReason(new Error('  ')).message).toMatch(/contact support/i);
+  });
+});
+
+describe('one export at a time, and only this tenant’s', () => {
+  // The partial unique index is the slot: two Start requests cannot both insert.
+  it('refuses a second queued export and frees the slot once one ends', async () => {
+    const first = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await expect(repository.create({ requestedBy: 'user-b', formats: ['csv'], includeFiles: true })).rejects.toThrow(
+      TenantExportSlotTakenError
+    );
+
+    await repository.claim(first.exportJobId, 'runner-1');
+    await complete(first.exportJobId);
+    const second = await repository.create({ requestedBy: 'user-b', formats: ['csv'], includeFiles: true });
+    expect(second.exportJobId).not.toBe(first.exportJobId);
+  });
+
+  it('never reads or ends another tenant’s export', async () => {
+    const mine = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    const other = new TenantExportJobRepository(fixture.db as never, 'tenant-b');
+
+    expect(await other.get(mine.exportJobId)).toBeNull();
+    expect(await other.list()).toEqual([]);
+    expect(await other.claim(mine.exportJobId, 'runner-x')).toBe(false);
+    await other.fail(mine.exportJobId, { message: 'not yours', code: 'UNKNOWN' });
+    expect(await other.requestCancel(mine.exportJobId)).toBe(false);
+
+    expect((await repository.get(mine.exportJobId))?.state).toBe('queued');
+  });
+});
+
+describe('recovery of an export whose worker died', () => {
+  const running = async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    return record;
+  };
+
+  it('leaves a live export alone', async () => {
+    const record = await running();
+    await reconcileTenantExportRunnerFailure(fixture.db as never, 'tenant-a', record.exportJobId);
+    expect((await repository.get(record.exportJobId))?.state).toBe('running');
+  });
+
+  it('fails an export that stopped reporting progress, with a code to translate', async () => {
+    const record = await running();
+    age(record.exportJobId);
+    await reconcileTenantExportRunnerFailure(fixture.db as never, 'tenant-a', record.exportJobId);
+
+    const failed = await repository.get(record.exportJobId);
+    expect(failed).toMatchObject({ state: 'failed', errorCode: 'NO_PROGRESS', errorValues: { minutes: TENANT_EXPORT_STALE_MINUTES } });
+  });
+
+  it('fails an export whose runner row reports a failure', async () => {
+    const record = await running();
+    fixture.sqlite.prepare('INSERT INTO jobs (tenant, job_id, status) VALUES (?, ?, ?)').run('tenant-a', 'runner-1', 'failed');
+    await reconcileTenantExportRunnerFailure(fixture.db as never, 'tenant-a', record.exportJobId);
+
+    expect(await repository.get(record.exportJobId)).toMatchObject({ state: 'failed', errorCode: 'RUNNER_LOST' });
   });
 });

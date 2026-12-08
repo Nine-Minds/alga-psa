@@ -1,0 +1,77 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { AMP_BILLING_TABLES, workspaceFields } from '@alga-psa/migration-spec';
+
+const EXPORT_COMPONENTS = ['ExportsHome.tsx', 'ExportDetail.tsx', 'NewExportDialog.tsx', 'MigrationsWorkspace.tsx'];
+
+const componentSource = (name: string): string =>
+  readFileSync(new URL(`../../../components/settings/migrations/${name}`, import.meta.url), 'utf8');
+
+const localeNames = (): string[] =>
+  readdirSync(new URL('../../../../public/locales/', import.meta.url), { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name);
+
+const localeSettings = (locale: string): string =>
+  readFileSync(new URL(`../../../../public/locales/${locale}/msp/settings.json`, import.meta.url), 'utf8');
+
+/** Every id a screen reader, a test or an operator may need to name an element by. */
+describe('ids on the export surface (T061)', () => {
+  it('gives every interactive element a kebab-case id', () => {
+    const kebab = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+    const found: string[] = [];
+    for (const name of EXPORT_COMPONENTS) {
+      const source = componentSource(name);
+      for (const match of source.matchAll(/\bid=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
+        // A dynamic segment (the artifact kind) is still part of a kebab name.
+        const id = (match[1] ?? match[2]).replace(/\$\{[^}]+\}/g, 'x');
+        found.push(id);
+        expect(id, `${name}: ${id}`).toMatch(kebab);
+      }
+    }
+    // The export screens have ids at all: a silent regression here would pass.
+    expect(found.length).toBeGreaterThan(10);
+    expect(found).toContain('tenant-export-new-button');
+  });
+});
+
+describe('the retired coming-soon copy (T062)', () => {
+  it('is gone from every locale', () => {
+    for (const locale of localeNames()) {
+      const settings = JSON.parse(localeSettings(locale));
+      expect(settings.importExport?.export, locale).toBeDefined();
+      expect(settings.importExport.export, locale).not.toHaveProperty('comingSoon');
+    }
+  });
+
+  it('is referenced by no export component', () => {
+    for (const name of EXPORT_COMPONENTS) {
+      expect(componentSource(name), name).not.toContain('comingSoon');
+    }
+  });
+});
+
+/**
+ * The data dictionary is the contract a consumer of a package reads. A field
+ * that exists in the spec and not in the dictionary is undocumented interchange.
+ */
+describe('the data dictionary of the billing domain (T079)', () => {
+  const dictionary = readFileSync(
+    new URL('../../../../../docs/reference/amp/data-dictionary.md', import.meta.url),
+    'utf8'
+  );
+
+  it('lists every billing entity', () => {
+    for (const entity of AMP_BILLING_TABLES) {
+      expect(dictionary, entity).toContain(`\`${entity}\``);
+    }
+  });
+
+  it('lists every field of every billing entity', () => {
+    for (const entity of AMP_BILLING_TABLES) {
+      for (const field of Object.keys(workspaceFields(entity))) {
+        expect(dictionary, `${entity}.${field}`).toContain(`\`${field}\``);
+      }
+    }
+  });
+});

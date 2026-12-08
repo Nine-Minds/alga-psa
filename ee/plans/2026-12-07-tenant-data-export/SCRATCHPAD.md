@@ -170,6 +170,67 @@ Nine findings from the implementation review, all addressed:
 Also: an expired export keeps its artifact inventory (size and digest) so the
 history still says what it contained; only the bytes go.
 
+## Review follow-up (2026-12-08, third pass)
+
+Six findings; (a)–(d) were the ones the review required.
+
+- **(a) Retention deleted nothing.** `StorageService.deleteSystemArtifact` resolved
+  its tenant from async context, and the maintenance fan-out calls its handlers
+  with none (`createTenantKnex(tenant)`'s `enterWith` does not survive the awaits
+  in between), so every delete threw "tenant context not found", the failure was
+  swallowed, and the row was marked `expired` regardless — a full copy of the
+  book of business left in object storage forever while the screen said it had
+  been deleted. The tenant is now a parameter and the delete establishes the
+  context itself; a row that is already gone is reported, not thrown; and
+  retention only marks a row `expired` once its bytes are provably gone, so a
+  failed delete is swept again (the download route already refuses anything past
+  `expires_at`). Tested both in the sweep and in the storage package.
+- **(b) A contract line had no contract.** `contract_lines` now carries an
+  optional `contract_package_record_id` (native `contract_id`, empty only for a
+  reusable template), which also gives `contract_lines.csv` a `contract_name`
+  column. Nothing else in the package restored that edge.
+- **(c) One `custom_rate`, two units.** `contract_line_services.custom_rate` is
+  native bigint minor units; the configuration table's column of the same name
+  is decimal currency units. The former is now `custom_rate_minor`, and the data
+  dictionary states both units.
+- **(d) An oversize attachment turned files off.** The estimate counted files
+  over `attachmentBytes` as an exceeded limit, so one 101 MiB file produced a
+  destructive "export records only and the export will fit" alert and switched
+  Include files off — a records-only export of the whole business. That limit is
+  routed around by the exporter (the file is excluded and declared), so it is
+  now a notice; `summarizeTenantExportLimits` splits the two kinds.
+- **(e) English failure prose on a translated screen.** The row stores
+  `error_code` + `error_values` beside the English sentence, and
+  `exportFailureMessage` renders `importExport.export.failures.*` in all eleven
+  locales. An unrecognised failure reads as a localized sentence with the
+  server's words kept beside it as technical detail.
+- **(f) "Run again" did nothing in the detail view.** It was wired to the back
+  handler; it now asks the list to open the new-export dialog (one estimate, one
+  dialog for both surfaces) and appears in the same states the history row
+  offers it in.
+
+### Flags and test accounting
+
+`implemented` is now set in `features.json` / `tests.json`. It means "an
+automated test in this repo asserts this behaviour". Deviations worth knowing:
+
+- F060 stays false: the OpenAPI half shipped, the public "Export your data"
+  guide lives in the nm-store website repo and is not written.
+- T002, T003, T033, T037, T038 are marked true although the plan labelled them
+  DB/Integration: they exercise the real repository, recovery and retention code
+  against the sqlite-backed knex fixture (same partial unique index, same
+  `tenantDb` scoping), not Postgres/Citus.
+- T049–T053 and T055–T059 are the new jsdom suites
+  (`tenantExportUi.test.tsx`, `tenantExportWorkspaceView.test.tsx`).
+  T054 (auto-refresh of a running row) is still unwritten.
+- T061, T062, T079 are new source/locale/docs gates
+  (`tenantExportSurfaceConventions.test.ts`).
+- T068 stays false: `billingContractShape.test.ts` asserts the contract edge,
+  the service membership and the charge totals of a contract through the real
+  mapping and reference reconciliation, but not against a seeded database.
+- Everything still false needs a provisioned runtime (a workspace DB, a worker,
+  the HTTP route) or is the import round-trip.
+
 ### Validation run
 
 - `server` typecheck clean (needs `--max-old-space-size=12288`), eslint clean

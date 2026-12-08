@@ -79,8 +79,8 @@ const list = (exports: TenantExportJobRecord[], overrides: Partial<{ canManage: 
 });
 
 const estimate = (overrides: Partial<TenantExportEstimate> = {}): TenantExportEstimate => ({
-  entities: [{ entity: 'tickets', count: 4200 }, { entity: 'contacts', count: 120 }],
-  totalRows: 4320,
+  entities: [{ entity: 'tickets', count: 4200 }, { entity: 'contacts', count: 120 }, { entity: 'invoices', count: 310 }],
+  totalRows: 4630,
   fileCount: 18,
   fileBytes: 5_000_000,
   exceeded: [],
@@ -132,14 +132,24 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
     expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
   });
 
-  it('refuses a second export while one is running, and says why', async () => {
+  it('refuses a second export while one is running, and allows one once it ends', async () => {
     actions.listTenantExports.mockResolvedValue(list([exportRecord({ state: 'running', artifacts: [], expiresAt: null })]));
-    render(<ExportsHome onSelectExport={vi.fn()} />);
+    const active = render(<ExportsHome onSelectExport={vi.fn()} />);
 
     const start = await screen.findByRole('button', { name: 'New export' });
     expect(start.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(/One export runs at a time/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+
+    // Cancelling the running one is the way out, and the row offers it.
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(actions.cancelTenantExport).toHaveBeenCalledWith('export-1');
+
+    active.unmount();
+    actions.listTenantExports.mockResolvedValue(list([exportRecord()]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+    const enabled = await screen.findByRole('button', { name: 'New export' });
+    expect(enabled.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText(/One export runs at a time/)).toBeNull();
   });
 
   // import_export:read sees the history and nothing that would change it.
@@ -197,8 +207,11 @@ describe('the new export dialog (T051, T052)', () => {
     const onStarted = vi.fn();
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
 
-    expect(await screen.findByText(/4,320 records · 18 files/)).toBeTruthy();
+    expect(await screen.findByText(/4,630 records · 18 files/)).toBeTruthy();
     expect(screen.getByText('Tickets')).toBeTruthy();
+    // Billing travels with a tenant's own export, so the estimate names it (T078).
+    expect(screen.getByText('Invoices')).toBeTruthy();
+    expect(screen.getByText('310')).toBeTruthy();
 
     await userEvent.selectOptions(screen.getByLabelText('Format'), 'csv');
     await userEvent.click(screen.getByLabelText('Include files'));
@@ -254,12 +267,16 @@ describe('one export in detail (T055, T056, T058)', () => {
 
   it('lists counts, artifacts with their digests and who downloaded them', async () => {
     actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({
+      rowCounts: { tickets: 42, invoices: 310, contract_lines: 8 },
       exclusions: [{ reason: 'secret', detail: 'Credential vault material…', code: 'CREDENTIALS' }],
     })));
     render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
 
     expect(await screen.findByText('Records exported')).toBeTruthy();
     expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('Invoices')).toBeTruthy();
+    expect(screen.getByText('310')).toBeTruthy();
+    expect(screen.getByText('Contract lines')).toBeTruthy();
     expect(screen.getByText('a'.repeat(64))).toBeTruthy();
     expect(screen.getByText(/Credential vault material and connection secrets are never exported/)).toBeTruthy();
     expect(screen.getByText('Download history')).toBeTruthy();
