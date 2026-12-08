@@ -193,7 +193,7 @@ export class ProjectService extends BaseService<IProject> {
       tableName: 'projects',
       primaryKey: 'project_id',
       tenantColumn: 'tenant',
-      searchableFields: ['project_name', 'description'],
+      searchableFields: ['project_name', 'project_number', 'description'],
       defaultSort: 'created_at',
       defaultOrder: 'desc',
       auditFields: {
@@ -241,6 +241,10 @@ export class ProjectService extends BaseService<IProject> {
         if (filters.project_name) {
           guard.filter(query, col('project_name'), (q, c) => { q.where(c, 'ilike', `%${filters.project_name}%`); });
         }
+        // Case-insensitive substring, the same semantics as the tickets API's ticket_number filter.
+        if (filters.project_number) {
+          guard.filter(query, col('project_number'), (q, c) => { q.where(c, 'ilike', `%${filters.project_number}%`); });
+        }
         if (filters.client_id) {
           guard.filter(query, col('client_id'), (q, c) => { q.where(c, filters.client_id); });
         }
@@ -267,7 +271,7 @@ export class ProjectService extends BaseService<IProject> {
       }
 
       if (filters?.search) {
-        guard.search(query, [col('project_name'), col('description')], String(filters.search));
+        guard.search(query, [col('project_name'), col('project_number'), col('description')], String(filters.search));
       }
 
       // Get total count for pagination
