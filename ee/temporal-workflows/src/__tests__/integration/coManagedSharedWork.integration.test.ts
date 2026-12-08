@@ -19,14 +19,12 @@ import { saveCoManagedDelegatedGrant, revokeCoManagedDelegatedGrant, executeCoMa
   coManagedDelegatedReceipts, CoManagedDelegationError } from '../../../../../packages/co-managed/src/delegatedAdministration';
 import { prepareNativeAccessOperation } from './helpers/coManagedFixtures';
 import '../../../../../packages/co-managed/src/capability';
-import { registerFeatureFlagChecker } from '../../../../../packages/core/src/lib/features';
 import { clearCapabilityCache } from '../../../../../packages/core/src/capability/testing';
 
 // Same substitutions as coManagedProvisioning.integration.test.ts: transport and framework seams only.
 // No authentication, permission, lifecycle or policy function is replaced.
 const delivery = vi.hoisted(() => ({ send: vi.fn() }));
 const actorState = vi.hoisted(() => ({ user: null as any, session: null as any }));
-const flag = vi.hoisted(() => ({ on: true }));
 const admission = vi.hoisted(() => ({ fn: null as any }));
 vi.mock('../../../../../server/src/lib/co-managed/admitSponsor', async importOriginal => {
   const actual = await importOriginal<typeof import('../../../../../server/src/lib/co-managed/admitSponsor')>();
@@ -75,8 +73,8 @@ beforeAll(async () => {
   process.env.DB_PORT = process.env.CO_MANAGED_TEST_DB_PORT ?? inheritedDbPort ?? '5432';
   process.env.NEXTAUTH_SECRET = 'co-managed-integration-test-secret';
   process.env.CAPABILITY_CACHE_TTL_MS = '0';
-  // The real gate, with the release flag as the only seam: eligibility, participation and product code are the real rows.
-  registerFeatureFlagChecker(async () => flag.on);
+  // The real gate with no seam at all: eligibility, participation and product code are the real rows,
+  // and the kill switch is the only way to close it.
   process.env.NEXT_PUBLIC_BASE_URL = 'https://app.example.test';
   const root = path.resolve(__dirname, '../../../../..');
   migrationWork = mkdtempSync(path.join(tmpdir(), 'co-managed-schema-'));
@@ -97,7 +95,7 @@ afterAll(async () => {
   } finally { await admin.destroy(); if (migrationWork) rmSync(migrationWork, { recursive: true, force: true }); }
 });
 
-afterEach(() => { delete process.env.FORCE_CAPABILITIES; flag.on = true; clearCapabilityCache(); });
+afterEach(() => { delete process.env.FORCE_CAPABILITIES; clearCapabilityCache(); });
 
 type Session = { kind: 'session'; tenant: string; userId: string; sessionId: string };
 
@@ -436,8 +434,8 @@ describe.sequential('(d) the psa budget', () => {
 });
 
 
-// The real capability gate (flag + entitlement + product code), real actions, real rows. Only the session
-// lookup and the release-flag provider are seams.
+// The real capability gate (entitlement + participation + product code), real actions, real rows. Only the
+// session lookup is a seam.
 describe.sequential('policy actions gate by relationship side', () => {
   const COMANAGED_TABLE = /\b(co_management_\w+|co_managed_\w+|collaboration_actor_references)\b/i;
   const asUser = async (tenant: string, userId: string) => {
@@ -536,14 +534,10 @@ describe.sequential('policy actions gate by relationship side', () => {
     }
   });
 
-  it('(d) flag off refuses the sponsor; the customer is still served; a psa tenant with no entitlement never reaches the policy tables', async () => {
+  it('(d) the customer is served by participation; a psa tenant with no entitlement never reaches the policy tables', async () => {
     const w = await world();
     const a = await actions();
-    flag.on = false;
-    await sessionOf(w, w.sponsorTenant, w.admin.userId);
-    const sponsorError = await a.getCoManagedPolicyAction(w.relationshipId).then(() => null, (e: any) => e);
-    expect(sponsorError?.code).toBe('CAPABILITY_UNAVAILABLE');
-    // serves has no flag by design: an existing customer workspace keeps working.
+    // The customer workspace holds no entitlement of its own: participation alone serves it.
     await sessionOf(w, w.customerTenant, w.customerAdmin.userId);
     expect(await a.getCoManagedPolicyAction(w.relationshipId)).toMatchObject({ ok: true, side: 'customer' });
     // A psa tenant that was never entitled: refused, and nothing beyond the gate's own resolver reads is issued.
@@ -551,12 +545,9 @@ describe.sequential('policy actions gate by relationship side', () => {
     await tenantDb(db, plain.tenant).table('tenants').insert({ tenant: plain.tenant, client_name: 'Plain MSP', email: `plain-${plain.tenant}@example.test`, plan: 'pro', product_code: 'psa' });
     await tenantDb(db, plain.tenant).table('users').insert({ tenant: plain.tenant, user_id: plain.requested_by, username: `plain-${plain.requested_by}`,
       email: `plain-${plain.requested_by}@example.test`, first_name: 'Plain', last_name: 'Admin', hashed_password: 'x', user_type: 'internal', is_inactive: false });
-    for (const on of [false, true]) {
-      flag.on = on; clearCapabilityCache();
-      await sessionOf(w, plain.tenant, plain.requested_by);
-      const { seen, value } = await capture(() => a.getCoManagedPolicyAction(plain.relationship_id).then(() => null, (e: any) => e));
-      expect((value as any)?.code).toBe('CAPABILITY_UNAVAILABLE');
-      expect(seen.filter(sql => /co_management_(board|project|staff|policy|scopes)|co_managed_provisioning_operations|co_management_relationships.*relationship_id/i.test(sql) && !/distinct/i.test(sql))).toEqual([]);
-    }
+    await sessionOf(w, plain.tenant, plain.requested_by);
+    const { seen, value } = await capture(() => a.getCoManagedPolicyAction(plain.relationship_id).then(() => null, (e: any) => e));
+    expect((value as any)?.code).toBe('CAPABILITY_UNAVAILABLE');
+    expect(seen.filter(sql => /co_management_(board|project|staff|policy|scopes)|co_managed_provisioning_operations|co_management_relationships.*relationship_id/i.test(sql) && !/distinct/i.test(sql))).toEqual([]);
   });
 });

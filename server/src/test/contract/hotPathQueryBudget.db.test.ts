@@ -10,20 +10,19 @@
  *                                     runs agree with each other (never on
  *                                     UNSTABLE)
  *
- * Neutrality fence (F034 / T021). The same scenario is also run under named
- * tenant postures that `co-managed-seat` does not serve:
+ * Neutrality fence (F034 / T021). The same scenario is also run under a named
+ * tenant posture that `co-managed-seat` does not serve:
  *
- *   seat-flag-off            release flag off
- *   seat-flag-on-unentitled  release flag on, no seat entitlement or arrangement
+ *   seat-unentitled          no seat entitlement or arrangement
  *
  * For the four paths a seat-aware slice would touch (ticket.list, ticket.open,
- * comment.add, timeEntry.create) each posture must run EXACTLY the statement and
+ * comment.add, timeEntry.create) the posture must run EXACTLY the statement and
  * lock count of the posture-less psa-canonical baseline (computed in-process and
  * compared against the committed main snapshot, never two independently recorded
  * numbers), touch the same tables, and touch no denylisted `co_managed_*` table.
- * The posture is set through the real gate inputs: the release-flag checker (the
- * PostHog edge) and the real seat resolvers registered by
- * `@alga-psa/co-managed/capability`. The capability decision itself is not stubbed
+ * The posture is set through the real gate inputs: the real seat resolvers
+ * registered by `@alga-psa/co-managed/capability`, with no release flag left to
+ * stub out. The capability decision itself is not stubbed
  * and the decision cache is disabled so a seat-aware lookup cannot hide behind it.
  * Later seat-aware slices (D/E/F) must keep these unserved counts unchanged: if a
  * path needs extra statements, they belong behind the served branch only. The
@@ -206,12 +205,10 @@ async function measureStable(connection: Knex, options?: Parameters<typeof runHo
  * The probe runs before measurement starts, so its statements are not counted.
  */
 async function applyPosture(posture: TenantPosture, tenant: string): Promise<void> {
-  const { registerFeatureFlagChecker } = await import('@alga-psa/core');
   // The real seat resolvers (eligibility + participation SQL), exactly as production registers them.
   const { registerCoManagedSeatCapability } = await import('@alga-psa/co-managed/seatCapability');
   registerCoManagedSeatCapability();
   const { evaluateCapability, invalidateCapability } = await import('@alga-psa/core/capability');
-  registerFeatureFlagChecker(async (flagKey) => flagKey === 'release-v2-0-feature' && posture.releaseFlag);
   invalidateCapability('co-managed-seat');
   const decision = await evaluateCapability('co-managed-seat', tenant);
   expect(decision.forced, 'FORCE_CAPABILITIES must not be set for the neutrality fence').toBeNull();
@@ -228,23 +225,20 @@ describe('hot-path query budget', () => {
     // Production config: server/src/instrumentation.ts always installs the co-managed resolver.
     const { installCoManagedWriteAdmission } = await import('@alga-psa/licensing/co-managed-write-admission');
     installCoManagedWriteAdmission();
-    // Chapter 0: control only the rollout input; eligibility remains false.
-    // No PostHog request or capability SQL is included in the measured native writes.
+    // Chapter 0: eligibility remains false, so nothing co-managed is served.
+    // No capability SQL is included in the measured native writes.
     // Every seat-capability decision must reach its resolvers (no 30s cache) so a hot-path
     // lookup is counted in every run. The seat resolvers are registered per posture in
     // applyPosture, not here: the committed psa-canonical baseline is measured with the
     // co-managed gate unregistered (registering it adds statements to unrelated steps).
     process.env.CAPABILITY_CACHE_TTL_MS = '0';
     delete process.env.FORCE_CAPABILITIES;
-    const rollout = process.env.CM_L0C_REVIEW_ROLLOUT;
-    if (rollout) {
-      const { registerFeatureFlagChecker } = await import('@alga-psa/core');
+    if (process.env.CM_L0C_REVIEW_ROLLOUT) {
       const { registerCapabilityEligibility, evaluateCapability } = await import('@alga-psa/core/capability');
-      registerFeatureFlagChecker(async (flagKey) => flagKey === 'release-v2-0-feature' && rollout === 'on');
       registerCapabilityEligibility('co-managed', async () => false);
       const decision = await evaluateCapability('co-managed', 'budget-plain-psa');
       expect(decision.admitted).toBe(false);
-      expect(decision.reasons.admitted).toBe(rollout === 'on' ? 'not-eligible' : 'flag-off');
+      expect(decision.reasons.admitted).toBe('not-eligible');
     }
   }, HOOK_TIMEOUT);
 
