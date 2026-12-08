@@ -30,6 +30,7 @@ import { getJobRunner } from '@alga-psa/jobs/runner';
 import {
   ConversionWorkerError,
   runConversionTask,
+  type ConversionNote,
   type ConversionTask,
   type ConversionValidation,
 } from '@/lib/migrations/conversionWorker';
@@ -116,6 +117,12 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
     const directory = await mkdtemp(join(tmpdir(), 'amp-prepare-'));
     try {
       const prepared = await prepare(knex, tenantId, userId, job, directory);
+      // The converter's own notes (a skipped row, an unresolved reference, a
+      // column carried as a custom field) are not a refusal, and the operator
+      // used to read them in the dialog that waited for the conversion. The
+      // conversion now outlives that dialog, so they are persisted here and the
+      // job detail shows them before anything is applied.
+      await writeConversionNotes(knex, tenantId, migrationJobId, prepared);
       if (!prepared.validation.valid) {
         await reject(knex, tenantId, migrationJobId, prepared.validation);
         return;
@@ -159,8 +166,16 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
   });
 }
 
-interface PreparedPackage {
+/** What the conversion thread reported about one source. */
+interface ConvertedSource {
   validation: ConversionValidation;
+  /** What the converter noticed about the source; empty for an uploaded package. */
+  conversionNotes: ConversionNote[];
+  /** Notes before bounding, so the operator sees how many were left out. */
+  conversionNoteCount: number;
+}
+
+interface PreparedPackage extends ConvertedSource {
   packageFileId: string;
   packageFileName: string;
   packageSha256: string;
@@ -187,9 +202,11 @@ async function prepare(
       throw new ConversionWorkerError('unsupported_format',
         'This file is an AMP 1.x SQLite package; AMP 2 packages are ZIP containers and there is no conversion path');
     }
-    const validation = await convert({ kind: 'validate', packagePath: downloaded.path });
+    const { validation } = await convert({ kind: 'validate', packagePath: downloaded.path });
     return {
       validation,
+      conversionNotes: [],
+      conversionNoteCount: 0,
       packageFileId: downloaded.fileId,
       packageFileName: job.source_file_name,
       packageSha256: downloaded.sha256,
@@ -198,9 +215,10 @@ async function prepare(
 
   const outputPath = join(directory, 'converted.amp');
   const task = await conversionFor(knex, tenant, job, sourceType, fileIds, directory, outputPath);
-  const validation = await convert(task);
+  const converted = await convert(task);
+  const { validation } = converted;
   if (!validation.valid) {
-    return { validation, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
+    return { ...converted, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
   if (!AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) {
     throw new ConversionWorkerError('no_importable_records',
@@ -225,7 +243,7 @@ async function prepare(
     size,
     origin: 'system-artifact',
   });
-  return { validation, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
+  return { ...converted, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
 }
 
 /** What the thread is asked to do, and with which source files on disk. */
@@ -292,12 +310,17 @@ async function uploadedNames(
   return files;
 }
 
-async function convert(task: ConversionTask): Promise<ConversionValidation> {
+async function convert(task: ConversionTask): Promise<ConvertedSource> {
   const result = await runConversionTask(task);
   if (!result.validation) {
     throw new ConversionWorkerError('conversion_failed', 'The conversion thread returned no validation result');
   }
-  return result.validation;
+  const conversionNotes = result.conversionDiagnostics ?? [];
+  return {
+    validation: result.validation,
+    conversionNotes,
+    conversionNoteCount: result.conversionDiagnosticCount ?? conversionNotes.length,
+  };
 }
 
 function sourceFileIds(job: MigrationJobRow): string[] {
@@ -346,6 +369,35 @@ async function fail(
     logger.error('[migration_prepare] could not record the failure', { tenant, migrationJobId, updateError });
   });
   if (bounded.length > 0) await writeInspectionReport(knex, tenant, migrationJobId, bounded);
+}
+
+/**
+ * The converter's notes about the source, kept for the job detail to show.
+ *
+ * A separate report type from `inspection`: these are not reasons a package was
+ * refused but facts about a package that was accepted — rows skipped, columns
+ * carried as custom fields, references left unresolved — and they matter most
+ * on the path that succeeded. Bounded like every other persisted finding list,
+ * and rewritten on each attempt so a retry never shows two conversions' notes.
+ */
+async function writeConversionNotes(
+  knex: Knex,
+  tenant: string,
+  migrationJobId: string,
+  converted: ConvertedSource,
+): Promise<void> {
+  if (converted.conversionNotes.length === 0) return;
+  const db = tenantDb(knex, tenant);
+  await db.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: 'conversion' }).delete();
+  await db.table('migration_reports').insert({
+    tenant,
+    migration_job_id: migrationJobId,
+    report_type: 'conversion',
+    summary: JSON.stringify({
+      diagnostics: converted.conversionNotes.slice(0, MAX_PERSISTED_FAILURE_DIAGNOSTICS),
+      diagnosticCount: converted.conversionNoteCount,
+    }),
+  });
 }
 
 /** The findings outlive the job's own row limit: the detail view reads them here. */

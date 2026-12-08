@@ -2874,7 +2874,9 @@
         "rejectionDetails": "Information om avvisningen",
         "converting": "De uppladdade filerna konverteras och valideras i bakgrunden",
         "findings": "Vad valideringen hittade",
-        "failureDetails": "Information om felet"
+        "failureDetails": "Information om felet",
+        "conversionNotes": "Vad konverteringen hoppade över eller ändrade",
+        "conversionNotesMore": "{{notes}} fler visas inte."
       },
       "connectWise": {
         "instructions": "Välj alla sex CSV-exporter från ConnectWise tillsammans: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Använd de dokumenterade kolumnrubrikerna. Ärendedatum, ursprungliga nummer, kommentarsdatum, kontaktreferenser och synlighet bevaras.",

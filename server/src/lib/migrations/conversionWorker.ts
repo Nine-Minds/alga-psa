@@ -68,9 +68,26 @@ export interface ConversionValidation {
   rowCounts: AmpValidationResult['rowCounts'];
 }
 
+/**
+ * What the converter noticed about the source while it read it: a row it had to
+ * skip, a reference it could not resolve, a column it carried as a custom
+ * field. Not a refusal — the package is valid — but the operator has to see it
+ * before applying, so it travels with the conversion result and is persisted.
+ */
+export interface ConversionNote {
+  code: string;
+  message: string;
+  severity?: string;
+  entityType?: string;
+  sourceRow?: number;
+  params?: Record<string, string | number>;
+}
+
 export interface ConversionSuccess {
   validation?: ConversionValidation;
-  conversionDiagnostics?: Array<{ code: string; message: string; severity?: string; entityType?: string }>;
+  conversionDiagnostics?: ConversionNote[];
+  /** Notes before bounding, so a truncated list can say how many it left out. */
+  conversionDiagnosticCount?: number;
   probe?: true;
 }
 

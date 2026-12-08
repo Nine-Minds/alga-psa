@@ -122,10 +122,13 @@ function connectWiseJob(state: string): Record<string, unknown> {
 }
 
 /** The thread's stand-in: writes the package the handler is about to stat. */
-function conversionProducing(validation: unknown) {
+function conversionProducing(validation: unknown, notes?: { diagnostics: unknown[]; count: number }) {
   return vi.fn(async (task: { outputPath?: string }) => {
     if (task.outputPath) writeFileSync(task.outputPath, 'PKpackage');
-    return { validation };
+    return {
+      validation,
+      ...(notes ? { conversionDiagnostics: notes.diagnostics, conversionDiagnosticCount: notes.count } : {}),
+    };
   });
 }
 
@@ -181,6 +184,40 @@ describe('migration_prepare', () => {
     expect(hoisted.updates[1].update.source_file_id).toBe('package-file-1');
     // FR14: nothing is left behind.
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
+  it('persists the conversion notes of an accepted package, bounded, with their true count', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    const notes = Array.from({ length: 250 }, (_, index) => ({
+      severity: 'warning', code: 'CSV_UNRESOLVED_REFERENCE', entityType: 'tickets',
+      message: `tickets.csv row ${index}: company "ACME" was not found`, sourceRow: index,
+      params: { feed: 'tickets.csv', column: 'company' },
+    }));
+    hoisted.runConversionTask.mockImplementation(
+      conversionProducing(VALID_VALIDATION, { diagnostics: notes.slice(0, 200), count: 900 }),
+    );
+
+    await runPrepare();
+
+    // The package is good and goes on to staging; the notes travel with the job
+    // so the operator reads them before anything is applied.
+    expect(hoisted.updates.at(-1)!.update.state).toBe('inspecting');
+    expect(hoisted.scheduled).toHaveLength(1);
+    const report = hoisted.reports.find((row) => row.report_type === 'conversion');
+    expect(report).toBeDefined();
+    const summary = JSON.parse(String(report!.summary));
+    expect(summary.diagnostics).toHaveLength(200);
+    expect(summary.diagnostics[0]).toMatchObject({ code: 'CSV_UNRESOLVED_REFERENCE', sourceRow: 0 });
+    expect(summary.diagnosticCount).toBe(900);
+  });
+
+  it('writes no conversion report when the converter had nothing to report', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+
+    await runPrepare();
+
+    expect(hoisted.reports.filter((row) => row.report_type === 'conversion')).toEqual([]);
   });
 
   it('does nothing for a job that already staged', async () => {

@@ -2874,7 +2874,9 @@
         "rejectionDetails": "Details zur Ablehnung",
         "converting": "Die hochgeladenen Dateien werden im Hintergrund konvertiert und geprüft",
         "findings": "Befunde der Prüfung",
-        "failureDetails": "Fehlerdetails"
+        "failureDetails": "Fehlerdetails",
+        "conversionNotes": "Was die Konvertierung übersprungen oder geändert hat",
+        "conversionNotesMore": "{{notes}} weitere werden nicht angezeigt."
       },
       "connectWise": {
         "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten.",

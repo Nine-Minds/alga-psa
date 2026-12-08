@@ -215,5 +215,14 @@
       "F060"
     ],
     "implemented": false
+  },
+  {
+    "id": "T022",
+    "commitGroup": "C05",
+    "description": "Unit: an accepted package's conversion notes are persisted as a conversion report (bounded, count preserved) and none is written when the converter reported nothing; the job detail renders them translated with the count behind the bound",
+    "featureIds": [
+      "F063"
+    ],
+    "implemented": true
   }
 ]

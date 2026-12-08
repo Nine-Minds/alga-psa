@@ -31,6 +31,17 @@ const MAX_DIAGNOSTICS = 200;
 
 const bounded = (diagnostics) => (Array.isArray(diagnostics) ? diagnostics.slice(0, MAX_DIAGNOSTICS) : []);
 
+/**
+ * The converter's own notes, bounded, with the count behind the bound: the job
+ * persists this list and the detail view says how many were left out.
+ */
+function notes(diagnostics) {
+  return {
+    conversionDiagnostics: bounded(diagnostics),
+    conversionDiagnosticCount: Array.isArray(diagnostics) ? diagnostics.length : 0,
+  };
+}
+
 /** The validation result, trimmed to what staging and the operator need. */
 function reportValidation(validation) {
   return {
@@ -55,7 +66,7 @@ async function runConnector(task) {
     outputPath: task.outputPath,
     namespace: task.namespace,
   });
-  return { conversionDiagnostics: bounded(produced.diagnostics) };
+  return notes(produced.diagnostics);
 }
 
 async function runSpreadsheet(task) {
@@ -73,7 +84,7 @@ async function runSpreadsheet(task) {
     ...(task.defaultCurrency ? { defaultCurrency: task.defaultCurrency } : {}),
     files: [{ entityType: task.entityType, path: task.inputPath, mapping }],
   }, task.workDir);
-  return { conversionDiagnostics: bounded(conversion.diagnostics) };
+  return notes(conversion.diagnostics);
 }
 
 async function run() {
@@ -88,12 +99,13 @@ async function run() {
     }
 
     let conversionDiagnostics = [];
+    let conversionDiagnosticCount = 0;
     let packagePath = task.packagePath;
     if (task.kind === 'connector') {
-      ({ conversionDiagnostics } = await runConnector(task));
+      ({ conversionDiagnostics, conversionDiagnosticCount } = await runConnector(task));
       packagePath = task.outputPath;
     } else if (task.kind === 'spreadsheet') {
-      ({ conversionDiagnostics } = await runSpreadsheet(task));
+      ({ conversionDiagnostics, conversionDiagnosticCount } = await runSpreadsheet(task));
       packagePath = task.outputPath;
     } else if (task.kind !== 'validate') {
       throw new Error(`Unknown conversion task ${String(task.kind)}`);
@@ -108,7 +120,7 @@ async function run() {
     const validation = validateAmpPackage(packagePath);
     parentPort?.postMessage({
       ok: true,
-      result: { validation: reportValidation(validation), conversionDiagnostics },
+      result: { validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount },
     });
   } catch (error) {
     parentPort?.postMessage({

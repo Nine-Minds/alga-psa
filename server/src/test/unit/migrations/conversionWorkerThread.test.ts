@@ -69,6 +69,10 @@ describe('migration conversion in a worker thread', () => {
     const rows = Object.values(result.validation?.rowCounts ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
     expect(rows).toBeGreaterThan(PROFILE.tickets + PROFILE.notes);
     expect((await stat(outputPath)).size).toBeGreaterThan(0);
+    // The converter's own notes come back from the thread with the count behind
+    // the bound, so the job can persist them and say what it left out.
+    expect(Array.isArray(result.conversionDiagnostics)).toBe(true);
+    expect(result.conversionDiagnosticCount).toBeGreaterThanOrEqual(result.conversionDiagnostics?.length ?? 0);
     // The timer fired throughout: a host that answered a 50 ms interval inside
     // a second is a host that answers its liveness probe.
     expect(gaps.length).toBeGreaterThan(2);

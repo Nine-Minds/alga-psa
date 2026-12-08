@@ -107,7 +107,25 @@ export interface MigrationEntityProgress {
   failedCount: number;
 }
 
+/**
+ * One thing the converter noticed about the source: a row it skipped, a
+ * reference it could not resolve, a column it carried as a custom field. The
+ * package is valid — these are facts the operator has to read before applying.
+ */
+export interface MigrationConversionNote {
+  code: string;
+  message: string;
+  severity?: string;
+  entityType?: string;
+  sourceRow?: number;
+  params?: Record<string, string | number>;
+}
+
 export interface MigrationJobDetails extends MigrationJobSummary {
+  /** The converter's notes about this job's source, as persisted (bounded). */
+  conversionNotes: MigrationConversionNote[];
+  /** Notes before bounding, so a truncated list can say how many it left out. */
+  conversionNoteCount: number;
   /** Validator findings behind a refusal, as persisted on the job (bounded). */
   failureDiagnostics: AmpDiagnostic[];
   manifest: AmpManifest | null;

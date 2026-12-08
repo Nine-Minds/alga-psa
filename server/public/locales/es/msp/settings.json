@@ -2874,7 +2874,9 @@
         "rejectionDetails": "Detalles del rechazo",
         "converting": "Los archivos subidos se están convirtiendo y validando en segundo plano",
         "findings": "Lo que encontró la validación",
-        "failureDetails": "Detalles del fallo"
+        "failureDetails": "Detalles del fallo",
+        "conversionNotes": "Lo que la conversión omitió o cambió",
+        "conversionNotesMore": "No se muestran {{notes}} más."
       },
       "connectWise": {
         "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad.",

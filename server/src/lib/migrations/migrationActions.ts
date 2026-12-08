@@ -83,9 +83,19 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     throw new Error('Migration job not found');
   }
   const entities = await db.table('migration_job_entities').where({ migration_job_id: migrationJobId });
+  // What the converter noticed about the source, persisted by `migration_prepare`
+  // when the package it produced was accepted. The operator has to see it before
+  // applying, so it is part of the detail rather than a separate fetch.
+  const conversionReport = await db
+    .table('migration_reports')
+    .where({ migration_job_id: migrationJobId, report_type: 'conversion' })
+    .first();
+  const conversionSummary = parseReportSummary(conversionReport?.summary);
 
   return {
     ...toSummary(job, entities),
+    conversionNotes: Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [],
+    conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
@@ -562,4 +572,11 @@ function toSummary(
 function parseDiagnostics(raw: unknown): AmpDiagnostic[] {
   const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
   return Array.isArray(value) ? (value as AmpDiagnostic[]) : [];
+}
+
+/** A report's jsonb summary, whichever way the driver hands it back. */
+function parseReportSummary(raw: unknown): { diagnostics?: unknown; diagnosticCount?: unknown } {
+  if (raw == null) return {};
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }

@@ -2886,7 +2886,9 @@
         "rejectionDetails": "Szczegóły odrzucenia",
         "converting": "Przesłane pliki są konwertowane i sprawdzane w tle",
         "findings": "Co wykryła walidacja",
-        "failureDetails": "Szczegóły błędu"
+        "failureDetails": "Szczegóły błędu",
+        "conversionNotes": "Co konwersja pominęła lub zmieniła",
+        "conversionNotesMore": "Nie pokazano kolejnych {{notes}}."
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",

@@ -623,5 +623,16 @@
       "FR34"
     ],
     "implemented": false
+  },
+  {
+    "id": "F063",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Conversion diagnostics from the converter are persisted on the job (bounded, with their true count) and shown in the job detail before apply",
+    "prdRefs": [
+      "FR12",
+      "UX"
+    ],
+    "implemented": true
   }
 ]

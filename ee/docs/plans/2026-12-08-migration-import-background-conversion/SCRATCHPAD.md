@@ -326,9 +326,11 @@ What the numbers say:
 Thresholds derived from this, as constants in
 `server/src/lib/migrations/conversionThresholds.ts`:
 
-- `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB (FR24 stopgap). 8.4 s at the
+- `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB was the FR24 stopgap: 8.4 s at the
   container's rate, 2.2 s at the web pod's; both inside the liveness probe's
-  10 s timeout, with the 3.8x rate gap as the margin.
+  10 s timeout, with the 3.8x rate gap as the margin. It went away with the
+  body-carrying routes in C06, so the constant no longer exists — the number is
+  kept here because it is what the measurement justified.
 - `CONVERSION_WORKER_MEMORY_LIMIT_MB` = 768. At 5.4 KB/row that carries about
   140,000 rows — roughly twice the incident's 76,700 — and leaves the worker
   pod's 2 GiB for the host thread, SQLite's page cache and a second job.

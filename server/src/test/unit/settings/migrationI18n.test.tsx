@@ -278,6 +278,34 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
 });
 
+it('shows the conversion\'s own notes on a prepared job, translated, with the count behind the bound', async () => {
+  // A valid package can still have carried surprises: a skipped row, a column
+  // that became a custom field. The dialog used to show these after staging; it
+  // closes before the conversion finishes now, so the job has to.
+  actions.details.mockResolvedValue({
+    ...details,
+    state: 'needs_configuration',
+    conversionNotes: [
+      { code: 'CSV_UNRESOLVED_REFERENCE', message: 'English fallback', sourceRow: 12, params: { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' } },
+    ],
+    conversionNoteCount: 240,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const panel = await screen.findByTestId('amp-job-conversion-notes');
+  expect(panel).toHaveTextContent(copy().detail.conversionNotes);
+  // Translated through the conversion map, not the connector's English prose.
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.unresolved', { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' }));
+  expect(panel).not.toHaveTextContent('English fallback');
+  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 239 }));
+});
+
+it('shows no conversion-notes panel for a job that carried none', async () => {
+  actions.details.mockResolvedValue({ ...details, state: 'needs_configuration', conversionNotes: [], conversionNoteCount: 0 });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText('Customer.amp');
+  expect(screen.queryByTestId('amp-job-conversion-notes')).toBeNull();
+});
+
 it('renders structured preflight diagnostics in the selected language', async () => {
   actions.preflight.mockResolvedValue({ issues: [{ code: 'ORPHAN_NO_DEFAULT_CLIENT', severity: 'blocking', message: 'English diagnostic', entityType: 'contacts', recordCount: 2, sampleRecordIds: ['SOURCE-ID'] }], plan: [] });
   render(<MigrationPreflightPanel details={{ ...details, state: 'blocked' }} onStateChanged={vi.fn()} />);

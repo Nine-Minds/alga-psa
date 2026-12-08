@@ -2874,7 +2874,9 @@
         "rejectionDetails": "Rejection details",
         "converting": "The uploaded files are being converted and validated in the background",
         "findings": "What the validator found",
-        "failureDetails": "Failure details"
+        "failureDetails": "Failure details",
+        "conversionNotes": "What the conversion skipped or changed",
+        "conversionNotesMore": "{{notes}} more are not shown."
       },
       "connectWise": {
         "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved.",

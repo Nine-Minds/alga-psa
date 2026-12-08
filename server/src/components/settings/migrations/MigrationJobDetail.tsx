@@ -13,6 +13,7 @@ import MigrationConfigurePanel from './MigrationConfigurePanel';
 import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
+import { translateConversionDiagnostic } from './migrationConversionMessages';
 import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_STEPS,
@@ -175,6 +176,8 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 </Alert>
               )}
 
+              <ConversionNotes details={details} />
+
               {activeStep === 'inspect' && <InspectPanel details={details} />}
               {activeStep === 'configure' && (
                 <MigrationConfigurePanel details={details} onSaved={handleStateChanged} />
@@ -262,6 +265,43 @@ const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.
 };
 
 /**
+ * What the converter noticed about the source, as persisted by the prepare job.
+ *
+ * Not a refusal: this package is valid and about to be configured. The dialog
+ * used to show exactly this list after a successful stage, so an ignored client
+ * or name column was visible before apply; the conversion now outlives the
+ * dialog, so the list belongs on the job.
+ */
+const ConversionNotes = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  // Optional in practice as well as in type: a job prepared before this field
+  // existed, or a response from a server that predates it, has no notes.
+  const notes = details.conversionNotes ?? [];
+  if (notes.length === 0) return null;
+  const hidden = (details.conversionNoteCount ?? notes.length) - notes.length;
+  return (
+    <div className="rounded-md border border-border bg-muted/40 p-4" data-testid="amp-job-conversion-notes">
+      <h4 className="text-sm font-semibold text-foreground">
+        {t('importExport.migration.detail.conversionNotes', { defaultValue: 'What the conversion skipped or changed' })}
+      </h4>
+      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
+        {notes.map((note, index) => (
+          <li key={`${note.code}-${index}`} className="flex items-start gap-2">
+            <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{note.code}</Badge>
+            <span className="break-words text-muted-foreground">{translateConversionDiagnostic(note, t)}</span>
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t('importExport.migration.detail.conversionNotesMore', { defaultValue: '{{notes}} more are not shown.', notes: hidden })}
+        </p>
+      )}
+    </div>
+  );
+};
+
+/**
  * The validator's findings, as persisted on the job. Same list the upload
  * dialog used to show while it waited for a conversion; it lives here now
  * because the conversion outlives the dialog.
@@ -321,6 +361,7 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
         </AlertDescription>
       </Alert>
       <DiagnosticsList details={details} />
+      <ConversionNotes details={details} />
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>

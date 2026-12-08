@@ -2874,7 +2874,9 @@
         "rejectionDetails": "Details van de afwijzing",
         "converting": "De geüploade bestanden worden op de achtergrond geconverteerd en gevalideerd",
         "findings": "Wat de validatie heeft gevonden",
-        "failureDetails": "Details van de fout"
+        "failureDetails": "Details van de fout",
+        "conversionNotes": "Wat de conversie heeft overgeslagen of gewijzigd",
+        "conversionNotesMore": "{{notes}} andere worden niet weergegeven."
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden.",
