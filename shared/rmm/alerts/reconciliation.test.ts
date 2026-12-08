@@ -8,7 +8,7 @@ const { locals, outcomes, processRmmAlertEvent } = vi.hoisted(() => {
   }];
   /** What the pipeline reports back for a triggered event. */
   const outcomes = { triggered: 'ticket_created' };
-  const processRmmAlertEvent = vi.fn(async (_ctx: any, event: any) => {
+  const processRmmAlertEvent = vi.fn(async (_ctx: any, event: any, _options?: any) => {
     if (event.kind === 'reset') {
       const alert = locals.find((row) => row.external_alert_id === event.externalAlertId);
       if (alert) alert.status = 'resolved';
