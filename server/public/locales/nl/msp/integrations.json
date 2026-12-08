@@ -1130,12 +1130,13 @@
             "description": "Alga praat met Microsoft Graph via uw partnerrelatie.",
             "label": "Directe Microsoft-partner",
             "prerequisites": {
-              "appRegistration": "Een hieronder gekozen Microsoft-app-registratie — de directe verbinding gebruikt altijd de app van uw eigen organisatie.",
+              "appRegistration": "Een hierboven gekozen Microsoft-app-registratie — de directe verbinding gebruikt altijd de app van uw eigen organisatie.",
               "globalAdmin": "Een globale beheerder die de machtigingen kan goedkeuren.",
               "partnerRelationship": "Een partnerrelatie (GDAP) met de tenants die u beheert.",
               "lighthouse": "Microsoft 365 Lighthouse ingericht in uw partnertenant."
             }
           },
+          "directNeedsAppRegistration": "Voeg hierboven een Microsoft-app-registratie toe of selecteer er een om door te gaan.",
           "directReassurance": "U ziet de toestemmingsvraag voordat er iets wordt verleend.",
           "prerequisitesTitle": "U heeft nodig",
           "recommendation": "De meeste MSP's kiezen het beste Direct. Kies CIPP alleen als u al een instantie draait.",
