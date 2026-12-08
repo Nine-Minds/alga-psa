@@ -1,6 +1,12 @@
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
-import { exportWorkspaceRecords, reconcileWorkspaceReferences } from './workspaceExport';
+import {
+  CO_MANAGED_EXPORT_PROFILE,
+  exportWorkspaceRecords,
+  reconcileWorkspaceReferences,
+  tenantOwnerExportProfile,
+  type WorkspaceExportSignals,
+} from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
 import { rm, stat } from 'node:fs/promises';
@@ -37,6 +43,19 @@ export interface AmpExportResult {
 }
 
 /**
+ * One repeatable-read snapshot of the workspace: its rows and the file bytes
+ * staged on private temporary disk while that snapshot was open. Every
+ * requested format is written from this one snapshot, so the `.amp` and the CSV
+ * bundle of one export always report the same counts. Valid only inside the
+ * `withTenantOwnerSnapshot` callback — the staged bytes are disposed on return.
+ */
+export interface AmpExportSnapshot {
+  rows: AmpPackageRows;
+  attachments: readonly AmpAttachmentInput[];
+  window: { startedAt: string; completedAt: string };
+}
+
+/**
  * Alga → AMP 2 export for workspace records and files. The export is a conforming AMP
  * producer: identifiers are namespaced Alga ids (never interpreted as Alga
  * ids on re-import — the identity ledger treats them as opaque source keys),
@@ -67,13 +86,53 @@ export class AmpExportService {
 
   async exportWorkspace(authorize?: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<void>): Promise<AmpExportResult> {
     return this.exportWith(async (trx, records) => {
-      await exportWorkspaceRecords(trx, this.tenant, records);
+      await exportWorkspaceRecords(trx, this.tenant, records, CO_MANAGED_EXPORT_PROFILE);
       if (authorize) await authorize(trx, records);
       return exportWorkspaceFiles(trx, this.tenant, records);
     });
   }
 
+  /**
+   * A tenant exporting its own data. Admission is `import_export:manage` at the
+   * action/route boundary, not the co-managed export-admin boundary, so no
+   * authorize callback narrows the snapshot. The callback receives the snapshot
+   * and may write it in several formats before the staged bytes are released.
+   */
+  async withTenantOwnerSnapshot<T>(
+    options: { includeFiles: boolean; signals?: WorkspaceExportSignals },
+    use: (snapshot: AmpExportSnapshot) => Promise<T>
+  ): Promise<T> {
+    const profile = tenantOwnerExportProfile({ includeFiles: options.includeFiles });
+    return this.withSnapshot(
+      async (trx, records) => {
+        await exportWorkspaceRecords(trx, this.tenant, records, profile, options.signals);
+        if (profile.includeFiles) {
+          return exportWorkspaceFiles(trx, this.tenant, records, { profile, signals: options.signals });
+        }
+        // Records-only: the file rows have no bytes to point at, so they are
+        // dropped and the omission is declared rather than silently shipped.
+        records.files = [];
+        records.exclusions = [...(records.exclusions ?? []), { package_record_id: 'files-not-requested',
+          reason: 'deferred', detail: 'File content was not requested for this export; records were exported without attachments.' }];
+        return undefined;
+      },
+      use
+    );
+  }
+
+  /** Seal one snapshot as an `.amp` package on private temporary disk. */
+  async writeAmpPackage(snapshot: AmpExportSnapshot): Promise<AmpExportResult> {
+    return this.writePackage(snapshot.rows, snapshot.attachments, snapshot.window);
+  }
+
   private async exportWith(contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>): Promise<AmpExportResult> {
+    return this.withSnapshot(contribute, snapshot => this.writeAmpPackage(snapshot));
+  }
+
+  private async withSnapshot<T>(
+    contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>,
+    use: (snapshot: AmpExportSnapshot) => Promise<T>
+  ): Promise<T> {
     const namespace = `alga:${this.tenant}`;
     // The graph is read under one MVCC snapshot; parallel per-table reads must
     // share the same transaction or references can point across two versions.
@@ -90,7 +149,7 @@ export class AmpExportService {
         return records;
       }, { isolationLevel: 'repeatable read' });
       canonicalizeAlgaContent(rows);
-      return await this.writePackage(rows, files?.attachments ?? [], { startedAt, completedAt: new Date().toISOString() });
+      return await use({ rows, attachments: files?.attachments ?? [], window: { startedAt, completedAt: new Date().toISOString() } });
     } finally { await files?.dispose(); }
   }
 

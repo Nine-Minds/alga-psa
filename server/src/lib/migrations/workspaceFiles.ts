@@ -11,7 +11,13 @@ import { AMP_LIMITS, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { createAmpTemporaryDirectory, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
-import { workspaceId } from './workspaceExport';
+import {
+  CO_MANAGED_EXPORT_PROFILE,
+  WorkspaceExportLimitError,
+  workspaceId,
+  type WorkspaceExportProfile,
+  type WorkspaceExportSignals,
+} from './workspaceExport';
 
 /** Native object locators must belong to the snapshot's tenant before provider I/O. */
 export function tenantFileLocator(tenant: string, input: unknown): string {
@@ -24,7 +30,19 @@ export function tenantFileLocator(tenant: string, input: unknown): string {
 
 /** Stage verified bytes while the metadata snapshot is open. A failure excludes that file; the
  * owned private directory is disposed after packaging, including when the caller fails. */
-export async function exportWorkspaceFiles(trx: Knex.Transaction, tenant: string, rows: AmpPackageRows, provider?: StorageProviderInterface) {
+export async function exportWorkspaceFiles(
+  trx: Knex.Transaction,
+  tenant: string,
+  rows: AmpPackageRows,
+  options: {
+    provider?: StorageProviderInterface;
+    profile?: WorkspaceExportProfile;
+    signals?: WorkspaceExportSignals;
+  } = {}
+) {
+  let provider = options.provider;
+  const profile = options.profile ?? CO_MANAGED_EXPORT_PROFILE;
+  const signals = options.signals;
   const directory = createAmpTemporaryDirectory('package');
   const attachments: AmpAttachmentInput[] = [];
   try {
@@ -42,14 +60,19 @@ export async function exportWorkspaceFiles(trx: Knex.Transaction, tenant: string
       const sha256 = hash.digest('hex');
       if (size !== declaredSize || expectedHash && sha256 !== expectedHash) throw new Error('File size or checksum changed during export');
       if (!byDigest.has(sha256)) {
-        if (expanded + size > AMP_LIMITS.packageBytes) throw new Error('AMP package byte limit exceeded');
+        // A per-file failure becomes an exclusion below; the running package total is
+        // fatal for the whole export, so it is raised as a typed limit error instead.
+        if (expanded + size > AMP_LIMITS.packageBytes) throw new WorkspaceExportLimitError('packageBytes', 'files', AMP_LIMITS.packageBytes);
         expanded += size; const attachment = { sha256, size, filePath: path };
         byDigest.set(sha256, attachment); attachments.push(attachment);
       } else await rm(path, { force: true });
       return { sha256, size };
     };
 
+    let staged = 0;
     for (const record of rows.files ?? []) {
+      await signals?.assertNotCancelled?.();
+      await signals?.onProgress?.({ entity: 'files', files: staged });
       const id = String(record.source_record_id);
       const source = await own.table('external_files').where({ file_id: id }).first('storage_path', 'file_size', 'is_deleted');
       const path = join(directory, createHash('sha256').update(id).digest('hex'));
@@ -59,12 +82,14 @@ export async function exportWorkspaceFiles(trx: Knex.Transaction, tenant: string
         provider ??= await StorageProviderFactory.createProvider();
         const { sha256, size } = await capture(await provider.getReadStream(locator), path, Number(source.file_size));
         successful.add(String(record.package_record_id));
+        staged += 1;
         rows.attachments = [...(rows.attachments ?? []), {
           package_record_id: `file-content:${id}`, entity_type: 'files', entity_package_record_id: workspaceId('files', id),
           sha256, size, file_name: String(record.name), media_type: record.media_type == null ? null : String(record.media_type),
         }];
-      } catch {
+      } catch (error) {
         await rm(path, { force: true });
+        if (error instanceof WorkspaceExportLimitError) throw error;
         rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `unreadable-file:${id}`, reason: 'attachment_unreadable', detail: 'A tenant file was unreadable, changed, deleted, unsafe, or exceeded an attachment/package limit.' }];
       }
     }
@@ -78,7 +103,9 @@ export async function exportWorkspaceFiles(trx: Knex.Transaction, tenant: string
       };
       const documents = await listWorkspaceConversationDocumentsForExport(trx, tenant);
       for (const [index, document] of documents.entries()) {
-        if (!attachmentRedactionPolicy(document).export) {
+        await signals?.assertNotCancelled?.();
+        await signals?.onProgress?.({ entity: 'conversation_files', files: staged });
+        if (profile.redactPrivateConversationFiles && !attachmentRedactionPolicy(document).export) {
           rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `private-conversation-file:${index}`, reason: 'msp_private', detail: 'An MSP-private conversation file was excluded.' }];
           continue;
         }
@@ -92,10 +119,12 @@ export async function exportWorkspaceFiles(trx: Knex.Transaction, tenant: string
         try {
           if (!document.storagePath || !Number.isSafeInteger(document.size) || document.size < 0 || document.size > AMP_LIMITS.attachmentBytes) throw new Error('Attachment unavailable or exceeds limit');
           const content = await capture(await openAttachmentStream(document), path, document.size, document.contentHash);
+          staged += 1;
           rows.attachments = [...(rows.attachments ?? []), { package_record_id: `conversation-file:${document.attachmentId}`, entity_type: messageEntity,
             entity_package_record_id: owner.package_record_id, file_name: document.fileName, media_type: document.mimeType, ...content }];
-        } catch {
+        } catch (error) {
           await rm(path, { force: true });
+          if (error instanceof WorkspaceExportLimitError) throw error;
           rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `unreadable-conversation-file:${index}`, reason: 'attachment_unreadable', detail: 'A conversation attachment was unreadable, changed or exceeded package limits.' }];
         }
       }

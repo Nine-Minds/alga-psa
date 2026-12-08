@@ -1,7 +1,7 @@
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 
 export const workspaceId = (entity: string, id: unknown): string => {
@@ -9,14 +9,107 @@ export const workspaceId = (entity: string, id: unknown): string => {
   return `${prefix[entity] ?? `${entity}:`}${id}`;
 };
 
+export type WorkspaceExportProfileName = 'co_managed' | 'tenant_owner';
+
+/**
+ * What a workspace export is allowed to carry. The co-managed customer-admin
+ * export and a tenant exporting its own data read the same catalog; only the
+ * admission boundary differs, so the boundary's exclusions live here rather
+ * than hard-coded in the extractors.
+ */
+export interface WorkspaceExportProfile {
+  name: WorkspaceExportProfileName;
+  /** Carry private, draft and unclassified documents and their bytes: a tenant owns all of its own. */
+  includeRestrictedDocuments: boolean;
+  /** Carry a folder rule whose target is not a classified AMP entity instead of dropping it. */
+  includeUnclassifiedFolderRules: boolean;
+  /** Filter time records through the authoritative per-entry billing-mode reader. */
+  excludeCommercialTime: boolean;
+  /** Apply the co-managed msp_private redaction policy to conversation attachments. */
+  redactPrivateConversationFiles: boolean;
+  /** Stage file bytes. A records-only export declares a files-not-requested exclusion instead. */
+  includeFiles: boolean;
+}
+
+/** Today's co-managed customer-admin export, unchanged: its output must stay byte-identical. */
+export const CO_MANAGED_EXPORT_PROFILE: WorkspaceExportProfile = Object.freeze({
+  name: 'co_managed',
+  includeRestrictedDocuments: false,
+  includeUnclassifiedFolderRules: false,
+  excludeCommercialTime: true,
+  redactPrivateConversationFiles: true,
+  includeFiles: true,
+});
+
+/**
+ * A tenant exporting its own book of business. Everything the co-managed
+ * boundary withholds to protect the MSP travels; the credential vault never
+ * does. Phase 1 still excludes commercial time records and says so.
+ */
+export function tenantOwnerExportProfile(options: { includeFiles: boolean }): WorkspaceExportProfile {
+  return Object.freeze({
+    name: 'tenant_owner',
+    includeRestrictedDocuments: true,
+    includeUnclassifiedFolderRules: true,
+    // Phase 1: commercial time records stay out and the export says so.
+    excludeCommercialTime: true,
+    redactPrivateConversationFiles: false,
+    includeFiles: options.includeFiles,
+  });
+}
+
+/** Partial progress; the caller merges updates into whatever it persists. */
+export interface WorkspaceExportProgressUpdate {
+  entity: string | null;
+  entitiesDone?: number;
+  entitiesTotal?: number;
+  rows?: number;
+  files?: number;
+}
+
+/** Progress reporting and cancellation, checked at entity and file boundaries. */
+export interface WorkspaceExportSignals {
+  onProgress?: (update: WorkspaceExportProgressUpdate) => void | Promise<void>;
+  /** Throws (WorkspaceExportCancelledError) when the caller's export was cancelled. */
+  assertNotCancelled?: () => void | Promise<void>;
+}
+
+export class WorkspaceExportCancelledError extends Error {
+  constructor() {
+    super('The export was cancelled before it finished.');
+    this.name = 'WorkspaceExportCancelledError';
+  }
+}
+
+/** A hard AMP limit was reached. Names the limit and the entity so the failure is actionable. */
+export class WorkspaceExportLimitError extends Error {
+  constructor(
+    readonly limit: keyof AmpLimits,
+    readonly entity: string,
+    readonly value: number
+  ) {
+    super(`The AMP ${limit} limit of ${value} was exceeded while exporting ${entity}.`);
+    this.name = 'WorkspaceExportLimitError';
+  }
+}
+
 /** One explicit extractor map; every query shares the caller's tenant and MVCC snapshot. */
-export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: string, rows: AmpPackageRows): Promise<void> {
+export async function exportWorkspaceRecords(
+  trx: Knex.Transaction,
+  tenant: string,
+  rows: AmpPackageRows,
+  profile: WorkspaceExportProfile = CO_MANAGED_EXPORT_PROFILE,
+  signals?: WorkspaceExportSignals
+): Promise<void> {
   const own = tenantDb(trx, tenant);
   const output = rows as Record<string, Record<string, unknown>[]>;
   const exclude = (reason: 'deferred' | 'msp_private' | 'commercial', detail: string) => {
     rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `workspace-exclusion-${rows.exclusions?.length ?? 0}`, reason, detail }];
   };
-  for (const entity of AMP_WORKSPACE_TABLES) {
+  const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
+  for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
+    await signals?.assertNotCancelled?.();
+    await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
       exclude('deferred', `${entity}: this installation does not provision the domain.`);
@@ -38,8 +131,8 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
       query = query.whereNull('deleted_at');
     }
     let native = await query;
-    if (native.length > AMP_LIMITS.rowsPerEntity) throw new Error(`AMP ${entity} row limit exceeded`);
-    if (entity === 'time_records') {
+    if (native.length > AMP_LIMITS.rowsPerEntity) throw new WorkspaceExportLimitError('rowsPerEntity', entity, AMP_LIMITS.rowsPerEntity);
+    if (entity === 'time_records' && profile.excludeCommercialTime) {
       const operational: typeof native = [];
       for (const row of native) {
         if (await readTimeEntryBillingMode(trx, tenant, String(row[mapping.key])) === 'operational') operational.push(row);
@@ -47,7 +140,7 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
       if (operational.length !== native.length) exclude('commercial', `${native.length - operational.length} commercial time record(s) excluded by the authoritative per-entry billing-mode reader.`);
       native = operational;
     }
-    if (native.length > AMP_LIMITS.rowsPerEntity) throw new Error(`AMP ${entity} row limit exceeded`);
+    if (native.length > AMP_LIMITS.rowsPerEntity) throw new WorkspaceExportLimitError('rowsPerEntity', entity, AMP_LIMITS.rowsPerEntity);
     const standardNames = new Map<string, string>();
     if (entity === 'project_states') {
       const referenced = [...new Set(native.map(row => row.standard_status_id).filter(Boolean))];
@@ -132,12 +225,17 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
   const periods = new Set(output.time_sheets.map(row => row.period_package_record_id));
   output.time_periods = (output.time_periods ?? []).filter(row => periods.has(row.package_record_id));
 
-  // Never export billing-generated documents, private/draft conversation files, or their bytes.
+  // Never export billing-generated documents; the profile decides whether private,
+  // draft and unclassified conversation files travel with them or stay behind.
   const documents = await own.table('documents').select('document_id', 'file_id', 'thumbnail_file_id', 'preview_file_id', 'source_template_id');
   const associations = await own.table('document_associations').select('document_id', 'entity_type', 'entity_id');
   const blocked = new Set(documents.filter(row => row.source_template_id != null).map(row => String(row.document_id)));
-  for (const link of associations) if (['product', 'products', 'vendor_product', 'vendor_products', 'invoice', 'contract', 'billing_plan'].includes(String(link.entity_type)) || !DOCUMENT_TARGET_TYPES[String(link.entity_type)]) blocked.add(String(link.document_id));
-  if (await trx.schema.hasTable('ticket_comment_attachments')) {
+  for (const link of associations) {
+    const kind = String(link.entity_type);
+    const commercial = ['product', 'products', 'vendor_product', 'vendor_products', 'invoice', 'contract', 'billing_plan'].includes(kind);
+    if (commercial || (!DOCUMENT_TARGET_TYPES[kind] && !profile.includeRestrictedDocuments)) blocked.add(String(link.document_id));
+  }
+  if (!profile.includeRestrictedDocuments && await trx.schema.hasTable('ticket_comment_attachments')) {
     const attachments = await own.table('ticket_comment_attachments').select('document_id', 'comment_id', 'state');
     const comments = new Set((rows.ticket_comments ?? []).map(row => row.source_record_id));
     for (const attachment of attachments) if (attachment.state !== 'attached' || !comments.has(String(attachment.comment_id))) blocked.add(String(attachment.document_id));
@@ -147,7 +245,10 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
   for (const row of documents) if (!blocked.has(String(row.document_id))) for (const id of [row.file_id, row.thumbnail_file_id, row.preview_file_id]) blockedFiles.delete(String(id));
   output.documents = (output.documents ?? []).filter(row => !blocked.has(String(row.source_record_id)));
   output.files = (output.files ?? []).filter(row => !blockedFiles.has(String(row.source_record_id)));
-  if (blocked.size) exclude('msp_private', `${blocked.size} private, draft, commercial or unclassified document(s), with dependent content, omitted.`);
+  if (blocked.size) {
+    if (profile.includeRestrictedDocuments) exclude('commercial', `${blocked.size} billing-generated or commercially linked document(s), with dependent content, omitted.`);
+    else exclude('msp_private', `${blocked.size} private, draft, commercial or unclassified document(s), with dependent content, omitted.`);
+  }
   const included = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
   for (const linkEntity of ['document_links', 'asset_links']) {
     output[linkEntity] = (output[linkEntity] ?? []).flatMap(row => {
@@ -159,7 +260,13 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
   }
   output.document_folder_rules = (output.document_folder_rules ?? []).flatMap(row => {
     const target = DOCUMENT_TARGET_TYPES[String(row.kind)];
-    if (!target) { exclude('commercial', 'A folder rule for commercial or unclassified content was omitted.'); return []; }
+    if (!target) {
+      // A rule for a native kind AMP does not classify is still this tenant's own
+      // filing convention; only the co-managed boundary drops it.
+      if (profile.includeUnclassifiedFolderRules) return [row];
+      exclude('commercial', 'A folder rule for commercial or unclassified content was omitted.');
+      return [];
+    }
     return [{ ...row, kind: target }];
   });
   // Cross-domain references may point at omitted private/deleted rows. Remove children with required
