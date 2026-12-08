@@ -26,7 +26,7 @@
   {
     "id": "T005",
     "description": "Unit/integration (S2): Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook serialization includes ticket_origin and source.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F011"]
   },
   {
@@ -50,7 +50,7 @@
   {
     "id": "T009",
     "description": "DB integration (S6): loadChatTicketCardContext returns board-scoped statuses and authorized technicians, and assign_ticket with onlyIfUnassigned: true claims an unassigned ticket (wasUnassigned: true) while refusing to silently overwrite an already-assigned ticket.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F016", "F017"]
   },
   {

@@ -62,7 +62,7 @@
   {
     "id": "F011",
     "description": "Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook payloads expose ticket_origin and source in WEBHOOK_TICKET_PAYLOAD_FIELDS.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 3. Mobile Push, Unassigned Reply Fallback & Source Payload Fixes (CE)", "Implementation Stages & Slice Dependency Architecture > S2"]
   },
   {
@@ -92,13 +92,13 @@
   {
     "id": "F016",
     "description": "Shared chat ticket card context loader (loadChatTicketCardContext) loads normalized ticket metadata, board-scoped status options, and authorized assignable internal technicians for interactive chat cards.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S6"]
   },
   {
     "id": "F017",
     "description": "Teams assign_ticket action supports explicit acknowledgment semantics (returning wasUnassigned and optional onlyIfUnassigned guard to prevent silent overwrites on concurrent claims) with audit recording.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S6"]
   },
   {
