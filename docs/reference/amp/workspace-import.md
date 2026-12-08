@@ -111,8 +111,10 @@ limit the tenant would exceed (`packages/migration-spec/src/limits.ts`), measure
 of the AMP package limit and the storage provider's own per-file ceiling
 (`STORAGE_LOCAL_MAX_FILE_SIZE` / `STORAGE_S3_MAX_FILE_SIZE`) — the artifact has to be storable, not
 only conforming. An over-limit file total can be worked around by exporting records only, which
-declares a files-not-requested exclusion. A limit hit mid-run fails the job with a message naming the
-limit and the entity.
+declares a files-not-requested exclusion. An individual attachment over `attachmentBytes` is not one
+of those limits: the exporter leaves that one file out, declares it, and carries on, so the dialog
+states it as a notice and still includes files. A limit hit mid-run fails the job with a message
+naming the limit and the entity.
 
 **Exclusions on the screen.** `exclusions.detail` in the package stays English: it is package
 content, covered by `content_sha256`. The export job row additionally stores a code and its values

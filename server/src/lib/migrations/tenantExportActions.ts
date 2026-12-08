@@ -15,6 +15,7 @@ import {
 } from './tenantExportJob';
 import {
   TENANT_EXPORT_JOB_NAME,
+  summarizeTenantExportLimits,
   type TenantExportDetails,
   type TenantExportEstimate,
   type TenantExportFormat,
@@ -107,26 +108,19 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
   // package limit, and it is the one that would refuse the finished export.
   const packageBytes = Math.min(AMP_LIMITS.packageBytes, (await getUploadPolicy()).maxFileSize);
 
-  const exceeded: TenantExportEstimate['exceeded'] = [];
-  if (fileBytes > packageBytes) exceeded.push({ limit: 'packageBytes', value: packageBytes, actual: fileBytes });
-  if (fileCount > AMP_LIMITS.zipEntries) exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: fileCount });
-  if (oversizeFileCount > 0) exceeded.push({ limit: 'attachmentBytes', value: AMP_LIMITS.attachmentBytes, actual: oversizeFileCount });
-  const largestEntity = entities[0];
-  if (largestEntity && largestEntity.count > AMP_LIMITS.rowsPerEntity) {
-    exceeded.push({ limit: 'rowsPerEntity', value: AMP_LIMITS.rowsPerEntity, actual: largestEntity.count, entity: largestEntity.entity });
-  }
-  if (totalRows > AMP_LIMITS.rowsPerPackage) exceeded.push({ limit: 'rowsPerPackage', value: AMP_LIMITS.rowsPerPackage, actual: totalRows });
-
   return {
     entities,
     totalRows,
     fileCount,
     fileBytes,
-    exceeded,
-    // An over-limit file total is the one problem the user can route around by
-    // exporting records only; a row-count problem is not.
-    fitsWithFiles: exceeded.length === 0,
-    fitsRecordsOnly: exceeded.every(item => item.limit === 'packageBytes' || item.limit === 'zipEntries' || item.limit === 'attachmentBytes'),
+    ...summarizeTenantExportLimits({
+      totalRows,
+      fileCount,
+      fileBytes,
+      oversizeFileCount,
+      packageBytes,
+      largestEntity: entities[0],
+    }),
   };
 }
 

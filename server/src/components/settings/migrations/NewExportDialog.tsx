@@ -54,7 +54,9 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
       .then(next => {
         setEstimate(next);
         // Files that cannot fit are offered as a records-only export instead of
-        // letting the admin start a run that is going to fail on a limit.
+        // letting the admin start a run that is going to fail on a limit. Only
+        // a blocking overage does this: an oversize single attachment is a
+        // notice, and the export excludes that one file and carries on.
         if (!next.fitsWithFiles && next.fitsRecordsOnly) setIncludeFiles(false);
       })
       .catch(estimateError =>
@@ -138,6 +140,17 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                 )}
               </AlertDescription>
             </Alert>
+          )}
+
+          {/* What the export handles by itself: said plainly, and nothing to decide. */}
+          {estimate && estimate.notices.length > 0 && (
+            <div id="tenant-export-notices" className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+              <ul className="space-y-1">
+                {estimate.notices.map(notice => (
+                  <li key={`${notice.limit}-${notice.entity ?? ''}`}>{exportLimitMessage(notice, t, i18n.language)}</li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <div className="space-y-2">

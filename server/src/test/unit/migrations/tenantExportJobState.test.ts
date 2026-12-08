@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { AMP_LIMITS } from '@alga-psa/migration-spec';
 import {
   TENANT_EXPORT_TRANSITIONS,
   canTransitionTenantExport,
+  summarizeTenantExportLimits,
   tenantExportStatesInto,
   type TenantExportState,
 } from '@/lib/migrations/types';
@@ -42,5 +44,66 @@ describe('tenant export state machine', () => {
         expect(canTransitionTenantExport(target, state)).toBe(true);
       }
     }
+  });
+});
+
+describe('what the estimate calls a problem', () => {
+  const estimate = (overrides: Partial<Parameters<typeof summarizeTenantExportLimits>[0]> = {}) =>
+    summarizeTenantExportLimits({
+      totalRows: 1_000,
+      fileCount: 10,
+      fileBytes: 1_000_000,
+      oversizeFileCount: 0,
+      packageBytes: AMP_LIMITS.packageBytes,
+      largestEntity: { entity: 'tickets', count: 400 },
+      ...overrides,
+    });
+
+  it('says a tenant inside every limit fits with its files', () => {
+    expect(estimate()).toEqual({ exceeded: [], notices: [], fitsWithFiles: true, fitsRecordsOnly: true });
+  });
+
+  // One file over the per-file limit is excluded by the exporter and declared;
+  // it must not turn "all of my data" into a records-only export.
+  it('treats a single oversize attachment as a notice, not an overage', () => {
+    const result = estimate({ oversizeFileCount: 3 });
+    expect(result.exceeded).toEqual([]);
+    expect(result.notices).toEqual([
+      { limit: 'attachmentBytes', value: AMP_LIMITS.attachmentBytes, actual: 3 },
+    ]);
+    expect(result.fitsWithFiles).toBe(true);
+  });
+
+  it('blocks on the file total and offers records only', () => {
+    const result = estimate({ fileBytes: AMP_LIMITS.packageBytes + 1 });
+    expect(result.exceeded).toEqual([
+      { limit: 'packageBytes', value: AMP_LIMITS.packageBytes, actual: AMP_LIMITS.packageBytes + 1 },
+    ]);
+    expect(result).toMatchObject({ fitsWithFiles: false, fitsRecordsOnly: true });
+  });
+
+  it('measures the file total against a storage ceiling lower than the AMP limit', () => {
+    const result = estimate({ fileBytes: 600_000_000, packageBytes: 524_288_000 });
+    expect(result.exceeded).toEqual([{ limit: 'packageBytes', value: 524_288_000, actual: 600_000_000 }]);
+  });
+
+  // Dropping the files cannot shrink a row count, so records-only is no escape.
+  it('offers no records-only way out of a row-count overage', () => {
+    const entity = estimate({ largestEntity: { entity: 'tickets', count: AMP_LIMITS.rowsPerEntity + 1 } });
+    expect(entity.exceeded).toEqual([
+      { limit: 'rowsPerEntity', value: AMP_LIMITS.rowsPerEntity, actual: AMP_LIMITS.rowsPerEntity + 1, entity: 'tickets' },
+    ]);
+    expect(entity).toMatchObject({ fitsWithFiles: false, fitsRecordsOnly: false });
+
+    const total = estimate({ totalRows: AMP_LIMITS.rowsPerPackage + 1 });
+    expect(total).toMatchObject({ fitsWithFiles: false, fitsRecordsOnly: false });
+  });
+
+  it('counts the files of a package against the ZIP entry limit', () => {
+    const result = estimate({ fileCount: AMP_LIMITS.zipEntries + 1 });
+    expect(result.exceeded).toEqual([
+      { limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: AMP_LIMITS.zipEntries + 1 },
+    ]);
+    expect(result.fitsRecordsOnly).toBe(true);
   });
 });

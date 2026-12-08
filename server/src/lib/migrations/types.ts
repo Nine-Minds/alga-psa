@@ -406,10 +406,68 @@ export interface TenantExportEstimate {
   totalRows: number;
   fileCount: number;
   fileBytes: number;
+  /** Limits that would stop the export from being written as asked. */
   exceeded: TenantExportLimitOverage[];
+  /**
+   * Limits the export routes around by itself: an oversize attachment becomes
+   * one exclusion and the rest of the export proceeds. Worth saying, never a
+   * reason to export less than was asked for.
+   */
+  notices: TenantExportLimitOverage[];
   fitsWithFiles: boolean;
   /** True when every overage is about file bytes, so a records-only export fits. */
   fitsRecordsOnly: boolean;
+}
+
+/** Overages that a records-only export no longer has: the file side of the package. */
+const FILE_LIMITS: ReadonlySet<TenantExportLimitOverage['limit']> = new Set(['packageBytes', 'zipEntries']);
+
+/**
+ * Which limits an export would hit, split into what stops it and what it
+ * handles by itself. A single attachment over `attachmentBytes` is the latter:
+ * `workspaceFiles` excludes that one file, declares it, and carries on — so it
+ * must never make the dialog offer a records-only export of the whole business
+ * in place of what the admin asked for.
+ */
+export function summarizeTenantExportLimits(input: {
+  totalRows: number;
+  fileCount: number;
+  fileBytes: number;
+  oversizeFileCount: number;
+  /** The smaller of the AMP package limit and this installation's per-file storage ceiling. */
+  packageBytes: number;
+  largestEntity?: { entity: string; count: number };
+}): Pick<TenantExportEstimate, 'exceeded' | 'notices' | 'fitsWithFiles' | 'fitsRecordsOnly'> {
+  const exceeded: TenantExportLimitOverage[] = [];
+  if (input.fileBytes > input.packageBytes) {
+    exceeded.push({ limit: 'packageBytes', value: input.packageBytes, actual: input.fileBytes });
+  }
+  if (input.fileCount > AMP_LIMITS.zipEntries) {
+    exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: input.fileCount });
+  }
+  if (input.largestEntity && input.largestEntity.count > AMP_LIMITS.rowsPerEntity) {
+    exceeded.push({
+      limit: 'rowsPerEntity',
+      value: AMP_LIMITS.rowsPerEntity,
+      actual: input.largestEntity.count,
+      entity: input.largestEntity.entity,
+    });
+  }
+  if (input.totalRows > AMP_LIMITS.rowsPerPackage) {
+    exceeded.push({ limit: 'rowsPerPackage', value: AMP_LIMITS.rowsPerPackage, actual: input.totalRows });
+  }
+  const notices: TenantExportLimitOverage[] =
+    input.oversizeFileCount > 0
+      ? [{ limit: 'attachmentBytes', value: AMP_LIMITS.attachmentBytes, actual: input.oversizeFileCount }]
+      : [];
+  return {
+    exceeded,
+    notices,
+    fitsWithFiles: exceeded.length === 0,
+    // Only the file side of a package goes away when files do; a row-count
+    // problem is the same either way.
+    fitsRecordsOnly: exceeded.every(item => FILE_LIMITS.has(item.limit)),
+  };
 }
 
 export interface TenantExportDownload {
