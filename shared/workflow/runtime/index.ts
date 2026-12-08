@@ -59,6 +59,7 @@ export {
   type MappingValidationOptions,
   type MappingValidationResult
 } from './validation/mappingValidator';
+export { parseActionInput, describeActionInputValidationError } from './validation/actionInputValidation';
 export {
   resolveMappingValue,
   resolveInputMapping,
