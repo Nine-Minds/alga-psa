@@ -23,7 +23,8 @@ import { tenantDb } from '@alga-psa/db';
 import type { IUser } from '@alga-psa/types';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { StorageProviderFactory, generateStoragePath } from '@alga-psa/storage/StorageProviderFactory';
-import { getUploadPolicy } from '@alga-psa/storage/config/storage';
+import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
+import { hasPermission } from '@alga-psa/auth';
 import { byteCounter, runPipeline, sniffHead, type IngestStage } from '@alga-psa/storage/ingest/pipeline';
 import { resolveUploadMime } from '@alga-psa/storage/ingest/mime';
 import { isUploadContentTypeError, isUploadSizeLimitError } from '@alga-psa/storage/ingest/errors';
@@ -45,10 +46,43 @@ export const UPLOAD_SESSION_TABLE = 'document_upload_sessions';
 
 export type UploadSessionStatus = 'active' | 'completing' | 'completed' | 'aborted' | 'expired';
 
+/**
+ * What the uploaded bytes are for. Every rule that is not the chunk protocol
+ * itself branches on this: who may create the session, whether the tenant's
+ * document-type allowlist applies, and what completing it produces.
+ *
+ *  - `document` — an attachment or library document. Document authorization,
+ *    the type allowlist, and a `documents` row at completion.
+ *  - `migration-source` — a source export on its way to a migration job
+ *    (`import_export:manage`). No document authorization, no type allowlist,
+ *    and completion records a system-artifact file with no document.
+ */
+export type UploadSessionPurpose = 'document' | 'migration-source';
+
+export const UPLOAD_SESSION_PURPOSES: readonly UploadSessionPurpose[] = ['document', 'migration-source'];
+
+export function isUploadSessionPurpose(value: unknown): value is UploadSessionPurpose {
+  return typeof value === 'string' && (UPLOAD_SESSION_PURPOSES as readonly string[]).includes(value);
+}
+
+/**
+ * Migration sources the chunked API accepts, and the MIME each is stored as.
+ * The type is chosen here from the extension and never echoed from the
+ * request: these bytes bypass the tenant's document-type allowlist, so the
+ * declaration must not be the uploader's to make.
+ */
+const MIGRATION_SOURCE_MIME_TYPES: Record<string, string> = {
+  csv: 'text/csv',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  json: 'application/json',
+  amp: 'application/vnd.alga.amp+zip',
+};
+
 export interface UploadSession {
   tenant: string;
   session_id: string;
   uploaded_by: string;
+  purpose: UploadSessionPurpose;
   /** Null for a document uploaded without a target (it can be associated afterwards). */
   entity_type: string | null;
   entity_id: string | null;
@@ -66,6 +100,8 @@ export interface UploadSession {
   status: UploadSessionStatus;
   expires_at: Date;
   document_id: string | null;
+  /** The system-artifact file a non-document completion stored; null for a document. */
+  file_id: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -159,6 +195,9 @@ function jsonb(value: unknown): string {
 function hydrate(row: any): UploadSession {
   return {
     ...row,
+    // A session written before the purpose column existed is a document upload.
+    purpose: isUploadSessionPurpose(row.purpose) ? row.purpose : 'document',
+    file_id: row.file_id ?? null,
     declared_size: Number(row.declared_size),
     committed_offset: Number(row.committed_offset),
     chunk_size: Number(row.chunk_size),
@@ -224,7 +263,10 @@ export interface CreateUploadSessionInput {
   knex: Knex;
   tenant: string;
   user: IUser;
+  /** What the bytes are for. Every caller states it; there is no default. */
+  purpose: UploadSessionPurpose;
   fileName: unknown;
+  /** Ignored for a `migration-source` session, whose type comes from the extension. */
   mimeType: unknown;
   size: unknown;
   entityType: unknown;
@@ -262,19 +304,48 @@ async function authorizeTarget(
   }
 }
 
+/**
+ * The migration-source rules, which are not the document rules: a different
+ * permission, an extension allowlist instead of the tenant's document types,
+ * and no target entity. Returns the MIME the file is stored as.
+ */
+async function authorizeMigrationSource(user: IUser, fileName: string): Promise<string> {
+  if (!(await hasPermission(user, 'import_export', 'manage'))) {
+    throw new UploadSessionError(403, 'FORBIDDEN', 'Permission denied: import_export manage required');
+  }
+  const extension = fileName.toLowerCase().split('.').pop() ?? '';
+  const mime = Object.hasOwn(MIGRATION_SOURCE_MIME_TYPES, extension)
+    ? MIGRATION_SOURCE_MIME_TYPES[extension]
+    : undefined;
+  if (!mime) {
+    throw new UploadSessionError(415, 'UPLOAD_TYPE_NOT_ALLOWED',
+      `A migration source must be one of: ${Object.keys(MIGRATION_SOURCE_MIME_TYPES).map((name) => `.${name}`).join(', ')}`);
+  }
+  return mime;
+}
+
 export async function createUploadSession(input: CreateUploadSessionInput): Promise<CreatedUploadSession> {
-  const { knex, tenant, user } = input;
+  const { knex, tenant, user, purpose } = input;
+  if (!isUploadSessionPurpose(purpose)) throw badRequest(`purpose must be one of: ${UPLOAD_SESSION_PURPOSES.join(', ')}`);
+  const migrationSource = purpose === 'migration-source';
   const fileName = typeof input.fileName === 'string' ? input.fileName.trim() : '';
-  const mimeType = typeof input.mimeType === 'string' ? input.mimeType.trim() : '';
   if (!fileName) throw badRequest('fileName is required');
-  if (!mimeType) throw badRequest('mimeType is required');
+  const declaredMime = typeof input.mimeType === 'string' ? input.mimeType.trim() : '';
+  if (!migrationSource && !declaredMime) throw badRequest('mimeType is required');
   if (typeof input.size !== 'number' || !Number.isSafeInteger(input.size) || input.size <= 0) {
     throw badRequest('size must be a positive integer number of bytes');
   }
+  // A migration source has no target entity to attach to, and its permission is
+  // the import one, so it never reaches the document authorization below.
+  const mimeType = migrationSource ? await authorizeMigrationSource(user, fileName) : declaredMime;
+  if (migrationSource && (input.entityType !== undefined && input.entityType !== null
+    || input.entityId !== undefined && input.entityId !== null)) {
+    throw badRequest('a migration-source upload has no target entity');
+  }
   // The target is optional as a pair: neither means an unattached document (the document library,
   // or a task that is not saved yet), exactly what `uploadDocument` accepts with no target option.
-  const hasTarget = input.entityType !== undefined && input.entityType !== null
-    || input.entityId !== undefined && input.entityId !== null;
+  const hasTarget = !migrationSource && (input.entityType !== undefined && input.entityType !== null
+    || input.entityId !== undefined && input.entityId !== null);
   if (hasTarget) {
     if (!isUploadTargetEntityType(input.entityType)) {
       throw badRequest(`entityType must be one of: ${Object.keys(TARGET_OPTION_BY_ENTITY_TYPE).join(', ')}`);
@@ -292,16 +363,22 @@ export async function createUploadSession(input: CreateUploadSessionInput): Prom
     ...(typeof input.options?.isClientVisible === 'boolean' ? { isClientVisible: input.options.isClientVisible } : {}),
   };
 
-  await authorizeTarget(user, tenant, knex, uploadOptionsForSession({
-    entity_type: entityType,
-    entity_id: entityId,
-    target_options: targetOptions,
-  }));
+  if (!migrationSource) {
+    await authorizeTarget(user, tenant, knex, uploadOptionsForSession({
+      entity_type: entityType,
+      entity_id: entityId,
+      target_options: targetOptions,
+    }));
+  }
 
   // The same single limit and allowlist the storage layer enforces, read from the provider.
   const policy = await getUploadPolicy();
   try {
-    await StorageService.validateFileUpload(tenant, mimeType, size);
+    // A migration source is a system artifact: the storage size limit applies,
+    // the tenant's document-type allowlist does not. The extension allowlist
+    // above is what stands in for it.
+    if (migrationSource) await validateSystemArtifact(size);
+    else await StorageService.validateFileUpload(tenant, mimeType, size);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     // The limit travels with the refusal so the browser can name it before it sends any bytes.
@@ -323,6 +400,7 @@ export async function createUploadSession(input: CreateUploadSessionInput): Prom
       tenant,
       session_id: sessionId,
       uploaded_by: user.user_id,
+      purpose,
       entity_type: entityType,
       entity_id: entityId,
       target_options: jsonb(targetOptions),
@@ -481,7 +559,10 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<ChunkRecei
     // byteCounter enforces the file limit mid-stream (413); exactLength the Content-Range (400).
     // The first chunk is also sniffed against the declared type, exactly as a one-shot upload is.
     const counter = byteCounter(limit - range.start);
-    const sniff = range.start === 0
+    // A migration source's type was decided from its extension by the server,
+    // and its bytes are opaque source data stored as a system artifact, so the
+    // document allowlist that sniffing enforces does not apply to it.
+    const sniff = range.start === 0 && session.purpose === 'document'
       ? sniffHead((detected, info) => resolveUploadMime(session.mime_type, detected, policy.allowedMimeTypes, info).mime)
       : null;
     const guard = exactLength(length);
@@ -567,8 +648,20 @@ export interface UploadedDocumentSummary {
   file_size: number;
 }
 
+/** What a completed `migration-source` upload produced: a file, and no document. */
+export interface UploadedSourceFileSummary {
+  file_id: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+}
+
 export interface CompletedUpload {
-  document: UploadedDocumentSummary;
+  purpose: UploadSessionPurpose;
+  /** Set for a `document` session. */
+  document?: UploadedDocumentSummary;
+  /** Set for a `migration-source` session. */
+  file?: UploadedSourceFileSummary;
   /** True when this call found the upload already completed and created nothing. */
   alreadyCompleted: boolean;
 }
@@ -576,22 +669,31 @@ export interface CompletedUpload {
 export async function completeUploadSession(input: CompleteUploadInput): Promise<CompletedUpload> {
   const { knex, tenant, user, sessionId } = input;
   const session = await requireSession(knex, tenant, user.user_id, sessionId);
+  const migrationSource = session.purpose === 'migration-source';
 
   const summarize = (current: UploadSession, documentId: string | null, fileId: string | null): UploadedDocumentSummary => {
     if (!documentId) throw new UploadSessionError(409, 'UPLOAD_COMPLETED', 'Upload was completed but its document is no longer available');
     return { document_id: documentId, file_id: fileId, document_name: current.file_name, mime_type: current.mime_type, file_size: current.declared_size };
   };
+  const summarizeFile = (current: UploadSession, fileId: string | null): UploadedSourceFileSummary => {
+    if (!fileId) throw new UploadSessionError(409, 'UPLOAD_COMPLETED', 'Upload was completed but its file is no longer available');
+    return { file_id: fileId, file_name: current.file_name, mime_type: current.mime_type, file_size: current.declared_size };
+  };
   const existing = async (current: UploadSession): Promise<CompletedUpload> => {
+    if (current.purpose === 'migration-source') {
+      return { purpose: current.purpose, file: summarizeFile(current, current.file_id), alreadyCompleted: true };
+    }
     const row = current.document_id
       ? await tenantDb(knex, tenant).table('documents').where({ document_id: current.document_id }).first('file_id')
       : null;
-    return { document: summarize(current, current.document_id, row?.file_id ?? null), alreadyCompleted: true };
+    return { purpose: current.purpose, document: summarize(current, current.document_id, row?.file_id ?? null), alreadyCompleted: true };
   };
   if (session.status === 'completed') return existing(session);
   if (session.status !== 'active' || session.expires_at.getTime() < Date.now()) throw unavailable(session);
 
   // The permission rules may have changed since the session was created.
-  await authorizeTarget(user, tenant, knex, uploadOptionsForSession(session));
+  if (migrationSource) await authorizeMigrationSource(user, session.file_name);
+  else await authorizeTarget(user, tenant, knex, uploadOptionsForSession(session));
 
   // active -> completing, only if the whole file is committed and no chunk is mid-write. One caller wins.
   const now = new Date();
@@ -641,6 +743,15 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
       { uploaded_by_id: user.user_id },
     );
     fileId = file.file_id;
+    if (migrationSource) {
+      // A migration source is the job's input, not a document: there is no
+      // document record, no document type and no entity association. The file
+      // id is recorded on the session so a repeated complete returns it rather
+      // than storing the bytes a second time.
+      const done = await transition(knex, tenant, sessionId, 'completing', { status: 'completed', file_id: file.file_id });
+      if (!done) throw new UploadSessionError(409, 'UPLOAD_NOT_COMPLETING', 'Upload session is no longer completing');
+      return { purpose: session.purpose, file: summarizeFile(session, file.file_id), alreadyCompleted: false };
+    }
     const documentType = await resolveDocumentTypeForMime(knex, tenant, session.mime_type);
     const created = await createDocumentFromCommittedFile({
       user,
@@ -663,7 +774,7 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
     if (isActionPermissionErrorResult(created)) {
       throw new UploadSessionError(403, 'FORBIDDEN', (created as ActionPermissionErrorShape).permissionError);
     }
-    return { document: summarize(session, created.document.document_id, fileId ?? null), alreadyCompleted: false };
+    return { purpose: session.purpose, document: summarize(session, created.document.document_id, fileId ?? null), alreadyCompleted: false };
   } catch (error) {
     // If the document did commit (a failure after it), the upload succeeded: never delete its bytes.
     const current = await findUploadSession(knex, tenant, user.user_id, sessionId).catch(() => null);
@@ -692,7 +803,10 @@ export async function abortUploadSession(input: AbortUploadInput): Promise<void>
   const { knex, tenant, userId, sessionId } = input;
   const session = await requireSession(knex, tenant, userId, sessionId);
   if (session.status === 'completed') {
-    throw new UploadSessionError(409, 'UPLOAD_COMPLETED', 'Upload is already completed; delete the document instead');
+    throw new UploadSessionError(409, 'UPLOAD_COMPLETED',
+      session.purpose === 'migration-source'
+        ? 'Upload is already completed; delete the migration job instead'
+        : 'Upload is already completed; delete the document instead');
   }
   if (session.status === 'completing') {
     throw new UploadSessionError(409, 'COMPLETE_IN_PROGRESS', 'Upload is being completed');

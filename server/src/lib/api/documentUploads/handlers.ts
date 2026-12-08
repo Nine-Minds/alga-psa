@@ -21,6 +21,7 @@ import {
   completeUploadSession,
   createUploadSession,
   findUploadSession,
+  isUploadSessionPurpose,
   receiveChunk,
 } from '@alga-psa/documents/lib/documentUploadSessions';
 
@@ -104,6 +105,9 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
       knex,
       tenant,
       user,
+      // Stated, never defaulted in the library: a document upload says so, and
+      // a migration source asks for the purpose that skips document rules.
+      purpose: isUploadSessionPurpose(body.purpose) ? body.purpose : 'document',
       fileName: body.fileName,
       mimeType: body.mimeType,
       size: body.size,
@@ -162,12 +166,14 @@ export function getUploadHandler(request: NextRequest, sessionId: string, option
     if (options.head) return new NextResponse(null, { status: 200, headers });
     return NextResponse.json({
       sessionId: session.session_id,
+      purpose: session.purpose,
       status: session.status,
       committedOffset: session.committed_offset,
       declaredSize: session.declared_size,
       chunkSize: session.chunk_size,
       expiresAt: session.expires_at.toISOString(),
       documentId: session.document_id,
+      fileId: session.file_id,
     }, { status: 200, headers });
   });
 }
@@ -177,7 +183,14 @@ export function completeUploadHandler(request: NextRequest, sessionId: string): 
   return authenticated(request, async ({ tenant, user, knex }) => {
     const completed = await completeUploadSession({ knex, tenant, user, sessionId });
     return NextResponse.json(
-      { document: completed.document, alreadyCompleted: completed.alreadyCompleted },
+      {
+        purpose: completed.purpose,
+        // A document session reports its document; a migration source has none
+        // and reports the stored file the job will be created from.
+        ...(completed.document ? { document: completed.document } : {}),
+        ...(completed.file ? { file: completed.file } : {}),
+        alreadyCompleted: completed.alreadyCompleted,
+      },
       { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   });
