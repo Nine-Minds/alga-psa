@@ -1945,6 +1945,18 @@ export class TicketService extends BaseService<ITicket> {
     context: ServiceContext,
     trx: Knex.Transaction,
   ): Promise<void> {
+    // The package core checks project:update on the effective user only. The
+    // standalone link route gates on the API context, where an act-as request
+    // needs the permission from BOTH the effective user and the principal (PRD
+    // R5.2) -- so take that decision here too, or a principal without
+    // project:update could change billing attribution through ticket create
+    // while POST /tickets/{id}/project-links refused it the same refusal. It
+    // runs before the task is looked up, the same fast-fail order as the route,
+    // so a caller with no project rights learns nothing about which tasks exist.
+    if (!(await hasApiContextPermission(context, 'project', 'update', trx))) {
+      throw new ForbiddenError('Permission denied: Cannot update project');
+    }
+
     const db = tenantDb(trx, context.tenant);
     const query = db.table('project_tasks as pt');
     db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');

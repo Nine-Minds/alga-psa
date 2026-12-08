@@ -77,6 +77,12 @@ vi.mock('@alga-psa/projects/actions/projectTaskActions', async (importOriginal) 
   return { ...actual, addTicketLinkInTransaction };
 });
 
+// The inline link takes the project:update decision on the API context, so an
+// act-as principal is checked too. Mocked here because this suite's transaction
+// is a stand-in object with no role tables behind it.
+const hasApiContextPermission = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('../../../lib/api/middleware/apiContextPermission', () => ({ hasApiContextPermission }));
+
 vi.mock('@alga-psa/tickets/actions/externalLinks/externalLinkPersistence', () => ({
   persistExternalLinksForCreate: vi.fn(async () => []),
   publishExternalLinkEvent: vi.fn(async () => undefined),
@@ -121,6 +127,7 @@ describe('TicketService.create links the named project task', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     addTicketLinkInTransaction.mockReset().mockResolvedValue({ link_id: 'link-1' } as any);
+    hasApiContextPermission.mockReset().mockResolvedValue(true as any);
     h.knownTasks.clear();
     h.knownTasks.set(TASK, { phase_id: PHASE, project_id: PROJECT });
     vi.spyOn(TicketModel, 'validateStatusBelongsToBoard').mockResolvedValue({ valid: true } as any);
@@ -198,6 +205,30 @@ describe('TicketService.create links the named project task', () => {
 
     expect(failure).toBeInstanceOf(NotFoundError);
     expect((failure as NotFoundError).statusCode).toBe(404);
+  });
+
+  it('takes the project:update decision on the API context, so an act-as principal is checked too', async () => {
+    await newService().create(baseRequest({ task_id: TASK }), context);
+
+    // Not plain hasPermission(user): on an act-as request this call is the only
+    // thing that makes the principal hold project:update as well (PRD R5.2).
+    expect(hasApiContextPermission).toHaveBeenCalledWith(context, 'project', 'update', h.fakeTrx);
+  });
+
+  it('refuses the create when that decision says no, before looking the task up', async () => {
+    hasApiContextPermission.mockResolvedValue(false as any);
+
+    const failure: unknown = await newService().create(baseRequest({ task_id: TASK }), context).catch((error) => error);
+
+    expect(failure).toBeInstanceOf(ForbiddenError);
+    expect((failure as ForbiddenError).statusCode).toBe(403);
+    expect(addTicketLinkInTransaction).not.toHaveBeenCalled();
+  });
+
+  it('does not take a project decision at all when no project task is named', async () => {
+    await newService().create(baseRequest(), context);
+
+    expect(hasApiContextPermission).not.toHaveBeenCalled();
   });
 
   it('maps the model duplicate-link guard to a 409, the same conflict the REST link endpoint gives', async () => {
