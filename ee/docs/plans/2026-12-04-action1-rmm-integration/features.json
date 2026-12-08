@@ -655,5 +655,14 @@
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
+  },
+  {
+    "id": "F080",
+    "description": "The asset's Security tile shows the vulnerability counts the sync stored in system_info \u2014 the critical count toned bad when it is above zero, the other count beside it \u2014 and shows nothing for a provider that reports no counts, the way the pending and failed patch rows behave",
+    "implemented": true,
+    "prdRefs": [
+      "Endpoint field mapping",
+      "Patch data"
+    ]
   }
 ]

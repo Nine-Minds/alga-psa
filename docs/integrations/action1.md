@@ -52,8 +52,10 @@ endpoint data belongs in this repository or its fixtures.
   and carries its own grace period (see below).
 - Patch management in Alga means the missing-update and vulnerability counts on
   the asset (`pendingPatches` and `systemInfo.vulnerabilities`) plus the two
-  patch signals. Deploying or approving updates is not offered, for the same
-  ETP reason as reboot and run script.
+  patch signals. Both are read by the asset's **Security** tile, which shows
+  pending patches and a vulnerabilities row ("3 critical +12 other"); the row
+  stays empty for providers that report no counts. Deploying or approving
+  updates is not offered, for the same ETP reason as reboot and run script.
 
 ## Setup
 

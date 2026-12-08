@@ -878,5 +878,21 @@
     "featureIds": [
       "F079"
     ]
+  },
+  {
+    "id": "T105",
+    "description": "vulnerabilityCounts narrows the untyped system_info blob: it reads critical and other counts, keeps a reported zero, defaults the absent half, accepts numeric strings, and returns null for a missing, non-object or unparseable blob instead of a wrong zero",
+    "implemented": true,
+    "featureIds": [
+      "F080"
+    ]
+  },
+  {
+    "id": "T106",
+    "description": "The asset bento Security tile renders the vulnerabilities row with the critical count and the other count when the sync stored them, drops the other count at zero, and leaves the row blank when no counts were reported",
+    "implemented": true,
+    "featureIds": [
+      "F080"
+    ]
   }
 ]
