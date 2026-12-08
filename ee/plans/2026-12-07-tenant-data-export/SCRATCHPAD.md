@@ -331,3 +331,12 @@ Five findings, all addressed.
   (where finding 2 lands), Citus up/down, and the runner/retention/download
   route against a live worker — no runtime is provisioned for this card, so the
   export screens are covered by the jsdom suites rather than a browser.
+
+Not changed in this pass, deliberately: an *uploaded* import package (and the
+`.amp` built from a spreadsheet) is also an `external_files` row with no
+`documents` row, so it still travels as a file in a workspace export. Marking
+those the same way would withhold them from the **co-managed** export too, whose
+record content has to stay what it was; unlike an export artifact, that case
+already exists today. The misleading comment in the upload route — it claimed
+`external_files` has no `metadata` column, which stopped being true in
+October — now states the real reason.

@@ -59,8 +59,10 @@ export async function POST(request: Request) {
       if (!MigrationStager.hasImportableRecords(packagePath)) {
         throw new Error('AMP_PACKAGE_NO_IMPORTABLE_RECORDS');
       }
-      // No `metadata` option: external_files has no metadata column; package
-      // provenance (source name, sha256) lives on the migration_jobs row.
+      // No `metadata` option: package provenance (source name, sha256) lives on
+      // the migration_jobs row. Marking this row as product output the way a
+      // tenant-export artifact is marked would also withhold it from the
+      // co-managed workspace export, whose content must stay what it was.
       // The AMP MIME type is stated in code, never echoed from the request's
       // content-type: the extension was already checked and this artifact is
       // ours, so a bypass must not become user-controlled.
