@@ -46,13 +46,27 @@ export const ASSET_AGENT_STATUSES = ['online', 'offline', 'overdue', 'unknown'] 
 export const ASSET_ANTIVIRUS_STATUSES = ['protected', 'at_risk', 'unknown'] as const;
 
 /**
- * `asset_statuses.kind` values that mean the device is not in service. Must
- * stay in step with the asset_statuses_kind_check constraint
- * (server/migrations/20261009121000_create_asset_statuses.cjs); kept local
+ * `asset_statuses.kind` values that mean the device has left service whoever
+ * defined the status. Only `archived`: the status-registry migration
+ * (server/migrations/20261009121000_create_asset_statuses.cjs) inserted every
+ * pre-existing free-text `assets.status` value as a CUSTOM status of kind
+ * `undeployable` so nothing was lost, and it never writes `archived`. So an
+ * MSP who typed "Deployed" into that column before the registry existed now
+ * owns an `undeployable` status describing live hardware, while `archived` can
+ * only have been chosen deliberately.
+ *
+ * Must stay in step with the asset_statuses_kind_check constraint; kept local
  * rather than imported so this module stays free of a packages/assets
  * dependency.
  */
-export const ASSET_OUT_OF_SERVICE_STATUS_KINDS = ['undeployable', 'archived'] as const;
+export const ASSET_OUT_OF_SERVICE_STATUS_KINDS = ['archived'] as const;
+
+/**
+ * Kinds that mean out of service on a BUILTIN status, where the kind is the
+ * product's own statement rather than a migration's fallback: `inactive` is
+ * `undeployable` and `retired` is `archived` in every tenant.
+ */
+export const ASSET_BUILTIN_OUT_OF_SERVICE_STATUS_KINDS = ['undeployable', 'archived'] as const;
 
 const dayWindow = z.number().int().min(1).max(3650);
 
@@ -122,7 +136,10 @@ export type AssetConditions = z.infer<typeof assetConditionsSchema>;
  * MSP asset list, which shows every status. A device keeps its last reported
  * patch counts after it is retired, so a monthly "ticket the devices with
  * pending updates" run would raise work for hardware that left the floor
- * months ago. Out-of-service devices are therefore excluded unless asked for.
+ * months ago. Retired and inactive devices are therefore excluded unless asked
+ * for — but only where the registry says so unambiguously; see
+ * ASSET_OUT_OF_SERVICE_STATUS_KINDS for why a custom `undeployable` status
+ * does not count.
  */
 export const assetConditionScopeSchema = z.object({
   client_id: z.string().uuid().optional().describe('Restrict to one client'),
@@ -133,7 +150,7 @@ export const assetConditionScopeSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Include devices whose status is inactive or retired (any tenant status of kind undeployable or archived). Off by default, so automation does not raise work for hardware that has left service. Devices with no status, or a status the registry does not define, are always included.'
+      'Include devices that have left service: the builtin Inactive and Retired statuses, and any tenant status of kind archived. Off by default, so automation does not raise work for hardware that is no longer on the floor. Devices with no status, a status the registry does not define, or a custom status of kind undeployable are always included — statuses carried over from before the status registry existed were all recorded as undeployable, so that kind alone does not mean a device has left service.'
     ),
 });
 
@@ -223,10 +240,11 @@ function daysAfter(now: Date, days: number): string {
  * Out-of-service devices are excluded with a correlated NOT EXISTS rather than
  * a join: it costs nothing on the calls that do not ask for it, and it has the
  * NULL semantics a scope needs in the opposite direction to a condition — a
- * device whose status is null, or names a status the registry does not define,
- * is KEPT. A scope must not silently hide assets. The tenant is bound inside
- * the subquery as well as outside so Citus can route it to one shard
- * (asset_statuses is tenant-distributed and colocated with assets).
+ * device whose status is null, names a status the registry does not define, or
+ * names a custom status the registry only inferred a kind for, is KEPT. A
+ * scope must not silently hide assets. The tenant is bound inside the subquery
+ * as well as outside so Citus can route it to one shard (asset_statuses is
+ * tenant-distributed and colocated with assets).
  */
 export function applyAssetConditionScope(
   query: Knex.QueryBuilder,
@@ -243,7 +261,13 @@ export function applyAssetConditionScope(
         .from('asset_statuses')
         .where('asset_statuses.tenant', options.tenant)
         .whereRaw('"asset_statuses"."slug" = "assets"."status"')
-        .whereIn('asset_statuses.kind', [...ASSET_OUT_OF_SERVICE_STATUS_KINDS])
+        .where(function leftService() {
+          this.whereIn('asset_statuses.kind', [...ASSET_OUT_OF_SERVICE_STATUS_KINDS])
+            .orWhere(function builtinLifecycle() {
+              this.where('asset_statuses.is_builtin', true)
+                .whereIn('asset_statuses.kind', [...ASSET_BUILTIN_OUT_OF_SERVICE_STATUS_KINDS]);
+            });
+        })
     );
   }
 

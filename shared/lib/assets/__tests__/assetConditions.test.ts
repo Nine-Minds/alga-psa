@@ -90,7 +90,21 @@ describe('out-of-service scope', () => {
     // Citus routes to one shard only when the tenant is bound inside too.
     expect(sql).toContain(`"asset_statuses"."tenant" = '${TENANT}'`);
     expect(sql).toContain('"asset_statuses"."slug" = "assets"."status"');
-    expect(sql).toContain(`"asset_statuses"."kind" in ('undeployable', 'archived')`);
+    expect(sql).toContain(`"asset_statuses"."is_builtin" = true and "asset_statuses"."kind" in ('undeployable', 'archived')`);
+  });
+
+  it('does not treat a status carried over from before the registry as out of service', () => {
+    // The status-registry migration inserted every pre-existing free-text
+    // `assets.status` value as a CUSTOM status of kind undeployable so nothing
+    // was lost, which means a fleet whose live machines said "Deployed" now
+    // owns an undeployable status describing hardware still on the floor.
+    // `archived` is excluded whoever defined it — the migration never writes
+    // it — while `undeployable` only counts on a builtin status.
+    const sql = build();
+
+    expect(sql).toContain(`"asset_statuses"."kind" in ('archived') or (`);
+    expect(sql.match(/'undeployable'/g)).toHaveLength(1);
+    expect(sql).toContain(`"asset_statuses"."is_builtin" = true and "asset_statuses"."kind" in ('undeployable', 'archived')`);
   });
 
   it('holds that default when no scope object is given at all', () => {
@@ -206,6 +220,8 @@ describe('condition predicates', () => {
   });
 
   it('ANDs every supplied condition', () => {
+    // Scoped to every status so the only predicates left are the conditions:
+    // the out-of-service scope has an OR of its own (see its own tests).
     const sql = build({
       pending_patches_at_least: 5,
       has_failed_patches: true,
@@ -215,7 +231,7 @@ describe('condition predicates', () => {
       warranty_ends_within_days: 90,
       disk_utilization_at_least_percent: 90,
       antivirus_status: 'protected',
-    });
+    }, { include_out_of_service: true });
 
     expect(sql).not.toContain(' or ');
     expect(sql.match(/ and /g)?.length).toBeGreaterThanOrEqual(8);
