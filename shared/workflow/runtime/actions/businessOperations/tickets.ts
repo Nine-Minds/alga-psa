@@ -12,6 +12,7 @@ import {
 } from '../../../../lib/tickets/ticketLifecycleEvents';
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
+import { associateAssetWithTicket } from '../../../../services/assets/assetTicketAssociation';
 import { auditCloseRulesBypassIfGated } from '../../../../lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import { addChecklistItemsToTicket, applyChecklistTemplateToTicket, type AddChecklistItemInput } from '../../../../lib/ticketChecklists';
@@ -1540,6 +1541,27 @@ export function registerTicketActions(): void {
           throwActionError(ctx, { category: 'ActionError', code: 'CONFLICT', message: 'Link already exists' });
         }
         throw error;
+      }
+
+      // An asset link also has to land where the product reads it: every
+      // asset↔ticket surface (the ticket's Assets panel, the device's linked
+      // tickets and service history, both REST sides, mobile) reads
+      // `asset_associations`, and nothing reads `ticket_entity_links` above —
+      // so a workflow reported a linked device that was nowhere to be seen.
+      // The generic row stays (projects.ts shares it, and it keeps the
+      // authored `link_type` verbatim). `relationship_type` is the asset
+      // surface's own vocabulary, Affected or Related, so anything else is
+      // recorded as 'affected', the product's default for a ticket link.
+      if (input.entity_type === 'asset') {
+        await associateAssetWithTicket(
+          tx.trx,
+          tx.tenantId,
+          input.entity_id,
+          input.ticket_id,
+          nowIso,
+          input.link_type === 'related' ? 'related' : 'affected',
+          tx.actorUserId
+        );
       }
 
       await writeRunAudit(ctx, tx, {

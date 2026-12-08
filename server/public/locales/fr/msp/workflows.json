@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Suspendre ou reprendre la maintenance",
         "description": "Suspendre ou reprendre un plan de maintenance."
+      },
+      "assets.find": {
+        "label": "Rechercher des actifs",
+        "description": "Sélectionner les appareils qui remplissent une condition : correctifs en attente, correctifs en échec, statut de l'agent, dernière connexion trop ancienne, temps depuis le dernier redémarrage, garantie, utilisation du disque ou statut de l'antivirus."
       }
     },
     "validation": {
@@ -1288,6 +1292,10 @@
           "label": "Ticket",
           "description": "Actions de ticket"
         },
+        "asset": {
+          "label": "Actif",
+          "description": "Sélectionner les appareils qui remplissent une condition, par exemple des correctifs en attente ou une dernière connexion trop ancienne."
+        },
         "contact": {
           "label": "Contact",
           "description": "Actions de contact"
@@ -1315,6 +1323,10 @@
         "crm": {
           "label": "CRM",
           "description": "Actions CRM"
+        },
+        "activities": {
+          "label": "Activités",
+          "description": "Résoudre les groupes d’activités des utilisateurs et y classer des activités telles que des tickets."
         },
         "transform": {
           "label": "Transformer",
