@@ -56,7 +56,6 @@ describe('Xcitium enriched inventory', () => {
       lanIp: '10.0.1.1', wanIp: undefined,
       diskUsage: [{ name: 'Disk 2', total_gb: 1 }, { name: 'Disk 3', total_gb: 2, free_gb: 2, utilization_percent: 0 }],
     });
-    expect(snapshot.extension?.cpuCores).toBeUndefined();
   });
   it('prefers activity over login and falls back when activity is malformed', () => {
     expect(map({ was_active_at: 1700000000, last_logged_at: 1600000000 }).lastSeenAt).toBe('2023-11-14T22:13:20.000Z');
@@ -77,12 +76,10 @@ describe('Xcitium enriched inventory', () => {
 describe('Xcitium device detail fields', () => {
   const base = { id: 1, name: 'SYNTHETIC-PC', company: { id: 2 } };
   const map = (fields: Record<string, unknown>) => mapXcitiumDevice(deviceSchema.parse({ ...base, ...fields }), 'integration');
-  it.each([[8, 8], [1, 1], [0, undefined], [-4, undefined], [2.5, undefined], ['eight', undefined], [null, undefined]])
-    ('maps cpu.total %s to cpuCores %s', (total, expected) => {
-      expect(map({ cpu: { total } }).extension?.cpuCores).toBe(expected);
-    });
-  it('leaves cpuCores unset when no cpu block is reported', () => {
-    expect(map({}).extension?.cpuCores).toBeUndefined();
+  // cpu.total is CPU usage percent: the live Windows Server device reported 0,
+  // matching the v2 summary's totalUsage 0 / maxClockSpeed 2600.
+  it.each([8, 0, 45, 2.5, null])('never reads cpu.total %s as a core count', total => {
+    expect(map({ cpu: { total, frequency: 2600 } }).extension?.cpuCores).toBeUndefined();
   });
   // patchSummary() and the bento layout read (os + third party) || total, so the
   // headline count must be exactly that sum and never add the two again.

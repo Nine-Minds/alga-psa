@@ -39,6 +39,9 @@ export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string): 
   retain('securityClientStatusRaw', device.securityClientStatus);
   retain('activeComponentsRaw', device.active_components);
   retain('ccsVersion', device.ccs_version);
+  // cpu.total is CPU usage percent, not a core count: a live device reported 0
+  // while the v2 summary showed totalUsage 0 with maxClockSpeed 2600. No
+  // snapshot field holds CPU usage, so only the frequency is kept.
   retain('cpuFrequencyMhz', positiveInt(device.cpu?.frequency));
   retain('formFactorRaw', device.formfactor);
   retain('enrolledAt', isoFromUnixSeconds(device.added_at));
@@ -64,7 +67,7 @@ export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string): 
     agentStatus: device.is_online === true ? 'online' : device.is_online === false ? 'offline' : 'unknown',
     lastSeenAt: isoFromUnixSeconds(timestamp),
     extension: { model: device.hardware?.system_model ?? device.model, manufacturer: device.hardware?.system_manufacturer,
-      cpuModel: device.hardware?.processor, cpuCores: positiveInt(device.cpu?.total),
+      cpuModel: device.hardware?.processor,
       ramGb: device.ram?.total ? Math.round(device.ram.total / 1024) : undefined,
       memoryUsagePercent: nonNegativeNumber(device.ram?.usage_percent),
       memoryUsedGb: memoryUsedMb === undefined ? undefined : Math.round(memoryUsedMb / 1024 * 100) / 100,
