@@ -2655,6 +2655,26 @@
         "deferred": "Nicht Teil dieses Exports",
         "attachment_unreadable": "Datei konnte nicht gelesen werden"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "Inhalte des Zugangsdaten-Speichers und Verbindungsgeheimnisse werden nie exportiert.",
+        "PRODUCT_CATALOG": "Der Produktkatalog und die Lieferantenpreislisten sind nicht Teil dieses Exports.",
+        "PROVIDER_STATE": "Anbieter-Zugangsdaten, -Bindungen und nur beim Anbieter gespeicherte Aufzeichnungen werden nie exportiert; Verbindungen müssen erneut autorisiert werden.",
+        "MSP_PRIVATE_STORES": "Private Konversationsspeicher und Autorisierungen des betreuenden MSP sind nicht Teil dieses Exports.",
+        "FILES_NOT_REQUESTED": "Dieser Export enthielt nur Datensätze, daher reisen keine Dateiinhalte mit.",
+        "FILE_UNREADABLE": "Eine Datei war nicht lesbar, hatte sich geändert oder überschritt eine Größengrenze.",
+        "CONVERSATION_FILE_PRIVATE": "Ein Konversationsanhang, der dem betreuenden MSP privat gehört, wurde ausgelassen.",
+        "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
+        "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über die Felder {{fields}}.",
+        "COMMERCIAL_TIME": "{{count}} kommerzielle Zeiteinträge wurden ausgelassen.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Ein Inventarattribut ohne deklariertes Feld wurde ausgelassen.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} aus der Abrechnung erzeugte oder kommerziell verknüpfte Dokumente und die davon abhängigen Inhalte wurden ausgelassen.",
+        "DOCUMENTS_RESTRICTED": "{{count}} private, als Entwurf vorliegende, kommerzielle oder nicht klassifizierte Dokumente und die davon abhängigen Inhalte wurden ausgelassen.",
+        "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
+        "THREAD_WITHOUT_ROOT": "Konversationsangaben ohne exportierte erste Nachricht wurden ausgelassen; die Nachrichten selbst reisen mit.",
+        "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen."
+      },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
         "attachmentBytes": "{{actual}} Datei(en) sind größer als die Grenze von {{value}} Bytes pro Datei und werden als Ausschlüsse aufgeführt.",

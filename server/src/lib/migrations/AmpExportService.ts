@@ -116,7 +116,8 @@ export class AmpExportService {
           reason: 'deferred', detail: 'File content was not requested for this export; records were exported without attachments.' }];
         return undefined;
       },
-      write
+      write,
+      options.signals
     );
   }
 
@@ -131,7 +132,8 @@ export class AmpExportService {
 
   private async withSnapshot<T>(
     contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>,
-    write: (snapshot: AmpExportSnapshot) => Promise<T>
+    write: (snapshot: AmpExportSnapshot) => Promise<T>,
+    signals?: WorkspaceExportSignals
   ): Promise<T> {
     const namespace = `alga:${this.tenant}`;
     // The graph is read under one MVCC snapshot; parallel per-table reads must
@@ -143,8 +145,10 @@ export class AmpExportService {
         const db = tenantDb(trx, this.tenant);
         const records = await this.exportSnapshot(db, namespace);
         files = await contribute(trx, records);
-        reconcileWorkspaceReferences(records, (reason, detail) => {
-          records.exclusions = [...(records.exclusions ?? []), { package_record_id: `missing-parent-${records.exclusions?.length}`, reason, detail }];
+        reconcileWorkspaceReferences(records, (reason, detail, note) => {
+          const packageRecordId = `missing-parent-${records.exclusions?.length}`;
+          records.exclusions = [...(records.exclusions ?? []), { package_record_id: packageRecordId, reason, detail }];
+          signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
         });
         return records;
       }, { isolationLevel: 'repeatable read' });

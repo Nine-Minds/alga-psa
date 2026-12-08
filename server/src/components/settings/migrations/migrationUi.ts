@@ -10,6 +10,7 @@ import type {
   MigrationJobState,
   MigrationOutcomeClaim,
   MigrationSkipProvenance,
+  TenantExportExclusion,
   TenantExportLimitOverage,
   TenantExportState,
 } from '@/lib/migrations/types';
@@ -384,6 +385,12 @@ export function formatMigrationTimestamp(value: string | null | undefined, local
   const parsed = new Date(value);
   const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(intlLocale);
+}
+
+/** A count as the reader's locale groups it: 1,200,000 rather than 1200000. */
+export function formatMigrationCount(value: number, locale: string): string {
+  const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
+  return value.toLocaleString(intlLocale);
 }
 
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {
@@ -857,8 +864,56 @@ export function exportExclusionReasonLabel(reason: string, translate: MigrationT
   return label ? translate(`importExport.export.exclusionReasons.${reason}`, { defaultValue: label }) : reason;
 }
 
+/**
+ * What an export left out, as a sentence rather than the English prose the
+ * package carries. A statement whose code is unknown here (an older export row,
+ * or a producer-only exclusion) keeps that prose.
+ */
+export const EXPORT_EXCLUSION_COPY = {
+  CREDENTIALS: 'Credential vault material and connection secrets are never exported.',
+  PRODUCT_CATALOG: 'The product catalog and vendor price lists are not part of this export.',
+  PROVIDER_STATE: 'Provider credentials, bindings and provider-only recordings are never exported; connections have to be authorized again.',
+  MSP_PRIVATE_STORES: 'Private conversation stores and authorizations that belong to the managing MSP are not part of this export.',
+  FILES_NOT_REQUESTED: 'This export was records only, so no file content travels with it.',
+  FILE_UNREADABLE: 'A file could not be read, had changed, or was over a size limit.',
+  CONVERSATION_FILE_PRIVATE: 'A conversation attachment private to the managing MSP was left out.',
+  CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
+  CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
+  DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
+  FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not have the fields {{fields}}.',
+  COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
+  ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',
+  DOCUMENTS_COMMERCIAL: '{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.',
+  DOCUMENTS_RESTRICTED: '{{count}} private, draft, commercial or unclassified document(s), and the content that depends on them, were left out.',
+  FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
+  THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
+  PARENT_UNAVAILABLE: '{{entity}}: records whose required parent is not in this export were left out.',
+};
+
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED']);
+const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE']);
+
+export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
+  const code = exclusion.code;
+  const known = code != null && Object.hasOwn(EXPORT_EXCLUSION_COPY, code);
+  const complete =
+    known &&
+    (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
+    (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
+    (code !== 'FIELDS_NOT_PROVISIONED' || Boolean(exclusion.fields));
+  if (!complete) return exclusion.detail;
+  const message = translate(`importExport.export.exclusionDetails.${code}`, {
+    defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
+    count: exclusion.count,
+    entity: exclusion.entity ? migrationEntityLabel(exclusion.entity, translate) : undefined,
+    fields: exclusion.fields,
+  });
+  // A bare count needs no copy of its own: the statement already reads as one line.
+  return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;
+}
+
 /** Which AMP limit an export would exceed, as a sentence the admin can act on. */
-export function exportLimitMessage(overage: TenantExportLimitOverage, translate: MigrationTranslate): string {
+export function exportLimitMessage(overage: TenantExportLimitOverage, translate: MigrationTranslate, locale = 'en'): string {
   const keys: Record<TenantExportLimitOverage['limit'], { key: string; defaultValue: string }> = {
     packageBytes: { key: 'importExport.export.limits.packageBytes', defaultValue: 'The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.' },
     attachmentBytes: { key: 'importExport.export.limits.attachmentBytes', defaultValue: '{{actual}} file(s) are larger than the {{value}}-byte per-file limit and will be listed as exclusions.' },
@@ -869,8 +924,8 @@ export function exportLimitMessage(overage: TenantExportLimitOverage, translate:
   const copy = keys[overage.limit];
   return translate(copy.key, {
     defaultValue: copy.defaultValue,
-    actual: overage.actual,
-    value: overage.value,
-    entity: overage.entity ?? '',
+    actual: formatMigrationCount(overage.actual, locale),
+    value: formatMigrationCount(overage.value, locale),
+    entity: overage.entity ? migrationEntityLabel(overage.entity, translate) : '',
   });
 }

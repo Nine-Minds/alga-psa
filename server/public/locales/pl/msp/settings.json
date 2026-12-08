@@ -2663,6 +2663,26 @@
         "deferred": "Nie wchodzi w zakres tego eksportu",
         "attachment_unreadable": "Nie udało się odczytać pliku"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "Zawartość sejfu danych uwierzytelniających i sekrety połączeń nigdy nie są eksportowane.",
+        "PRODUCT_CATALOG": "Katalog produktów i cenniki dostawców nie są częścią tego eksportu.",
+        "PROVIDER_STATE": "Dane uwierzytelniające dostawców, powiązania i nagrania przechowywane tylko u dostawcy nigdy nie są eksportowane; połączenia trzeba autoryzować ponownie.",
+        "MSP_PRIVATE_STORES": "Prywatne magazyny rozmów i autoryzacje należące do obsługującego MSP nie są częścią tego eksportu.",
+        "FILES_NOT_REQUESTED": "Ten eksport obejmował tylko rekordy, więc nie towarzyszy mu zawartość plików.",
+        "FILE_UNREADABLE": "Nie udało się odczytać pliku, plik się zmienił albo przekroczył limit rozmiaru.",
+        "CONVERSATION_FILE_PRIVATE": "Pominięto załącznik rozmowy prywatny dla obsługującego MSP.",
+        "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
+        "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma pól {{fields}}.",
+        "COMMERCIAL_TIME": "Pominięto {{count}} komercyjnych wpisów czasu.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
+        "DOCUMENTS_COMMERCIAL": "Pominięto {{count}} dokumentów wygenerowanych przez rozliczenia lub z nimi powiązanych oraz zależną od nich treść.",
+        "DOCUMENTS_RESTRICTED": "Pominięto {{count}} dokumentów prywatnych, roboczych, komercyjnych lub niesklasyfikowanych oraz zależną od nich treść.",
+        "FOLDER_RULE_UNCLASSIFIED": "Pominięto regułę porządkowania treści komercyjnych lub niesklasyfikowanych.",
+        "THREAD_WITHOUT_ROOT": "Pominięto dane rozmów bez wyeksportowanej pierwszej wiadomości; same wiadomości są w eksporcie.",
+        "PARENT_UNAVAILABLE": "{{entity}}: pominięto rekordy, których wymaganego rekordu nadrzędnego nie ma w tym eksporcie."
+      },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
         "attachmentBytes": "{{actual}} plik(ów) przekracza limit {{value}} bajtów na plik i zostanie wymieniony jako wykluczenie.",

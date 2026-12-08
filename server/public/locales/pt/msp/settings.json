@@ -2655,6 +2655,26 @@
         "deferred": "Não faz parte desta exportação",
         "attachment_unreadable": "Não foi possível ler o arquivo"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "O conteúdo do cofre de credenciais e os segredos de conexão nunca são exportados.",
+        "PRODUCT_CATALOG": "O catálogo de produtos e as listas de preços de fornecedores não fazem parte desta exportação.",
+        "PROVIDER_STATE": "Credenciais de provedores, vínculos e gravações que só existem no provedor nunca são exportados; as conexões precisam ser autorizadas novamente.",
+        "MSP_PRIVATE_STORES": "Os repositórios de conversas privadas e as autorizações do MSP responsável não fazem parte desta exportação.",
+        "FILES_NOT_REQUESTED": "Esta exportação incluiu apenas registros, portanto nenhum conteúdo de arquivo acompanha.",
+        "FILE_UNREADABLE": "Não foi possível ler um arquivo, ele havia mudado ou excedia um limite de tamanho.",
+        "CONVERSATION_FILE_PRIVATE": "Um anexo de conversa privado do MSP responsável foi deixado de fora.",
+        "CONVERSATION_FILE_UNLINKED": "Um anexo de conversa cuja mensagem não está nesta exportação foi deixado de fora.",
+        "CONVERSATION_FILE_UNREADABLE": "Não foi possível ler um anexo de conversa ou ele excedia um limite de tamanho.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalação não tem este tipo de registro.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalação não tem os campos {{fields}}.",
+        "COMMERCIAL_TIME": "{{count}} lançamentos de horas comerciais foram deixados de fora.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Um atributo de inventário sem campo declarado foi deixado de fora.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} documentos gerados pelo faturamento ou ligados a ele, e o conteúdo que depende deles, foram deixados de fora.",
+        "DOCUMENTS_RESTRICTED": "{{count}} documentos privados, em rascunho, comerciais ou não classificados, e o conteúdo que depende deles, foram deixados de fora.",
+        "FOLDER_RULE_UNCLASSIFIED": "Uma regra de arquivamento para conteúdo comercial ou não classificado foi deixada de fora.",
+        "THREAD_WITHOUT_ROOT": "Os dados de conversas sem a primeira mensagem exportada foram deixados de fora; as mensagens em si acompanham a exportação.",
+        "PARENT_UNAVAILABLE": "{{entity}}: os registros cujo registro superior obrigatório não está nesta exportação foram deixados de fora."
+      },
       "limits": {
         "packageBytes": "Os arquivos deste inquilino somam {{actual}} bytes, mais do que os {{value}} bytes que um pacote pode conter.",
         "attachmentBytes": "{{actual}} arquivo(s) ultrapassam o limite de {{value}} bytes por arquivo e serão listados como exclusões.",

@@ -2655,6 +2655,26 @@
         "deferred": "Ingår inte i den här exporten",
         "attachment_unreadable": "Filen kunde inte läsas"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "Innehållet i kassaskåpet för inloggningsuppgifter och anslutningshemligheter exporteras aldrig.",
+        "PRODUCT_CATALOG": "Produktkatalogen och leverantörernas prislistor ingår inte i den här exporten.",
+        "PROVIDER_STATE": "Leverantörsuppgifter, kopplingar och inspelningar som bara finns hos leverantören exporteras aldrig; anslutningar måste auktoriseras på nytt.",
+        "MSP_PRIVATE_STORES": "Privata konversationslager och auktoriseringar som tillhör den förvaltande MSP:n ingår inte i den här exporten.",
+        "FILES_NOT_REQUESTED": "Den här exporten omfattade bara poster, så inget filinnehåll följer med.",
+        "FILE_UNREADABLE": "En fil kunde inte läsas, hade ändrats eller överskred en storleksgräns.",
+        "CONVERSATION_FILE_PRIVATE": "En konversationsbilaga som är privat för den förvaltande MSP:n utelämnades.",
+        "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
+        "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen har inte fälten {{fields}}.",
+        "COMMERCIAL_TIME": "{{count}} kommersiella tidposter utelämnades.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} dokument som skapats av faktureringen eller är kopplade till den, och innehållet som beror på dem, utelämnades.",
+        "DOCUMENTS_RESTRICTED": "{{count}} privata dokument, utkast, kommersiella eller oklassificerade dokument, och innehållet som beror på dem, utelämnades.",
+        "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
+        "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
+        "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades."
+      },
       "limits": {
         "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
         "attachmentBytes": "{{actual}} fil(er) är större än gränsen {{value}} byte per fil och listas som undantag.",

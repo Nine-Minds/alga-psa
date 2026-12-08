@@ -101,14 +101,24 @@ artifacts always agree:
 | `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
 | `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. |
 
-Cells beginning with `=`, `+`, `-`, `@`, a tab or a carriage return are prefixed with an apostrophe,
-so no spreadsheet executes exported text; entry names under `files/` are reduced to a sanitised
-basename and de-duplicated.
+Text cells beginning with `=`, `+`, `-`, `@`, a tab or a carriage return are prefixed with an
+apostrophe, so no spreadsheet executes exported text. Numbers the writer formats itself — a
+minor-unit money column and the decimal column beside it — are written as numbers, negative amounts
+included. Entry names under `files/` are reduced to a sanitised basename and de-duplicated.
 
 **Limits.** The dialog estimates record counts and file bytes before anything runs and names any AMP
-limit the tenant would exceed (`packages/migration-spec/src/limits.ts`). An over-limit file total can
-be worked around by exporting records only, which declares a files-not-requested exclusion. A limit
-hit mid-run fails the job with a message naming the limit and the entity.
+limit the tenant would exceed (`packages/migration-spec/src/limits.ts`), measured against the lower
+of the AMP package limit and the storage provider's own per-file ceiling
+(`STORAGE_LOCAL_MAX_FILE_SIZE` / `STORAGE_S3_MAX_FILE_SIZE`) — the artifact has to be storable, not
+only conforming. An over-limit file total can be worked around by exporting records only, which
+declares a files-not-requested exclusion. A limit hit mid-run fails the job with a message naming the
+limit and the entity.
+
+**Exclusions on the screen.** `exclusions.detail` in the package stays English: it is package
+content, covered by `content_sha256`. The export job row additionally stores a code and its values
+per statement, so the Exports screen renders the same statement from
+`importExport.export.exclusionDetails.*` in the admin's language and collapses repeated statements
+with a count.
 
 **Storage, download and retention.** Artifacts are stored under the tenant's own storage prefix as
 file-store objects with no `documents` row, so they never appear in a document list. They are served
@@ -118,13 +128,17 @@ at download time, requires a same-origin request, and streams the bytes under
 `Cache-Control: no-store`, `nosniff` and a sandbox CSP. Every download writes a
 `tenant_export_downloads` row. Artifacts expire 7 days after completion; the
 `tenant-export-retention` maintenance job deletes the bytes and marks the export `expired`, keeping
-who ran it and what it contained.
+who ran it and what it contained, including each artifact's size and digest. Artifact deletion goes
+through `StorageService.deleteSystemArtifact`: an export artifact is not a document, so no
+`DOCUMENT_DELETED` event is published for it, just as none is published when it is written.
 
 **One at a time.** `tenant_export_jobs` carries a partial unique index on `(tenant)` over the
 `queued` and `running` states, so starting an export is the slot claim and a second concurrent start
 is refused by the database. A cancel request is honoured at entity and file boundaries and deletes
 partial artifacts; an export whose worker died is reconciled to `failed` on the next list or detail
-read, which frees the slot.
+read, which frees the slot. A live export touches its row every minute, so a long write is not
+mistaken for a dead worker, and a worker whose row was ended under it deletes its own artifacts
+rather than leaving bytes retention would never sweep.
 
 ## Developer validation
 

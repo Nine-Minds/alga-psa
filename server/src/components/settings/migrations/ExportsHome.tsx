@@ -16,8 +16,10 @@ import {
   AMP_DOCS_URL,
   exportArtifactLabel,
   exportStateBadge,
+  formatMigrationCount,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
+  migrationEntityLabel,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -172,9 +174,9 @@ const ExportsHome = ({ onSelectExport }: ExportsHomeProps): React.JSX.Element =>
                             <span className="text-xs text-muted-foreground">
                               {t('importExport.export.home.progress', {
                                 defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
-                                entity: record.progress.entity,
-                                rows: record.progress.rows,
-                                files: record.progress.files,
+                                entity: migrationEntityLabel(record.progress.entity, t),
+                                rows: formatMigrationCount(record.progress.rows, i18n.language),
+                                files: formatMigrationCount(record.progress.files, i18n.language),
                               })}
                             </span>
                           )}

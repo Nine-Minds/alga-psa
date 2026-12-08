@@ -2655,6 +2655,26 @@
         "deferred": "Not part of this export",
         "attachment_unreadable": "File could not be read"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "Credential vault material and connection secrets are never exported.",
+        "PRODUCT_CATALOG": "The product catalog and vendor price lists are not part of this export.",
+        "PROVIDER_STATE": "Provider credentials, bindings and provider-only recordings are never exported; connections have to be authorized again.",
+        "MSP_PRIVATE_STORES": "Private conversation stores and authorizations that belong to the managing MSP are not part of this export.",
+        "FILES_NOT_REQUESTED": "This export was records only, so no file content travels with it.",
+        "FILE_UNREADABLE": "A file could not be read, had changed, or was over a size limit.",
+        "CONVERSATION_FILE_PRIVATE": "A conversation attachment private to the managing MSP was left out.",
+        "CONVERSATION_FILE_UNLINKED": "A conversation attachment whose message is not in this export was left out.",
+        "CONVERSATION_FILE_UNREADABLE": "A conversation attachment could not be read or was over a size limit.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: this installation does not have this record type.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: this installation does not have the fields {{fields}}.",
+        "COMMERCIAL_TIME": "{{count}} commercial time record(s) were left out.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "An inventory attribute with no declared field was left out.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.",
+        "DOCUMENTS_RESTRICTED": "{{count}} private, draft, commercial or unclassified document(s), and the content that depends on them, were left out.",
+        "FOLDER_RULE_UNCLASSIFIED": "A filing rule for commercial or unclassified content was left out.",
+        "THREAD_WITHOUT_ROOT": "Conversation details with no exported first message were left out; the messages themselves travel.",
+        "PARENT_UNAVAILABLE": "{{entity}}: records whose required parent is not in this export were left out."
+      },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
         "attachmentBytes": "{{actual}} file(s) are larger than the {{value}}-byte per-file limit and will be listed as exclusions.",

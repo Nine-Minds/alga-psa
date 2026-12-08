@@ -324,9 +324,23 @@ export interface TenantExportProgress {
   files: number;
 }
 
+/**
+ * One statement about what an export left out. `detail` is the English prose
+ * the package itself carries; `code` and its values are what the screens
+ * translate, so an exclusion reads in the admin's own language.
+ */
 export interface TenantExportExclusion {
   reason: string;
   detail: string;
+  code?: string;
+  /** AMP entity the statement is about, for the localized sentence. */
+  entity?: string;
+  /** Records, documents or fields the statement counts. */
+  count?: number;
+  /** Field names the statement lists. */
+  fields?: string;
+  /** How many exclusion rows in the package say exactly the same thing. */
+  occurrences?: number;
 }
 
 export interface TenantExportJobRecord {

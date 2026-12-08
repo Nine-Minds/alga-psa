@@ -14,6 +14,7 @@ import { estimateTenantExport, startTenantExport } from '@/lib/migrations/tenant
 import type { TenantExportEstimate, TenantExportFormat } from '@/lib/migrations/types';
 import {
   exportLimitMessage,
+  formatMigrationCount,
   migrationDisplayErrorMessage,
   migrationEntityLabel,
   type MigrationDisplayError,
@@ -37,7 +38,7 @@ interface NewExportDialogProps {
 }
 
 const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [estimate, setEstimate] = useState<TenantExportEstimate | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
   const [choice, setChoice] = useState<FormatChoice>('both');
@@ -101,8 +102,8 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               <p className="font-medium text-foreground">
                 {t('importExport.export.dialog.estimateTotals', {
                   defaultValue: '{{records}} records · {{files}} files · {{bytes}}',
-                  records: estimate.totalRows,
-                  files: estimate.fileCount,
+                  records: formatMigrationCount(estimate.totalRows, i18n.language),
+                  files: formatMigrationCount(estimate.fileCount, i18n.language),
                   bytes: formatBytes(estimate.fileBytes),
                 })}
               </p>
@@ -110,7 +111,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                 {listed.map(entity => (
                   <li key={entity.entity} className="flex justify-between gap-2">
                     <span>{migrationEntityLabel(entity.entity, t)}</span>
-                    <span className="font-medium text-foreground">{entity.count}</span>
+                    <span className="font-medium text-foreground">{formatMigrationCount(entity.count, i18n.language)}</span>
                   </li>
                 ))}
               </ul>
@@ -127,7 +128,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               <AlertDescription>
                 <ul className="space-y-1">
                   {estimate.exceeded.map(overage => (
-                    <li key={`${overage.limit}-${overage.entity ?? ''}`}>{exportLimitMessage(overage, t)}</li>
+                    <li key={`${overage.limit}-${overage.entity ?? ''}`}>{exportLimitMessage(overage, t, i18n.language)}</li>
                   ))}
                 </ul>
                 {estimate.fitsRecordsOnly && (

@@ -2655,6 +2655,26 @@
         "deferred": "Non fa parte di questa esportazione",
         "attachment_unreadable": "Non è stato possibile leggere il file"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "Il contenuto della cassaforte delle credenziali e i segreti di connessione non vengono mai esportati.",
+        "PRODUCT_CATALOG": "Il catalogo prodotti e i listini dei fornitori non fanno parte di questa esportazione.",
+        "PROVIDER_STATE": "Credenziali del provider, associazioni e registrazioni presenti solo presso il provider non vengono mai esportate; le connessioni devono essere autorizzate di nuovo.",
+        "MSP_PRIVATE_STORES": "Gli archivi di conversazione privati e le autorizzazioni dell’MSP che gestisce il tenant non fanno parte di questa esportazione.",
+        "FILES_NOT_REQUESTED": "Questa esportazione comprendeva solo i record, quindi non viaggia alcun contenuto dei file.",
+        "FILE_UNREADABLE": "Un file non era leggibile, era cambiato o superava un limite di dimensione.",
+        "CONVERSATION_FILE_PRIVATE": "Un allegato di conversazione privato dell’MSP che gestisce il tenant è stato escluso.",
+        "CONVERSATION_FILE_UNLINKED": "Un allegato di conversazione il cui messaggio non è in questa esportazione è stato escluso.",
+        "CONVERSATION_FILE_UNREADABLE": "Un allegato di conversazione non era leggibile o superava un limite di dimensione.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone di questo tipo di record.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone dei campi {{fields}}.",
+        "COMMERCIAL_TIME": "{{count}} inserimenti ore commerciali sono stati esclusi.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Un attributo di inventario senza un campo dichiarato è stato escluso.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} documenti generati dalla fatturazione o collegati ad essa, insieme ai contenuti che dipendono da loro, sono stati esclusi.",
+        "DOCUMENTS_RESTRICTED": "{{count}} documenti privati, in bozza, commerciali o non classificati, insieme ai contenuti che dipendono da loro, sono stati esclusi.",
+        "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
+        "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
+        "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi."
+      },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
         "attachmentBytes": "{{actual}} file superano il limite di {{value}} byte per file e saranno elencati come esclusioni.",

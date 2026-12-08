@@ -15,6 +15,7 @@ import { writeCsvBundle } from './csvBundle';
 import {
   WorkspaceExportCancelledError,
   WorkspaceExportLimitError,
+  type WorkspaceExclusionNote,
   type WorkspaceExportProgressUpdate,
 } from './workspaceExport';
 import {
@@ -354,6 +355,66 @@ const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
   csv: 'application/zip',
 };
 
+/**
+ * Exclusions declared outside the record extractor, by the stable
+ * `package_record_id` their producer gives them. Everything else arrives as a
+ * structured note through `signals.onExclusion`.
+ */
+const EXCLUSION_CODES_BY_ID: Record<string, string> = {
+  'credential-vault-excluded': 'CREDENTIALS',
+  'commercial-catalog-excluded': 'PRODUCT_CATALOG',
+  'provider-state-excluded': 'PROVIDER_STATE',
+  'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
+  'files-not-requested': 'FILES_NOT_REQUESTED',
+};
+
+const EXCLUSION_CODES_BY_PREFIX: Array<[string, string]> = [
+  ['unreadable-file:', 'FILE_UNREADABLE'],
+  ['private-conversation-file:', 'CONVERSATION_FILE_PRIVATE'],
+  ['unlinked-conversation-file:', 'CONVERSATION_FILE_UNLINKED'],
+  ['unreadable-conversation-file:', 'CONVERSATION_FILE_UNREADABLE'],
+];
+
+function exclusionCode(packageRecordId: string): string | undefined {
+  return (
+    EXCLUSION_CODES_BY_ID[packageRecordId] ??
+    EXCLUSION_CODES_BY_PREFIX.find(([prefix]) => packageRecordId.startsWith(prefix))?.[1]
+  );
+}
+
+/**
+ * The package's exclusion rows as the exports screen shows them: one entry per
+ * distinct statement, with the code and values that let it be translated, and
+ * the number of rows that said the same thing.
+ */
+export function summarizeExclusions(
+  rows: ReadonlyArray<{ package_record_id: string; reason: string; detail: string }>,
+  notes: ReadonlyMap<string, WorkspaceExclusionNote>
+): TenantExportExclusion[] {
+  const grouped = new Map<string, TenantExportExclusion>();
+  for (const row of rows) {
+    const packageRecordId = String(row.package_record_id);
+    const note = notes.get(packageRecordId);
+    const code = note?.code ?? exclusionCode(packageRecordId);
+    const detail = String(row.detail ?? '');
+    const key = [row.reason, code ?? '', note?.entity ?? '', note?.fields ?? '', note?.count ?? '', detail].join('|');
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.occurrences = (existing.occurrences ?? 1) + 1;
+      continue;
+    }
+    grouped.set(key, {
+      reason: String(row.reason),
+      detail,
+      ...(code ? { code } : {}),
+      ...(note?.entity ? { entity: note.entity } : {}),
+      ...(note?.count != null ? { count: note.count } : {}),
+      ...(note?.fields ? { fields: note.fields } : {}),
+    });
+  }
+  return [...grouped.values()];
+}
+
 async function sha256OfFile(path: string): Promise<string> {
   const hash = createHash('sha256');
   await pipeline(createReadStream(path), async source => {
@@ -452,7 +513,11 @@ async function runTenantExport(context: {
 
   const progress: TenantExportProgress = { entity: null, entitiesDone: 0, entitiesTotal: 0, rows: 0, files: 0 };
   let lastWrite = 0;
+  const notes = new Map<string, WorkspaceExclusionNote>();
   const signals = {
+    onExclusion: (note: WorkspaceExclusionNote) => {
+      notes.set(note.packageRecordId, note);
+    },
     onProgress: async (update: WorkspaceExportProgressUpdate) => {
       progress.entity = update.entity;
       if (update.entitiesDone != null) progress.entitiesDone = update.entitiesDone;
@@ -473,10 +538,7 @@ async function runTenantExport(context: {
     const rowCounts = Object.fromEntries(
       Object.entries(snapshot.rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
     );
-    const exclusions: TenantExportExclusion[] = (snapshot.rows.exclusions ?? []).map(exclusion => ({
-      reason: exclusion.reason,
-      detail: exclusion.detail,
-    }));
+    const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
 
     if (record.formats.includes('amp')) {

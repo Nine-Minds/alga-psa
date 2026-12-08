@@ -2655,6 +2655,26 @@
         "deferred": "Ne fait pas partie de cette exportation",
         "attachment_unreadable": "Le fichier n’a pas pu être lu"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "Le contenu du coffre d’identifiants et les secrets de connexion ne sont jamais exportés.",
+        "PRODUCT_CATALOG": "Le catalogue de produits et les listes de prix fournisseurs ne font pas partie de cet export.",
+        "PROVIDER_STATE": "Les identifiants de fournisseur, les liaisons et les enregistrements conservés uniquement chez le fournisseur ne sont jamais exportés ; les connexions doivent être autorisées à nouveau.",
+        "MSP_PRIVATE_STORES": "Les espaces de conversation privés et les autorisations du MSP gestionnaire ne font pas partie de cet export.",
+        "FILES_NOT_REQUESTED": "Cet export ne portait que sur les enregistrements : aucun contenu de fichier ne l’accompagne.",
+        "FILE_UNREADABLE": "Un fichier était illisible, avait changé ou dépassait une limite de taille.",
+        "CONVERSATION_FILE_PRIVATE": "Une pièce jointe de conversation privée du MSP gestionnaire a été laissée de côté.",
+        "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
+        "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas des champs {{fields}}.",
+        "COMMERCIAL_TIME": "{{count}} entrées de temps commerciales ont été laissées de côté.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} documents issus de la facturation ou liés au commerce, ainsi que le contenu qui en dépend, ont été laissés de côté.",
+        "DOCUMENTS_RESTRICTED": "{{count}} documents privés, en brouillon, commerciaux ou non classés, ainsi que le contenu qui en dépend, ont été laissés de côté.",
+        "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
+        "THREAD_WITHOUT_ROOT": "Les informations de conversation sans premier message exporté ont été laissées de côté ; les messages eux-mêmes sont inclus.",
+        "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté."
+      },
       "limits": {
         "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",
         "attachmentBytes": "{{actual}} fichier(s) dépassent la limite de {{value}} octets par fichier et seront énumérés comme exclusions.",

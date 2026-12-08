@@ -13,8 +13,10 @@ import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/ten
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
+  exportExclusionDetailMessage,
   exportExclusionReasonLabel,
   exportStateBadge,
+  formatMigrationCount,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
   migrationEntityLabel,
@@ -90,7 +92,10 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
 
   const byReason = new Map<string, string[]>();
   for (const exclusion of record?.exclusions ?? []) {
-    byReason.set(exclusion.reason, [...(byReason.get(exclusion.reason) ?? []), exclusion.detail]);
+    byReason.set(exclusion.reason, [
+      ...(byReason.get(exclusion.reason) ?? []),
+      exportExclusionDetailMessage(exclusion, t),
+    ]);
   }
   const counts = Object.entries(record?.rowCounts ?? {})
     .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
@@ -161,9 +166,9 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                 <p className="text-muted-foreground">
                   {t('importExport.export.home.progress', {
                     defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
-                    entity: record.progress.entity,
-                    rows: record.progress.rows,
-                    files: record.progress.files,
+                    entity: migrationEntityLabel(record.progress.entity, t),
+                    rows: formatMigrationCount(record.progress.rows, i18n.language),
+                    files: formatMigrationCount(record.progress.files, i18n.language),
                   })}
                 </p>
               )}
@@ -223,7 +228,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                   {counts.map(([entity, count]) => (
                     <li key={entity} className="flex justify-between gap-2">
                       <span className="text-muted-foreground">{migrationEntityLabel(entity, t)}</span>
-                      <span className="font-medium text-foreground">{count}</span>
+                      <span className="font-medium text-foreground">{formatMigrationCount(count, i18n.language)}</span>
                     </li>
                   ))}
                 </ul>

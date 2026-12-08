@@ -2655,6 +2655,26 @@
         "deferred": "No forma parte de esta exportación",
         "attachment_unreadable": "No se pudo leer el archivo"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "El contenido del almacén de credenciales y los secretos de conexión nunca se exportan.",
+        "PRODUCT_CATALOG": "El catálogo de productos y las listas de precios de proveedores no forman parte de esta exportación.",
+        "PROVIDER_STATE": "Las credenciales, las vinculaciones y las grabaciones que solo existen en el proveedor nunca se exportan; las conexiones deben autorizarse de nuevo.",
+        "MSP_PRIVATE_STORES": "Los almacenes de conversaciones privadas y las autorizaciones del MSP que gestiona este inquilino no forman parte de esta exportación.",
+        "FILES_NOT_REQUESTED": "Esta exportación incluyó solo registros, por lo que no viaja ningún contenido de archivos.",
+        "FILE_UNREADABLE": "No se pudo leer un archivo, había cambiado o superaba un límite de tamaño.",
+        "CONVERSATION_FILE_PRIVATE": "Se omitió un adjunto de conversación privado del MSP que gestiona este inquilino.",
+        "CONVERSATION_FILE_UNLINKED": "Se omitió un adjunto de conversación cuyo mensaje no está en esta exportación.",
+        "CONVERSATION_FILE_UNREADABLE": "No se pudo leer un adjunto de conversación o superaba un límite de tamaño.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de este tipo de registro.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de los campos {{fields}}.",
+        "COMMERCIAL_TIME": "Se omitieron {{count}} entradas de tiempo comerciales.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
+        "DOCUMENTS_COMMERCIAL": "Se omitieron {{count}} documentos generados por la facturación o vinculados a ella, junto con el contenido que depende de ellos.",
+        "DOCUMENTS_RESTRICTED": "Se omitieron {{count}} documentos privados, en borrador, comerciales o sin clasificar, junto con el contenido que depende de ellos.",
+        "FOLDER_RULE_UNCLASSIFIED": "Se omitió una regla de archivado para contenido comercial o sin clasificar.",
+        "THREAD_WITHOUT_ROOT": "Se omitieron los datos de conversaciones sin un primer mensaje exportado; los mensajes en sí viajan en la exportación.",
+        "PARENT_UNAVAILABLE": "{{entity}}: se omitieron los registros cuyo registro superior obligatorio no está en esta exportación."
+      },
       "limits": {
         "packageBytes": "Los archivos de este inquilino suman {{actual}} bytes, más de los {{value}} bytes que puede contener un paquete.",
         "attachmentBytes": "{{actual}} archivo(s) superan el límite de {{value}} bytes por archivo y se enumerarán como exclusiones.",

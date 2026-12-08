@@ -2655,6 +2655,26 @@
         "deferred": "Hoort niet bij deze export",
         "attachment_unreadable": "Bestand kon niet worden gelezen"
       },
+      "exclusionDetails": {
+        "CREDENTIALS": "De inhoud van de kluis met inloggegevens en verbindingsgeheimen worden nooit geëxporteerd.",
+        "PRODUCT_CATALOG": "De productcatalogus en de prijslijsten van leveranciers maken geen deel uit van deze export.",
+        "PROVIDER_STATE": "Inloggegevens van providers, koppelingen en opnamen die alleen bij de provider staan, worden nooit geëxporteerd; verbindingen moeten opnieuw worden geautoriseerd.",
+        "MSP_PRIVATE_STORES": "Privéopslag van gesprekken en autorisaties van de beherende MSP maken geen deel uit van deze export.",
+        "FILES_NOT_REQUESTED": "Deze export bevatte alleen records, dus er reist geen bestandsinhoud mee.",
+        "FILE_UNREADABLE": "Een bestand kon niet worden gelezen, was gewijzigd of overschreed een groottelimiet.",
+        "CONVERSATION_FILE_PRIVATE": "Een gespreksbijlage die privé is voor de beherende MSP is weggelaten.",
+        "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
+        "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie heeft de velden {{fields}} niet.",
+        "COMMERCIAL_TIME": "{{count}} commerciële tijdregistraties zijn weggelaten.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Een inventariskenmerk zonder gedeclareerd veld is weggelaten.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} documenten die uit de facturatie komen of daaraan gekoppeld zijn, en de inhoud die daarvan afhangt, zijn weggelaten.",
+        "DOCUMENTS_RESTRICTED": "{{count}} privé-, concept-, commerciële of niet-geclassificeerde documenten, en de inhoud die daarvan afhangt, zijn weggelaten.",
+        "FOLDER_RULE_UNCLASSIFIED": "Een opslagregel voor commerciële of niet-geclassificeerde inhoud is weggelaten.",
+        "THREAD_WITHOUT_ROOT": "Gespreksgegevens zonder geëxporteerd eerste bericht zijn weggelaten; de berichten zelf reizen mee.",
+        "PARENT_UNAVAILABLE": "{{entity}}: records waarvan het verplichte bovenliggende record niet in deze export zit, zijn weggelaten."
+      },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
         "attachmentBytes": "{{actual}} bestand(en) zijn groter dan de grens van {{value}} bytes per bestand en worden als uitsluiting vermeld.",

@@ -72,11 +72,40 @@ export interface WorkspaceExportProgressUpdate {
   files?: number;
 }
 
+/**
+ * What an exclusion says, in a form a screen can translate. The package itself
+ * keeps the English prose (`exclusions.detail` is package content and must not
+ * move); a caller that wants to show the same statement in the reader's
+ * language resolves the code instead.
+ */
+export interface WorkspaceExclusionNote {
+  packageRecordId: string;
+  reason: string;
+  detail: string;
+  code: WorkspaceExclusionCode;
+  entity?: string;
+  count?: number;
+  fields?: string;
+}
+
+export type WorkspaceExclusionCode =
+  | 'DOMAIN_NOT_PROVISIONED'
+  | 'FIELDS_NOT_PROVISIONED'
+  | 'COMMERCIAL_TIME'
+  | 'ASSET_ATTRIBUTE_UNDECLARED'
+  | 'DOCUMENTS_COMMERCIAL'
+  | 'DOCUMENTS_RESTRICTED'
+  | 'FOLDER_RULE_UNCLASSIFIED'
+  | 'THREAD_WITHOUT_ROOT'
+  | 'PARENT_UNAVAILABLE';
+
 /** Progress reporting and cancellation, checked at entity and file boundaries. */
 export interface WorkspaceExportSignals {
   onProgress?: (update: WorkspaceExportProgressUpdate) => void | Promise<void>;
   /** Throws (WorkspaceExportCancelledError) when the caller's export was cancelled. */
   assertNotCancelled?: () => void | Promise<void>;
+  /** Structured copy of each exclusion this snapshot declares. */
+  onExclusion?: (note: WorkspaceExclusionNote) => void;
 }
 
 export class WorkspaceExportCancelledError extends Error {
@@ -98,6 +127,13 @@ export class WorkspaceExportLimitError extends Error {
   }
 }
 
+/** Declare an exclusion: the package prose, plus the structured note a screen translates. */
+export type WorkspaceExclude = (
+  reason: 'deferred' | 'msp_private' | 'commercial',
+  detail: string,
+  note: { code: WorkspaceExclusionCode; entity?: string; count?: number; fields?: string }
+) => void;
+
 /** One explicit extractor map; every query shares the caller's tenant and MVCC snapshot. */
 export async function exportWorkspaceRecords(
   trx: Knex.Transaction,
@@ -108,8 +144,10 @@ export async function exportWorkspaceRecords(
 ): Promise<void> {
   const own = tenantDb(trx, tenant);
   const output = rows as Record<string, Record<string, unknown>[]>;
-  const exclude = (reason: 'deferred' | 'msp_private' | 'commercial', detail: string) => {
-    rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `workspace-exclusion-${rows.exclusions?.length ?? 0}`, reason, detail }];
+  const exclude: WorkspaceExclude = (reason, detail, note) => {
+    const packageRecordId = `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
+    rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: packageRecordId, reason, detail }];
+    signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
@@ -121,7 +159,7 @@ export async function exportWorkspaceRecords(
     if (!profile.includeBilling && AMP_BILLING_TABLES.includes(entity)) continue;
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
-      exclude('deferred', `${entity}: this installation does not provision the domain.`);
+      exclude('deferred', `${entity}: this installation does not provision the domain.`, { code: 'DOMAIN_NOT_PROVISIONED', entity });
       continue;
     }
     const fields = workspaceFields(entity);
@@ -133,7 +171,7 @@ export async function exportWorkspaceRecords(
     const info = await trx(mapping.table).columnInfo();
     for (const timestamp of ['created_at', 'updated_at']) if (info[timestamp]) columns.add(timestamp);
     const missing = [...columns].filter(column => !info[column]);
-    if (missing.length) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`);
+    if (missing.length) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`, { code: 'FIELDS_NOT_PROVISIONED', entity, fields: missing.join(', ') });
     for (const column of missing) columns.delete(column);
     let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(AMP_LIMITS.rowsPerEntity + 1);
     if (entity === 'work_messages') {
@@ -146,7 +184,7 @@ export async function exportWorkspaceRecords(
       for (const row of native) {
         if (await readTimeEntryBillingMode(trx, tenant, String(row[mapping.key])) === 'operational') operational.push(row);
       }
-      if (operational.length !== native.length) exclude('commercial', `${native.length - operational.length} commercial time record(s) excluded by the authoritative per-entry billing-mode reader.`);
+      if (operational.length !== native.length) exclude('commercial', `${native.length - operational.length} commercial time record(s) excluded by the authoritative per-entry billing-mode reader.`, { code: 'COMMERCIAL_TIME', entity, count: native.length - operational.length });
       native = operational;
     }
     if (native.length > AMP_LIMITS.rowsPerEntity) throw new WorkspaceExportLimitError('rowsPerEntity', entity, AMP_LIMITS.rowsPerEntity);
@@ -210,7 +248,7 @@ export async function exportWorkspaceRecords(
     const attributes = asset.attributes ?? {}, declared = new Set<string>((assetTypes.get(asset.asset_type) ?? []).map((field: { key: string }) => field.key));
     for (const [name, value] of Object.entries(attributes)) {
       if (['manufacturer', 'model'].includes(name)) continue; // first-class AMP columns
-      if (!declared.has(name)) { exclude('deferred', 'An inventory attribute without a declared field schema was excluded.'); continue; }
+      if (!declared.has(name)) { exclude('deferred', 'An inventory attribute without a declared field schema was excluded.', { code: 'ASSET_ATTRIBUTE_UNDECLARED' }); continue; }
       rows.custom_field_values = [...(rows.custom_field_values ?? []), { package_record_id: `asset-field:${rows.custom_field_values?.length ?? 0}`, entity_type: 'assets',
         entity_package_record_id: workspaceId('assets', asset.asset_id), field_name: name, value_json: JSON.stringify(value) }];
     }
@@ -259,8 +297,8 @@ export async function exportWorkspaceRecords(
   output.documents = (output.documents ?? []).filter(row => !blocked.has(String(row.source_record_id)));
   output.files = (output.files ?? []).filter(row => !blockedFiles.has(String(row.source_record_id)));
   if (blocked.size) {
-    if (profile.includeRestrictedDocuments) exclude('commercial', `${blocked.size} billing-generated or commercially linked document(s), with dependent content, omitted.`);
-    else exclude('msp_private', `${blocked.size} private, draft, commercial or unclassified document(s), with dependent content, omitted.`);
+    if (profile.includeRestrictedDocuments) exclude('commercial', `${blocked.size} billing-generated or commercially linked document(s), with dependent content, omitted.`, { code: 'DOCUMENTS_COMMERCIAL', count: blocked.size });
+    else exclude('msp_private', `${blocked.size} private, draft, commercial or unclassified document(s), with dependent content, omitted.`, { code: 'DOCUMENTS_RESTRICTED', count: blocked.size });
   }
   const included = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
   for (const linkEntity of ['document_links', 'asset_links']) {
@@ -277,7 +315,7 @@ export async function exportWorkspaceRecords(
       // A rule for a native kind AMP does not classify is still this tenant's own
       // filing convention; only the co-managed boundary drops it.
       if (profile.includeUnclassifiedFolderRules) return [row];
-      exclude('commercial', 'A folder rule for commercial or unclassified content was omitted.');
+      exclude('commercial', 'A folder rule for commercial or unclassified content was omitted.', { code: 'FOLDER_RULE_UNCLASSIFIED' });
       return [];
     }
     return [{ ...row, kind: target }];
@@ -288,14 +326,14 @@ export async function exportWorkspaceRecords(
   output.conversation_threads = (output.conversation_threads ?? []).filter(row => {
     const ticket = row.ticket_package_record_id != null, work = row.work_item_package_record_id != null;
     const valid = ticket !== work && (ticket ? row.root_ticket_message_package_record_id && !row.root_work_message_package_record_id : row.root_work_message_package_record_id && !row.root_ticket_message_package_record_id);
-    if (!valid) exclude('deferred', 'Conversation thread metadata without an included root message was excluded. Included message bodies are retained.');
+    if (!valid) exclude('deferred', 'Conversation thread metadata without an included root message was excluded. Included message bodies are retained.', { code: 'THREAD_WITHOUT_ROOT' });
     return Boolean(valid);
   });
   reconcileWorkspaceReferences(rows, exclude);
 
 }
 
-export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: (reason: 'deferred' | 'msp_private', detail: string) => void): void {
+export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: WorkspaceExclude): void {
   const output = rows as Record<string, Record<string, unknown>[]>;
   for (;;) {
     const ids = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
@@ -305,7 +343,7 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: (rea
         for (const edge of AMP_ENTITY_REFERENCES[entity]) {
           const column = edge.column, field = { required: edge.required, target: edge.targetTable };
           if (row[column] == null || !ids.get(field.target!)?.has(String(row[column]))) {
-            if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`); return false; }
+            if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity }); return false; }
             row[column] = null;
           }
         }
