@@ -84,6 +84,17 @@ const BUILT_IN_CATALOG_SEEDS: BuiltInCatalogSeed[] = [
     actionIds: ['assets.find_associated_tickets']
   },
   {
+    groupKey: 'asset',
+    label: 'Asset',
+    iconToken: 'asset',
+    tileKind: 'core-object',
+    description: 'Select the devices matching a condition, such as pending patches or a stale agent.',
+    defaultActionId: 'assets.find',
+    // Listed one by one, not `modules: ['assets']`: the maintenance actions and
+    // the ticket lookup stay in the groups they already belong to.
+    actionIds: ['assets.find'],
+  },
+  {
     groupKey: 'maintenance',
     label: 'Maintenance',
     iconToken: 'maintenance',
