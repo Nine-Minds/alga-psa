@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFake } from './fakeCoManagedDb';
 
-const gate = vi.hoisted(() => ({ served: true, flag: true as boolean | 'throw', flagCalls: 0, closureWired: true }));
+const gate = vi.hoisted(() => ({ served: true, flagCalls: 0, closureWired: true }));
 vi.mock('@alga-psa/db', async () => {
   const fake = await import('./fakeCoManagedDb');
   return { tenantDb: (db: any, tenant: string) => fake.fakeTenantDb(db, tenant), tenantTableMetadata: {},
@@ -9,7 +9,8 @@ vi.mock('@alga-psa/db', async () => {
 });
 vi.mock('@alga-psa/licensing', () => ({ countCoManagedCommittedSeats: async () => 0, resolveSelfHostTier: () => null,
   verifyLicense: () => null, retainHostedPsaUpgradeCandidate: async () => ({ seats: 0 }), HostedPsaUpgradeAdmissionError: class extends Error {} }));
-vi.mock('@alga-psa/core/features', () => ({ isFeatureFlagEnabled: async () => { gate.flagCalls += 1; if (gate.flag === 'throw') throw new Error('posthog down'); return gate.flag; } }));
+// Registered but unreachable: the upgrade gate evaluates no release flag.
+vi.mock('@alga-psa/core/features', () => ({ isFeatureFlagEnabled: async () => { gate.flagCalls += 1; return true; } }));
 vi.mock('@alga-psa/core/capability', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   serves: async () => ({ served: gate.served }),
@@ -30,12 +31,13 @@ function world(opts: { relationship?: boolean; upgradeRow?: boolean } = {}) {
   return db;
 }
 
-beforeEach(() => { delete process.env.FORCE_CAPABILITIES; gate.served = true; gate.flag = true; gate.flagCalls = 0; gate.closureWired = true; });
+beforeEach(() => { delete process.env.FORCE_CAPABILITIES; gate.served = true; gate.flagCalls = 0; gate.closureWired = true; });
 afterEach(() => { delete process.env.FORCE_CAPABILITIES; });
 
 describe('resolveCoManagedUpgradeAccess', () => {
-  it('customer: flag on, serves, customer-side relationship', async () => {
+  it('customer: serves, customer-side relationship, and no flag evaluated', async () => {
     expect(await resolveCoManagedUpgradeAccess(world({ relationship: true }), CUSTOMER)).toBe('customer');
+    expect(gate.flagCalls).toBe(0);
   });
   it('a serving customer is closed when its closure adapter is unavailable', async () => {
     gate.closureWired = false;
@@ -62,12 +64,8 @@ describe('resolveCoManagedUpgradeAccess', () => {
     expect(await resolveCoManagedUpgradeAccess(new Proxy({} as any, { get() { throw new Error('db touched'); } }), CUSTOMER)).toBe('closed');
     expect(gate.flagCalls).toBe(0);
   });
-  it('release flag off closes it for a former customer', async () => {
-    gate.flag = false; gate.served = false;
-    expect(await resolveCoManagedUpgradeAccess(world({ upgradeRow: true }), CUSTOMER)).toBe('closed');
-  });
-  it('a flag evaluation failure is closed', async () => {
-    gate.flag = 'throw';
-    expect(await resolveCoManagedUpgradeAccess(world({ relationship: true }), CUSTOMER)).toBe('closed');
+  it('a tenant with neither a relationship nor an upgrade row is closed', async () => {
+    gate.served = false;
+    expect(await resolveCoManagedUpgradeAccess(world(), CUSTOMER)).toBe('closed');
   });
 });

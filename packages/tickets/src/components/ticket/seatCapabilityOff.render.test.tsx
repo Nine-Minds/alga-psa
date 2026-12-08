@@ -18,8 +18,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_k: string, o?: any) => (typeof o === 'string' ? o : o?.defaultValue ?? _k) }),
 }));
 
-const OFF = { 'release-v2-0-feature': false, 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': false };
-const ON = { 'release-v2-0-feature': true, 'capability:co-managed-seat': true, 'capability:co-managed-seat:admit': true };
+const OFF = { 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': false };
+const ON = { 'capability:co-managed-seat': true, 'capability:co-managed-seat:admit': true };
 const bootstrap = (flags: Record<string, boolean>) =>
   ({ children }: { children: React.ReactNode }) => <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>{children}</FeatureFlagBootstrapProvider>;
 
@@ -44,8 +44,8 @@ describe('ticket responsibility chip and handoff', () => {
     expect(handTicketToClientIt).not.toHaveBeenCalled();
   });
 
-  it('release flag on but seat capability not served: still absent (the flag alone is not the capability)', () => {
-    const { container } = mountSlot({ ...OFF, 'release-v2-0-feature': true });
+  it('an unrelated flag bootstrapped but the seat capability not served: still absent (a flag is not the capability)', () => {
+    const { container } = mountSlot({ ...OFF, 'sample-release-flag': true });
     expect(container).toBeEmptyDOMElement();
   });
 

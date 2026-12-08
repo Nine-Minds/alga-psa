@@ -41,8 +41,8 @@ import Integration from '@/components/co-managed/CoManagedClientIntegration';
 import CoManagedOverview from '@/components/co-managed/CoManagedOverview';
 import CoManagedSeatArrangementEnd from '@/components/co-managed/CoManagedSeatArrangementEnd';
 
-const OFF = { 'release-v2-0-feature': false, 'capability:co-managed': false, 'capability:co-managed:admit': false, 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': false };
-const SEAT_ON = { ...OFF, 'release-v2-0-feature': true, 'capability:co-managed-seat': true, 'capability:co-managed-seat:admit': true };
+const OFF = { 'capability:co-managed': false, 'capability:co-managed:admit': false, 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': false };
+const SEAT_ON = { ...OFF, 'capability:co-managed-seat': true, 'capability:co-managed-seat:admit': true };
 const withBootstrap = (flags: Record<string, boolean | string>) =>
   ({ children }: { children: React.ReactNode }) => <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>{children}</FeatureFlagBootstrapProvider>;
 
@@ -67,7 +67,7 @@ describe('client co-managed tab', () => {
       children={(slots: any) => <div>{slots ? slots.tab.content : 'ordinary-client'}</div>} /></Wrapper>);
   };
 
-  it('seat capability off (release flag off): no seat tab content or chooser, and no seat read', async () => {
+  it('seat capability off (bootstrap says closed): no seat tab content or chooser, and no seat read', async () => {
     mount(OFF);
     expect(screen.getByText('ordinary-client')).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 0));

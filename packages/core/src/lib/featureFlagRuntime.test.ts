@@ -43,19 +43,19 @@ describe('FeatureFlags runtime', () => {
     const isFeatureEnabled = vi.fn(() => new Promise<undefined>((resolve) => { finish = resolve; }));
     const runtime = new FeatureFlags({ clientResolver: () => ({ isFeatureEnabled } as any) });
     const context = { tenantId: 'tenant-a' };
-    const requests = [runtime.evaluate('release-v2-0-feature', context), runtime.isEnabled('release-v2-0-feature', context)];
+    const requests = [runtime.evaluate('sample-release-flag', context), runtime.isEnabled('sample-release-flag', context)];
     await vi.waitFor(() => expect(isFeatureEnabled).toHaveBeenCalledTimes(1));
     finish(undefined);
     await expect(Promise.all(requests)).resolves.toEqual([{ status: 'unavailable', enabled: false }, false]);
 
-    runtime.setOverride('release-v2-0-feature', true);
-    await expect(runtime.evaluate('release-v2-0-feature', context)).resolves.toEqual({ status: 'evaluated', enabled: true });
-    runtime.clearOverride('release-v2-0-feature');
+    runtime.setOverride('sample-release-flag', true);
+    await expect(runtime.evaluate('sample-release-flag', context)).resolves.toEqual({ status: 'evaluated', enabled: true });
+    runtime.clearOverride('sample-release-flag');
     isFeatureEnabled.mockImplementation(async () => undefined);
-    await runtime.evaluate('release-v2-0-feature', { tenantId: 'tenant-b' });
+    await runtime.evaluate('sample-release-flag', { tenantId: 'tenant-b' });
     expect(isFeatureEnabled).toHaveBeenCalledTimes(2);
     runtime.clearCache();
-    await runtime.evaluate('release-v2-0-feature', context);
+    await runtime.evaluate('sample-release-flag', context);
     expect(isFeatureEnabled).toHaveBeenCalledTimes(3);
   });
 
@@ -66,13 +66,13 @@ describe('FeatureFlags runtime', () => {
       .mockResolvedValue(true);
     const runtime = new FeatureFlags({ clientResolver: () => ({ isFeatureEnabled } as any) });
     const context = { tenantId: 'tenant-a' };
-    const older = runtime.evaluate('release-v2-0-feature', context);
+    const older = runtime.evaluate('sample-release-flag', context);
     await vi.waitFor(() => expect(isFeatureEnabled).toHaveBeenCalledTimes(1));
     runtime.clearCache();
-    await expect(runtime.isEnabled('release-v2-0-feature', context)).resolves.toBe(true);
+    await expect(runtime.isEnabled('sample-release-flag', context)).resolves.toBe(true);
     finish(false);
     await older;
-    await expect(runtime.isEnabled('release-v2-0-feature', context)).resolves.toBe(true);
+    await expect(runtime.isEnabled('sample-release-flag', context)).resolves.toBe(true);
     expect(isFeatureEnabled).toHaveBeenCalledTimes(2);
   });
 
@@ -154,15 +154,15 @@ describe('FeatureFlags runtime', () => {
     const undefinedResult = new FeatureFlags({ clientResolver: () => ({ isFeatureEnabled: async () => undefined } as any) });
     const failedClient = new FeatureFlags({ clientResolver: () => ({ isFeatureEnabled: async () => { throw new Error('PostHog unavailable'); } } as any) });
 
-    await expect(evaluatedFalse.evaluate('release-v2-0-feature', { tenantId: 'tenant-a' }))
+    await expect(evaluatedFalse.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
       .resolves.toEqual({ status: 'evaluated', enabled: false });
-    await expect(missingClient.evaluate('release-v2-0-feature', { tenantId: 'tenant-a' }))
+    await expect(missingClient.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
       .resolves.toEqual({ status: 'unavailable', enabled: false });
-    await expect(undefinedResult.evaluate('release-v2-0-feature', { tenantId: 'tenant-a' }))
+    await expect(undefinedResult.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
       .resolves.toEqual({ status: 'unavailable', enabled: false });
-    await expect(failedClient.evaluate('release-v2-0-feature', { tenantId: 'tenant-a' }))
+    await expect(failedClient.evaluate('sample-release-flag', { tenantId: 'tenant-a' }))
       .resolves.toEqual({ status: 'unavailable', enabled: false });
-    await expect(failedClient.isEnabled('release-v2-0-feature', { tenantId: 'tenant-a' })).resolves.toBe(false);
+    await expect(failedClient.isEnabled('sample-release-flag', { tenantId: 'tenant-a' })).resolves.toBe(false);
   });
 
   it.each(['missing client', 'undefined result', 'client error'])('preserves boolean defaults without losing unavailable status on %s', async (failure) => {
@@ -177,9 +177,9 @@ describe('FeatureFlags runtime', () => {
 
     // Existing callers keep their flag-specific defaults, including defaults that enable a feature.
     await expect(runtime.isEnabled('enable_time_tracking', context)).resolves.toBe(true);
-    await expect(runtime.isEnabled('release-v2-0-feature', context)).resolves.toBe(false);
+    await expect(runtime.isEnabled('sample-release-flag', context)).resolves.toBe(false);
     // Gates receive the evaluation status independently of those fallback values.
     await expect(runtime.evaluate('enable_time_tracking', context)).resolves.toEqual({ status: 'unavailable', enabled: true });
-    await expect(runtime.evaluate('release-v2-0-feature', context)).resolves.toEqual({ status: 'unavailable', enabled: false });
+    await expect(runtime.evaluate('sample-release-flag', context)).resolves.toEqual({ status: 'unavailable', enabled: false });
   });
 });

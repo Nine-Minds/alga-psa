@@ -104,13 +104,13 @@
   {
     "id": "F018",
     "description": "boardNotificationRules.ts evaluates created, status_entered, customer_reply, and unassigned_escalation triggers against ticket filter predicates (only_when_unassigned, exclude_automated_alerts, filter_priority_ids, filter_category_ids, filter_ticket_origins) and partitions recipients into emailUsers, inAppUsers, emailAddresses, and chatChannels per rule delivery toggles.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
   },
   {
     "id": "F019",
     "description": "boardNotificationActions.ts loads, validates, and saves all extended rule triggers, filters, delivery channel toggles, escalation settings, and provider-agnostic chat_channel recipients with audit logging.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
   },
   {

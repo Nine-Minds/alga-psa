@@ -24,11 +24,10 @@ import { hasCoManagedEntitlement, coManagedParticipants } from '../../../../pack
 import { isCoManagedSeatEligible } from '../../../../packages/co-managed/src/seatCapability';
 import { readCoManagedFirstPurchasePhase } from '../../../../packages/licensing/src/lib/co-managed-first-purchase';
 import { admits } from '../../../../packages/core/src/lib/capability';
-import { registerFeatureFlagChecker } from '../../../../packages/core/src/lib/features';
 import React from 'react';
 import { getStripeService, StripeService } from '@ee/lib/stripe/StripeService';
 
-const holder = vi.hoisted(() => ({ db: null as unknown as Knex, flag: true as boolean | 'unavailable', user: { tenant: '', user_type: 'internal' } }));
+const holder = vi.hoisted(() => ({ db: null as unknown as Knex, user: { tenant: '', user_type: 'internal' } }));
 // The hosted page and its actions share the fixture's signed-in account admin. The catalog,
 // tenant data, surface gate, licensing operations and Stripe adapter all run normally.
 vi.mock('@alga-psa/auth', () => ({
@@ -111,11 +110,6 @@ async function state(view: string): Promise<any[]> {
 }
 
 beforeAll(async () => {
-  // Replace the provider at its registration boundary so both the boolean purchase-surface
-  // check and the status-aware capability gate exercise the real feature-flag API.
-  registerFeatureFlagChecker(async () => holder.flag === 'unavailable'
-    ? { status: 'unavailable', enabled: false }
-    : holder.flag);
   const connection = {
     host: process.env.DB_HOST || 'localhost',
     port: Number(process.env.DB_PORT || 5432),
@@ -241,12 +235,11 @@ async function setStripeQuantity(subscription: any, quantity: number): Promise<v
 
 describe('co-managed purchase against the Stripe emulator', () => {
   it('buys capacity, raises it only through delivered webhooks, and is admitted by the capability gate', async ({ onTestFinished }) => {
-    holder.flag = true;
     delete process.env.FORCE_CAPABILITIES;
     const { tenant, sponsor } = await sponsorFixture();
     await control('seed/subscription', { customer: CUSTOMER_ID, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
 
-    // Before any purchase the sponsor has no entitlement, so the gate refuses even with the flag on.
+    // Before any purchase the sponsor has no entitlement, so the gate refuses while the surface is open.
     expect(await hasCoManagedEntitlement(tenant, db)).toBe(false);
     expect((await admits('co-managed', tenant)).admitted).toBe(false);
     expect(await isCoManagedPurchaseSurfaceOpen(tenant)).toBe(true);
@@ -301,14 +294,16 @@ describe('co-managed purchase against the Stripe emulator', () => {
     // The reviewer's question: the purchase became an entitlement the capability gate accepts.
     expect(await hasCoManagedEntitlement(tenant, db)).toBe(true);
     expect(await admits('co-managed', tenant)).toMatchObject({ admitted: true, reasons: { admitted: 'open' } });
-    holder.flag = false;
+    // Co-managed is generally available, so the kill switch is the only thing that closes an
+    // entitled sponsor; the pool it already paid for is untouched either way.
+    process.env.FORCE_CAPABILITIES = 'co-managed:off';
     expect(await isCoManagedPurchaseSurfaceOpen(tenant)).toBe(false);
-    expect(await admits('co-managed', tenant)).toMatchObject({ admitted: false, reasons: { admitted: 'flag-off' } });
-    holder.flag = 'unavailable';
+    expect(await admits('co-managed', tenant)).toMatchObject({ admitted: false, reasons: { admitted: 'forced-off' } });
+    process.env.FORCE_CAPABILITIES = 'co-managed:maybe';
     expect(await isCoManagedPurchaseSurfaceOpen(tenant)).toBe(false);
-    expect(await admits('co-managed', tenant)).toMatchObject({ admitted: false, reasons: { admitted: 'flag-unavailable' } });
+    expect(await admits('co-managed', tenant)).toMatchObject({ admitted: false, reasons: { admitted: 'forced-malformed' } });
     expect(await getCoManagedEntitlementState(db, tenant)).toMatchObject({ capacity: 3, available: 3 });
-    holder.flag = true;
+    delete process.env.FORCE_CAPABILITIES;
     expect(await isCoManagedPurchaseSurfaceOpen(tenant)).toBe(true);
     expect(await admits('co-managed', tenant)).toMatchObject({ admitted: true, reasons: { admitted: 'open' } });
     process.env.FORCE_CAPABILITIES = 'co-managed:on';
@@ -508,16 +503,20 @@ describe('co-managed purchase against the Stripe emulator', () => {
     expect(await getCoManagedEntitlementState(db, tenant)).toMatchObject({ capacity: 6, allocated: 4 });
   }, HOOK_TIMEOUT);
 
+  // The two postures that are neutral by construction now that the capability carries no release
+  // flag: unconfigured offers short-circuit before the gate, and the kill switch answers from the
+  // environment alone (no eligibility resolver, so no co-managed read). A configured offer on an
+  // open kill switch does reach the gate's own entitlement read, which is the admission price of
+  // general availability.
   describe.each([
-    ['price id unset', undefined, true],
-    ['price id set, release flag off', CO_MANAGED_PRICE_ID, false],
-  ])('webhook neutrality on a database without co-managed tables (%s)', (_name, priceId, flag) => {
+    ['price id unset', undefined, undefined],
+    ['price id set, kill switch closed', CO_MANAGED_PRICE_ID, 'co-managed:off'],
+  ])('webhook neutrality on a database without co-managed tables (%s)', (_name, priceId, forced) => {
     it('runs the MSP seat handler and issues no SQL touching co_managed_*', async () => {
-      const previous = { price: process.env.STRIPE_CO_MANAGED_USER_PRICE_ID, db: holder.db, flag: holder.flag };
+      const previous = { price: process.env.STRIPE_CO_MANAGED_USER_PRICE_ID, db: holder.db };
       if (priceId) process.env.STRIPE_CO_MANAGED_USER_PRICE_ID = priceId; else delete process.env.STRIPE_CO_MANAGED_USER_PRICE_ID;
       holder.db = plainDb;
-      holder.flag = flag;
-      delete process.env.FORCE_CAPABILITIES;
+      if (forced) process.env.FORCE_CAPABILITIES = forced; else delete process.env.FORCE_CAPABILITIES;
       const statements: string[] = [];
       const listener = (query: { sql: string }) => statements.push(query.sql);
       plainDb.on('query', listener);
@@ -562,7 +561,7 @@ describe('co-managed purchase against the Stripe emulator', () => {
       } finally {
         plainDb.removeListener('query', listener);
         holder.db = previous.db;
-        holder.flag = previous.flag;
+        delete process.env.FORCE_CAPABILITIES;
         if (previous.price) process.env.STRIPE_CO_MANAGED_USER_PRICE_ID = previous.price; else delete process.env.STRIPE_CO_MANAGED_USER_PRICE_ID;
       }
     }, HOOK_TIMEOUT);
@@ -580,7 +579,6 @@ describe('co-managed purchase against the Stripe emulator', () => {
     });
 
     it('T003: in-flight, unpaid zero row, completed-but-unverified, then verified once; no second first charge in between', async () => {
-      holder.flag = true;
       delete process.env.FORCE_CAPABILITIES;
       // Its own Stripe customer: the emulator's subscriptions outlive a single test.
       const customer = `cus_first_${randomUUID().slice(0, 8)}`;

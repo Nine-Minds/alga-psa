@@ -33,6 +33,10 @@ import {
   unregisterInboundQuarantineNotificationSubscriber,
 } from './inboundQuarantineNotificationSubscriber';
 import {
+  registerWorkflowInAppNotificationSubscriber,
+  unregisterWorkflowInAppNotificationSubscriber,
+} from './workflowInAppNotificationSubscriber';
+import {
   registerProjectBillingPaymentStatusSubscriber,
   unregisterProjectBillingPaymentStatusSubscriber,
 } from './projectBillingPaymentStatusSubscriber';
@@ -69,6 +73,7 @@ const REGISTRATIONS: SubscriberRegistration[] = [
   { name: 'maintenanceJob', register: registerMaintenanceJobSubscriber },
   { name: 'inboundAuthPauseNotification', register: registerInboundAuthPauseNotificationSubscriber },
   { name: 'inboundQuarantineNotification', register: registerInboundQuarantineNotificationSubscriber },
+  { name: 'workflowInAppNotification', register: registerWorkflowInAppNotificationSubscriber },
   { name: 'projectBillingPaymentStatus', register: registerProjectBillingPaymentStatusSubscriber },
   { name: 'threecxPhonebook', register: registerThreecxPhonebookSubscriber },
   { name: 'coManagedRouting', register: registerCoManagedRoutingSubscriber },
@@ -95,6 +100,7 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'maintenanceJob', register: unregisterMaintenanceJobSubscriber },
   { name: 'inboundAuthPauseNotification', register: unregisterInboundAuthPauseNotificationSubscriber },
   { name: 'inboundQuarantineNotification', register: unregisterInboundQuarantineNotificationSubscriber },
+  { name: 'workflowInAppNotification', register: unregisterWorkflowInAppNotificationSubscriber },
   { name: 'webhook', register: unregisterWebhookSubscriber },
   { name: 'searchIndex', register: unregisterSearchIndexSubscriber },
   { name: 'inventoryNotification', register: unregisterInventoryNotificationSubscriber },

@@ -15,7 +15,7 @@ const TICKET_CAPABILITIES_BY_PRINCIPAL_KIND: Readonly<Record<string, Readonly<Ti
 });
 
 /**
- * Pure decision. A principal whose kind has a reduced set always gets it: the release flag decides whether
+ * Pure decision. A principal whose kind has a reduced set always gets it: the capability gate decides whether
  * seats exist, never how much of the screen an existing seat technician may see, so it fails closed.
  */
 export function resolveTicketViewerCapabilities(input: {
