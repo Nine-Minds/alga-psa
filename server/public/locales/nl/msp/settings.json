@@ -3113,6 +3113,7 @@
         "conversionFailed": "Deze import kon niet worden geconverteerd. Controleer de exportbestanden en probeer het opnieuw.",
         "workerUnavailable": "Deze installatie kan migratieconversie niet uitvoeren. Vraag uw beheerder de achtergrondworker te controleren.",
         "schedulingFailed": "De voorbereiding kon niet worden gestart. Upload de bestanden opnieuw en vraag uw beheerder de achtergrondworker te controleren.",
+        "preparationAbandoned": "De voorbereiding van deze import is gestopt voordat die klaar was, meestal doordat de achtergrondworker opnieuw is gestart. Upload de bestanden opnieuw.",
         "packageRejected": "Het geconverteerde pakket is niet door de validatie gekomen. Er is niets voorbereid.",
         "packageTooLarge": "Het geconverteerde pakket is groter dan deze installatie accepteert. Splits de export in kleinere imports.",
         "sourceUnreadable": "Een van de geüploade bestanden kon niet worden gelezen. Exporteer het opnieuw en probeer het nog eens.",

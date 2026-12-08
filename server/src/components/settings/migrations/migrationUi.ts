@@ -611,6 +611,10 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.schedulingFailed',
     defaultValue: 'Preparation could not be started. Upload the files again, and ask your administrator to check the background worker.',
   },
+  preparation_abandoned: {
+    key: 'importExport.migration.failures.preparationAbandoned',
+    defaultValue: 'Preparing this import stopped before it finished, usually because the background worker restarted. Upload the files again.',
+  },
   package_rejected: {
     key: 'importExport.migration.failures.packageRejected',
     defaultValue: 'The converted package did not pass validation. Nothing was staged.',

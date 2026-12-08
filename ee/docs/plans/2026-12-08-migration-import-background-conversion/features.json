@@ -707,5 +707,16 @@
       "FR15"
     ],
     "implemented": true
+  },
+  {
+    "id": "F071",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "A conversion whose host died mid-flight is given up by the retention sweep: the job becomes failed with a `preparation_abandoned` reason instead of converting forever",
+    "prdRefs": [
+      "FR13",
+      "FR11"
+    ],
+    "implemented": true
   }
 ]

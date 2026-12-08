@@ -3113,6 +3113,7 @@
         "conversionFailed": "This import could not be converted. Check the export files and try again.",
         "workerUnavailable": "This deployment cannot run migration conversion. Ask your administrator to check the background worker.",
         "schedulingFailed": "Preparation could not be started. Upload the files again, and ask your administrator to check the background worker.",
+        "preparationAbandoned": "Preparing this import stopped before it finished, usually because the background worker restarted. Upload the files again.",
         "packageRejected": "The converted package did not pass validation. Nothing was staged.",
         "packageTooLarge": "The converted package is larger than this deployment accepts. Split the export into smaller imports.",
         "sourceUnreadable": "One of the uploaded files could not be read. Export it again and retry.",

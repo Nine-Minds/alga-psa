@@ -3113,6 +3113,7 @@
         "conversionFailed": "Non è stato possibile convertire questa importazione. Controllare i file di esportazione e riprovare.",
         "workerUnavailable": "Questa installazione non può eseguire la conversione della migrazione. Chiedere all’amministrazione di controllare il worker in background.",
         "schedulingFailed": "Non è stato possibile avviare la preparazione. Caricare di nuovo i file e chiedere all’amministrazione di controllare il worker in background.",
+        "preparationAbandoned": "La preparazione di questa importazione si è interrotta prima di concludersi, in genere perché il worker in background è stato riavviato. Caricare di nuovo i file.",
         "packageRejected": "Il pacchetto convertito non ha superato la validazione. Non è stato preparato nulla.",
         "packageTooLarge": "Il pacchetto convertito è più grande di quanto questa installazione accetti. Suddividere l’esportazione in importazioni più piccole.",
         "sourceUnreadable": "Non è stato possibile leggere uno dei file caricati. Esportarlo di nuovo e riprovare.",

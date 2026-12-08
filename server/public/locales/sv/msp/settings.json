@@ -3113,6 +3113,7 @@
         "conversionFailed": "Den här importen kunde inte konverteras. Kontrollera exportfilerna och försök igen.",
         "workerUnavailable": "Den här installationen kan inte köra migreringskonvertering. Be administratören kontrollera bakgrundsarbetaren.",
         "schedulingFailed": "Förberedelsen kunde inte startas. Ladda upp filerna igen och be administratören kontrollera bakgrundsarbetaren.",
+        "preparationAbandoned": "Förberedelsen av den här importen avbröts innan den var klar, oftast för att bakgrundsarbetaren startades om. Ladda upp filerna igen.",
         "packageRejected": "Det konverterade paketet klarade inte valideringen. Ingenting mellanlagrades.",
         "packageTooLarge": "Det konverterade paketet är större än vad den här installationen tillåter. Dela upp exporten i mindre importer.",
         "sourceUnreadable": "En av de uppladdade filerna kunde inte läsas. Exportera den igen och försök på nytt.",

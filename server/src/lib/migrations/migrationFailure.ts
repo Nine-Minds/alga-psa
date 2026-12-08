@@ -19,6 +19,8 @@ export const MIGRATION_FAILURE_CODES = [
   'conversion_worker_unavailable',
   /** The preparation job could not be scheduled, so nothing will convert it. */
   'scheduling_failed',
+  /** The host converting this job stopped reporting and nothing came back for it. */
+  'preparation_abandoned',
   /** The produced package does not conform; findings are persisted. */
   'package_rejected',
   /** The produced package is larger than storage accepts. */

@@ -296,5 +296,14 @@
       "F013"
     ],
     "implemented": true
+  },
+  {
+    "id": "T031",
+    "commitGroup": "C05",
+    "description": "Unit: the sweep fails a converting job unstamped past three takeover windows, leaves a stamping attempt and every other state alone, and is a no-op before the failure_code column exists",
+    "featureIds": [
+      "F071"
+    ],
+    "implemented": true
   }
 ]

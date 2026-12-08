@@ -3125,6 +3125,7 @@
         "conversionFailed": "Nie udało się przekonwertować tego importu. Sprawdź pliki eksportu i spróbuj ponownie.",
         "workerUnavailable": "Ta instalacja nie może wykonać konwersji migracji. Poproś administratora o sprawdzenie procesu w tle.",
         "schedulingFailed": "Nie udało się rozpocząć przygotowania. Prześlij pliki ponownie i poproś administratora o sprawdzenie procesu w tle.",
+        "preparationAbandoned": "Przygotowanie tego importu zostało przerwane przed zakończeniem, zwykle z powodu ponownego uruchomienia procesu w tle. Prześlij pliki ponownie.",
         "packageRejected": "Przekonwertowany pakiet nie przeszedł walidacji. Nic nie zostało przygotowane.",
         "packageTooLarge": "Przekonwertowany pakiet jest większy, niż dopuszcza ta instalacja. Podziel eksport na mniejsze importy.",
         "sourceUnreadable": "Nie udało się odczytać jednego z przesłanych plików. Wyeksportuj go ponownie i spróbuj jeszcze raz.",

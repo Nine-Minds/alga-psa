@@ -3,6 +3,7 @@ import {
   cleanupMigrationSources,
   cleanupOrphanedMigrationUploads,
 } from '../migrations/cleanupAmpStaging';
+import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
@@ -62,6 +63,10 @@ export function registerServerMaintenanceJobs(): void {
       // before it asks for one, so a refusal there leaves them referenced by
       // nothing (FR14).
       await cleanupOrphanedMigrationUploads(knex, tenant);
+      // A conversion whose host was killed mid-flight recorded no reason, and
+      // nothing re-delivers it: without this the job stays `converting` and the
+      // screens poll it forever (FR13).
+      await reclaimAbandonedPreparations(knex, tenant);
     },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.expireDocumentUploadSessions, {

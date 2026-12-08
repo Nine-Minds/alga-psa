@@ -3113,6 +3113,7 @@
         "conversionFailed": "Dieser Import konnte nicht konvertiert werden. Prüfen Sie die Exportdateien und versuchen Sie es erneut.",
         "workerUnavailable": "In dieser Installation kann die Migrationskonvertierung nicht ausgeführt werden. Bitten Sie Ihre Administration, den Hintergrund-Worker zu prüfen.",
         "schedulingFailed": "Die Vorbereitung konnte nicht gestartet werden. Laden Sie die Dateien erneut hoch und bitten Sie Ihre Administration, den Hintergrund-Worker zu prüfen.",
+        "preparationAbandoned": "Die Vorbereitung dieses Imports wurde abgebrochen, bevor sie abgeschlossen war – meist weil der Hintergrund-Worker neu gestartet wurde. Laden Sie die Dateien erneut hoch.",
         "packageRejected": "Das konvertierte Paket hat die Prüfung nicht bestanden. Es wurde nichts bereitgestellt.",
         "packageTooLarge": "Das konvertierte Paket ist größer, als diese Installation akzeptiert. Teilen Sie den Export in kleinere Importe.",
         "sourceUnreadable": "Eine der hochgeladenen Dateien konnte nicht gelesen werden. Exportieren Sie sie erneut und versuchen Sie es noch einmal.",

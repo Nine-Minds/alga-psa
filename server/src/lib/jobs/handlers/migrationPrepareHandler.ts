@@ -43,6 +43,7 @@ import {
 import { downloadMigrationSources } from '@/lib/migrations/migrationSourceFiles';
 import { mspManagerImportNamespace, validateMspManagerFiles } from '@/lib/migrations/mspManagerUpload';
 import { packageDigest } from '@/lib/migrations/packageFile';
+import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '@/lib/migrations/preparationClaim';
 import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
 import { isMigrationSourceType, type MigrationSourceType } from '@/lib/migrations/types';
 
@@ -59,21 +60,6 @@ export interface MigrationPrepareJobData extends Record<string, unknown> {
  * staging are not — the work is already done.
  */
 const CLAIMABLE_STATES = ['uploaded', 'converting', 'failed'] as const;
-
-/**
- * How long a `converting` job may go unstamped before another attempt may take
- * it over. `converting` has to stay claimable — a host that died mid-conversion
- * would otherwise keep the job forever — but a live attempt must not be
- * converted a second time beside itself: pg-boss re-queues a job that outlives
- * its expiry, and two CE replicas would then convert the same sources twice,
- * each producing a differently-stamped package, so the first attempt's staging
- * would re-hash the second's bytes and fail an import that converted fine.
- *
- * The attempt stamps `updated_at` every {@link PREPARE_HEARTBEAT_MS}, so
- * "unstamped for five minutes" means the attempt is gone, not slow.
- */
-const PREPARE_CLAIM_STALE_MS = 5 * 60 * 1000;
-const PREPARE_HEARTBEAT_MS = 60 * 1000;
 
 /** Failures a second attempt could plausibly survive; the rest are terminal. */
 const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([

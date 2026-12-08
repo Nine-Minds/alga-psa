@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withMigrationApplyLock } from './migrationApplyLock';
+import type { MigrationFailureCode } from './migrationFailure';
+import { PREPARE_ABANDONED_MS } from './preparationClaim';
 
 /** Best-effort recovery on read screens; an unavailable apply endpoint must not block reads. */
 export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {
@@ -16,6 +18,37 @@ export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string
     // into a dependency of configuration/results. Apply itself remains strict.
     console.warn('Migration runner reconciliation unavailable; preserving current state.');
   }
+}
+
+/**
+ * Give up on conversions nothing is coming back for (FR13).
+ *
+ * A prepare attempt records a reason for every failure it survives, and stamps
+ * its claim while it runs. A host killed between the claim and the answer — a
+ * deploy, an OOM kill, an evicted pod — records nothing, and nothing re-delivers
+ * the job in time to notice: in Enterprise the activity has four hours before
+ * its timeout, and once both attempts are spent no delivery comes at all. The
+ * row stays `converting`, which both migration screens poll indefinitely, so
+ * the operator watches a spinner that resolves never.
+ *
+ * An unstamped claim older than {@link PREPARE_ABANDONED_MS} therefore becomes
+ * a failed job with a reason of its own. Nothing else is touched: the sources
+ * stay, so a later delivery or a re-upload can still convert them, and a slow
+ * attempt that wakes up and finishes still writes its own outcome over this one.
+ */
+export async function reclaimAbandonedPreparations(knex: Knex, tenant: string): Promise<number> {
+  if (!await knex.schema.hasColumn('migration_jobs', 'failure_code')) return 0;
+  return tenantDb(knex, tenant)
+    .table('migration_jobs')
+    .where({ state: 'converting' })
+    .where('updated_at', '<=', new Date(Date.now() - PREPARE_ABANDONED_MS))
+    .update({
+      state: 'failed',
+      failure_code: 'preparation_abandoned' satisfies MigrationFailureCode,
+      error: 'Preparation stopped reporting before it finished',
+      completed_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    });
 }
 
 function canRecover(job: { state: string }, runner: { status: string; metadata: any } | undefined): boolean {
