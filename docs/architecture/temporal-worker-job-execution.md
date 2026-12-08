@@ -106,6 +106,36 @@ worker's dist. `migration_prepare` shipped that way for one review round
 `server/src/test/unit/packaging/eePackagesRelocationAudit.contract.test.ts`
 ("keeps the Temporal worker free of OSS server-code imports").
 
+## A native job that touches tenant files needs storage env
+
+Moving a job into the worker moves **its environment**, not just its code. The
+worker is a separate deployment with its own env block, and
+`@alga-psa/storage` resolves its provider from that block alone
+(`packages/storage/src/config/storage.ts`):
+
+- `STORAGE_DEFAULT_PROVIDER` — **`local` when unset**, with
+  `STORAGE_LOCAL_BASE_PATH` (default `<cwd>/tmp/storage`) as its root.
+- `s3` additionally requires `EDITION=enterprise` (or
+  `NEXT_PUBLIC_EDITION=enterprise`) or `StorageProviderFactory` throws, plus
+  `STORAGE_S3_REGION/BUCKET/ENDPOINT/ACCESS_KEY/SECRET_KEY`.
+
+A worker that has the database but not these reads an empty directory inside its
+own container: every file the web pods stored is "not found", which looks like a
+deleted upload rather than a misconfiguration. `migration_prepare` (the first
+native job to read and write tenant files) therefore names the store it looked in
+on every storage failure (`describeStorageTarget`, `@alga-psa/jobs/lib/migrations/storageTarget`),
+and `initializeJobHandlersForWorker` warns at boot when the provider was never set.
+
+**Operator step when deploying a worker that runs such a job** — the values files
+live outside this repository (`nm-kube-config/temporal-worker`), so the image
+build does not carry them:
+
+| Deployment | What the worker needs |
+| --- | --- |
+| Hosted (S3/MinIO) | `STORAGE_DEFAULT_PROVIDER=s3` **and** `EDITION=enterprise`, alongside the `STORAGE_S3_*` values the server chart already sets (`alga-psa` chart: `config.storage.default_provider: s3`) |
+| Self-hosted compose | nothing — `docker-compose.ee.yaml` sets `EDITION`, `STORAGE_DEFAULT_PROVIDER`, `STORAGE_LOCAL_BASE_PATH` and mounts the shared `files_data` volume on `temporal-worker` |
+| Self-hosted Kubernetes | the same storage env and (for `local`) the same `ReadWriteMany` files volume the server mounts |
+
 ## Build gotchas seen here
 
 - **`cron-parser@4` is CJS with no statically-detectable named exports.** A

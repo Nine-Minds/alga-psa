@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { describeStorageTarget } from './storageTarget';
 
 /**
  * sha256 of a package on disk, read in chunks. This is the digest a job records
@@ -33,7 +34,7 @@ export async function withPackageFile<T>(
   try {
     source = await new StorageService().getFileReadStream(sourceFileId);
   } catch (error) {
-    throw new Error(`Stored migration package ${sourceFileId} could not be downloaded: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`Stored migration package ${sourceFileId} could not be downloaded (${await describeStorageTarget()}): ${error instanceof Error ? error.message : String(error)}`);
   }
   const directory = await mkdtemp(join(tmpdir(), 'amp-package-'));
   const packagePath = join(directory, 'package.amp');

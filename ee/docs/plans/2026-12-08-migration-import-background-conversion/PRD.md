@@ -284,6 +284,24 @@ job handler. No new metrics are in scope.
 
 Schema changes are additive. Existing jobs keep their states.
 
+**Operator step, once, with step 5.** Step 5 makes the Temporal worker a reader
+and writer of tenant files, and `@alga-psa/storage` picks its provider from the
+worker's own environment. The hosted worker's values live outside this
+repository (`nm-kube-config/temporal-worker`) and set `STORAGE_S3_*` but no
+`STORAGE_DEFAULT_PROVIDER` and no `EDITION`, so without this step the provider
+falls back to `local`, the worker reads an empty directory of its own container
+and every Enterprise import ends `failed` / `source_missing`:
+
+- `STORAGE_DEFAULT_PROVIDER=s3` **and** `EDITION=enterprise` on the
+  `temporal-worker` deployment, alongside the `STORAGE_S3_*` values it already
+  has (the `alga-psa` chart sets `config.storage.default_provider: s3` for the
+  web pods).
+- Self-hosted compose needs nothing: `docker-compose.ee.yaml` carries the
+  provider, the base path and the shared `files_data` volume.
+- Diagnosing it afterwards: a storage failure in prepare names the store the
+  host looked in, and the worker warns at boot when no provider was set. See
+  `docs/architecture/temporal-worker-job-execution.md`.
+
 ## Commit Groups
 
 Implementation lands as one commit per group, in this order. Each feature and

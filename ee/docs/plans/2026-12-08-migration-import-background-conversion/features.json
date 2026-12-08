@@ -728,5 +728,16 @@
       "FR15"
     ],
     "implemented": true
+  },
+  {
+    "id": "F073",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "The Temporal worker resolves the server's file store: the EE stack gives it the provider, the edition the provider factory checks and the shared files volume, it warns at boot when no provider was set, and every storage failure in prepare names the store the host looked in",
+    "prdRefs": [
+      "FR15",
+      "FR12"
+    ],
+    "implemented": true
   }
 ]

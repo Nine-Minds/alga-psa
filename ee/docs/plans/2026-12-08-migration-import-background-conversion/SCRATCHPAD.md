@@ -376,6 +376,62 @@ move mechanical.
   (`migration-apply-forwarding.test.ts`). Both fail on a `@/…` import that
   type-checks.
 
+## Fourth review round (the worker had no file store)
+
+C07 moved conversion into the Temporal worker but moved only the **code**. The
+worker is its own deployment with its own environment, and
+`packages/storage/src/config/storage.ts` resolves the provider from that
+environment alone: `STORAGE_DEFAULT_PROVIDER` (`local` when unset, rooted at
+`STORAGE_LOCAL_BASE_PATH` or `<cwd>/tmp/storage`), with `EDITION=enterprise`
+additionally required before `StorageProviderFactory` will build the s3
+provider. Neither `docker-compose.ee.yaml`'s `temporal-worker` (no storage env,
+no `files_data` mount, unlike `server` and `workflow-worker`) nor the hosted
+values (`STORAGE_S3_*` but no provider and no edition) set them. So in
+Enterprise — the deployment this plan exists to fix — prepare claimed the job,
+`downloadMigrationSources` looked for the uploaded sources in an empty
+directory inside the worker container, and every import ended `failed` /
+`source_missing` telling the operator to upload their files again.
+
+What this round changed:
+
+- `docker-compose.ee.yaml`: the worker now gets `EDITION`,
+  `STORAGE_DEFAULT_PROVIDER`, `STORAGE_LOCAL_BASE_PATH`, the `STORAGE_S3_*`
+  pass-through and the shared `files_data:/data/files` mount — the same shape
+  `docker-compose.e2e-emulators.yaml`'s worker already had, and the reason that
+  stack's EE job could have caught this.
+- The hosted values live in `nm-kube-config/temporal-worker`, outside this
+  repository, so they are an **operator step**, now written down in the PRD's
+  Rollout section and in `docs/architecture/temporal-worker-job-execution.md`
+  ("A native job that touches tenant files needs storage env"), with the
+  `EDITION=enterprise` half spelled out: `STORAGE_DEFAULT_PROVIDER=s3` alone
+  makes the factory throw "S3 storage provider is only available in Enterprise
+  Edition".
+- Diagnosis no longer depends on someone remembering this. Every storage read
+  failure in prepare names the store it looked in
+  (`describeStorageTarget`, `@alga-psa/jobs/lib/migrations/storageTarget`), so
+  the failure details read `provider=local basePath=/app/ee/temporal-workflows/tmp/storage`
+  instead of only "no longer available", and
+  `initializeJobHandlersForWorker` warns at boot when no provider was set (and
+  when s3 was asked for without the edition).
+- `migrationStorageTarget.test.ts` pins both halves: the failure text, and the
+  compose service's provider/edition/base-path/volume — the base path asserted
+  equal to the `server` service's, in the style of `storageLimitDefaults.test.ts`.
+
+Deliberately not done: making an unset provider refuse the job outright. A
+self-hosted EE stack on the local provider with a shared volume is a legitimate
+configuration where the default works, so a hard refusal would break working
+deployments; the boot warning plus the named store is what distinguishes
+misconfiguration from a deleted upload.
+
+Also this round: the two deleted body-carrying routes were still advertised in
+`docs/openapi/route-inventory.json`/`.csv` and `schema-coverage.json`, which
+feed `server/src/lib/api/openapi/backfill.ts` and therefore the three published
+`sdk/docs/openapi/*.json` specs. The inventory is surgically corrected (the two
+removed, `/api/migrations/jobs` added in the generator's own shape and sort
+order, rather than regenerating it and adding ~50 unrelated placeholder paths)
+and the specs regenerated from it with `npm run generate:openapi`, which is the
+artifact the drift gate checks.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package

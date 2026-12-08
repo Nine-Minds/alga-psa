@@ -67,6 +67,13 @@ them in the background, so a refusal that used to be an upload response is now a
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
+**Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
+worker, which reads the uploaded sources and writes the converted package with *its own*
+storage configuration. A worker without `STORAGE_DEFAULT_PROVIDER` (plus `EDITION=enterprise`
+and the `STORAGE_S3_*` values for s3) looks in an empty local directory and every import ends
+`failed` / `source_missing`, with the store it looked in named in the failure details. See
+[temporal-worker-job-execution.md](../../architecture/temporal-worker-job-execution.md#a-native-job-that-touches-tenant-files-needs-storage-env).
+
 The upload and job-creation behaviours are pinned by
 `server/src/test/integration/documentUploadSessions.integration.test.ts` and
 `server/src/test/unit/migrations/migrationJobCreationRoute.test.ts`; the job's own states by

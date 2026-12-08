@@ -18,6 +18,7 @@ import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { ConversionWorkerError } from './conversionWorker';
+import { describeStorageTarget } from './storageTarget';
 
 export interface MigrationSourceRequest {
   fileId: string;
@@ -37,7 +38,9 @@ export interface DownloadedMigrationSource extends MigrationSourceRequest {
  *
  * Throws `ConversionWorkerError('source_missing')` when a file the job names is
  * no longer in storage — the job can say so rather than failing as an
- * unreadable export.
+ * unreadable export. The message names the store it looked in: a host that was
+ * never given the server's storage configuration looks in the wrong one, and
+ * that is indistinguishable from a deleted upload without it.
  */
 export async function downloadMigrationSources(
   files: readonly MigrationSourceRequest[],
@@ -53,7 +56,7 @@ export async function downloadMigrationSources(
       source = await storage.getFileReadStream(file.fileId);
     } catch (error) {
       throw new ConversionWorkerError('source_missing',
-        `Migration source file ${file.fileId} could not be read from storage: ${error instanceof Error ? error.message : String(error)}`);
+        `Migration source file ${file.fileId} could not be read from storage (${await describeStorageTarget()}): ${error instanceof Error ? error.message : String(error)}`);
     }
     const digest = createHash('sha256');
     let size = 0;

@@ -113,6 +113,35 @@ async function runWithTenant<T>(
 }
 
 /**
+ * Say at boot when this worker cannot reach the files its native jobs read.
+ *
+ * `@alga-psa/storage` resolves its provider from the hosting process's own
+ * environment: `STORAGE_DEFAULT_PROVIDER` (`local` when unset) plus
+ * `EDITION=enterprise` for s3. A worker deployment that was given the database
+ * but not the server's storage configuration therefore looks for uploaded
+ * migration sources in an empty directory of its own container and fails every
+ * import — a configuration mistake that otherwise only shows up as an operator
+ * being told to upload their files again.
+ */
+function warnOnUnconfiguredFileStorage(): void {
+  const provider = process.env.STORAGE_DEFAULT_PROVIDER;
+  const enterprise =
+    process.env.EDITION === 'enterprise' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
+  if (!provider) {
+    logger.warn('No STORAGE_DEFAULT_PROVIDER: native jobs will read tenant files from the local provider', {
+      basePath: process.env.STORAGE_LOCAL_BASE_PATH ?? `${process.cwd()}/tmp/storage`,
+      action: 'set STORAGE_DEFAULT_PROVIDER (and EDITION=enterprise plus STORAGE_S3_* for s3) to the values the server uses',
+    });
+    return;
+  }
+  if (provider === 's3' && !enterprise) {
+    logger.warn('STORAGE_DEFAULT_PROVIDER=s3 without EDITION=enterprise: the storage provider will refuse to start', {
+      action: 'set EDITION=enterprise on this worker',
+    });
+  }
+}
+
+/**
  * Initialize the job handler registry for Temporal worker
  *
  * This should be called during worker startup to populate the registry
@@ -292,6 +321,11 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // AMP preparation is native (FR15): conversion and validation happen in this
   // worker's own process — in a thread with a memory ceiling — rather than
   // being forwarded to a web pod, which is what blocked one in production.
+  // Running it here makes this worker a reader and writer of tenant files, and
+  // @alga-psa/storage picks its provider from this process's environment, not
+  // the server's: a worker deployment without the server's storage
+  // configuration reads an empty local directory and fails every import.
+  warnOnUnconfiguredFileStorage();
   try {
     selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
     registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
