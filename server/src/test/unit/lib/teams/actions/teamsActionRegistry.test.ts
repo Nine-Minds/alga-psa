@@ -45,6 +45,7 @@ const {
     resolveTeamsTicketByReference: vi.fn(),
     searchTeamsTickets: vi.fn(),
     updateTeamsTicketAssignee: vi.fn(),
+    updateTeamsTicketStatus: vi.fn(),
   },
 }));
 
@@ -102,7 +103,7 @@ function buildIntegrationState(overrides: Record<string, unknown> = {}) {
     selectedProfileId: 'profile-1',
     installStatus: 'active',
     enabledCapabilities: ['personal_bot', 'message_extension', 'personal_tab', 'activity_notifications'],
-    allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+    allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response', 'change_status'],
     appId: 'teams-app-1',
     packageMetadata: {
       baseUrl: 'https://example.test',
@@ -160,6 +161,7 @@ describe('teamsActionRegistry', () => {
       'create_ticket_from_message',
       'update_from_message',
       'assign_ticket',
+      'change_status',
       'add_note',
       'reply_to_contact',
       'log_time',
@@ -189,6 +191,16 @@ describe('teamsActionRegistry', () => {
       operation: 'mutation',
       targetEntityTypes: ['ticket'],
       businessOperations: ['TicketService.update', 'TicketService.addComment'],
+    });
+
+    expect(definitions.find((definition) => definition.id === 'change_status')).toMatchObject({
+      operation: 'mutation',
+      targetEntityTypes: ['ticket'],
+      requiredInputs: [
+        expect.objectContaining({ name: 'ticketId', type: 'entity', required: true }),
+        expect.objectContaining({ name: 'statusId', type: 'string', required: true }),
+      ],
+      businessOperations: ['TicketService.update'],
     });
   });
 
@@ -688,6 +700,85 @@ describe('teamsActionRegistry', () => {
         code: 'not_configured',
       },
     });
+  });
+
+  it('executes change_status through updateTeamsTicketStatus, refreshes the ticket target, and honors tenant allowed_actions and RBAC', async () => {
+    teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+      ticket_id: 'ticket-1',
+      ticket_number: 'T-101',
+      title: 'Broken VPN',
+      status_name: 'In Progress',
+    } as any);
+    teamsPsaDataMocks.updateTeamsTicketStatus.mockResolvedValue({
+      ticketId: 'ticket-1',
+      previousStatusId: 'status-open',
+      statusId: 'status-in-progress',
+      statusName: 'In Progress',
+      isClosed: false,
+      changed: true,
+    });
+
+    const normalized = normalizeTeamsActionRequest({
+      actionId: 'change_status',
+      surface: 'bot',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      target: { entityType: 'ticket', ticketId: 'ticket-1' },
+      input: { statusId: 'status-in-progress' },
+    });
+    expect(normalized.normalizedInput).toEqual({
+      ticketId: 'ticket-1',
+      statusId: 'status-in-progress',
+    });
+
+    const success = await executeTeamsAction({
+      actionId: 'change_status',
+      surface: 'bot',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      target: { entityType: 'ticket', ticketId: 'ticket-1' },
+      input: { statusId: 'status-in-progress' },
+    });
+
+    expect(success).toMatchObject({
+      success: true,
+      actionId: 'change_status',
+      summary: {
+        title: 'Ticket status updated',
+        text: 'Ticket T-101 status was updated to In Progress.',
+      },
+      target: {
+        entityType: 'ticket',
+        id: 'ticket-1',
+      },
+    });
+    expect(teamsPsaDataMocks.updateTeamsTicketStatus).toHaveBeenCalledWith({
+      ticketId: 'ticket-1',
+      tenantId: 'tenant-1',
+      statusId: 'status-in-progress',
+      user: expect.objectContaining({ user_id: 'user-1', tenant: 'tenant-1' }),
+    });
+
+    getTeamsIntegrationExecutionStateMock.mockResolvedValue(
+      buildIntegrationState({
+        allowedActions: ['assign_ticket', 'add_note'],
+      })
+    );
+    const disabled = await executeTeamsAction({
+      actionId: 'change_status',
+      surface: 'bot',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      target: { entityType: 'ticket', ticketId: 'ticket-1' },
+      input: { statusId: 'status-in-progress' },
+    });
+    expect(disabled).toMatchObject({
+      success: false,
+      error: {
+        code: 'capability_disabled',
+      },
+    });
+    expect(teamsPsaDataMocks.updateTeamsTicketStatus).toHaveBeenCalledTimes(1);
   });
 
   describe('assign_ticket guarded claim (onlyIfUnassigned)', () => {

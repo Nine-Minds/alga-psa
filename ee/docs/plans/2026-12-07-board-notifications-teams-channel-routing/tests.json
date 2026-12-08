@@ -44,7 +44,7 @@
   {
     "id": "T008",
     "description": "DB integration (S6): Teams change_status action updates tickets.status_id and records teams_audit_events for valid board statuses, and rejects cross-board status IDs, unauthorized callers, disabled allowed_actions, or unmet ticket close rules without mutating data.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F015"]
   },
   {
