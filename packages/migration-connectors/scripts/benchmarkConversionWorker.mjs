@@ -10,10 +10,25 @@
  */
 import { parentPort, workerData } from 'node:worker_threads';
 
+/**
+ * The parent hands over either the absolute loader module it was started with
+ * (`--import <path>`, which self-registers on import) or the bare name `tsx`,
+ * which has to be registered through its API — importing the package itself
+ * does not install hooks in time for the next import in this tick.
+ */
+async function registerLoader(loaderModule) {
+  if (/[\\/]/.test(loaderModule)) {
+    await import(loaderModule);
+    return;
+  }
+  const { register } = await import(`${loaderModule}/esm/api`);
+  register();
+}
+
 async function run() {
   const { connectorModule, loaderModule, inputDir, outputPath, namespace } = workerData;
   try {
-    if (loaderModule) await import(loaderModule);
+    if (loaderModule) await registerLoader(loaderModule);
     const { connectwisePsaCsvConnector } = await import(connectorModule);
     const result = await connectwisePsaCsvConnector.produce({ inputDir, outputPath, namespace });
     const rows = Object.values(result.rowCounts).reduce((sum, count) => sum + count, 0);

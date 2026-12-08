@@ -100,6 +100,37 @@
 - Worker `package.json` has no `@alga-psa/migration-*`, `storage`, `assets`,
   `inventory` or `clients` dependency.
 
+## The worker thread needs a loadable build (found while implementing C01)
+
+C05 assumes a worker thread can be pointed at the conversion code. It cannot,
+not as the packages ship today, and this is the thing to settle before C05
+starts.
+
+- `node -e "import('@alga-psa/migration-connectors')"` on Node 22.23 and 25
+  gets as far as `src/index.ts` — type stripping loads it — and then fails
+  `ERR_MODULE_NOT_FOUND` on `./framework`. Every relative import in
+  `migration-connectors`, `-sdk` and `-spec` is extensionless, which Node ESM
+  does not resolve for any extension, `.ts` included.
+- A worker thread does not inherit its parent's module customization hooks, so
+  even under `tsx` a `.ts` worker entry fails the same way. The benchmark's
+  worker is therefore a plain `.mjs` that imports the loader it is handed in
+  `workerData` before it imports the connector. That works for a benchmark; it
+  is not a production answer, because a `next start` web pod has no `tsx`.
+- So each host needs something different: the Temporal worker compiles these
+  packages into `dist` through its tsconfig paths and `tsc-alias --resolve-full-paths`
+  (which is what gives the emitted JS its extensions), and could run a compiled
+  worker entry. The Next server has no such build, and webpack will not emit a
+  worker entry file.
+- The ways out, roughly: give the three packages a real build and have the
+  worker entry import `dist`; or rewrite their relative imports with explicit
+  extensions (`allowImportingTsExtensions` + `rewriteRelativeImportExtensions`,
+  TS 5.7 has both) so plain Node can load the sources directly; or run
+  conversion in a child process in CE and keep worker threads for the Temporal
+  worker only. The first is the smallest change to the packages and the largest
+  to the images; the second touches every import in three packages but nothing
+  else; the third leaves CE's event loop as it is today.
+- Nothing in C01–C04 depends on this. C05's F019/F020 do, entirely.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package
