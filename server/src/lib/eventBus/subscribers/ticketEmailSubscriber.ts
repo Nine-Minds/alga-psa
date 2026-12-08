@@ -39,6 +39,7 @@ import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import {
   resolveBoardNotificationAudience,
   type AddressRecipient,
+  type BoardNotificationTicketContext,
   type ResolvedRecipient,
 } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
@@ -167,6 +168,24 @@ function shouldSendContactFacingTicketEmail(suppression: TicketNotificationSuppr
 
 function shouldSendInternalTicketEmail(suppression: TicketNotificationSuppression): boolean {
   return !suppression.suppressInternalNotifications;
+}
+
+function buildBoardNotificationTicketContext(ticket: {
+  assigned_to?: string | null;
+  priority_id?: string | null;
+  category_id?: string | null;
+  ticket_origin?: string | null;
+  source?: string | null;
+  email_metadata?: unknown;
+}): BoardNotificationTicketContext {
+  return {
+    assignedTo: ticket.assigned_to ?? null,
+    priorityId: ticket.priority_id ?? null,
+    categoryId: ticket.category_id ?? null,
+    ticketOrigin: ticket.ticket_origin ?? null,
+    source: ticket.source ?? null,
+    emailMetadata: ticket.email_metadata ?? null,
+  };
 }
 
 function shouldSendTicketCommentNotification(
@@ -1480,11 +1499,14 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
     // watcher, because those audiences already get their standard email.
     let boardRuleAddresses: AddressRecipient[] = [];
     if (ticket.board_id && shouldSendInternalTicketEmail(suppression)) {
-      const { users: resolved, addresses } = await resolveBoardNotificationAudience(
+      const { emailUsers: resolved, emailAddresses: addresses } = await resolveBoardNotificationAudience(
         db,
         tenantId,
         { kind: 'created', boardId: ticket.board_id },
-        { excludeUserIds: [ticket.assigned_to, creatorUserId] }
+        {
+          excludeUserIds: [ticket.assigned_to, creatorUserId],
+          ticketContext: buildBoardNotificationTicketContext(ticket),
+        }
       );
       if (resolved.length > 0) {
         // Dedupe against EVERY active watcher, whatever their rendering: an out-of-scope seat
@@ -1716,11 +1738,14 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
 
     const enteredStatusId: string = payload.newStatusId ?? ticket.status_id;
     const assignees = await getAllTicketAssignees(db, tenantId, payload.ticketId);
-    const { users: resolved, addresses } = await resolveBoardNotificationAudience(
+    const { emailUsers: resolved, emailAddresses: addresses } = await resolveBoardNotificationAudience(
       db,
       tenantId,
       { kind: 'status_entered', statusId: enteredStatusId },
-      { excludeUserIds: [...assignees, actorUserId] }
+      {
+        excludeUserIds: [...assignees, actorUserId],
+        ticketContext: buildBoardNotificationTicketContext(ticket),
+      }
     );
     if (resolved.length === 0 && addresses.length === 0) {
       return;
@@ -3800,12 +3825,15 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     // Customer reply on an unassigned open ticket: fall back to active internal members of the
     // ticket's assigned team (or, when unset, the board's default assigned team) who can read the
     // ticket. Runs before board notification rules so members covered here are not double-notified.
-    const isUnassignedOpenClientReply = Boolean(
+    const isCustomerReply = Boolean(
       isPublicComment &&
       commentAuthorType === 'client' &&
-      !ticket.assigned_to &&
-      !ticket.is_closed &&
       shouldSendTicketCommentNotification(suppression, 'internal')
+    );
+    const isUnassignedOpenClientReply = Boolean(
+      isCustomerReply &&
+      !ticket.assigned_to &&
+      !ticket.is_closed
     );
 
     const notifiedFallbackUserIds = new Set<string>();
@@ -3888,31 +3916,44 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
-    // Board notification rules (trigger: client replied on an unassigned ticket). The reply flips
-    // the response state to "waiting on internal" but reaches nobody when the ticket has no
-    // assignee, so the rule's users and teams are mailed. `author_type` (already read from the
-    // comment row above) is the single author classification: 'client' is a portal user or an
-    // inbound email from a contact. Deliberately NOT deduped against watchers the way the
-    // created/status triggers are: a client-authored comment sends watchers no standard email, so
-    // excluding them would silence a watcher who is a rule recipient. `sentEmails` already keeps
-    // every recipient to one message.
+    // Board notification rules on customer replies:
+    // 1. Legacy `client_reply_unassigned` fires on unassigned open tickets.
+    // 2. `customer_reply` fires on both assigned and unassigned tickets (rules can opt into
+    //    `only_when_unassigned` via ticketContext filters).
+    // Deliberately NOT deduped against watchers the way the created/status triggers are: a
+    // client-authored comment sends watchers no standard email, so excluding them would silence a
+    // watcher who is a rule recipient. `sentEmails` already keeps every address to one message.
+    const boardReplyReplyContext = {
+      ticketId: ticket.ticket_id || payload.ticketId,
+      commentId: payload.comment?.id,
+      threadId: ticket.email_metadata?.threadId,
+    };
+    const boardTicketContext = buildBoardNotificationTicketContext(ticket);
+    const excludedBoardRuleUserIds = new Set<string>();
+    if (commentAuthorUserId) excludedBoardRuleUserIds.add(commentAuthorUserId);
+    if (ticket.assigned_to) excludedBoardRuleUserIds.add(ticket.assigned_to);
+    for (const resource of additionalResources) {
+      if (resource.user_id) excludedBoardRuleUserIds.add(resource.user_id);
+    }
+    for (const fallbackUserId of notifiedFallbackUserIds) {
+      excludedBoardRuleUserIds.add(fallbackUserId);
+    }
+
     if (isUnassignedOpenClientReply && ticket.board_id) {
-      const { users: ruleUsers, addresses: ruleAddresses } = await resolveBoardNotificationAudience(
+      const { emailUsers: ruleUsers, emailAddresses: ruleAddresses } = await resolveBoardNotificationAudience(
         db,
         tenantId,
         { kind: 'client_reply_unassigned', boardId: ticket.board_id },
-        { excludeUserIds: [commentAuthorUserId, ...notifiedFallbackUserIds] }
+        {
+          excludeUserIds: excludedBoardRuleUserIds,
+          ticketContext: boardTicketContext,
+        }
       );
       // Only principals go through the visibility filter. Plain addresses have no principal.
       const ruleRecipients = ruleUsers.length > 0
         ? await filterRecipientsWhoCanReadTicket(db, tenantId, payload.ticketId, ruleUsers)
         : [];
       const boardReplySubject = `Client Reply, Unassigned on ${boardName} • ${ticket.title}`;
-      const boardReplyReplyContext = {
-        ticketId: ticket.ticket_id || payload.ticketId,
-        commentId: payload.comment?.id,
-        threadId: ticket.email_metadata?.threadId,
-      };
       for (const recipient of ruleRecipients) {
         await sendIfUnique({
           tenantId,
@@ -3925,6 +3966,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           replyContext: boardReplyReplyContext,
           attachments: inlineCommentImageAttachments,
         }, 'Board Client Reply Unassigned', recipient.userId);
+        excludedBoardRuleUserIds.add(recipient.userId);
       }
 
       // Address recipients: same template and subtype as users, no recipientUserId (no principal,
@@ -3948,6 +3990,62 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       if (addressesSent > 0) {
         // Never log the addresses themselves.
         logger.info('[TicketEmailSubscriber] Sent board notification rule emails to address recipients (client reply on unassigned ticket)', {
+          eventId: event.id,
+          ticketId: payload.ticketId,
+          boardId: ticket.board_id,
+          addressCount: addressesSent,
+        });
+      }
+    }
+
+    if (isCustomerReply && ticket.board_id) {
+      const { emailUsers: ruleUsers, emailAddresses: ruleAddresses } = await resolveBoardNotificationAudience(
+        db,
+        tenantId,
+        { kind: 'customer_reply', boardId: ticket.board_id },
+        {
+          excludeUserIds: excludedBoardRuleUserIds,
+          ticketContext: boardTicketContext,
+        }
+      );
+      // Only principals go through the visibility filter. Plain addresses have no principal.
+      const ruleRecipients = ruleUsers.length > 0
+        ? await filterRecipientsWhoCanReadTicket(db, tenantId, payload.ticketId, ruleUsers)
+        : [];
+      const customerReplySubject = `Customer Reply on ${boardName} • ${ticket.title}`;
+      for (const recipient of ruleRecipients) {
+        await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          to: recipient.email,
+          addressedAs: 'msp',
+          subject: customerReplySubject,
+          template: 'ticket-board-customer-reply',
+          context: buildContext(internalUrl),
+          replyContext: boardReplyReplyContext,
+          attachments: inlineCommentImageAttachments,
+        }, 'Board Ticket Customer Reply', recipient.userId);
+        excludedBoardRuleUserIds.add(recipient.userId);
+      }
+
+      let addressesSent = 0;
+      for (const address of ruleAddresses) {
+        const sentToAddress = await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          to: address.email,
+          addressedAs: 'msp',
+          subject: customerReplySubject,
+          template: 'ticket-board-customer-reply',
+          context: buildContext(internalUrl),
+          replyContext: { ...boardReplyReplyContext, issueReplyToken: false },
+          attachments: inlineCommentImageAttachments,
+        }, 'Board Ticket Customer Reply');
+        if (sentToAddress) addressesSent += 1;
+      }
+      if (addressesSent > 0) {
+        // Never log the addresses themselves.
+        logger.info('[TicketEmailSubscriber] Sent board notification rule emails to address recipients (customer reply)', {
           eventId: event.id,
           ticketId: payload.ticketId,
           boardId: ticket.board_id,

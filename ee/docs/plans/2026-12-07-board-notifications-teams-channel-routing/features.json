@@ -116,13 +116,13 @@
   {
     "id": "F020",
     "description": "Server action listAvailableChatNotificationChannelsAction (guarded by ticket_settings:read) queries registered ChatChannelProviders via the CE-to-EE seam and returns provider availability, channel options, and remediation hints (empty in CE).",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
   },
   {
     "id": "F021",
     "description": "internalNotificationSubscriber.ts and ticketEmailSubscriber.ts pass ticket filter context to board notification rules for ticket creation, status changes, and customer replies, honor deliver_in_app and deliver_email toggles, and dispatch chat_channel recipients after commit with deterministic dedupe keys.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
   },
   {
