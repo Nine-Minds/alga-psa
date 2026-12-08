@@ -1,0 +1,205 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Label } from '@alga-psa/ui/components/Label';
+import { Switch } from '@alga-psa/ui/components/Switch';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import Spinner from '@alga-psa/ui/components/Spinner';
+import { formatBytes } from '@alga-psa/core/formatters';
+import { estimateTenantExport, startTenantExport } from '@/lib/migrations/tenantExportActions';
+import type { TenantExportEstimate, TenantExportFormat } from '@/lib/migrations/types';
+import {
+  exportLimitMessage,
+  migrationDisplayErrorMessage,
+  migrationEntityLabel,
+  type MigrationDisplayError,
+} from './migrationUi';
+
+type FormatChoice = 'amp' | 'csv' | 'both';
+
+const FORMATS: Record<FormatChoice, TenantExportFormat[]> = {
+  amp: ['amp'],
+  csv: ['csv'],
+  both: ['amp', 'csv'],
+};
+
+/** How many entities the dialog lists before summarising the rest. */
+const PREVIEW_ENTITIES = 8;
+
+interface NewExportDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onStarted: (exportJobId: string) => void;
+}
+
+const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
+  const [estimate, setEstimate] = useState<TenantExportEstimate | null>(null);
+  const [isEstimating, setIsEstimating] = useState(false);
+  const [choice, setChoice] = useState<FormatChoice>('both');
+  const [includeFiles, setIncludeFiles] = useState(true);
+  const [isStarting, setIsStarting] = useState(false);
+  const [error, setError] = useState<MigrationDisplayError | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError(null);
+    setIsEstimating(true);
+    void estimateTenantExport()
+      .then(next => {
+        setEstimate(next);
+        // Files that cannot fit are offered as a records-only export instead of
+        // letting the admin start a run that is going to fail on a limit.
+        if (!next.fitsWithFiles && next.fitsRecordsOnly) setIncludeFiles(false);
+      })
+      .catch(estimateError =>
+        setError({ error: estimateError, key: 'importExport.export.errors.estimate', defaultValue: 'The export estimate could not be loaded.' })
+      )
+      .finally(() => setIsEstimating(false));
+  }, [isOpen]);
+
+  const handleStart = useCallback(async () => {
+    setIsStarting(true);
+    setError(null);
+    try {
+      const { exportJobId } = await startTenantExport({ formats: FORMATS[choice], includeFiles });
+      onStarted(exportJobId);
+    } catch (startError) {
+      setError({ error: startError, key: 'importExport.export.errors.start', defaultValue: 'The export could not be started.' });
+    } finally {
+      setIsStarting(false);
+    }
+  }, [choice, includeFiles, onStarted]);
+
+  const overLimit = estimate ? estimate.exceeded.length > 0 : false;
+  const listed = (estimate?.entities ?? []).slice(0, PREVIEW_ENTITIES);
+  const remaining = (estimate?.entities.length ?? 0) - listed.length;
+
+  return (
+    <Dialog
+      id="tenant-export-new-dialog"
+      isOpen={isOpen}
+      onClose={() => (isStarting ? undefined : onClose())}
+      title={t('importExport.export.dialog.title', { defaultValue: 'New export' })}
+    >
+      <DialogContent>
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles and the rest of the workspace. Credentials, sessions and provider tokens are never included, and the export lists everything it left out.' })}
+          </p>
+
+          {isEstimating ? (
+            <div className="flex h-24 items-center justify-center">
+              <Spinner size="sm" />
+            </div>
+          ) : estimate ? (
+            <div className="rounded-md border border-border p-3 text-sm">
+              <p className="font-medium text-foreground">
+                {t('importExport.export.dialog.estimateTotals', {
+                  defaultValue: '{{records}} records · {{files}} files · {{bytes}}',
+                  records: estimate.totalRows,
+                  files: estimate.fileCount,
+                  bytes: formatBytes(estimate.fileBytes),
+                })}
+              </p>
+              <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+                {listed.map(entity => (
+                  <li key={entity.entity} className="flex justify-between gap-2">
+                    <span>{migrationEntityLabel(entity.entity, t)}</span>
+                    <span className="font-medium text-foreground">{entity.count}</span>
+                  </li>
+                ))}
+              </ul>
+              {remaining > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t('importExport.export.dialog.estimateMore', { defaultValue: 'and {{count}} more record types', count: remaining })}
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {overLimit && estimate && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                <ul className="space-y-1">
+                  {estimate.exceeded.map(overage => (
+                    <li key={`${overage.limit}-${overage.entity ?? ''}`}>{exportLimitMessage(overage, t)}</li>
+                  ))}
+                </ul>
+                {estimate.fitsRecordsOnly && (
+                  <p className="mt-2">
+                    {t('importExport.export.dialog.recordsOnlyOffer', { defaultValue: 'Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.' })}
+                  </p>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="tenant-export-format-select">
+              {t('importExport.export.dialog.formatLabel', { defaultValue: 'Format' })}
+            </Label>
+            <CustomSelect
+              id="tenant-export-format-select"
+              value={choice}
+              disabled={isStarting}
+              onValueChange={value => setChoice(value as FormatChoice)}
+              options={[
+                { value: 'both', label: t('importExport.export.dialog.formatBoth', { defaultValue: 'AMP package and CSV bundle' }) },
+                { value: 'amp', label: t('importExport.export.formats.amp', { defaultValue: 'AMP package' }) },
+                { value: 'csv', label: t('importExport.export.formats.csv', { defaultValue: 'CSV bundle' }) },
+              ]}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t('importExport.export.dialog.formatHelp', { defaultValue: 'The AMP package can be imported back into Alga. The CSV bundle is one spreadsheet per record type, for reading.' })}
+            </p>
+          </div>
+
+          <div className="flex items-start justify-between gap-4 rounded-md border border-border p-3">
+            <div>
+              <Label htmlFor="tenant-export-include-files-switch">
+                {t('importExport.export.dialog.includeFilesLabel', { defaultValue: 'Include files' })}
+              </Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('importExport.export.dialog.includeFilesHelp', { defaultValue: 'Document and attachment bytes travel with the records. Turn this off for a records-only export.' })}
+              </p>
+            </div>
+            <Switch
+              id="tenant-export-include-files-switch"
+              checked={includeFiles}
+              disabled={isStarting}
+              onCheckedChange={checked => setIncludeFiles(Boolean(checked))}
+            />
+          </div>
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </DialogContent>
+      <DialogFooter>
+        <Button id="tenant-export-dialog-cancel-button" variant="outline" onClick={onClose} disabled={isStarting}>
+          {t('importExport.export.actions.close', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button id="tenant-export-dialog-start-button" onClick={() => void handleStart()} disabled={isStarting || isEstimating}>
+          {isStarting ? (
+            <span className="flex items-center gap-2">
+              <Spinner size="sm" />
+              {t('importExport.export.dialog.starting', { defaultValue: 'Starting…' })}
+            </span>
+          ) : (
+            t('importExport.export.dialog.start', { defaultValue: 'Start export' })
+          )}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+};
+
+export default NewExportDialog;

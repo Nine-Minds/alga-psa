@@ -19,6 +19,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { listMigrationJobs } from '@/lib/migrations/migrationActions';
 import { MAX_MIGRATION_PACKAGE_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
 import {
+  AMP_DOCS_URL,
   formatMigrationTimestamp,
   migrationEntityLabel,
   migrationDiagnosticMessage,
@@ -29,7 +30,6 @@ import {
 } from './migrationUi';
 
 const MAX_PACKAGE_MEGABYTES = Math.round(MAX_MIGRATION_PACKAGE_BYTES / (1024 * 1024));
-const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
   onSelectJob: (migrationJobId: string) => void;

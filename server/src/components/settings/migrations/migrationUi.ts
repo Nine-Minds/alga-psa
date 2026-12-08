@@ -10,6 +10,8 @@ import type {
   MigrationJobState,
   MigrationOutcomeClaim,
   MigrationSkipProvenance,
+  TenantExportLimitOverage,
+  TenantExportState,
 } from '@/lib/migrations/types';
 
 /** Visual tone + label for every migration job state. */
@@ -760,5 +762,61 @@ export function migrationDiagnosticMessage(
     count: diagnostic.recordCount,
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,
+  });
+}
+
+/** The AMP reference the Imports and Exports empty states both link to. */
+export const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
+
+export const TENANT_EXPORT_STATE_BADGES: Record<TenantExportState, MigrationStateBadge> = {
+  queued: { label: 'Queued', variant: 'info' },
+  running: { label: 'Running', variant: 'info' },
+  completed: { label: 'Completed', variant: 'success' },
+  failed: { label: 'Failed', variant: 'error' },
+  cancelled: { label: 'Cancelled', variant: 'default-muted' },
+  expired: { label: 'Expired', variant: 'default-muted' },
+};
+
+export function exportStateBadge(state: TenantExportState, translate: MigrationTranslate): MigrationStateBadge {
+  const badge = Object.hasOwn(TENANT_EXPORT_STATE_BADGES, state) ? TENANT_EXPORT_STATE_BADGES[state] : undefined;
+  return badge
+    ? { ...badge, label: translate(`importExport.export.states.${state}`, { defaultValue: badge.label }) }
+    : { label: state, variant: 'default' };
+}
+
+export function exportArtifactLabel(kind: string, translate: MigrationTranslate): string {
+  if (kind === 'amp') return translate('importExport.export.formats.amp', { defaultValue: 'AMP package' });
+  if (kind === 'csv') return translate('importExport.export.formats.csv', { defaultValue: 'CSV bundle' });
+  return kind;
+}
+
+/** Why something was left out, in the tenant's words rather than the spec's code. */
+export function exportExclusionReasonLabel(reason: string, translate: MigrationTranslate): string {
+  const labels: Record<string, string> = {
+    secret: 'Secrets, never exported',
+    commercial: 'Commercial and billing-generated content',
+    msp_private: 'Private to the managing MSP',
+    deferred: 'Not part of this export',
+    attachment_unreadable: 'File could not be read',
+  };
+  const label = Object.hasOwn(labels, reason) ? labels[reason] : undefined;
+  return label ? translate(`importExport.export.exclusionReasons.${reason}`, { defaultValue: label }) : reason;
+}
+
+/** Which AMP limit an export would exceed, as a sentence the admin can act on. */
+export function exportLimitMessage(overage: TenantExportLimitOverage, translate: MigrationTranslate): string {
+  const keys: Record<TenantExportLimitOverage['limit'], { key: string; defaultValue: string }> = {
+    packageBytes: { key: 'importExport.export.limits.packageBytes', defaultValue: 'The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.' },
+    attachmentBytes: { key: 'importExport.export.limits.attachmentBytes', defaultValue: '{{actual}} file(s) are larger than the {{value}}-byte per-file limit and will be listed as exclusions.' },
+    zipEntries: { key: 'importExport.export.limits.zipEntries', defaultValue: 'This tenant has {{actual}} files, more than the {{value}} a single package may hold.' },
+    rowsPerEntity: { key: 'importExport.export.limits.rowsPerEntity', defaultValue: '{{entity}} has {{actual}} records, more than the {{value}} one entity may hold in a package.' },
+    rowsPerPackage: { key: 'importExport.export.limits.rowsPerPackage', defaultValue: 'This tenant has {{actual}} records, more than the {{value}} a single package may hold.' },
+  };
+  const copy = keys[overage.limit];
+  return translate(copy.key, {
+    defaultValue: copy.defaultValue,
+    actual: overage.actual,
+    value: overage.value,
+    entity: overage.entity ?? '',
   });
 }

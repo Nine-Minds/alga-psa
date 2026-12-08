@@ -396,11 +396,14 @@ export interface TenantExportList {
   exports: TenantExportJobRecord[];
   /** The queued or running export, if any: while one exists no second may start. */
   active: TenantExportJobRecord | null;
+  /** Display names of the users who started or downloaded these exports, by id. */
+  userNames: Record<string, string>;
   canManage: boolean;
 }
 
 export interface TenantExportDetails {
   export: TenantExportJobRecord;
   downloads: TenantExportDownload[];
+  userNames: Record<string, string>;
   canManage: boolean;
 }

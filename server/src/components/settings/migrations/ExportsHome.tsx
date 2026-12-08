@@ -1,0 +1,285 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import Spinner from '@alga-psa/ui/components/Spinner';
+import { formatBytes } from '@alga-psa/core/formatters';
+import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
+import type { TenantExportJobRecord, TenantExportList } from '@/lib/migrations/types';
+import NewExportDialog from './NewExportDialog';
+import {
+  AMP_DOCS_URL,
+  exportArtifactLabel,
+  exportStateBadge,
+  formatMigrationTimestamp,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
+} from './migrationUi';
+
+/** While an export is queued or running the view refreshes itself at this cadence. */
+const ACTIVE_REFRESH_MS = 5_000;
+
+interface ExportsHomeProps {
+  onSelectExport: (exportJobId: string) => void;
+}
+
+export const exportTotalBytes = (record: TenantExportJobRecord): number =>
+  record.artifacts.reduce((total, artifact) => total + artifact.size, 0);
+
+const ExportsHome = ({ onSelectExport }: ExportsHomeProps): React.JSX.Element => {
+  const { t, i18n } = useTranslation('msp/settings');
+  const [list, setList] = useState<TenantExportList | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
+  const [actionError, setActionError] = useState<MigrationDisplayError | null>(null);
+  const [isNewExportOpen, setNewExportOpen] = useState(false);
+  const [busyExportId, setBusyExportId] = useState<string | null>(null);
+  const isMounted = useRef(true);
+
+  const load = useCallback(async (showSpinner: boolean) => {
+    if (showSpinner) setIsLoading(true);
+    try {
+      const next = await listTenantExports();
+      if (!isMounted.current) return;
+      setList(next);
+      setLoadError(null);
+    } catch (error) {
+      if (!isMounted.current) return;
+      setLoadError({ error, key: 'importExport.export.errors.load', defaultValue: 'Failed to load exports.' });
+    } finally {
+      if (isMounted.current) setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    isMounted.current = true;
+    void load(true);
+    return () => {
+      isMounted.current = false;
+    };
+  }, [load]);
+
+  // A running export reports its progress on its row, so the view polls while
+  // one is active and stops as soon as it ends.
+  useEffect(() => {
+    if (!list?.active) return undefined;
+    const timer = setInterval(() => void load(false), ACTIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [list?.active, load]);
+
+  const handleCancel = useCallback(
+    async (exportJobId: string) => {
+      setBusyExportId(exportJobId);
+      setActionError(null);
+      try {
+        await cancelTenantExport(exportJobId);
+        await load(false);
+      } catch (error) {
+        setActionError({ error, key: 'importExport.export.errors.cancel', defaultValue: 'The export could not be cancelled.' });
+      } finally {
+        setBusyExportId(null);
+      }
+    },
+    [load]
+  );
+
+  const active = list?.active ?? null;
+  const canManage = list?.canManage ?? false;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div>
+            <CardTitle>{t('importExport.export.home.title', { defaultValue: 'Exports' })}</CardTitle>
+            <CardDescription>
+              {t('importExport.export.home.description', { defaultValue: 'Export a copy of this tenant’s data: the whole book of business as a re-importable AMP package, as a ZIP of spreadsheet-ready CSV files, or both. Exports run in the background, and the download expires after seven days. Secrets are never included.' })}
+            </CardDescription>
+          </div>
+          {canManage && (
+            <div className="flex flex-col items-start gap-1 md:items-end">
+              <Button
+                id="tenant-export-new-button"
+                onClick={() => setNewExportOpen(true)}
+                disabled={Boolean(active)}
+                className="w-full md:w-auto"
+              >
+                {t('importExport.export.actions.new', { defaultValue: 'New export' })}
+              </Button>
+              {active && (
+                <span className="text-xs text-muted-foreground">
+                  {t('importExport.export.home.activeExplanation', { defaultValue: 'One export runs at a time. Wait for the current one to finish, or cancel it.' })}
+                </span>
+              )}
+            </div>
+          )}
+        </CardHeader>
+        <CardContent>
+          {loadError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+            </Alert>
+          )}
+          {actionError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{migrationDisplayErrorMessage(actionError, t)}</AlertDescription>
+            </Alert>
+          )}
+
+          {isLoading ? (
+            <div className="flex h-40 items-center justify-center">
+              <Spinner size="md" />
+            </div>
+          ) : (list?.exports.length ?? 0) === 0 && !loadError ? (
+            <ExportsEmptyState />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('importExport.export.columns.started', { defaultValue: 'Started' })}</TableHead>
+                  <TableHead>{t('importExport.export.columns.startedBy', { defaultValue: 'Started by' })}</TableHead>
+                  <TableHead>{t('importExport.export.columns.formats', { defaultValue: 'Formats' })}</TableHead>
+                  <TableHead>{t('importExport.export.columns.state', { defaultValue: 'State' })}</TableHead>
+                  <TableHead>{t('importExport.export.columns.size', { defaultValue: 'Size' })}</TableHead>
+                  <TableHead>{t('importExport.export.columns.expires', { defaultValue: 'Expires' })}</TableHead>
+                  <TableHead className="text-right">{t('importExport.export.columns.actions', { defaultValue: 'Actions' })}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(list?.exports ?? []).map(record => {
+                  const badge = exportStateBadge(record.state, t);
+                  const running = record.state === 'running' || record.state === 'queued';
+                  return (
+                    <TableRow
+                      key={record.exportJobId}
+                      onClick={() => onSelectExport(record.exportJobId)}
+                      className="cursor-pointer transition-colors hover:bg-muted/60"
+                    >
+                      <TableCell className="font-medium text-foreground">
+                        {formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language)}
+                      </TableCell>
+                      <TableCell>{list?.userNames[record.requestedBy] ?? '—'}</TableCell>
+                      <TableCell>{record.formats.map(format => exportArtifactLabel(format, t)).join(', ')}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Badge variant={badge.variant}>{badge.label}</Badge>
+                          {running && record.progress?.entity && (
+                            <span className="text-xs text-muted-foreground">
+                              {t('importExport.export.home.progress', {
+                                defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
+                                entity: record.progress.entity,
+                                rows: record.progress.rows,
+                                files: record.progress.files,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>{record.artifacts.length > 0 ? formatBytes(exportTotalBytes(record)) : '—'}</TableCell>
+                      <TableCell>
+                        {record.state === 'completed' && record.expiresAt
+                          ? formatMigrationTimestamp(record.expiresAt, i18n.language)
+                          : '—'}
+                      </TableCell>
+                      <TableCell className="text-right" onClick={event => event.stopPropagation()}>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {canManage && record.state === 'completed' &&
+                            record.artifacts.map(artifact => (
+                              <Button
+                                key={artifact.kind}
+                                id={`tenant-export-download-${artifact.kind}-button`}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  window.location.href = `/api/migrations/exports/${record.exportJobId}/download?artifact=${artifact.kind}`;
+                                }}
+                              >
+                                {t('importExport.export.actions.download', {
+                                  defaultValue: 'Download {{format}}',
+                                  format: exportArtifactLabel(artifact.kind, t),
+                                })}
+                              </Button>
+                            ))}
+                          {canManage && running && (
+                            <Button
+                              id="tenant-export-cancel-button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busyExportId === record.exportJobId}
+                              onClick={() => void handleCancel(record.exportJobId)}
+                            >
+                              {t('importExport.export.actions.cancel', { defaultValue: 'Cancel' })}
+                            </Button>
+                          )}
+                          {canManage && (record.state === 'failed' || record.state === 'cancelled' || record.state === 'expired') && (
+                            <Button
+                              id="tenant-export-run-again-button"
+                              variant="outline"
+                              size="sm"
+                              disabled={Boolean(active)}
+                              onClick={() => setNewExportOpen(true)}
+                            >
+                              {t('importExport.export.actions.runAgain', { defaultValue: 'Run again' })}
+                            </Button>
+                          )}
+                        </div>
+                        {record.state === 'failed' && record.error && (
+                          <p className="mt-1 text-xs text-destructive">{record.error}</p>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <NewExportDialog
+        isOpen={isNewExportOpen}
+        onClose={() => setNewExportOpen(false)}
+        onStarted={exportJobId => {
+          setNewExportOpen(false);
+          void load(false);
+          onSelectExport(exportJobId);
+        }}
+      />
+    </div>
+  );
+};
+
+const ExportsEmptyState = (): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
+  return (
+    <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
+      <h3 className="text-sm font-semibold text-foreground">
+        {t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
+      </h3>
+      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+        {t('importExport.export.home.empty.amp', { defaultValue: 'An AMP package (.amp) is a portable, validated archive of this tenant’s records and files that can be imported back into Alga.' })}
+      </p>
+      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+        {t('importExport.export.home.empty.csv', { defaultValue: 'A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.' })}
+      </p>
+      <p className="mt-3 text-sm">
+        <a
+          id="tenant-export-docs-link"
+          href={AMP_DOCS_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-primary-500 underline-offset-4 hover:underline"
+        >
+          {t('importExport.export.home.empty.docsLink', { defaultValue: 'Read the AMP package reference' })}
+        </a>
+      </p>
+    </div>
+  );
+};
+
+export default ExportsHome;

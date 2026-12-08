@@ -194,8 +194,29 @@ export async function listTenantExports(): Promise<TenantExportList> {
   return {
     exports,
     active: exports.find(record => ['queued', 'running'].includes(record.state)) ?? null,
+    userNames: await resolveUserNames(knex, tenant, exports.map(record => record.requestedBy)),
     canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,
   };
+}
+
+/** A history row names a person, not a UUID. Unknown or removed users stay anonymous. */
+async function resolveUserNames(
+  knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
+  tenant: string,
+  userIds: readonly string[]
+): Promise<Record<string, string>> {
+  const unique = [...new Set(userIds)].filter(Boolean);
+  if (unique.length === 0) return {};
+  const rows = await tenantDb(knex, tenant)
+    .table('users')
+    .whereIn('user_id', unique)
+    .select('user_id', 'first_name', 'last_name', 'username', 'email');
+  return Object.fromEntries(
+    rows.map(row => [
+      String(row.user_id),
+      [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username || row.email || String(row.user_id),
+    ])
+  );
 }
 
 export async function getTenantExportDetails(exportJobId: string): Promise<TenantExportDetails> {
@@ -209,9 +230,11 @@ export async function getTenantExportDetails(exportJobId: string): Promise<Tenan
   if (!record) {
     throw new Error('Export not found');
   }
+  const downloads = await repository.listDownloads(exportJobId);
   return {
     export: record,
-    downloads: await repository.listDownloads(exportJobId),
+    downloads,
+    userNames: await resolveUserNames(knex, tenant, [record.requestedBy, ...downloads.map(download => download.userId)]),
     canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,
   };
 }
