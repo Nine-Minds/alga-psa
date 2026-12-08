@@ -277,6 +277,61 @@ whole plan. Four of the PRD's acceptance criteria are **not** met yet:
   attempts, pg-boss as `expireInSeconds` — with the previous values as floors,
   so no other job is cut shorter than it is today.
 
+## Second review round (five defects, all fixed)
+
+- **A prebuilt `.amp` package could not be uploaded at all** — the regression
+  this branch introduced. The dialog's first source option is one choice for two
+  source types ("AMP package or generic CSV/XLSX"), its file input accepts
+  `.amp`, but the body it posted always said `sourceType: 'generic'`, and
+  `validateFileSet` only accepts a `.amp` name under `amp`. Every package was
+  refused with `AMP_SPREADSHEET_INVALID` ("that spreadsheet could not be read")
+  *after* its bytes were committed to storage, where they waited for the orphan
+  sweep, and the handler's whole `.amp` branch was unreachable from the product.
+  `migrationSourceTypeForSelection` (in `lib/migrations/types.ts`) now derives
+  the type from the file; the dialog calls it and the job endpoint's own test
+  drives its output through the route, so the two halves are joined by a test
+  rather than by hope.
+- **A job could sit in `converting` forever.** The handler records a reason for
+  every failure it survives, but a host killed between the claim and the answer
+  records nothing: in EE nothing re-delivers before the activity's four-hour
+  timeout, and once both attempts are spent nothing re-delivers at all. No
+  maintenance sweep looked at `converting`, `reconcileMigrationRunnerFailure`
+  only looks at `queued`/`applying` (and a prepare job never fills
+  `migration_jobs.job_id`, which is what that reconciler reads), and both
+  screens poll transient states indefinitely — a permanent spinner.
+  `reclaimAbandonedPreparations` now fails a `converting` job whose claim has
+  gone unstamped for `PREPARE_ABANDONED_MS` (three takeover windows: a live
+  attempt stamps fifteen times inside it), from the existing
+  `recover-file-uploads` sweep, which runs every five minutes. New reason code
+  `preparation_abandoned`, translated in all eleven locales. The sources are
+  kept, so a later delivery or a re-upload can still convert them, and because
+  the attempt's own final transition is not state-guarded, a slow attempt that
+  wakes up and finishes still writes its own outcome over the sweep's.
+  Cancelling from `converting` is deliberately still refused: the conversion is
+  a worker thread on another host with no cancellation channel, so a cancel
+  would only disagree with the attempt that is still running.
+- **The declared two prepare attempts were inert in EE.** `executeJobHandler`
+  returns `{ success: false }`, which fails the *workflow*, not the activity, so
+  the `maximumAttempts: 2` policy the prepare workflow declares never applied —
+  while CE's pg-boss retried the same codes. The quote-finalization special case
+  became `ACTIVITY_RETRYING_JOBS`, which `migration_prepare` joined: it rethrows
+  only `source_missing` / `conversion_timeout` /
+  `conversion_worker_unavailable` and records every terminal failure itself.
+- **`GET /api/migrations/export` lost all of its coverage.** The deleted
+  `migrationsRoutesBehavior.test.ts` also pinned the untouched export route (the
+  AMP-2 ZIP content type/length/disposition, the temp-package dispose, the 403).
+  Those claims live in `migrationsExportRoute.test.ts` now, with a session-less
+  caller added.
+- **One refusal landed in two states.** A connector validates its own output and
+  raises `AmpConnectorValidationError`, so the thread reported `package_rejected`
+  and the handler's catch wrote `failed`, while the `.amp` and spreadsheet paths
+  return an invalid validation and write `rejected`. An over-limit ConnectWise
+  export read as "Failed" and an over-limit spreadsheet as "Rejected" for the
+  same cause; the acceptance criterion says Rejected. Both now write `rejected`
+  with the validator's findings, and the thread reports the count behind its
+  200-finding bound on the failure message too, so a raised refusal can say what
+  it left out.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package
