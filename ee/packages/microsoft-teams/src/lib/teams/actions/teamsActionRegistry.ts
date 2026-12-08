@@ -21,6 +21,7 @@ import { buildTeamsFullPsaUrl } from '../buildTeamsFullPsaUrl';
 import type { TeamsTabDestination } from '../resolveTeamsTabDestination';
 import { describeTeamsTabDestination } from '../resolveTeamsTabDestination';
 import {
+  AlreadyAssignedError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
@@ -44,6 +45,7 @@ import {
   requestChangesForTeamsTimeSheet,
   resolveTeamsTicketByReference,
   searchTeamsTickets,
+  type UpdateTeamsTicketAssigneeResult,
   updateTeamsTicketAssignee,
 } from '../teamsPsaData';
 
@@ -112,6 +114,7 @@ export interface TeamsActionError {
     | 'validation_error'
     | 'forbidden'
     | 'not_found'
+    | 'already_assigned'
     | 'not_configured'
     | 'capability_disabled'
     | 'unsupported_action'
@@ -139,6 +142,7 @@ export interface TeamsActionSuccessResult {
   surface: TeamsActionSurface;
   operation: TeamsActionOperation;
   error?: undefined;
+  wasUnassigned?: boolean;
   summary: {
     title: string;
     text: string;
@@ -255,6 +259,8 @@ type TeamsActionDefinition<TNormalized extends Record<string, unknown> = Record<
     destination?: TeamsTabDestination;
     target?: TeamsResolvedTarget | null;
     items?: TeamsActionResultItem[];
+    wasUnassigned?: boolean;
+    auditOutcome?: Record<string, unknown>;
   }>;
 };
 
@@ -316,6 +322,7 @@ const assignTicketInputSchema = z.object({
   ticketId: nonEmptyString,
   assigneeId: nonEmptyString,
   note: boundedText('Assignment note').optional(),
+  onlyIfUnassigned: booleanFromUnknown.optional(),
 });
 
 const addNoteInputSchema = z.object({
@@ -779,6 +786,15 @@ function mapErrorToActionError(error: unknown): TeamsActionError {
     };
   }
 
+  if (error instanceof AlreadyAssignedError) {
+    return {
+      code: 'already_assigned',
+      message: error.message || 'This ticket is already assigned to another technician.',
+      remediation: 'Refresh the card to see the current assignee, or use Assign to reassign the ticket.',
+      retryable: false,
+    };
+  }
+
   if (error instanceof NotFoundError) {
     return {
       code: 'not_found',
@@ -875,6 +891,7 @@ async function recordTeamsMutationAudit(params: {
   normalizedInput?: Record<string, unknown>;
   resolvedTarget?: TeamsResolvedTarget | null;
   resultTarget?: TeamsActionSuccessResult['target'];
+  outcome?: Record<string, unknown>;
 }): Promise<void> {
   if (!isAuditedMutationActionId(params.request.actionId)) {
     return;
@@ -906,6 +923,7 @@ async function recordTeamsMutationAudit(params: {
     payload: {
       input: params.normalizedInput ?? params.request.input ?? null,
       target: params.request.target ?? null,
+      ...(params.outcome ? { outcome: params.outcome } : {}),
     },
     resultStatus: params.resultStatus,
     errorCode: params.errorCode ?? null,
@@ -1485,6 +1503,12 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       { name: 'ticketId', type: 'entity', required: true, description: 'Ticket to assign.' },
       { name: 'assigneeId', type: 'string', required: true, description: 'User ID of the technician to assign.' },
       { name: 'note', type: 'string', required: false, description: 'Optional internal note to attach after assignment.' },
+      {
+        name: 'onlyIfUnassigned',
+        type: 'boolean',
+        required: false,
+        description: 'When true, claim the ticket only if it is currently unassigned.',
+      },
     ],
     businessOperations: ['TicketService.update', 'TicketService.addComment'],
     allowedAction: 'assign_ticket',
@@ -1498,12 +1522,45 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to assign tickets from Teams.'),
     execute: async (normalized, context, target) => {
       const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
-      await updateTeamsTicketAssignee({
+      const onlyIfUnassigned = normalized.onlyIfUnassigned === true;
+      const updateResult = (await updateTeamsTicketAssignee({
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         assigneeId: String(normalized.assigneeId),
         actorUserId: context.request.user.user_id,
-      });
+        ...(normalized.onlyIfUnassigned !== undefined ? { onlyIfUnassigned } : {}),
+      })) as Partial<UpdateTeamsTicketAssigneeResult> | undefined;
+
+      const wasUpdated = updateResult?.updated !== false;
+      const wasUnassigned =
+        typeof updateResult?.wasUnassigned === 'boolean'
+          ? updateResult.wasUnassigned
+          : target?.entityType === 'ticket'
+            ? !target.entity?.assigned_to
+            : false;
+
+      if (onlyIfUnassigned && !wasUpdated) {
+        const ticketLabel =
+          target?.entityType === 'ticket' &&
+          typeof (target.entity as { ticket_number?: unknown } | null)?.ticket_number === 'string' &&
+          (target.entity as { ticket_number: string }).ticket_number.trim().length > 0
+            ? (target.entity as { ticket_number: string }).ticket_number.trim()
+            : resolvedTicketId;
+        const existingAssigneeName =
+          normalizeOptionalString(updateResult?.currentAssigneeName) ??
+          normalizeOptionalString(updateResult?.previousAssigneeName) ??
+          (target?.entityType === 'ticket'
+            ? normalizeOptionalString((target.entity as { assigned_to_name?: unknown } | null)?.assigned_to_name)
+            : null);
+        const conflictMessage = existingAssigneeName
+          ? `Ticket ${ticketLabel} is already assigned to ${existingAssigneeName}.`
+          : `Ticket ${ticketLabel} is already assigned to another technician.`;
+        throw new AlreadyAssignedError(conflictMessage, {
+          currentAssigneeId: updateResult?.currentAssigneeId ?? updateResult?.previousAssigneeId ?? null,
+          currentAssigneeName: existingAssigneeName,
+        });
+      }
+
       if (normalized.note) {
         await addTeamsTicketComment({
           ticketId: resolvedTicketId,
@@ -1528,6 +1585,11 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         },
         destination: refreshedTarget.destination,
         target: refreshedTarget,
+        wasUnassigned,
+        auditOutcome: {
+          wasUnassigned,
+          onlyIfUnassigned,
+        },
       };
     },
   },
@@ -2023,6 +2085,7 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
       actionId: request.actionId,
       surface: request.surface,
       operation: definition.operation,
+      ...(typeof executed.wasUnassigned === 'boolean' ? { wasUnassigned: executed.wasUnassigned } : {}),
       summary: executed.summary,
       links,
       items: executed.items ?? [],
@@ -2042,6 +2105,7 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
       normalizedInput: normalizedForAudit,
       resolvedTarget: targetForAudit,
       resultTarget: result.target,
+      outcome: executed.auditOutcome,
     });
     return result;
   } catch (error) {
@@ -2054,12 +2118,21 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
       warnings: [],
       metadata: buildResultMetadata(request, definition, false),
     };
+    const conflictOutcome =
+      error instanceof AlreadyAssignedError
+        ? {
+            wasUnassigned: false,
+            onlyIfUnassigned: true,
+            alreadyAssigned: true,
+          }
+        : undefined;
     await recordTeamsMutationAudit({
       request,
       resultStatus: 'failure',
       errorCode: result.error.code,
       normalizedInput: normalizedForAudit,
       resolvedTarget: targetForAudit,
+      outcome: conflictOutcome,
     });
     return result;
   }
