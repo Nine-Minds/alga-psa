@@ -675,5 +675,15 @@
       "FR16"
     ],
     "implemented": true
+  },
+  {
+    "id": "F068",
+    "area": "Upload dialog",
+    "commitGroup": "C06",
+    "description": "A prebuilt .amp package selected under the combined first source option is created as an `amp` job, derived from the file rather than asked for as a spreadsheet",
+    "prdRefs": [
+      "FR2"
+    ],
+    "implemented": true
   }
 ]

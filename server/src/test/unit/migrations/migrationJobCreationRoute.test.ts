@@ -251,6 +251,25 @@ describe('migration job creation endpoint', () => {
     expect((await notAmp.json()).error).toBe('AMP_NOT_SQLITE');
   });
 
+  it('accepts the body the upload dialog builds for a prebuilt .amp package', async () => {
+    // The dialog's selector has no `amp` option of its own: the source type for
+    // its first option is derived from the file, and this is that derivation
+    // driven through the endpoint, so the two halves cannot drift apart again.
+    hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'Customer.amp', declared_size: 4096 });
+    const { migrationSourceTypeForSelection } = await import('@/lib/migrations/types');
+    const sourceType = migrationSourceTypeForSelection('generic', ['Customer.amp']);
+    expect(sourceType).toBe('amp');
+
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds: [FILE_IDS[0]], sourceType }));
+
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'amp', source_file_id: FILE_IDS[0], source_file_name: 'Customer.amp', entity_type: null,
+    });
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses an invalid source-account key before any job row exists', async () => {
     const fileIds = await connectWiseSet();
     const { POST } = await import('@/app/api/migrations/jobs/route');

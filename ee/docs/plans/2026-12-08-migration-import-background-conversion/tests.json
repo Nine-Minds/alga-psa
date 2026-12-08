@@ -260,5 +260,14 @@
       "F067"
     ],
     "implemented": true
+  },
+  {
+    "id": "T027",
+    "commitGroup": "C06",
+    "description": "Unit: the dialog posts sourceType 'amp' with no entity type for a .amp selection, and the job endpoint accepts that body and records an amp job",
+    "featureIds": [
+      "F068"
+    ],
+    "implemented": true
   }
 ]

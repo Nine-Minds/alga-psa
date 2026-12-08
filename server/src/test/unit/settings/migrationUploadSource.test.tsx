@@ -161,6 +161,29 @@ it('explains an interrupted session in the operator language', async () => {
   expect(screen.queryByText(/connection reset/)).toBeNull();
 });
 
+it('creates an amp job for a prebuilt package, not a spreadsheet one', async () => {
+  // The first selector option offers a package and a spreadsheet together, so
+  // the file decides: a .amp upload asked to be a `generic` source would be
+  // refused by the endpoint as an unreadable spreadsheet, after its bytes had
+  // already been committed to storage.
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-amp', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  chooseFiles([new File(['PK'], 'Customer.amp')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
+  // No entity type and no source account: a package converts nothing.
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1'], sourceType: 'amp',
+  });
+  // The entity selector is not offered for a package.
+  expect(document.getElementById('amp-spreadsheet-entity')).toBeNull();
+});
+
 it('keeps the entity selector for a generic spreadsheet and sends the chosen type', async () => {
   storingFiles();
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-sheet', state: 'uploaded' }) });

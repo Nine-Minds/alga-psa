@@ -35,6 +35,25 @@ export function isMigrationSourceType(value: unknown): value is MigrationSourceT
   return typeof value === 'string' && (MIGRATION_SOURCE_TYPES as readonly string[]).includes(value);
 }
 
+/**
+ * The source type behind a selection in the upload dialog.
+ *
+ * The dialog's first option covers two of these at once — "AMP package or
+ * generic CSV/XLSX" — because an operator who has a package and an operator who
+ * has a spreadsheet both start there. The file's own extension is what separates
+ * them: a `.amp` package is already an AMP 2 container and converts nothing,
+ * while a spreadsheet has to be converted and needs an entity type. Derived
+ * here, in the one place both the dialog and the endpoint's tests read, so the
+ * dialog cannot offer `.amp` and then ask the endpoint for a spreadsheet.
+ */
+export function migrationSourceTypeForSelection(
+  selected: MigrationSourceType,
+  fileNames: readonly string[],
+): MigrationSourceType {
+  if (selected !== 'generic') return selected;
+  return fileNames.length === 1 && /\.amp$/i.test(fileNames[0]) ? 'amp' : 'generic';
+}
+
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
 export interface TicketMigrationConfiguration {
   boardId: string;

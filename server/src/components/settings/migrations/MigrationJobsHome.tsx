@@ -19,7 +19,12 @@ import {
   type UploadedSourceFile,
 } from '@alga-psa/documents/lib/uploadSessionClient';
 import { getMigrationUploadLimit, listMigrationJobs } from '@/lib/migrations/migrationActions';
-import { MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
+import {
+  MIGRATION_PHASE_ORDER,
+  migrationSourceTypeForSelection,
+  type MigrationJobSummary,
+  type MigrationSourceType,
+} from '@/lib/migrations/types';
 import {
   formatMigrationTimestamp,
   isMigrationStateTransient,
@@ -242,7 +247,7 @@ interface FileProgress {
  */
 const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialogProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  const [source, setSource] = useState('generic');
+  const [source, setSource] = useState<MigrationSourceType>('generic');
   const [sourceAccount, setSourceAccount] = useState('default');
   const [selected, setSelected] = useState<File[]>([]);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
@@ -315,13 +320,18 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         uploaded.push(stored);
       }
 
+      // The selector's first option offers a package and a spreadsheet as one
+      // choice; the file decides which of the two this is. An .amp package
+      // needs neither an entity type nor a source account.
+      const sourceType = migrationSourceTypeForSelection(source, uploaded.map((file) => file.file_name));
       const response = await fetch('/api/migrations/jobs', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           fileIds: uploaded.map((file) => file.file_id),
-          sourceType: source,
-          ...(source === 'generic' ? { entityType } : { sourceAccountKey: sourceAccount }),
+          sourceType,
+          ...(sourceType === 'generic' ? { entityType }
+            : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
         }),
       });
       const result = await response.json();
@@ -363,7 +373,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       <DialogContent>
         <div className="space-y-4">
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
-          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value); }} options={[
+          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={[
             { value: 'generic', label: t('importExport.migration.mspManager.generic') },
             { value: 'mspmanager-odata', label: 'N-able MSP Manager' },
             { value: 'connectwise-psa-csv', label: 'ConnectWise PSA (Manage)' },
