@@ -14,12 +14,20 @@ export function mspManagerImportNamespace(tenant: string, account = 'default'): 
 }
 
 export interface FeedUpload { name: string; size: number }
+
+/**
+ * How large the whole selection may be. A single-request upload is bounded by
+ * the proxy's body cap (the default); a chunked upload is not, because each file
+ * was already bounded by the storage upload limit when its session was created —
+ * those callers pass `null` rather than a second, smaller ceiling.
+ */
+export interface FileSetBounds { maxTotalBytes?: number | null }
 export class MspManagerUploadError extends Error {
   constructor(public readonly code: MigrationUploadErrorCode, public readonly files: string[] = []) { super(code); }
 }
 
 /** Names are an allowlist, never user-controlled paths. Validate before reading any bytes. */
-export function validateMspManagerFiles(input: unknown): FeedUpload[] {
+export function validateMspManagerFiles(input: unknown, bounds: FileSetBounds = {}): FeedUpload[] {
   if (!Array.isArray(input) || input.length > 16) throw new MspManagerUploadError('AMP_MSP_FILES_INVALID');
   const seen = new Set<string>();
   const files = input.map((file) => {
@@ -34,7 +42,8 @@ export function validateMspManagerFiles(input: unknown): FeedUpload[] {
   });
   const missing = MSP_MANAGER_FEEDS.filter((feed) => !seen.has(feed));
   if (missing.length) throw new MspManagerUploadError('AMP_MSP_FEED_MISSING', missing);
-  if (files.reduce((sum, file) => sum + file.size, 0) > MAX_MIGRATION_UPLOAD_BYTES) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
+  const maxTotalBytes = bounds.maxTotalBytes === undefined ? MAX_MIGRATION_UPLOAD_BYTES : bounds.maxTotalBytes;
+  if (maxTotalBytes !== null && files.reduce((sum, file) => sum + file.size, 0) > maxTotalBytes) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;
 }
 

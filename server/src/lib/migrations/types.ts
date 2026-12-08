@@ -6,6 +6,7 @@ import { NEXT_PROXY_MAX_BODY_BYTES } from '@alga-psa/storage/ingest/bufferedCap'
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
   | 'uploaded'
+  | 'converting'
   | 'inspecting'
   | 'needs_configuration'
   | 'rejected'
@@ -18,6 +19,21 @@ export type MigrationJobState =
   | 'completed_with_errors'
   | 'failed'
   | 'cancelled';
+
+/** What a generic spreadsheet's rows may represent. */
+export const MIGRATION_SPREADSHEET_ENTITY_TYPES = [
+  'organizations', 'locations', 'contacts', 'tickets', 'ticket_comments',
+  'assets', 'products', 'vendor_products',
+] as const;
+
+/** Where a migration job's records come from, and therefore what prepares them. */
+export const MIGRATION_SOURCE_TYPES = ['amp', 'generic', 'mspmanager-odata', 'connectwise-psa-csv'] as const;
+
+export type MigrationSourceType = (typeof MIGRATION_SOURCE_TYPES)[number];
+
+export function isMigrationSourceType(value: unknown): value is MigrationSourceType {
+  return typeof value === 'string' && (MIGRATION_SOURCE_TYPES as readonly string[]).includes(value);
+}
 
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
 export interface TicketMigrationConfiguration {

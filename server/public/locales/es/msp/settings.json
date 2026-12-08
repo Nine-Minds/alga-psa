@@ -2632,6 +2632,7 @@
         "mspFeedMissing": "Faltan fuentes: {{files}}. Añada estos archivos y seleccione de nuevo el conjunto completo.",
         "mspFeedDuplicate": "Fuentes duplicadas: {{files}}. Seleccione solo un archivo por fuente, aunque los formatos sean distintos.",
         "mspFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo las ocho fuentes indicadas con sus nombres originales.",
+        "sourceFilesUnknown": "Algunos archivos cargados ya no están disponibles: {{files}}. Seleccione los archivos de nuevo y vuelva a cargarlos.",
         "mspAccountInvalid": "Use entre 1 y 80 letras, dígitos, puntos, guiones bajos o guiones, comenzando con una letra o un dígito.",
         "notAuthenticated": "No se encontró un usuario autenticado.",
         "noTenant": "No se encontró un inquilino.",
@@ -3053,6 +3054,7 @@
       },
       "states": {
         "uploaded": "Cargado",
+        "converting": "Convirtiendo",
         "inspecting": "Inspeccionando",
         "needs_configuration": "Requiere configuración",
         "rejected": "Rechazado",

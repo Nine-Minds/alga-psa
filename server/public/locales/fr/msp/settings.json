@@ -2632,6 +2632,7 @@
         "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
         "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
         "mspFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les huit flux indiqués avec leurs noms d’origine.",
+        "sourceFilesUnknown": "Certains fichiers téléversés ne sont plus disponibles : {{files}}. Sélectionnez-les à nouveau et relancez le téléversement.",
         "mspAccountInvalid": "Utilisez 1 à 80 lettres, chiffres, points, tirets bas ou tirets, en commençant par une lettre ou un chiffre.",
         "notAuthenticated": "Aucun utilisateur authentifié trouvé.",
         "noTenant": "Aucun locataire trouvé.",
@@ -3053,6 +3054,7 @@
       },
       "states": {
         "uploaded": "Téléversée",
+        "converting": "Conversion en cours",
         "inspecting": "Inspection en cours",
         "needs_configuration": "Configuration requise",
         "rejected": "Rejetée",

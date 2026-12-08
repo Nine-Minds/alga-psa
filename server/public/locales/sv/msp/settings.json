@@ -2632,6 +2632,7 @@
         "mspFeedMissing": "Flöden saknas: {{files}}. Lägg till dessa filer och välj hela uppsättningen igen.",
         "mspFeedDuplicate": "Dubbla flöden: {{files}}. Välj bara en fil per flöde, även om formaten skiljer sig åt.",
         "mspFeedUnknown": "Okända filer: {{files}}. Använd bara de åtta angivna flödena med deras originalnamn.",
+        "sourceFilesUnknown": "Vissa uppladdade filer är inte längre tillgängliga: {{files}}. Välj filerna igen och ladda upp dem på nytt.",
         "mspAccountInvalid": "Använd 1–80 bokstäver, siffror, punkter, understreck eller bindestreck, med en bokstav eller siffra först.",
         "notAuthenticated": "Ingen autentiserad användare hittades.",
         "noTenant": "Ingen organisation hittades.",
@@ -3053,6 +3054,7 @@
       },
       "states": {
         "uploaded": "Uppladdad",
+        "converting": "Konverterar",
         "inspecting": "Granskas",
         "needs_configuration": "Konfiguration krävs",
         "rejected": "Avvisad",

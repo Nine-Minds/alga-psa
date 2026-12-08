@@ -87,7 +87,7 @@
     "prdRefs": [
       "FR5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
@@ -97,7 +97,7 @@
     "prdRefs": [
       "FR5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",
@@ -107,7 +107,7 @@
     "prdRefs": [
       "FR6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",
@@ -117,7 +117,7 @@
     "prdRefs": [
       "FR5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F013",

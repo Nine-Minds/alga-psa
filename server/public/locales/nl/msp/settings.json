@@ -2632,6 +2632,7 @@
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
         "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen.",
+        "sourceFilesUnknown": "Sommige geüploade bestanden zijn niet meer beschikbaar: {{files}}. Selecteer de bestanden opnieuw en upload ze nog een keer.",
         "mspAccountInvalid": "Gebruik 1–80 letters, cijfers, punten, underscores of koppeltekens, beginnend met een letter of cijfer.",
         "notAuthenticated": "Geen geauthenticeerde gebruiker gevonden.",
         "noTenant": "Geen tenant gevonden.",
@@ -3053,6 +3054,7 @@
       },
       "states": {
         "uploaded": "Geüpload",
+        "converting": "Converteren",
         "inspecting": "Wordt geïnspecteerd",
         "needs_configuration": "Configuratie vereist",
         "rejected": "Afgewezen",

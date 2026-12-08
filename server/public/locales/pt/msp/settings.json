@@ -2632,6 +2632,7 @@
         "mspFeedMissing": "Feeds ausentes: {{files}}. Adicione esses arquivos e selecione novamente o conjunto completo.",
         "mspFeedDuplicate": "Feeds duplicados: {{files}}. Selecione apenas um arquivo por feed, mesmo com formatos diferentes.",
         "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais.",
+        "sourceFilesUnknown": "Alguns arquivos enviados não estão mais disponíveis: {{files}}. Selecione os arquivos novamente e repita o envio.",
         "mspAccountInvalid": "Use de 1 a 80 letras, dígitos, pontos, sublinhados ou hífens, começando com uma letra ou um dígito.",
         "notAuthenticated": "Nenhum usuário autenticado encontrado.",
         "noTenant": "Nenhum tenant encontrado.",
@@ -3053,6 +3054,7 @@
       },
       "states": {
         "uploaded": "Enviado",
+        "converting": "Convertendo",
         "inspecting": "Inspecionando",
         "needs_configuration": "Requer configuração",
         "rejected": "Rejeitado",

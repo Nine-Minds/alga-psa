@@ -2640,6 +2640,7 @@
         "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
         "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
         "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami.",
+        "sourceFilesUnknown": "Niektóre przesłane pliki nie są już dostępne: {{files}}. Wybierz pliki ponownie i powtórz przesyłanie.",
         "mspAccountInvalid": "Użyj od 1 do 80 liter, cyfr, kropek, podkreśleń lub łączników, zaczynając od litery lub cyfry.",
         "notAuthenticated": "Nie znaleziono uwierzytelnionego użytkownika.",
         "noTenant": "Nie znaleziono organizacji.",
@@ -3065,6 +3066,7 @@
       },
       "states": {
         "uploaded": "Przesłano",
+        "converting": "Przekształcanie",
         "inspecting": "Sprawdzanie",
         "needs_configuration": "Wymaga konfiguracji",
         "rejected": "Odrzucono",

@@ -20,6 +20,7 @@ export interface MigrationStateBadge {
 
 export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBadge> = {
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
+  converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
   needs_configuration: { label: 'Needs configuration', variant: 'warning' },
   rejected: { label: 'Rejected', variant: 'error' },
@@ -298,6 +299,7 @@ export const MIGRATION_STEP_LABELS: Record<MigrationStep, string> = {
 export function migrationStepForState(state: MigrationJobState): MigrationStep | null {
   switch (state) {
     case 'uploaded':
+    case 'converting':
     case 'inspecting':
       return 'inspect';
     case 'needs_configuration':
@@ -323,6 +325,7 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
 export function migrationStepsAvailable(state: MigrationJobState): MigrationStep[] {
   switch (state) {
     case 'uploaded':
+    case 'converting':
     case 'inspecting':
       return ['inspect'];
     case 'needs_configuration':
@@ -346,7 +349,7 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
 
 /** States that change on their own and therefore warrant polling. */
 export function isMigrationStateTransient(state: MigrationJobState): boolean {
-  return ['uploaded', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
+  return ['uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
 }
 
 /** Trigger a browser download of in-memory text (CSV/JSON report exports). */
@@ -522,6 +525,11 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_CONVERSION_TOO_LARGE: {
     key: 'importExport.migration.errors.conversionTooLarge',
     defaultValue: 'This import is too large to convert in one request. Spreadsheet and source-export uploads are limited to {{megabytes}} MB until conversion runs in the background.',
+  },
+  // The caller supplies {{files}}.
+  AMP_SOURCE_FILES_UNKNOWN: {
+    key: 'importExport.migration.errors.sourceFilesUnknown',
+    defaultValue: 'Some uploaded files are no longer available: {{files}}. Select the files again and retry the upload.',
   },
   AMP_UPLOAD_SIZE_MISMATCH: {
     key: 'importExport.migration.errors.sizeMismatch',
