@@ -664,5 +664,41 @@
       "Endpoint field mapping",
       "Patch data"
     ]
+  },
+  {
+    "id": "F081",
+    "description": "A manual Sync endpoints now stays inside the request budget an admin waits on: listing and ingest run inline, and the software rotation is capped at ACTION1_INLINE_SOFTWARE_LIMIT endpoints instead of softwarePerRun (at least 150 s of software calls at the default rate), with the remainder left to the scheduled rotation, to a repeated manual sync (oldest first) or to a single asset's refresh; the result message says so",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting",
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F082",
+    "description": "The listing walk advances its offset by the number of items actually received and ends on an empty page, a missing next_page or total_items reached, so an Action1 deployment that serves pages smaller than the requested limit (the real maximum is undocumented) is still read in full; the drift, duplicate-id and incomplete-listing refusals are unchanged",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync",
+      "Open questions"
+    ]
+  },
+  {
+    "id": "F083",
+    "description": "One Action1 API client per tenant per process, keyed on the region, the saved configuration version and the credentials, so the cached bearer token and the request throttle are shared by the device sync, the alert poll and a technician's refresh instead of each counting from zero; a rotated secret, a changed region or a changed request ceiling builds a new client on the next call",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting",
+      "Connection"
+    ]
+  },
+  {
+    "id": "F084",
+    "description": "The emulator can serve a page shorter than the requested limit (configure maxPageSize), the shape a consumer must survive because Action1's maximum limit is undocumented; the envelope then reports the size actually served",
+    "implemented": true,
+    "prdRefs": [
+      "Emulator",
+      "Open questions"
+    ]
   }
 ]

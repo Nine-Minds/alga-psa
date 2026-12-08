@@ -169,8 +169,21 @@ The API client owns a throttle: default 20 requests per minute, configurable in
 of times. Interactive calls (connection test, remote session, single-asset
 refresh) bypass the queue behind background sync but still count.
 
-The throttle is per process. The job worker and the web server each hold their
-own, which is why the default sits below the recommended ceiling.
+The client — and with it the throttle and the cached bearer token — is held per
+tenant for the life of the process, keyed on the region, the saved
+configuration and the credentials, so a device sync, an alert poll and a
+technician's refresh share one budget rather than each counting from zero.
+Rotating a secret or changing the region builds a new client on the next call.
+The job worker and the web server are separate processes and hold one each,
+which is why the default sits below the recommended ceiling.
+
+A manual sync is a request someone waits on, so its inline cost is bounded: the
+listing and the ingest run inline (about ten listing calls for 1,000
+endpoints), and the software rotation is capped at
+`ACTION1_INLINE_SOFTWARE_LIMIT` endpoints rather than `softwarePerRun`, whose
+50 calls would be at least 150 seconds at the default rate. The remainder
+arrives from the scheduled rotation, from a repeated manual sync (oldest
+first), or at once from a single asset's refresh.
 
 ### Organization mapping
 
@@ -193,7 +206,11 @@ ported in phase 1. See Open questions.
   misbehaves. Endpoints of unmapped organizations are discarded before any
   write.
 - Validate the walk before writing: stable `total_items`, no duplicate ids,
-  every page parsed. A partial walk writes nothing.
+  every page parsed. A partial walk writes nothing. The maximum `limit` is
+  undocumented, so the walk advances `from` by the number of items it actually
+  received and ends on an empty page, a missing `next_page` or `total_items`
+  reached — a server that serves smaller pages than asked for is still read in
+  full.
 - "Incremental" means the same walk with ingest skipped for endpoints whose
   `last_seen` predates `since` and whose stored sync hash is unchanged. Action1
   has no server-side delta. Same trade-off Level.io documents.

@@ -37,7 +37,9 @@ endpoint data belongs in this repository or its fixtures.
   write; each organization ingests in its own transaction that re-checks its
   client under an advisory lock.
 - Installed software: always for a single asset refresh, and by bounded
-  rotation on a scheduled run (oldest first, never-synced endpoints first).
+  rotation on a scheduled run (oldest first, never-synced endpoints first). A
+  manual **Sync endpoints now** rotates a handful only, so the action answers
+  inside the request budget (see below).
 - Remote desktop for Windows endpoints, gated on asset update plus the shared
   `rmm:execute_command` permission. The session URL is validated as `https` on
   an `action1.com` host and is never stored or logged.
@@ -70,7 +72,11 @@ endpoint data belongs in this repository or its fixtures.
    the integration active.
 5. **Sync Organizations**, then map each organization to an Alga client.
 6. **Sync endpoints now** for a first pass, then enable the device-sync
-   schedule in the shared Device Sync panel.
+   schedule in the shared Device Sync panel. A manual sync imports every
+   endpoint but refreshes installed software for only a few of them; the rest
+   arrives from the schedule, from repeating the manual sync (it takes the
+   oldest first, so repeats make progress), or at once from an asset's own
+   **Refresh**.
 7. Optionally turn on the condition signals under **Condition Alerts** and set
    their grace periods — saving them is what puts Action1 on the shared alert
    reconciliation schedule — then configure what they do in the alert
@@ -119,7 +125,10 @@ window it missed.
 
 A device missing from a listing is left alone: absence is never treated as
 deletion. A listing walk that cannot be proved complete (a moving
-`total_items`, a repeated id, a page that fails to parse) writes nothing.
+`total_items`, a repeated id, a page that fails to parse) writes nothing. The
+walk asks for 100 items a page and advances its offset by however many actually
+arrive, so a deployment whose Action1 serves smaller pages is still read in
+full — the maximum `limit` Action1 honours is undocumented.
 
 Tunables live in `rmm_integrations.settings.action1`:
 
@@ -156,10 +165,13 @@ runs against the API (Action1's own Jira or HaloPSA connector, scripts). The
 client therefore:
 
 - throttles itself to `requestsPerMinute` (default 20), dispatching one request
-  per slot. The throttle belongs to one client, and a client is built per
-  action, so a scheduled sync and a manual one started while it runs each hold
-  their own budget — which is why the default sits below the ceiling rather
-  than on it;
+  per slot. One client is held per tenant for the life of the process, keyed on
+  the region, the saved configuration and the credentials, so a device sync, an
+  alert poll and a technician's refresh share one bearer token and one request
+  budget instead of each counting from zero. The web server and the job worker
+  are separate processes and hold one each, which is why the default sits below
+  the ceiling rather than on it. Rotating the secret or changing the region
+  builds a new client on the next call;
 - schedules interactive work (a connection test, a remote session, a single
   asset refresh) ahead of queued background sync requests, while still counting
   it against the ceiling;
@@ -172,6 +184,14 @@ client therefore:
   listing calls rather than fifty;
 - never pulls software for every endpoint on every run. One call per endpoint
   would spend more than half an hour of the whole budget for 1,000 endpoints.
+
+A manual **Sync endpoints now** is a request an admin waits on, so its cost is
+bounded on purpose: the listing and the ingest run inline — ten listing calls,
+about thirty seconds, for 1,000 endpoints at the default rate — and the
+software rotation is capped at three endpoints instead of `softwarePerRun`,
+which at 50 would have been at least 150 seconds of software calls on its own
+and a proxy timeout for the admin. A scheduled run has no such deadline and
+rotates the full `softwarePerRun`.
 
 Hardening, as for the other RMM clients: HTTPS only, a fixed host allowlist
 from the region enum, redirects disabled, bounded response size and request
@@ -347,8 +367,12 @@ Assumed, and to be confirmed on the first live tenant:
 - **`GET /endpoints/managed/all`.** Assumed to return every organization's
   endpoints with `organization_id` populated. When the response carries no
   organization ids, the sync falls back to one walk per mapped organization.
-- **Maximum `limit`.** Set to 100, the value Action1's own Halo connector uses;
-  PSAction1 caps at 200. The real maximum is undocumented.
+- **Maximum `limit`.** The walk asks for 100, the value Action1's own Halo
+  connector uses; PSAction1 caps at 200. The real maximum is undocumented, so
+  the walk never assumes it got the page size it asked for: it advances its
+  offset by the number of items that arrived and stops on an empty page, a
+  missing `next_page` or `total_items` reached. The emulator's `maxPageSize`
+  control serves short pages so that path is exercised.
 - **Cost of the count fields.** The specification warns that
   `missing_updates` and `vulnerabilities` "take a lot more time to calculate
   (sometimes 10-20x longer)", hence the `includePatchCounts` switch. The real

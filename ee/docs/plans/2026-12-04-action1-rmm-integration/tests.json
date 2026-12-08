@@ -902,5 +902,56 @@
     "featureIds": [
       "F076"
     ]
+  },
+  {
+    "id": "T108",
+    "description": "The client walks a server that serves fewer items than the requested limit (40 of 100 asked for) in full, advancing from by what arrived, and stops on an empty page rather than paging forever; mocked unit test",
+    "implemented": true,
+    "featureIds": [
+      "F082"
+    ]
+  },
+  {
+    "id": "T109",
+    "description": "Against the emulator with maxPageSize 7, a listing of 24 organizations is walked in full with no duplicates and the offsets advance 7 at a time even though every request asked for 100",
+    "implemented": true,
+    "featureIds": [
+      "F082",
+      "F084"
+    ]
+  },
+  {
+    "id": "T110",
+    "description": "The emulator serves no more than maxPageSize however large a limit is asked for, reports the size actually served in the envelope, and still links next_page until the listing is exhausted; emulator wire test",
+    "implemented": true,
+    "featureIds": [
+      "F084"
+    ]
+  },
+  {
+    "id": "T111",
+    "description": "A manual sync of 200 endpoints pulls software for at most the inline cap (3) and never raises the rotation above softwarePerRun; the manual server action passes ACTION1_INLINE_SOFTWARE_LIMIT and reports it, and on the fake clock a 1,000-endpoint listing plus the capped software pull finishes inside a minute at the default 20 requests a minute",
+    "implemented": true,
+    "featureIds": [
+      "F081"
+    ]
+  },
+  {
+    "id": "T112",
+    "description": "buildAction1Client hands back the same client for the same tenant, a different one for another tenant, and a fresh one after a rotated secret, a saved configuration, a changed region or a changed request ceiling",
+    "implemented": true,
+    "featureIds": [
+      "F083"
+    ]
+  },
+  {
+    "id": "T113",
+    "description": "Against the emulator and the real condition lifecycle, an open condition ticket survives every poll that produces no evidence for it: its signal switched off (with another signal still polling, and with all of them off), its organization left unmapped, and its patch counts switched off while the signal stays on - nothing is auto-resolved, no stale reset is synthesized, no new alert opens without counts, and the ticket resolves only once the endpoint actually recovers with the signal back on",
+    "implemented": true,
+    "featureIds": [
+      "F059",
+      "F063",
+      "F064"
+    ]
   }
 ]

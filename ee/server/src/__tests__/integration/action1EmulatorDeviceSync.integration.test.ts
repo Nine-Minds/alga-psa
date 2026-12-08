@@ -749,6 +749,151 @@ describe('Action1 against the emulator', { shuffle: false, concurrent: false }, 
     unwrap(await actions.updateAction1AlertSettings(user, ctx, { signals: allOff }));
   });
 
+  /**
+   * Three ways a poll can produce no observation for a condition that is
+   * already open. None of them is recovery evidence, so none may auto-resolve
+   * the ticket: a signal switched off, an organization left unmapped, and a
+   * patch signal whose counts the listing no longer asks for. Driven through
+   * the real lifecycle and the real stale pass, because the protection is the
+   * stale pass skipping lifecycle-owned alerts plus the lifecycle holding every
+   * firing condition.
+   */
+  describe('a condition with no evidence', () => {
+    const graceOff = { enabled: false, graceMinutes: 0 };
+    /** One firing ENDPOINT_OFFLINE condition with a ticket on it. */
+    async function openAnOfflineTicket(name: string) {
+      registerRmmAlertFetcher('action1', createAction1AlertFetcher());
+      const id = await integrationId();
+      const subject = (await seed('endpoint', {
+        organization_id: organizationIds['Northwind Traders'], name, platform: 'Windows',
+        status: 'Disconnected', lastSeenMinutesAgo: 5 * 24 * 60,
+      })).endpoint;
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, {
+        signals: { ENDPOINT_OFFLINE: { enabled: true, graceMinutes: 0 } },
+      }));
+      const fired = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      const alert = await tenantTable('rmm_alerts')
+        .where({ external_device_id: subject.id, activity_type: 'ENDPOINT_OFFLINE' })
+        .first('alert_id', 'ticket_id', 'status');
+      expect(alert, JSON.stringify(fired.warnings)).toBeTruthy();
+      expect(alert.status).toBe('active');
+      expect(alert.ticket_id).toBeTruthy();
+      return { id, subject, alert };
+    }
+
+    async function assertStillOpen(alert: { alert_id: string; ticket_id: string }) {
+      const after = await tenantTable('rmm_alerts').where({ alert_id: alert.alert_id }).first('status', 'ticket_id');
+      expect(after.status, 'the open condition must survive a poll with no evidence').toBe('active');
+      expect(after.ticket_id).toBe(alert.ticket_id);
+      const ticket = await tenantTable('tickets').where({ ticket_id: alert.ticket_id }).first('status_id');
+      const status = await tenantTable('statuses').where({ status_id: ticket.status_id }).first('is_closed');
+      expect(status.is_closed, 'the alert ticket must not be auto-resolved by a poll with no evidence').toBe(false);
+    }
+
+    it('survives its signal being switched off', { timeout: TEST_TIMEOUT }, async () => {
+      const { id, subject, alert } = await openAnOfflineTicket('NOEVIDENCE-OFF');
+
+      // Off again, with another signal left on so the fetcher still runs a
+      // lifecycle round — the round that must hold the offline alert rather
+      // than let the stale pass reset it.
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, {
+        signals: { ENDPOINT_OFFLINE: graceOff, REBOOT_REQUIRED: { enabled: true, graceMinutes: 7 * 24 * 60 } },
+      }));
+      const polled = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(polled.resetsSynthesized).toBe(0);
+      expect(polled.resolved).toBe(0);
+      await assertStillOpen(alert);
+
+      // And with every signal off, so the fetcher returns before it reads
+      // anything at all and the stale pass sees the whole integration.
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, {
+        signals: { ENDPOINT_OFFLINE: graceOff, REBOOT_REQUIRED: graceOff },
+      }));
+      const quiet = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(quiet.ingested).toBe(0);
+      expect(quiet.resetsSynthesized).toBe(0);
+      expect(quiet.resolved).toBe(0);
+      await assertStillOpen(alert);
+
+      // Switching the signal back on is what resolves it, once the endpoint
+      // has actually recovered.
+      await emulatorAction('endpoint-online', { endpointId: subject.id });
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, {
+        signals: { ENDPOINT_OFFLINE: { enabled: true, graceMinutes: 0 } },
+      }));
+      await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(['resolved', 'auto_resolved'])
+        .toContain((await tenantTable('rmm_alerts').where({ alert_id: alert.alert_id }).first('status')).status);
+      await emulatorAction('remove-endpoint', { endpointId: subject.id });
+    });
+
+    it('survives its organization being unmapped', { timeout: TEST_TIMEOUT }, async () => {
+      const { id, subject, alert } = await openAnOfflineTicket('NOEVIDENCE-UNMAPPED');
+      const mapping = await mappingFor(organizationIds['Northwind Traders']);
+      const before = await tenantTable('rmm_alerts').whereIn('status', ['active', 'acknowledged', 'suppressed']).select('alert_id');
+
+      // No mapped organization: the fetcher has no scope, so it reads nothing
+      // and reports nothing — not even the alerts it already holds.
+      await tenantTable('rmm_organization_mappings').where({ mapping_id: mapping.mapping_id }).update({ client_id: null });
+      const unmapped = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(unmapped.ingested).toBe(0);
+      expect(unmapped.resetsSynthesized).toBe(0);
+      expect(unmapped.resolved).toBe(0);
+      await assertStillOpen(alert);
+      expect(await tenantTable('rmm_alerts').whereIn('status', ['active', 'acknowledged', 'suppressed']).select('alert_id'))
+        .toHaveLength(before.length);
+
+      await tenantTable('rmm_organization_mappings').where({ mapping_id: mapping.mapping_id }).update({ client_id: clientId });
+      await emulatorAction('endpoint-online', { endpointId: subject.id });
+      await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(['resolved', 'auto_resolved'])
+        .toContain((await tenantTable('rmm_alerts').where({ alert_id: alert.alert_id }).first('status')).status);
+      await emulatorAction('remove-endpoint', { endpointId: subject.id });
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, { signals: { ENDPOINT_OFFLINE: graceOff } }));
+    });
+
+    it('survives its patch counts being switched off, and opens nothing without them', { timeout: TEST_TIMEOUT }, async () => {
+      registerRmmAlertFetcher('action1', createAction1AlertFetcher());
+      const id = await integrationId();
+      const subject = (await seed('endpoint', {
+        organization_id: organizationIds['Northwind Traders'], name: 'NOEVIDENCE-PATCHES', platform: 'Windows',
+        missing_updates: { critical: 5, other: 0 },
+      })).endpoint;
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, {
+        signals: { MISSING_CRITICAL_UPDATES: { enabled: true, graceMinutes: 0 } },
+      }));
+      await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      const alert = await tenantTable('rmm_alerts')
+        .where({ external_device_id: subject.id, activity_type: 'MISSING_CRITICAL_UPDATES' })
+        .first('alert_id', 'ticket_id', 'status');
+      expect(alert).toBeTruthy();
+      expect(alert.ticket_id).toBeTruthy();
+
+      // The signal stays on, but the listing stops asking for the counts: a
+      // successful scope with no observation for this condition either way.
+      await setIntegrationSettings({ includePatchCounts: false });
+      const blind = (await seed('endpoint', {
+        organization_id: organizationIds['Northwind Traders'], name: 'NOEVIDENCE-PATCHES-2', platform: 'Windows',
+        missing_updates: { critical: 9, other: 0 },
+      })).endpoint;
+      const polled = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(polled.ingested).toBe(0);
+      expect(polled.resetsSynthesized).toBe(0);
+      expect(polled.resolved).toBe(0);
+      await assertStillOpen(alert);
+      // Nothing opens for the second endpoint either: no counts, no evidence.
+      expect(await tenantTable('rmm_alerts').where({ external_device_id: blind.id }).select('alert_id')).toHaveLength(0);
+
+      await setIntegrationSettings({ includePatchCounts: true });
+      await emulatorAction('set-patch-state', { endpointId: subject.id, missing_updates: { critical: 0, other: 0 } });
+      await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+      expect(['resolved', 'auto_resolved'])
+        .toContain((await tenantTable('rmm_alerts').where({ alert_id: alert.alert_id }).first('status')).status);
+      for (const endpointId of [subject.id, blind.id]) await emulatorAction('remove-endpoint', { endpointId });
+      unwrap(await actions.updateAction1AlertSettings(user, ctx, { signals: { MISSING_CRITICAL_UPDATES: graceOff } }));
+    });
+  });
+
   it('moves a mapping to another client through the shared confirmation path', { timeout: TEST_TIMEOUT }, async () => {
     const mapping = await mappingFor(organizationIds['Northwind Traders']);
     unwrap(await actions.updateAction1Mapping(user, ctx, {
