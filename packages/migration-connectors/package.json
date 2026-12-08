@@ -15,7 +15,8 @@
   },
   "scripts": {
     "test": "vitest run --config vitest.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "benchmark:conversion": "tsx scripts/benchmarkConversion.ts"
   },
   "dependencies": {
     "@alga-psa/core": "*",

@@ -137,6 +137,70 @@ Possible, with one caveat: local CPUs differ from production, so apply a margin.
   known 57 MB shape (~21k tickets, ~46k notes) that blocked for over two minutes
   in production.
 
+## Benchmark results (C01, measured 2026-12-08)
+
+Script: `packages/migration-connectors/scripts/benchmarkConversion.ts`
+(`npm run benchmark:conversion -w @alga-psa/migration-connectors -- --scale 0.1`).
+Every stage runs in its own child process, so `process.resourceUsage().maxRSS`
+is that stage's own peak. `--scale 1` is the incident shape; `--scale 0.1` is a
+tenth of it.
+
+Reproduce under the production worker's Node and limits — `node:22-bookworm` is
+the base of `ee/temporal-workflows/Dockerfile` and its Node (22.23.5) matches
+the worker pods, so the image itself does not have to be built:
+
+```bash
+docker run --rm --cpus=2 --memory=2g -v "$PWD:/repo" -w /repo node:22-bookworm \
+  sh -c 'npm i -g --silent tsx@4 && \
+         tsx packages/migration-connectors/scripts/benchmarkConversion.ts --scale 0.1'
+```
+
+`--scale 0.1` (4.7 MB of source over six files, 7,670 AMP rows), node v22.23.5,
+linux/arm64, 2 CPU / 2 GiB:
+
+| stage | wall ms | loop max ms | loop util | peak RSS MB | heap MB |
+| --- | --- | --- | --- | --- | --- |
+| generate | 36 | 10 | 0.874 | 105.8 | 24.4 |
+| convert-inline | 35,730 | 63 | **1.000** | 188.2 | 60.1 |
+| convert-worker | 37,745 | 18 | **0.001** | 226.4 | 19.6 |
+| validate | 840 | 0 | — | 172.2 | 46.3 |
+| stage-read | 65 | 0 | — | 120.6 | 23.5 |
+
+What the numbers say:
+
+- **Conversion owns the loop.** Utilization is 1.000 for the whole 35.7 s.
+  `monitorEventLoopDelay` alone hides this (max 63 ms): each `node:sqlite` write
+  is shorter than the histogram's resolution, so a long run of short blocks
+  reports as a responsive loop. Utilization is the metric to watch; the stage is
+  bracketed by two loop turns so a wholly synchronous stage cannot report 0.
+- **The worker thread works.** Same conversion, 5.6 % more wall time, and the
+  host thread's utilization drops from 1.000 to 0.001 with a 18 ms worst tick —
+  a health check is answered throughout. This is the FR10/FR16 evidence.
+- **Rate.** 0.132 MB of source per second, 215 AMP rows per second, in the
+  2-CPU container. The incident's 8-CPU web pod managed 57 MB in about 120 s =
+  0.475 MB/s, so this container is 3.6x slower than a web pod. That gap is the
+  margin for the stopgap.
+- **Memory.** About 5.2 KB of heap per source row above a ~20 MB floor
+  (60.1 MB at 7,670 rows). Peak RSS stays well inside 2 GiB at this size.
+- **Validation and staging are cheap** next to conversion: 110 µs per row to
+  validate, and reading the package back in staging batches is under 0.2 % of
+  the conversion cost. Staging's real cost is its database writes, which this
+  script deliberately does not measure.
+
+Thresholds derived from this, as constants in
+`server/src/lib/migrations/conversionThresholds.ts`:
+
+- `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB (FR24 stopgap). 7.9 s at the
+  container's rate, 2.2 s at the web pod's; both inside the liveness probe's
+  10 s timeout, with the 3.6x rate gap as the margin.
+- `CONVERSION_WORKER_MEMORY_LIMIT_MB` = 768. At 5.2 KB/row that carries about
+  147,000 rows — roughly twice the incident's 67,000 — and leaves the worker
+  pod's 2 GiB for the host thread, SQLite's page cache and a second job.
+- Consequence for FR25: at 215 rows/s and 5.2 KB/row, 5,000,000 rows would need
+  about 6.5 hours and 26 GB of heap. The raised row limits are unreachable
+  without streaming conversion, which is why C09 follows C08.
+- `convert-stream` reports itself unavailable until C08 lands.
+
 ## Apply dependencies (for the native-apply phase)
 
 `server/src/lib/migrations/appliers/*` (~1,800 lines) import:
