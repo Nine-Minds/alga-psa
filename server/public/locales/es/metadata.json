@@ -263,7 +263,10 @@
       "settings": {
         "title": "Configuración de encuestas"
       },
-      "title": "Encuestas"
+      "title": "Encuestas",
+      "formBuilder": {
+        "title": "Formulario de respuesta de la encuesta"
+      }
     },
     "technicianDispatch": {
       "title": "Despacho de técnicos"

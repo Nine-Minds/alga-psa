@@ -354,6 +354,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'survey_responses',
   'survey_invitations',
   'survey_triggers',
+  'survey_form_versions',
   'survey_templates',
   'online_meeting_artifacts',
   'online_meetings',

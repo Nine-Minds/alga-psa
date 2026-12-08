@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import * as Icons from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormBuilderTranslation } from './i18n';
 import type { FormBuilderTemplate } from './formBuilderTemplates';
 
 export interface FormBuilderTemplateGalleryProps {
@@ -18,7 +18,7 @@ export function FormBuilderTemplateGallery({
   templates,
   onChoose,
 }: FormBuilderTemplateGalleryProps): React.ReactElement {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
 
   return (
     <div id="service-request-form-template-gallery" className="mx-auto w-full max-w-2xl space-y-4 p-6">

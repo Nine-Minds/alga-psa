@@ -4,10 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import type { SurveyDashboardData } from '@alga-psa/types';
 
-// The views import their server action; the CSV builders beside them are pure, so the action is
-// stubbed rather than loaded (it would pull the database in).
+// The views import their server actions; the CSV builders beside them are pure, so the actions are
+// stubbed rather than loaded (it would pull the database, and the report catalog, in).
 vi.mock('@alga-psa/surveys/actions/survey-actions/surveyDashboardActions', () => ({
   getSurveyDashboardData: vi.fn(),
+}));
+vi.mock('@alga-psa/surveys/actions/survey-actions/surveyAnalyticsActions', () => ({
+  getSurveyQuestionDistributions: vi.fn(),
 }));
 
 const { buildSurveyDashboardCsv } = await import('./dashboard/SurveyDashboardView');

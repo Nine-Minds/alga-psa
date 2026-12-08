@@ -99,6 +99,13 @@
         "validationFailed": "No se pudo validar la eliminación. Inténtelo de nuevo.",
         "error": "No se pudo eliminar la plantilla",
         "entityFallback": "esta plantilla de encuesta"
+      },
+      "form": {
+        "title": "Formulario de respuesta",
+        "description": "La pregunta de valoración, las preguntas de seguimiento y los colores de la página se definen en el diseñador de formularios.",
+        "design": "Diseñar formulario",
+        "designDenied": "Solo un administrador puede modificar este formulario. Pida a un administrador que abra el diseñador de formularios.",
+        "afterCreate": "Guarde primero la plantilla y después diseñe su formulario."
       }
     },
     "triggerList": {
@@ -174,8 +181,20 @@
       },
       "noTemplates": "Cree una plantilla de encuesta antes de agregar activadores.",
       "prioritiesMixed": "Los tableros seleccionados usan tipos de prioridad diferentes. Se muestran todas las prioridades.",
+      "statusesScoped": "Solo se muestran los estados de los tableros seleccionados.",
       "errors": {
         "reference": "No se pudieron cargar las opciones del activador. Inténtelo de nuevo."
+      }
+    },
+    "form": {
+      "loading": "Cargando el formulario de respuesta…",
+      "loadFailedTitle": "No se pudo abrir este formulario",
+      "notFound": "Esta plantilla de encuesta ya no existe.",
+      "publishBlocked": "Corrija las preguntas indicadas abajo y luego publique.",
+      "defaults": {
+        "promptText": "¿Cómo calificaría su experiencia de soporte?",
+        "commentPrompt": "Comentarios adicionales (opcional)",
+        "thankYouText": "¡Gracias por sus comentarios!"
       }
     }
   },
@@ -194,7 +213,14 @@
     "retryButton": "Intentar de nuevo",
     "selectRatingError": "Seleccione una valoración antes de enviarla.",
     "errorMessage": "No pudimos registrar sus comentarios. Inténtelo de nuevo.",
-    "supportMessage": "Si tiene preguntas, contacte con su técnico."
+    "supportMessage": "Si tiene preguntas, contacte con su técnico.",
+    "prefillNotice": "Eligió {{mark}} {{label}}. Todavía no se ha enviado: pulse {{submit}} para enviarlo.",
+    "validation": {
+      "required": "Esta pregunta necesita una respuesta.",
+      "invalid": "Revise esta respuesta."
+    },
+    "selectPlaceholder": "Seleccione una opción",
+    "datePlaceholder": "Elija una fecha"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -266,7 +292,8 @@
         "ticket": "Ticket",
         "rating": "Valoración",
         "comment": "Comentario",
-        "project": "Proyecto"
+        "project": "Proyecto",
+        "answers": "Respuestas"
       },
       "fallbacks": {
         "unknown": "Desconocido",
@@ -286,7 +313,7 @@
         "responseRate": "Tasa de respuesta",
         "averageRating": "Valoración media",
         "outstanding": "Invitaciones pendientes",
-        "negative": "Respuestas negativas (<= 2 estrellas)"
+        "negative": "Respuestas negativas (40 % inferior de la escala)"
       },
       "badges": {
         "awaitingResponses": "Esperando respuestas",
@@ -347,6 +374,14 @@
         "assignedTo": "Asignado a: {{name}}",
         "project": "Proyecto {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Respuestas por pregunta",
+      "empty": "Todavía no hay respuestas a una pregunta con lista de opciones. Añada una en el diseñador de formularios y se contarán aquí.",
+      "answerCount_one": "{{count}} respuesta",
+      "answerCount_other": "{{count}} respuestas",
+      "answerCount_few": "{{count}} respuestas",
+      "answerCount_many": "{{count}} respuestas"
     },
     "loadFailed": "No se pudieron cargar los datos de la encuesta."
   },
@@ -444,7 +479,8 @@
       "technician": "Técnico",
       "submitted": "Enviado",
       "comment": "Comentario",
-      "subject": "Ticket / Proyecto"
+      "subject": "Ticket / Proyecto",
+      "answers": "Respuestas"
     },
     "metrics": {
       "averageRating": "Valoración media",
@@ -498,7 +534,18 @@
       "alreadyCompleted": "Esta encuesta ya se ha completado.",
       "missingField": "Falta un campo obligatorio de los comentarios.",
       "missingFieldNamed": "Falta un campo obligatorio de los comentarios: {{field}}.",
-      "invalidData": "Los datos de la respuesta de la encuesta no son válidos. Revise sus comentarios e inténtelo de nuevo."
+      "invalidData": "Los datos de la respuesta de la encuesta no son válidos. Revise sus comentarios e inténtelo de nuevo.",
+      "answerInvalid": "Revise su respuesta a «{{field}}» e inténtelo de nuevo."
+    },
+    "form": {
+      "ratingMissing": "Un formulario de encuesta debe contener una pregunta de valoración.",
+      "ratingDuplicated": "Un formulario de encuesta solo puede contener una pregunta de valoración.",
+      "ratingOptional": "La pregunta de valoración se hace siempre y no puede ser opcional.",
+      "ratingConditional": "La pregunta de valoración no se puede mostrar de forma condicional.",
+      "unsupportedType": "Un formulario de encuesta no puede usar una pregunta «{{type}}»: la página de respuesta es pública.",
+      "unsupportedOptionSource": "Un formulario de encuesta no puede tomar sus opciones de los datos de su organización: la página de respuesta es pública.",
+      "permission": "No tiene permiso para gestionar los formularios de encuesta.",
+      "invalid": "Este formulario de encuesta no es válido. Revise las preguntas e inténtelo de nuevo."
     }
   }
 }

@@ -4,6 +4,7 @@ import {
   type SurveyDashboardFilters,
   type SurveyDistributionBucket,
   type SurveyIssueSummary,
+  type SurveyQuestionDistribution,
   type SurveyResponseListItem,
   type SurveyTrendPoint,
   type SurveyResponsePage,
@@ -80,6 +81,15 @@ export const getSurveyRecentResponses = withAuth(async (
   if (refused) return refused;
   const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-analytics' });
   return SurveyAnalyticsService.getRecentResponses({ conn: knex, db }, tenant, filters, limit);
+});
+
+export const getSurveyQuestionDistributions = withAuth(async (
+  _user,
+  { tenant },
+  filters?: SurveyDashboardFilters
+): Promise<SurveyQuestionDistribution[]> => {
+  const { knex } = await createTenantKnex();
+  return SurveyAnalyticsService.getQuestionDistributions(knex, tenant, filters);
 });
 
 export const getSurveyResponsesPage = withAuth(async (

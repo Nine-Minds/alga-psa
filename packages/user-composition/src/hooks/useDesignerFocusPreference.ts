@@ -10,6 +10,7 @@ import { useUserPreference } from './useUserPreference';
 
 export const DESIGNER_FOCUS_MODE_DESIGNERS = [
   'service_request_form',
+  'survey_response_form',
   'invoice_layout',
   'quote_layout',
   'document_layout',

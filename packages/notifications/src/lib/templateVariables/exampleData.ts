@@ -11,6 +11,25 @@ export function getFlatTemplateExampleData(
   );
 }
 
+/**
+ * The documented booleans a sample row says are `false`.
+ *
+ * A preview substitutes strings, so it cannot tell `"false"` from any other
+ * word; the registry can, because it types the variable. Only booleans are read
+ * this way — a text variable with an empty example keeps the preview's habit of
+ * showing its block so the author can see the markup.
+ */
+export function getFalseSampleConditions(templateName: string): Set<string> {
+  const entry = templateVariableRegistry[templateName];
+  return new Set(
+    (entry?.variables ?? [])
+      .filter(
+        (variable) => variable.type === "boolean" && variable.example !== "true",
+      )
+      .map((variable) => variable.path),
+  );
+}
+
 export function getNestedTemplateExampleData(
   templateName: string,
 ): Record<string, unknown> {

@@ -513,7 +513,10 @@
       "settings": {
         "title": "⟦Şŭřṽḗẏ Şḗŧŧīƞɠş⟧"
       },
-      "title": "⟦Şŭřṽḗẏş⟧"
+      "title": "⟦Şŭřṽḗẏş⟧",
+      "formBuilder": {
+        "title": "⟦Şŭřṽḗẏ řḗşƥȯƞşḗ ƒȯřḿ⟧"
+      }
     },
     "technicianDispatch": {
       "title": "⟦Ŧḗƈħƞīƈīȧƞ Ḓīşƥȧŧƈħ⟧"

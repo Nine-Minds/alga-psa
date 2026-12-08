@@ -2,8 +2,13 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 
-import type { SurveyDashboardData, SurveyDashboardFilters } from '@alga-psa/types';
+import type {
+  SurveyDashboardData,
+  SurveyDashboardFilters,
+  SurveyQuestionDistribution,
+} from '@alga-psa/types';
 import { getSurveyDashboardData } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
+import { getSurveyQuestionDistributions } from '@alga-psa/surveys/actions/survey-actions/surveyAnalyticsActions';
 import ChartSkeleton from '@alga-psa/ui/components/skeletons/ChartSkeleton';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
@@ -21,6 +26,7 @@ import ResponseTrendChart from './ResponseTrendChart';
 import SatisfactionDistribution from './SatisfactionDistribution';
 import TopIssuesPanel from './TopIssuesPanel';
 import ResponsesList from './ResponsesList';
+import QuestionDistributions from './QuestionDistributions';
 import SurveyPrintReport from '../SurveyPrintReport';
 import SurveyReportNoAccess from '../SurveyReportNoAccess';
 
@@ -42,6 +48,7 @@ export default function SurveyDashboardView({
 } & HostedReportProps) {
   const { t } = useTranslation('msp/surveys');
   const [data, setData] = useState<SurveyDashboardData | null>(null);
+  const [questions, setQuestions] = useState<SurveyQuestionDistribution[]>([]);
   const [noAccess, setNoAccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // Hosted in the reports hub: the hub's header owns the window and the Print/CSV buttons.
@@ -56,23 +63,26 @@ export default function SurveyDashboardView({
       ? { ...filters, startDate: hostedFrom, endDate: hostedTo }
       : { ...filters };
 
-    getSurveyDashboardData(window)
-      .then((result) => {
+    Promise.all([getSurveyDashboardData(window), getSurveyQuestionDistributions(window)])
+      .then(([result, questionResult]) => {
         if (!active) return;
         // The action returns its refusal rather than throwing, so the catalogued sentence is the value.
         if (isActionMessageError(result) || isActionPermissionError(result)) {
           setNoAccess(getErrorMessage(result));
           setData(null);
+          setQuestions([]);
           return;
         }
         setNoAccess(null);
         setData(result);
+        setQuestions(questionResult);
       })
       .catch((error) => {
         console.error('Failed to load the CSAT dashboard:', error);
         if (active) {
           setNoAccess(t('dashboard.loadFailed', { defaultValue: 'Failed to load survey data.' }));
           setData(null);
+          setQuestions([]);
         }
       })
       .finally(() => {
@@ -134,6 +144,11 @@ export default function SurveyDashboardView({
         >
           <TopIssuesPanel issues={data.topIssues} />
         </Suspense>
+      </section>
+
+      {/* The questions the author added, beside the score they always had. */}
+      <section className="animate-in fade-in-50 duration-1000">
+        <QuestionDistributions questions={questions} />
       </section>
 
       <section className="animate-in fade-in-50 duration-1000">

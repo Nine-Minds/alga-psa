@@ -8,11 +8,11 @@
 import React from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Asterisk, Eye, GripVertical } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormBuilderTranslation } from './i18n';
 import {
   groupFormElementsBySection,
   type BasicFormField,
-} from '../../../../lib/service-requests/formSchema';
+} from '@alga-psa/forms';
 
 export interface FormBuilderOutlineProps {
   elements: BasicFormField[];
@@ -35,7 +35,7 @@ function OutlineRow({
   onSelect: (key: string) => void;
   hasRule: boolean;
 }) {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `outline:${element.key}`,
     data: { kind: 'element', elementKey: element.key },
@@ -101,7 +101,7 @@ export function FormBuilderOutline({
   selectedKey,
   onSelect,
 }: FormBuilderOutlineProps): React.ReactElement {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
   const indexByKey = new Map(elements.map((element, index) => [element.key, index] as const));
   const groups = groupFormElementsBySection(elements);
 

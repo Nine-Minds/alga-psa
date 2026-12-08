@@ -7,8 +7,8 @@
  * type allows, choose the value editor by that type — so phase 3's required-when and option
  * filters extend this instead of starting again. The operators come from the shared field type
  * registry (a subset of `PredicateOperator`) through the adapter in `fieldVisibilityModel.ts`:
- * rules keep today's six-operator dialect, so the evaluator and every published definition read
- * them unchanged.
+ * rules keep their own dialect — one table in `@alga-psa/forms` — so the evaluator and every
+ * published definition read them unchanged.
  *
  * The rules live on the element in the form schema, so they are part of the builder's undo
  * history and ride along on the one debounced whole-schema save. The EE advanced form-behavior
@@ -20,13 +20,14 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormBuilderTranslation } from './i18n';
 import { getFieldType } from '@alga-psa/ui/form-fields';
-import type {
-  ElementVisibilityRule,
-  VisibilityRuleOperator,
-} from '../../../../lib/service-requests/formVisibility';
-import type { BasicFormField } from '../../../../lib/service-requests/formSchema';
+import {
+  NUMERIC_VISIBILITY_OPERATORS,
+  type ElementVisibilityRule,
+  type VisibilityRuleOperator,
+} from '@alga-psa/forms';
+import type { BasicFormField } from '@alga-psa/forms';
 import {
   VISIBILITY_CONTEXT_SOURCES,
   getVisibilityOperatorsForType,
@@ -52,7 +53,7 @@ export function FormBuilderVisibilityRules({
   rules,
   onChange,
 }: FormBuilderVisibilityRulesProps): React.ReactElement {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
   const sourceFields = getVisibilitySourceFields(precedingElements);
 
   const findSource = (source: string) => sourceFields.find((field) => field.key === source);
@@ -156,6 +157,21 @@ export function FormBuilderVisibilityRules({
                         { value: 'false', label: t('editor.form.visibility.valueFalse') },
                       ]}
                       onValueChange={(value) => updateRule(index, { value: value === 'true' })}
+                    />
+                  ) : NUMERIC_VISIBILITY_OPERATORS.has(rule.operator) ? (
+                    <Input
+                      id={`${idBase}-value`}
+                      type="number"
+                      label={t('formBuilder.inspector.visibilityValue')}
+                      containerClassName="mb-0"
+                      // A score comparison stores a real number, so the
+                      // evaluator never has to parse the author's typing.
+                      value={rule.value === undefined || rule.value === null ? '' : String(rule.value)}
+                      onChange={(event) =>
+                        updateRule(index, {
+                          value: event.target.value === '' ? undefined : Number(event.target.value),
+                        })
+                      }
                     />
                   ) : getFieldType(source?.type)?.supportsOptions && source?.options ? (
                     <CustomSelect

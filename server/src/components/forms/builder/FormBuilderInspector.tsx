@@ -12,21 +12,30 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormBuilderTranslation } from './i18n';
 import {
   FieldInputControl,
+  RATING_SCALES,
+  RATING_TYPES,
   getFieldType,
+  ratingChoices,
   validateFieldValue,
   type FieldValidationRuleKey,
 } from '@alga-psa/ui/form-fields';
 import {
   BASIC_FORM_WIDTH_PX,
+  collectFormAppearanceWarnings,
   isBasicFormWidth,
+  normalizeHexColor,
+  normalizeRatingConfig,
   type BasicFormField,
   type BasicFormFieldOption,
   type BasicFormSettings,
-} from '../../../../lib/service-requests/formSchema';
+  type FormAppearanceKey,
+} from '@alga-psa/forms';
 import { FormBuilderVisibilityRules } from './FormBuilderVisibilityRules';
+import { useRatingDefaultLabel } from './ratingDefaultLabels';
+import { UNCONSTRAINED_ELEMENT, type FormElementConstraints } from './host';
 import { slugifyElementKey, uniqueOptionValue } from './formBuilderState';
 
 export interface FormBuilderInspectorProps {
@@ -47,6 +56,10 @@ export interface FormBuilderInspectorProps {
    * evaluated from the form-behavior config. Shown so the author is not surprised by it.
    */
   hasRuleOutsideBuilder?: boolean;
+  /** What the host lets the author do to this element. Defaults to everything. */
+  constraints?: FormElementConstraints;
+  /** The appearance controls this host honours; none means the section is hidden. */
+  appearanceControls?: readonly FormAppearanceKey[];
 }
 
 const NUMERIC_RULES: FieldValidationRuleKey[] = [
@@ -124,8 +137,11 @@ export function FormBuilderInspector({
   onSettingsChange,
   showFormSettings,
   hasRuleOutsideBuilder,
+  constraints = UNCONSTRAINED_ELEMENT,
+  appearanceControls,
 }: FormBuilderInspectorProps): React.ReactElement {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
+  const ratingDefaultLabel = useRatingDefaultLabel();
   const [keyDraft, setKeyDraft] = React.useState(element?.key ?? '');
 
   React.useEffect(() => {
@@ -199,6 +215,69 @@ export function FormBuilderInspector({
             }
           />
         </InspectorGroup>
+        {appearanceControls && appearanceControls.length > 0 ? (
+          <InspectorGroup
+            title={t('formBuilder.inspector.formSettings.appearance')}
+            description={t('formBuilder.inspector.formSettings.appearanceHelp')}
+          >
+            {appearanceControls.map((key) => (
+              <div key={key} className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`service-request-form-settings-appearance-${key}`}
+                  className="text-sm text-[rgb(var(--color-text-800))]"
+                >
+                  {t(`formBuilder.inspector.formSettings.appearanceColors.${key}`)}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id={`service-request-form-settings-appearance-${key}`}
+                    type="color"
+                    className="h-7 w-10 cursor-pointer rounded border border-[rgb(var(--color-border-300))] bg-transparent p-0.5"
+                    // A form with nothing set must stay unstyled, so the picker
+                    // opens on a neutral and only writes when the author acts.
+                    value={settings.appearance?.[key] ?? '#ffffff'}
+                    onChange={(event) => {
+                      const color = normalizeHexColor(event.target.value);
+                      if (!color) return;
+                      onSettingsChange(
+                        { appearance: { ...settings.appearance, [key]: color } },
+                        { coalesceId: `settings.appearance.${key}` }
+                      );
+                    }}
+                  />
+                  {settings.appearance?.[key] ? (
+                    <Button
+                      id={`service-request-form-settings-appearance-${key}-clear`}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const { [key]: _removed, ...rest } = settings.appearance ?? {};
+                        onSettingsChange({
+                          appearance: Object.keys(rest).length > 0 ? rest : undefined,
+                        });
+                      }}
+                    >
+                      {t('formBuilder.inspector.formSettings.appearanceClear')}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {collectFormAppearanceWarnings(settings.appearance).map((warning) => (
+              <p
+                key={`${warning.key}-${warning.against}`}
+                id={`service-request-form-settings-appearance-warning-${warning.key}`}
+                className="text-xs text-[rgb(var(--color-text-600))]"
+              >
+                {t('formBuilder.inspector.formSettings.appearanceContrastWarning', {
+                  first: t(`formBuilder.inspector.formSettings.appearanceColors.${warning.key}`),
+                  second: t(`formBuilder.inspector.formSettings.appearanceColors.${warning.against}`),
+                  ratio: warning.ratio.toFixed(1),
+                })}
+              </p>
+            ))}
+          </InspectorGroup>
+        ) : null}
         {!element && !showFormSettings ? (
           <p className="px-4 text-sm text-[rgb(var(--color-text-600))]">
             {t('formBuilder.inspector.nothingSelected')}
@@ -210,6 +289,8 @@ export function FormBuilderInspector({
 
   const definition = getFieldType(element.type);
   const isDisplay = definition?.kind === 'display';
+  // Blank scores are filled in the author's language, never in English.
+  const rating = element.type === 'rating' ? normalizeRatingConfig(element.rating, ratingDefaultLabel) : {};
   const typeLabel = t(`editor.form.types.${element.type}`, { defaultValue: element.type });
   const validation = element.validation ?? {};
   const validationRules = definition?.validationRules ?? [];
@@ -267,24 +348,28 @@ export function FormBuilderInspector({
           {typeLabel}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            id="service-request-form-builder-duplicate"
-            variant="ghost"
-            size="icon"
-            tooltipText={t('formBuilder.toolbar.duplicate')}
-            onClick={onDuplicate}
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-          <Button
-            id="service-request-form-builder-delete"
-            variant="ghost"
-            size="icon"
-            tooltipText={t('formBuilder.toolbar.delete')}
-            onClick={onDelete}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          {constraints.canDuplicate ? (
+            <Button
+              id="service-request-form-builder-duplicate"
+              variant="ghost"
+              size="icon"
+              tooltipText={t('formBuilder.toolbar.duplicate')}
+              onClick={onDuplicate}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          ) : null}
+          {constraints.canDelete ? (
+            <Button
+              id="service-request-form-builder-delete"
+              variant="ghost"
+              size="icon"
+              tooltipText={t('formBuilder.toolbar.delete')}
+              onClick={onDelete}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -360,6 +445,65 @@ export function FormBuilderInspector({
         ) : null}
       </InspectorGroup>
 
+      {element.type === 'rating' ? (
+        <InspectorGroup
+          title={t('formBuilder.inspector.rating.title')}
+          description={t('formBuilder.inspector.rating.description')}
+        >
+          <CustomSelect
+            id="service-request-form-builder-rating-type"
+            label={t('formBuilder.inspector.rating.marks')}
+            value={rating.type ?? 'emojis'}
+            options={RATING_TYPES.map((type) => ({
+              value: type,
+              label: t(`formBuilder.inspector.rating.marksOptions.${type}`),
+            }))}
+            onValueChange={(value) =>
+              onChange({ rating: normalizeRatingConfig({ ...rating, type: value }, ratingDefaultLabel) })
+            }
+          />
+          <CustomSelect
+            id="service-request-form-builder-rating-scale"
+            label={t('formBuilder.inspector.rating.scale')}
+            value={String(rating.scale ?? 5)}
+            options={RATING_SCALES.map((scale) => ({
+              value: String(scale),
+              label: t('formBuilder.inspector.rating.scaleOption', { scale }),
+            }))}
+            onValueChange={(value) =>
+              // Changing the scale keeps the wording the author typed for the
+              // scores that still exist and fills the rest from the defaults.
+              onChange({
+                rating: normalizeRatingConfig({ ...rating, scale: Number(value) }, ratingDefaultLabel),
+              })
+            }
+          />
+          {ratingChoices(rating).map((choice) => (
+            <Input
+              key={choice.score}
+              id={`service-request-form-builder-rating-label-${choice.score}`}
+              label={`${choice.mark} ${choice.score}`}
+              containerClassName="mb-0"
+              value={rating.labels?.[String(choice.score)] ?? ''}
+              onChange={(event) =>
+                onChange(
+                  {
+                    rating: normalizeRatingConfig(
+                      {
+                        ...rating,
+                        labels: { ...rating.labels, [String(choice.score)]: event.target.value },
+                      },
+                      ratingDefaultLabel
+                    ),
+                  },
+                  { coalesceId: `rating.${element.key}.${choice.score}` }
+                )
+              }
+            />
+          ))}
+        </InspectorGroup>
+      ) : null}
+
       {!isDisplay ? (
         <InspectorGroup title={t('formBuilder.inspector.asking')}>
           <label className="flex items-center justify-between gap-2 text-sm text-[rgb(var(--color-text-800))]">
@@ -367,6 +511,7 @@ export function FormBuilderInspector({
             <Switch
               id="service-request-form-builder-required"
               checked={Boolean(element.required)}
+              disabled={!constraints.canMakeOptional}
               onCheckedChange={(checked) => onChange({ required: checked })}
             />
           </label>
@@ -562,6 +707,7 @@ export function FormBuilderInspector({
         </InspectorGroup>
       ) : null}
 
+      {constraints.canCondition ? (
       <InspectorGroup
         title={t('formBuilder.inspector.onlyShowWhen')}
         description={t(
@@ -584,6 +730,7 @@ export function FormBuilderInspector({
           </p>
         ) : null}
       </InspectorGroup>
+      ) : null}
     </div>
   );
 }

@@ -62,6 +62,10 @@
       "import": "./dist/lib/timeZones.js",
       "types": "./src/lib/timeZones.ts"
     },
+    "./calendarDate": {
+      "import": "./dist/lib/calendarDate.js",
+      "types": "./src/lib/calendarDate.ts"
+    },
     "./unitOfMeasure": {
       "import": "./dist/lib/unitOfMeasure.js",
       "types": "./src/lib/unitOfMeasure.ts"
