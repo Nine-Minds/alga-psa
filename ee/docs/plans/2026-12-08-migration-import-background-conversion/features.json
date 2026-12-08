@@ -654,5 +654,26 @@
       "FR14"
     ],
     "implemented": true
+  },
+  {
+    "id": "F066",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Only one prepare attempt converts a job at a time: a converting claim is stamped while it lives and only a stale one may be taken over",
+    "prdRefs": [
+      "FR13"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F067",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "Both runners honour a handler's declared timeoutMs (Temporal workflow execution timeout, pg-boss expiry) and never shorten an existing job",
+    "prdRefs": [
+      "FR15",
+      "FR16"
+    ],
+    "implemented": true
   }
 ]

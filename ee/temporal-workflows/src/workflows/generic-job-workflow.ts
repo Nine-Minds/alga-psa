@@ -135,6 +135,10 @@ const kbArticleImportActivities = proxyActivities<{
 // hour: the generic 10-minute activity timeout would kill it mid-conversion.
 // Two attempts, because the job is restartable from its stored sources but an
 // input that exhausts the memory ceiling will exhaust it again.
+// The workflow gets the same four hours for all of its attempts — the runner
+// reads the handler's declared `timeoutMs` instead of the one hour it used to
+// hard-code — and the conversion's own three-hour backstop is what leaves room
+// inside that budget for the second attempt.
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
 const migrationPrepareActivities = proxyActivities<{
   executeJobHandler(input: {

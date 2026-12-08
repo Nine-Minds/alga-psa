@@ -30,16 +30,27 @@ vi.mock('@alga-psa/db', () => ({
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: () => ({
     table: (name: string) => {
-      const state: { where: Record<string, unknown>; whereIn?: [string, string[]] } = { where: {} };
+      const state: { where: Record<string, unknown>; whereIn?: [string, string[]]; raws: Array<[string, unknown[]]> } = { where: {}, raws: [] };
       const builder: Record<string, unknown> = {
         where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
         whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
+        whereRaw: (sql: string, bindings: unknown[] = []) => { state.raws.push([sql, bindings]); return builder; },
         first: async () => (name === 'migration_jobs' ? hoisted.job : undefined),
         update: async (update: Record<string, unknown>) => {
           if (name !== 'migration_jobs') return 1;
           // The claim only succeeds from a claimable state, exactly as the
           // conditional UPDATE in Postgres does.
           if (state.whereIn && !state.whereIn[1].includes(String(hoisted.job.state))) return 0;
+          if (state.where.state && state.where.state !== hoisted.job.state) return 0;
+          // ... and only when the liveness clause holds: a `converting` job
+          // stamped inside the stale window belongs to a live attempt.
+          for (const [sql, bindings] of state.raws) {
+            if (!sql.includes("state <> 'converting'")) continue;
+            const stamp = hoisted.job.updated_at;
+            const live = hoisted.job.state === 'converting'
+              && !(stamp instanceof Date && stamp.getTime() <= (bindings[0] as Date).getTime());
+            if (live) return 0;
+          }
           hoisted.updates.push({ where: state.where, whereIn: state.whereIn, update });
           Object.assign(hoisted.job, update);
           return 1;
@@ -228,6 +239,33 @@ describe('migration_prepare', () => {
     expect(hoisted.updates).toEqual([]);
     expect(hoisted.runConversionTask).not.toHaveBeenCalled();
     expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('leaves a conversion that is still stamping its claim alone', async () => {
+    // pg-boss re-queues a job that outlives its expiry, and a second CE replica
+    // would otherwise convert the same sources beside the first. Two attempts
+    // produce differently-stamped packages, so the first one's staging would
+    // re-hash the second one's bytes and fail an import that converted fine.
+    hoisted.job = connectWiseJob('converting');
+    hoisted.job.updated_at = new Date();
+
+    await runPrepare();
+
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.runConversionTask).not.toHaveBeenCalled();
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('takes over a conversion whose host stopped stamping it', async () => {
+    hoisted.job = connectWiseJob('converting');
+    hoisted.job.updated_at = new Date(Date.now() - 30 * 60 * 1000);
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+
+    await runPrepare();
+
+    expect(hoisted.updates[0].update).toMatchObject({ state: 'converting' });
+    expect(hoisted.updates.at(-1)?.update.state).toBe('inspecting');
+    expect(hoisted.scheduled).toHaveLength(1);
   });
 
   it('restarts a crashed attempt from the stored source files', async () => {

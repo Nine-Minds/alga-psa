@@ -60,6 +60,21 @@ export interface MigrationPrepareJobData extends Record<string, unknown> {
  */
 const CLAIMABLE_STATES = ['uploaded', 'converting', 'failed'] as const;
 
+/**
+ * How long a `converting` job may go unstamped before another attempt may take
+ * it over. `converting` has to stay claimable — a host that died mid-conversion
+ * would otherwise keep the job forever — but a live attempt must not be
+ * converted a second time beside itself: pg-boss re-queues a job that outlives
+ * its expiry, and two CE replicas would then convert the same sources twice,
+ * each producing a differently-stamped package, so the first attempt's staging
+ * would re-hash the second's bytes and fail an import that converted fine.
+ *
+ * The attempt stamps `updated_at` every {@link PREPARE_HEARTBEAT_MS}, so
+ * "unstamped for five minutes" means the attempt is gone, not slow.
+ */
+const PREPARE_CLAIM_STALE_MS = 5 * 60 * 1000;
+const PREPARE_HEARTBEAT_MS = 60 * 1000;
+
 /** Failures a second attempt could plausibly survive; the rest are terminal. */
 const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([
   'source_missing',
@@ -97,11 +112,14 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
     if (!job) throw new Error(`Migration job ${migrationJobId} was not found for tenant ${tenantId}`);
 
     // Idempotence (FR13): a package that is already validated, staged or
-    // refused is not prepared again, however often the job is delivered.
+    // refused is not prepared again, however often the job is delivered — and
+    // a conversion that is still being stamped belongs to a live attempt, so
+    // this delivery is not a second one of it.
     const claimed = await db()
       .table('migration_jobs')
       .where({ migration_job_id: migrationJobId })
       .whereIn('state', CLAIMABLE_STATES as unknown as string[])
+      .whereRaw("(state <> 'converting' OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)])
       .update({
         state: 'converting',
         failure_code: null,
@@ -113,6 +131,19 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
       logger.info('[migration_prepare] nothing to prepare', { tenant: tenantId, migrationJobId, state: job.state });
       return;
     }
+
+    // Hold the claim for as long as this attempt is alive. The conversion
+    // itself is in a thread, so this timer runs on a loop that is free to fire.
+    const heartbeat = setInterval(() => {
+      void db()
+        .table('migration_jobs')
+        .where({ migration_job_id: migrationJobId, state: 'converting' })
+        .update({ updated_at: knex.fn.now() })
+        .catch((error: unknown) => {
+          logger.warn('[migration_prepare] could not stamp the claim', { tenant: tenantId, migrationJobId, error });
+        });
+    }, PREPARE_HEARTBEAT_MS);
+    heartbeat.unref?.();
 
     const directory = await mkdtemp(join(tmpdir(), 'amp-prepare-'));
     try {
@@ -160,6 +191,7 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
       // a refused package would otherwise be converted twice more for nothing.
       if (RETRYABLE_FAILURES.has(code)) throw error;
     } finally {
+      clearInterval(heartbeat);
       // FR14: the temporary directory goes, on every path out.
       await rm(directory, { recursive: true, force: true });
     }

@@ -242,5 +242,23 @@
       "F065"
     ],
     "implemented": true
+  },
+  {
+    "id": "T025",
+    "commitGroup": "C05",
+    "description": "Unit: a converting job stamped inside the stale window is left alone by a second delivery; one whose host stopped stamping is taken over and prepared",
+    "featureIds": [
+      "F066"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T026",
+    "commitGroup": "C07",
+    "description": "Unit: scheduling migration_prepare passes its four-hour timeout as the Temporal workflow execution timeout and as the pg-boss expiry, while a ten-minute handler keeps the previous hour and pg-boss default",
+    "featureIds": [
+      "F067"
+    ],
+    "implemented": true
   }
 ]
