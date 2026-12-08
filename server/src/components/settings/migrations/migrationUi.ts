@@ -783,13 +783,18 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Location records missing required address fields: {{count}}.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
+  BILLING_CARRIED_NOT_APPLIED: 'Billing records carried for reference and not created: {{count}}. Contracts, invoices, quotes and their catalogs travel in the package so an export is complete; this importer does not create them.',
 };
+/** The diagnostic codes with copy of their own, for contract tests. */
+export const MIGRATION_DIAGNOSTIC_COPY_CODES = Object.keys(MIGRATION_DIAGNOSTIC_COPY);
+
 const COUNTED_DIAGNOSTICS = new Set([
   'PRODUCT_SKU_MATCHES_EXISTING',
   'VENDOR_PRODUCT_UNRESOLVED',
   'ORPHAN_NO_DEFAULT_CLIENT',
   'LOCATION_REQUIRED_ADDRESS_MISSING',
-  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING'
+  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING',
+  'BILLING_CARRIED_NOT_APPLIED'
 ]);
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */

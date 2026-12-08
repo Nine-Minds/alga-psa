@@ -2769,6 +2769,7 @@
           "staged": "Mellanlagrade",
           "toCreate": "Att skapa",
           "toSkip": "Att hoppa över (redan migrerade)",
+          "carried": "Medföljer, skapas inte",
           "blocked": "Blockerade"
         },
         "noStagedRecords": "Inga poster mellanlagrades från paketet.",
@@ -3208,7 +3209,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Poster utan organisation ({{entity}}): {{count}}. Konfigurera en förvald kund för dem.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Platsposter som saknar obligatoriska adressfält: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
-        "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0.",
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Avtal, fakturor, offerter och deras kataloger följer med i paketet så att en export blir komplett; den här importen skapar dem inte."
       }
     },
     "jobDetails": {

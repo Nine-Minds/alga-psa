@@ -2769,6 +2769,7 @@
           "staged": "Preparados",
           "toCreate": "Por crear",
           "toSkip": "Por omitir (ya migrados)",
+          "carried": "Incluidos, no creados",
           "blocked": "Bloqueados"
         },
         "noStagedRecords": "No se prepararon registros del paquete.",
@@ -3208,7 +3209,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sin organización ({{entity}}): {{count}}. Configure un cliente predeterminado para ellos.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de ubicaciones sin los campos de dirección obligatorios: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
-        "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0.",
+        "BILLING_CARRIED_NOT_APPLIED": "Registros de facturación incluidos como referencia y no creados: {{count}}. Los contratos, las facturas, las cotizaciones y sus catálogos viajan en el paquete para que la exportación esté completa; esta importación no los crea."
       }
     },
     "jobDetails": {

@@ -2769,6 +2769,7 @@
           "staged": "Klaargezet",
           "toCreate": "Aan te maken",
           "toSkip": "Over te slaan (al gemigreerd)",
+          "carried": "Meegenomen, niet aangemaakt",
           "blocked": "Geblokkeerd"
         },
         "noStagedRecords": "Het pakket heeft geen records klaargezet.",
@@ -3208,7 +3209,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
-        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
+        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Contracten, facturen, offertes en hun catalogi reizen mee in het pakket zodat een export volledig is; deze import maakt ze niet aan."
       }
     },
     "jobDetails": {

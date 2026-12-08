@@ -2777,6 +2777,7 @@
           "staged": "Przygotowane",
           "toCreate": "Do utworzenia",
           "toSkip": "Do pominięcia (już zmigrowane)",
+          "carried": "Przeniesione, nieutworzone",
           "blocked": "Zablokowane"
         },
         "noStagedRecords": "Nie przygotowano żadnych rekordów z pakietu.",
@@ -3220,7 +3221,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Rekordy lokalizacji bez wymaganych pól adresowych: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
-        "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
+        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. Umowy, faktury, oferty i ich katalogi podróżują w paczce, aby eksport był kompletny; ten import ich nie tworzy."
       }
     },
     "jobDetails": {

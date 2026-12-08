@@ -2769,6 +2769,7 @@
           "staged": "Bereitgestellt",
           "toCreate": "Zu erstellen",
           "toSkip": "Zu überspringen (bereits migriert)",
+          "carried": "Mitgeführt, nicht erstellt",
           "blocked": "Blockiert"
         },
         "noStagedRecords": "Das Paket hat keine Datensätze bereitgestellt.",
@@ -3208,7 +3209,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Standortdatensätze mit fehlenden Pflichtadressfeldern: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
-        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
+        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Verträge, Rechnungen, Angebote und ihre Kataloge reisen im Paket mit, damit ein Export vollständig ist; dieser Import erstellt sie nicht."
       }
     },
     "jobDetails": {

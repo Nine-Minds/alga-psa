@@ -6,7 +6,7 @@ import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransacti
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, orderAmpRecords, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, orderAmpRecords, type AmpEntityType, type WorkspaceField } from '@alga-psa/migration-spec';
 import { MigrationLedger } from '../MigrationLedger';
 import { parseConfiguration, migrationTargetPolicies } from '../types';
 import { CARRIED_NOT_APPLIED, MIGRATION_PHASE_ORDER } from '../types';
@@ -15,6 +15,17 @@ import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import type { EntityApplier } from './entityAppliers';
 
 const APPLY_BATCH_SIZE = 25;
+
+/**
+ * Deferred references finalize can actually resolve. A billing target is
+ * carried, not applied: it never gets an identity mapping, so its native column
+ * stays null instead of failing the whole apply at the finalize step.
+ */
+export function deferredReferencesToApply(entity: AmpEntityType): Array<[string, WorkspaceField]> {
+  return Object.entries(workspaceFields(entity)).filter(
+    ([, field]) => field.deferred && !(AMP_BILLING_TABLES as readonly string[]).includes(String(field.target))
+  );
+}
 
 export interface ApplyRunResult {
   cancelled: boolean;
@@ -92,7 +103,7 @@ export class MigrationDomainApplier {
 
   private async finalizeDeferredReferences(context: ApplierContext): Promise<void> {
     for (const entity of AMP_WORKSPACE_TABLES) {
-      const deferred = Object.entries(workspaceFields(entity)).filter(([, field]) => field.deferred);
+      const deferred = deferredReferencesToApply(entity);
       if (!deferred.length) continue;
       const records = await tenantDb(this.knex, this.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });
       for (const staged of records) await withTransaction(this.knex, async trx => {

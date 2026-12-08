@@ -2769,6 +2769,7 @@
           "staged": "Staged",
           "toCreate": "To create",
           "toSkip": "To skip (already migrated)",
+          "carried": "Carried, not created",
           "blocked": "Blocked"
         },
         "noStagedRecords": "The package staged no records.",
@@ -3208,7 +3209,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records without an organization ({{entity}}): {{count}}. Configure a default client for them.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Location records missing required address fields: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
-        "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0.",
+        "BILLING_CARRIED_NOT_APPLIED": "Billing records carried for reference and not created: {{count}}. Contracts, invoices, quotes and their catalogs travel in the package so an export is complete; this importer does not create them."
       }
     },
     "jobDetails": {

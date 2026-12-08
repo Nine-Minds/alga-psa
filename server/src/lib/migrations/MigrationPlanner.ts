@@ -3,7 +3,7 @@ import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import {
@@ -17,6 +17,41 @@ import {
 } from './types';
 
 const SAMPLE_LIMIT = 20;
+
+/**
+ * One entity's dry-run plan. A billing entity is carried for reference and
+ * never created (`MigrationDomainApplier` records it as skipped with
+ * `CARRIED_NOT_APPLIED`), so the plan counts it as carried instead of
+ * promising creates the apply step is going to skip.
+ */
+export function planEntity(
+  entityType: AmpEntityType,
+  counts: { staged: number; skipped: number; blocked: number }
+): PreflightEntityPlan {
+  const carriedNotApplied = (AMP_BILLING_TABLES as readonly string[]).includes(entityType) ? counts.staged : 0;
+  return {
+    entityType,
+    stagedCount: counts.staged,
+    toSkipIdentityMapped: counts.skipped,
+    blocked: counts.blocked,
+    carriedNotApplied,
+    toCreate: carriedNotApplied ? 0 : Math.max(0, counts.staged - counts.skipped - counts.blocked),
+  };
+}
+
+/** Say on the plan screen that a staged billing record will not become an Alga record. */
+export function carriedNotAppliedIssues(plan: readonly PreflightEntityPlan[]): PreflightIssue[] {
+  const carried = plan.reduce((total, entry) => total + (entry.carriedNotApplied ?? 0), 0);
+  if (carried === 0) return [];
+  return [
+    {
+      severity: 'warning',
+      code: 'BILLING_CARRIED_NOT_APPLIED',
+      message: `Billing records carried for reference and not created: ${carried}. Contracts, invoices, quotes and their catalogs travel in the package so an export is complete; this importer does not create them.`,
+      recordCount: carried,
+    },
+  ];
+}
 
 /**
  * Resolves operator configuration against tenant reference data and produces
@@ -66,21 +101,17 @@ export class MigrationPlanner {
 
     const plan: PreflightEntityPlan[] = MIGRATION_PHASE_ORDER.filter(
       (entityType) => (stagedCounts[entityType] ?? 0) > 0
-    ).map((entityType) => {
-      const staged = stagedCounts[entityType] ?? 0;
-      // SKU-matched products are mapped to the existing product and left
-      // unchanged (a skip), so they are not creates. Already identity-mapped
-      // rows are excluded from skuMatchedCount, so nothing is counted twice.
-      const skipped = (skipCounts[entityType] ?? 0) + (entityType === 'products' ? productSkuMatched : 0);
-      const blocked = blockedCounts[entityType] ?? 0;
-      return {
-        entityType,
-        stagedCount: staged,
-        toSkipIdentityMapped: skipped,
-        blocked,
-        toCreate: Math.max(0, staged - skipped - blocked),
-      };
-    });
+    ).map((entityType) =>
+      planEntity(entityType, {
+        staged: stagedCounts[entityType] ?? 0,
+        // SKU-matched products are mapped to the existing product and left
+        // unchanged (a skip), so they are not creates. Already identity-mapped
+        // rows are excluded from skuMatchedCount, so nothing is counted twice.
+        skipped: (skipCounts[entityType] ?? 0) + (entityType === 'products' ? productSkuMatched : 0),
+        blocked: blockedCounts[entityType] ?? 0,
+      })
+    );
+    issues.push(...carriedNotAppliedIssues(plan));
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';

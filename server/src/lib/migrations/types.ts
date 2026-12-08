@@ -114,6 +114,11 @@ export interface PreflightEntityPlan {
   toCreate: number;
   toSkipIdentityMapped: number;
   blocked: number;
+  /**
+   * Staged rows this engine carries for reference without creating them (the
+   * billing entities). Absent on a report written before this existed.
+   */
+  carriedNotApplied?: number;
 }
 
 /**
