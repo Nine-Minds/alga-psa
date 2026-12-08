@@ -12,16 +12,19 @@ import knexDefault from 'knex';
 import type { Knex } from 'knex';
 
 import {
+  ASSET_CONDITION_SIGNAL_FIELDS,
   applyAssetConditions,
   assetConditionBaseQuery,
   assetConditionScopeSchema,
   assetConditionsSchema,
   buildAssetConditionQuery,
+  projectAssetConditionSignals,
   toAssetConditionSignals,
   warrantyDaysRemainingFrom,
   type AssetConditionRow,
   type AssetConditions,
   type AssetConditionScope,
+  type AssetConditionSignalRecord,
 } from '../assetConditions';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -280,6 +283,130 @@ describe('buildAssetConditionQuery', () => {
     // Same tiebreak as clients.search: a truncated page is the same page next run.
     expect(sql).toContain('order by "assets"."name" asc, "assets"."asset_id" asc');
     expect(sql).toContain('limit 101');
+  });
+
+  it('resumes from a cursor on the ordered columns rather than an offset', () => {
+    // A caller that has to scan past rows a record-level decision refuses
+    // would otherwise re-sort and re-skip the whole matching set per page.
+    const conn = compiler();
+    const sql = buildAssetConditionQuery({
+      conn,
+      tenant: TENANT,
+      now: NOW,
+      after: { name: 'WS-050', asset_id: '22222222-2222-4222-8222-222222222222' },
+    }).toString();
+
+    expect(sql).toContain(`("assets"."name", "assets"."asset_id") > ('WS-050', '22222222-2222-4222-8222-222222222222'::uuid)`);
+    expect(sql).not.toContain('offset');
+  });
+
+  it('adds no cursor predicate for the first page', () => {
+    const conn = compiler();
+    const sql = buildAssetConditionQuery({ conn, tenant: TENANT, now: NOW }).toString();
+
+    expect(sql).not.toContain('"assets"."asset_id") >');
+  });
+});
+
+describe('projectAssetConditionSignals', () => {
+  // The real packages/authorization projector, reached through the record
+  // source this module declares: the point of these is that a redaction
+  // spelled the way the REST asset endpoints accept it reaches the flattened
+  // signal row, whose values are not `assets` columns at all.
+  const signals = (overrides: Partial<AssetConditionSignalRecord> = {}): AssetConditionSignalRecord => ({
+    asset_id: '22222222-2222-4222-8222-222222222222',
+    name: 'WS-001',
+    asset_tag: 'NW-0001',
+    client_id: '33333333-3333-4333-8333-333333333333',
+    client_name: 'Acme',
+    asset_type: 'workstation',
+    pending_patches: 11,
+    failed_patches: 4,
+    agent_status: 'online',
+    last_seen_at: '2026-12-07T06:00:00.000Z',
+    last_reboot_at: '2026-10-07T06:00:00.000Z',
+    warranty_end_date: '2027-03-07T00:00:00.000Z',
+    warranty_days_remaining: 90,
+    disk_utilization_percent: 93,
+    antivirus_status: 'at_risk',
+    ...overrides,
+  });
+
+  it('returns an unrestricted reader its row untouched', () => {
+    const record = signals();
+
+    const projection = projectAssetConditionSignals(record, []);
+
+    expect(projection?.record).toBe(record);
+    expect(projection?.readable('failed_patches')).toBe(true);
+  });
+
+  it('nulls an extension signal named the way REST names it', () => {
+    const projection = projectAssetConditionSignals(signals(), ['values.extension_data.failed_patches']);
+
+    expect(projection?.record.failed_patches).toBeNull();
+    expect(projection?.readable('failed_patches')).toBe(false);
+    // Siblings from the same table survive.
+    expect(projection?.record.antivirus_status).toBe('at_risk');
+    expect(projection?.readable('antivirus_status')).toBe(true);
+  });
+
+  it('nulls the extension signal by its own table name too', () => {
+    expect(projectAssetConditionSignals(signals(), ['workstation_assets.antivirus_status'])?.record.antivirus_status)
+      .toBeNull();
+  });
+
+  it('nulls a value derived from a redacted column along with it', () => {
+    const projection = projectAssetConditionSignals(signals(), ['assets.warranty_end_date']);
+
+    expect(projection?.record.warranty_end_date).toBeNull();
+    expect(projection?.record.warranty_days_remaining).toBeNull();
+  });
+
+  it('nulls the worst-disk reading when the raw array is redacted', () => {
+    expect(projectAssetConditionSignals(signals(), ['values.extension_data.disk_usage'])?.record.disk_utilization_percent)
+      .toBeNull();
+  });
+
+  it('nulls the derived patch count when any stored count behind it is redacted', () => {
+    // The count is the OS + software split or the single total, so hiding one
+    // part hides the number it could be reconstructed from.
+    expect(projectAssetConditionSignals(signals(), ['values.extension_data.pending_os_patches'])?.record.pending_patches)
+      .toBeNull();
+    expect(projectAssetConditionSignals(signals(), ['assets.rmm_provider'])?.record.pending_patches).toBeNull();
+  });
+
+  it('suppresses the whole row when the decision hides the asset', () => {
+    expect(projectAssetConditionSignals(signals(), ['assets'])).toBeNull();
+    expect(projectAssetConditionSignals(signals(), ['assets.asset_id'])).toBeNull();
+  });
+
+  it('reads no value back from the raw row once the policy has dropped it', () => {
+    const projection = projectAssetConditionSignals(signals(), ['assets.name', 'assets.client_id']);
+
+    expect(projection?.record.name).toBeNull();
+    expect(projection?.record.client_id).toBeNull();
+    // The joined label falls with the id it was loaded through.
+    expect(projection?.record.client_name).toBeNull();
+    expect(projection?.record.asset_tag).toBe('NW-0001');
+  });
+
+  it('declares no extension provenance for a type that has no extension row', () => {
+    // A printer's signals are null from the left joins; the descriptor must
+    // not claim a workstation table it never read.
+    const printer = signals({ asset_type: 'printer', pending_patches: null, failed_patches: null });
+
+    const projection = projectAssetConditionSignals(printer, ['values.extension_data.failed_patches']);
+
+    expect(projection?.record.asset_type).toBe('printer');
+    expect(projection?.record.failed_patches).toBeNull();
+  });
+
+  it('maps every condition to the signal it reads', () => {
+    expect(Object.keys(ASSET_CONDITION_SIGNAL_FIELDS).sort()).toEqual(Object.keys(assetConditionsSchema.shape).sort());
+    for (const field of Object.values(ASSET_CONDITION_SIGNAL_FIELDS)) {
+      expect(Object.keys(toAssetConditionSignals(row(), NOW))).toContain(field);
+    }
   });
 });
 

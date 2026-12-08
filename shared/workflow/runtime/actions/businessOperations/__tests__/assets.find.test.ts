@@ -26,6 +26,10 @@ const state = vi.hoisted(() => ({
   actor: { user_type: 'internal', client_id: null } as Record<string, unknown>,
   /** asset_ids record-level authorization refuses. */
   unreadable: new Set<string>(),
+  /** Fields a published asset:read rule redacts, for every row. */
+  redacted: [] as string[],
+  /** Fields redacted for one asset_id only, overriding `redacted`. */
+  redactedByAsset: {} as Record<string, string[]>,
   authorizedBatches: [] as string[][],
   /** When set, successive candidate pages come from here instead of `rows`. */
   pages: null as any[][] | null,
@@ -39,18 +43,22 @@ vi.mock('../../../registries/actionRegistry', () => ({
 // drag their ticket-creation dependencies into this one.
 vi.mock('../assetMaintenance', () => ({ registerAssetMaintenanceActions: () => undefined }));
 
-// The canonical asset read boundary. Mocked so this suite can pin that
-// assets.find consults it at all and honours its verdict; the rules it
-// evaluates are packages/authorization's own subject.
+// The canonical asset read boundary. Only the kernel's decision is stubbed —
+// which rows it allows and which fields it says to redact; applying those
+// redactions is the real packages/authorization projector, reached through the
+// shared condition module, so the field policy asserted below is the product's
+// own and not a second implementation of it.
 vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
   createAssetReadContext: vi.fn(async (_trx: unknown, tenant: string, user: unknown) => ({
     subject: { tenant, user },
     authorizationKernel: {},
     requestCache: {},
   })),
-  filterReadableAssets: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, assets: any[]) => {
+  authorizeReadableAssets: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, assets: any[]) => {
     state.authorizedBatches.push(assets.map((asset) => asset.asset_id));
-    return assets.filter((asset) => !state.unreadable.has(asset.asset_id));
+    return assets.flatMap((asset, index) => state.unreadable.has(asset.asset_id)
+      ? []
+      : [{ asset, index, redactedFields: state.redactedByAsset[asset.asset_id] ?? state.redacted }]);
   }),
 }));
 
@@ -125,6 +133,8 @@ describe('assets.find', () => {
     state.denied = '';
     state.actor = { user_type: 'internal', client_id: null };
     state.unreadable = new Set();
+    state.redacted = [];
+    state.redactedByAsset = {};
     state.authorizedBatches = [];
     state.pages = null;
   });
@@ -383,10 +393,35 @@ describe('assets.find', () => {
 
     expect(result.assets.map((asset) => asset.name)).toEqual(['A20']);
     expect(result.truncated).toBe(false);
-    // Second page asked for at an offset past the first, not the same rows again.
-    const offsets = candidateQueries().map((query) => query.bindings[query.bindings.length - 1]);
     expect(candidateQueries()).toHaveLength(2);
-    expect(offsets[1]).toBe(3);
+    // The second page resumes from the last row of the first by key, not by
+    // offset: an offset would make every page re-sort and re-skip the whole
+    // matching set, which for an actor who can read almost nothing is the
+    // entire tenant's devices once per page.
+    expect(candidateQueries()[0].sql).not.toContain('offset');
+    expect(candidateQueries()[1].sql).not.toContain('offset');
+    expect(candidateQueries()[1].sql).toMatch(/\("assets"\."name", "assets"\."asset_id"\) > \(\$\d+, \$\d+::uuid\)/);
+    expect(candidateQueries()[1].bindings).toContain(first[2].name);
+    expect(candidateQueries()[1].bindings).toContain(first[2].asset_id);
+  });
+
+  it('grows the page only once a decision has actually refused rows', async () => {
+    // The common case — an actor who may read everything — must still be one
+    // statement of limit + 1 rows, and a narrowed one must reach the scan
+    // bound in a couple of dozen statements rather than a hundred.
+    const page = (start: number, count: number) => Array.from({ length: count }, (_, index) => row({
+      asset_id: `55555555-5555-4555-8555-${String(start + index).padStart(12, '0')}`,
+      name: `A${String(start + index).padStart(6, '0')}`,
+      asset_tag: `A${start + index}`,
+    }));
+    const first = page(0, 3);
+    state.pages = [first, page(100, 1)];
+    state.unreadable = new Set(first.map((candidate) => candidate.asset_id));
+
+    await find({ limit: 2 });
+
+    const pageSizes = candidateQueries().map((query) => query.bindings[query.bindings.length - 1]);
+    expect(pageSizes).toEqual([3, 6]);
   });
 
   it('logs the shape of the run without logging the matched devices', async () => {
@@ -427,5 +462,134 @@ describe('assets.find', () => {
     state.captured.length = 0;
     await find({ include_out_of_service: true });
     expect(candidateQueries()[0].sql).not.toContain('asset_statuses');
+  });
+
+  it('still selects devices on a status carried over from before the status registry', async () => {
+    // The status-registry migration recorded every pre-existing free-text
+    // `assets.status` value as a CUSTOM status of kind undeployable, so a
+    // fleet whose live machines said "Deployed" would otherwise never be
+    // selected by the monthly run at all. Only a builtin undeployable status,
+    // or any archived one, counts as having left service.
+    state.rows = [row()];
+
+    await find({});
+
+    const { sql, bindings } = candidateQueries()[0];
+    // 'archived' excludes unconditionally; 'undeployable' only alongside is_builtin.
+    expect(sql).toMatch(/"asset_statuses"\."kind" in \(\$\d+\) or \("asset_statuses"\."is_builtin" = \$\d+ and "asset_statuses"\."kind" in \(\$\d+, \$\d+\)\)/);
+    expect(bindings.filter((binding) => binding === 'undeployable')).toHaveLength(1);
+    const undeployableAt = bindings.indexOf('undeployable');
+    expect(bindings[undeployableAt - 1]).toBe(true);
+  });
+
+  describe('field redaction', () => {
+    // A read decision names the fields it redacts as well as the rows it
+    // allows, and every other asset reader applies both: the MSP list projects
+    // each row, GET /assets/{id}/summary nulls the derived values it can no
+    // longer justify, tickets.find does the same for a ticket. An action whose
+    // output is stored on the run record and pasted into a ticket body cannot
+    // apply only half of it.
+    it('nulls a redacted field and the values derived from it', async () => {
+      state.rows = [row({
+        warranty_end_date: '2027-03-07T12:00:00.000Z',
+        failed_patches: 4,
+        pending_patches: 11,
+        agent_status: 'online',
+      })];
+      state.redacted = ['assets.warranty_end_date', 'values.extension_data.failed_patches'];
+
+      const result = await find({});
+
+      expect(result.assets[0]).toMatchObject({
+        warranty_end_date: null,
+        // Days remaining is the redacted date with arithmetic applied to it.
+        warranty_days_remaining: null,
+        failed_patches: null,
+        // Untouched signals survive.
+        pending_patches: 11,
+        agent_status: 'online',
+      });
+      // The text destined for a ticket body is composed after projection.
+      expect(result.assets[0].summary).toBe('WS-001 — pending_patches=11, agent_status=online');
+      expect(result.summary_markdown).not.toContain('warranty');
+      expect(result.clients[0].summary_markdown).not.toContain('failed_patches');
+    });
+
+    it('drops a device whose identity the decision hides', async () => {
+      // Whole-asset suppression answers 404 at the REST boundary and is
+      // dropped from the list, yet the decision itself is still "allowed".
+      const hidden = '55555555-5555-4555-8555-555555555552';
+      state.rows = [
+        row({ asset_id: '55555555-5555-4555-8555-555555555551', name: 'Mine', asset_tag: 'Mine' }),
+        row({ asset_id: hidden, name: 'Suppressed', asset_tag: 'Suppressed', client_id: CLIENT_B, client_name: 'Globex' }),
+      ];
+      state.redactedByAsset = { [hidden]: ['assets'] };
+
+      const result = await find({});
+
+      expect(result.assets.map((asset) => asset.name)).toEqual(['Mine']);
+      expect(result.count).toBe(1);
+      expect(result.clients.map((group) => group.client_id)).toEqual([CLIENT_A]);
+      expect(result.summary_markdown).not.toContain('Suppressed');
+    });
+
+    it('does not select on a signal the actor may not read', async () => {
+      // Nulling the value but keeping the row would report the hidden value
+      // through the membership of the result: every device returned is one
+      // whose failed-patch count is above zero.
+      state.rows = [row({ failed_patches: 3 })];
+      state.redacted = ['values.extension_data.failed_patches'];
+
+      const result = await find({ conditions: { has_failed_patches: true } });
+
+      expect(result).toMatchObject({ assets: [], clients: [], count: 0 });
+      expect(logger.info).toHaveBeenCalledWith('workflow_action:assets.find', expect.objectContaining({
+        // Not silent: the run records why the result is short.
+        candidates_scanned: 1,
+        withheld_by_field_policy: 1,
+        result_count: 0,
+      }));
+    });
+
+    it('still selects on signals that are readable', async () => {
+      state.rows = [row({ pending_patches: 12, failed_patches: 3 })];
+      state.redacted = ['values.extension_data.failed_patches'];
+
+      const result = await find({ conditions: { pending_patches_at_least: 10 } });
+
+      expect(result.count).toBe(1);
+      expect(result.assets[0]).toMatchObject({ pending_patches: 12, failed_patches: null });
+    });
+
+    it('reports a device whose client is redacted in the flat list only', async () => {
+      // There is no client to raise a per-client ticket against, but the
+      // device is still linkable by id.
+      state.rows = [row()];
+      state.redacted = ['assets.client_id'];
+
+      const result = await find({});
+
+      expect(result.assets[0]).toMatchObject({ client_id: null, client_name: null, name: 'WS-001' });
+      expect(result.clients).toEqual([]);
+      expect(result.count).toBe(1);
+    });
+
+    it('falls back to the tag, then the id, when the name is redacted', async () => {
+      state.rows = [row({ name: 'WS-001', asset_tag: 'NW-0001', pending_patches: 5 })];
+      state.redacted = ['assets.name'];
+
+      const result = await find({});
+
+      expect(result.assets[0].name).toBeNull();
+      expect(result.assets[0].summary).toBe('NW-0001 — pending_patches=5');
+    });
+
+    it('costs an unrestricted reader nothing', async () => {
+      state.rows = [row({ pending_patches: 7 })];
+
+      const result = await find({});
+
+      expect(result.assets[0]).toMatchObject({ name: 'WS-001', pending_patches: 7, client_id: CLIENT_A });
+    });
   });
 });

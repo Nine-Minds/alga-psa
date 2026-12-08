@@ -1,6 +1,12 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
+import {
+  ASSET_RECORD_SOURCE,
+  assetSecurityRecordSource,
+  createRecordProjectionPolicy,
+  type RedactableRecordSource,
+} from '@alga-psa/authorization/recordProjection';
 
 /**
  * "Which devices match this condition?" — one schema and one query, shared by
@@ -156,6 +162,17 @@ export const assetConditionScopeSchema = z.object({
 
 export type AssetConditionScope = z.infer<typeof assetConditionScopeSchema>;
 
+/**
+ * Where a paged read left off, in the order {@link buildAssetConditionQuery}
+ * imposes. A cursor, not an offset: a caller that has to scan past rows a
+ * record-level decision refuses would otherwise re-sort and re-skip the whole
+ * matching set on every page.
+ */
+export interface AssetConditionCursor {
+  name: string | null;
+  asset_id: string;
+}
+
 export interface AssetConditionQueryOptions {
   /**
    * Connection or transaction the query runs on. Taken instead of a prebuilt
@@ -168,6 +185,8 @@ export interface AssetConditionQueryOptions {
   now: Date;
   conditions?: AssetConditions | null;
   scope?: AssetConditionScope | null;
+  /** Resume after this row instead of at the first match. */
+  after?: AssetConditionCursor | null;
 }
 
 const WORKSTATION = 'wa';
@@ -394,11 +413,22 @@ export function selectAssetConditionSignals(
 /**
  * Scope + conditions + signal columns + the stable order a capped read needs.
  * Name first so a truncated list is the same truncated list next run.
+ *
+ * `after` resumes with a row comparison on the same two columns the order is
+ * built from, which is exactly the predicate the (name, asset_id) order can be
+ * satisfied from. `assets.name` has been NOT NULL since 20241112031330, so the
+ * empty-string fallback only keeps the comparison total.
  */
 export function buildAssetConditionQuery(options: AssetConditionQueryOptions): Knex.QueryBuilder {
   const query = assetConditionBaseQuery(options);
   applyAssetConditions(query, options);
   selectAssetConditionSignals(query, options);
+  if (options.after) {
+    query.whereRaw('("assets"."name", "assets"."asset_id") > (?, ?::uuid)', [
+      options.after.name ?? '',
+      options.after.asset_id,
+    ]);
+  }
   return query.orderBy('assets.name', 'asc').orderBy('assets.asset_id', 'asc');
 }
 
@@ -471,5 +501,128 @@ export function toAssetConditionSignals(row: AssetConditionRow, now: Date): Asse
     warranty_days_remaining: warrantyDaysRemainingFrom(warrantyEndDate, now),
     disk_utilization_percent: maxDiskUtilization(row.disk_usage),
     antivirus_status: row.antivirus_status ?? null,
+  };
+}
+
+/** Which signal each condition reads, so a caller can ask whether it may be read at all. */
+export const ASSET_CONDITION_SIGNAL_FIELDS: Readonly<Record<keyof AssetConditions, keyof AssetConditionSignals>> = {
+  pending_patches_at_least: 'pending_patches',
+  has_failed_patches: 'failed_patches',
+  agent_status: 'agent_status',
+  not_seen_for_days: 'last_seen_at',
+  last_reboot_older_than_days: 'last_reboot_at',
+  warranty_ends_within_days: 'warranty_end_date',
+  disk_utilization_at_least_percent: 'disk_utilization_percent',
+  antivirus_status: 'antivirus_status',
+};
+
+/** A matched device with its identity, as the caller of a conditions query describes it. */
+export interface AssetConditionSignalRecord extends AssetConditionSignals {
+  asset_id: string;
+  name: string | null;
+  asset_tag: string | null;
+  client_id: string | null;
+  client_name: string | null;
+  asset_type: string | null;
+}
+
+/**
+ * Where each value in an {@link AssetConditionSignalRecord} came from, so the
+ * asset read policy can be applied to the flattened row the way it is applied
+ * to an asset the UI or REST returns.
+ *
+ * The signal columns are not `assets` columns: they are COALESCEd out of
+ * `workstation_assets` / `server_assets`, which the canonical asset descriptor
+ * declares as the `extension_data` child keyed by `asset_type`. Naming those
+ * sources here is what makes a rule spelled `values.extension_data.failed_patches`
+ * (the spelling the REST asset endpoints honour) reach this shape, and what
+ * makes the derived values — days remaining from the warranty date, the worst
+ * measured disk from the raw array — fall with their source rather than
+ * outliving it. A derived field whose source is hidden becomes null; a hidden
+ * identity suppresses the whole row.
+ */
+export function assetConditionSignalsRecordSource(assetType: string | null | undefined): RedactableRecordSource {
+  const extension = assetSecurityRecordSource(assetType ?? '');
+  const fromExtension = (field: string) => (extension ? [{ source: extension, field }] : []);
+  const fromAsset = (field: string) => [{ source: ASSET_RECORD_SOURCE, field }];
+  return {
+    policySource: ASSET_RECORD_SOURCE,
+    resource: ASSET_RECORD_SOURCE.resource,
+    identifier: ASSET_RECORD_SOURCE.identifier,
+    fields: {},
+    derived: {
+      name: fromAsset('name'),
+      asset_tag: fromAsset('asset_tag'),
+      client_id: fromAsset('client_id'),
+      client_name: fromAsset('client_name'),
+      asset_type: fromAsset('asset_type'),
+      agent_status: fromAsset('agent_status'),
+      last_seen_at: fromAsset('last_seen_at'),
+      warranty_end_date: fromAsset('warranty_end_date'),
+      warranty_days_remaining: fromAsset('warranty_end_date'),
+      // The derivation reads the agent's presence and all three stored counts,
+      // so hiding any one of them hides the count it could be reconstructed from.
+      pending_patches: [
+        ...fromAsset('rmm_provider'),
+        ...fromExtension('pending_patches'),
+        ...fromExtension('pending_os_patches'),
+        ...fromExtension('pending_software_patches'),
+      ],
+      failed_patches: [...fromAsset('rmm_provider'), ...fromExtension('failed_patches')],
+      last_reboot_at: fromExtension('last_reboot_at'),
+      antivirus_status: fromExtension('antivirus_status'),
+      disk_utilization_percent: fromExtension('disk_usage'),
+    },
+  };
+}
+
+export interface AssetConditionSignalProjection {
+  /** The record as this reader may see it. */
+  record: AssetConditionSignalRecord;
+  /**
+   * Whether this reader may read the named signal at all. A condition on a
+   * signal they may not read must not select rows either: which devices came
+   * back would otherwise report the hidden value.
+   */
+  readable: (field: keyof AssetConditionSignals) => boolean;
+}
+
+/**
+ * One matched device under one read decision's field policy, or null when the
+ * decision hides its identity and the row must be dropped rather than served.
+ * A reader with no redactions is returned untouched and pays nothing.
+ */
+export function projectAssetConditionSignals(
+  record: AssetConditionSignalRecord,
+  redactedFields: readonly string[]
+): AssetConditionSignalProjection | null {
+  if (redactedFields.length === 0) return { record, readable: () => true };
+  const source = assetConditionSignalsRecordSource(record.asset_type);
+  const policy = createRecordProjectionPolicy(redactedFields, ASSET_RECORD_SOURCE);
+  const projected = policy.project(record, source);
+  if (projected === null) return null;
+  // Rebuilt field by field out of the projection and nothing else: a value the
+  // policy withheld has no path back from the raw row. Only the asset's own id
+  // is taken from it, and a decision that hides the identity has already
+  // returned null above.
+  return {
+    record: {
+      asset_id: record.asset_id,
+      name: projected.name ?? null,
+      asset_tag: projected.asset_tag ?? null,
+      client_id: projected.client_id ?? null,
+      client_name: projected.client_name ?? null,
+      asset_type: projected.asset_type ?? null,
+      pending_patches: projected.pending_patches ?? null,
+      failed_patches: projected.failed_patches ?? null,
+      agent_status: projected.agent_status ?? null,
+      last_seen_at: projected.last_seen_at ?? null,
+      last_reboot_at: projected.last_reboot_at ?? null,
+      warranty_end_date: projected.warranty_end_date ?? null,
+      warranty_days_remaining: projected.warranty_days_remaining ?? null,
+      disk_utilization_percent: projected.disk_utilization_percent ?? null,
+      antivirus_status: projected.antivirus_status ?? null,
+    },
+    readable: (field) => policy.readable(field, source),
   };
 }
