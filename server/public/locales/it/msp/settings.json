@@ -3190,7 +3190,12 @@
         "invoices": "Fatture",
         "invoice_charges": "Righe di fattura",
         "quotes": "Preventivi",
-        "quote_items": "Righe di preventivo"
+        "quote_items": "Righe di preventivo",
+        "external_identifiers": "Identificatori di origine",
+        "custom_field_values": "Valori dei campi personalizzati",
+        "package_diagnostics": "Note del pacchetto",
+        "attachments": "Allegati",
+        "exclusions": "Esclusioni"
       },
       "states": {
         "uploaded": "Caricato",

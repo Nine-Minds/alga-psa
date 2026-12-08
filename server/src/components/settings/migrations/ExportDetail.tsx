@@ -103,6 +103,8 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
     ]);
   }
   const failure = record ? exportFailureMessage(record, t, i18n.language) : null;
+  // Exclusions have their own card and the byte index its own artifact; every
+  // other table of the snapshot is a count, with a label and a CSV of its own.
   const counts = Object.entries(record?.rowCounts ?? {})
     .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
     .sort(([, left], [, right]) => right - left);

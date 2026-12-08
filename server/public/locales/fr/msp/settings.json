@@ -3190,7 +3190,12 @@
         "invoices": "Factures",
         "invoice_charges": "Lignes de facture",
         "quotes": "Devis",
-        "quote_items": "Lignes de devis"
+        "quote_items": "Lignes de devis",
+        "external_identifiers": "Identifiants source",
+        "custom_field_values": "Valeurs des champs personnalisés",
+        "package_diagnostics": "Notes du paquet",
+        "attachments": "Pièces jointes",
+        "exclusions": "Exclusions"
       },
       "states": {
         "uploaded": "Téléversée",

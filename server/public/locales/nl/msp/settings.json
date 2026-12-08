@@ -3190,7 +3190,12 @@
         "invoices": "Facturen",
         "invoice_charges": "Factuurregels",
         "quotes": "Offertes",
-        "quote_items": "Offerteregels"
+        "quote_items": "Offerteregels",
+        "external_identifiers": "Bron-identificaties",
+        "custom_field_values": "Waarden van aangepaste velden",
+        "package_diagnostics": "Pakketnotities",
+        "attachments": "Bijlagen",
+        "exclusions": "Uitsluitingen"
       },
       "states": {
         "uploaded": "Geüpload",

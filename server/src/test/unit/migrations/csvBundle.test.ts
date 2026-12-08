@@ -103,6 +103,44 @@ describe('CSV bundle layout', () => {
     }
   });
 
+  /**
+   * A declared inventory attribute is the tenant's own data, and the counts the
+   * Exports screen shows come from the same snapshot: an auxiliary table with
+   * rows and no file in the bundle made the screen name records the artifact
+   * did not contain.
+   */
+  it('writes a CSV for every auxiliary table that has rows', async () => {
+    const rows = {
+      ...baseRows(),
+      custom_field_values: [
+        { package_record_id: 'asset-field:0', entity_type: 'assets', entity_package_record_id: 'asset-1', field_name: 'warranty_vendor', value_json: '"Tweedledum Supplies"' },
+      ],
+      package_diagnostics: [
+        { package_record_id: 'diagnostic-0', code: 'TEXT_TRUNCATED', severity: 'warning', message: 'A comment body was truncated to the AMP text limit.', entity_type: 'ticket_comments', entity_package_record_id: 'comment-1' },
+      ],
+    } as AmpPackageRows;
+    const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles: false, manifest });
+    try {
+      const names = readZipDirectory(bundle.path, 50_000).map(entry => entry.name);
+      expect(names).toContain('custom_field_values.csv');
+      expect(names).toContain('package_diagnostics.csv');
+      // Auxiliary tables with a shape of their own keep their own files.
+      expect(names).not.toContain('exclusions_table.csv');
+
+      const values = parseCsv(await entryText(bundle.path, 'custom_field_values.csv'));
+      expect(values[0]).toEqual(['package_record_id', 'entity_type', 'entity_package_record_id', 'field_name', 'value_json']);
+      expect(values[1]).toEqual(['asset-field:0', 'assets', 'asset-1', 'warranty_vendor', '"Tweedledum Supplies"']);
+      expect(bundle.rowCounts.custom_field_values).toBe(1);
+      expect(JSON.parse(await entryText(bundle.path, 'manifest.json')).row_counts).toMatchObject({
+        custom_field_values: 1,
+        package_diagnostics: 1,
+      });
+      expect(await entryText(bundle.path, 'README.txt')).toContain('custom_field_values.csv');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
   it('lists every exclusion with its reason, and explains the layout', async () => {
     const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest });
     try {

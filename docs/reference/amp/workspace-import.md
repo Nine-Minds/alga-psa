@@ -103,7 +103,7 @@ artifacts always agree:
 | Format | Artifact | Contents |
 | --- | --- | --- |
 | `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
-| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. |
+| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. |
 
 Stored artifacts are product output, not tenant content: their file-store rows carry an
 `alga_artifact` marker, the `files` entity of a later export withholds them and declares how many

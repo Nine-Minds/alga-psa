@@ -3202,7 +3202,12 @@
         "invoices": "Faktury",
         "invoice_charges": "Pozycje faktury",
         "quotes": "Oferty",
-        "quote_items": "Pozycje oferty"
+        "quote_items": "Pozycje oferty",
+        "external_identifiers": "Identyfikatory źródłowe",
+        "custom_field_values": "Wartości pól niestandardowych",
+        "package_diagnostics": "Uwagi do paczki",
+        "attachments": "Załączniki",
+        "exclusions": "Wykluczenia"
       },
       "states": {
         "uploaded": "Przesłano",

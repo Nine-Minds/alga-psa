@@ -3,6 +3,7 @@ import { rm, stat } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import {
+  AMP_AUXILIARY_TABLES,
   AMP_ENTITY_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_LIMITS,
@@ -205,6 +206,13 @@ const README = `This ZIP is a CSV rendering of one Alga export snapshot.
 manifest.json   The package id this bundle shares with its .amp sibling, the
                 snapshot window, the producer, and the record count per entity.
 exclusions.csv  Everything the export deliberately left out, with the reason.
+custom_field_values.csv
+                Present when the export carries user-defined field values (an
+                inventory attribute declared by an asset type, for example),
+                each one naming the record it belongs to.
+package_diagnostics.csv
+                Present when the producer had something to report about the
+                package itself, such as a value truncated to an AMP limit.
 files.csv       The exported file records. When files were included, each row
                 also carries the path of its bytes under files/, their SHA-256
                 and their byte size.
@@ -326,6 +334,25 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       await writer.close();
       rowCounts[entity] = writer.rowsWritten;
       entries.push({ name: `${entity}.csv`, path });
+    }
+
+    // Auxiliary tables are rows of the same snapshot: a declared asset
+    // attribute is the tenant's own data and has to be in the bundle too, or the
+    // counts the screen shows would name rows no file in it contains. Driven by
+    // the catalog, so a new auxiliary table needs no code here; the two with a
+    // shape of their own are written below.
+    for (const table of AMP_AUXILIARY_TABLES) {
+      if (table === 'exclusions' || table === 'attachments') continue;
+      const records = rows[table] ?? [];
+      if (records.length === 0) continue;
+      const columns = AMP_TABLE_COLUMNS[table];
+      const path = join(directory, `${table}.csv`);
+      const writer = new CsvWriter(path, columns);
+      await writer.begin();
+      for (const record of records) await writer.writeRow(columns.map(column => record[column]));
+      await writer.close();
+      rowCounts[table] = writer.rowsWritten;
+      entries.push({ name: `${table}.csv`, path });
     }
 
     const exclusionsPath = join(directory, 'exclusions.csv');

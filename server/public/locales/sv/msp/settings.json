@@ -3190,7 +3190,12 @@
         "invoices": "Fakturor",
         "invoice_charges": "Fakturarader",
         "quotes": "Offerter",
-        "quote_items": "Offertrader"
+        "quote_items": "Offertrader",
+        "external_identifiers": "Källidentifierare",
+        "custom_field_values": "Värden för anpassade fält",
+        "package_diagnostics": "Paketanteckningar",
+        "attachments": "Bilagor",
+        "exclusions": "Undantag"
       },
       "states": {
         "uploaded": "Uppladdad",

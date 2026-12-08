@@ -1,6 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AMP_BILLING_TABLES, workspaceFields } from '@alga-psa/migration-spec';
+import {
+  AMP_AUXILIARY_TABLES,
+  AMP_BILLING_TABLES,
+  AMP_ENTITY_TABLES,
+  workspaceFields,
+} from '@alga-psa/migration-spec';
 
 const EXPORT_COMPONENTS = ['ExportsHome.tsx', 'ExportDetail.tsx', 'NewExportDialog.tsx', 'MigrationsWorkspace.tsx'];
 
@@ -32,6 +37,28 @@ describe('ids on the export surface (T061)', () => {
     // The export screens have ids at all: a silent regression here would pass.
     expect(found.length).toBeGreaterThan(10);
     expect(found).toContain('tenant-export-new-button');
+  });
+});
+
+/**
+ * An export's record counts name every table of its snapshot. A table without a
+ * label renders as raw snake_case beside translated entity names, in every
+ * locale, on a screen whose whole purpose is to say what was exported.
+ */
+describe('every table of a snapshot has a label (T062)', () => {
+  it('labels the entity and auxiliary tables in each locale', () => {
+    const labelled = [...AMP_ENTITY_TABLES, ...AMP_AUXILIARY_TABLES];
+    for (const locale of localeNames()) {
+      const entities = JSON.parse(localeSettings(locale)).importExport.migration.entities;
+      for (const table of labelled) {
+        expect(typeof entities[table], `${locale} is missing importExport.migration.entities.${table}`).toBe('string');
+      }
+    }
+  });
+
+  it('writes a CSV for the auxiliary tables it counts', () => {
+    const source = readFileSync(new URL('../../../lib/migrations/csvBundle.ts', import.meta.url), 'utf8');
+    expect(source).toContain('for (const table of AMP_AUXILIARY_TABLES)');
   });
 });
 

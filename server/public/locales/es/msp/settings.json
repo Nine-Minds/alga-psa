@@ -3190,7 +3190,12 @@
         "invoices": "Facturas",
         "invoice_charges": "Cargos de factura",
         "quotes": "Cotizaciones",
-        "quote_items": "Partidas de cotización"
+        "quote_items": "Partidas de cotización",
+        "external_identifiers": "Identificadores de origen",
+        "custom_field_values": "Valores de campos personalizados",
+        "package_diagnostics": "Notas del paquete",
+        "attachments": "Adjuntos",
+        "exclusions": "Exclusiones"
       },
       "states": {
         "uploaded": "Cargado",

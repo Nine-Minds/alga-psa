@@ -1,5 +1,5 @@
 import type { AssetTypeFieldKind } from '@alga-psa/types';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import type { AmpAuxiliaryTable, AmpEntityType } from '@alga-psa/migration-spec';
 import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
@@ -292,8 +292,26 @@ export const MIGRATION_ENTITY_LABELS = {
   quote_items: 'Quote items',
 } satisfies Record<AmpEntityType, string>;
 
+/**
+ * The auxiliary tables of a package are rows too — a declared inventory
+ * attribute is the tenant's own data — and an export's record counts name them.
+ * Without a label they rendered as raw snake_case beside translated entity
+ * names on every screen.
+ */
+export const MIGRATION_AUXILIARY_LABELS = {
+  external_identifiers: 'Source identifiers',
+  custom_field_values: 'Custom field values',
+  package_diagnostics: 'Package notes',
+  attachments: 'Attachments',
+  exclusions: 'Exclusions',
+} satisfies Record<AmpAuxiliaryTable, string>;
+
 export function migrationEntityLabel(entityType: string, translate: MigrationTranslate): string {
-  const label = Object.hasOwn(MIGRATION_ENTITY_LABELS, entityType) ? MIGRATION_ENTITY_LABELS[entityType as AmpEntityType] : undefined;
+  const label = Object.hasOwn(MIGRATION_ENTITY_LABELS, entityType)
+    ? MIGRATION_ENTITY_LABELS[entityType as AmpEntityType]
+    : Object.hasOwn(MIGRATION_AUXILIARY_LABELS, entityType)
+      ? MIGRATION_AUXILIARY_LABELS[entityType as AmpAuxiliaryTable]
+      : undefined;
   return label ? translate(`importExport.migration.entities.${entityType}`, { defaultValue: label }) : entityType;
 }
 

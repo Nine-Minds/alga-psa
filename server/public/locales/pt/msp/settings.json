@@ -3190,7 +3190,12 @@
         "invoices": "Faturas",
         "invoice_charges": "Itens da fatura",
         "quotes": "Orçamentos",
-        "quote_items": "Itens do orçamento"
+        "quote_items": "Itens do orçamento",
+        "external_identifiers": "Identificadores de origem",
+        "custom_field_values": "Valores de campos personalizados",
+        "package_diagnostics": "Notas do pacote",
+        "attachments": "Anexos",
+        "exclusions": "Exclusões"
       },
       "states": {
         "uploaded": "Enviado",

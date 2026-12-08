@@ -3190,7 +3190,12 @@
         "invoices": "Rechnungen",
         "invoice_charges": "Rechnungspositionen",
         "quotes": "Angebote",
-        "quote_items": "Angebotspositionen"
+        "quote_items": "Angebotspositionen",
+        "external_identifiers": "Quell-Identifikatoren",
+        "custom_field_values": "Benutzerdefinierte Feldwerte",
+        "package_diagnostics": "Pakethinweise",
+        "attachments": "Anhänge",
+        "exclusions": "Ausschlüsse"
       },
       "states": {
         "uploaded": "Hochgeladen",

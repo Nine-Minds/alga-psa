@@ -3190,7 +3190,12 @@
         "invoices": "Invoices",
         "invoice_charges": "Invoice charges",
         "quotes": "Quotes",
-        "quote_items": "Quote items"
+        "quote_items": "Quote items",
+        "external_identifiers": "Source identifiers",
+        "custom_field_values": "Custom field values",
+        "package_diagnostics": "Package notes",
+        "attachments": "Attachments",
+        "exclusions": "Exclusions"
       },
       "states": {
         "uploaded": "Uploaded",

@@ -284,6 +284,27 @@ describe('one export in detail (T055, T056, T058)', () => {
   });
 
   /**
+   * The counts come from the snapshot's tables, auxiliary ones included: a
+   * tenant with a declared asset attribute produced `custom_field_values`,
+   * which read as raw English snake_case beside translated entity names.
+   */
+  it('labels the auxiliary tables of the snapshot and shows neither exclusions nor the byte index', async () => {
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({
+      rowCounts: { tickets: 42, custom_field_values: 412, package_diagnostics: 3, attachments: 18, exclusions: 2 },
+    })));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+
+    expect(await screen.findByText('Records exported')).toBeTruthy();
+    expect(screen.getByText('Custom field values')).toBeTruthy();
+    expect(screen.getByText('412')).toBeTruthy();
+    expect(screen.getByText('Package notes')).toBeTruthy();
+    expect(screen.queryByText('custom_field_values')).toBeNull();
+    expect(screen.queryByText('package_diagnostics')).toBeNull();
+    expect(screen.queryByText('Attachments')).toBeNull();
+    expect(screen.queryByText('18')).toBeNull();
+  });
+
+  /**
    * A failed export may still name the bytes its worker could not delete, so
    * retention can find them. Those are not an inventory: nothing offers them,
    * and the next sweep deletes them.

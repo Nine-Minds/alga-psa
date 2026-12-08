@@ -3190,7 +3190,12 @@
         "invoices": "⟦Īƞṽȯīƈḗş⟧",
         "invoice_charges": "⟦Īƞṽȯīƈḗ ƈħȧřɠḗş⟧",
         "quotes": "⟦Ɋŭȯŧḗş⟧",
-        "quote_items": "⟦Ɋŭȯŧḗ īŧḗḿş⟧"
+        "quote_items": "⟦Ɋŭȯŧḗ īŧḗḿş⟧",
+        "external_identifiers": "⟦Şȯŭřƈḗ īḓḗƞŧīƒīḗřş⟧",
+        "custom_field_values": "⟦Ƈŭşŧȯḿ ƒīḗŀḓ ṽȧŀŭḗş⟧",
+        "package_diagnostics": "⟦Ƥȧƈķȧɠḗ ƞȯŧḗş⟧",
+        "attachments": "⟦Ȧŧŧȧƈħḿḗƞŧş⟧",
+        "exclusions": "⟦Ḗẋƈŀŭşīȯƞş⟧"
       },
       "states": {
         "uploaded": "⟦Ŭƥŀȯȧḓḗḓ⟧",
