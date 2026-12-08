@@ -127,7 +127,7 @@ export const WORKSPACE_MAPPING = {
     service_package_record_id: 'service_id',
     contract_line_package_record_id: 'contract_line_id',
     tax_region: 'tax_region',
-    tax_percentage: 'tax_percentage',
+    tax_rate_package_record_id: 'tax_rate_id',
   } },
   time_comments: { table: 'time_sheet_comments', key: 'comment_id', columns: {
     sheet_package_record_id: 'time_sheet_id',

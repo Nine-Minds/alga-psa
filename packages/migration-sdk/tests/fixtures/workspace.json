@@ -212,7 +212,7 @@
       "service_package_record_id": "services-example",
       "contract_line_package_record_id": "contract_lines-example",
       "tax_region": "tax_region example",
-      "tax_percentage": 1.5
+      "tax_rate_package_record_id": "tax_rates-example"
     }
   ],
   "time_comments": [

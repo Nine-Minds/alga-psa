@@ -78,6 +78,22 @@ describe('billing entities in the spec', () => {
     expect(edge('client_contracts', 'contract_package_record_id')).toMatchObject({ targetTable: 'contracts', required: true });
     expect(edge('contract_line_services', 'contract_line_package_record_id')).toMatchObject({ targetTable: 'contract_lines', required: true });
     expect(edge('time_records', 'contract_line_package_record_id')).toMatchObject({ targetTable: 'contract_lines' });
+    expect(edge('time_records', 'tax_rate_package_record_id')).toMatchObject({ targetTable: 'tax_rates' });
+  });
+
+  // An applied entity may only point into the carried billing domain through a
+  // deferred edge: a plain reference whose target was never created fails the
+  // record at apply time.
+  it('defers every edge from an applied entity into the billing domain', () => {
+    const billing = new Set<string>(BILLING_ENTITIES);
+    for (const entity of AMP_WORKSPACE_TABLES) {
+      if (billing.has(entity)) continue;
+      for (const edge of AMP_ENTITY_REFERENCES[entity as AmpEntityType]) {
+        if (!billing.has(edge.targetTable)) continue;
+        expect(workspaceFields(entity)[edge.column]?.deferred, `${entity}.${edge.column}`).toBe(true);
+        expect(edge.required, `${entity}.${edge.column}`).not.toBe(true);
+      }
+    }
   });
 
   // Minor units are only meaningful next to a currency, so every money-bearing

@@ -75,10 +75,13 @@ Enterprise), so it survives the admin leaving the page.
 added — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records with their billing fields. The co-managed
-customer-admin export carries none of it and declares one `commercial`
-exclusion instead, so its output keeps the shape it had before. Importing a
-package that contains billing entities succeeds and reports them as carried,
-not applied.
+customer-admin export reads none of it and declares no exclusion for it: its
+record content and its declared exclusions stay exactly what they were.
+Importing a package that contains billing entities succeeds and reports them as
+carried, not applied; a deferred edge into the billing domain
+(`time_records.contract_line_package_record_id`,
+`time_records.tax_rate_package_record_id`) is left empty rather than failing the
+import.
 
 **Profile.** The export uses the **tenant-owner** profile of `WorkspaceExportProfile`
 (`server/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as

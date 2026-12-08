@@ -218,7 +218,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `work_reactions` | `message_package_record_id`, `author_package_record_id`, `emoji` |
 | `time_periods` | `starts_on`, `ends_on`, `closed` |
 | `time_sheets` | `person_package_record_id`, `period_package_record_id`, `state`, `notes`, `submitted_at`, `approved_at` |
-| `time_records` | `person_package_record_id`, `sheet_package_record_id`, `starts_at`, `ends_at`, `notes`, `work_date`, `timezone`, `state`, `ticket_package_record_id`, `work_item_package_record_id` |
+| `time_records` | `person_package_record_id`, `sheet_package_record_id`, `starts_at`, `ends_at`, `notes`, `work_date`, `timezone`, `state`, `ticket_package_record_id`, `work_item_package_record_id`, `billable_minutes`, `service_package_record_id`, `contract_line_package_record_id`, `tax_region`, `tax_rate_package_record_id` |
 | `time_comments` | `sheet_package_record_id`, `author_package_record_id`, `body`, `approver` |
 | `calendar_entries` | `title`, `starts_at`, `ends_at`, `state`, `notes`, `recurrence`, `recurring`, `private`, `ticket_package_record_id`, `work_item_package_record_id` |
 | `interactions` | `title`, `organization_package_record_id`, `contact_package_record_id`, `project_package_record_id`, `ticket_package_record_id`, `author_package_record_id`, `occurred_at`, `starts_at`, `ends_at`, `notes`, `category`, `visibility`, `kind_package_record_id` |
@@ -343,8 +343,11 @@ quotes with items, and the tax region/rate/component and service-price catalogs
 engine reports them as **carried, not applied**: a package containing them
 imports successfully and no contract, invoice or quote row is created.
 `time_records` carries its billing fields in the same spirit; its
-`contract_line_package_record_id` is a deferred edge, so an imported time
-record never points at a contract line that was not created.
+`contract_line_package_record_id` and `tax_rate_package_record_id` are deferred
+edges, so an imported time record never points at a contract line or tax rate
+that was not created — the column is simply left empty. The tax percentage the
+entry was priced under is a property of that `tax_rates` record, not a copy on
+the time record.
 
 A `*_minor` column is an integer amount in the currency's **minor units**
 (1050 USD minor units is $10.50), never a decimal, and may be negative for a

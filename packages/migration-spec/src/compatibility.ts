@@ -25,7 +25,7 @@ export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> =
   // 2.2 added the billing fields of a time record. The billing entities 2.2
   // introduces are whole tables, which a reader simply does not find in an
   // older package, so only these columns need declaring.
-  time_records: ['billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_percentage'],
+  time_records: ['billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id'],
 };
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

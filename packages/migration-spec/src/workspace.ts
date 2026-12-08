@@ -143,7 +143,9 @@ export const AMP_WORKSPACE_FIELDS = {
     // record must not try to point at a line that was never created.
     contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', deferred: true },
     tax_region: { kind: 'text' },
-    tax_percentage: { kind: 'number' },
+    // The rate itself, with its percentage, travels as a `tax_rates` record;
+    // deferred for the same reason as the contract line above.
+    tax_rate_package_record_id: { kind: 'reference', target: 'tax_rates', deferred: true },
   },
   time_comments: {
     sheet_package_record_id: { kind: 'reference', target: 'time_sheets', required: true },

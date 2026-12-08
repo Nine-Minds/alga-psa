@@ -112,14 +112,13 @@ export async function exportWorkspaceRecords(
     rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `workspace-exclusion-${rows.exclusions?.length ?? 0}`, reason, detail }];
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
-  let excludedBilling = 0;
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
-    if (!profile.includeBilling && AMP_BILLING_TABLES.includes(entity)) {
-      excludedBilling += 1;
-      continue;
-    }
+    // A profile that withholds the billing domain simply does not read it. No
+    // exclusion is recorded: the co-managed package's declared exclusions are
+    // the boundary it has always declared, and `exclusions` is package content.
+    if (!profile.includeBilling && AMP_BILLING_TABLES.includes(entity)) continue;
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
       exclude('deferred', `${entity}: this installation does not provision the domain.`);
@@ -202,9 +201,6 @@ export async function exportWorkspaceRecords(
           external_identifier_namespace: `alga:${tenant}`, created_at: null, updated_at: null, name: kind.type_name, icon: kind.icon ?? null });
       }
     }
-  }
-  if (excludedBilling > 0) {
-    exclude('commercial', `${excludedBilling} billing record type(s) — contracts, invoices, quotes and their catalogs — are not part of a co-managed customer workspace export.`);
   }
   // Asset attributes are user-defined business fields, not an opaque dump of native storage.
   // Only keys declared by the exported inventory type schema travel in AMP's custom-field form.
