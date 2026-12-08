@@ -876,6 +876,7 @@ export const EXPORT_EXCLUSION_COPY = {
   PRODUCT_CATALOG: 'The product catalog and vendor price lists are not part of this export.',
   PROVIDER_STATE: 'Provider credentials, bindings and provider-only recordings are never exported; connections have to be authorized again.',
   MSP_PRIVATE_STORES: 'Private conversation stores and authorizations that belong to the managing MSP are not part of this export.',
+  CROSS_TENANT_STORES: 'Conversation stores, authorizations and provider state that belong to another tenant are not part of this export; this tenant’s own private thread content travels with it.',
   FILES_NOT_REQUESTED: 'This export was records only, so no file content travels with it.',
   FILE_UNREADABLE: 'A file could not be read, had changed, or was over a size limit.',
   CONVERSATION_FILE_PRIVATE: 'A conversation attachment private to the managing MSP was left out.',

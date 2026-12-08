@@ -2,6 +2,7 @@ import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTime
 import { canonicalizeAlgaContent } from './algaContent';
 import {
   CO_MANAGED_EXPORT_PROFILE,
+  declareOwnStoreContent,
   exportWorkspaceRecords,
   reconcileWorkspaceReferences,
   tenantOwnerExportProfile,
@@ -106,6 +107,7 @@ export class AmpExportService {
     return this.withSnapshot(
       async (trx, records) => {
         await exportWorkspaceRecords(trx, this.tenant, records, profile, options.signals);
+        declareOwnStoreContent(records, profile);
         if (profile.includeFiles) {
           return exportWorkspaceFiles(trx, this.tenant, records, { profile, signals: options.signals });
         }

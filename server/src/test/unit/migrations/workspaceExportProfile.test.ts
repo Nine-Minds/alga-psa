@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { AMP_BILLING_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import type { AmpPackageRows } from '@alga-psa/migration-spec';
 import {
   CO_MANAGED_EXPORT_PROFILE,
   WorkspaceExportCancelledError,
   WorkspaceExportLimitError,
+  declareOwnStoreContent,
   tenantOwnerExportProfile,
 } from '@/lib/migrations/workspaceExport';
+import { EXPORT_EXCLUSION_COPY } from '@/components/settings/migrations/migrationUi';
+import englishSettings from '../../../../public/locales/en/msp/settings.json';
 
 describe('workspace export profiles', () => {
   // The co-managed customer-admin export must keep producing exactly what it
@@ -59,5 +63,39 @@ describe('workspace export failures', () => {
 
   it('distinguishes a cancellation from a failure', () => {
     expect(new WorkspaceExportCancelledError().name).toBe('WorkspaceExportCancelledError');
+  });
+});
+
+/**
+ * A package has to be truthful about what it withheld. A tenant exporting its
+ * own data owns the conversation store it read, so the co-managed statement
+ * about MSP-private stores would be a claim the package does not honour.
+ */
+describe('what each profile says it withheld', () => {
+  const snapshotExclusions = () => [
+    { package_record_id: 'credential-vault-excluded', reason: 'secret', detail: 'Credential vault material…' },
+    { package_record_id: 'msp-private-stores-excluded', reason: 'msp_private', detail: 'MSP-owned private conversation stores…' },
+  ];
+
+  it('replaces the MSP-private statement for a tenant exporting its own store', () => {
+    const rows = { exclusions: snapshotExclusions() } as never as AmpPackageRows;
+    declareOwnStoreContent(rows, tenantOwnerExportProfile({ includeFiles: true }));
+
+    expect(rows.exclusions!.map(exclusion => exclusion.package_record_id)).toEqual([
+      'credential-vault-excluded',
+      'cross-tenant-stores-excluded',
+    ]);
+    expect(rows.exclusions![1].detail).toMatch(/another tenant/);
+  });
+
+  it('leaves a co-managed export’s statement exactly as it was', () => {
+    const rows = { exclusions: snapshotExclusions() } as never as AmpPackageRows;
+    declareOwnStoreContent(rows, CO_MANAGED_EXPORT_PROFILE);
+    expect(rows.exclusions).toEqual(snapshotExclusions());
+  });
+
+  it('has a translatable code and copy for the statement it adds', () => {
+    expect(EXPORT_EXCLUSION_COPY).toHaveProperty('CROSS_TENANT_STORES');
+    expect(englishSettings.importExport.export.exclusionDetails).toHaveProperty('CROSS_TENANT_STORES');
   });
 });

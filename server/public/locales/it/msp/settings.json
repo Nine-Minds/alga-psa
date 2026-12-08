@@ -2660,6 +2660,7 @@
         "PRODUCT_CATALOG": "Il catalogo prodotti e i listini dei fornitori non fanno parte di questa esportazione.",
         "PROVIDER_STATE": "Credenziali del provider, associazioni e registrazioni presenti solo presso il provider non vengono mai esportate; le connessioni devono essere autorizzate di nuovo.",
         "MSP_PRIVATE_STORES": "Gli archivi di conversazione privati e le autorizzazioni dell’MSP che gestisce il tenant non fanno parte di questa esportazione.",
+        "CROSS_TENANT_STORES": "Gli archivi di conversazione, le autorizzazioni e lo stato del provider che appartengono a un altro tenant non fanno parte di questa esportazione; i contenuti dei thread privati di questo tenant viaggiano con essa.",
         "FILES_NOT_REQUESTED": "Questa esportazione comprendeva solo i record, quindi non viaggia alcun contenuto dei file.",
         "FILE_UNREADABLE": "Un file non era leggibile, era cambiato o superava un limite di dimensione.",
         "CONVERSATION_FILE_PRIVATE": "Un allegato di conversazione privato dell’MSP che gestisce il tenant è stato escluso.",

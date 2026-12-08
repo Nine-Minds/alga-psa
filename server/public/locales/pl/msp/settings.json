@@ -2668,6 +2668,7 @@
         "PRODUCT_CATALOG": "Katalog produktów i cenniki dostawców nie są częścią tego eksportu.",
         "PROVIDER_STATE": "Dane uwierzytelniające dostawców, powiązania i nagrania przechowywane tylko u dostawcy nigdy nie są eksportowane; połączenia trzeba autoryzować ponownie.",
         "MSP_PRIVATE_STORES": "Prywatne magazyny rozmów i autoryzacje należące do obsługującego MSP nie są częścią tego eksportu.",
+        "CROSS_TENANT_STORES": "Magazyny rozmów, autoryzacje i stan dostawcy należące do innej organizacji nie są częścią tego eksportu; własna prywatna treść wątków tej organizacji jest w nim zawarta.",
         "FILES_NOT_REQUESTED": "Ten eksport obejmował tylko rekordy, więc nie towarzyszy mu zawartość plików.",
         "FILE_UNREADABLE": "Nie udało się odczytać pliku, plik się zmienił albo przekroczył limit rozmiaru.",
         "CONVERSATION_FILE_PRIVATE": "Pominięto załącznik rozmowy prywatny dla obsługującego MSP.",

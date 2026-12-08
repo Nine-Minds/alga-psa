@@ -2660,6 +2660,7 @@
         "PRODUCT_CATALOG": "Le catalogue de produits et les listes de prix fournisseurs ne font pas partie de cet export.",
         "PROVIDER_STATE": "Les identifiants de fournisseur, les liaisons et les enregistrements conservés uniquement chez le fournisseur ne sont jamais exportés ; les connexions doivent être autorisées à nouveau.",
         "MSP_PRIVATE_STORES": "Les espaces de conversation privés et les autorisations du MSP gestionnaire ne font pas partie de cet export.",
+        "CROSS_TENANT_STORES": "Les stocks de conversations, les autorisations et l’état du fournisseur qui appartiennent à un autre locataire ne font pas partie de cet export ; le contenu des fils privés de ce locataire, lui, en fait partie.",
         "FILES_NOT_REQUESTED": "Cet export ne portait que sur les enregistrements : aucun contenu de fichier ne l’accompagne.",
         "FILE_UNREADABLE": "Un fichier était illisible, avait changé ou dépassait une limite de taille.",
         "CONVERSATION_FILE_PRIVATE": "Une pièce jointe de conversation privée du MSP gestionnaire a été laissée de côté.",

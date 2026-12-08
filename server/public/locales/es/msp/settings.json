@@ -2660,6 +2660,7 @@
         "PRODUCT_CATALOG": "El catálogo de productos y las listas de precios de proveedores no forman parte de esta exportación.",
         "PROVIDER_STATE": "Las credenciales, las vinculaciones y las grabaciones que solo existen en el proveedor nunca se exportan; las conexiones deben autorizarse de nuevo.",
         "MSP_PRIVATE_STORES": "Los almacenes de conversaciones privadas y las autorizaciones del MSP que gestiona este inquilino no forman parte de esta exportación.",
+        "CROSS_TENANT_STORES": "Los almacenes de conversaciones, las autorizaciones y el estado del proveedor que pertenecen a otro inquilino no forman parte de esta exportación; el contenido de los hilos privados de este inquilino sí viaja con ella.",
         "FILES_NOT_REQUESTED": "Esta exportación incluyó solo registros, por lo que no viaja ningún contenido de archivos.",
         "FILE_UNREADABLE": "No se pudo leer un archivo, había cambiado o superaba un límite de tamaño.",
         "CONVERSATION_FILE_PRIVATE": "Se omitió un adjunto de conversación privado del MSP que gestiona este inquilino.",

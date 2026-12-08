@@ -387,6 +387,7 @@ const EXCLUSION_CODES_BY_ID: Record<string, string> = {
   'commercial-catalog-excluded': 'PRODUCT_CATALOG',
   'provider-state-excluded': 'PROVIDER_STATE',
   'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
+  'cross-tenant-stores-excluded': 'CROSS_TENANT_STORES',
   'files-not-requested': 'FILES_NOT_REQUESTED',
 };
 

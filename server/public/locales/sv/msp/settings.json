@@ -2660,6 +2660,7 @@
         "PRODUCT_CATALOG": "Produktkatalogen och leverantörernas prislistor ingår inte i den här exporten.",
         "PROVIDER_STATE": "Leverantörsuppgifter, kopplingar och inspelningar som bara finns hos leverantören exporteras aldrig; anslutningar måste auktoriseras på nytt.",
         "MSP_PRIVATE_STORES": "Privata konversationslager och auktoriseringar som tillhör den förvaltande MSP:n ingår inte i den här exporten.",
+        "CROSS_TENANT_STORES": "Konversationslager, auktoriseringar och leverantörstillstånd som tillhör en annan organisation ingår inte i den här exporten; organisationens eget privata trådinnehåll följer med.",
         "FILES_NOT_REQUESTED": "Den här exporten omfattade bara poster, så inget filinnehåll följer med.",
         "FILE_UNREADABLE": "En fil kunde inte läsas, hade ändrats eller överskred en storleksgräns.",
         "CONVERSATION_FILE_PRIVATE": "En konversationsbilaga som är privat för den förvaltande MSP:n utelämnades.",

@@ -2660,6 +2660,7 @@
         "PRODUCT_CATALOG": "Der Produktkatalog und die Lieferantenpreislisten sind nicht Teil dieses Exports.",
         "PROVIDER_STATE": "Anbieter-Zugangsdaten, -Bindungen und nur beim Anbieter gespeicherte Aufzeichnungen werden nie exportiert; Verbindungen müssen erneut autorisiert werden.",
         "MSP_PRIVATE_STORES": "Private Konversationsspeicher und Autorisierungen des betreuenden MSP sind nicht Teil dieses Exports.",
+        "CROSS_TENANT_STORES": "Konversationsspeicher, Autorisierungen und Anbieterzustand, die einem anderen Mandanten gehören, sind nicht Teil dieses Exports; die eigenen privaten Thread-Inhalte dieses Mandanten reisen mit.",
         "FILES_NOT_REQUESTED": "Dieser Export enthielt nur Datensätze, daher reisen keine Dateiinhalte mit.",
         "FILE_UNREADABLE": "Eine Datei war nicht lesbar, hatte sich geändert oder überschritt eine Größengrenze.",
         "CONVERSATION_FILE_PRIVATE": "Ein Konversationsanhang, der dem betreuenden MSP privat gehört, wurde ausgelassen.",

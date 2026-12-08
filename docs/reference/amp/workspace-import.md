@@ -87,7 +87,10 @@ import.
 (`server/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as
 the co-managed customer-admin export, but without the co-managed admission boundary: private, draft
 and unclassified documents and their bytes travel, unclassified folder rules travel, and no
-msp_private redaction is applied to conversation attachments. The credential vault, provider tokens
+msp_private redaction is applied to conversation attachments — the exporting tenant owns the
+conversation store it reads, so its own `organization_private` thread files travel, and the package
+says so: the statement about MSP-private stores is replaced by one about the stores, authorizations
+and provider state of *another* tenant, which stay out. The credential vault, provider tokens
 and sessions are excluded by construction and declared as a `secret` exclusion. Billing-generated
 and commercially linked documents (an invoice PDF is regenerated from the invoice record) stay out
 and are declared as a `commercial` exclusion. The co-managed profile keeps its previous behaviour

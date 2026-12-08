@@ -63,6 +63,28 @@ export function tenantOwnerExportProfile(options: { includeFiles: boolean }): Wo
   });
 }
 
+/**
+ * The static snapshot exclusions declare MSP-private conversation stores as
+ * withheld, which is true only of a profile that redacts them. A tenant
+ * exporting its own data owns the store it reads, so its `organization_private`
+ * thread files travel — and the package's own statement of what it withheld has
+ * to say so rather than claim otherwise. What is still withheld is anything
+ * belonging to another tenant.
+ */
+export function declareOwnStoreContent(rows: AmpPackageRows, profile: WorkspaceExportProfile): void {
+  if (profile.redactPrivateConversationFiles) return;
+  rows.exclusions = (rows.exclusions ?? []).map(exclusion =>
+    exclusion.package_record_id === 'msp-private-stores-excluded'
+      ? {
+          package_record_id: 'cross-tenant-stores-excluded',
+          reason: 'msp_private',
+          detail:
+            'Conversation stores, authorizations and provider state belonging to another tenant are excluded. This tenant owns the store it exported, so its own private thread content travels with it.',
+        }
+      : exclusion
+  );
+}
+
 /** Partial progress; the caller merges updates into whatever it persists. */
 export interface WorkspaceExportProgressUpdate {
   entity: string | null;

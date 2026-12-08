@@ -209,6 +209,15 @@ Six findings; (a)–(d) were the ones the review required.
   dialog for both surfaces) and appears in the same states the history row
   offers it in.
 
+Also from the review's §2, not one of the six: the tenant-owner profile carries
+the exporting tenant's own `organization_private` conversation files (it owns
+that store), but the package still declared the co-managed "MSP-private stores
+excluded" statement, which made the export's own account of what it withheld
+untrue. `declareOwnStoreContent` replaces that statement, for the non-redacting
+profile only, with `cross-tenant-stores-excluded` — what is actually withheld is
+another tenant's stores, authorizations and provider state. The co-managed
+export's exclusions are untouched.
+
 ### Flags and test accounting
 
 `implemented` is now set in `features.json` / `tests.json`. It means "an

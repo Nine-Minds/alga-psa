@@ -2660,6 +2660,7 @@
         "PRODUCT_CATALOG": "De productcatalogus en de prijslijsten van leveranciers maken geen deel uit van deze export.",
         "PROVIDER_STATE": "Inloggegevens van providers, koppelingen en opnamen die alleen bij de provider staan, worden nooit geëxporteerd; verbindingen moeten opnieuw worden geautoriseerd.",
         "MSP_PRIVATE_STORES": "Privéopslag van gesprekken en autorisaties van de beherende MSP maken geen deel uit van deze export.",
+        "CROSS_TENANT_STORES": "Gespreksopslag, autorisaties en providerstatus die bij een andere tenant horen, maken geen deel uit van deze export; de eigen privéthreadinhoud van deze tenant reist wel mee.",
         "FILES_NOT_REQUESTED": "Deze export bevatte alleen records, dus er reist geen bestandsinhoud mee.",
         "FILE_UNREADABLE": "Een bestand kon niet worden gelezen, was gewijzigd of overschreed een groottelimiet.",
         "CONVERSATION_FILE_PRIVATE": "Een gespreksbijlage die privé is voor de beherende MSP is weggelaten.",
