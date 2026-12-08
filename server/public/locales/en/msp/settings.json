@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "New export",
-        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles and the rest of the workspace. Credentials, sessions and provider tokens are never included, and the export lists everything it left out.",
+        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions and provider tokens are never included, and the export lists everything it left out.",
         "estimateTotals": "{{records}} records · {{files}} files · {{bytes}}",
         "estimateMore": "and {{types}} more record types",
         "recordsOnlyOffer": "Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.",

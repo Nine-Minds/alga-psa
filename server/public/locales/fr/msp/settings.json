@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "Nouvelle exportation",
-        "scope": "Cette exportation couvre tout le portefeuille de ce locataire : clients, contacts, tickets et leurs commentaires, actifs, projets, documents, articles de connaissance et le reste de l’espace de travail. Les identifiants, les sessions et les jetons de fournisseur ne sont jamais inclus, et l’exportation énumère tout ce qu’elle a laissé de côté.",
+        "scope": "Cette exportation couvre tout le portefeuille de ce locataire : clients, contacts, tickets et leurs commentaires, actifs, projets, documents, articles de connaissance, contrats, factures, devis et temps facturable. Les identifiants, les sessions et les jetons de fournisseur ne sont jamais inclus, et l’exportation énumère tout ce qu’elle a laissé de côté.",
         "estimateTotals": "{{records}} enregistrements · {{files}} fichiers · {{bytes}}",
         "estimateMore": "et {{types}} autres types d’enregistrement",
         "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",

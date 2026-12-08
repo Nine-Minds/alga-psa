@@ -6,10 +6,13 @@ import {
   AMP_ENTITY_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_LIMITS,
+  AMP_MONEY_CURRENCY_SOURCES,
   AMP_TABLE_COLUMNS,
+  moneyFields,
   type AmpEntityType,
   type AmpPackageRows,
 } from '@alga-psa/migration-spec';
+import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import { createAmpTemporaryDirectory, ZipFileWriter, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
 
 /** Above this, an entry is stored rather than deflated: deflate needs the whole entry in memory. */
@@ -84,6 +87,35 @@ function displayName(row: Record<string, unknown>): string | null {
   );
 }
 
+/** `total_minor` → `total`, the decimal column written beside it. */
+function decimalColumnFor(column: string): string {
+  return column.endsWith('_minor') ? column.slice(0, -'_minor'.length) : `${column}_decimal`;
+}
+
+/**
+ * The currency a money column is denominated in: the row's own currency, or the
+ * one it inherits through its required parent (an invoice charge is in its
+ * invoice's currency).
+ */
+function currencyResolver(
+  entity: AmpEntityType,
+  rows: Record<string, ReadonlyArray<Record<string, unknown>>>
+): ((row: Record<string, unknown>) => string | null) | null {
+  const source = AMP_MONEY_CURRENCY_SOURCES[entity];
+  if (!source) return null;
+  if (source.own) return row => (typeof row[source.own!] === 'string' ? String(row[source.own!]) : null);
+  const edge = AMP_ENTITY_REFERENCES[entity].find(candidate => candidate.column === source.through);
+  const parentCurrency = AMP_MONEY_CURRENCY_SOURCES[edge?.targetTable ?? '']?.own;
+  if (!edge || !parentCurrency) return null;
+  const byParent = new Map(
+    (rows[edge.targetTable] ?? []).map(parent => [String(parent.package_record_id), parent[parentCurrency]])
+  );
+  return row => {
+    const currency = byParent.get(String(row[source.through!]));
+    return typeof currency === 'string' ? currency : null;
+  };
+}
+
 /** `organization_package_record_id` → `organization_name`, the column written beside it. */
 function referenceNameColumn(column: string): string | null {
   return column.endsWith('_package_record_id') ? `${column.slice(0, -'_package_record_id'.length)}_name` : null;
@@ -149,7 +181,10 @@ const README = `This ZIP is a CSV rendering of one Alga export snapshot.
                 UTC. An empty cell is a null. A reference column holds the
                 exported id of the referenced record; the <reference>_name
                 column beside it holds that record's display name where the
-                snapshot has one. A cell that begins with =, +, -, @, a tab or a
+                snapshot has one. A money column holds integer minor units (US
+                cents, for example) and the column beside it, without the
+                _minor suffix, holds the same amount as a decimal in that
+                record's currency. A cell that begins with =, +, -, @, a tab or a
                 carriage return is prefixed with an apostrophe so no spreadsheet
                 treats exported text as a formula.
 manifest.json   The package id this bundle shares with its .amp sibling, the
@@ -229,6 +264,19 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
         columns.push(nameColumn);
         resolvedNames.set(nameColumn, { column, target });
       }
+      // A spreadsheet reader wants 10.50, not 1050, so each minor-unit column
+      // gets a decimal column beside it in the row's own currency.
+      const money = moneyFields(entity);
+      const currencyOf = money.length > 0 ? currencyResolver(entity, rows) : null;
+      const decimals = new Map<string, string>();
+      if (currencyOf) {
+        for (const column of money) {
+          const decimal = decimalColumnFor(column);
+          if (columns.includes(decimal)) continue;
+          columns.splice(columns.indexOf(column) + 1, 0, decimal);
+          decimals.set(decimal, column);
+        }
+      }
       // files.csv is where a reader looks for "which record is which file", so the
       // file records carry their path and digest beside their metadata.
       const byteColumns = entity === 'files' && input.includeFiles ? ['path', 'sha256', 'byte_size'] : [];
@@ -243,6 +291,12 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
             if (column === 'path') return bytes?.name ?? null;
             if (column === 'sha256') return bytes?.staged.sha256 ?? null;
             if (column === 'byte_size') return bytes?.staged.size ?? null;
+            const minorColumn = decimals.get(column);
+            if (minorColumn) {
+              const amount = record[minorColumn];
+              const currency = currencyOf?.(record);
+              return amount == null || !currency ? null : minorUnitsToPlainDecimalText(Number(amount), 'en-US', currency);
+            }
             const resolved = resolvedNames.get(column);
             if (resolved) {
               const value = record[resolved.column];

@@ -241,3 +241,58 @@ describe('CSV bundle files', () => {
     expect(neutralizeCsvInjection('1-2')).toBe('1-2');
   });
 });
+
+describe('CSV bundle money columns', () => {
+  const invoiceRows = (currency: string, totalMinor: number): AmpPackageRows => ({
+    ...baseRows(),
+    invoices: [
+      {
+        package_record_id: 'invoices-1', source_record_id: 'i1', external_identifier_namespace: 'alga:t',
+        organization_package_record_id: 'org-1', number: 'INV-1', currency_code: currency,
+        subtotal_minor: totalMinor, tax_minor: 0, total_minor: totalMinor, created_at: null, updated_at: null,
+      },
+    ],
+    invoice_charges: [
+      {
+        package_record_id: 'invoice_charges-1', source_record_id: 'c1', external_identifier_namespace: 'alga:t',
+        invoice_package_record_id: 'invoices-1', description: 'Managed services',
+        quantity: 1, unit_price_minor: totalMinor, total_minor: totalMinor, tax_minor: 0, net_minor: totalMinor,
+        created_at: null, updated_at: null,
+      },
+    ],
+  });
+
+  it('writes a CSV for each non-empty billing entity', async () => {
+    const bundle = await writeCsvBundle({ rows: invoiceRows('USD', 1050), attachments: [], includeFiles: false, manifest });
+    try {
+      const names = readZipDirectory(bundle.path, 50_000).map(entry => entry.name);
+      expect(names).toContain('invoices.csv');
+      expect(names).toContain('invoice_charges.csv');
+      expect(bundle.rowCounts.invoices).toBe(1);
+      expect(bundle.rowCounts.invoice_charges).toBe(1);
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  // The decimal column divides by the currency's own exponent, so JPY is not
+  // silently reported as a hundredth of itself.
+  it.each([
+    ['USD', 1050, '10.50'],
+    ['JPY', 10_000, '10000'],
+    ['BHD', 1050, '1.050'],
+  ])('renders %s minor units beside the integer column', async (currency, minor, expected) => {
+    const bundle = await writeCsvBundle({ rows: invoiceRows(currency, minor), attachments: [], includeFiles: false, manifest });
+    try {
+      const [header, invoice] = parseCsv(await entryText(bundle.path, 'invoices.csv'));
+      expect(header[header.indexOf('total_minor') + 1]).toBe('total');
+      expect(invoice[header.indexOf('total_minor')]).toBe(String(minor));
+      expect(invoice[header.indexOf('total')]).toBe(expected);
+      // A charge inherits the currency of its invoice.
+      const [chargeHeader, charge] = parseCsv(await entryText(bundle.path, 'invoice_charges.csv'));
+      expect(charge[chargeHeader.indexOf('net')]).toBe(expected);
+    } finally {
+      await bundle.dispose();
+    }
+  });
+});

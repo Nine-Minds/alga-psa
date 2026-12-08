@@ -89,7 +89,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
       <DialogContent>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles and the rest of the workspace. Credentials, sessions and provider tokens are never included, and the export lists everything it left out.' })}
+            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions and provider tokens are never included, and the export lists everything it left out.' })}
           </p>
 
           {isEstimating ? (
@@ -116,7 +116,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               </ul>
               {remaining > 0 && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {t('importExport.export.dialog.estimateMore', { defaultValue: 'and {{count}} more record types', count: remaining })}
+                  {t('importExport.export.dialog.estimateMore', { defaultValue: 'and {{types}} more record types', types: remaining })}
                 </p>
               )}
             </div>

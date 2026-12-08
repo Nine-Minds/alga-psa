@@ -139,7 +139,9 @@ export const AMP_WORKSPACE_FIELDS = {
     // the service/contract line this entry bills through.
     billable_minutes: { kind: 'integer' },
     service_package_record_id: { kind: 'reference', target: 'services' },
-    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines' },
+    // Deferred: contract lines are carried, not applied, so an imported time
+    // record must not try to point at a line that was never created.
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', deferred: true },
     tax_region: { kind: 'text' },
     tax_percentage: { kind: 'number' },
   },

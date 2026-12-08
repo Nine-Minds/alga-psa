@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { WORKSPACE_MAPPING } from '../workspaceMapping';
@@ -137,4 +137,13 @@ class WorkspaceApplier implements EntityApplier {
   }
 }
 
-export const WORKSPACE_APPLIERS = Object.fromEntries(AMP_WORKSPACE_TABLES.map(entity => [entity, new WorkspaceApplier(entity)])) as Record<AmpWorkspaceEntity, EntityApplier>;
+/**
+ * One applier per workspace entity, except the billing domain: those records
+ * are carried in the package and reported as not applied
+ * (MigrationDomainApplier), so no applier exists that could create a contract,
+ * invoice or quote from a package.
+ */
+export const WORKSPACE_APPLIERS = Object.fromEntries(
+  AMP_WORKSPACE_TABLES.filter(entity => !(AMP_BILLING_TABLES as readonly string[]).includes(entity))
+    .map(entity => [entity, new WorkspaceApplier(entity)])
+) as Record<AmpWorkspaceEntity, EntityApplier>;

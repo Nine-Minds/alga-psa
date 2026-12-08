@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "Nuova esportazione",
-        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base e il resto dell’area di lavoro. Credenziali, sessioni e token dei provider non vengono mai inclusi e l’esportazione elenca tutto ciò che ha lasciato fuori.",
+        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base, contratti, fatture, preventivi e tempo fatturabile. Credenziali, sessioni e token dei provider non vengono mai inclusi e l’esportazione elenca tutto ciò che ha lasciato fuori.",
         "estimateTotals": "{{records}} record · {{files}} file · {{bytes}}",
         "estimateMore": "e altri {{types}} tipi di record",
         "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",

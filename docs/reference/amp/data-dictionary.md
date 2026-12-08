@@ -309,6 +309,19 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `service_policy_alerts` | `policy_package_record_id`, `percentage`, `kind`, `assignee`, `manager`, `escalation_manager`, `channels` |
 | `service_categories` | `name`, `description`, `active`, `position` |
 | `document_folder_rules` | `kind`, `path`, `name`, `client_visible`, `position` |
+| `contracts` | `name`, `description`, `billing_frequency`, `active` |
+| `client_contracts` | `contract_package_record_id`, `organization_package_record_id`, `starts_on`, `ends_on`, `active` |
+| `contract_lines` | `name`, `description`, `billing_frequency`, `line_kind`, `custom`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier` |
+| `contract_line_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate` |
+| `contract_line_service_configs` | `contract_line_package_record_id`, `service_package_record_id`, `configuration_kind`, `custom_rate`, `quantity` |
+| `tax_regions` | `code`, `name`, `active` |
+| `tax_rates` | `region_package_record_id`, `percentage`, `description`, `starts_on`, `ends_on` |
+| `tax_rate_components` | `rate_package_record_id`, `name`, `rate`, `sequence`, `compound`, `starts_on`, `ends_on` |
+| `service_prices` | `service_package_record_id`, `currency_code`, `rate_minor` |
+| `invoices` | `organization_package_record_id`, `client_contract_package_record_id`, `number`, `invoice_date`, `due_date`, `currency_code`, `subtotal_minor`, `tax_minor`, `total_minor`, `credit_applied_minor`, `state`, `manual`, `purchase_order_number`, `tax_source`, `finalized_at` |
+| `invoice_charges` | `invoice_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `parent_package_record_id`, `description`, `quantity`, `unit_price_minor`, `total_minor`, `tax_minor`, `net_minor`, `tax_region`, `tax_rate_percent`, `taxable`, `manual`, `discount`, `discount_kind`, `discount_percentage`, `service_period_start`, `service_period_end`, `billing_timing` |
+| `quotes` | `organization_package_record_id`, `contact_package_record_id`, `number`, `title`, `description`, `quote_date`, `valid_until`, `state`, `revision`, `currency_code`, `subtotal_minor`, `discount_total_minor`, `tax_minor`, `total_minor`, `purchase_order_number`, `client_notes`, `terms`, `sent_at`, `accepted_at`, `rejected_at`, `expired_at`, `converted_at` |
+| `quote_items` | `quote_package_record_id`, `service_package_record_id`, `description`, `quantity`, `unit_price_minor`, `total_minor`, `tax_minor`, `net_minor`, `unit_of_measure`, `position`, `optional`, `selected`, `recurring`, `billing_frequency`, `discount`, `discount_kind`, `discount_percentage`, `taxable`, `tax_region` |
 
 `document_links.target_type` names an AMP entity table and `target_id` must resolve to a record
 in that table. This is a typed polymorphic relationship, not a native entity discriminator.
@@ -320,3 +333,29 @@ Consumers that do not have a native domain must report that limitation rather th
 Workflow definitions/versions are authored business configuration. Execution claims, credentials,
 sessions and live runs are not interchange entities. Workflow tasks and history carry historical
 business evidence; an importer must not fabricate a runnable engine execution to accommodate them.
+
+## Billing entities and money (AMP 2.2)
+
+The billing entities above — contracts and their client assignments, contract
+lines with their service membership and configuration, invoices with charges,
+quotes with items, and the tax region/rate/component and service-price catalogs
+— are carried so an export of a tenant's own data is complete. The import
+engine reports them as **carried, not applied**: a package containing them
+imports successfully and no contract, invoice or quote row is created.
+`time_records` carries its billing fields in the same spirit; its
+`contract_line_package_record_id` is a deferred edge, so an imported time
+record never points at a contract line that was not created.
+
+A `*_minor` column is an integer amount in the currency's **minor units**
+(1050 USD minor units is $10.50), never a decimal, and may be negative for a
+credit or a discount line. The currency is either the record's own
+`currency_code` or the one it inherits through its required parent: an invoice
+charge is always in its invoice's currency, a quote item in its quote's.
+`AMP_MONEY_CURRENCY_SOURCES` records which of the two applies per entity, and
+the spec suite refuses a money column with no currency to be denominated in.
+The CSV bundle of an export writes a decimal column beside each `*_minor`
+column, converted with that currency's own exponent.
+
+Amounts on contract lines and their service configuration (`overtime_rate`,
+`custom_rate`) are plain numbers, not money: Alga's contract tables carry no
+currency, so these travel in the units the product stores them in.

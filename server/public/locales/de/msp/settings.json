@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "Neuer Export",
-        "scope": "Dieser Export umfasst das gesamte Geschäftsbuch dieses Mandanten: Kunden, Kontakte, Tickets mit ihren Kommentaren, Assets, Projekte, Dokumente, Wissensartikel und den übrigen Arbeitsbereich. Zugangsdaten, Sitzungen und Anbieter-Token werden niemals mitgegeben, und der Export listet alles auf, was er weggelassen hat.",
+        "scope": "Dieser Export umfasst das gesamte Geschäftsbuch dieses Mandanten: Kunden, Kontakte, Tickets mit ihren Kommentaren, Assets, Projekte, Dokumente, Wissensartikel, Verträge, Rechnungen, Angebote und abrechenbare Zeit. Zugangsdaten, Sitzungen und Anbieter-Token werden niemals mitgegeben, und der Export listet alles auf, was er weggelassen hat.",
         "estimateTotals": "{{records}} Datensätze · {{files}} Dateien · {{bytes}}",
         "estimateMore": "und {{types}} weitere Datensatzarten",
         "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",

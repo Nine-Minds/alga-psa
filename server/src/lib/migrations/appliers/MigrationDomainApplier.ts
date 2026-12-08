@@ -6,10 +6,10 @@ import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransacti
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, orderAmpRecords, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, orderAmpRecords, type AmpEntityType } from '@alga-psa/migration-spec';
 import { MigrationLedger } from '../MigrationLedger';
 import { parseConfiguration, migrationTargetPolicies } from '../types';
-import { MIGRATION_PHASE_ORDER } from '../types';
+import { CARRIED_NOT_APPLIED, MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import type { EntityApplier } from './entityAppliers';
@@ -195,6 +195,21 @@ export class MigrationDomainApplier {
             entityType,
             sourceRecordId: staged.source_record_id,
           };
+
+          // AMP 2.2 carries the billing domain so an export is complete; the
+          // import engine does not create contracts, invoices or quotes from a
+          // package. Each record is reported as carried, not applied.
+          if ((AMP_BILLING_TABLES as readonly string[]).includes(entityType)) {
+            await context.ledger.recordOutcome(trx, {
+              migrationJobId,
+              migrationStagedRecordId: staged.migration_staged_record_id,
+              attempt: context.attempt,
+              action: 'skipped',
+              warnings: [CARRIED_NOT_APPLIED],
+            });
+            counters.skipped += 1;
+            return;
+          }
 
           const existing = await context.ledger.findMapping(trx, identityKey);
           if (existing) {

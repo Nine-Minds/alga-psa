@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "Nova exportação",
-        "scope": "Esta exportação abrange toda a carteira de negócios deste inquilino: clientes, contatos, tickets com seus comentários, ativos, projetos, documentos, artigos de conhecimento e o restante do espaço de trabalho. Credenciais, sessões e tokens de provedor nunca são incluídos, e a exportação lista tudo o que deixou de fora.",
+        "scope": "Esta exportação abrange toda a carteira de negócios deste inquilino: clientes, contatos, tickets com seus comentários, ativos, projetos, documentos, artigos de conhecimento, contratos, faturas, orçamentos e tempo faturável. Credenciais, sessões e tokens de provedor nunca são incluídos, e a exportação lista tudo o que deixou de fora.",
         "estimateTotals": "{{records}} registros · {{files}} arquivos · {{bytes}}",
         "estimateMore": "e mais {{types}} tipos de registro",
         "recordsOnlyOffer": "Exporte apenas registros e a exportação caberá. Os arquivos são listados como exclusão para que nada se perca em silêncio.",

@@ -2630,7 +2630,7 @@
       },
       "dialog": {
         "title": "Nowy eksport",
-        "scope": "Ten eksport obejmuje cały portfel klientów tej organizacji: klientów, kontakty, zgłoszenia wraz z komentarzami, zasoby, projekty, dokumenty, artykuły bazy wiedzy i pozostałą część obszaru roboczego. Dane uwierzytelniające, sesje i tokeny dostawców nigdy nie są dołączane, a eksport wymienia wszystko, co pominął.",
+        "scope": "Ten eksport obejmuje cały portfel klientów tej organizacji: klientów, kontakty, zgłoszenia wraz z komentarzami, zasoby, projekty, dokumenty, artykuły bazy wiedzy, umowy, faktury, oferty i czas podlegający rozliczeniu. Dane uwierzytelniające, sesje i tokeny dostawców nigdy nie są dołączane, a eksport wymienia wszystko, co pominął.",
         "estimateTotals": "{{records}} rekordów · {{files}} plików · {{bytes}}",
         "estimateMore": "i {{types}} więcej typów rekordów",
         "recordsOnlyOffer": "Wyeksportuj tylko rekordy i eksport zmieści się w limitach. Pliki zostaną wymienione jako wykluczenie, aby nic nie przepadło bez śladu.",

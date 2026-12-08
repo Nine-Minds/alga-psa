@@ -71,14 +71,24 @@ Any tenant admin with `import_export:manage` can export the tenant's own data fr
 `tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
 Enterprise), so it survives the admin leaving the page.
 
+**Billing data.** The tenant-owner profile carries the billing domain AMP 2.2
+added — contracts, contract lines with their service configuration, invoices
+with charges, quotes with items, the tax and service-price catalogs, and
+commercial time records with their billing fields. The co-managed
+customer-admin export carries none of it and declares one `commercial`
+exclusion instead, so its output keeps the shape it had before. Importing a
+package that contains billing entities succeeds and reports them as carried,
+not applied.
+
 **Profile.** The export uses the **tenant-owner** profile of `WorkspaceExportProfile`
 (`server/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as
 the co-managed customer-admin export, but without the co-managed admission boundary: private, draft
 and unclassified documents and their bytes travel, unclassified folder rules travel, and no
 msp_private redaction is applied to conversation attachments. The credential vault, provider tokens
 and sessions are excluded by construction and declared as a `secret` exclusion. Billing-generated
-and commercially linked documents stay out and are declared as a `commercial` exclusion. The
-co-managed profile keeps its previous behaviour exactly.
+and commercially linked documents (an invoice PDF is regenerated from the invoice record) stay out
+and are declared as a `commercial` exclusion. The co-managed profile keeps its previous behaviour
+exactly.
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
 artifacts always agree:

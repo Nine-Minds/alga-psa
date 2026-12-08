@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "Ny export",
-        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar och resten av arbetsytan. Inloggningsuppgifter, sessioner och leverantörstoken följer aldrig med, och exporten listar allt som lämnats utanför.",
+        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar, avtal, fakturor, offerter och fakturerbar tid. Inloggningsuppgifter, sessioner och leverantörstoken följer aldrig med, och exporten listar allt som lämnats utanför.",
         "estimateTotals": "{{records}} poster · {{files}} filer · {{bytes}}",
         "estimateMore": "och {{types}} fler posttyper",
         "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",

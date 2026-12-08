@@ -2622,7 +2622,7 @@
       },
       "dialog": {
         "title": "Nieuwe export",
-        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen en de rest van de werkruimte. Inloggegevens, sessies en providertokens worden nooit meegestuurd, en de export somt alles op wat is weggelaten.",
+        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes en factureerbare tijd. Inloggegevens, sessies en providertokens worden nooit meegestuurd, en de export somt alles op wat is weggelaten.",
         "estimateTotals": "{{records}} records · {{files}} bestanden · {{bytes}}",
         "estimateMore": "en {{types}} andere recordtypen",
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
