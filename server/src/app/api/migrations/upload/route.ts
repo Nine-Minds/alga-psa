@@ -12,6 +12,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { MigrationStager } from '@/lib/migrations/MigrationStager';
+import { MAX_MIGRATION_UPLOAD_BYTES } from '@/lib/migrations/types';
 import {
   logMigrationUploadFailure,
   migrationUploadErrorCode,
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   const fileName = encodedName ? decodeURIComponent(encodedName) : '';
   const declaredSizeHeader = request.headers.get('x-amp-file-size');
   const declaredSize = declaredSizeHeader === null ? NaN : Number(declaredSizeHeader);
-  if (!fileName || !request.body || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || declaredSize > AMP_MAX_PACKAGE_BYTES) {
+  if (!fileName || !request.body || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || declaredSize > MAX_MIGRATION_UPLOAD_BYTES) {
     return NextResponse.json({ error: 'AMP_LIMIT_EXCEEDED' }, { status: 400 });
   }
   const lowered = fileName.toLowerCase();

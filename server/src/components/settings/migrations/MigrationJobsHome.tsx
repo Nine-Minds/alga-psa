@@ -17,7 +17,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { listMigrationJobs } from '@/lib/migrations/migrationActions';
-import { MAX_MIGRATION_PACKAGE_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
+import { MAX_MIGRATION_UPLOAD_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
 import {
   formatMigrationTimestamp,
   migrationEntityLabel,
@@ -28,7 +28,7 @@ import {
   migrationUploadErrorCopy,
 } from './migrationUi';
 
-const MAX_PACKAGE_MEGABYTES = Math.round(MAX_MIGRATION_PACKAGE_BYTES / (1024 * 1024));
+const MAX_PACKAGE_MEGABYTES = Math.round(MAX_MIGRATION_UPLOAD_BYTES / (1024 * 1024));
 const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
@@ -246,7 +246,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     if (!file && !sourceExport) {
       return;
     }
-    if ((sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_PACKAGE_BYTES) {
+    if ((sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_UPLOAD_BYTES) {
       setUploadError({ key: 'importExport.migration.upload.tooLarge', defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', values: { megabytes: MAX_PACKAGE_MEGABYTES } });
       return;
     }
@@ -271,8 +271,13 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       });
       const result = await response.json();
       if (!response.ok) {
+        // A rejected conversion lists its findings under the rejection heading instead of a one-line error.
+        if (result.error === 'AMP_PACKAGE_REJECTED' && Array.isArray(result.diagnostics)) {
+          setRejectionDiagnostics(result.diagnostics);
+          return;
+        }
         const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError({ ...copy, values: { files: Array.isArray(result.files) ? result.files.join(', ') : '' } });
+        setUploadError({ ...copy, values: { files: Array.isArray(result.files) ? result.files.join(', ') : '', megabytes: MAX_PACKAGE_MEGABYTES } });
         return;
       }
       if (result.state === 'rejected') {

@@ -19,7 +19,11 @@ import { MspManagerUploadError, mspManagerImportNamespace, validateMspManagerFil
 import { validateConnectWiseFiles } from '@/lib/migrations/connectWiseUpload';
 import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
+import { MAX_MIGRATION_UPLOAD_BYTES } from '@/lib/migrations/types';
 import { AMP_MAX_PACKAGE_BYTES } from '../upload/route';
+
+/** Bounds the rejection response; the dialog lists them in a scrolling box. */
+const MAX_REJECTION_DIAGNOSTICS = 200;
 
 export const runtime = 'nodejs';
 const ENTITY_TYPES = new Set(['organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets', 'products', 'vendor_products']);
@@ -46,7 +50,9 @@ export async function POST(request: Request) {
   const entityType = request.headers.get('x-amp-entity-type') ?? '';
   const declaredSizeHeader = request.headers.get('x-amp-file-size');
   const declaredSize = declaredSizeHeader === null ? NaN : Number(declaredSizeHeader);
-  if (!request.body || !name || (!sourceExport && !ENTITY_TYPES.has(entityType)) || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || declaredSize > AMP_MAX_PACKAGE_BYTES || (!sourceExport && !/\.(csv|xlsx)$/i.test(name)) || (sourceExport && feedFiles.reduce((sum, file) => sum + file.size, 0) !== declaredSize)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  // A size problem gets the size code; the generic one below would blame the file's contents.
+  if (Number.isSafeInteger(declaredSize) && declaredSize > MAX_MIGRATION_UPLOAD_BYTES) return NextResponse.json({ error: 'AMP_LIMIT_EXCEEDED' }, { status: 400 });
+  if (!request.body || !name || (!sourceExport && !ENTITY_TYPES.has(entityType)) || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || (!sourceExport && !/\.(csv|xlsx)$/i.test(name)) || (sourceExport && feedFiles.reduce((sum, file) => sum + file.size, 0) !== declaredSize)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   const directory = await mkdtemp(join(tmpdir(), 'amp-spreadsheet-'));
   const inputPath = join(directory, name.toLowerCase().endsWith('.xlsx') ? 'source.xlsx' : 'source.csv');
   const outputPath = join(directory, 'converted.amp');
@@ -97,6 +103,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ migrationJobId, state: staged.rejected ? 'rejected' : 'needs_configuration', diagnostics: staged.validation.diagnostics, rowCounts: staged.validation.rowCounts, conversionDiagnostics }, { status: 201 });
     });
   } catch (error) {
+    // A connector's own validation failure carries the validator's findings; return them instead of a generic failure.
+    if (error instanceof Error && error.name === 'AmpConnectorValidationError' && Array.isArray((error as { diagnostics?: unknown }).diagnostics)) {
+      return NextResponse.json({ error: 'AMP_PACKAGE_REJECTED', diagnostics: (error as unknown as { diagnostics: unknown[] }).diagnostics.slice(0, MAX_REJECTION_DIAGNOSTICS) }, { status: 400 });
+    }
     const code = error instanceof MspManagerUploadError ? error.code : migrationUploadErrorCode(error, 'AMP_SPREADSHEET_FAILED');
     if (code === 'AMP_SPREADSHEET_FAILED' || code === 'AMP_STORAGE_REJECTED') {
       logMigrationUploadFailure('/api/migrations/spreadsheet', user.tenant, error);

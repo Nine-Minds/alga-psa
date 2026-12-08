@@ -1,6 +1,7 @@
 import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
+import { NEXT_PROXY_MAX_BODY_BYTES } from '@alga-psa/storage/ingest/bufferedCap';
 
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
@@ -262,6 +263,9 @@ export function migrationPhaseFor(entityType: AmpEntityType): number {
 
 /** AMP packages get their own cap — deliberately not the legacy asset-CSV cap. */
 export const MAX_MIGRATION_PACKAGE_BYTES = AMP_LIMITS.packageBytes;
+
+/** Most a single-request upload can carry: Next's proxy truncates a larger body. The dialog and both upload routes share it. */
+export const MAX_MIGRATION_UPLOAD_BYTES = NEXT_PROXY_MAX_BODY_BYTES;
 
 export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
   if (raw === null || raw === undefined) {
