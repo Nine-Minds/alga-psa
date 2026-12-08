@@ -1,0 +1,236 @@
+'use server';
+
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { hasPermission } from '@alga-psa/auth';
+import { AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
+import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
+import { WORKSPACE_MAPPING } from './workspaceMapping';
+import {
+  TenantExportJobRepository,
+  TenantExportSlotTakenError,
+  reconcileTenantExportRunnerFailure,
+} from './tenantExportJob';
+import {
+  TENANT_EXPORT_JOB_NAME,
+  type TenantExportDetails,
+  type TenantExportEstimate,
+  type TenantExportFormat,
+  type TenantExportJobRecord,
+  type TenantExportList,
+} from './types';
+
+/** Core entity tables outside the workspace catalog, with the table each one reads. */
+const CORE_ENTITY_TABLES: Partial<Record<AmpEntityType, string>> = {
+  organizations: 'clients',
+  locations: 'client_locations',
+  contacts: 'contacts',
+  tickets: 'tickets',
+  ticket_comments: 'comments',
+  assets: 'assets',
+};
+
+/** How many count queries run at once; an estimate must not monopolise the pool. */
+const ESTIMATE_CONCURRENCY = 8;
+
+async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: string; userId: string }> {
+  const currentUser = await getCurrentUser();
+  if (!currentUser) {
+    throw new Error('No authenticated user found');
+  }
+  // An export is the whole book of business: client-portal users never see one.
+  if (currentUser.user_type !== 'internal') {
+    throw new Error('Permission denied for imports & exports');
+  }
+  const allowed = await hasPermission(currentUser, 'import_export', action);
+  if (!allowed) {
+    throw new Error('Permission denied for imports & exports');
+  }
+  if (!currentUser.tenant) {
+    throw new Error('No tenant found');
+  }
+  return { tenant: currentUser.tenant, userId: currentUser.user_id };
+}
+
+/**
+ * What an export would contain, so the dialog can say it before anything runs:
+ * the record count per entity, the file bytes, and whether that fits the AMP
+ * limits with files included.
+ */
+export async function estimateTenantExport(): Promise<TenantExportEstimate> {
+  const { tenant } = await requirePermission('read');
+  const { knex } = await createTenantKnex(tenant);
+  const db = tenantDb(knex, tenant);
+
+  const sources = new Map<string, string>();
+  for (const [entity, table] of Object.entries(CORE_ENTITY_TABLES)) sources.set(entity, table!);
+  for (const entity of AMP_WORKSPACE_TABLES) sources.set(entity, WORKSPACE_MAPPING[entity].table);
+
+  const entities: Array<{ entity: string; count: number }> = [];
+  const pending = [...sources.entries()];
+  while (pending.length > 0) {
+    const batch = pending.splice(0, ESTIMATE_CONCURRENCY);
+    const counted = await Promise.all(
+      batch.map(async ([entity, table]) => {
+        // An installation that does not provision a domain is not an error here;
+        // the export declares the same omission as an exclusion.
+        if (!(await knex.schema.hasTable(table))) return { entity, count: 0 };
+        const row = await db.table(table).count({ count: '*' }).first();
+        return { entity, count: Number(row?.count ?? 0) };
+      })
+    );
+    entities.push(...counted.filter(item => item.count > 0));
+  }
+  entities.sort((left, right) => right.count - left.count);
+
+  const fileTotals = await db
+    .table('external_files')
+    .where({ is_deleted: false })
+    .select(knex.raw('count(*)::int AS count'), knex.raw('coalesce(sum(file_size), 0)::bigint AS bytes'))
+    .first();
+  const oversizeFiles = await db
+    .table('external_files')
+    .where({ is_deleted: false })
+    .where('file_size', '>', AMP_LIMITS.attachmentBytes)
+    .count({ count: '*' })
+    .first();
+
+  const totalRows = entities.reduce((total, item) => total + item.count, 0);
+  const fileCount = Number(fileTotals?.count ?? 0);
+  const fileBytes = Number(fileTotals?.bytes ?? 0);
+  const oversizeFileCount = Number(oversizeFiles?.count ?? 0);
+
+  const exceeded: TenantExportEstimate['exceeded'] = [];
+  if (fileBytes > AMP_LIMITS.packageBytes) exceeded.push({ limit: 'packageBytes', value: AMP_LIMITS.packageBytes, actual: fileBytes });
+  if (fileCount > AMP_LIMITS.zipEntries) exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: fileCount });
+  if (oversizeFileCount > 0) exceeded.push({ limit: 'attachmentBytes', value: AMP_LIMITS.attachmentBytes, actual: oversizeFileCount });
+  const largestEntity = entities[0];
+  if (largestEntity && largestEntity.count > AMP_LIMITS.rowsPerEntity) {
+    exceeded.push({ limit: 'rowsPerEntity', value: AMP_LIMITS.rowsPerEntity, actual: largestEntity.count, entity: largestEntity.entity });
+  }
+  if (totalRows > AMP_LIMITS.rowsPerPackage) exceeded.push({ limit: 'rowsPerPackage', value: AMP_LIMITS.rowsPerPackage, actual: totalRows });
+
+  return {
+    entities,
+    totalRows,
+    fileCount,
+    fileBytes,
+    exceeded,
+    // An over-limit file total is the one problem the user can route around by
+    // exporting records only; a row-count problem is not.
+    fitsWithFiles: exceeded.length === 0,
+    fitsRecordsOnly: exceeded.every(item => item.limit === 'packageBytes' || item.limit === 'zipEntries' || item.limit === 'attachmentBytes'),
+  };
+}
+
+/**
+ * Start an export. The job row is inserted first: the partial unique index is
+ * the per-tenant slot, so a second concurrent start is refused by the database
+ * rather than by a read-then-write race.
+ */
+export async function startTenantExport(input: {
+  formats: TenantExportFormat[];
+  includeFiles: boolean;
+}): Promise<{ exportJobId: string }> {
+  const { tenant, userId } = await requirePermission('manage');
+  const formats = [...new Set(input.formats)].filter((format): format is TenantExportFormat =>
+    format === 'amp' || format === 'csv'
+  );
+  if (formats.length === 0) {
+    throw new Error('Choose at least one export format.');
+  }
+
+  const { knex } = await createTenantKnex(tenant);
+  const repository = new TenantExportJobRepository(knex, tenant);
+
+  let record: TenantExportJobRecord;
+  try {
+    record = await repository.create({ requestedBy: userId, formats, includeFiles: input.includeFiles });
+  } catch (error) {
+    if (error instanceof TenantExportSlotTakenError) {
+      throw new Error('An export is already running for this tenant. Wait for it to finish, or cancel it first.');
+    }
+    throw error;
+  }
+
+  // The export must run on the same edition-aware runner that registers its
+  // worker handler: pg-boss on CE, Temporal on EE.
+  await initializeJobRunner();
+  const runner = await getJobRunner();
+  try {
+    const scheduled = await runner.scheduleJob(TENANT_EXPORT_JOB_NAME, {
+      tenantId: tenant,
+      metadata: { user_id: userId, exportJobId: record.exportJobId },
+      exportJobId: record.exportJobId,
+      userId,
+    });
+    if (!scheduled.jobId) {
+      throw new Error('Export scheduling completed without returning a job id.');
+    }
+    await repository.linkRunner(record.exportJobId, scheduled.jobId);
+  } catch (error) {
+    // Nothing can have run yet, so the slot is ours to give back.
+    await repository.releaseUnscheduled(record.exportJobId);
+    throw error;
+  }
+
+  return { exportJobId: record.exportJobId };
+}
+
+export async function listTenantExports(): Promise<TenantExportList> {
+  const { tenant } = await requirePermission('read');
+  const currentUser = await getCurrentUser();
+  const { knex } = await createTenantKnex(tenant);
+  const repository = new TenantExportJobRepository(knex, tenant);
+
+  // A worker that died leaves a row claiming to be running; reconcile on read
+  // so the tenant is not locked out of starting another export.
+  for (const active of (await repository.list()).filter(record => ['queued', 'running'].includes(record.state))) {
+    await reconcileTenantExportRunnerFailure(knex, tenant, active.exportJobId);
+  }
+
+  const exports = await repository.list();
+  return {
+    exports,
+    active: exports.find(record => ['queued', 'running'].includes(record.state)) ?? null,
+    canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,
+  };
+}
+
+export async function getTenantExportDetails(exportJobId: string): Promise<TenantExportDetails> {
+  const { tenant } = await requirePermission('read');
+  const currentUser = await getCurrentUser();
+  const { knex } = await createTenantKnex(tenant);
+  const repository = new TenantExportJobRepository(knex, tenant);
+
+  await reconcileTenantExportRunnerFailure(knex, tenant, exportJobId);
+  const record = await repository.get(exportJobId);
+  if (!record) {
+    throw new Error('Export not found');
+  }
+  return {
+    export: record,
+    downloads: await repository.listDownloads(exportJobId),
+    canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,
+  };
+}
+
+export async function cancelTenantExport(exportJobId: string): Promise<void> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  const repository = new TenantExportJobRepository(knex, tenant);
+
+  const record = await repository.get(exportJobId);
+  if (!record) {
+    throw new Error('Export not found');
+  }
+  if (!['queued', 'running'].includes(record.state)) {
+    throw new Error(`An export that is ${record.state} cannot be cancelled.`);
+  }
+  await repository.requestCancel(exportJobId);
+  // A queued export has no worker to notice the request, so end it here.
+  if (record.state === 'queued') {
+    await repository.markCancelled(exportJobId);
+  }
+}

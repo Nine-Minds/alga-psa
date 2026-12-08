@@ -363,3 +363,44 @@ export function tenantExportStatesInto(to: TenantExportState): TenantExportState
     canTransitionTenantExport(from, to)
   );
 }
+
+/** One AMP limit an export would exceed, as the dialog reports it before starting. */
+export interface TenantExportLimitOverage {
+  limit: 'packageBytes' | 'attachmentBytes' | 'zipEntries' | 'rowsPerEntity' | 'rowsPerPackage';
+  /** The limit itself. */
+  value: number;
+  /** What this tenant has: bytes, rows, files, or the number of over-limit files. */
+  actual: number;
+  entity?: string;
+}
+
+export interface TenantExportEstimate {
+  entities: Array<{ entity: string; count: number }>;
+  totalRows: number;
+  fileCount: number;
+  fileBytes: number;
+  exceeded: TenantExportLimitOverage[];
+  fitsWithFiles: boolean;
+  /** True when every overage is about file bytes, so a records-only export fits. */
+  fitsRecordsOnly: boolean;
+}
+
+export interface TenantExportDownload {
+  downloadId: string;
+  artifactKind: string;
+  userId: string;
+  downloadedAt: string;
+}
+
+export interface TenantExportList {
+  exports: TenantExportJobRecord[];
+  /** The queued or running export, if any: while one exists no second may start. */
+  active: TenantExportJobRecord | null;
+  canManage: boolean;
+}
+
+export interface TenantExportDetails {
+  export: TenantExportJobRecord;
+  downloads: TenantExportDownload[];
+  canManage: boolean;
+}
