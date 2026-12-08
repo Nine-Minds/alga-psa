@@ -203,6 +203,7 @@ async function prepare(
         'This file is an AMP 1.x SQLite package; AMP 2 packages are ZIP containers and there is no conversion path');
     }
     const { validation } = await convert({ kind: 'validate', packagePath: downloaded.path });
+    if (validation.valid) requireImportableRecords(validation, 'The uploaded package');
     return {
       validation,
       conversionNotes: [],
@@ -220,10 +221,7 @@ async function prepare(
   if (!validation.valid) {
     return { ...converted, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
-  if (!AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) {
-    throw new ConversionWorkerError('no_importable_records',
-      'The converted package carries no record any entity could import');
-  }
+  requireImportableRecords(validation, 'The converted package');
 
   const { size } = await stat(outputPath);
   try {
@@ -244,6 +242,19 @@ async function prepare(
     origin: 'system-artifact',
   });
   return { ...converted, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
+}
+
+/**
+ * A package with nothing in any allowlisted table stages nothing and applies
+ * nothing, so it is refused here rather than landing in Configure with zero
+ * rows. The same refusal the upload route made before conversion moved into a
+ * job — the row counts come from the thread's validation, so the host never
+ * opens the package to find out.
+ */
+function requireImportableRecords(validation: ConversionValidation, subject: string): void {
+  if (AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) return;
+  throw new ConversionWorkerError('no_importable_records',
+    `${subject} carries no record any entity could import`);
 }
 
 /** What the thread is asked to do, and with which source files on disk. */

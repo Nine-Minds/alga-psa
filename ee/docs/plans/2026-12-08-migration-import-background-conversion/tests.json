@@ -224,5 +224,14 @@
       "F063"
     ],
     "implemented": true
+  },
+  {
+    "id": "T023",
+    "commitGroup": "C05",
+    "description": "Unit: an uploaded .amp package whose allowlisted tables are all empty fails the job with no_importable_records and schedules no staging",
+    "featureIds": [
+      "F064"
+    ],
+    "implemented": true
   }
 ]

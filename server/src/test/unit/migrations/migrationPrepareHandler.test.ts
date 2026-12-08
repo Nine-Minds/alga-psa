@@ -316,6 +316,34 @@ describe('migration_prepare', () => {
     });
   });
 
+  it('refuses an uploaded .amp package that carries no importable record', async () => {
+    // Valid, and empty: it would stage nothing and apply nothing, so it is
+    // refused here rather than landing in Configure with zero rows. The upload
+    // route used to make this refusal before conversion became a job.
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'amp', source_account_key: null, entity_type: null,
+    };
+    const { downloadMigrationSources } = await import('@/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
+      hoisted.workDirectories.push(directory);
+      const path = `${directory}/package.amp`;
+      writeFileSync(path, 'PK\u0003\u0004package');
+      return files.map((file) => ({ ...file, path, size: 1024, sha256: 'a'.repeat(64) }));
+    });
+    hoisted.runConversionTask.mockImplementation(
+      conversionProducing({ ...VALID_VALIDATION, rowCounts: { package_diagnostics: 3 } }),
+    );
+
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records' });
+    expect(hoisted.scheduled).toEqual([]);
+    expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
   it('namespaces a spreadsheet conversion by the uploaded bytes, so a retry keeps its identities', async () => {
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',

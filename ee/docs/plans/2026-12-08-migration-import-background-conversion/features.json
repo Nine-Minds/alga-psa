@@ -634,5 +634,15 @@
       "UX"
     ],
     "implemented": true
+  },
+  {
+    "id": "F064",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "A valid but empty package is refused with no_importable_records on both the uploaded .amp and the converted path",
+    "prdRefs": [
+      "FR11"
+    ],
+    "implemented": true
   }
 ]
