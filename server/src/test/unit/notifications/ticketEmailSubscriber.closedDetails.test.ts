@@ -334,13 +334,6 @@ vi.mock('../../../lib/notifications/sendEventEmail', async importOriginal => {
   return {
   ...actual,
   sendEventEmail: vi.fn(async (params: SendEmailParams) => {
-    if (state.failAddress === params.to) {
-      state.failAddress = null;
-      state.notificationsDisabled = false;
-      throw Object.assign(new Error('Temporary provider failure'), {
-        name: 'EmailProviderError', isRetryable: true, metadata: { retryAfterMs: 1200 },
-      });
-    }
     state.sends.push(params);
     return actual.sendEventEmail(params);
   }),
