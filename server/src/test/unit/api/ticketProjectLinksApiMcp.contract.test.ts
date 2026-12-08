@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { chatApiRegistry as ceMcpRegistry } from '../../../lib/mcp/registry.generated';
 import { chatApiRegistry as eeMcpRegistry } from '../../../../../ee/server/src/chat/registry/apiRegistry.generated';
-import { createProjectTicketLinkSchema, updateProjectTicketLinkSchema } from '../../../lib/api/schemas/project';
+import { createTicketProjectLinkSchema, updateProjectTicketLinkSchema } from '../../../lib/api/schemas/project';
 
 const repoRoot = path.resolve(__dirname, '../../../../..');
 const COLLECTION = '/api/v1/tickets/{id}/project-links';
@@ -64,14 +64,15 @@ describe('ticket project links in the generated API and MCP artifacts', () => {
     const create = resolveRef(spec, spec.paths[COLLECTION].post.requestBody.content['application/json'].schema);
     const update = resolveRef(spec, spec.paths[ITEM].patch.requestBody.content['application/json'].schema);
 
-    // The documented create body is the validated one, minus the path's ticket_id.
-    expect(Object.keys(create.properties).sort()).toEqual(
-      Object.keys(createProjectTicketLinkSchema.shape).filter((field) => field !== 'ticket_id').sort(),
-    );
+    // The documented create body is the validated one.
+    expect(Object.keys(create.properties).sort()).toEqual(Object.keys(createTicketProjectLinkSchema.shape).sort());
     expect(create.properties.task_id.description).toBeTruthy();
     expect(create.properties.phase_id.description).toBeTruthy();
     expect(create.properties.bill_under_project.description).toBeTruthy();
-    expect(create.required ?? []).toEqual([]);
+    // task_id is required: a link with a null task is invisible to both of the
+    // product's readers while the billing resolver still counts it, so the
+    // published body must not offer one.
+    expect(create.required).toEqual(['task_id']);
 
     expect(Object.keys(update.properties)).toEqual(Object.keys(updateProjectTicketLinkSchema.shape));
     expect(update.required).toEqual(['bill_under_project']);
@@ -115,9 +116,32 @@ describe('ticket project links in the generated API and MCP artifacts', () => {
     // The billing consequence is the thing an agent must not learn by accident.
     expect(find('post', COLLECTION)?.description).toContain('bill_under_project');
     expect(find('post', COLLECTION)?.description).toContain('409');
-    expect(find('post', COLLECTION)?.description.toLowerCase()).toContain('phase-level');
+    expect(find('post', COLLECTION)?.description.toLowerCase()).toContain('task_id');
     expect(find('delete', ITEM)?.description.toLowerCase()).toContain('invoiced');
     expect(find('patch', ITEM)?.description).toContain('bill_under_project');
     expect(find('get', COLLECTION)?.description).toContain('link_id');
+  });
+
+  it('tells an agent that the requested flag is not the effective one', () => {
+    // bill_under_project is the request; the resolver also requires the project's
+    // client to match the ticket's and refuses a ticket linked into two projects.
+    // Every surface that reports billing has to point at bills_as_project_time,
+    // or an approval-gated agent will confidently describe billing that never happens.
+    for (const registry of [ceMcpRegistry, eeMcpRegistry]) {
+      const find = (method: string, p: string) => registry.find((entry) => entry.method === method && entry.path === p);
+      for (const [method, operationPath] of [['get', COLLECTION], ['post', COLLECTION], ['patch', ITEM]] as const) {
+        const description = find(method, operationPath)?.description ?? '';
+        expect(description, `${method} ${operationPath}`).toContain('bills_as_project_time');
+      }
+      expect(find('post', COLLECTION)?.description).toContain("ticket's own client");
+      expect(find('delete', ITEM)?.description).toContain('bills_as_project_time');
+    }
+
+    for (const edition of ['ce', 'ee'] as const) {
+      const spec = readSpec(edition);
+      expect(spec.paths[COLLECTION].get.description, edition).toContain('bills_as_project_time');
+      expect(spec.paths[COLLECTION].post.description, edition).toContain('bills_as_project_time');
+      expect(spec.paths[ITEM].patch.description, edition).toContain('bills_as_project_time');
+    }
   });
 });

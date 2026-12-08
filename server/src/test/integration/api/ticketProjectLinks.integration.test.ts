@@ -3,10 +3,11 @@ import knex, { type Knex } from 'knex';
 import { NextRequest } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 
-import { tenantDb } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { getSecret } from '../../../lib/utils/getSecret';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { ProjectService } from '@/lib/api/services/ProjectService';
+import { TicketService } from '@/lib/api/services/TicketService';
 import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from '../helpers/closeRulesFixture';
 import * as linkRoutes from '@/app/api/v1/tickets/[id]/project-links/route';
 import * as linkItemRoutes from '@/app/api/v1/tickets/[id]/project-links/[linkId]/route';
@@ -293,6 +294,8 @@ describe('/api/v1/tickets/{id}/project-links route handlers (API key, real datab
       task_name: 'CSV export of invoices',
       // Linking a ticket to project work bills its time under the project unless told otherwise.
       bill_under_project: true,
+      // And here the resolver agrees: one link, into a project of the ticket's own client.
+      bills_as_project_time: true,
     });
     const linkId = created.json.data.link_id;
 
@@ -305,7 +308,9 @@ describe('/api/v1/tickets/{id}/project-links route handlers (API key, real datab
       bill_under_project: false,
     });
     expect(patched.status).toBe(200);
-    expect(patched.json.data).toMatchObject({ link_id: linkId, bill_under_project: false });
+    expect(patched.json.data).toMatchObject({
+      link_id: linkId, bill_under_project: false, bills_as_project_time: false,
+    });
     const [row] = await table(fixture.tenantId, 'project_ticket_links').where({ link_id: linkId });
     expect(row.bill_under_project).toBe(false);
 
@@ -335,7 +340,7 @@ describe('/api/v1/tickets/{id}/project-links route handlers (API key, real datab
     expect(await table(fixture.tenantId, 'project_ticket_links').where({ ticket_id: ticketId })).toHaveLength(1);
   }, 120_000);
 
-  it('links a phase on its own, and a ticket to several tasks', async () => {
+  it('refuses a link with no task, and links a ticket to several tasks', async () => {
     const { fixture, service, key } = await seedLinkRouteTenant();
     const ticketId = await insertTicket(db, fixture);
     const exports = await createTask(service, fixture, 'Exports', 'CSV export of invoices');
@@ -345,19 +350,58 @@ describe('/api/v1/tickets/{id}/project-links route handlers (API key, real datab
       task_type_key: 'task',
     } as any, { tenant: fixture.tenantId, userId: fixture.userId });
 
-    const phaseLevel = await call(linkRoutes.POST, 'POST', `/${ticketId}/project-links`, key, {
+    // A row with a null task is dropped by both readers (the ticket badge filters
+    // task_id IS NOT NULL, the project view keys by task) but still counted by the
+    // billing resolver, so the API refuses to write one at all.
+    const phaseOnly = await call(linkRoutes.POST, 'POST', `/${ticketId}/project-links`, key, {
       phase_id: exports.phase.phase_id,
     });
-    expect(phaseLevel.status).toBe(201);
-    expect(phaseLevel.json.data).toMatchObject({
-      phase_id: exports.phase.phase_id, task_id: null, task_name: null,
-    });
+    expect(phaseOnly.status).toBe(400);
+    expect(await table(fixture.tenantId, 'project_ticket_links').where({ ticket_id: ticketId })).toEqual([]);
 
     for (const taskId of [exports.task.task_id, second.task_id]) {
       expect((await call(linkRoutes.POST, 'POST', `/${ticketId}/project-links`, key, { task_id: taskId })).status).toBe(201);
     }
     const listed = await call(linkRoutes.GET, 'GET', `/${ticketId}/project-links`, key);
-    expect(listed.json.data.map((link: any) => link.task_id)).toEqual([null, exports.task.task_id, second.task_id]);
+    expect(listed.json.data.map((link: any) => link.task_id)).toEqual([exports.task.task_id, second.task_id]);
+  }, 120_000);
+
+  it('reports attribution the resolver will honour, not just the flag that was set', async () => {
+    const { fixture, service, key } = await seedLinkRouteTenant();
+    const ticketId = await insertTicket(db, fixture);
+    const exports = await createTask(service, fixture, 'Exports', 'CSV export of invoices');
+
+    // One link, same client: asked for and actually carried.
+    const first = await call(linkRoutes.POST, 'POST', `/${ticketId}/project-links`, key, {
+      task_id: exports.task.task_id,
+    });
+    expect(first.status).toBe(201);
+    expect(first.json.data).toMatchObject({ bill_under_project: true, bills_as_project_time: true });
+
+    // A second billable link into a different project makes the resolver refuse
+    // to attribute at all (project_count > 1), and both links must say so rather
+    // than each claiming the time.
+    const portal = await createTask(service, fixture, 'Portal', 'Portal branding');
+    const second = await call(linkRoutes.POST, 'POST', `/${ticketId}/project-links`, key, {
+      task_id: portal.task.task_id,
+    });
+    expect(second.status).toBe(201);
+    expect(second.json.data).toMatchObject({ bill_under_project: true, bills_as_project_time: false });
+    const listed = await call(linkRoutes.GET, 'GET', `/${ticketId}/project-links`, key);
+    expect(listed.json.data.map((l: any) => l.bills_as_project_time)).toEqual([false, false]);
+
+    // Turning one of them off resolves the ambiguity, so the other starts carrying it.
+    const patched = await call(
+      linkItemRoutes.PATCH, 'PATCH', `/${ticketId}/project-links/${second.json.data.link_id}`, key,
+      { bill_under_project: false },
+    );
+    expect(patched.status).toBe(200);
+    expect(patched.json.data).toMatchObject({ bill_under_project: false, bills_as_project_time: false });
+    const resolved = await call(linkRoutes.GET, 'GET', `/${ticketId}/project-links`, key);
+    expect(resolved.json.data.map((l: any) => [l.link_id, l.bills_as_project_time])).toEqual([
+      [first.json.data.link_id, true],
+      [second.json.data.link_id, false],
+    ]);
   }, 120_000);
 
   it('refuses a phase_id that is not the task\'s own phase', async () => {
@@ -406,6 +450,62 @@ describe('/api/v1/tickets/{id}/project-links route handlers (API key, real datab
     expect((await call(linkItemRoutes.DELETE, 'DELETE', `/${ticketB}/project-links/${linkA}`, b.key)).status).toBe(404);
     expect((await call(linkItemRoutes.PATCH, 'PATCH', `/${ticketB}/project-links/${linkA}`, b.key, { bill_under_project: false })).status).toBe(404);
     expect(await table(a.fixture.tenantId, 'project_ticket_links').where({ link_id: linkA })).toHaveLength(1);
+  }, 180_000);
+
+  /**
+   * POST /api/v1/tickets takes `project_task`, which links inside the insert's own
+   * transaction. The claim that buys -- "a refused link leaves no orphan ticket" --
+   * only holds if the rollback is real, so this drives the create service against
+   * the database rather than a stubbed withTransaction.
+   */
+  it('links on ticket create, and rolls the whole create back when the task is refused', async () => {
+    const { fixture, service, key } = await seedLinkRouteTenant();
+    const exports = await createTask(service, fixture, 'Exports', 'CSV export of invoices');
+    keys.get(key)!.grants.add('ticket:create');
+    const ticketService = new TicketService();
+    const context = { tenant: fixture.tenantId, userId: fixture.userId, user: { user_id: fixture.userId, user_type: 'internal', roles: [] } } as any;
+    const base = {
+      client_id: fixture.clientId,
+      contact_name_id: fixture.contactId,
+      board_id: fixture.boardId,
+      status_id: fixture.openStatusId,
+      priority_id: fixture.priorityId,
+    };
+
+    const linkedTitle = `create-with-task-${uuidv4().slice(0, 8)}`;
+    const created = await runWithTenant(fixture.tenantId, () => ticketService.create({
+      ...base, title: linkedTitle, project_task: { task_id: exports.task.task_id },
+    } as any, context));
+    const links = await table(fixture.tenantId, 'project_ticket_links').where({ ticket_id: created.ticket_id });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({
+      task_id: exports.task.task_id,
+      phase_id: exports.phase.phase_id,
+      project_id: exports.project.project_id,
+      bill_under_project: true,
+    });
+    // The same link the standalone routes answer with.
+    const listed = await call(linkRoutes.GET, 'GET', `/${created.ticket_id}/project-links`, key);
+    expect(listed.json.data).toHaveLength(1);
+    expect(listed.json.data[0]).toMatchObject({ link_id: links[0].link_id, bills_as_project_time: true });
+
+    // A task that does not exist takes the ticket down with it: no row by that
+    // title, and no link row either.
+    const orphanTitle = `create-rolled-back-${uuidv4().slice(0, 8)}`;
+    await expect(runWithTenant(fixture.tenantId, () => ticketService.create({
+      ...base, title: orphanTitle, project_task: { task_id: uuidv4() },
+    } as any, context))).rejects.toThrow();
+    expect(await table(fixture.tenantId, 'tickets').where({ title: orphanTitle })).toEqual([]);
+
+    // So does a task of another tenant, and a duplicate of a link that already exists.
+    const other = await seedLinkRouteTenant();
+    const theirs = await createTask(other.service, other.fixture, 'Theirs', 'Their task');
+    const crossTitle = `create-cross-tenant-${uuidv4().slice(0, 8)}`;
+    await expect(runWithTenant(fixture.tenantId, () => ticketService.create({
+      ...base, title: crossTitle, project_task: { task_id: theirs.task.task_id },
+    } as any, context))).rejects.toThrow();
+    expect(await table(fixture.tenantId, 'tickets').where({ title: crossTitle })).toEqual([]);
+    expect(await table(other.fixture.tenantId, 'project_ticket_links').where({ task_id: theirs.task.task_id })).toEqual([]);
   }, 180_000);
 
   it('404s an unknown link id and a link that belongs to another ticket of the same tenant', async () => {

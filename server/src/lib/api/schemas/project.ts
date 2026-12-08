@@ -331,14 +331,20 @@ export const createProjectTicketLinkSchema = z.object({
 });
 
 // POST /api/v1/tickets/{id}/project-links: the same rule set as the schema
-// above, minus the ticket, which the path carries. Naming only a phase makes a
-// phase-level link (task_id null), the shape the UI also writes.
+// above, minus the ticket, which the path carries.
+//
+// `task_id` is required even though the column is nullable. A link with a null
+// task is a row no surface in the product can show -- both readers drop it
+// (ProjectTaskModel.getLinkedTasksForTicket filters `task_id IS NOT NULL`,
+// getAllTaskTicketLinks keys by task) -- while the billing resolver still
+// counts it, so it would move a ticket's uninvoiced time with nothing on screen
+// to explain it, and a second such link would silently stop attribution
+// altogether (project_count > 1). Every existing writer sends a task; this
+// keeps the API to the one shape the product can render and undo.
+// `phase_id` stays accepted as an assertion about the task's own phase.
 export const createTicketProjectLinkSchema = createProjectTicketLinkSchema
   .omit({ ticket_id: true })
-  .refine((body) => Boolean(body.task_id || body.phase_id), {
-    message: 'task_id or phase_id is required',
-    path: ['task_id']
-  });
+  .extend({ task_id: uuidSchema });
 
 // PATCH /api/v1/tickets/{id}/project-links/{linkId}: the one mutable field.
 export const updateProjectTicketLinkSchema = z.object({

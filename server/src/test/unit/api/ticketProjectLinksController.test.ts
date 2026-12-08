@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
   tasks: new Map<string, Record<string, unknown> | null>(),
   /** phase_id -> row, as the getProjectPhase read action answers. */
   phases: new Map<string, Record<string, unknown> | null>(),
+  /** project_id -> row, as ProjectService.getById answers. */
+  projects: new Map<string, Record<string, unknown> | null>(),
 }));
 
 const authorizeResourceMock = vi.hoisted(() => vi.fn(async ({
@@ -50,6 +52,7 @@ const authorizeResourceMock = vi.hoisted(() => vi.fn(async ({
 const getTicketProjectLinksMock = vi.hoisted(() => vi.fn(async (ticketId: string) =>
   state.links.filter((link) => (link.ticket_id ?? undefined) === undefined || link.ticket_id === ticketId)));
 
+const getProjectByIdMock = vi.hoisted(() => vi.fn(async (projectId: string) => state.projects.get(projectId) ?? null));
 const getTaskByIdMock = vi.hoisted(() => vi.fn(async (taskId: string) => state.tasks.get(taskId) ?? null));
 const getProjectPhaseMock = vi.hoisted(() => vi.fn(async (phaseId: string) => state.phases.get(phaseId) ?? null));
 const addTicketLinkMock = vi.hoisted(() => vi.fn(async () => ({ link_id: LINK_A })));
@@ -124,6 +127,7 @@ vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
 vi.mock('../../../lib/api/services/ProjectService', () => ({
   ProjectService: class {
     getTicketProjectLinks = getTicketProjectLinksMock;
+    getById = getProjectByIdMock;
   },
 }));
 
@@ -157,6 +161,7 @@ function linkRow(projectId: string, taskName: string) {
     is_closed: false,
     task_updated_at: '2026-10-18T12:00:00.000Z',
     bill_under_project: false,
+    bills_as_project_time: false,
     created_at: '2026-10-01T12:00:00.000Z',
     project_assigned_to: 'user-9',
     project_client_id: 'client-1',
@@ -177,6 +182,7 @@ function writtenLinkRow(overrides: Record<string, unknown> = {}) {
     phase_id: PHASE_A,
     task_id: TASK_A,
     bill_under_project: true,
+    bills_as_project_time: true,
     ...overrides,
   };
 }
@@ -490,10 +496,15 @@ describe('project-link writes on /api/v1/tickets/{id}/project-links', () => {
       [PHASE_A, { phase_id: PHASE_A, project_id: PROJECT_A, phase_name: 'Backlog' }],
       [PHASE_B, { phase_id: PHASE_B, project_id: PROJECT_B, phase_name: 'Branding' }],
     ]);
+    state.projects = new Map([
+      [PROJECT_A, { project_id: PROJECT_A, project_name: 'Project CSV export', client_id: 'client-1' }],
+      [PROJECT_B, { project_id: PROJECT_B, project_name: 'Project Branding', client_id: 'client-1' }],
+    ]);
     // Every per-test override below replaces an implementation, so each one is
     // re-established here: mockClear alone would leak it into the next test.
     authorizeResourceMock.mockClear();
     getTicketProjectLinksMock.mockClear();
+    getProjectByIdMock.mockReset().mockImplementation(async (projectId: string) => state.projects.get(projectId) ?? null);
     getTaskByIdMock.mockReset().mockImplementation(async (taskId: string) => state.tasks.get(taskId) ?? null);
     getProjectPhaseMock.mockReset().mockImplementation(async (phaseId: string) => state.phases.get(phaseId) ?? null);
     addTicketLinkMock.mockReset().mockImplementation(async () => {
@@ -536,19 +547,23 @@ describe('project-link writes on /api/v1/tickets/{id}/project-links', () => {
     expect((await res.json()).data.bill_under_project).toBe(false);
   });
 
-  it('links a phase on its own, with no task', async () => {
+  it('reports the effective attribution, not just the flag that was asked for', async () => {
+    // A link into another client's project, or a second billable link, is one the
+    // resolver drops; the service answers that in bills_as_project_time and the
+    // route has to carry it, or an agent would report billing that never happens.
     addTicketLinkMock.mockImplementation(async () => {
-      state.links = [writtenLinkRow({ task_id: null, task_name: null, project_status_mapping_id: null, status_name: null, is_closed: null, task_updated_at: null })];
+      state.links = [writtenLinkRow({ bill_under_project: true, bills_as_project_time: false })];
       return { link_id: LINK_A };
     });
-    const res = await postLink({ phase_id: PHASE_A });
+    const res = await postLink({ task_id: TASK_A });
     expect(res.status).toBe(201);
-    expect(getTaskByIdMock).not.toHaveBeenCalled();
-    expect(addTicketLinkMock).toHaveBeenCalledWith(PROJECT_A, null, TICKET, PHASE_A, true);
-    expect((await res.json()).data).toMatchObject({ phase_id: PHASE_A, task_id: null });
+    expect((await res.json()).data).toMatchObject({ bill_under_project: true, bills_as_project_time: false });
   });
 
-  it('refuses a body that names neither a task nor a phase', async () => {
+  it('refuses a link with no task, which no surface could show', async () => {
+    // A task-less row is dropped by both readers but still counted by billing,
+    // so the API never writes one: phase_id alone is not a link.
+    expect((await postLink({ phase_id: PHASE_A })).status).toBe(400);
     expect((await postLink({})).status).toBe(400);
     expect((await postLink({ bill_under_project: false })).status).toBe(400);
     expect(addTicketLinkMock).not.toHaveBeenCalled();
@@ -610,11 +625,24 @@ describe('project-link writes on /api/v1/tickets/{id}/project-links', () => {
     expect(addTicketLinkMock).not.toHaveBeenCalled();
   });
 
-  it('404s a phase that does not exist, and one whose project it may not read', async () => {
+  it("404s a task whose phase is gone, and one whose project it may not read", async () => {
     state.phases = new Map();
-    expect((await postLink({ phase_id: PHASE_A })).status).toBe(404);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
     getProjectPhaseMock.mockRejectedValue(new Error('Permission denied: Cannot read project'));
-    expect((await postLink({ phase_id: PHASE_A })).status).toBe(404);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('404s before writing when the project is narrowed out of the caller\'s reads', async () => {
+    // The created link is answered through the read path, so a project the read
+    // decision hides must be refused up front: writing the row and then
+    // answering 404 would leave a link the caller was told did not exist.
+    state.readable.delete(`project:${PROJECT_A}`);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+
+    state.projects = new Map();
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
     expect(addTicketLinkMock).not.toHaveBeenCalled();
   });
 

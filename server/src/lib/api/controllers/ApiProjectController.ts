@@ -976,6 +976,9 @@ export class ApiProjectController extends ApiBaseController {
         is_closed: link.is_closed,
         task_updated_at: link.task_updated_at,
         bill_under_project: link.bill_under_project,
+        // The requested flag and what it actually comes to, which differ when the
+        // project belongs to another client or the ticket is linked into two.
+        bills_as_project_time: link.bills_as_project_time,
         created_at: link.created_at,
       };
       const projection = reprojectUnderDecisions([ticketProjection, project], response, TICKET_PROJECT_LINK_SOURCE);
@@ -1014,36 +1017,32 @@ export class ApiProjectController extends ApiBaseController {
   }
 
   /**
-   * The project and phase a new link hangs off. A `task_id` resolves its own
-   * phase and project through the read actions (so an unreadable task is a 404,
-   * never a confirmation); a body that names both must name the task's own phase.
-   * A phase-only body is a phase-level link, with `task_id` null.
+   * The project and phase a new link hangs off. The task resolves its own phase
+   * and project through the read actions (so an unreadable task is a 404, never
+   * a confirmation); a body that also names a phase must name the task's own.
    */
   private async resolveProjectLinkTarget(body: {
-    task_id?: string;
+    task_id: string;
     phase_id?: string;
-  }): Promise<NextResponse | { projectId: string; phaseId: string; taskId: string | null }> {
-    let phaseId = body.phase_id ?? null;
-    const taskId = body.task_id ?? null;
+  }): Promise<NextResponse | { projectId: string; phaseId: string; taskId: string }> {
+    const taskId = body.task_id;
 
-    if (taskId) {
-      const task = await getTaskById(taskId);
-      if (isServerActionErrorResult(task)) {
-        return createServerActionErrorResponse(task);
-      }
-      if (!task) {
-        throw new NotFoundError('Task not found');
-      }
-      if (phaseId && phaseId !== task.phase_id) {
-        throw new ValidationError('Validation failed', [
-          { path: ['phase_id'], message: 'phase_id is not the phase of task_id' },
-        ]);
-      }
-      phaseId = task.phase_id;
+    const task = await getTaskById(taskId);
+    if (isServerActionErrorResult(task)) {
+      return createServerActionErrorResponse(task);
     }
+    if (!task) {
+      throw new NotFoundError('Task not found');
+    }
+    if (body.phase_id && body.phase_id !== task.phase_id) {
+      throw new ValidationError('Validation failed', [
+        { path: ['phase_id'], message: 'phase_id is not the phase of task_id' },
+      ]);
+    }
+    const phaseId = task.phase_id;
 
     // A denial here must not distinguish an unreadable phase from a missing one.
-    const phase = await getProjectPhase(phaseId as string).catch((error: unknown) => {
+    const phase = await getProjectPhase(phaseId).catch((error: unknown) => {
       if (error instanceof Error && error.message.includes('Permission denied')) return null;
       throw error;
     });
@@ -1051,7 +1050,7 @@ export class ApiProjectController extends ApiBaseController {
       throw new NotFoundError('Project phase not found');
     }
 
-    return { projectId: phase.project_id, phaseId: phaseId as string, taskId };
+    return { projectId: phase.project_id, phaseId, taskId };
   }
 
   /**
@@ -1111,6 +1110,12 @@ export class ApiProjectController extends ApiBaseController {
             return target;
           }
           const { projectId, phaseId, taskId } = target;
+          // The created link is answered through the read path below, which omits
+          // links on projects the caller's record-level decision hides. Take that
+          // decision first: otherwise a caller the mutation decision admits but
+          // the read decision narrows out would have the row written and still be
+          // told it was not found (and a retry would then answer 409).
+          await this.assertProjectReadAllowed(apiRequest, projectId, knex);
 
           const created = await addTicketLinkAction(
             projectId, taskId, ticketId, phaseId, body.bill_under_project,
