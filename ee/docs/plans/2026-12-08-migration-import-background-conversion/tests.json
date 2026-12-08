@@ -233,5 +233,14 @@
       "F064"
     ],
     "implemented": true
+  },
+  {
+    "id": "T024",
+    "commitGroup": "C06",
+    "description": "Unit: the maintenance sweep deletes an abandoned migration-source upload's bytes and file row, keeps files a job names by list or by stored package, keeps uploads inside the grace window, and is idempotent",
+    "featureIds": [
+      "F065"
+    ],
+    "implemented": true
   }
 ]

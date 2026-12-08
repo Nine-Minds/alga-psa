@@ -644,5 +644,15 @@
       "FR11"
     ],
     "implemented": true
+  },
+  {
+    "id": "F065",
+    "area": "Upload",
+    "commitGroup": "C06",
+    "description": "Completed migration-source uploads that no job claims are swept after the abandoned-package window, bytes and file row together",
+    "prdRefs": [
+      "FR14"
+    ],
+    "implemented": true
   }
 ]

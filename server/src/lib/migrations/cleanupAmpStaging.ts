@@ -84,3 +84,84 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
   });
   return removed;
 }
+
+/** Candidate sessions per sweep: an operator abandons a handful, never thousands. */
+const ORPHANED_UPLOAD_BATCH = 100;
+
+/**
+ * Remove migration source bytes that no migration job ever claimed (FR14).
+ *
+ * The dialog uploads every selected file first and only then asks for a job, so
+ * a refusal from job creation — a ConnectWise set missing a feed, a duplicate
+ * MSP Manager export, a permission revoked between the two calls — or a browser
+ * closed in between leaves committed bytes nothing refers to. They are not
+ * documents, so no document sweep sees them; `cleanupMigrationSources` walks
+ * `migration_jobs`, so it cannot see them either; and the completed session is
+ * past `expireUploadSessions`, which only touches `active` and `completing`.
+ * Six abandoned ConnectWise files are up to 3 GiB of invisible tenant storage.
+ *
+ * A grace window (`AMP_RETENTION.abandonedPackageHours`) keeps the sweep away
+ * from an upload whose job is still being created: the first of six files
+ * completes well before the sixth, and the job row appears after that.
+ * Clearing `file_id` is both the deletion's marker and the truth afterwards —
+ * a repeated complete then reports the file as no longer available instead of
+ * handing back an id whose bytes are gone.
+ */
+export async function cleanupOrphanedMigrationUploads(knex: Knex, tenant: string): Promise<number> {
+  if (!await knex.schema.hasColumn('document_upload_sessions', 'purpose')) return 0;
+  const expiry = new Date(Date.now() - AMP_RETENTION.abandonedPackageHours * 60 * 60 * 1000);
+  const candidates = await tenantDb(knex, tenant)
+    .table('document_upload_sessions')
+    .where({ purpose: 'migration-source', status: 'completed' })
+    .whereNotNull('file_id')
+    .where('updated_at', '<=', expiry)
+    .orderBy('updated_at')
+    .limit(ORPHANED_UPLOAD_BATCH)
+    .select('session_id', 'file_id', 'uploaded_by');
+  if (candidates.length === 0) return 0;
+
+  // Which of those files a job speaks for. Read in one query over this tenant's
+  // own jobs rather than as a correlated subquery: both tables are distributed,
+  // and the set of jobs that still name sources is small.
+  const fileIds = candidates.map((session) => String(session.file_id));
+  const jobs = await tenantDb(knex, tenant)
+    .table('migration_jobs')
+    .where((builder) => builder
+      .whereIn('source_file_id', fileIds)
+      .orWhereRaw(`jsonb_array_length(coalesce(source_file_ids, '[]'::jsonb)) > 0`))
+    .select('source_file_id', 'source_file_ids');
+  const claimed = new Set<string>();
+  for (const job of jobs) {
+    if (job.source_file_id) claimed.add(String(job.source_file_id));
+    const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+    for (const fileId of Array.isArray(raw) ? raw : []) {
+      if (typeof fileId === 'string') claimed.add(fileId);
+    }
+  }
+
+  let removed = 0;
+  await runWithTenant(tenant, async () => {
+    for (const session of candidates) {
+      const fileId = String(session.file_id);
+      if (claimed.has(fileId)) continue;
+      try {
+        const file = await FileStoreModel.findById(knex, fileId);
+        if (file) {
+          const provider = await StorageProviderFactory.createProvider();
+          await provider.delete(file.storage_path);
+          await FileStoreModel.softDelete(knex, fileId, String(session.uploaded_by));
+          removed += 1;
+        }
+        await tenantDb(knex, tenant)
+          .table('document_upload_sessions')
+          .where({ session_id: session.session_id })
+          .update({ file_id: null, updated_at: new Date() });
+      } catch (error) {
+        // Retried on the next sweep: the session keeps its file id until the
+        // bytes are actually gone.
+        console.error('[migrations] could not remove an abandoned migration upload', { tenant, fileId, error });
+      }
+    }
+  });
+  return removed;
+}
