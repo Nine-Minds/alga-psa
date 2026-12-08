@@ -21,6 +21,15 @@ vi.hoisted(() => { process.env.EDITION = 'enterprise'; });
 
 const auth = vi.hoisted(() => ({ user: null as any, denied: new Set<string>() }));
 const jobs = vi.hoisted(() => ({ scheduleJob: vi.fn(async () => ({ jobId: 'job-1' })) }));
+const events = vi.hoisted(() => ({ workflow: vi.fn(async () => undefined) }));
+
+// Document events are tenant-facing: a workflow can be attached to "Document
+// Uploaded". The fixture records them so a non-document upload can prove it
+// publishes none.
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
+  publishWorkflowEvent: events.workflow,
+}));
 
 vi.mock('@alga-psa/core/jobRunnerAccessor', () => ({ getJobRunner: async () => ({ scheduleJob: jobs.scheduleJob }) }));
 vi.mock('@alga-psa/auth', async (importOriginal) => {
@@ -162,6 +171,7 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     asUploader();
     auth.denied.clear();
     jobs.scheduleJob.mockClear();
+    events.workflow.mockClear();
     await configureProvider(providerType, localDir);
   });
 
@@ -442,6 +452,11 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       // Nothing was filed as a document, and no preview job was queued for one.
       expect(await tenantDb(db, fx.tenant).table('documents').where({ file_id: body.file.file_id })).toHaveLength(0);
       expect(jobs.scheduleJob).not.toHaveBeenCalled();
+      // And nothing told the tenant's workflows a document had arrived: the
+      // file is announced as a file, which is what it is.
+      const published = events.workflow.mock.calls.map(([event]: any) => event.eventType);
+      expect(published).not.toContain('DOCUMENT_UPLOADED');
+      expect(published).toContain('FILE_UPLOADED');
 
       // Completing again returns the same file instead of storing the bytes twice.
       const again = await complete(json.sessionId);
@@ -473,6 +488,16 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     expect(tooBig.response.status).toBe(413);
     expect(tooBig.json.error.code).toBe('UPLOAD_TOO_LARGE');
     expect(tooBig.json.error.maxFileSize).toBe(policy.maxFileSize);
+
+    // A misspelled purpose is refused rather than quietly treated as a document
+    // upload, which would apply document authorization and the type allowlist.
+    for (const purpose of ['migration_source', 'migration-sources', '', 7]) {
+      const refused = await createUploadHandler(request('POST', '/api/documents/uploads', {
+        json: { fileName: 'companies.csv', mimeType: 'text/csv', size: 32, purpose },
+      }));
+      expect(refused.status, String(purpose)).toBe(400);
+      expect((await refused.json()).error.code).toBe('INVALID_REQUEST');
+    }
 
     // A migration source has nothing to attach to; asking for a target is a 400.
     const targeted = await createUploadHandler(request('POST', '/api/documents/uploads', {

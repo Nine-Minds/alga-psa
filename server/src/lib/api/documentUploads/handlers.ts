@@ -23,6 +23,7 @@ import {
   findUploadSession,
   isUploadSessionPurpose,
   receiveChunk,
+  UPLOAD_SESSION_PURPOSES,
 } from '@alga-psa/documents/lib/documentUploadSessions';
 
 interface Authenticated {
@@ -101,13 +102,19 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
       return errorResponse(400, 'INVALID_REQUEST', 'Request body must be JSON');
     }
     if (!body || typeof body !== 'object') return errorResponse(400, 'INVALID_REQUEST', 'Request body must be JSON');
+    // The one field that decides which rule set applies is never guessed: a
+    // misspelled purpose is refused rather than silently given document
+    // authorization and a documents row.
+    if (body.purpose !== undefined && !isUploadSessionPurpose(body.purpose)) {
+      return errorResponse(400, 'INVALID_REQUEST', `purpose must be one of: ${UPLOAD_SESSION_PURPOSES.join(', ')}`);
+    }
     const created = await createUploadSession({
       knex,
       tenant,
       user,
       // Stated, never defaulted in the library: a document upload says so, and
       // a migration source asks for the purpose that skips document rules.
-      purpose: isUploadSessionPurpose(body.purpose) ? body.purpose : 'document',
+      purpose: body.purpose === undefined ? 'document' : body.purpose,
       fileName: body.fileName,
       mimeType: body.mimeType,
       size: body.size,

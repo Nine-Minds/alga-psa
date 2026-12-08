@@ -740,7 +740,10 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
     const file = await StorageService.recordCommittedUpload(
       tenant,
       { storagePath: storedPath, originalName: session.file_name, mime: session.mime_type, size: session.declared_size },
-      { uploaded_by_id: user.user_id },
+      // A migration source is not a document and never becomes one, so it must
+      // not announce itself as one either: no DOCUMENT_UPLOADED for bytes a
+      // tenant's document workflows have no business seeing.
+      { uploaded_by_id: user.user_id, isDerivedArtifact: migrationSource },
     );
     fileId = file.file_id;
     if (migrationSource) {
