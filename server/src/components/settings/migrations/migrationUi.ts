@@ -274,6 +274,19 @@ export const MIGRATION_ENTITY_LABELS = {
   service_policy_alerts: 'Service policy alerts',
   service_categories: 'Service categories',
   document_folder_rules: 'Document folder rules',
+  contracts: 'Contracts',
+  client_contracts: 'Client contracts',
+  contract_lines: 'Contract lines',
+  contract_line_services: 'Contract line services',
+  contract_line_service_configs: 'Contract line service configuration',
+  tax_regions: 'Tax regions',
+  tax_rates: 'Tax rates',
+  tax_rate_components: 'Tax rate components',
+  service_prices: 'Service prices',
+  invoices: 'Invoices',
+  invoice_charges: 'Invoice charges',
+  quotes: 'Quotes',
+  quote_items: 'Quote items',
 } satisfies Record<AmpEntityType, string>;
 
 export function migrationEntityLabel(entityType: string, translate: MigrationTranslate): string {

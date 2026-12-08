@@ -3144,7 +3144,20 @@
         "service_policy_settings": "Configuración de políticas de servicio",
         "service_policy_alerts": "Alertas de políticas de servicio",
         "service_categories": "Categorías de servicio",
-        "document_folder_rules": "Reglas de carpetas de documentos"
+        "document_folder_rules": "Reglas de carpetas de documentos",
+        "contracts": "Contratos",
+        "client_contracts": "Contratos de cliente",
+        "contract_lines": "Líneas de contrato",
+        "contract_line_services": "Servicios de la línea de contrato",
+        "contract_line_service_configs": "Configuración de servicios de la línea de contrato",
+        "tax_regions": "Regiones fiscales",
+        "tax_rates": "Tasas de impuesto",
+        "tax_rate_components": "Componentes de la tasa de impuesto",
+        "service_prices": "Precios de servicios",
+        "invoices": "Facturas",
+        "invoice_charges": "Cargos de factura",
+        "quotes": "Cotizaciones",
+        "quote_items": "Partidas de cotización"
       },
       "states": {
         "uploaded": "Cargado",

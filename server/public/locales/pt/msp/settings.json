@@ -3144,7 +3144,20 @@
         "service_policy_settings": "Configurações de políticas de serviço",
         "service_policy_alerts": "Alertas de políticas de serviço",
         "service_categories": "Categorias de serviço",
-        "document_folder_rules": "Regras de pastas de documentos"
+        "document_folder_rules": "Regras de pastas de documentos",
+        "contracts": "Contratos",
+        "client_contracts": "Contratos de cliente",
+        "contract_lines": "Linhas de contrato",
+        "contract_line_services": "Serviços da linha de contrato",
+        "contract_line_service_configs": "Configuração de serviços da linha de contrato",
+        "tax_regions": "Regiões fiscais",
+        "tax_rates": "Alíquotas de imposto",
+        "tax_rate_components": "Componentes da alíquota de imposto",
+        "service_prices": "Preços de serviços",
+        "invoices": "Faturas",
+        "invoice_charges": "Itens da fatura",
+        "quotes": "Orçamentos",
+        "quote_items": "Itens do orçamento"
       },
       "states": {
         "uploaded": "Enviado",

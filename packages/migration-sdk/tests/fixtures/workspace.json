@@ -1493,7 +1493,7 @@
       "source_record_id": "source-tax_rates",
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
-      "region": "region example",
+      "region_package_record_id": "tax_regions-example",
       "percentage": 1.5,
       "description": "description example",
       "starts_on": "2026-11-01",

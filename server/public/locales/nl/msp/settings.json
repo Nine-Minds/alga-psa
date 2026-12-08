@@ -3144,7 +3144,20 @@
         "service_policy_settings": "Instellingen voor servicebeleid",
         "service_policy_alerts": "Waarschuwingen voor servicebeleid",
         "service_categories": "Servicecategorieën",
-        "document_folder_rules": "Documentmapregels"
+        "document_folder_rules": "Documentmapregels",
+        "contracts": "Contracten",
+        "client_contracts": "Klantcontracten",
+        "contract_lines": "Contractregels",
+        "contract_line_services": "Diensten van de contractregel",
+        "contract_line_service_configs": "Dienstconfiguratie van de contractregel",
+        "tax_regions": "Belastingregio’s",
+        "tax_rates": "Belastingtarieven",
+        "tax_rate_components": "Onderdelen van het belastingtarief",
+        "service_prices": "Dienstprijzen",
+        "invoices": "Facturen",
+        "invoice_charges": "Factuurregels",
+        "quotes": "Offertes",
+        "quote_items": "Offerteregels"
       },
       "states": {
         "uploaded": "Geüpload",

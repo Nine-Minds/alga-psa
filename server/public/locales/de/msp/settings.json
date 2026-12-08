@@ -3144,7 +3144,20 @@
         "service_policy_settings": "Servicerichtlinieneinstellungen",
         "service_policy_alerts": "Servicerichtlinienwarnungen",
         "service_categories": "Servicekategorien",
-        "document_folder_rules": "Dokumentordnerregeln"
+        "document_folder_rules": "Dokumentordnerregeln",
+        "contracts": "Verträge",
+        "client_contracts": "Kundenverträge",
+        "contract_lines": "Vertragspositionen",
+        "contract_line_services": "Dienste der Vertragsposition",
+        "contract_line_service_configs": "Dienstkonfiguration der Vertragsposition",
+        "tax_regions": "Steuerregionen",
+        "tax_rates": "Steuersätze",
+        "tax_rate_components": "Steuersatzbestandteile",
+        "service_prices": "Dienstpreise",
+        "invoices": "Rechnungen",
+        "invoice_charges": "Rechnungspositionen",
+        "quotes": "Angebote",
+        "quote_items": "Angebotspositionen"
       },
       "states": {
         "uploaded": "Hochgeladen",

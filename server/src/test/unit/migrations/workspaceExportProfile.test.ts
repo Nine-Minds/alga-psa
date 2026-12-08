@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import {
   CO_MANAGED_EXPORT_PROFILE,
   WorkspaceExportCancelledError,
@@ -16,6 +16,7 @@ describe('workspace export profiles', () => {
       includeRestrictedDocuments: false,
       includeUnclassifiedFolderRules: false,
       excludeCommercialTime: true,
+      includeBilling: false,
       redactPrivateConversationFiles: true,
       includeFiles: true,
     });
@@ -29,8 +30,17 @@ describe('workspace export profiles', () => {
     expect(profile.redactPrivateConversationFiles).toBe(false);
   });
 
-  it('still excludes commercial time records in Phase 1', () => {
-    expect(tenantOwnerExportProfile({ includeFiles: true }).excludeCommercialTime).toBe(true);
+  it('carries commercial time and the billing domain', () => {
+    const profile = tenantOwnerExportProfile({ includeFiles: true });
+    expect(profile.excludeCommercialTime).toBe(false);
+    expect(profile.includeBilling).toBe(true);
+  });
+
+  it('keeps every billing entity out of a co-managed export', () => {
+    expect(CO_MANAGED_EXPORT_PROFILE.includeBilling).toBe(false);
+    expect(AMP_BILLING_TABLES).toContain('invoices');
+    expect(AMP_BILLING_TABLES).toContain('quotes');
+    expect(AMP_BILLING_TABLES).toContain('contracts');
   });
 
   it('records a records-only run on the profile', () => {

@@ -3144,7 +3144,20 @@
         "service_policy_settings": "Impostazioni dei criteri di servizio",
         "service_policy_alerts": "Avvisi dei criteri di servizio",
         "service_categories": "Categorie di servizio",
-        "document_folder_rules": "Regole delle cartelle dei documenti"
+        "document_folder_rules": "Regole delle cartelle dei documenti",
+        "contracts": "Contratti",
+        "client_contracts": "Contratti cliente",
+        "contract_lines": "Righe di contratto",
+        "contract_line_services": "Servizi della riga di contratto",
+        "contract_line_service_configs": "Configurazione dei servizi della riga di contratto",
+        "tax_regions": "Regioni fiscali",
+        "tax_rates": "Aliquote fiscali",
+        "tax_rate_components": "Componenti dell’aliquota fiscale",
+        "service_prices": "Prezzi dei servizi",
+        "invoices": "Fatture",
+        "invoice_charges": "Righe di fattura",
+        "quotes": "Preventivi",
+        "quote_items": "Righe di preventivo"
       },
       "states": {
         "uploaded": "Caricato",

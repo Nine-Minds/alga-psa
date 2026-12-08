@@ -835,7 +835,7 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
   },
   tax_rates: {
-    region: { kind: 'text' },
+    region_package_record_id: { kind: 'reference', target: 'tax_regions', required: true },
     percentage: { kind: 'number', required: true },
     description: { kind: 'text' },
     starts_on: { kind: 'date' },
@@ -968,6 +968,27 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   quotes: { own: 'currency_code' },
   quote_items: { through: 'quote_package_record_id' },
 });
+
+/**
+ * The billing domain, added in 2.2. A co-managed customer-admin export carries
+ * none of it: those records belong to the MSP's commercial relationship, not to
+ * the customer workspace. A tenant exporting its own data carries all of it.
+ */
+export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
+  'contracts',
+  'client_contracts',
+  'contract_lines',
+  'contract_line_services',
+  'contract_line_service_configs',
+  'tax_regions',
+  'tax_rates',
+  'tax_rate_components',
+  'service_prices',
+  'invoices',
+  'invoice_charges',
+  'quotes',
+  'quote_items',
+];
 
 /** Entity columns holding integer minor units, keyed by entity. */
 export function moneyFields(entity: string): string[] {

@@ -3144,7 +3144,20 @@
         "service_policy_settings": "Inställningar för tjänstepolicyer",
         "service_policy_alerts": "Varningar för tjänstepolicyer",
         "service_categories": "Tjänstekategorier",
-        "document_folder_rules": "Regler för dokumentmappar"
+        "document_folder_rules": "Regler för dokumentmappar",
+        "contracts": "Avtal",
+        "client_contracts": "Kundavtal",
+        "contract_lines": "Avtalsrader",
+        "contract_line_services": "Tjänster på avtalsraden",
+        "contract_line_service_configs": "Tjänstekonfiguration för avtalsraden",
+        "tax_regions": "Skatteregioner",
+        "tax_rates": "Skattesatser",
+        "tax_rate_components": "Delar av skattesatsen",
+        "service_prices": "Tjänstepriser",
+        "invoices": "Fakturor",
+        "invoice_charges": "Fakturarader",
+        "quotes": "Offerter",
+        "quote_items": "Offertrader"
       },
       "states": {
         "uploaded": "Uppladdad",

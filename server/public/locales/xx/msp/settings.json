@@ -3144,7 +3144,20 @@
         "service_policy_settings": "⟦Şḗřṽīƈḗ ƥȯŀīƈẏ şḗŧŧīƞɠş⟧",
         "service_policy_alerts": "⟦Şḗřṽīƈḗ ƥȯŀīƈẏ ȧŀḗřŧş⟧",
         "service_categories": "⟦Şḗřṽīƈḗ ƈȧŧḗɠȯřīḗş⟧",
-        "document_folder_rules": "⟦Ḓȯƈŭḿḗƞŧ ƒȯŀḓḗř řŭŀḗş⟧"
+        "document_folder_rules": "⟦Ḓȯƈŭḿḗƞŧ ƒȯŀḓḗř řŭŀḗş⟧",
+        "contracts": "⟦Ƈȯƞŧřȧƈŧş⟧",
+        "client_contracts": "⟦Ƈŀīḗƞŧ ƈȯƞŧřȧƈŧş⟧",
+        "contract_lines": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗş⟧",
+        "contract_line_services": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ şḗřṽīƈḗş⟧",
+        "contract_line_service_configs": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ şḗřṽīƈḗ ƈȯƞƒīɠŭřȧŧīȯƞ⟧",
+        "tax_regions": "⟦Ŧȧẋ řḗɠīȯƞş⟧",
+        "tax_rates": "⟦Ŧȧẋ řȧŧḗş⟧",
+        "tax_rate_components": "⟦Ŧȧẋ řȧŧḗ ƈȯḿƥȯƞḗƞŧş⟧",
+        "service_prices": "⟦Şḗřṽīƈḗ ƥřīƈḗş⟧",
+        "invoices": "⟦Īƞṽȯīƈḗş⟧",
+        "invoice_charges": "⟦Īƞṽȯīƈḗ ƈħȧřɠḗş⟧",
+        "quotes": "⟦Ɋŭȯŧḗş⟧",
+        "quote_items": "⟦Ɋŭȯŧḗ īŧḗḿş⟧"
       },
       "states": {
         "uploaded": "⟦Ŭƥŀȯȧḓḗḓ⟧",

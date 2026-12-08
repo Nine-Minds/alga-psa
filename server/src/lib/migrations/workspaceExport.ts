@@ -1,7 +1,7 @@
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 
 export const workspaceId = (entity: string, id: unknown): string => {
@@ -25,6 +25,8 @@ export interface WorkspaceExportProfile {
   includeUnclassifiedFolderRules: boolean;
   /** Filter time records through the authoritative per-entry billing-mode reader. */
   excludeCommercialTime: boolean;
+  /** Carry contracts, invoices, quotes and the tax/price catalogs they reference. */
+  includeBilling: boolean;
   /** Apply the co-managed msp_private redaction policy to conversation attachments. */
   redactPrivateConversationFiles: boolean;
   /** Stage file bytes. A records-only export declares a files-not-requested exclusion instead. */
@@ -37,22 +39,25 @@ export const CO_MANAGED_EXPORT_PROFILE: WorkspaceExportProfile = Object.freeze({
   includeRestrictedDocuments: false,
   includeUnclassifiedFolderRules: false,
   excludeCommercialTime: true,
+  includeBilling: false,
   redactPrivateConversationFiles: true,
   includeFiles: true,
 });
 
 /**
  * A tenant exporting its own book of business. Everything the co-managed
- * boundary withholds to protect the MSP travels; the credential vault never
- * does. Phase 1 still excludes commercial time records and says so.
+ * boundary withholds to protect the MSP travels — including its contracts,
+ * invoices, quotes and billable time. The credential vault never does.
  */
 export function tenantOwnerExportProfile(options: { includeFiles: boolean }): WorkspaceExportProfile {
   return Object.freeze({
     name: 'tenant_owner',
     includeRestrictedDocuments: true,
     includeUnclassifiedFolderRules: true,
-    // Phase 1: commercial time records stay out and the export says so.
-    excludeCommercialTime: true,
+    // Commercial time travels with its billing fields; a tenant's own billable
+    // work is exactly what it would come here to take out.
+    excludeCommercialTime: false,
+    includeBilling: true,
     redactPrivateConversationFiles: false,
     includeFiles: options.includeFiles,
   });
@@ -107,9 +112,14 @@ export async function exportWorkspaceRecords(
     rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `workspace-exclusion-${rows.exclusions?.length ?? 0}`, reason, detail }];
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
+  let excludedBilling = 0;
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
+    if (!profile.includeBilling && AMP_BILLING_TABLES.includes(entity)) {
+      excludedBilling += 1;
+      continue;
+    }
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
       exclude('deferred', `${entity}: this installation does not provision the domain.`);
@@ -170,6 +180,10 @@ export async function exportWorkspaceRecords(
         else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
         else if (field.kind === 'flag') row[column] = value ? 1 : 0;
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
+        // Native money columns are bigint minor units, which pg returns as a
+        // string; round because a legacy decimal column may still hold cents.
+        else if (field.kind === 'money') row[column] = Math.round(Number(value));
+        else if (field.kind === 'currency') row[column] = String(value).toUpperCase();
         else if (field.kind === 'timestamp') row[column] = timestamp(value);
         else if (field.kind === 'date') row[column] = value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
         else row[column] = String(value);
@@ -188,6 +202,9 @@ export async function exportWorkspaceRecords(
           external_identifier_namespace: `alga:${tenant}`, created_at: null, updated_at: null, name: kind.type_name, icon: kind.icon ?? null });
       }
     }
+  }
+  if (excludedBilling > 0) {
+    exclude('commercial', `${excludedBilling} billing record type(s) — contracts, invoices, quotes and their catalogs — are not part of a co-managed customer workspace export.`);
   }
   // Asset attributes are user-defined business fields, not an opaque dump of native storage.
   // Only keys declared by the exported inventory type schema travel in AMP's custom-field form.
