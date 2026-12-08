@@ -3038,7 +3038,8 @@
         "PRODUCT_SKU_MATCHED": "Le produit existant « {{productName}} » a été mis en correspondance par le SKU {{sku}} ; il n’a pas été modifié.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "L’application de la migration requiert une connexion directe à PostgreSQL. Demandez à votre administrateur de configurer DB_HOST_ADMIN et DB_PORT_ADMIN vers PostgreSQL et non vers PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Le contact source n’a pas été importé. Le commentaire conserve le nom de l’auteur source sous forme de texte.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "Le contact source n’a pas été importé et la source ne fournit aucun nom d’auteur. Le commentaire n’a aucune attribution d’auteur."
+        "COMMENT_AUTHOR_UNAVAILABLE": "Le contact source n’a pas été importé et la source ne fournit aucun nom d’auteur. Le commentaire n’a aucune attribution d’auteur.",
+        "RECORD_CARRIED_NOT_APPLIED": "Transporté, non appliqué : les enregistrements de facturation voyagent dans le paquet pour qu’un export soit complet, mais leur import n’est pas pris en charge."
       },
       "sourceHistory": {
         "title": "Historique du paquet source",

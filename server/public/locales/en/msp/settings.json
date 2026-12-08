@@ -3038,7 +3038,8 @@
         "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution."
+        "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution.",
+        "RECORD_CARRIED_NOT_APPLIED": "Carried, not applied: billing records travel in the package so an export is complete, but importing them is not supported."
       },
       "sourceHistory": {
         "title": "History in the source package",

@@ -269,9 +269,12 @@ export function migrationPhaseFor(entityType: AmpEntityType): number {
  * The outcome warning on a record whose entity AMP carries but the import
  * engine does not create: the billing domain added in AMP 2.2 travels in a
  * package so an export is complete, and is reported rather than applied.
+ *
+ * A code, like every other outcome message: the server records what happened
+ * and the browser chooses the language. Stored as the sentence it used to be,
+ * it rendered raw English once per carried record on every translated screen.
  */
-export const CARRIED_NOT_APPLIED =
-  'Carried, not applied: billing records travel in the package so an export is complete, but importing them is not supported.';
+export const CARRIED_NOT_APPLIED = 'RECORD_CARRIED_NOT_APPLIED';
 
 /** AMP packages get their own cap — deliberately not the legacy asset-CSV cap. */
 export const MAX_MIGRATION_PACKAGE_BYTES = AMP_LIMITS.packageBytes;

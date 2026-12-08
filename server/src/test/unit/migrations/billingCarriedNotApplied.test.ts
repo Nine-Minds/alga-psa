@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import i18next from 'i18next';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields } from '@alga-psa/migration-spec';
 import { deferredReferencesToApply } from '@/lib/migrations/appliers/MigrationDomainApplier';
 import { carriedNotAppliedIssues, planEntity } from '@/lib/migrations/MigrationPlanner';
+import { CARRIED_NOT_APPLIED } from '@/lib/migrations/types';
 import { MIGRATION_DIAGNOSTIC_COPY_CODES } from '@/components/settings/migrations/migrationUi';
+import {
+  MIGRATION_MESSAGE_CODES,
+  translateMigrationMessage,
+} from '@/components/settings/migrations/migrationMessages';
+import english from '../../../../public/locales/en/msp/settings.json';
+import german from '../../../../public/locales/de/msp/settings.json';
 
 /**
  * A billing entity is carried, not applied: no applier runs for it and no
@@ -56,5 +64,25 @@ describe('billing records are carried, not applied', () => {
   // showing the server's English prose.
   it('has translated copy for its diagnostic code', () => {
     expect(MIGRATION_DIAGNOSTIC_COPY_CODES).toContain('BILLING_CARRIED_NOT_APPLIED');
+  });
+
+  /**
+   * The per-record outcome warning is stored on every carried contract,
+   * invoice, charge, quote and quote item and listed in the results panel. As
+   * an English sentence it rendered raw, once per record, on a German screen.
+   */
+  it('stores the record warning as a code and renders it in the reader’s language', async () => {
+    expect(CARRIED_NOT_APPLIED).toBe('RECORD_CARRIED_NOT_APPLIED');
+    expect(MIGRATION_MESSAGE_CODES).toContain(CARRIED_NOT_APPLIED);
+
+    const i18n = i18next.createInstance();
+    await i18n.init({
+      lng: 'de',
+      resources: { en: { translation: english }, de: { translation: german } },
+      interpolation: { escapeValue: false },
+    });
+    expect(translateMigrationMessage(CARRIED_NOT_APPLIED, i18n.t.bind(i18n))).toBe(
+      german.importExport.migration.messages.RECORD_CARRIED_NOT_APPLIED
+    );
   });
 });

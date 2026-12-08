@@ -3038,7 +3038,8 @@
         "PRODUCT_SKU_MATCHED": "Den befintliga produkten ”{{productName}}” matchades via SKU {{sku}} och ändrades inte.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning."
+        "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning.",
+        "RECORD_CARRIED_NOT_APPLIED": "Följer med, tillämpas inte: faktureringsposter följer med i paketet så att en export blir komplett, men import av dem stöds inte."
       },
       "sourceHistory": {
         "title": "Historik i källpaketet",
