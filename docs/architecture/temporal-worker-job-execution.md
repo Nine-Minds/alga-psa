@@ -96,6 +96,16 @@ packages (`@alga-psa/db`, `@alga-psa/event-bus`, `@alga-psa/core`).
 3. Verify with the smoke test, not just `tsc`:
    `node scripts/temporal-worker-dist-import-smoke.mjs`.
 
+**Never reach into `server/src` for it.** The worker tsconfig maps `@/*`,
+`@ee/*` and `@enterprise/*` to `../server/src/*`, so importing a handler from
+there type-checks and builds — and compiles the Next.js server tree into the
+worker's dist. `migration_prepare` shipped that way for one review round
+(`dist/server/src/lib/jobs/handlers/migrationPrepareHandler.js`) before moving to
+`@alga-psa/jobs/handlers/migrationPrepareHandler` with the helpers it needs under
+`@alga-psa/jobs/lib/migrations/`. The guard is
+`server/src/test/unit/packaging/eePackagesRelocationAudit.contract.test.ts`
+("keeps the Temporal worker free of OSS server-code imports").
+
 ## Build gotchas seen here
 
 - **`cron-parser@4` is CJS with no statically-detectable named exports.** A

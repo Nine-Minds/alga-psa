@@ -332,6 +332,50 @@ whole plan. Four of the PRD's acceptance criteria are **not** met yet:
   200-finding bound on the failure message too, so a raised refusal can say what
   it left out.
 
+## Third review round (one defect: the worker imported OSS server code)
+
+C07 registered `migration_prepare` natively in the Temporal worker but left the
+handler in `server/src/lib/jobs/handlers/`, imported through the worker
+tsconfig's `@/*` → `../server/src/*` mapping. That type-checks, the worker's own
+build succeeds, and every test on the branch passed — while
+`ee/temporal-workflows/dist/server/src/lib/jobs/handlers/` proved the build was
+compiling the Next.js server tree into the EE worker's dist, which
+`docs/architecture/temporal-worker-job-execution.md` and
+`eePackagesRelocationAudit.contract.test.ts` both forbid. The audit test failed
+deterministically; nothing in this plan had asked for an exception.
+
+Fixed by the pattern the same file already uses for `kbArticleImportHandler`:
+the handler moved to `@alga-psa/jobs/handlers/migrationPrepareHandler`, and the
+eleven conversion helpers it needs
+(`conversionWorker`, `conversionThresholds`, `migrationFailure`,
+`migrationJobNames`, `migrationSourceFiles`, `packageFile`, `preparationClaim`,
+`spreadsheetNamespace`, `mspManagerUpload`, `connectWiseUpload`,
+`migrationUploadErrors`) to `@alga-psa/jobs/lib/migrations/`, unchanged. Nothing
+in that graph reaches outside `@alga-psa/*` and `node:*`, which is what made the
+move mechanical.
+
+- The source-type vocabulary the handler branches on was the one piece still in
+  the server's UI-facing `lib/migrations/types.ts`. Only the three members moved
+  (`sourceTypes.ts`); the barrel re-exports them, so the dialog, the endpoint
+  and `migrationSourceTypeForSelection` keep reading one list.
+- No path-alias config changed: `@alga-psa/jobs/*` → `packages/jobs/src/*`
+  already resolves `@alga-psa/jobs/lib/migrations/…` in tsconfig.base, the
+  server tsconfig, both server vitest alias sets and the worker tsconfig, the
+  same way `@alga-psa/jobs/lib/forwardedJobCompletion` does. The package gained
+  the matching `./lib/migrations/*` export and tsup entry, plus the
+  `@alga-psa/inventory` / `migration-sdk` / `migration-spec` dependencies the
+  handler brought with it.
+- The two Dockerfile load guards now import
+  `dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js` — the layout
+  `kbArticleImportHandler` already compiles to.
+- Tests keep the handler's suites where the migration suites live (server lane,
+  specifiers updated), and two new guards pin the boundary itself: the prepare
+  graph in the package names no server-tree module
+  (`migrationPrepareHandlerPortability.contract.test.ts`), and the worker's
+  activity module imports the handler from the package
+  (`migration-apply-forwarding.test.ts`). Both fail on a `@/…` import that
+  type-checks.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package
@@ -437,7 +481,7 @@ What the numbers say:
   this script deliberately does not measure.
 
 Thresholds derived from this, as constants in
-`server/src/lib/migrations/conversionThresholds.ts`:
+`packages/jobs/src/lib/migrations/conversionThresholds.ts`:
 
 - `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB was the FR24 stopgap: 8.4 s at the
   container's rate, 2.2 s at the web pod's; both inside the liveness probe's
