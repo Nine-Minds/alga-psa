@@ -100,7 +100,7 @@ export class AmpExportService {
    */
   async withTenantOwnerSnapshot<T>(
     options: { includeFiles: boolean; signals?: WorkspaceExportSignals },
-    use: (snapshot: AmpExportSnapshot) => Promise<T>
+    write: (snapshot: AmpExportSnapshot) => Promise<T>
   ): Promise<T> {
     const profile = tenantOwnerExportProfile({ includeFiles: options.includeFiles });
     return this.withSnapshot(
@@ -116,7 +116,7 @@ export class AmpExportService {
           reason: 'deferred', detail: 'File content was not requested for this export; records were exported without attachments.' }];
         return undefined;
       },
-      use
+      write
     );
   }
 
@@ -131,7 +131,7 @@ export class AmpExportService {
 
   private async withSnapshot<T>(
     contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>,
-    use: (snapshot: AmpExportSnapshot) => Promise<T>
+    write: (snapshot: AmpExportSnapshot) => Promise<T>
   ): Promise<T> {
     const namespace = `alga:${this.tenant}`;
     // The graph is read under one MVCC snapshot; parallel per-table reads must
@@ -149,7 +149,7 @@ export class AmpExportService {
         return records;
       }, { isolationLevel: 'repeatable read' });
       canonicalizeAlgaContent(rows);
-      return await use({ rows, attachments: files?.attachments ?? [], window: { startedAt, completedAt: new Date().toISOString() } });
+      return await write({ rows, attachments: files?.attachments ?? [], window: { startedAt, completedAt: new Date().toISOString() } });
     } finally { await files?.dispose(); }
   }
 
