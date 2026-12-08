@@ -13,7 +13,7 @@ import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
-import { isMigrationFailureCode } from './migrationFailure';
+import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
   type MigrationEntityProgress,

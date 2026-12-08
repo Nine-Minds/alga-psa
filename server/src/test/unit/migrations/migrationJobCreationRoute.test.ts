@@ -101,7 +101,7 @@ function post(body: unknown): Request {
 }
 
 async function connectWiseSet(): Promise<string[]> {
-  const { CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+  const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
   CONNECTWISE_EXPORT_FILES.forEach((name, index) => {
     hoisted.sessions.set(FILE_IDS[index], { file_id: FILE_IDS[index], file_name: name, declared_size: 2048 });
   });
@@ -204,7 +204,7 @@ describe('migration job creation endpoint', () => {
 
   it('rejects an incomplete ConnectWise set, naming what is missing', async () => {
     const fileIds = await connectWiseSet();
-    const { CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+    const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
     const dropped = CONNECTWISE_EXPORT_FILES[4];
     hoisted.sessions.delete(fileIds[4]);
     const { POST } = await import('@/app/api/migrations/jobs/route');

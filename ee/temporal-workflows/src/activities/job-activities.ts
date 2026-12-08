@@ -27,10 +27,12 @@ import {
   waitForForwardedJobCompletion,
 } from '@alga-psa/jobs/lib/forwardedJobCompletion';
 // AMP preparation runs here, not on a web pod: that is the whole point of the
-// job. Its graph is Node-ESM clean (@alga-psa/db, storage, migration-spec) and
-// the conversion itself happens in a worker thread this handler starts, so the
-// activity thread stays responsive while a large export converts.
-import { handleMigrationPrepareJob } from '@/lib/jobs/handlers/migrationPrepareHandler';
+// job. It lives in @alga-psa/jobs, like every other handler this worker runs
+// natively, because nothing here may import the Next server tree. Its graph is
+// Node-ESM clean (@alga-psa/db, storage, migration-spec) and the conversion
+// itself happens in a worker thread this handler starts, so the activity thread
+// stays responsive while a large export converts.
+import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker

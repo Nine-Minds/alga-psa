@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildSamplePackage, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { MigrationStager, PackageChecksumMismatchError } from '@/lib/migrations/MigrationStager';
-import { packageDigest } from '@/lib/migrations/packageFile';
+import { packageDigest } from '@alga-psa/jobs/lib/migrations/packageFile';
 
 const STAGING_REACHED = new Error('staging transaction reached');
 

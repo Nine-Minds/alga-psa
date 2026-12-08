@@ -83,15 +83,15 @@ vi.mock('@alga-psa/jobs/runner', () => ({
   })),
 }));
 
-vi.mock('@/lib/migrations/migrationSourceFiles', () => ({
+vi.mock('@alga-psa/jobs/lib/migrations/migrationSourceFiles', () => ({
   downloadMigrationSources: vi.fn(async (files: Array<{ fileId: string; name: string }>, directory: string) => {
     hoisted.workDirectories.push(directory);
     return files.map((file) => ({ ...file, path: `${directory}/${file.name}`, size: 1024, sha256: `sha-${file.fileId}` }));
   }),
 }));
 
-vi.mock('@/lib/migrations/conversionWorker', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/migrations/conversionWorker')>()),
+vi.mock('@alga-psa/jobs/lib/migrations/conversionWorker', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/jobs/lib/migrations/conversionWorker')>()),
   runConversionTask: hoisted.runConversionTask,
 }));
 
@@ -144,7 +144,7 @@ function conversionProducing(validation: unknown, notes?: { diagnostics: unknown
 }
 
 async function runPrepare(data?: Partial<Record<string, unknown>>): Promise<void> {
-  const { handleMigrationPrepareJob } = await import('@/lib/jobs/handlers/migrationPrepareHandler');
+  const { handleMigrationPrepareJob } = await import('@alga-psa/jobs/handlers/migrationPrepareHandler');
   await handleMigrationPrepareJob('runner-job-1', {
     tenantId: 'tenant-1', userId: 'user-1', migrationJobId: 'job-1', ...data,
   } as never);
@@ -309,7 +309,7 @@ describe('migration_prepare', () => {
     // over-limit ConnectWise export must not read as "Failed" while an
     // over-limit spreadsheet reads as "Rejected".
     hoisted.job = connectWiseJob('uploaded');
-    const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');
+    const { ConversionWorkerError } = await import('@alga-psa/jobs/lib/migrations/conversionWorker');
     hoisted.runConversionTask.mockRejectedValue(new ConversionWorkerError(
       'package_rejected',
       'The produced package does not conform to AMP 2.0',
@@ -333,7 +333,7 @@ describe('migration_prepare', () => {
 
   it('fails the job with the memory reason and does not ask for another attempt', async () => {
     hoisted.job = connectWiseJob('uploaded');
-    const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');
+    const { ConversionWorkerError } = await import('@alga-psa/jobs/lib/migrations/conversionWorker');
     hoisted.runConversionTask.mockRejectedValue(
       new ConversionWorkerError('memory_limit', 'Conversion needed more than the 768 MB this job may use'),
     );
@@ -349,7 +349,7 @@ describe('migration_prepare', () => {
 
   it('asks for another attempt when the sources could not be read', async () => {
     hoisted.job = connectWiseJob('uploaded');
-    const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');
+    const { ConversionWorkerError } = await import('@alga-psa/jobs/lib/migrations/conversionWorker');
     hoisted.runConversionTask.mockRejectedValue(new ConversionWorkerError('source_missing', 'storage was unreachable'));
 
     await expect(runPrepare()).rejects.toThrow('storage was unreachable');
@@ -364,7 +364,7 @@ describe('migration_prepare', () => {
       source_type: 'amp', source_account_key: null, entity_type: null,
     };
     // The .amp path reads the real file it downloaded, so write one.
-    const { downloadMigrationSources } = await import('@/lib/migrations/migrationSourceFiles');
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
     vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
       hoisted.workDirectories.push(directory);
       const path = `${directory}/package.amp`;
@@ -393,7 +393,7 @@ describe('migration_prepare', () => {
       source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
       source_type: 'amp', source_account_key: null, entity_type: null,
     };
-    const { downloadMigrationSources } = await import('@/lib/migrations/migrationSourceFiles');
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
     vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
       hoisted.workDirectories.push(directory);
       const path = `${directory}/package.amp`;

@@ -14,6 +14,12 @@
  * `rejected` with the validator's findings, or `failed` with a reason code.
  * Every step is safe to repeat: an already-staged job is a no-op, and a job that
  * died mid-conversion starts again from the source files in storage.
+ *
+ * It lives in `@alga-psa/jobs` — the horizontal job package — because the
+ * Temporal worker runs it natively. The worker is plain Node ESM and must never
+ * import the Next server tree (`server/src`, the `@/` alias); a handler that
+ * runs there belongs here, with the conversion helpers it needs, in
+ * `../migrations`. See docs/architecture/temporal-worker-job-execution.md.
  */
 import { createReadStream } from 'node:fs';
 import { open, mkdtemp, rm, stat } from 'node:fs/promises';
@@ -26,26 +32,26 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
-import { getJobRunner } from '@alga-psa/jobs/runner';
+import { getJobRunner } from '../jobRunnerAccessor';
 import {
   ConversionWorkerError,
   runConversionTask,
   type ConversionNote,
   type ConversionTask,
   type ConversionValidation,
-} from '@/lib/migrations/conversionWorker';
-import { validateConnectWiseFiles } from '@/lib/migrations/connectWiseUpload';
-import { MIGRATION_STAGE_JOB } from '@/lib/migrations/migrationJobNames';
+} from '../migrations/conversionWorker';
+import { validateConnectWiseFiles } from '../migrations/connectWiseUpload';
+import { MIGRATION_STAGE_JOB } from '../migrations/migrationJobNames';
 import {
   MAX_PERSISTED_FAILURE_DIAGNOSTICS,
   type MigrationFailureCode,
-} from '@/lib/migrations/migrationFailure';
-import { downloadMigrationSources } from '@/lib/migrations/migrationSourceFiles';
-import { mspManagerImportNamespace, validateMspManagerFiles } from '@/lib/migrations/mspManagerUpload';
-import { packageDigest } from '@/lib/migrations/packageFile';
-import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '@/lib/migrations/preparationClaim';
-import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
-import { isMigrationSourceType, type MigrationSourceType } from '@/lib/migrations/types';
+} from '../migrations/migrationFailure';
+import { downloadMigrationSources } from '../migrations/migrationSourceFiles';
+import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
+import { packageDigest } from '../migrations/packageFile';
+import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
+import { spreadsheetImportNamespace } from '../migrations/spreadsheetNamespace';
+import { isMigrationSourceType, type MigrationSourceType } from '../migrations/sourceTypes';
 
 export interface MigrationPrepareJobData extends Record<string, unknown> {
   tenantId: string;

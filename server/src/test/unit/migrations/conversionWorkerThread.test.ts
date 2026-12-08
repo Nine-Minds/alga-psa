@@ -17,7 +17,7 @@ import {
   ConversionWorkerError,
   conversionWorkerEntry,
   runConversionTask,
-} from '@/lib/migrations/conversionWorker';
+} from '@alga-psa/jobs/lib/migrations/conversionWorker';
 import { generateConnectWiseExport } from '../../../../../packages/migration-connectors/scripts/benchmarkConversion';
 
 /** Enough rows that conversion takes long enough to watch, and no more. */

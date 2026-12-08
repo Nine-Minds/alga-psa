@@ -1,5 +1,6 @@
 import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES } from '@alga-psa/migration-spec';
-import type { MigrationFailureCode } from './migrationFailure';
+import type { MigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
+import { type MigrationSourceType } from '@alga-psa/jobs/lib/migrations/sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
@@ -26,14 +27,16 @@ export const MIGRATION_SPREADSHEET_ENTITY_TYPES = [
   'assets', 'products', 'vendor_products',
 ] as const;
 
-/** Where a migration job's records come from, and therefore what prepares them. */
-export const MIGRATION_SOURCE_TYPES = ['amp', 'generic', 'mspmanager-odata', 'connectwise-psa-csv'] as const;
-
-export type MigrationSourceType = (typeof MIGRATION_SOURCE_TYPES)[number];
-
-export function isMigrationSourceType(value: unknown): value is MigrationSourceType {
-  return typeof value === 'string' && (MIGRATION_SOURCE_TYPES as readonly string[]).includes(value);
-}
+/**
+ * Where a migration job's records come from, and therefore what prepares them.
+ * Defined in `@alga-psa/jobs` because `migration_prepare` branches on it in the
+ * Temporal worker; re-exported here so the browser keeps one types barrel.
+ */
+export {
+  MIGRATION_SOURCE_TYPES,
+  isMigrationSourceType,
+  type MigrationSourceType,
+} from '@alga-psa/jobs/lib/migrations/sourceTypes';
 
 /**
  * The source type behind a selection in the upload dialog.

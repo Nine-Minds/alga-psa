@@ -718,5 +718,15 @@
       "FR11"
     ],
     "implemented": true
+  },
+  {
+    "id": "F072",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "The prepare handler and its conversion helpers live in @alga-psa/jobs, so the Temporal worker runs them natively without importing the Next server tree",
+    "prdRefs": [
+      "FR15"
+    ],
+    "implemented": true
   }
 ]

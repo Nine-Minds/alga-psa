@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
@@ -8,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 // The prepare handler runs natively here, so the test stubs it rather than its
 // whole graph; what is under test is which side of the boundary it is on.
-vi.mock('@/lib/jobs/handlers/migrationPrepareHandler', () => ({ handleMigrationPrepareJob: mocks.prepare }));
+vi.mock('@alga-psa/jobs/handlers/migrationPrepareHandler', () => ({ handleMigrationPrepareJob: mocks.prepare }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: mocks.publish, publishWorkflowEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/jobs/lib/forwardedJobCompletion', () => ({
   beginForwardedJobExecution: (metadata: Record<string, unknown>, executionId: string) => ({
@@ -155,5 +157,17 @@ describe('migration_prepare in the Temporal worker', () => {
     expect(mocks.publish).toHaveBeenCalledOnce();
     expect(mocks.publish.mock.calls[0][1]).toEqual({ strict: true });
     expect(mocks.prepare).not.toHaveBeenCalled();
+  });
+
+  it('loads the handler from @alga-psa/jobs, not the Next server tree', () => {
+    // Running a job here natively means its handler has to be in a horizontal
+    // package: this worker is plain Node ESM and the `@/` alias its tsconfig
+    // carries points at server/src, which would compile OSS server source into
+    // the worker's dist. Asserted on the source because a `@/…` import of the
+    // same handler type-checks, passes every other test here, and only shows
+    // up in the shipped image.
+    const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
+    expect(source).toContain("from '@alga-psa/jobs/handlers/migrationPrepareHandler'");
+    expect(source).not.toMatch(/from '@\/[^']*migrationPrepareHandler'/);
   });
 });

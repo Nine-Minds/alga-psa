@@ -20,9 +20,12 @@ import {
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
 import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
-import { handleMigrationPrepareJob, MigrationPrepareJobData } from './handlers/migrationPrepareHandler';
+import {
+  handleMigrationPrepareJob,
+  MigrationPrepareJobData,
+} from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { handleMigrationStageJob, MigrationStageJobData } from './handlers/migrationStageHandler';
-import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '../migrations/migrationJobNames';
+import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,

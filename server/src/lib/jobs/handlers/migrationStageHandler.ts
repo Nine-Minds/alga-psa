@@ -18,8 +18,8 @@ import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import type { AmpValidationResult } from '@alga-psa/migration-sdk';
 import { MigrationStager, PackageChecksumMismatchError } from '@/lib/migrations/MigrationStager';
-import type { MigrationFailureCode } from '@/lib/migrations/migrationFailure';
-import { withPackageFile } from '@/lib/migrations/packageFile';
+import type { MigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
+import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
 
 export interface MigrationStageJobData extends Record<string, unknown> {
   tenantId: string;

@@ -19,14 +19,14 @@ import logger from '@alga-psa/core/logger';
 import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSessions';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
-import { validateConnectWiseFiles } from './connectWiseUpload';
-import { MIGRATION_PREPARE_JOB } from './migrationJobNames';
+import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
+import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   MspManagerUploadError,
   mspManagerImportNamespace,
   validateMspManagerFiles,
   type FeedUpload,
-} from './mspManagerUpload';
+} from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import {
   MIGRATION_SPREADSHEET_ENTITY_TYPES,
   isMigrationSourceType,

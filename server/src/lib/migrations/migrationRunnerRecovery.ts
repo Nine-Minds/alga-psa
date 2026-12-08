@@ -1,8 +1,8 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withMigrationApplyLock } from './migrationApplyLock';
-import type { MigrationFailureCode } from './migrationFailure';
-import { PREPARE_ABANDONED_MS } from './preparationClaim';
+import type { MigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
+import { PREPARE_ABANDONED_MS } from '@alga-psa/jobs/lib/migrations/preparationClaim';
 
 /** Best-effort recovery on read screens; an unavailable apply endpoint must not block reads. */
 export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {

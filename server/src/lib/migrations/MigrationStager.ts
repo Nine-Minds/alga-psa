@@ -8,7 +8,7 @@ import {
   type AmpDiagnostic,
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
-import { packageDigest } from './packageFile';
+import { packageDigest } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { migrationPhaseFor, migrationTargetPolicies } from './types';
 
 const STAGING_BATCH_SIZE = 500;

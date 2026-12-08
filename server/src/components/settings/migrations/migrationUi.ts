@@ -4,11 +4,11 @@ import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
-} from '@/lib/migrations/migrationUploadErrors';
+} from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 import {
   MIGRATION_FAILURE_CODES,
   type MigrationFailureCode,
-} from '@/lib/migrations/migrationFailure';
+} from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import type {
   MigrationEntityProgress,
   MigrationJobState,

@@ -3,11 +3,11 @@ import { createTenantKnex, runWithTenant } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { createMigrationJob } from '@/lib/migrations/migrationJobCreation';
-import { MspManagerUploadError } from '@/lib/migrations/mspManagerUpload';
+import { MspManagerUploadError } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import {
   logMigrationUploadFailure,
   migrationUploadErrorCode,
-} from '@/lib/migrations/migrationUploadErrors';
+} from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 
 export const runtime = 'nodejs';
 

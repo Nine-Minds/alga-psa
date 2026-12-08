@@ -305,5 +305,14 @@
       "F071"
     ],
     "implemented": true
+  },
+  {
+    "id": "T032",
+    "commitGroup": "C07",
+    "description": "Unit: the prepare graph in @alga-psa/jobs names no server-tree module and reaches outside the package only for workspace packages and node builtins; the worker's activity module imports the handler from @alga-psa/jobs",
+    "featureIds": [
+      "F072"
+    ],
+    "implemented": true
   }
 ]

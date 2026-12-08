@@ -206,7 +206,7 @@ RUN cd /app/ee/temporal-workflows && node scripts/verify-oauth-runtime.mjs
 # (storage, migration-spec, the inventory currency lookup) and its conversion
 # thread must be able to reach the connector sources this image carries. Both
 # fail the build here rather than a tenant's import.
-RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/server/src/lib/jobs/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
 
 RUN cd /app/ee/temporal-workflows && node scripts/verify-conversion-worker.mjs
 
@@ -300,7 +300,7 @@ RUN cd /app/ee/temporal-workflows && node scripts/verify-oauth-runtime.mjs
 # (storage, migration-spec, the inventory currency lookup) and its conversion
 # thread must be able to reach the connector sources this image carries. Both
 # fail the build here rather than a tenant's import.
-RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/server/src/lib/jobs/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
 
 RUN cd /app/ee/temporal-workflows && node scripts/verify-conversion-worker.mjs
 
