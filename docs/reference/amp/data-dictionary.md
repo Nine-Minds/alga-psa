@@ -311,8 +311,8 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `document_folder_rules` | `kind`, `path`, `name`, `client_visible`, `position` |
 | `contracts` | `name`, `description`, `billing_frequency`, `active` |
 | `client_contracts` | `contract_package_record_id`, `organization_package_record_id`, `starts_on`, `ends_on`, `active` |
-| `contract_lines` | `name`, `description`, `billing_frequency`, `line_kind`, `custom`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier` |
-| `contract_line_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate` |
+| `contract_lines` | `contract_package_record_id`, `name`, `description`, `billing_frequency`, `line_kind`, `custom`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier` |
+| `contract_line_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate_minor` |
 | `contract_line_service_configs` | `contract_line_package_record_id`, `service_package_record_id`, `configuration_kind`, `custom_rate`, `quantity` |
 | `tax_regions` | `code`, `name`, `active` |
 | `tax_rates` | `region_package_record_id`, `percentage`, `description`, `starts_on`, `ends_on` |
@@ -360,5 +360,17 @@ The CSV bundle of an export writes a decimal column beside each `*_minor`
 column, converted with that currency's own exponent.
 
 Amounts on contract lines and their service configuration (`overtime_rate`,
-`custom_rate`) are plain numbers, not money: Alga's contract tables carry no
-currency, so these travel in the units the product stores them in.
+`custom_rate_minor`, `custom_rate`) are plain numbers, not money: Alga's
+contract tables carry no currency, so these travel in the units the product
+stores them in — and the name says which. `contract_line_services`
+.`custom_rate_minor` is an integer in the tenant's minor units (15000 is
+$150.00), while `contract_line_service_configs`.`custom_rate` is whole currency
+units with decimals (150.00). They are not interchangeable and no decimal
+column is written beside either: with no currency, there is no exponent to
+convert with.
+
+`contract_lines`.`contract_package_record_id` names the contract a line belongs
+to; it is empty only for a reusable line template that belongs to no contract.
+A line's service membership is `contract_line_services`, its per-service
+configuration `contract_line_service_configs`, and the charges it produced
+`invoice_charges`.`contract_line_package_record_id`.

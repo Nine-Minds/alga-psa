@@ -301,3 +301,49 @@ describe('CSV bundle money columns', () => {
     }
   });
 });
+
+describe('CSV bundle contract lines', () => {
+  const contractRows = (): AmpPackageRows => ({
+    ...baseRows(),
+    contracts: [
+      { package_record_id: 'contracts-1', source_record_id: 'k1', external_identifier_namespace: 'alga:t', name: 'Managed Services', created_at: null, updated_at: null },
+    ],
+    contract_lines: [
+      { package_record_id: 'lines-1', source_record_id: 'l1', external_identifier_namespace: 'alga:t', contract_package_record_id: 'contracts-1', name: 'Support block', created_at: null, updated_at: null },
+      { package_record_id: 'lines-2', source_record_id: 'l2', external_identifier_namespace: 'alga:t', contract_package_record_id: null, name: 'Template line', created_at: null, updated_at: null },
+    ],
+    contract_line_services: [
+      { package_record_id: 'cls-1', source_record_id: 's1', external_identifier_namespace: 'alga:t', contract_line_package_record_id: 'lines-1', service_package_record_id: null, quantity: 10, custom_rate_minor: 15000, created_at: null, updated_at: null },
+    ],
+  });
+
+  // A spreadsheet of line names and rates is of no use if it cannot say which
+  // contract each line belongs to.
+  it('names the contract a line belongs to, and leaves a template empty', async () => {
+    const bundle = await writeCsvBundle({ rows: contractRows(), attachments: [], includeFiles: false, manifest });
+    try {
+      const [header, line, template] = parseCsv(await entryText(bundle.path, 'contract_lines.csv'));
+      expect(header).toContain('contract_package_record_id');
+      expect(line[header.indexOf('contract_package_record_id')]).toBe('contracts-1');
+      expect(line[header.indexOf('contract_name')]).toBe('Managed Services');
+      expect(template[header.indexOf('contract_package_record_id')]).toBe('');
+      expect(template[header.indexOf('contract_name')]).toBe('');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  // The rate is minor units with no currency to convert it with, so the column
+  // says so in its name and gets no decimal companion that would imply one.
+  it('writes the line service rate as named minor units with no decimal column', async () => {
+    const bundle = await writeCsvBundle({ rows: contractRows(), attachments: [], includeFiles: false, manifest });
+    try {
+      const [header, service] = parseCsv(await entryText(bundle.path, 'contract_line_services.csv'));
+      expect(header).toContain('custom_rate_minor');
+      expect(header).not.toContain('custom_rate');
+      expect(service[header.indexOf('custom_rate_minor')]).toBe('15000');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+});

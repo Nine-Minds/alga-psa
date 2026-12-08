@@ -76,6 +76,9 @@ describe('billing entities in the spec', () => {
     expect(edge('invoice_charges', 'service_package_record_id')).toMatchObject({ targetTable: 'services' });
     expect(edge('quote_items', 'quote_package_record_id')).toMatchObject({ targetTable: 'quotes', required: true });
     expect(edge('client_contracts', 'contract_package_record_id')).toMatchObject({ targetTable: 'contracts', required: true });
+    // Without this edge a package carries a detached list of line names and
+    // rates: nothing else says which contract a line belongs to.
+    expect(edge('contract_lines', 'contract_package_record_id')).toMatchObject({ targetTable: 'contracts' });
     expect(edge('contract_line_services', 'contract_line_package_record_id')).toMatchObject({ targetTable: 'contract_lines', required: true });
     expect(edge('time_records', 'contract_line_package_record_id')).toMatchObject({ targetTable: 'contract_lines' });
     expect(edge('time_records', 'tax_rate_package_record_id')).toMatchObject({ targetTable: 'tax_rates' });
@@ -118,6 +121,15 @@ describe('billing entities in the spec', () => {
   it('stores money as integer minor units in the package database', () => {
     expect(AMP_SCHEMA_SQL).toContain('"total_minor" INTEGER');
     expect(AMP_SCHEMA_SQL).toContain('"currency_code" TEXT');
+  });
+
+  // The two contract rate columns are stored in different units natively, so
+  // they carry different names: one `custom_rate` for both would publish 15000
+  // and 150.00 as the same field.
+  it('names the contract rate columns by the units they travel in', () => {
+    expect(workspaceFields('contract_line_services').custom_rate_minor).toMatchObject({ kind: 'integer' });
+    expect(workspaceFields('contract_line_services').custom_rate).toBeUndefined();
+    expect(workspaceFields('contract_line_service_configs').custom_rate).toMatchObject({ kind: 'number' });
   });
 });
 

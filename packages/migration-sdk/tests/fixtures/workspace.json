@@ -1438,6 +1438,7 @@
       "source_record_id": "source-contract_lines",
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
+      "contract_package_record_id": "contracts-example",
       "name": "name example",
       "description": "description example",
       "billing_frequency": "billing_frequency example",
@@ -1460,7 +1461,7 @@
       "contract_line_package_record_id": "contract_lines-example",
       "service_package_record_id": "services-example",
       "quantity": 1,
-      "custom_rate": 1.5
+      "custom_rate_minor": 15000
     }
   ],
   "contract_line_service_configs": [

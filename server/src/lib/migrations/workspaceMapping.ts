@@ -788,6 +788,7 @@ export const WORKSPACE_MAPPING = {
     active: 'is_active',
   } },
   contract_lines: { table: 'contract_lines', key: 'contract_line_id', columns: {
+    contract_package_record_id: 'contract_id',
     name: 'contract_line_name',
     description: 'description',
     billing_frequency: 'billing_frequency',
@@ -804,7 +805,9 @@ export const WORKSPACE_MAPPING = {
     contract_line_package_record_id: 'contract_line_id',
     service_package_record_id: 'service_id',
     quantity: 'quantity',
-    custom_rate: 'custom_rate',
+    // Native bigint minor units; the configuration table's column of the same
+    // name is numeric currency units, hence the two different AMP field names.
+    custom_rate_minor: 'custom_rate',
   } },
   contract_line_service_configs: { table: 'contract_line_service_configuration', key: 'config_id', columns: {
     contract_line_package_record_id: 'contract_line_id',

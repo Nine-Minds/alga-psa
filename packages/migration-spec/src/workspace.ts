@@ -806,6 +806,10 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
   },
   contract_lines: {
+    // The contract this line belongs to. Optional, not required: a line with no
+    // contract is a reusable template, and a template must survive an export
+    // whose contracts were all excluded.
+    contract_package_record_id: { kind: 'reference', target: 'contracts' },
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
     billing_frequency: { kind: 'text' },
@@ -824,12 +828,17 @@ export const AMP_WORKSPACE_FIELDS = {
     contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
     service_package_record_id: { kind: 'reference', target: 'services', required: true },
     quantity: { kind: 'integer' },
-    custom_rate: { kind: 'number' },
+    // Minor units, and said so in the name: the same rate is stored in whole
+    // currency units on `contract_line_service_configs.custom_rate`, and one
+    // field name holding both would make 15000 and 150.00 indistinguishable.
+    // Not `money`: contracts carry no currency to denominate it in.
+    custom_rate_minor: { kind: 'integer' },
   },
   contract_line_service_configs: {
     contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
     service_package_record_id: { kind: 'reference', target: 'services', required: true },
     configuration_kind: { kind: 'text', required: true },
+    /** Whole currency units with decimals, as the product stores it; cf. `custom_rate_minor` above. */
     custom_rate: { kind: 'number' },
     quantity: { kind: 'integer' },
   },
