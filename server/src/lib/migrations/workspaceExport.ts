@@ -2,6 +2,7 @@ import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingM
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { productArtifactFileIds } from './exportArtifacts';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 
 export const workspaceId = (entity: string, id: unknown): string => {
@@ -85,6 +86,32 @@ export function declareOwnStoreContent(rows: AmpPackageRows, profile: WorkspaceE
   );
 }
 
+/**
+ * The packages a previous export of this tenant produced are file-store rows
+ * with no `documents` row — the same shape as tenant content, and exactly what
+ * the `files` entity reads. They are product output: carried as files, every
+ * export would embed the ones before it and compound until the package limit
+ * refused the run. They are withheld and declared, so the omission is stated
+ * rather than silent.
+ */
+export function withholdProductArtifacts(
+  rows: AmpPackageRows,
+  artifactFileIds: ReadonlySet<string>,
+  exclude: WorkspaceExclude
+): number {
+  if (artifactFileIds.size === 0) return 0;
+  const output = rows as Record<string, Record<string, unknown>[]>;
+  const carried = (output.files ?? []).filter(row => artifactFileIds.has(String(row.source_record_id)));
+  if (carried.length === 0) return 0;
+  output.files = (output.files ?? []).filter(row => !artifactFileIds.has(String(row.source_record_id)));
+  exclude(
+    'deferred',
+    `${carried.length} stored export artifact(s) this product produced were not carried as tenant files.`,
+    { code: 'PRODUCT_ARTIFACTS', count: carried.length }
+  );
+  return carried.length;
+}
+
 /** Partial progress; the caller merges updates into whatever it persists. */
 export interface WorkspaceExportProgressUpdate {
   entity: string | null;
@@ -117,6 +144,7 @@ export type WorkspaceExclusionCode =
   | 'ASSET_ATTRIBUTE_UNDECLARED'
   | 'DOCUMENTS_COMMERCIAL'
   | 'DOCUMENTS_RESTRICTED'
+  | 'PRODUCT_ARTIFACTS'
   | 'FOLDER_RULE_UNCLASSIFIED'
   | 'THREAD_WITHOUT_ROOT'
   | 'PARENT_UNAVAILABLE';
@@ -318,6 +346,7 @@ export async function exportWorkspaceRecords(
   for (const row of documents) if (!blocked.has(String(row.document_id))) for (const id of [row.file_id, row.thumbnail_file_id, row.preview_file_id]) blockedFiles.delete(String(id));
   output.documents = (output.documents ?? []).filter(row => !blocked.has(String(row.source_record_id)));
   output.files = (output.files ?? []).filter(row => !blockedFiles.has(String(row.source_record_id)));
+  withholdProductArtifacts(rows, await productArtifactFileIds(trx, tenant), exclude);
   if (blocked.size) {
     if (profile.includeRestrictedDocuments) exclude('commercial', `${blocked.size} billing-generated or commercially linked document(s), with dependent content, omitted.`, { code: 'DOCUMENTS_COMMERCIAL', count: blocked.size });
     else exclude('msp_private', `${blocked.size} private, draft, commercial or unclassified document(s), with dependent content, omitted.`, { code: 'DOCUMENTS_RESTRICTED', count: blocked.size });

@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Ein Inventarattribut ohne deklariertes Feld wurde ausgelassen.",
         "DOCUMENTS_COMMERCIAL": "{{count}} aus der Abrechnung erzeugte oder kommerziell verknüpfte Dokumente und die davon abhängigen Inhalte wurden ausgelassen.",
         "DOCUMENTS_RESTRICTED": "{{count}} private, als Entwurf vorliegende, kommerzielle oder nicht klassifizierte Dokumente und die davon abhängigen Inhalte wurden ausgelassen.",
+        "PRODUCT_ARTIFACTS": "{{count}} Dateien, die ein früherer Export dieses Mandanten erzeugt hat, wurden ausgelassen; sie bleiben unter „Exporte“ verfügbar.",
         "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
         "THREAD_WITHOUT_ROOT": "Konversationsangaben ohne exportierte erste Nachricht wurden ausgelassen; die Nachrichten selbst reisen mit.",
         "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen."

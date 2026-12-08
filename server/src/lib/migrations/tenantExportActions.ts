@@ -7,6 +7,7 @@ import { AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
+import { productArtifactFileIds } from './exportArtifacts';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import {
   TenantExportJobRepository,
@@ -86,14 +87,18 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
   }
   entities.sort((left, right) => right.count - left.count);
 
-  const fileTotals = await db
-    .table('external_files')
-    .where({ is_deleted: false })
+  // A stored export artifact is a file row the export itself never carries, so
+  // the estimate must not promise its bytes either.
+  const artifactFiles = [...await productArtifactFileIds(knex, tenant)];
+  const tenantFiles = () => {
+    const query = db.table('external_files').where({ is_deleted: false });
+    return artifactFiles.length > 0 ? query.whereNotIn('file_id', artifactFiles) : query;
+  };
+
+  const fileTotals = await tenantFiles()
     .select(knex.raw('count(*)::int AS count'), knex.raw('coalesce(sum(file_size), 0)::bigint AS bytes'))
     .first();
-  const oversizeFiles = await db
-    .table('external_files')
-    .where({ is_deleted: false })
+  const oversizeFiles = await tenantFiles()
     .where('file_size', '>', AMP_LIMITS.attachmentBytes)
     .count({ count: '*' })
     .first();

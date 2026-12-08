@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Um atributo de inventário sem campo declarado foi deixado de fora.",
         "DOCUMENTS_COMMERCIAL": "{{count}} documentos gerados pelo faturamento ou ligados a ele, e o conteúdo que depende deles, foram deixados de fora.",
         "DOCUMENTS_RESTRICTED": "{{count}} documentos privados, em rascunho, comerciais ou não classificados, e o conteúdo que depende deles, foram deixados de fora.",
+        "PRODUCT_ARTIFACTS": "{{count}} arquivos produzidos por uma exportação anterior deste inquilino foram deixados de fora; continuam disponíveis em Exportações.",
         "FOLDER_RULE_UNCLASSIFIED": "Uma regra de arquivamento para conteúdo comercial ou não classificado foi deixada de fora.",
         "THREAD_WITHOUT_ROOT": "Os dados de conversas sem a primeira mensagem exportada foram deixados de fora; as mensagens em si acompanham a exportação.",
         "PARENT_UNAVAILABLE": "{{entity}}: os registros cujo registro superior obrigatório não está nesta exportação foram deixados de fora."

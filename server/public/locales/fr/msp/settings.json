@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
         "DOCUMENTS_COMMERCIAL": "{{count}} documents issus de la facturation ou liés au commerce, ainsi que le contenu qui en dépend, ont été laissés de côté.",
         "DOCUMENTS_RESTRICTED": "{{count}} documents privés, en brouillon, commerciaux ou non classés, ainsi que le contenu qui en dépend, ont été laissés de côté.",
+        "PRODUCT_ARTIFACTS": "{{count}} fichiers produits par une exportation antérieure de ce locataire ont été laissés de côté ; ils restent disponibles dans Exportations.",
         "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
         "THREAD_WITHOUT_ROOT": "Les informations de conversation sans premier message exporté ont été laissées de côté ; les messages eux-mêmes sont inclus.",
         "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté."

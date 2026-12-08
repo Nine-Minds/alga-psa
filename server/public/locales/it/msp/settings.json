@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attributo di inventario senza un campo dichiarato è stato escluso.",
         "DOCUMENTS_COMMERCIAL": "{{count}} documenti generati dalla fatturazione o collegati ad essa, insieme ai contenuti che dipendono da loro, sono stati esclusi.",
         "DOCUMENTS_RESTRICTED": "{{count}} documenti privati, in bozza, commerciali o non classificati, insieme ai contenuti che dipendono da loro, sono stati esclusi.",
+        "PRODUCT_ARTIFACTS": "{{count}} file prodotti da un’esportazione precedente di questo tenant sono stati esclusi; restano disponibili in Esportazioni.",
         "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
         "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
         "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi."

@@ -172,13 +172,15 @@ export class StorageService {
         throw new Error('Uploaded stream size did not match the declared size');
       }
       const { knex } = await createTenantKnex(tenant);
-      const file = await FileStoreModel.create(knex, {
+      // Metadata rides on the insert: a caller that marks what kind of artifact
+      // this row is (a tenant export package, say) must never see a window in
+      // which the row exists unmarked.
+      return await FileStoreModel.create(knex, {
         fileId, file_name: uploaded.path.split('/').pop()!, original_name: originalName,
         mime_type: uploaded.mime_type, file_size: uploaded.size, storage_path: uploaded.path,
         uploaded_by_id: options.uploaded_by_id,
+        metadata: options.metadata,
       });
-      if (options.metadata) await FileStoreModel.updateMetadata(knex, file.file_id, options.metadata);
-      return file;
     }
 
     /** Stream a non-image upload through size/type/hash stages into a provider write session. */

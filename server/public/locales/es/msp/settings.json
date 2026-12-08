@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
         "DOCUMENTS_COMMERCIAL": "Se omitieron {{count}} documentos generados por la facturación o vinculados a ella, junto con el contenido que depende de ellos.",
         "DOCUMENTS_RESTRICTED": "Se omitieron {{count}} documentos privados, en borrador, comerciales o sin clasificar, junto con el contenido que depende de ellos.",
+        "PRODUCT_ARTIFACTS": "Se omitieron {{count}} archivos generados por una exportación anterior de este inquilino; siguen disponibles en Exportaciones.",
         "FOLDER_RULE_UNCLASSIFIED": "Se omitió una regla de archivado para contenido comercial o sin clasificar.",
         "THREAD_WITHOUT_ROOT": "Se omitieron los datos de conversaciones sin un primer mensaje exportado; los mensajes en sí viajan en la exportación.",
         "PARENT_UNAVAILABLE": "{{entity}}: se omitieron los registros cuyo registro superior obligatorio no está en esta exportación."

@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Een inventariskenmerk zonder gedeclareerd veld is weggelaten.",
         "DOCUMENTS_COMMERCIAL": "{{count}} documenten die uit de facturatie komen of daaraan gekoppeld zijn, en de inhoud die daarvan afhangt, zijn weggelaten.",
         "DOCUMENTS_RESTRICTED": "{{count}} privé-, concept-, commerciële of niet-geclassificeerde documenten, en de inhoud die daarvan afhangt, zijn weggelaten.",
+        "PRODUCT_ARTIFACTS": "{{count}} bestanden die een eerdere export van deze tenant heeft gemaakt, zijn weggelaten; ze blijven beschikbaar bij Exports.",
         "FOLDER_RULE_UNCLASSIFIED": "Een opslagregel voor commerciële of niet-geclassificeerde inhoud is weggelaten.",
         "THREAD_WITHOUT_ROOT": "Gespreksgegevens zonder geëxporteerd eerste bericht zijn weggelaten; de berichten zelf reizen mee.",
         "PARENT_UNAVAILABLE": "{{entity}}: records waarvan het verplichte bovenliggende record niet in deze export zit, zijn weggelaten."

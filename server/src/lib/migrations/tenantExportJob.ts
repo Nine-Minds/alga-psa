@@ -12,6 +12,7 @@ import { runWithTenant } from '@/lib/db';
 import { getConnection } from '@/lib/db/db';
 import { AmpExportService } from './AmpExportService';
 import { writeCsvBundle } from './csvBundle';
+import { tenantExportArtifactMetadata } from './exportArtifacts';
 import {
   WorkspaceExportCancelledError,
   WorkspaceExportLimitError,
@@ -592,7 +593,7 @@ async function runTenantExport(context: {
       try {
         packageId = amp.manifest.package_id;
         stored.push(await storeArtifact({
-          tenant, userId, kind: 'amp', path: amp.path,
+          tenant, userId, exportJobId: record.exportJobId, kind: 'amp', path: amp.path,
           fileName: `alga-export-${amp.manifest.package_id}.amp`,
         }));
       } finally {
@@ -620,7 +621,7 @@ async function runTenantExport(context: {
       });
       try {
         stored.push(await storeArtifact({
-          tenant, userId, kind: 'csv', path: bundle.path,
+          tenant, userId, exportJobId: record.exportJobId, kind: 'csv', path: bundle.path,
           fileName: `alga-export-${packageId}-csv.zip`,
         }));
       } finally {
@@ -635,11 +636,14 @@ async function runTenantExport(context: {
 
 /**
  * Artifacts live in tenant storage under the tenant's own prefix, as file-store
- * rows with no `documents` row: they never appear in a document list.
+ * rows with no `documents` row: they never appear in a document list. The row
+ * is marked as product output so the next export of this tenant does not carry
+ * this one as a file.
  */
 async function storeArtifact(input: {
   tenant: string;
   userId: string;
+  exportJobId: string;
   kind: TenantExportFormat;
   path: string;
   fileName: string;
@@ -657,6 +661,7 @@ async function storeArtifact(input: {
     uploaded_by_id: input.userId,
     size,
     origin: 'system-artifact',
+    metadata: tenantExportArtifactMetadata({ exportJobId: input.exportJobId, kind: input.kind }),
   });
   return { kind: input.kind, fileId: file.file_id, fileName: input.fileName, size, sha256 };
 }

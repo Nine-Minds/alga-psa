@@ -104,6 +104,11 @@ artifacts always agree:
 | `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
 | `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. |
 
+Stored artifacts are product output, not tenant content: their file-store rows carry an
+`alga_artifact` marker, the `files` entity of a later export withholds them and declares how many
+(`PRODUCT_ARTIFACTS`), and the estimate does not count their bytes. Without that, each export would
+embed the ones before it.
+
 Text cells beginning with `=`, `+`, `-`, `@`, a tab or a carriage return are prefixed with an
 apostrophe, so no spreadsheet executes exported text. Numbers the writer formats itself — a
 minor-unit money column and the decimal column beside it — are written as numbers, negative amounts

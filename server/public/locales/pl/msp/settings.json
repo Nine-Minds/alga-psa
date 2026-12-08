@@ -2680,6 +2680,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
         "DOCUMENTS_COMMERCIAL": "Pominięto {{count}} dokumentów wygenerowanych przez rozliczenia lub z nimi powiązanych oraz zależną od nich treść.",
         "DOCUMENTS_RESTRICTED": "Pominięto {{count}} dokumentów prywatnych, roboczych, komercyjnych lub niesklasyfikowanych oraz zależną od nich treść.",
+        "PRODUCT_ARTIFACTS": "Pominięto {{count}} plików utworzonych przez wcześniejszy eksport tej organizacji; pozostają dostępne w Eksportach.",
         "FOLDER_RULE_UNCLASSIFIED": "Pominięto regułę porządkowania treści komercyjnych lub niesklasyfikowanych.",
         "THREAD_WITHOUT_ROOT": "Pominięto dane rozmów bez wyeksportowanej pierwszej wiadomości; same wiadomości są w eksporcie.",
         "PARENT_UNAVAILABLE": "{{entity}}: pominięto rekordy, których wymaganego rekordu nadrzędnego nie ma w tym eksporcie."

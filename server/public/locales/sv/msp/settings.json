@@ -2672,6 +2672,7 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
         "DOCUMENTS_COMMERCIAL": "{{count}} dokument som skapats av faktureringen eller är kopplade till den, och innehållet som beror på dem, utelämnades.",
         "DOCUMENTS_RESTRICTED": "{{count}} privata dokument, utkast, kommersiella eller oklassificerade dokument, och innehållet som beror på dem, utelämnades.",
+        "PRODUCT_ARTIFACTS": "{{count}} filer som en tidigare export av den här organisationen skapade utelämnades; de finns kvar under Exporter.",
         "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
         "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
         "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades."
