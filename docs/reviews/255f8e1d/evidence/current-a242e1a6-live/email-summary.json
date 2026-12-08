@@ -1,0 +1,24 @@
+{
+  "restricted": {
+    "found": true,
+    "uid": "1",
+    "subject": "[Ticket #Shared ticket] New Comment on Ticket: Shared ticket",
+    "file": "/tmp/255f8e1d-evidence/current-a242e1a6/restricted-comment-mail.eml",
+    "bytes": 9346,
+    "has_title": false,
+    "has_canary": false,
+    "has_shared_it": false,
+    "has_ticket_number": false
+  },
+  "control": {
+    "found": true,
+    "uid": "2",
+    "subject": "[Ticket #NOTIFY-001] New Comment on Ticket: Fixture restricted title",
+    "file": "/tmp/255f8e1d-evidence/current-a242e1a6/control-comment-mail.eml",
+    "bytes": 10023,
+    "has_title": true,
+    "has_canary": true,
+    "has_shared_it": false,
+    "has_ticket_number": true
+  }
+}

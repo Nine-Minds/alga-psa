@@ -677,6 +677,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       updated_at: zOpenApi.string().datetime().nullable().optional(),
       closed_at: zOpenApi.string().datetime().nullable().optional(),
       due_date: zOpenApi.string().nullable().optional(),
+      ticket_origin: zOpenApi.string().nullable().optional(),
+      source: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)

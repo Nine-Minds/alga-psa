@@ -42,6 +42,7 @@ describe('tenant table manifest golden order', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     expect(order).toHaveLength(646);
     expect(new Set(order).size).toBe(646);
+    expect(order).toContain('board_notification_rule_escalations');
   });
 
   it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {
