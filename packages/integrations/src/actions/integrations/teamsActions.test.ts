@@ -365,6 +365,33 @@ describe('Teams integration actions', () => {
     expect(reloaded).toEqual(saved);
   });
 
+  it('T006: excludes opt-in new_ticket category from defaults while preserving it when explicitly saved', async () => {
+    addMicrosoftProfile({
+      tenant: 'tenant-1',
+      profileId: 'profile-1',
+      clientId: 'tenant-one-client',
+      tenantId: 'tenant-one-guid',
+      secretRef: 'tenant-one-secret-ref',
+    });
+    tenantSecrets.set('tenant-1:tenant-one-secret-ref', 'tenant-one-secret');
+
+    const initialStatus = await getTeamsIntegrationStatus();
+    expect(initialStatus.success).toBe(true);
+    expect(initialStatus.integration?.notificationCategories).not.toContain('new_ticket');
+
+    const saved = await saveTeamsIntegrationSettings({
+      selectedProfileId: 'profile-1',
+      installStatus: 'active',
+      notificationCategories: ['assignment', 'customer_reply', 'new_ticket'],
+    });
+    expect(saved.success).toBe(true);
+    expect(saved.integration?.notificationCategories).toEqual(['assignment', 'customer_reply', 'new_ticket']);
+
+    const reloaded = await getTeamsIntegrationStatus();
+    expect(reloaded.success).toBe(true);
+    expect(reloaded.integration?.notificationCategories).toEqual(['assignment', 'customer_reply', 'new_ticket']);
+  });
+
   it.each([
     ['production', 'true'], ['development', undefined], ['development', 'false'], ['staging', 'staging'],
   ])('workspace keeps live Microsoft defaults in %s with emulator gate %s', async (nodeEnv, gate) => {

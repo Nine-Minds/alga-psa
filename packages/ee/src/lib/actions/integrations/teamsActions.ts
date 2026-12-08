@@ -10,7 +10,8 @@ type TeamsNotificationCategory =
   | 'customer_reply'
   | 'approval_request'
   | 'escalation'
-  | 'sla_risk';
+  | 'sla_risk'
+  | 'new_ticket';
 type TeamsAllowedAction =
   | 'assign_ticket'
   | 'add_note'

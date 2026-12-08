@@ -226,6 +226,12 @@ async function fetchMicrosoftGraphAppToken(params: {
 // a conscious admin decision. Mirrors the EE teamsActions list.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
+// Notification categories that default to disabled for new tenants. `new_ticket`
+// remains opt-in until its settings toggle is exposed and admins consciously
+// choose to receive personal Teams alerts for every newly created ticket.
+// Mirrors the EE teamsActions list.
+const TEAMS_NOTIFICATION_CATEGORIES_OPT_IN: readonly TeamsNotificationCategory[] = ['new_ticket'];
+
 /**
  * For callers that do not surface the bot-connector fields at all. Mirrors the
  * EE twin: never returned to a settings surface, where the status action and
@@ -243,7 +249,9 @@ function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
     enabledCapabilities: TEAMS_CAPABILITIES.filter(
       (capability) => !TEAMS_CAPABILITIES_OPT_IN.includes(capability)
     ) as TeamsCapability[],
-    notificationCategories: [...TEAMS_NOTIFICATION_CATEGORIES] as TeamsNotificationCategory[],
+    notificationCategories: TEAMS_NOTIFICATION_CATEGORIES.filter(
+      (category) => !TEAMS_NOTIFICATION_CATEGORIES_OPT_IN.includes(category)
+    ) as TeamsNotificationCategory[],
     notificationChannels: {} as TeamsNotificationChannels,
     allowedActions: [...TEAMS_ALLOWED_ACTIONS] as TeamsAllowedAction[],
     appId: null as string | null,
