@@ -596,6 +596,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'checklist_template_items',
   'checklist_templates',
   'board_close_rules',
+  'board_notification_rule_escalations',
   'board_notification_rule_recipients',
   'board_notification_rule_statuses',
   'board_notification_rules',

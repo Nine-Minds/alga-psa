@@ -970,6 +970,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'checklist_template_items', deletion: 'ordered' },
   { table: 'checklist_templates', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'board_close_rules', deletion: 'ordered' },
+  { table: 'board_notification_rule_escalations', deletion: 'ordered' },
   { table: 'board_notification_rule_recipients', deletion: 'ordered' },
   { table: 'board_notification_rule_statuses', deletion: 'ordered' },
   { table: 'board_notification_rules', deletion: 'ordered' },
