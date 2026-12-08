@@ -129,6 +129,31 @@ const kbArticleImportActivities = proxyActivities<{
   },
 });
 
+// AMP preparation converts and validates a whole source export in this
+// worker. The benchmark's 2-CPU container converts 0.125 MB of source per
+// second, so the largest input the storage upload limit allows needs over an
+// hour: the generic 10-minute activity timeout would kill it mid-conversion.
+// Two attempts, because the job is restartable from its stored sources but an
+// input that exhausts the memory ceiling will exhaust it again.
+const MIGRATION_PREPARE_JOB = 'migration_prepare';
+const migrationPrepareActivities = proxyActivities<{
+  executeJobHandler(input: {
+    jobId: string;
+    jobName: string;
+    tenantId: string;
+    jobExecutionId: string;
+    data: Record<string, unknown>;
+  }): Promise<{ success: boolean; error?: string; result?: Record<string, unknown> }>;
+}>({
+  startToCloseTimeout: '4h',
+  retry: {
+    maximumAttempts: 2,
+    backoffCoefficient: 2.0,
+    initialInterval: '5s',
+    maximumInterval: '60s',
+  },
+});
+
 // Define signals
 export const cancelJobSignal = defineSignal<[CancelJobSignal]>('cancelJob');
 export const updateProgressSignal = defineSignal<[UpdateProgressSignal]>('updateProgress');
@@ -253,7 +278,9 @@ export async function genericJobWorkflow(
 
     const handlerActivities = jobName === KB_ARTICLE_IMPORT_JOB
       ? kbArticleImportActivities
-      : activities;
+      : jobName === MIGRATION_PREPARE_JOB
+        ? migrationPrepareActivities
+        : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

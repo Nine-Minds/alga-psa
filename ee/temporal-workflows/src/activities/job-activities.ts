@@ -26,6 +26,11 @@ import {
   recordForwardedJobExecutionOutcome,
   waitForForwardedJobCompletion,
 } from '@alga-psa/jobs/lib/forwardedJobCompletion';
+// AMP preparation runs here, not on a web pod: that is the whole point of the
+// job. Its graph is Node-ESM clean (@alga-psa/db, storage, migration-spec) and
+// the conversion itself happens in a worker thread this handler starts, so the
+// activity thread stays responsive while a large export converts.
+import { handleMigrationPrepareJob } from '@/lib/jobs/handlers/migrationPrepareHandler';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker
@@ -39,6 +44,8 @@ const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
+const MIGRATION_PREPARE_JOB = 'migration_prepare';
+const MIGRATION_STAGE_JOB = 'migration_stage';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
@@ -68,6 +75,13 @@ type JobHandler = (
 
 const jobHandlers = new Map<string, JobHandler>();
 const forwardedJobHandlers = new Set<string>();
+/**
+ * Handlers that open their own tenant context and run far longer than a
+ * transaction should be held. They are invoked outside the activity's outer
+ * admin transaction, like forwarded ones, so a multi-minute conversion cannot
+ * hold a connection from the shared admin pool for its whole duration.
+ */
+const selfTenantedJobHandlers = new Set<string>();
 let jobHandlersInitialized = false;
 
 async function runWithTenant<T>(
@@ -257,6 +271,24 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // AMP apply uses server-bound migration appliers and the tenant database
   // connection, so Temporal forwards it to the server's registered handler.
   registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true });
+  // AMP preparation is native (FR15): conversion and validation happen in this
+  // worker's own process — in a thread with a memory ceiling — rather than
+  // being forwarded to a web pod, which is what blocked one in production.
+  try {
+    selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
+    registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
+      await handleMigrationPrepareJob(jobId, data as never);
+    });
+  } catch (error) {
+    logger.error('Failed to register migration prepare handler', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+  // Staging the validated package is still the server's work in phase 1: it
+  // writes through the server's migration graph and trusts the validation
+  // result the prepare job bound to the package checksum.
+  registerForwardedJobHandler(MIGRATION_STAGE_JOB, { strict: true });
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The
@@ -447,7 +479,7 @@ export async function executeJobHandler(input: {
       }
       return undefined;
     };
-    const result = forwardedJobHandlers.has(jobName)
+    const result = forwardedJobHandlers.has(jobName) || selfTenantedJobHandlers.has(jobName)
       ? await invokeHandler()
       : await runWithTenant(tenantId, invokeHandler);
 

@@ -260,7 +260,7 @@
       "FR15",
       "NFR2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F027",
@@ -270,7 +270,7 @@
     "prdRefs": [
       "FR15"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F028",
@@ -352,7 +352,7 @@
     "prdRefs": [
       "FR15"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F036",
