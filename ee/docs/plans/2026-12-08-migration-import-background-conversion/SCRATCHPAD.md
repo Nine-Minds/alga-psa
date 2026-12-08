@@ -198,6 +198,27 @@ starts.
   else; the third leaves CE's event loop as it is today.
 - Nothing in C01–C04 depends on this. C05's F019/F020 do, entirely.
 
+## Where the plan stands (end of the C05–C07 round)
+
+Shipped: C01–C07. Phase 1 is complete except for streaming conversion and the
+raised limits, which are its last two groups.
+
+- **C08 (streaming conversion)** not started. It is the largest remaining piece:
+  `AmpPackageBuilder.write` takes all rows at once, so incremental writes mean
+  reworking the builder and the zip writer as well as `csv/parse.ts` and
+  `csv/engine.ts`, with byte-for-byte parity over the existing fixtures. The
+  `convert-stream` benchmark stage already exists and reports itself
+  unavailable, so the measurement is ready the moment it lands.
+- **C09 (raised row limits)** deliberately not started: it depends on C08 by
+  measurement, not just by order. At the measured 203 rows/s and 5.4 KB/row,
+  5,000,000 rows of one entity would need about 6.8 hours and 27 GB of heap, so
+  raising the limit before conversion streams would advertise an import that
+  cannot finish.
+- **C10/C11 (phase 2: worker-loadable staging, native apply)** not started.
+  C05's hand-off (the forwarded `migration_stage` job) is what C10 removes, and
+  the appliers' `@alga-psa/assets/actions` import is still the one server-action
+  dependency in the way.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package
