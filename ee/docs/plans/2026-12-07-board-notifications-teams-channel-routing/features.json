@@ -80,7 +80,7 @@
   {
     "id": "F014",
     "description": "Teams bot handler captures conversationUpdate and installationUpdate activities when the bot is added to a team or channel and persists trusted channel conversation references (conversation_id, service_url, team_id, channel name metadata) into teams_conversation_references.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {

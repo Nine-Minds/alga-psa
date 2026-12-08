@@ -7,6 +7,7 @@ import { getTeamsRuntimeAvailability } from '../getTeamsRuntimeAvailability';
 import { buildTeamsAvailabilityJsonResponse } from '../teamsAvailabilityResponses';
 import {
   BotConnectorRequestError,
+  isTrustedServiceUrl,
   sendBotActivity,
   updateBotActivity,
 } from './teamsBotConnector';
@@ -69,9 +70,16 @@ import {
   type TeamsNlTargetCandidate,
 } from './teamsNlIntent';
 
+export interface TeamsBotActivityMember {
+  id?: string | null;
+  aadObjectId?: string | null;
+  name?: string | null;
+}
+
 export interface TeamsBotActivity {
   type?: string;
   id?: string | null;
+  action?: string | null;
   replyToId?: string | null;
   channelId?: string | null;
   serviceUrl?: string | null;
@@ -86,6 +94,8 @@ export interface TeamsBotActivity {
     id?: string | null;
     name?: string | null;
   } | null;
+  membersAdded?: TeamsBotActivityMember[] | null;
+  membersRemoved?: TeamsBotActivityMember[] | null;
   conversation?: {
     id?: string | null;
     conversationType?: string | null;
@@ -94,6 +104,16 @@ export interface TeamsBotActivity {
     tenant?: {
       id?: string | null;
     } | null;
+    team?: {
+      id?: string | null;
+      aadGroupId?: string | null;
+      name?: string | null;
+    } | null;
+    channel?: {
+      id?: string | null;
+      name?: string | null;
+    } | null;
+    eventType?: string | null;
   } | null;
 }
 
@@ -138,6 +158,8 @@ export interface TeamsBotResponseActivity {
     conversationType?: string;
     /** Contact attribution for guest-intake replies (no PSA user involved). */
     guestContactId?: string;
+    /** Suppress outbound Bot Framework reply for silent lifecycle acks / rejections. */
+    suppressOutboundReply?: boolean;
   };
 }
 
@@ -406,6 +428,90 @@ function getTeamsTenantId(activity: TeamsBotActivity): string | null {
 
 function getConversationType(activity: TeamsBotActivity): string {
   return normalizeOptionalString(activity.conversation?.conversationType) || 'unknown';
+}
+
+type TeamsChannelLifecycleEvent = 'install' | 'remove' | 'ignore' | null;
+
+function isTeamOrChannelScope(activity: TeamsBotActivity): boolean {
+  const conversationType = normalizeOptionalString(activity.conversation?.conversationType);
+  if (conversationType === 'channel') {
+    return true;
+  }
+  if (conversationType === 'personal' || conversationType === 'groupChat') {
+    return false;
+  }
+  return Boolean(
+    normalizeOptionalString(activity.channelData?.team?.id) ||
+      normalizeOptionalString(activity.channelData?.channel?.id)
+  );
+}
+
+function classifyChannelLifecycleEvent(activity: TeamsBotActivity): TeamsChannelLifecycleEvent {
+  const activityType = normalizeOptionalString(activity.type);
+  if (activityType !== 'installationUpdate' && activityType !== 'conversationUpdate') {
+    return null;
+  }
+
+  if (!isTeamOrChannelScope(activity)) {
+    return null;
+  }
+
+  if (activityType === 'installationUpdate') {
+    const action = normalizeOptionalString(activity.action)?.toLowerCase() ?? null;
+    if (action === 'remove' || action === 'remove-upgrade') {
+      return 'remove';
+    }
+    if (!action || action === 'add' || action === 'add-upgrade') {
+      return 'install';
+    }
+    return 'ignore';
+  }
+
+  const eventType = normalizeOptionalString(activity.channelData?.eventType)?.toLowerCase() ?? null;
+  const membersAdded = Array.isArray(activity.membersAdded) ? activity.membersAdded : [];
+  const membersRemoved = Array.isArray(activity.membersRemoved) ? activity.membersRemoved : [];
+  const recipientId = normalizeOptionalString(activity.recipient?.id);
+  const botAdded = Boolean(
+    recipientId &&
+      membersAdded.some((member) => normalizeOptionalString(member?.id) === recipientId)
+  );
+
+  if (botAdded) {
+    return 'install';
+  }
+
+  if (
+    eventType === 'teammemberremoved' ||
+    eventType === 'channeldeleted' ||
+    eventType === 'teamdeleted' ||
+    eventType === 'teamarchived'
+  ) {
+    return 'remove';
+  }
+
+  if (membersRemoved.length > 0 && membersAdded.length === 0) {
+    return 'remove';
+  }
+
+  if (
+    eventType === 'channelcreated' ||
+    eventType === 'channelrenamed' ||
+    eventType === 'channelrestored'
+  ) {
+    return 'install';
+  }
+
+  if (membersAdded.length > 0) {
+    // When the bot's own recipient id is present and not among membersAdded,
+    // another team member joined rather than the bot itself.
+    return recipientId ? 'ignore' : 'install';
+  }
+
+  if (eventType === 'teammemberadded' || membersRemoved.length === 0) {
+    return 'install';
+  }
+
+  return 'ignore';
 }
 
 function getActivityMicrosoftAccountId(activity: TeamsBotActivity): string | null {
@@ -2156,6 +2262,8 @@ export async function handleTeamsBotActivity(
 ): Promise<TeamsBotResponseActivity> {
   const conversationType = getConversationType(activity);
   const conversationId = normalizeOptionalString(activity.conversation?.id);
+  const channelLifecycleEvent = classifyChannelLifecycleEvent(activity);
+  const effectiveConversationType = channelLifecycleEvent ? 'channel' : conversationType;
   // Verified token claims win over body identity fields; the activity value
   // is only the fallback when no verified identity is available.
   const getMicrosoftAccountId = (source: TeamsBotActivity): string | null =>
@@ -2164,25 +2272,93 @@ export async function handleTeamsBotActivity(
     explicitTenantId: options.tenantIdHint || undefined,
     microsoftTenantId:
       options.verifiedIdentity?.microsoftTenantId || getTeamsTenantId(activity) || undefined,
-    requiredCapability: 'personal_bot',
+    requiredCapability: channelLifecycleEvent ? undefined : 'personal_bot',
     // Client-tenant fallback discovery (clients.entra_tenant_id) trusts only
-    // the verified JWT tid — never the body-derived channelData value.
-    verifiedSenderMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || undefined,
+    // the verified JWT tid — never the body-derived channelData value. Skip
+    // client-tenant fallback on channel lifecycle installs so external client
+    // tenants cannot register channel references under an MSP tenant.
+    verifiedSenderMicrosoftTenantId: channelLifecycleEvent
+      ? undefined
+      : options.verifiedIdentity?.microsoftTenantId || undefined,
     allowedPsaTenants: options.verifiedIdentity?.allowedPsaTenants ?? null,
   });
 
   const baseMetadata: TeamsBotResponseActivity['metadata'] = {
-    conversationType,
+    conversationType: effectiveConversationType,
     ...(tenantContext.status === 'resolved' ? { tenantId: tenantContext.tenantId } : {}),
   };
 
   if (tenantContext.status !== 'resolved') {
+    if (channelLifecycleEvent) {
+      return buildMessageResponse(tenantContext.message, {
+        metadata: {
+          ...baseMetadata,
+          commandId: 'channel_install_rejected',
+          suppressOutboundReply: true,
+        },
+      });
+    }
     return buildMessageResponse(tenantContext.message, {
       attachments: [
         buildCard('Teams personal bot unavailable', tenantContext.message),
       ],
       metadata: baseMetadata,
     });
+  }
+
+  // Team/channel installation and membership lifecycle events run before the
+  // channel_bot command gate and before linked-user resolution so installing
+  // the bot into a team succeeds even when the installing admin has no linked
+  // Alga account (or `from` is omitted), without posting noisy prompts into
+  // the channel.
+  if (channelLifecycleEvent) {
+    if (channelLifecycleEvent !== 'install') {
+      return buildMessageResponse('Ignored Teams channel lifecycle event.', {
+        metadata: {
+          ...baseMetadata,
+          commandId: 'channel_lifecycle_ignored',
+          suppressOutboundReply: true,
+        },
+      });
+    }
+
+    const serviceUrl = normalizeOptionalString(activity.serviceUrl);
+    if (!serviceUrl || !isTrustedServiceUrl(serviceUrl)) {
+      console.warn('[teams-bot] rejected channel install with untrusted or missing serviceUrl', {
+        tenantId: tenantContext.tenantId,
+        activityType: activity.type,
+        serviceUrl: serviceUrl ?? null,
+      });
+      return buildMessageResponse(
+        'Rejected Teams channel installation because the serviceUrl is missing or untrusted.',
+        {
+          metadata: {
+            ...baseMetadata,
+            commandId: 'channel_install_rejected',
+            suppressOutboundReply: true,
+          },
+        }
+      );
+    }
+
+    const persisted = await upsertTeamsConversationReference({
+      tenantId: tenantContext.tenantId,
+      activity,
+      channelInstall: true,
+    });
+
+    return buildMessageResponse(
+      persisted
+        ? 'Recorded Teams channel conversation reference.'
+        : 'Skipped Teams channel conversation reference capture.',
+      {
+        metadata: {
+          ...baseMetadata,
+          commandId: persisted ? 'channel_install' : 'channel_install_rejected',
+          suppressOutboundReply: true,
+        },
+      }
+    );
   }
 
   await upsertTeamsConversationReference({
@@ -2597,10 +2773,11 @@ export async function handleTeamsBotActivityRequest(
 
   const url = new URL(request.url);
   const tenantIdHint = url.searchParams.get('tenantId') || url.searchParams.get('tenant');
+  const channelLifecycleEvent = classifyChannelLifecycleEvent(activity);
   const availability = await getTeamsRuntimeAvailability({
     explicitTenantId: tenantIdHint,
     microsoftTenantId: identity.microsoftTenantId || getTeamsTenantId(activity),
-    requiredCapability: 'personal_bot',
+    requiredCapability: channelLifecycleEvent ? undefined : 'personal_bot',
   });
   if (availability && availability.enabled === false) {
     return buildTeamsAvailabilityJsonResponse(availability);
@@ -2624,7 +2801,12 @@ export async function handleTeamsBotActivityRequest(
     normalizeOptionalString(response.metadata?.tenantId) ??
     (identity.allowedPsaTenants?.length === 1 ? identity.allowedPsaTenants[0] : null);
 
-  if (serviceUrl && conversationId && (await isBotConnectorConfigured(psaTenant))) {
+  if (
+    !response.metadata?.suppressOutboundReply &&
+    serviceUrl &&
+    conversationId &&
+    (await isBotConnectorConfigured(psaTenant))
+  ) {
     const primary = buildWireActivity(response, true);
     const fallback = buildWireActivity(response, false);
     const hasAdaptive = Boolean(response.adaptiveAttachments && response.adaptiveAttachments.length > 0);

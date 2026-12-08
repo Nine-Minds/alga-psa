@@ -38,7 +38,7 @@
   {
     "id": "T007",
     "description": "DB integration (S3): Teams bot conversationUpdate/installationUpdate handler persists channel conversation_id, trusted service_url, team_id, and channel display metadata in teams_conversation_references and rejects untrusted service URLs.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F014"]
   },
   {
