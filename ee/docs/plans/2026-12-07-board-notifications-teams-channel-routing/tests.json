@@ -62,7 +62,7 @@
   {
     "id": "T011",
     "description": "DB integration & CE guard (S4): TICKET_CREATED, TICKET_STATUS_CHANGED, and customer TICKET_COMMENT_ADDED honor rule filters, suppress email when deliver_email = false while sending in-app/push, invoke the chat channel seam after commit with deterministic dedupe keys, and listAvailableChatNotificationChannelsAction returns empty cleanly in CE.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F020", "F021"]
   },
   {
