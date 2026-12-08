@@ -50,7 +50,7 @@ describe('workflow designer asset catalog grouping from runtime registrations', 
 
     expect(action).toMatchObject({ id: 'assets.find', label: 'Find Assets' });
     expect(action?.inputFieldNames).toEqual(
-      ['asset_type', 'client_id', 'conditions', 'limit', 'on_not_found', 'rmm_managed']
+      ['asset_type', 'client_id', 'conditions', 'include_out_of_service', 'limit', 'on_not_found', 'rmm_managed']
     );
     // `clients` and the two summary fields are what make "one ticket per
     // client" and a readable ticket body buildable without a grouping
@@ -76,5 +76,26 @@ describe('workflow designer asset catalog grouping from runtime registrations', 
 
     expect(owning.map((entry) => entry.groupKey)).toEqual(['asset']);
     expect(catalog().some((entry) => entry.groupKey === 'app:assets')).toBe(false);
+  });
+
+  // `designer.palette.groups.<groupKey>.label` drives the palette tile, the
+  // pipeline card title and the config section heading, and the English file
+  // is what the per-locale i18n audit holds every other locale to. A built-in
+  // group that is missing from it is therefore untranslated on all eleven
+  // locales, with no gate catching it — so this asserts the parity directly.
+  it('gives every built-in group a translatable label and description', async () => {
+    const [{ readFileSync }, { dirname, resolve }, { fileURLToPath }] = await Promise.all([
+      import('node:fs'), import('node:path'), import('node:url'),
+    ]);
+    const localeFile = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../../server/public/locales/en/msp/workflows.json'
+    );
+    const groups = JSON.parse(readFileSync(localeFile, 'utf8')).designer.palette.groups;
+
+    for (const record of catalog().filter((entry) => entry.tileKind !== 'app')) {
+      expect(groups[record.groupKey]?.label, record.groupKey).toBeTruthy();
+      expect(groups[record.groupKey]?.description, record.groupKey).toBeTruthy();
+    }
   });
 });

@@ -1288,6 +1288,10 @@
           "label": "Ticket",
           "description": "Ticketacties"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Selecteer de apparaten die aan een voorwaarde voldoen, zoals openstaande patches of een verouderde laatste verbinding."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contactacties"
@@ -1315,6 +1319,10 @@
         "crm": {
           "label": "CRM",
           "description": "CRM-acties"
+        },
+        "activities": {
+          "label": "Activiteiten",
+          "description": "Activiteitengroepen van gebruikers oplossen en activiteiten zoals tickets daarin plaatsen."
         },
         "transform": {
           "label": "Transformeren",

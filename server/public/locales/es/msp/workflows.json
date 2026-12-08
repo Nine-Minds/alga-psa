@@ -1288,6 +1288,10 @@
           "label": "Ticket",
           "description": "Acciones de ticket"
         },
+        "asset": {
+          "label": "Activo",
+          "description": "Seleccione los dispositivos que cumplen una condición, como parches pendientes o una última conexión obsoleta."
+        },
         "contact": {
           "label": "Contacto",
           "description": "Acciones de contacto"
@@ -1315,6 +1319,10 @@
         "crm": {
           "label": "CRM",
           "description": "Acciones de CRM"
+        },
+        "activities": {
+          "label": "Actividades",
+          "description": "Resuelva los grupos de actividades de los usuarios y archive en ellos actividades como tickets."
         },
         "transform": {
           "label": "Transformar",

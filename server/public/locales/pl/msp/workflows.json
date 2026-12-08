@@ -1288,6 +1288,10 @@
           "label": "Zgłoszenie",
           "description": "Akcje zgłoszenia"
         },
+        "asset": {
+          "label": "Zasób",
+          "description": "Wybierz urządzenia spełniające warunek, na przykład oczekujące aktualizacje lub przestarzałe ostatnie połączenie."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Akcje kontaktu"
@@ -1315,6 +1319,10 @@
         "crm": {
           "label": "CRM",
           "description": "Akcje CRM"
+        },
+        "activities": {
+          "label": "Aktywności",
+          "description": "Rozpoznawaj grupy aktywności użytkowników i przypisuj do nich aktywności, takie jak zgłoszenia."
         },
         "transform": {
           "label": "Przekształć",

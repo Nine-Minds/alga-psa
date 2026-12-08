@@ -1166,6 +1166,10 @@
           "label": "Ticket",
           "description": "Ticket actions"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Select the devices matching a condition, such as pending patches or a stale check-in."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contact actions"
@@ -1193,6 +1197,10 @@
         "crm": {
           "label": "CRM",
           "description": "CRM actions"
+        },
+        "activities": {
+          "label": "Activities",
+          "description": "Resolve user activity groups and file activities like tickets into them."
         },
         "transform": {
           "label": "Transform",

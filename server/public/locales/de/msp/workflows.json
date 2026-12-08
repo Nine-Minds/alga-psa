@@ -1288,6 +1288,10 @@
           "label": "Ticket",
           "description": "Ticket-Aktionen"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Geräte auswählen, die eine Bedingung erfüllen, etwa ausstehende Patches oder eine veraltete letzte Verbindung."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontakt-Aktionen"
@@ -1315,6 +1319,10 @@
         "crm": {
           "label": "CRM",
           "description": "CRM-Aktionen"
+        },
+        "activities": {
+          "label": "Aktivitäten",
+          "description": "Aktivitätsgruppen von Benutzern auflösen und Aktivitäten wie Tickets darin einordnen."
         },
         "transform": {
           "label": "Transformieren",
