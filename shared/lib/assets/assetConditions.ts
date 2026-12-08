@@ -28,10 +28,31 @@ import { tenantDb } from '@alga-psa/db';
  * leftover readings.
  */
 
-/** `assets.agent_status`, as written by the RMM sync. */
+/** `assets.agent_status`, as written by the RMM sync. A closed set: every provider is normalised to it. */
 export const ASSET_AGENT_STATUSES = ['online', 'offline', 'overdue', 'unknown'] as const;
-/** `antivirus_status` on the workstation/server extension row. */
+
+/**
+ * The `antivirus_status` vocabulary the product itself uses — NinjaOne is
+ * normalised to it (getAntivirusInfo) and `assetSummary` reads 'at_risk' to
+ * raise a security issue.
+ *
+ * Deliberately NOT an enum on the condition: it is a suggestion, not a
+ * constraint. Level.io copies the provider's own word through
+ * (`device.security.antivirus_status` → 'good'), and the column is a plain
+ * varchar(50) with no check constraint, so a fleet can legitimately store
+ * values outside this list. An enum here would make those devices
+ * unselectable while pretending the stored data were normalised.
+ */
 export const ASSET_ANTIVIRUS_STATUSES = ['protected', 'at_risk', 'unknown'] as const;
+
+/**
+ * `asset_statuses.kind` values that mean the device is not in service. Must
+ * stay in step with the asset_statuses_kind_check constraint
+ * (server/migrations/20261009121000_create_asset_statuses.cjs); kept local
+ * rather than imported so this module stays free of a packages/assets
+ * dependency.
+ */
+export const ASSET_OUT_OF_SERVICE_STATUS_KINDS = ['undeployable', 'archived'] as const;
 
 const dayWindow = z.number().int().min(1).max(3650);
 
@@ -81,10 +102,12 @@ export const assetConditionsSchema = z.object({
       'Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%.'
     ),
   antivirus_status: z
-    .enum(ASSET_ANTIVIRUS_STATUSES)
+    .string()
+    .min(1)
+    .max(50)
     .optional()
     .describe(
-      "Matches the antivirus status on the device's workstation or server record. Devices reporting no antivirus status do not match."
+      `Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is ${ASSET_ANTIVIRUS_STATUSES.join(', ')}, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match.`
     ),
 });
 
@@ -94,12 +117,24 @@ export type AssetConditions = z.infer<typeof assetConditionsSchema>;
  * Which devices the conditions are evaluated over. `rmm_managed` mirrors
  * `applyAssetListFilters`: managed means both rmm_provider and rmm_device_id
  * are present, so a half-written mapping does not count as managed.
+ *
+ * `include_out_of_service` is the one place this deliberately differs from the
+ * MSP asset list, which shows every status. A device keeps its last reported
+ * patch counts after it is retired, so a monthly "ticket the devices with
+ * pending updates" run would raise work for hardware that left the floor
+ * months ago. Out-of-service devices are therefore excluded unless asked for.
  */
 export const assetConditionScopeSchema = z.object({
   client_id: z.string().uuid().optional().describe('Restrict to one client'),
   asset_type: z.string().min(1).optional().describe('Restrict to one asset type slug, e.g. workstation'),
   asset_types: z.array(z.string().min(1)).optional().describe('Restrict to any of several asset type slugs'),
   rmm_managed: z.boolean().optional().describe('True restricts to RMM-managed devices, false to unmanaged ones'),
+  include_out_of_service: z
+    .boolean()
+    .optional()
+    .describe(
+      'Include devices whose status is inactive or retired (any tenant status of kind undeployable or archived). Off by default, so automation does not raise work for hardware that has left service. Devices with no status, or a status the registry does not define, are always included.'
+    ),
 });
 
 export type AssetConditionScope = z.infer<typeof assetConditionScopeSchema>;
@@ -182,12 +217,35 @@ function daysAfter(now: Date, days: number): string {
   return new Date(now.getTime() + days * 86_400_000).toISOString();
 }
 
-/** The scope predicates, AND-ed onto the query. */
+/**
+ * The scope predicates, AND-ed onto the query.
+ *
+ * Out-of-service devices are excluded with a correlated NOT EXISTS rather than
+ * a join: it costs nothing on the calls that do not ask for it, and it has the
+ * NULL semantics a scope needs in the opposite direction to a condition — a
+ * device whose status is null, or names a status the registry does not define,
+ * is KEPT. A scope must not silently hide assets. The tenant is bound inside
+ * the subquery as well as outside so Citus can route it to one shard
+ * (asset_statuses is tenant-distributed and colocated with assets).
+ */
 export function applyAssetConditionScope(
   query: Knex.QueryBuilder,
-  scope: AssetConditionScope | null | undefined
+  options: Pick<AssetConditionQueryOptions, 'conn' | 'tenant' | 'scope'>
 ): Knex.QueryBuilder {
-  if (!scope) return query;
+  // Note the default holds with no scope at all: omitting the scope must not
+  // widen the selection to retired hardware.
+  const scope = options.scope ?? {};
+
+  if (!scope.include_out_of_service) {
+    query.whereNotExists(
+      options.conn
+        .select(options.conn.raw('1'))
+        .from('asset_statuses')
+        .where('asset_statuses.tenant', options.tenant)
+        .whereRaw('"asset_statuses"."slug" = "assets"."status"')
+        .whereIn('asset_statuses.kind', [...ASSET_OUT_OF_SERVICE_STATUS_KINDS])
+    );
+  }
 
   if (scope.client_id) {
     query.where('assets.client_id', scope.client_id);
@@ -221,7 +279,7 @@ export function applyAssetConditions(
   query: Knex.QueryBuilder,
   options: AssetConditionQueryOptions
 ): Knex.QueryBuilder {
-  applyAssetConditionScope(query, options.scope);
+  applyAssetConditionScope(query, options);
 
   const conditions = options.conditions;
   if (!conditions) return query;
@@ -256,7 +314,10 @@ export function applyAssetConditions(
   }
 
   if (conditions.antivirus_status !== undefined) {
-    query.whereRaw(`${ANTIVIRUS_SQL} = ?`, [conditions.antivirus_status]);
+    // Case-insensitive: providers whose own word is copied through are not
+    // consistent about case ('good' vs 'Good'), and a condition that misses on
+    // capitalisation would read as "no device is at risk".
+    query.whereRaw(`lower(${ANTIVIRUS_SQL}) = lower(?)`, [conditions.antivirus_status]);
   }
 
   return query;

@@ -12,6 +12,12 @@ import {
 } from './shared';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import {
+  createAssetReadContext,
+  filterReadableAssets,
+  type AssetAuthUser,
+  type AssetReadAuthorizationContext,
+} from '@alga-psa/authorization/assetReadAuthorization';
+import {
   assetConditionsSchema,
   buildAssetConditionQuery,
   toAssetConditionSignals,
@@ -26,6 +32,39 @@ function tenantScopedTable(
 ): Knex.QueryBuilder {
   return tenantDb(tx.trx, tx.tenantId).table(table);
 }
+
+/**
+ * The actor's asset read context, built from the canonical module the asset UI
+ * uses so a workflow denies wherever the UI denies. `asset:read` as a coarse
+ * permission is not the asset read boundary: a bundle can narrow it to the
+ * actor's own client, their team's devices or a client portfolio, and a client
+ * user carries their client on the users row. Resolving the real user_type
+ * rather than asserting 'internal' leaves that decision to the rules — unlike
+ * the maintenance actions, finding devices is a read.
+ */
+async function createAssetReadContextForActor(
+  tx: Pick<TenantTxContext, 'tenantId' | 'trx' | 'actorUserId'>
+): Promise<AssetReadAuthorizationContext> {
+  const actor = await tenantScopedTable(tx, 'users')
+    .where('user_id', tx.actorUserId)
+    .first<{ user_type?: string | null; client_id?: string | null }>();
+  const userType: AssetAuthUser['user_type'] =
+    actor?.user_type === 'client' || actor?.user_type === 'service' || actor?.user_type === 'internal'
+      ? actor.user_type
+      : 'internal';
+  return createAssetReadContext(tx.trx, tx.tenantId, {
+    user_id: tx.actorUserId,
+    user_type: userType,
+    clientId: actor?.client_id ?? null,
+  });
+}
+
+/**
+ * How many candidate rows `assets.find` will read before giving up on filling
+ * its cap. Reached only when record-level authorization rejects most matches;
+ * ten pages at the hard cap of 500.
+ */
+const ASSET_FIND_MAX_CANDIDATE_SCAN = 5_000;
 
 export function registerAssetActions(): void {
   registerAssetMaintenanceActions();
@@ -70,7 +109,11 @@ export function registerAssetActions(): void {
     warranty_days_remaining: z.number().nullable(),
     disk_utilization_percent: z.number().nullable(),
     antivirus_status: z.string().nullable(),
-    summary: z.string().describe('One line naming the device and the signal values behind the match'),
+    summary: z
+      .string()
+      .describe(
+        'One language-neutral line: the device name, then the signals behind the match as field=value pairs. Compose your own wording per device with compose_text if you need a sentence in a specific language.'
+      ),
   });
 
   type MatchedAsset = z.infer<typeof matchedAssetSchema>;
@@ -85,23 +128,36 @@ export function registerAssetActions(): void {
 
   const day = (value: string | null): string | null => (value ? value.slice(0, 10) : null);
 
-  /** The signals worth naming, in a fixed order so the text is stable run to run. */
+  /**
+   * The signals behind the match, as `field=value` pairs in a fixed order so
+   * the text is stable run to run.
+   *
+   * Deliberately wordless. This text lands in a ticket body, and a ticket is
+   * read on surfaces AlgaPSA translates into eleven locales — but it is
+   * composed here on the workflow worker, which has no request locale, so
+   * `getServerTranslation` would fall back to English however it were called
+   * (see packages/auth/src/lib/localizeActionError.ts). English prose here
+   * would reintroduce exactly what assetSignals.ts was refactored to remove:
+   * hardcoded English showing through on every other locale. Naming the
+   * output fields instead keeps the line language-neutral, and the tokens are
+   * the ones the author already binds in the designer. An author who wants a
+   * sentence in their own language composes it per device with compose_text
+   * inside the forEach — only the array as a whole is beyond the expression
+   * allowlist.
+   */
   function summaryLine(asset: Omit<MatchedAsset, 'summary'>): string {
     const parts: string[] = [];
-    if (asset.pending_patches !== null) parts.push(`${asset.pending_patches} pending patches`);
-    if (asset.failed_patches !== null) parts.push(`${asset.failed_patches} failed patches`);
-    if (asset.agent_status) parts.push(`agent ${asset.agent_status}`);
-    if (asset.last_seen_at) parts.push(`last seen ${day(asset.last_seen_at)}`);
-    if (asset.last_reboot_at) parts.push(`last reboot ${day(asset.last_reboot_at)}`);
-    if (asset.warranty_days_remaining !== null) {
-      parts.push(
-        asset.warranty_days_remaining < 0
-          ? `warranty expired ${Math.abs(asset.warranty_days_remaining)}d ago`
-          : `warranty ends in ${asset.warranty_days_remaining}d`
-      );
+    if (asset.pending_patches !== null) parts.push(`pending_patches=${asset.pending_patches}`);
+    if (asset.failed_patches !== null) parts.push(`failed_patches=${asset.failed_patches}`);
+    if (asset.agent_status) parts.push(`agent_status=${asset.agent_status}`);
+    if (asset.last_seen_at) parts.push(`last_seen_at=${day(asset.last_seen_at)}`);
+    if (asset.last_reboot_at) parts.push(`last_reboot_at=${day(asset.last_reboot_at)}`);
+    if (asset.warranty_end_date) parts.push(`warranty_end_date=${day(asset.warranty_end_date)}`);
+    if (asset.warranty_days_remaining !== null) parts.push(`warranty_days_remaining=${asset.warranty_days_remaining}`);
+    if (asset.disk_utilization_percent !== null) {
+      parts.push(`disk_utilization_percent=${Math.round(asset.disk_utilization_percent)}`);
     }
-    if (asset.disk_utilization_percent !== null) parts.push(`disk ${Math.round(asset.disk_utilization_percent)}% used`);
-    if (asset.antivirus_status) parts.push(`antivirus ${asset.antivirus_status}`);
+    if (asset.antivirus_status) parts.push(`antivirus_status=${asset.antivirus_status}`);
     const head = asset.name === asset.asset_tag ? asset.name : `${asset.name} (${asset.asset_tag})`;
     return parts.length ? `${head} — ${parts.join(', ')}` : head;
   }
@@ -122,6 +178,12 @@ export function registerAssetActions(): void {
         .boolean()
         .optional()
         .describe('True restricts to devices with an RMM agent, false to devices without one. Leave empty for both.'),
+      include_out_of_service: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Include devices whose status is inactive or retired. Off by default: a retired device keeps its last reported patch counts, so a monthly run would otherwise raise work for hardware that has left the floor.'
+        ),
       conditions: assetConditionsSchema
         .optional()
         .describe('Device conditions, all of which must hold. Leave empty to list every asset in scope.'),
@@ -141,7 +203,9 @@ export function registerAssetActions(): void {
       assets: z.array(matchedAssetSchema),
       clients: z.array(matchedClientSchema).describe('The same devices grouped by client, for one ticket per client'),
       count: z.number().int(),
-      truncated: z.boolean().describe('True when more devices matched than the limit returned'),
+      truncated: z
+        .boolean()
+        .describe('True when more devices matched than were returned — raise the limit or narrow the conditions'),
       first_asset: matchedAssetSchema.nullable(),
       summary_markdown: z.string().describe('Bulleted list of every matched device, for a ticket body'),
     }),
@@ -164,8 +228,7 @@ export function registerAssetActions(): void {
       const limit = input.limit ?? 100;
       const now = new Date(ctx.nowIso());
 
-      // One row past the cap tells truncation from an exact fill.
-      const rows = (await buildAssetConditionQuery({
+      const candidateQuery = () => buildAssetConditionQuery({
         conn: tx.trx,
         tenant: tx.tenantId,
         now,
@@ -174,11 +237,44 @@ export function registerAssetActions(): void {
           client_id: input.client_id,
           asset_type: input.asset_type,
           rmm_managed: input.rmm_managed,
+          include_out_of_service: input.include_out_of_service,
         },
-      }).limit(limit + 1)) as unknown as AssetConditionRow[];
+      });
 
-      const truncated = rows.length > limit;
-      const assets: MatchedAsset[] = rows.slice(0, limit).map((row) => {
+      // Record-level asset authorization is decided per row, so which devices
+      // the actor may see is not known until the candidates have been
+      // authorized. Authorizing only the first `limit` rows would hand a
+      // bundle-narrowed actor an empty list whenever their readable devices
+      // sort late, so scan the ordered candidates in pages until the cap is
+      // filled — bounded by ASSET_FIND_MAX_CANDIDATE_SCAN, because a workflow
+      // step must not become a full-table walk just because the actor can read
+      // almost nothing.
+      //
+      // A page is one row past the cap, so an actor who may read everything is
+      // still served by a single query whose extra row doubles as the
+      // truncation probe: the statement this action always ran.
+      const authorization = await createAssetReadContextForActor(tx);
+      const scanPageSize = limit + 1;
+      const scanBound = Math.max(ASSET_FIND_MAX_CANDIDATE_SCAN, scanPageSize);
+      const readable: AssetConditionRow[] = [];
+      let scanned = 0;
+      let candidatesRemain = true;
+
+      while (readable.length <= limit && scanned < scanBound && candidatesRemain) {
+        const pageSize = Math.min(scanPageSize, scanBound - scanned);
+        const page = (await candidateQuery()
+          .offset(scanned)
+          .limit(pageSize)) as unknown as AssetConditionRow[];
+        scanned += page.length;
+        candidatesRemain = page.length === pageSize;
+        if (page.length === 0) break;
+        readable.push(...await filterReadableAssets(tx.trx, tx.tenantId, authorization, page));
+      }
+
+      // Either more readable devices than the cap, or candidates still unread
+      // at the scan bound: both mean the caller is not seeing everything.
+      const truncated = readable.length > limit || (candidatesRemain && scanned >= scanBound);
+      const assets: MatchedAsset[] = readable.slice(0, limit).map((row) => {
         const signals: AssetConditionSignals = toAssetConditionSignals(row, now);
         const base = {
           asset_id: row.asset_id,
@@ -223,6 +319,9 @@ export function registerAssetActions(): void {
         scoped_to_client: Boolean(input.client_id),
         asset_type: input.asset_type ?? null,
         rmm_managed: input.rmm_managed ?? null,
+        include_out_of_service: input.include_out_of_service,
+        // The gap between the two is what record-level authorization removed.
+        candidates_scanned: scanned,
         result_count: assets.length,
         client_count: clients.length,
         limit,

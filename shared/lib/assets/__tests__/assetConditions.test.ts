@@ -70,13 +70,49 @@ describe('assetConditionBaseQuery', () => {
     expect(sql).toContain(`where "assets"."tenant" = '${TENANT}'`);
   });
 
-  it('adds no predicate when no condition and no scope is given', () => {
-    const sql = build({}, {});
+  it('adds no condition predicate when no condition is given', () => {
+    const sql = build({}, { include_out_of_service: true });
 
     expect(sql).not.toContain('pending');
     expect(sql).not.toContain('exists');
     expect(sql).not.toContain('"assets"."client_id" =');
     expect(sql).not.toContain('"assets"."asset_type"');
+  });
+});
+
+describe('out-of-service scope', () => {
+  it('excludes inactive and retired devices by default, with the tenant bound inside', () => {
+    // A retired device keeps its last reported patch counts, so a monthly run
+    // must not raise work for hardware that has left the floor.
+    const sql = build();
+
+    expect(sql).toContain('not exists (select 1 from "asset_statuses"');
+    // Citus routes to one shard only when the tenant is bound inside too.
+    expect(sql).toContain(`"asset_statuses"."tenant" = '${TENANT}'`);
+    expect(sql).toContain('"asset_statuses"."slug" = "assets"."status"');
+    expect(sql).toContain(`"asset_statuses"."kind" in ('undeployable', 'archived')`);
+  });
+
+  it('holds that default when no scope object is given at all', () => {
+    // Omitting the scope must not widen the selection to retired hardware.
+    const conn = compiler();
+    const query = assetConditionBaseQuery({ conn, tenant: TENANT });
+    applyAssetConditions(query, { conn, tenant: TENANT, now: NOW });
+
+    expect(query.toString()).toContain('not exists (select 1 from "asset_statuses"');
+  });
+
+  it('drops the exclusion when every status is asked for', () => {
+    expect(build({}, { include_out_of_service: true })).not.toContain('asset_statuses');
+  });
+
+  it('keeps a device whose status the registry does not define', () => {
+    // NOT EXISTS, not a join: a null or unregistered status finds no row to
+    // exclude on, so the device stays. A scope must never hide assets.
+    const sql = build();
+
+    expect(sql).not.toContain('inner join "asset_statuses"');
+    expect(sql).not.toContain('"asset_statuses"."kind" is null');
   });
 });
 
@@ -153,9 +189,20 @@ describe('condition predicates', () => {
     expect(sql).toContain(`ELSE '[]'::jsonb`);
   });
 
-  it('matches antivirus status across whichever extension row exists', () => {
+  it('matches antivirus status across whichever extension row exists, ignoring case', () => {
+    // The column is a plain varchar with no check constraint and Level.io
+    // copies the provider's own word through, so the stored value may differ
+    // in case from the one the author typed.
     expect(build({ antivirus_status: 'at_risk' }))
-      .toContain(`COALESCE("wa"."antivirus_status", "sa"."antivirus_status") = 'at_risk'`);
+      .toContain(`lower(COALESCE("wa"."antivirus_status", "sa"."antivirus_status")) = lower('at_risk')`);
+  });
+
+  it('matches a provider vocabulary outside AlgaPSA\'s own three values', () => {
+    // Level.io stores device.security.antivirus_status verbatim — 'good' is a
+    // real stored value, and an enum here would make those devices
+    // unselectable.
+    expect(assetConditionsSchema.parse({ antivirus_status: 'good' })).toEqual({ antivirus_status: 'good' });
+    expect(build({ antivirus_status: 'good' })).toContain(`lower('good')`);
   });
 
   it('ANDs every supplied condition', () => {
@@ -231,8 +278,10 @@ describe('assetConditionsSchema', () => {
     expect(() => assetConditionsSchema.parse({ last_reboot_older_than_days: -1 })).toThrow();
     expect(() => assetConditionsSchema.parse({ disk_utilization_at_least_percent: 0 })).toThrow();
     expect(() => assetConditionsSchema.parse({ disk_utilization_at_least_percent: 101 })).toThrow();
+    // agent_status stays an enum: every provider is normalised to that closed
+    // set, unlike antivirus_status.
     expect(() => assetConditionsSchema.parse({ agent_status: 'sleeping' })).toThrow();
-    expect(() => assetConditionsSchema.parse({ antivirus_status: 'fine' })).toThrow();
+    expect(() => assetConditionsSchema.parse({ antivirus_status: '' })).toThrow();
   });
 
   it('allows a warranty window of zero days — "already due or expired"', () => {

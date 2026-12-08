@@ -23,6 +23,12 @@ const state = vi.hoisted(() => ({
   rows: [] as any[],
   captured: [] as CapturedKnexQuery[],
   denied: '',
+  actor: { user_type: 'internal', client_id: null } as Record<string, unknown>,
+  /** asset_ids record-level authorization refuses. */
+  unreadable: new Set<string>(),
+  authorizedBatches: [] as string[][],
+  /** When set, successive candidate pages come from here instead of `rows`. */
+  pages: null as any[][] | null,
 }));
 
 vi.mock('../../../registries/actionRegistry', () => ({
@@ -32,6 +38,21 @@ vi.mock('../../../registries/actionRegistry', () => ({
 // The maintenance actions have their own suite; registering them here would
 // drag their ticket-creation dependencies into this one.
 vi.mock('../assetMaintenance', () => ({ registerAssetMaintenanceActions: () => undefined }));
+
+// The canonical asset read boundary. Mocked so this suite can pin that
+// assets.find consults it at all and honours its verdict; the rules it
+// evaluates are packages/authorization's own subject.
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
+  createAssetReadContext: vi.fn(async (_trx: unknown, tenant: string, user: unknown) => ({
+    subject: { tenant, user },
+    authorizationKernel: {},
+    requestCache: {},
+  })),
+  filterReadableAssets: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, assets: any[]) => {
+    state.authorizedBatches.push(assets.map((asset) => asset.asset_id));
+    return assets.filter((asset) => !state.unreadable.has(asset.asset_id));
+  }),
+}));
 
 vi.mock('../shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../shared')>()),
@@ -44,8 +65,15 @@ vi.mock('../shared', async (importOriginal) => ({
   },
 }));
 
-const trx = recordingKnex(state.captured, () => ({ rows: state.rows, command: 'SELECT' })) as any;
+// The actor lookup and the candidate read share one connection, so the canned
+// response is chosen by the statement rather than by call order.
+const trx = recordingKnex(state.captured, ({ sql }) => {
+  if (/ from "users"/.test(sql)) return { rows: [state.actor], command: 'SELECT' };
+  const rows = state.pages ? state.pages.shift() ?? [] : state.rows;
+  return { rows, command: 'SELECT' };
+}) as any;
 
+import { createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
 import { registerAssetActions } from '../assets';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -85,6 +113,9 @@ async function find(input: Record<string, unknown> = {}) {
   return action.outputSchema.parse(output);
 }
 
+/** The candidate reads, without the actor lookup the read context needs. */
+const candidateQueries = () => state.captured.filter((query) => / from "assets"/.test(query.sql));
+
 describe('assets.find', () => {
   beforeAll(() => registerAssetActions());
   beforeEach(() => {
@@ -92,6 +123,10 @@ describe('assets.find', () => {
     state.captured.length = 0;
     state.rows = [];
     state.denied = '';
+    state.actor = { user_type: 'internal', client_id: null };
+    state.unreadable = new Set();
+    state.authorizedBatches = [];
+    state.pages = null;
   });
 
   it('registers one discoverable read action under Business Operations', () => {
@@ -117,8 +152,9 @@ describe('assets.find', () => {
       limit: 25,
     });
 
-    expect(state.captured).toHaveLength(1);
-    const { sql, bindings } = state.captured[0];
+    // An actor who may read everything is served by a single candidate read.
+    expect(candidateQueries()).toHaveLength(1);
+    const { sql, bindings } = candidateQueries()[0];
     // Tenant scoping is the facade's, not the action's — but it must be there.
     expect(bindings).toContain(TENANT);
     expect(bindings).toContain(CLIENT_B);
@@ -136,7 +172,7 @@ describe('assets.find', () => {
 
     await find({});
 
-    const { sql, bindings } = state.captured[0];
+    const { sql, bindings } = candidateQueries()[0];
     expect(sql).not.toContain('"assets"."client_id" =');
     expect(sql).not.toContain('"assets"."asset_type" =');
     expect(sql).not.toContain('rmm_provider" is not null');
@@ -183,19 +219,47 @@ describe('assets.find', () => {
 
     const result = await find({ conditions: { pending_patches_at_least: 1 } });
 
-    expect(result.assets[0].summary).toBe('WS-001 — 14 pending patches, 2 failed patches, agent offline, last seen 2026-11-01');
-    expect(result.assets[1].summary).toBe('Reception PC (WS-002) — 3 pending patches, disk 91% used');
+    expect(result.assets[0].summary)
+      .toBe('WS-001 — pending_patches=14, failed_patches=2, agent_status=offline, last_seen_at=2026-11-01');
+    expect(result.assets[1].summary).toBe('Reception PC (WS-002) — pending_patches=3, disk_utilization_percent=91');
     expect(result.assets[1].disk_utilization_percent).toBe(91.2);
     expect(result.summary_markdown).toBe(`- ${result.assets[0].summary}\n- ${result.assets[1].summary}`);
   });
 
-  it('names a warranty that has already lapsed as expired, not as negative days left', async () => {
+  it('keeps the generated device text free of any one language', async () => {
+    // This text lands in a ticket body, which is read on surfaces AlgaPSA
+    // translates into eleven locales — but it is composed on the workflow
+    // worker, which has no request locale, so English prose here would show
+    // through untranslated everywhere. Field names, not words.
+    state.rows = [
+      row({ pending_patches: 14, failed_patches: 2, agent_status: 'offline', antivirus_status: 'at_risk' }),
+      row({ asset_id: '55555555-5555-4555-8555-555555555556', warranty_end_date: '2026-11-07T12:00:00.000Z' }),
+    ];
+
+    const result = await find({});
+
+    const fields = Object.keys(result.assets[0]);
+    for (const asset of result.assets) {
+      const [head, signals] = asset.summary.split(' — ');
+      // The only free text is the device's own name and tag.
+      expect(head).toBe(asset.name);
+      // Everything else is `field=value`: no word that would need translating,
+      // and every name is an output field the author already binds.
+      for (const part of signals.split(', ')) {
+        expect(part, part).toMatch(/^[a-z_]+=[^ ]+$/);
+        expect(fields, part).toContain(part.split('=')[0]);
+      }
+    }
+    expect(result.summary_markdown).toBe(result.assets.map((asset) => `- ${asset.summary}`).join('\n'));
+  });
+
+  it('reports a lapsed warranty as negative days remaining rather than a phrase', async () => {
     state.rows = [row({ warranty_end_date: '2026-11-07T12:00:00.000Z' })];
 
     const result = await find({ conditions: { warranty_ends_within_days: 30 } });
 
     expect(result.assets[0].warranty_days_remaining).toBe(-30);
-    expect(result.assets[0].summary).toBe('WS-001 — warranty expired 30d ago');
+    expect(result.assets[0].summary).toBe('WS-001 — warranty_end_date=2026-11-07, warranty_days_remaining=-30');
   });
 
   it('reports nothing for a device type with no extension row and no agent', async () => {
@@ -234,9 +298,9 @@ describe('assets.find', () => {
     expect(result.clients.map((group) => group.client_id)).toEqual([CLIENT_A, CLIENT_B]);
     expect(result.clients[0]).toMatchObject({ client_name: 'Acme', count: 2 });
     expect(result.clients[0].assets.map((asset) => asset.name)).toEqual(['A', 'C']);
-    expect(result.clients[0].summary_markdown).toBe('- A — 4 pending patches\n- C — 9 pending patches');
+    expect(result.clients[0].summary_markdown).toBe('- A — pending_patches=4\n- C — pending_patches=9');
     expect(result.clients[1]).toMatchObject({ client_id: CLIENT_B, count: 1 });
-    expect(result.clients[1].summary_markdown).toBe('- B — 7 pending patches');
+    expect(result.clients[1].summary_markdown).toBe('- B — pending_patches=7');
   });
 
   it('returns an empty result rather than failing when nothing matches', async () => {
@@ -256,6 +320,66 @@ describe('assets.find', () => {
     expect(state.captured).toHaveLength(0);
   });
 
+  it('excludes devices the actor cannot read at record level', async () => {
+    // asset:read is a coarse gate, not the asset read boundary: a bundle can
+    // narrow it to the actor's own client, team or portfolio, and the asset UI
+    // filters every row through the canonical rule. A lookup must deny
+    // wherever the UI denies.
+    const hidden = '55555555-5555-4555-8555-555555555552';
+    state.rows = [
+      row({ asset_id: '55555555-5555-4555-8555-555555555551', name: 'Mine', asset_tag: 'Mine' }),
+      row({ asset_id: hidden, name: 'Not mine', asset_tag: 'Not mine', client_id: CLIENT_B, client_name: 'Globex' }),
+    ];
+    state.unreadable = new Set([hidden]);
+
+    const result = await find({});
+
+    expect(result.assets.map((asset) => asset.name)).toEqual(['Mine']);
+    expect(result.count).toBe(1);
+    // The hidden device must not survive anywhere in the output, including the
+    // grouped shape and the text destined for a ticket body.
+    expect(result.clients.map((group) => group.client_id)).toEqual([CLIENT_A]);
+    expect(result.summary_markdown).not.toContain('Not mine');
+    // Every candidate row was offered to the boundary, not just the first.
+    expect(state.authorizedBatches).toEqual([[result.assets[0].asset_id, hidden]]);
+  });
+
+  it('builds the read context from the actor on the users row, not a hardcoded type', async () => {
+    state.actor = { user_type: 'client', client_id: CLIENT_B };
+    state.rows = [row()];
+
+    await find({});
+
+    expect(createAssetReadContext).toHaveBeenCalledWith(trx, TENANT, {
+      user_id: ACTOR,
+      user_type: 'client',
+      clientId: CLIENT_B,
+    });
+  });
+
+  it('keeps scanning past unreadable candidates rather than returning a short list', async () => {
+    // A bundle-narrowed actor whose readable devices sort late would otherwise
+    // get an empty list from a full first page.
+    const page = (start: number, count: number) => Array.from({ length: count }, (_, index) => row({
+      asset_id: `55555555-5555-4555-8555-5555555555${String(start + index).padStart(2, '0')}`,
+      name: `A${start + index}`,
+      asset_tag: `A${start + index}`,
+    }));
+    const first = page(10, 3);
+    const second = page(20, 1);
+    state.pages = [first, second];
+    state.unreadable = new Set(first.map((candidate) => candidate.asset_id));
+
+    const result = await find({ limit: 2 });
+
+    expect(result.assets.map((asset) => asset.name)).toEqual(['A20']);
+    expect(result.truncated).toBe(false);
+    // Second page asked for at an offset past the first, not the same rows again.
+    const offsets = candidateQueries().map((query) => query.bindings[query.bindings.length - 1]);
+    expect(candidateQueries()).toHaveLength(2);
+    expect(offsets[1]).toBe(3);
+  });
+
   it('logs the shape of the run without logging the matched devices', async () => {
     state.rows = [row({ pending_patches: 12 })];
 
@@ -268,6 +392,8 @@ describe('assets.find', () => {
       client_count: 1,
       limit: 100,
       truncated: false,
+      // The gap to result_count is what record-level authorization removed.
+      candidates_scanned: 1,
     }));
   });
 
@@ -275,5 +401,19 @@ describe('assets.find', () => {
     const action = state.actions.find((candidate) => candidate.id === 'assets.find');
     expect(() => action.inputSchema.parse({ limit: 501 })).toThrow();
     expect(action.inputSchema.parse({}).limit).toBe(100);
+  });
+
+  it('leaves retired hardware out unless it is asked for', async () => {
+    // A retired device keeps its last reported patch counts, so a monthly run
+    // would otherwise raise work for hardware that has left the floor.
+    state.rows = [row()];
+
+    await find({});
+    expect(candidateQueries()[0].sql).toContain('not exists (select 1 from "asset_statuses"');
+    expect(candidateQueries()[0].bindings).toContain('archived');
+
+    state.captured.length = 0;
+    await find({ include_out_of_service: true });
+    expect(candidateQueries()[0].sql).not.toContain('asset_statuses');
   });
 });
