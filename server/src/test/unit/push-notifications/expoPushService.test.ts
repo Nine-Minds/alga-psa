@@ -29,6 +29,7 @@ vi.mock('expo-server-sdk', () => {
 import {
   sendPushNotifications,
   buildTicketPushMessage,
+  buildGenericPushMessage,
   buildScheduleReminderPushMessage,
 } from '../../../lib/pushNotifications/expoPushService';
 
@@ -103,6 +104,94 @@ describe('expoPushService', () => {
         priority: 'low',
       });
       expect(low.data.priority).toBe('low');
+    });
+  });
+
+  describe('buildGenericPushMessage', () => {
+    it('builds a generic push message with default normal priority and omits ticket/task IDs', () => {
+      const msg = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'Maintenance window starting soon',
+        tenant: 'tenant-1',
+      });
+
+      expect(msg).toEqual({
+        to: 'ExponentPushToken[abc]',
+        sound: 'default',
+        title: 'Workflow Alert',
+        body: 'Maintenance window starting soon',
+        data: {
+          kind: 'generic',
+          priority: 'normal',
+        },
+        priority: 'high',
+        interruptionLevel: 'active',
+        channelId: 'alga-priority-normal',
+      });
+      expect(msg.data).not.toHaveProperty('ticketId');
+      expect(msg.data).not.toHaveProperty('taskId');
+      expect(msg.data).not.toHaveProperty('link');
+    });
+
+    it('maps high and low priorities to OS delivery fields identically to ticket messages', () => {
+      const base = {
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'Check queue',
+        tenant: 'tenant-1',
+      };
+
+      const high = buildGenericPushMessage({ ...base, priority: 'high' });
+      expect(high).toMatchObject({
+        priority: 'high',
+        interruptionLevel: 'time-sensitive',
+        channelId: 'alga-priority-high',
+        sound: 'default',
+      });
+      expect(high.data).toEqual({ kind: 'generic', priority: 'high' });
+
+      const low = buildGenericPushMessage({ ...base, priority: 'low' });
+      expect(low).toMatchObject({
+        priority: 'normal',
+        interruptionLevel: 'passive',
+        channelId: 'alga-priority-low',
+        sound: null,
+      });
+      expect(low.data).toEqual({ kind: 'generic', priority: 'low' });
+    });
+
+    it('includes optional link when non-empty and omits blank/null links', () => {
+      const withLink = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'See report',
+        tenant: 'tenant-1',
+        link: '/msp/reports/daily',
+      });
+      expect(withLink.data).toEqual({
+        kind: 'generic',
+        link: '/msp/reports/daily',
+        priority: 'normal',
+      });
+
+      const withNullLink = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'No link',
+        tenant: 'tenant-1',
+        link: null,
+      });
+      expect(withNullLink.data).toEqual({ kind: 'generic', priority: 'normal' });
+
+      const withBlankLink = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'Blank link',
+        tenant: 'tenant-1',
+        link: '   ',
+      });
+      expect(withBlankLink.data).toEqual({ kind: 'generic', priority: 'normal' });
     });
   });
 

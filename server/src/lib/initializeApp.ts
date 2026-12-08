@@ -18,6 +18,8 @@ import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
+import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
+import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
 import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
@@ -189,6 +191,17 @@ export async function initializeApp() {
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowInAppNotificationDispatcher(async (notification) => {
+      await broadcastNotification(notification).catch((err) => {
+        logger.error('[WorkflowNotifications] Failed to broadcast notification', {
+          notificationId: notification.internal_notification_id,
+          tenant: notification.tenant,
+          userId: notification.user_id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+      runPostCreationHooks(notification);
     });
     registerWorkflowScheduleJobRunner(async () => initializeJobRunner());
     // Let vertical packages (billing, client-portal, documents) enqueue jobs
