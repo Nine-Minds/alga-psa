@@ -13,8 +13,11 @@ import { createAmpTemporaryDirectory } from './temporary';
 import { extractZipEntry, readZipDirectory, ZipFormatError, type ZipEntry } from './zip';
 
 export class AmpPackageStructureError extends Error {
-  constructor(message: string, readonly code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH' = 'AMP_INVALID_PACKAGE_STRUCTURE') {
+  readonly code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH';
+
+  constructor(message: string, code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH' = 'AMP_INVALID_PACKAGE_STRUCTURE') {
     super(message);
+    this.code = code;
     this.name = 'AmpPackageStructureError';
   }
 }

@@ -100,6 +100,48 @@
 - Worker `package.json` has no `@alga-psa/migration-*`, `storage`, `assets`,
   `inventory` or `clients` dependency.
 
+## How the worker thread loads the connectors (settled in C05)
+
+The blocker below is resolved, and not by any of the three options it listed.
+Node's own type stripping loads these sources once two small things are true:
+
+1. **No non-erasable syntax.** Strip-only mode (the stable, unflagged kind in
+   Node 22.18+ and 26) refuses parameter properties. There were exactly four,
+   found with `tsc --erasableSyntaxOnly`: `AmpPackageBuilder`,
+   `AmpPackageStructureError`, `ZipFormatError` and
+   `AmpConnectorValidationError`. Each became a declared field and an
+   assignment. `@alga-psa/core/formatters` has one too but resolves to its
+   built `dist` at runtime, so it does not matter.
+2. **A resolver for the extensionless relative imports.**
+   `packages/migration-connectors/worker/extensionlessResolve.mjs` is a 20-line
+   `resolve` hook that retries a missing relative specifier with `.ts` and as a
+   directory index. `registerSourceLoader.mjs` registers it, and the thread is
+   started with `execArgv: ['--import', <that file>]` — hooks are not inherited
+   across the boundary, so each thread registers its own.
+
+No `tsx`, no experimental flag, no second build of the three packages, and the
+same `.mjs` entry (`worker/conversionWorker.mjs`) runs in every host: the
+compiled Temporal worker, a CE `next start` server and a vitest run all resolve
+it on disk from `packages/`, which both images carry.
+
+Verified: `packages/migration-connectors` tests (76, including the C01
+benchmark smoke, which now drives the production thread instead of its own
+tsx-dependent copy — `benchmarkConversionWorker.mjs` is gone), and
+`server/src/test/unit/migrations/conversionWorkerThread.test.ts`, which runs a
+real conversion in the thread, watches a 50 ms timer throughout it, and trips a
+16 MB ceiling to see `memory_limit`.
+
+## Test shapes in C05
+
+T004 and T006–T008/T011 are specified as DB integration in the plan and ship as
+unit tests over the real modules (fake knex, real package files, real thread):
+this round had no provisioned integration database, and the existing
+`ampMigrationPipeline.integration.test.ts` already covers staging against
+Postgres. T009/T010 are real integration tests of the thread. The DB-level
+prepare pipeline (storage + Postgres end to end) is still worth adding when an
+integration environment is at hand; the descriptions in `tests.json` say what
+each test actually is.
+
 ## The worker thread needs a loadable build (found while implementing C01)
 
 C05 assumes a worker thread can be pointed at the conversion code. It cannot,

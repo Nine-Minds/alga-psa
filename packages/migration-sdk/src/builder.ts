@@ -38,7 +38,11 @@ export function canonicalAttachmentsSha256(rows: readonly { sha256: string; size
  * from the spec allowlists — caller data supplies values, never identifiers.
  */
 export class AmpPackageBuilder {
-  constructor(private readonly path: string) {}
+  private readonly path: string;
+
+  constructor(path: string) {
+    this.path = path;
+  }
 
   write(manifest: AmpManifestInput, rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[] = []): AmpManifest {
     for (const table of Object.keys(rows)) {

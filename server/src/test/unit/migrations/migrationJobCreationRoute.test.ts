@@ -1,17 +1,23 @@
 /**
- * The job-creation endpoint's refusals, driven through the route with the
- * upload-session table stubbed: a file id that is not a completed
+ * The job-creation endpoint, driven through the route with the upload-session
+ * table stubbed.
+ *
+ * Two kinds of claim: the refusals — a file id that is not a completed
  * migration-source upload in the caller's tenant, and a file set that does not
- * satisfy the connector's rules. Both must be refused before any job row
- * exists.
+ * satisfy the connector's rules, both refused before any job row exists — and
+ * the hand-off, that a created job schedules `migration_prepare` and that a
+ * failure to schedule leaves no job waiting for a conversion that will never
+ * come.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   /** Rows the upload-session lookup will find, keyed by file id. */
-  sessions: new Map<string, { file_id: string; file_name: string; declared_size: number }>(),
+  sessions: new Map<string, { file_id: string; file_name: string; declared_size: number; purpose?: string; status?: string }>(),
   inserted: [] as Record<string, unknown>[],
+  updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
   tenantDb: vi.fn(),
+  scheduleJob: vi.fn(async () => ({ jobId: 'runner-job-1' })),
 }));
 
 vi.mock('@alga-psa/core/secrets', () => ({
@@ -19,7 +25,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: {} })),
+  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: (...args: unknown[]) => {
     hoisted.tenantDb(...args);
@@ -27,25 +33,49 @@ vi.mock('@alga-psa/db', () => ({
       table: (name: string) => {
         if (name === 'document_upload_sessions') {
           let ids: string[] = [];
+          // The real lookup filters on purpose and status as well as the ids,
+          // so the stub does too: a session that is not a completed
+          // migration-source upload must not come back from it.
+          let filter: Record<string, unknown> = {};
           const builder: Record<string, unknown> = {
             whereIn: (_column: string, values: string[]) => { ids = values; return builder; },
-            andWhere: () => builder,
+            andWhere: (criteria: Record<string, unknown>) => { filter = { ...filter, ...criteria }; return builder; },
             select: async () => ids.flatMap((id) => {
               const row = hoisted.sessions.get(id);
-              return row ? [row] : [];
+              if (!row) return [];
+              const purpose = row.purpose ?? 'migration-source';
+              const status = row.status ?? 'completed';
+              if (filter.purpose !== undefined && filter.purpose !== purpose) return [];
+              if (filter.status !== undefined && filter.status !== status) return [];
+              return [row];
             }),
           };
           return builder;
         }
+        let where: Record<string, unknown> = {};
         return {
           insert: (row: Record<string, unknown>) => {
             hoisted.inserted.push(row);
             return { returning: async () => [{ migration_job_id: 'job-new' }] };
           },
+          where: (criteria: Record<string, unknown>) => {
+            where = criteria;
+            return {
+              update: async (update: Record<string, unknown>) => {
+                hoisted.updates.push({ where, update });
+                return 1;
+              },
+            };
+          },
         };
       },
     };
   },
+}));
+
+vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn(async () => undefined) }));
+vi.mock('@/lib/jobs/JobRunnerFactory', () => ({
+  getJobRunner: vi.fn(async () => ({ scheduleJob: hoisted.scheduleJob })),
 }));
 
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -82,7 +112,10 @@ describe('migration job creation endpoint', () => {
   beforeEach(() => {
     hoisted.sessions.clear();
     hoisted.inserted.length = 0;
+    hoisted.updates.length = 0;
     hoisted.tenantDb.mockClear();
+    hoisted.scheduleJob.mockClear();
+    hoisted.scheduleJob.mockResolvedValue({ jobId: 'runner-job-1' });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -107,10 +140,53 @@ describe('migration job creation endpoint', () => {
       entity_type: null,
       state: 'uploaded',
     });
-    // The ids are recorded in the order the connector expects them.
+    // The ids are recorded as they were given.
     expect(JSON.parse(hoisted.inserted[0].source_file_ids as string)).toEqual(fileIds);
     // Every read is tenant-scoped; the request never names a tenant.
     for (const call of hoisted.tenantDb.mock.calls) expect(call[1]).toBe('tenant-1');
+  });
+
+  it('schedules migration_prepare for the job it created', async () => {
+    const fileIds = await connectWiseSet();
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+
+    expect(response.status).toBe(201);
+    // Nothing converts in the request: the row exists and a background job owns
+    // the rest (FR8).
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+    expect(hoisted.scheduleJob.mock.calls[0]).toEqual([
+      'migration_prepare',
+      expect.objectContaining({ tenantId: 'tenant-1', userId: 'user-1', migrationJobId: 'job-new' }),
+    ]);
+  });
+
+  it('fails the job when preparation cannot be scheduled, rather than leaving it uploaded', async () => {
+    const fileIds = await connectWiseSet();
+    hoisted.scheduleJob.mockRejectedValueOnce(new Error('no runner'));
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+
+    expect(response.status).toBe(400);
+    expect(hoisted.updates).toEqual([{
+      where: { migration_job_id: 'job-new', state: 'uploaded' },
+      update: expect.objectContaining({ state: 'failed', failure_code: 'scheduling_failed' }),
+    }]);
+  });
+
+  it('ignores an upload session that is not a completed migration source', async () => {
+    const fileIds = await connectWiseSet();
+    // Same tenant, same file id, but the session is still receiving chunks —
+    // and a document session is not a migration source at all.
+    hoisted.sessions.set(fileIds[2], { ...hoisted.sessions.get(fileIds[2])!, status: 'active' });
+    hoisted.sessions.set(fileIds[3], { ...hoisted.sessions.get(fileIds[3])!, purpose: 'document' });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_SOURCE_FILES_UNKNOWN', files: [fileIds[2], fileIds[3]] });
+    expect(hoisted.inserted).toHaveLength(0);
+    expect(hoisted.scheduleJob).not.toHaveBeenCalled();
   });
 
   it('rejects a file id that is not a completed migration-source upload in this tenant', async () => {

@@ -9,9 +9,10 @@
  * round: it records what to convert, and the package appears later, in
  * `migration_prepare`. These columns are that record —
  *
- *  - source_file_ids: the uploaded source files, in the order the connector
- *    expects them. jsonb rather than a child table: the list is read and written
- *    whole, never queried across jobs.
+ *  - source_file_ids: the uploaded source files. jsonb rather than a child
+ *    table: the list is read and written whole, never queried across jobs.
+ *    Order is the operator's selection order; the connectors find each file by
+ *    its allowlisted name inside the directory, so nothing depends on it.
  *  - source_type / source_account_key / entity_type: which connector runs, under
  *    which source-account namespace, and (for a generic spreadsheet) what its
  *    rows are.

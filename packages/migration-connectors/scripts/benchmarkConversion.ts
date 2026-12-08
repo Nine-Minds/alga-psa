@@ -92,7 +92,12 @@ export interface StageMeasurement {
 const STAGING_BATCH_SIZE = 500;
 const NAMESPACE = 'benchmark:connectwise';
 
-/** The TypeScript loader this process runs under, for its children and threads. */
+/**
+ * The TypeScript loader this process runs under, for the per-stage children.
+ * They re-run this script, which is TypeScript; the conversion thread does not
+ * need it, because it starts the plain `.mjs` entry that ships for production
+ * and registers its own resolver.
+ */
 function typeScriptLoader(): string {
   const imported = process.execArgv.indexOf('--import');
   const loader = imported === -1 ? undefined : process.execArgv[imported + 1];
@@ -258,14 +263,15 @@ async function convertInline(inputDir: string, outputPath: string): Promise<stri
 }
 
 async function convertInWorker(inputDir: string, outputPath: string, memoryMb: number): Promise<string> {
-  const workerPath = fileURLToPath(new URL('./benchmarkConversionWorker.mjs', import.meta.url));
-  const connectorModule = new URL('../src/connectwise/index.ts', import.meta.url).href;
-  // A worker thread does not inherit module customization hooks, so it is told
-  // which loader this process is using.
-  const loaderModule = typeScriptLoader();
-  const message = await new Promise<{ ok: boolean; detail: string }>((resolve, reject) => {
+  // The production thread, not a benchmark-only copy: `migration_prepare`
+  // starts this same entry with this same loader, so what is measured here is
+  // what runs in the Temporal worker and in a CE pg-boss host.
+  const workerPath = fileURLToPath(new URL('../worker/conversionWorker.mjs', import.meta.url));
+  const loader = new URL('../worker/registerSourceLoader.mjs', import.meta.url).href;
+  const message = await new Promise<{ ok: boolean; result?: { validation?: { rowCounts?: Record<string, number> } }; failure?: { code: string; message: string } }>((resolve, reject) => {
     const worker = new Worker(workerPath, {
-      workerData: { connectorModule, loaderModule, inputDir, outputPath, namespace: NAMESPACE },
+      workerData: { task: { kind: 'connector', connector: 'connectwise-psa-csv', inputDir, outputPath, namespace: NAMESPACE } },
+      execArgv: ['--import', loader],
       // The memory ceiling under test: an input too large for it must fail the
       // job rather than take the host process down.
       resourceLimits: { maxOldGenerationSizeMb: memoryMb },
@@ -276,8 +282,9 @@ async function convertInWorker(inputDir: string, outputPath: string, memoryMb: n
       if (code === 1) reject(new Error(`worker exited ${code} (memory ceiling ${memoryMb} MB)`));
     });
   });
-  if (!message.ok) throw new Error(message.detail);
-  return `ok (worker, ceiling ${memoryMb} MB, ${message.detail})`;
+  if (!message.ok) throw new Error(`${message.failure?.code}: ${message.failure?.message}`);
+  const rows = Object.values(message.result?.validation?.rowCounts ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
+  return `ok (worker, ceiling ${memoryMb} MB, ${rows} rows)`;
 }
 
 async function convertStreaming(inputDir: string, outputPath: string): Promise<string> {

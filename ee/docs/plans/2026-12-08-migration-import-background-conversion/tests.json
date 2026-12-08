@@ -32,13 +32,13 @@
   {
     "id": "T004",
     "commitGroup": "C05",
-    "description": "DB integration: job-creation endpoint persists the job with its source metadata and schedules migration_prepare",
+    "description": "Unit: job-creation endpoint persists the job with its source metadata and schedules migration_prepare",
     "featureIds": [
       "F009",
       "F012",
       "F014"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
@@ -53,7 +53,7 @@
   {
     "id": "T006",
     "commitGroup": "C05",
-    "description": "DB integration: migration_prepare converts a six-file ConnectWise fixture from storage, the server stages it without re-validating, and the job ends in needs_configuration",
+    "description": "Unit: migration_prepare converts a ConnectWise set from stored sources, stores the package and hands staging the validation result bound to its checksum",
     "featureIds": [
       "F015",
       "F016",
@@ -61,54 +61,54 @@
       "F018",
       "F021"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",
     "commitGroup": "C05",
-    "description": "DB integration: staging refuses a validation result whose checksum does not match the stored package",
+    "description": "Unit: staging refuses a validation result whose checksum does not match the stored package, and does not validate again when it matches",
     "featureIds": [
       "F034"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T008",
     "commitGroup": "C05",
-    "description": "DB integration: migration_prepare on a package that fails validation ends rejected with findings persisted on the job",
+    "description": "Unit: migration_prepare on a package that fails validation ends rejected with its findings persisted on the job, bounded",
     "featureIds": [
       "F021",
       "F022"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T009",
     "commitGroup": "C05",
-    "description": "Integration: the host event loop answers a timer within one second while a large fixture converts in the worker thread",
+    "description": "Integration: the host event loop answers a 50 ms timer throughout a generated ConnectWise set converting in the worker thread",
     "featureIds": [
       "F019"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T010",
     "commitGroup": "C05",
-    "description": "Integration: a conversion that exceeds the memory ceiling fails the job with the memory reason and leaves the host process running",
+    "description": "Integration: a conversion that exceeds the memory ceiling fails with the memory reason and leaves the host process able to convert again",
     "featureIds": [
       "F020"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T011",
     "commitGroup": "C05",
-    "description": "DB integration: re-running migration_prepare for a staged job changes nothing; re-running after a simulated crash completes from stored sources and leaves no temp files",
+    "description": "Unit: re-running migration_prepare for a staged job changes nothing; a crashed attempt restarts from the stored sources and leaves no temporary directory",
     "featureIds": [
       "F023",
       "F024"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T012",

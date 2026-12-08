@@ -20,6 +20,9 @@ import {
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
 import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationPrepareJob, MigrationPrepareJobData } from './handlers/migrationPrepareHandler';
+import { handleMigrationStageJob, MigrationStageJobData } from './handlers/migrationStageHandler';
+import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '../migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -481,6 +484,39 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 600000, // 10 minutes for large imports
+    },
+    registerOpts
+  );
+
+  // AMP migration preparation: convert, validate and store a job's package.
+  // The CPU-bound half runs in a worker thread inside this handler, so a
+  // pg-boss host keeps answering health checks while it works. Retries are
+  // safe: an already-prepared job is a no-op and a crashed one restarts from
+  // its stored source files.
+  JobHandlerRegistry.register<MigrationPrepareJobData & BaseJobData>(
+    {
+      name: MIGRATION_PREPARE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPrepareJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
+    },
+    registerOpts
+  );
+
+  // Staging a validated package into Postgres. Separate from preparation so
+  // Enterprise can convert in the Temporal worker and still stage against the
+  // server's database graph; the validation result it trusts is bound to the
+  // package checksum.
+  JobHandlerRegistry.register<MigrationStageJobData & BaseJobData>(
+    {
+      name: MIGRATION_STAGE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationStageJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 1800000, // 30 minutes for a large package's batched inserts
     },
     registerOpts
   );

@@ -1,0 +1,396 @@
+/**
+ * `migration_prepare` — everything between an uploaded source and a staged job,
+ * off the web process.
+ *
+ * The 2026-12-08 incident was this work happening inside a request: a 57 MB
+ * ConnectWise export held a production pod's event loop for two minutes until
+ * its liveness probe killed it. Here the same work is a background job, and the
+ * two steps that own a CPU — conversion and validation — run in a worker thread
+ * with a memory ceiling, so neither the Temporal worker nor the CE server misses
+ * a heartbeat and a too-large input fails one job instead of a process.
+ *
+ * The job owns one transition at a time: `uploaded` → `converting` →
+ * `inspecting` (then `migration_stage` finishes into `needs_configuration`), or
+ * `rejected` with the validator's findings, or `failed` with a reason code.
+ * Every step is safe to repeat: an already-staged job is a no-op, and a job that
+ * died mid-conversion starts again from the source files in storage.
+ */
+import { createReadStream } from 'node:fs';
+import { open, mkdtemp, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Knex } from 'knex';
+import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { StorageService } from '@alga-psa/storage/StorageService';
+import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
+import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
+import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { getJobRunner } from '@alga-psa/jobs/runner';
+import {
+  ConversionWorkerError,
+  runConversionTask,
+  type ConversionTask,
+  type ConversionValidation,
+} from '@/lib/migrations/conversionWorker';
+import { validateConnectWiseFiles } from '@/lib/migrations/connectWiseUpload';
+import { MIGRATION_STAGE_JOB } from '@/lib/migrations/migrationJobNames';
+import {
+  MAX_PERSISTED_FAILURE_DIAGNOSTICS,
+  type MigrationFailureCode,
+} from '@/lib/migrations/migrationFailure';
+import { downloadMigrationSources } from '@/lib/migrations/migrationSourceFiles';
+import { mspManagerImportNamespace, validateMspManagerFiles } from '@/lib/migrations/mspManagerUpload';
+import { packageDigest } from '@/lib/migrations/packageFile';
+import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
+import { isMigrationSourceType, type MigrationSourceType } from '@/lib/migrations/types';
+
+export interface MigrationPrepareJobData extends Record<string, unknown> {
+  tenantId: string;
+  userId: string;
+  migrationJobId: string;
+}
+
+/**
+ * States a prepare attempt may claim. `failed` is in the set on purpose: a job
+ * whose host died mid-conversion is restartable from its stored sources, which
+ * is what makes a retry safe. `inspecting`, `rejected` and everything after
+ * staging are not — the work is already done.
+ */
+const CLAIMABLE_STATES = ['uploaded', 'converting', 'failed'] as const;
+
+/** Failures a second attempt could plausibly survive; the rest are terminal. */
+const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([
+  'source_missing',
+  'conversion_timeout',
+  'conversion_worker_unavailable',
+]);
+
+const PACKAGE_MIME = 'application/vnd.alga.amp+zip';
+
+interface MigrationJobRow {
+  migration_job_id: string;
+  state: string;
+  owner_user_id: string;
+  source_file_id: string | null;
+  source_file_name: string;
+  source_file_ids: unknown;
+  source_type: string | null;
+  source_account_key: string | null;
+  entity_type: string | null;
+}
+
+export async function handleMigrationPrepareJob(jobId: string, data: MigrationPrepareJobData): Promise<void> {
+  const { tenantId, migrationJobId, userId } = data ?? ({} as MigrationPrepareJobData);
+  if (!tenantId) throw new Error('tenantId is required in job payload');
+  if (!migrationJobId) throw new Error('migrationJobId is required in job payload');
+  if (!userId) throw new Error('userId is required in job payload');
+
+  await runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex(tenantId);
+    const db = () => tenantDb(knex, tenantId);
+    const job: MigrationJobRow | undefined = await db()
+      .table('migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .first();
+    if (!job) throw new Error(`Migration job ${migrationJobId} was not found for tenant ${tenantId}`);
+
+    // Idempotence (FR13): a package that is already validated, staged or
+    // refused is not prepared again, however often the job is delivered.
+    const claimed = await db()
+      .table('migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .whereIn('state', CLAIMABLE_STATES as unknown as string[])
+      .update({
+        state: 'converting',
+        failure_code: null,
+        failure_diagnostics: null,
+        error: null,
+        updated_at: knex.fn.now(),
+      });
+    if (!claimed) {
+      logger.info('[migration_prepare] nothing to prepare', { tenant: tenantId, migrationJobId, state: job.state });
+      return;
+    }
+
+    const directory = await mkdtemp(join(tmpdir(), 'amp-prepare-'));
+    try {
+      const prepared = await prepare(knex, tenantId, userId, job, directory);
+      if (!prepared.validation.valid) {
+        await reject(knex, tenantId, migrationJobId, prepared.validation);
+        return;
+      }
+      await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+        state: 'inspecting',
+        source_file_id: prepared.packageFileId,
+        source_file_name: prepared.packageFileName,
+        package_sha256: prepared.packageSha256,
+        updated_at: knex.fn.now(),
+      });
+      // Phase 1 (FR9a): staging runs on the server and trusts this validation
+      // result, bound to the digest above, instead of scanning the package
+      // again on a request-serving thread.
+      const runner = await getJobRunner();
+      await runner.scheduleJob(MIGRATION_STAGE_JOB, {
+        tenantId,
+        userId,
+        migrationJobId,
+        metadata: { user_id: userId, migrationJobId },
+        packageSha256: prepared.packageSha256,
+        validation: prepared.validation,
+      });
+      logger.info('[migration_prepare] package ready to stage', {
+        tenant: tenantId, migrationJobId, rowCounts: prepared.validation.rowCounts,
+      });
+    } catch (error) {
+      const code = failureCodeOf(error);
+      await fail(knex, tenantId, migrationJobId, code, error, diagnosticsOf(error));
+      logger.error('[migration_prepare] failed', {
+        tenant: tenantId, migrationJobId, failureCode: code,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      // Only a failure another attempt could survive is reported to the runner;
+      // a refused package would otherwise be converted twice more for nothing.
+      if (RETRYABLE_FAILURES.has(code)) throw error;
+    } finally {
+      // FR14: the temporary directory goes, on every path out.
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+}
+
+interface PreparedPackage {
+  validation: ConversionValidation;
+  packageFileId: string;
+  packageFileName: string;
+  packageSha256: string;
+}
+
+async function prepare(
+  knex: Knex,
+  tenant: string,
+  userId: string,
+  job: MigrationJobRow,
+  directory: string,
+): Promise<PreparedPackage> {
+  const sourceType = isMigrationSourceType(job.source_type) ? job.source_type : 'amp';
+  const fileIds = sourceFileIds(job);
+  if (fileIds.length === 0) {
+    throw new ConversionWorkerError('source_missing', `Migration job ${job.migration_job_id} names no source files`);
+  }
+
+  if (sourceType === 'amp') {
+    // The operator's own package is already the job's source artifact; it only
+    // has to come down to disk, prove it is an AMP 2 container, and be validated.
+    const [downloaded] = await downloadMigrationSources([{ fileId: fileIds[0], name: 'package.amp' }], directory);
+    if (await startsWithSqliteHeader(downloaded.path)) {
+      throw new ConversionWorkerError('unsupported_format',
+        'This file is an AMP 1.x SQLite package; AMP 2 packages are ZIP containers and there is no conversion path');
+    }
+    const validation = await convert({ kind: 'validate', packagePath: downloaded.path });
+    return {
+      validation,
+      packageFileId: downloaded.fileId,
+      packageFileName: job.source_file_name,
+      packageSha256: downloaded.sha256,
+    };
+  }
+
+  const outputPath = join(directory, 'converted.amp');
+  const task = await conversionFor(knex, tenant, job, sourceType, fileIds, directory, outputPath);
+  const validation = await convert(task);
+  if (!validation.valid) {
+    return { validation, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
+  }
+  if (!AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) {
+    throw new ConversionWorkerError('no_importable_records',
+      'The converted package carries no record any entity could import');
+  }
+
+  const { size } = await stat(outputPath);
+  try {
+    // FR27/F051: a converted package lives within the storage upload limit, the
+    // same one documents get. Checked before the upload so the job reports the
+    // size reason rather than a storage refusal.
+    await validateSystemArtifact(size);
+  } catch (error) {
+    throw new ConversionWorkerError('package_too_large',
+      `The converted package is ${size} bytes, which storage will not accept: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const packageFileName = `${job.source_file_name}.amp`;
+  const sha256 = await packageDigest(outputPath);
+  const stored = await StorageService.uploadStream(tenant, createReadStream(outputPath), packageFileName, {
+    mime_type: PACKAGE_MIME,
+    uploaded_by_id: userId,
+    size,
+    origin: 'system-artifact',
+  });
+  return { validation, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
+}
+
+/** What the thread is asked to do, and with which source files on disk. */
+async function conversionFor(
+  knex: Knex,
+  tenant: string,
+  job: MigrationJobRow,
+  sourceType: Exclude<MigrationSourceType, 'amp'>,
+  fileIds: string[],
+  directory: string,
+  outputPath: string,
+): Promise<ConversionTask> {
+  if (sourceType === 'generic') {
+    const extension = job.source_file_name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv';
+    const [downloaded] = await downloadMigrationSources([{ fileId: fileIds[0], name: `source.${extension}` }], directory);
+    // The namespace derives from the source bytes, so the same spreadsheet
+    // uploaded twice keeps its identities — including across a retry, which is
+    // why the digest comes from the download rather than from the request.
+    const defaultCurrency = (await resolveConfiguredTenantCurrency(knex, tenant)) ?? undefined;
+    return {
+      kind: 'spreadsheet',
+      inputPath: downloaded.path,
+      outputPath,
+      workDir: directory,
+      namespace: spreadsheetImportNamespace(tenant, downloaded.sha256),
+      entityType: job.entity_type ?? '',
+      sourceSystem: 'csv-upload',
+      ...(defaultCurrency ? { defaultCurrency } : {}),
+    };
+  }
+
+  // The canonical basenames come from the connector's own allowlist, never from
+  // the uploaded file names, and the set is re-checked here: the files were
+  // validated at job creation, but the job row is what this attempt reads.
+  const rows = await uploadedNames(fileIds);
+  const validated = (sourceType === 'connectwise-psa-csv' ? validateConnectWiseFiles : validateMspManagerFiles)(
+    rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null },
+  );
+  const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
+  await downloadMigrationSources(requests, directory);
+  return {
+    kind: 'connector',
+    connector: sourceType,
+    inputDir: directory,
+    outputPath,
+    namespace: mspManagerImportNamespace(tenant, job.source_account_key ?? 'default'),
+  };
+}
+
+/** The uploaded name and size behind each file id, in the job's order. */
+async function uploadedNames(
+  fileIds: string[],
+): Promise<Array<{ fileId: string; name: string; size: number }>> {
+  const files: Array<{ fileId: string; name: string; size: number }> = [];
+  for (const fileId of fileIds) {
+    // The file store is the surviving record of an upload; its session row may
+    // already have been swept. A deleted file reads as missing here.
+    const file = await StorageService.getFileMetadata(fileId).catch(() => null);
+    if (!file) {
+      throw new ConversionWorkerError('source_missing', `Migration source file ${fileId} is no longer stored`);
+    }
+    files.push({ fileId, name: String(file.original_name), size: Number(file.file_size) });
+  }
+  return files;
+}
+
+async function convert(task: ConversionTask): Promise<ConversionValidation> {
+  const result = await runConversionTask(task);
+  if (!result.validation) {
+    throw new ConversionWorkerError('conversion_failed', 'The conversion thread returned no validation result');
+  }
+  return result.validation;
+}
+
+function sourceFileIds(job: MigrationJobRow): string[] {
+  const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+  const ids = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [];
+  // A job created by the pre-background upload routes has no source list; its
+  // package is the stored artifact, which is all the .amp path needs.
+  return ids.length > 0 ? ids : job.source_file_id ? [job.source_file_id] : [];
+}
+
+async function reject(
+  knex: Knex,
+  tenant: string,
+  migrationJobId: string,
+  validation: ConversionValidation,
+): Promise<void> {
+  const diagnostics = validation.diagnostics.slice(0, MAX_PERSISTED_FAILURE_DIAGNOSTICS);
+  await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+    state: 'rejected',
+    failure_code: 'package_rejected' satisfies MigrationFailureCode,
+    failure_diagnostics: JSON.stringify(diagnostics),
+    error: summarize(diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`), validation.diagnosticCount),
+    manifest: validation.manifest ? JSON.stringify(validation.manifest) : null,
+    updated_at: knex.fn.now(),
+  });
+  await writeInspectionReport(knex, tenant, migrationJobId, diagnostics);
+}
+
+async function fail(
+  knex: Knex,
+  tenant: string,
+  migrationJobId: string,
+  code: MigrationFailureCode,
+  error: unknown,
+  diagnostics: ConversionValidation['diagnostics'],
+): Promise<void> {
+  const bounded = diagnostics.slice(0, MAX_PERSISTED_FAILURE_DIAGNOSTICS);
+  await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+    state: 'failed',
+    failure_code: code,
+    failure_diagnostics: bounded.length > 0 ? JSON.stringify(bounded) : null,
+    error: error instanceof Error ? error.message.slice(0, 2000) : String(error).slice(0, 2000),
+    completed_at: knex.fn.now(),
+    updated_at: knex.fn.now(),
+  }).catch((updateError) => {
+    logger.error('[migration_prepare] could not record the failure', { tenant, migrationJobId, updateError });
+  });
+  if (bounded.length > 0) await writeInspectionReport(knex, tenant, migrationJobId, bounded);
+}
+
+/** The findings outlive the job's own row limit: the detail view reads them here. */
+async function writeInspectionReport(
+  knex: Knex,
+  tenant: string,
+  migrationJobId: string,
+  diagnostics: ConversionValidation['diagnostics'],
+): Promise<void> {
+  const db = tenantDb(knex, tenant);
+  await db.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: 'inspection' }).delete();
+  await db.table('migration_reports').insert({
+    tenant,
+    migration_job_id: migrationJobId,
+    report_type: 'inspection',
+    summary: JSON.stringify({ diagnostics }),
+  });
+}
+
+function summarize(messages: string[], total: number): string {
+  const head = messages.slice(0, 5);
+  const remainder = total - head.length;
+  return remainder > 0 ? `${head.join(' | ')} (+${remainder} more)` : head.join(' | ');
+}
+
+function failureCodeOf(error: unknown): MigrationFailureCode {
+  return error instanceof ConversionWorkerError ? error.code : 'conversion_failed';
+}
+
+function diagnosticsOf(error: unknown): ConversionValidation['diagnostics'] {
+  return error instanceof ConversionWorkerError ? error.diagnostics : [];
+}
+
+/**
+ * AMP 1.x packages were bare SQLite files. AMP 2 is a ZIP container with no
+ * conversion path, so the job says that plainly instead of reporting an
+ * unreadable package the operator would upload again.
+ */
+async function startsWithSqliteHeader(path: string): Promise<boolean> {
+  const file = await open(path, 'r');
+  try {
+    const header = Buffer.alloc(16);
+    const { bytesRead } = await file.read(header, 0, 16, 0);
+    return bytesRead === 16 && header.toString('latin1') === 'SQLite format 3\u0000';
+  } finally {
+    await file.close();
+  }
+}

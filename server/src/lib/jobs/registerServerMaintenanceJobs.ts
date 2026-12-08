@@ -1,4 +1,4 @@
-import { cleanupAmpStaging } from '../migrations/cleanupAmpStaging';
+import { cleanupAmpStaging, cleanupMigrationSources } from '../migrations/cleanupAmpStaging';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
@@ -53,6 +53,7 @@ export function registerServerMaintenanceJobs(): void {
       const { knex } = await createTenantKnex(tenant);
       await recoverFileUploads(knex, tenant);
       await cleanupAmpStaging(knex, tenant);
+      await cleanupMigrationSources(knex, tenant);
     },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.expireDocumentUploadSessions, {

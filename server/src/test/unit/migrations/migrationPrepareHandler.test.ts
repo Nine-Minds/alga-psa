@@ -1,0 +1,274 @@
+/**
+ * The `migration_prepare` state machine (F014–F025).
+ *
+ * The thread itself is exercised for real elsewhere
+ * (`conversionWorkerThread.test.ts`); what matters here is everything around
+ * it: which states a job may be claimed from, what is written when a package is
+ * refused or a conversion fails, that the validated package is handed to
+ * staging with its digest, and that the temporary directory is gone either way.
+ */
+import { existsSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hoisted = vi.hoisted(() => ({
+  job: {} as Record<string, unknown>,
+  updates: [] as Array<{ where: Record<string, unknown>; whereIn?: [string, string[]]; update: Record<string, unknown> }>,
+  reports: [] as Record<string, unknown>[],
+  scheduled: [] as Array<[string, Record<string, unknown>]>,
+  runConversionTask: vi.fn(),
+  uploadStream: vi.fn(async () => ({ file_id: 'package-file-1' })),
+  workDirectories: [] as string[],
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
+  tenantDb: () => ({
+    table: (name: string) => {
+      const state: { where: Record<string, unknown>; whereIn?: [string, string[]] } = { where: {} };
+      const builder: Record<string, unknown> = {
+        where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
+        whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
+        first: async () => (name === 'migration_jobs' ? hoisted.job : undefined),
+        update: async (update: Record<string, unknown>) => {
+          if (name !== 'migration_jobs') return 1;
+          // The claim only succeeds from a claimable state, exactly as the
+          // conditional UPDATE in Postgres does.
+          if (state.whereIn && !state.whereIn[1].includes(String(hoisted.job.state))) return 0;
+          hoisted.updates.push({ where: state.where, whereIn: state.whereIn, update });
+          Object.assign(hoisted.job, update);
+          return 1;
+        },
+        delete: async () => 1,
+        insert: async (row: Record<string, unknown>) => {
+          if (name === 'migration_reports') hoisted.reports.push(row);
+          return [row];
+        },
+      };
+      return builder;
+    },
+  }),
+}));
+
+vi.mock('@alga-psa/storage/StorageService', () => ({
+  StorageService: {
+    getFileMetadata: vi.fn(async (fileId: string) => ({ original_name: NAME_BY_ID[fileId] ?? 'unknown.csv', file_size: 1024 })),
+    uploadStream: hoisted.uploadStream,
+  },
+}));
+vi.mock('@alga-psa/storage/config/storage', () => ({ validateSystemArtifact: vi.fn(async () => undefined) }));
+vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveConfiguredTenantCurrency: vi.fn(async () => 'USD') }));
+vi.mock('@alga-psa/jobs/runner', () => ({
+  getJobRunner: vi.fn(async () => ({
+    scheduleJob: vi.fn(async (name: string, data: Record<string, unknown>) => {
+      hoisted.scheduled.push([name, data]);
+      return { jobId: 'stage-job-1' };
+    }),
+  })),
+}));
+
+vi.mock('@/lib/migrations/migrationSourceFiles', () => ({
+  downloadMigrationSources: vi.fn(async (files: Array<{ fileId: string; name: string }>, directory: string) => {
+    hoisted.workDirectories.push(directory);
+    return files.map((file) => ({ ...file, path: `${directory}/${file.name}`, size: 1024, sha256: `sha-${file.fileId}` }));
+  }),
+}));
+
+vi.mock('@/lib/migrations/conversionWorker', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/migrations/conversionWorker')>()),
+  runConversionTask: hoisted.runConversionTask,
+}));
+
+const CONNECTWISE_IDS = [
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222',
+  '33333333-3333-4333-8333-333333333333',
+  '44444444-4444-4444-8444-444444444444',
+  '55555555-5555-4555-8555-555555555555',
+  '66666666-6666-4666-8666-666666666666',
+];
+const CONNECTWISE_NAMES = [
+  'companies.csv', 'sites.csv', 'contacts.csv', 'service_tickets.csv', 'ticket_notes.csv', 'configurations.csv',
+];
+const NAME_BY_ID: Record<string, string> = Object.fromEntries(
+  CONNECTWISE_IDS.map((id, index) => [id, CONNECTWISE_NAMES[index]]),
+);
+
+const VALID_VALIDATION = {
+  valid: true,
+  diagnostics: [],
+  diagnosticCount: 0,
+  manifest: { package_id: 'pkg-1', format_version: '2.0.0', producer_name: 'p', producer_version: '1', source_system: 'connectwise-psa', created_at: '2026-12-08T00:00:00Z' },
+  rowCounts: { organizations: 2, tickets: 5 },
+};
+
+function connectWiseJob(state: string): Record<string, unknown> {
+  return {
+    migration_job_id: 'job-1',
+    state,
+    owner_user_id: 'user-1',
+    source_file_id: null,
+    source_file_name: 'ConnectWise-PSA',
+    source_file_ids: JSON.stringify(CONNECTWISE_IDS),
+    source_type: 'connectwise-psa-csv',
+    source_account_key: 'default',
+    entity_type: null,
+  };
+}
+
+/** The thread's stand-in: writes the package the handler is about to stat. */
+function conversionProducing(validation: unknown) {
+  return vi.fn(async (task: { outputPath?: string }) => {
+    if (task.outputPath) writeFileSync(task.outputPath, 'PKpackage');
+    return { validation };
+  });
+}
+
+async function runPrepare(data?: Partial<Record<string, unknown>>): Promise<void> {
+  const { handleMigrationPrepareJob } = await import('@/lib/jobs/handlers/migrationPrepareHandler');
+  await handleMigrationPrepareJob('runner-job-1', {
+    tenantId: 'tenant-1', userId: 'user-1', migrationJobId: 'job-1', ...data,
+  } as never);
+}
+
+describe('migration_prepare', () => {
+  beforeEach(() => {
+    hoisted.updates.length = 0;
+    hoisted.reports.length = 0;
+    hoisted.scheduled.length = 0;
+    hoisted.workDirectories.length = 0;
+    hoisted.uploadStream.mockClear();
+    hoisted.runConversionTask.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('converts an uploaded ConnectWise set, stores the package and hands staging its checksum', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+
+    await runPrepare();
+
+    // uploaded -> converting -> inspecting, and the connector ran over the six
+    // allowlisted names in one temporary directory.
+    expect(hoisted.updates.map((entry) => entry.update.state)).toEqual(['converting', 'inspecting']);
+    const task = hoisted.runConversionTask.mock.calls[0][0];
+    expect(task).toMatchObject({ kind: 'connector', connector: 'connectwise-psa-csv' });
+    expect(hoisted.workDirectories[0]).toBe(dirname(task.outputPath));
+    expect(hoisted.uploadStream).toHaveBeenCalledTimes(1);
+    expect(hoisted.uploadStream.mock.calls[0][3]).toMatchObject({ origin: 'system-artifact' });
+
+    const [name, payload] = hoisted.scheduled[0];
+    expect(name).toBe('migration_stage');
+    expect(payload).toMatchObject({ tenantId: 'tenant-1', migrationJobId: 'job-1' });
+    // The digest staging will re-read is the one this package was validated at.
+    expect(payload.packageSha256).toBe(hoisted.updates[1].update.package_sha256);
+    expect(String(payload.packageSha256)).toHaveLength(64);
+    expect(hoisted.updates[1].update.source_file_id).toBe('package-file-1');
+    // FR14: nothing is left behind.
+    expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
+  it('does nothing for a job that already staged', async () => {
+    hoisted.job = { ...connectWiseJob('needs_configuration'), source_file_id: 'package-file-1' };
+
+    await runPrepare();
+
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.runConversionTask).not.toHaveBeenCalled();
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('restarts a crashed attempt from the stored source files', async () => {
+    hoisted.job = connectWiseJob('failed');
+    hoisted.job.failure_code = 'conversion_timeout';
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+
+    await runPrepare();
+
+    expect(hoisted.updates[0].update).toMatchObject({ state: 'converting', failure_code: null, failure_diagnostics: null });
+    expect(hoisted.updates.at(-1)?.update.state).toBe('inspecting');
+    expect(hoisted.scheduled).toHaveLength(1);
+  });
+
+  it('rejects a package the validator refuses, persisting its findings', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    const diagnostics = Array.from({ length: 250 }, (_, index) => ({
+      code: 'AMP_LIMIT_EXCEEDED', message: `row ${index} exceeds a limit`, table: 'tickets',
+    }));
+    hoisted.runConversionTask.mockImplementation(conversionProducing({
+      valid: false, diagnostics, diagnosticCount: 900, manifest: null, rowCounts: {},
+    }));
+
+    await runPrepare();
+
+    const rejection = hoisted.updates.at(-1)!.update;
+    expect(rejection.state).toBe('rejected');
+    expect(rejection.failure_code).toBe('package_rejected');
+    // Bounded (F022), and the count behind the bound is still visible.
+    expect(JSON.parse(String(rejection.failure_diagnostics))).toHaveLength(200);
+    expect(String(rejection.error)).toContain('+895 more');
+    expect(hoisted.reports).toHaveLength(1);
+    expect(hoisted.scheduled).toEqual([]);
+    expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
+  it('fails the job with the memory reason and does not ask for another attempt', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');
+    hoisted.runConversionTask.mockRejectedValue(
+      new ConversionWorkerError('memory_limit', 'Conversion needed more than the 768 MB this job may use'),
+    );
+
+    // A terminal failure is recorded, not rethrown: converting it twice more
+    // would exhaust the same ceiling twice more.
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'memory_limit' });
+    expect(hoisted.scheduled).toEqual([]);
+    expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
+  it('asks for another attempt when the sources could not be read', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    const { ConversionWorkerError } = await import('@/lib/migrations/conversionWorker');
+    hoisted.runConversionTask.mockRejectedValue(new ConversionWorkerError('source_missing', 'storage was unreachable'));
+
+    await expect(runPrepare()).rejects.toThrow('storage was unreachable');
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'source_missing' });
+  });
+
+  it('validates an uploaded .amp package without converting it', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'amp', source_account_key: null, entity_type: null,
+    };
+    // The .amp path reads the real file it downloaded, so write one.
+    const { downloadMigrationSources } = await import('@/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
+      hoisted.workDirectories.push(directory);
+      const path = `${directory}/package.amp`;
+      writeFileSync(path, 'PKpackage');
+      return files.map((file) => ({ ...file, path, size: 1024, sha256: 'a'.repeat(64) }));
+    });
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+
+    await runPrepare();
+
+    expect(hoisted.runConversionTask.mock.calls[0][0]).toMatchObject({ kind: 'validate' });
+    // The operator's package is already the job's artifact: nothing is stored.
+    expect(hoisted.uploadStream).not.toHaveBeenCalled();
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({
+      state: 'inspecting', source_file_id: CONNECTWISE_IDS[0], package_sha256: 'a'.repeat(64),
+    });
+  });
+});

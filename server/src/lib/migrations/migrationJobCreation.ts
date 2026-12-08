@@ -15,8 +15,12 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSessions';
+import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
+import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from './connectWiseUpload';
+import { MIGRATION_PREPARE_JOB } from './migrationJobNames';
 import {
   MspManagerUploadError,
   mspManagerImportNamespace,
@@ -30,7 +34,7 @@ import {
 } from './types';
 
 export interface CreateMigrationJobInput {
-  /** File ids from completed migration-source uploads, in connector order. */
+  /** File ids from completed migration-source uploads. */
   fileIds: unknown;
   sourceType: unknown;
   /** Source-account namespace key; only meaningful for a source export. */
@@ -146,6 +150,12 @@ export async function createMigrationJob(
     : null;
   if (accountKey !== null) mspManagerImportNamespace(tenant, accountKey);
 
+  // The runner must be the edition-aware one that also registers the handler:
+  // a job scheduled through the legacy pg-boss service in an Enterprise
+  // deployment is consumed by nothing.
+  await initializeJobRunner();
+  const runner = await getJobRunner();
+
   const [inserted] = await tenantDb(knex, tenant).table('migration_jobs').insert({
     tenant,
     owner_user_id: userId,
@@ -159,6 +169,25 @@ export async function createMigrationJob(
     entity_type: sourceType === 'generic' ? (input.entityType as string) : null,
     state: 'uploaded',
   }).returning('migration_job_id');
+  const migrationJobId = inserted.migration_job_id ?? inserted;
 
-  return { migrationJobId: inserted.migration_job_id ?? inserted, state: 'uploaded' };
+  // Preparation is the background job's work (FR8). A scheduling failure is
+  // reported rather than swallowed: the row exists, so the operator would
+  // otherwise watch an `uploaded` job that nothing will ever convert.
+  try {
+    await runner.scheduleJob(MIGRATION_PREPARE_JOB, {
+      tenantId: tenant,
+      userId,
+      migrationJobId,
+      metadata: { user_id: userId, migrationJobId },
+    });
+  } catch (error) {
+    logger.error('[migrations] could not schedule preparation', { tenant, migrationJobId, error });
+    await tenantDb(knex, tenant).table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'uploaded' })
+      .update({ state: 'failed', failure_code: 'scheduling_failed', error: 'Preparation could not be scheduled', updated_at: knex.fn.now() });
+    throw error;
+  }
+
+  return { migrationJobId, state: 'uploaded' };
 }
