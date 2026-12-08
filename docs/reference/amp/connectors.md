@@ -155,7 +155,10 @@ account needs a role with the **Read data via Public API** permission.
 
 Each feed is read as `<Feed>.json` (the OData envelope, or a bare array), or as
 `<Feed>.csv` / `<Feed>.xlsx` for the Excel and Power BI route N-able documents;
-file names and spreadsheet headers are matched case-insensitively. Downloading
+file names and spreadsheet headers are matched case-insensitively. The feeds
+may also arrive as one Excel workbook with a worksheet per feed, matched by
+worksheet name or, for generically named worksheets, by their columns; the
+upload dialog accepts such a workbook as a single file under any name. Downloading
 is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
 because a connector is pure and never holds credentials or touches the network.
 
