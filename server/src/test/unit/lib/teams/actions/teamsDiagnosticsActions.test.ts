@@ -9,6 +9,7 @@ const hoisted = vi.hoisted(() => {
     accountLinks: [] as Array<{ provider: string; provider_account_id: string | null }>,
     deliveries: [] as Array<Record<string, unknown>>,
     isBotConfigured: true,
+    botCredentialSource: 'env' as 'env' | 'profile',
     botCredentials: { appId: 'client-1', tenantId: 'bot-tenant-1', password: 'bot-secret' },
   };
 
@@ -142,8 +143,9 @@ const hoisted = vi.hoisted(() => {
     createTenantKnexMock: vi.fn(async (tenant?: string) => ({ knex, tenant })),
     hasPermissionMock: vi.fn(async () => state.hasPermission),
     listOAuthAccountLinksForUserMock: vi.fn(async () => state.accountLinks),
-    isBotConnectorConfiguredMock: vi.fn(() => state.isBotConfigured),
-    readBotCredentialsFromEnvMock: vi.fn(() => (state.isBotConfigured ? state.botCredentials : null)),
+    resolveBotCredentialsMock: vi.fn(async () =>
+      state.isBotConfigured ? { ...state.botCredentials, source: state.botCredentialSource } : null
+    ),
     sendBotActivityMock: vi.fn(async () => ({ status: 'sent' as const })),
     resolveTeamsRecordingsWebhookUrlMock: vi.fn(() => 'https://psa.example.com/api/teams/webhooks/recordings'),
   };
@@ -201,10 +203,20 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => ({
-  isBotConnectorConfigured: hoisted.isBotConnectorConfiguredMock,
-  readBotCredentialsFromEnv: hoisted.readBotCredentialsFromEnvMock,
   sendBotActivity: hoisted.sendBotActivityMock,
 }));
+
+// Only the resolution is stubbed; the source-specific operator guidance stays
+// real so the assertions below check the strings diagnostics actually emits.
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials')
+  >();
+  return {
+    ...original,
+    resolveBotCredentials: hoisted.resolveBotCredentialsMock,
+  };
+});
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/meetings/artifactSubscriptions', () => ({
   resolveTeamsRecordingsWebhookUrl: hoisted.resolveTeamsRecordingsWebhookUrlMock,
@@ -317,12 +329,12 @@ function resetTeamsState() {
     hoisted.state.accountLinks.length = 0;
     hoisted.state.deliveries.length = 0;
     hoisted.state.isBotConfigured = true;
+    hoisted.state.botCredentialSource = 'env';
     hoisted.state.botCredentials = { appId: 'client-1', tenantId: 'bot-tenant-1', password: 'bot-secret' };
     hoisted.createTenantKnexMock.mockClear();
     hoisted.hasPermissionMock.mockClear();
     hoisted.listOAuthAccountLinksForUserMock.mockClear();
-    hoisted.isBotConnectorConfiguredMock.mockClear();
-    hoisted.readBotCredentialsFromEnvMock.mockClear();
+    hoisted.resolveBotCredentialsMock.mockClear();
     hoisted.sendBotActivityMock.mockClear();
     hoisted.resolveTeamsRecordingsWebhookUrlMock.mockClear();
     hoisted.resolveTeamsRecordingsWebhookUrlMock.mockImplementation(
@@ -376,6 +388,9 @@ describe('Teams diagnostics test message action', () => {
       reason: 'bot_not_configured',
     });
     expect(hoisted.sendBotActivityMock).not.toHaveBeenCalled();
+    // T022: read fresh, so a secret added since the last inbound activity is
+    // not skipped over for the rest of the cache TTL.
+    expect(hoisted.resolveBotCredentialsMock).toHaveBeenCalledWith(TENANT, { fresh: true });
   });
 
   it('returns missing_user_linkage when the admin has no Microsoft account link', async () => {
@@ -405,6 +420,8 @@ describe('Teams diagnostics test message action', () => {
 
     await expect(send()).resolves.toMatchObject({ status: 'sent' });
     expect(hoisted.sendBotActivityMock).toHaveBeenCalledWith({
+      // The send carries the PSA tenant so profile-sourced credentials resolve.
+      tenant: TENANT,
       serviceUrl: 'https://smba.trafficmanager.net/amer/',
       conversationId: 'conversation-1',
       activity: expect.objectContaining({
@@ -651,6 +668,77 @@ describe('Teams diagnostics report action', () => {
     });
     expect(report.recommendations).toContain(
       'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.'
+    );
+  });
+
+  it('T014: passes bot_connector in profile mode reporting the profile source, and fails with profile guidance when the secret is gone', async () => {
+    healthyTenant();
+    hoisted.state.botCredentialSource = 'profile';
+
+    let report = await diagnose();
+    const step = report.steps.find((entry) => entry.id === 'bot_connector');
+    expect(step).toMatchObject({ status: 'pass', data: { credentialSource: 'profile' } });
+    expect(step?.detail).toContain('Microsoft profile');
+
+    // The selected profile no longer yields a client secret.
+    resetTeamsState();
+    healthyTenant();
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
+    hoisted.state.isBotConfigured = false;
+    report = await diagnose();
+    expect(report.steps.find((entry) => entry.id === 'bot_connector')).toMatchObject({ status: 'fail' });
+    expect(report.recommendations.some((entry) => entry.includes('Microsoft profile'))).toBe(true);
+    expect(
+      report.recommendations.some((entry) => entry.includes('TEAMS_BOT_APP_ID'))
+    ).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it('T022: every diagnostics credential read bypasses the resolver cache', async () => {
+    healthyTenant();
+    hoisted.state.botCredentialSource = 'profile';
+
+    await diagnose();
+
+    expect(hoisted.resolveBotCredentialsMock).toHaveBeenCalled();
+    for (const call of hoisted.resolveBotCredentialsMock.mock.calls) {
+      expect(call[0]).toBe(TENANT);
+      expect(call[1]).toMatchObject({ fresh: true });
+    }
+  });
+
+  it('T014: passes bot_id_consistency in profile mode when the manifest matches the selected profile', async () => {
+    healthyTenant();
+    hoisted.state.botCredentialSource = 'profile';
+    hoisted.state.botCredentials = { appId: 'client-1', tenantId: 'aad-tenant-1', password: 'profile-secret' };
+
+    const report = await diagnose();
+    const step = report.steps.find((entry) => entry.id === 'bot_id_consistency');
+    expect(step).toMatchObject({
+      status: 'pass',
+      data: { manifestBotId: 'client-1', runtimeBotAppId: 'client-1', credentialSource: 'profile' },
+    });
+    expect(step?.detail).toContain('Microsoft profile selected for Teams');
+  });
+
+  it('T014: fails bot_id_consistency in profile mode when the profile client id drifted from the manifest', async () => {
+    // The admin edited the Client ID on the profile already selected for Teams
+    // (or repointed it) without regenerating the package, so Teams still
+    // addresses the old manifest bot id and inbound tokens are rejected.
+    healthyTenant();
+    hoisted.state.botCredentialSource = 'profile';
+    hoisted.state.botCredentials = { appId: 'client-2', tenantId: 'aad-tenant-1', password: 'profile-secret' };
+
+    const report = await diagnose();
+    const step = report.steps.find((entry) => entry.id === 'bot_id_consistency');
+    expect(step).toMatchObject({
+      status: 'fail',
+      data: { manifestBotId: 'client-1', runtimeBotAppId: 'client-2', credentialSource: 'profile' },
+    });
+    expect(step?.detail).toContain('never reply');
+    expect(step?.detail).not.toContain('TEAMS_BOT_APP_ID');
+    expect(report.recommendations).toContain(
+      'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.'
     );
   });
 

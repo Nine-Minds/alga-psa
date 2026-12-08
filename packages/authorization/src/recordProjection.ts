@@ -877,7 +877,7 @@ const quoteConversionSources = [
   'net_amount', 'location_id', 'locations', 'locations.location_name',
 ] as const;
 
-export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task';
+export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task' | 'time_entry';
 
 const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
   project: {
@@ -988,6 +988,16 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       status_name: [...commonStatusName, 'project_status_mappings.custom_name'],
       assigned_user_name: commonAssignedName,
       client_name: commonClientName,
+    },
+  },
+  time_entry: {
+    aliases: ['time_entry', 'time_entries'],
+    identifiers: ['entry_id', 'entryId', 'time_entries.entry_id'],
+    fields: {
+      user_name: ['user_name', 'user_id', 'users', 'users.first_name', 'users.last_name'],
+      service_name: ['service_name', 'service_id', 'service_catalog', 'service_catalog.service_name'],
+      duration_hours: ['duration_hours', 'billable_duration'],
+      is_billable: ['is_billable', 'billable_duration'],
     },
   },
 };

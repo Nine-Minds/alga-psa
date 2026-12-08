@@ -13,6 +13,7 @@ describe('ClientQuickView call sites', () => {
       'packages/msp-composition/src/tickets/MspTicketsPageClient.tsx',
       'packages/msp-composition/src/tickets/MspTicketDetailsContainerClient.tsx',
       'packages/msp-composition/src/clients/MspClientDrawerProvider.tsx',
+      'packages/msp-composition/src/clients/MspClientDrawerContent.tsx',
       'packages/msp-composition/src/billing/MspBillingDashboardClient.tsx',
       'packages/msp-composition/src/projects/MspClientIntegrationProvider.tsx',
       'packages/clients/src/components/clients/Clients.tsx',

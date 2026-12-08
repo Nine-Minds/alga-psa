@@ -24,6 +24,7 @@ export interface ClientTicketDocument {
 export interface ClientTicketListResponse {
   ticket_id: string;
   ticket_number: string;
+  source_ticket_number?: string | null;
   title: string;
   url?: string | null;
   board_id: string | null;
@@ -67,6 +68,7 @@ export function projectClientTicketList(row: Record<string, any>): ClientTicketL
   return {
     ticket_id: row.ticket_id,
     ticket_number: row.ticket_number,
+    source_ticket_number: row.source_ticket_number ?? null,
     title: row.title,
     url: row.url ?? null,
     board_id: row.board_id ?? null,

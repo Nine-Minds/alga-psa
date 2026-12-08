@@ -139,7 +139,8 @@
     "more": "More",
     "closeDialog": "Close Dialog",
     "insertField": "Insert field",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "exportCsv": "Export CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -355,6 +356,8 @@
     "checkEmail": {
       "resendSuccess": "Email sent! Please check your inbox.",
       "resendFailed": "Failed to resend email. Please try again.",
+      "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "whatsNext": "What's next?",
       "didntReceive": "Didn't receive the email?"
     },
@@ -1793,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "unreadDot": "Unread notifications",
+    "reconnecting": "Reconnecting...",
+    "unreadCount_one": "{{count}} unread notification",
+    "unreadCount_other": "{{count}} unread notifications",
+    "unreadCount_few": "{{count}} unread notifications",
+    "unreadCount_many": "{{count}} unread notifications",
     "needsAttention": "Needs attention ({{count}})",
     "lowPriority": "Low priority ({{count}})",
     "detail": {

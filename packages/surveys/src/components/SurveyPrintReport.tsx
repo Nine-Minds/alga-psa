@@ -62,6 +62,16 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
     { key: 'technician', header: t('print.columns.technician', { defaultValue: 'Technician' }), render: (row) => row.technicianName || dash },
     { key: 'submitted', header: t('print.columns.submitted', { defaultValue: 'Submitted' }), render: (row) => formatDate(row.submittedAt) },
     { key: 'comment', header: t('print.columns.comment', { defaultValue: 'Comment' }), render: (row) => row.comment || dash },
+    // Whatever else the designed form asked, so a printed report is the whole
+    // response rather than the two columns surveys started with.
+    {
+      key: 'answers',
+      header: t('print.columns.answers', { defaultValue: 'Answers' }),
+      render: (row) =>
+        row.answers?.length
+          ? row.answers.map((answer) => `${answer.label}: ${answer.value}`).join('; ')
+          : dash,
+    },
   ];
 
   const includes = (section: SurveyPrintSection): boolean => sections.includes(section);

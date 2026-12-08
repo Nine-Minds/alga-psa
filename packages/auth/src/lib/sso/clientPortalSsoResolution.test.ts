@@ -8,28 +8,11 @@ vi.mock('@alga-psa/db', () => ({
   isValidTenantSlug: (value: string) => /^[a-z0-9]{12}$/.test(value),
 }));
 
-vi.mock('@alga-psa/db/admin', () => ({
-  getAdminConnection: async () => (table: string) => {
-    if (table !== 'portal_domains') {
-      throw new Error(`Unexpected table: ${table}`);
-    }
-
-    const filters: Record<string, unknown> = {};
-    return {
-      select: () => ({
-        where(conditions: Record<string, unknown>) {
-          Object.assign(filters, conditions);
-          return {
-            async first() {
-              return portalDomains.find((row) =>
-                Object.entries(filters).every(([key, value]) => row[key as keyof typeof row] === value)
-              );
-            },
-          };
-        },
-      }),
-    };
-  },
+// The host -> tenant lookup is the shared helper's job (portalDomainTenant.test.ts);
+// here it is a stand-in over the same rows.
+vi.mock('../portalDomainTenant', () => ({
+  resolveTenantFromPortalDomain: async (host: string) =>
+    portalDomains.find((row) => row.domain === host.trim().toLowerCase() && row.status === 'active')?.tenant ?? null,
 }));
 
 const edition = vi.hoisted(() => ({ value: 'ee' as 'ee' | 'ce' }));

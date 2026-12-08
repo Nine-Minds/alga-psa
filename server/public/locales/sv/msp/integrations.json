@@ -4092,6 +4092,8 @@
             "package": "Generera Teams-appens paket innan du kör validering av hela flödet.",
             "baseUrl": "Generera Teams-paketet igen med en nåbar bas-URL.",
             "botEnv": "Konfigurera TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID och TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Välj en Microsoft-profil med klient-ID, katalog-ID (tenant) och klienthemlighet för Teams under Inställningar -> Integrationer -> Microsoft.",
+            "botProfileManifest": "Generera om Teams-appens paket så att dess robot-ID matchar den Microsoft-profil som har valts för Teams.",
             "userLinkage": "Länka ditt Microsoft-konto i dina profilinställningar.",
             "conversationReference": "Öppna AlgaPSA-roboten i Teams och skicka ett meddelande först. Försök sedan igen.",
             "deliveryFailure": "Granska det senaste Teams-leveransfelet och försök igen när orsaken har åtgärdats."
@@ -4121,7 +4123,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Kör diagnostiken nedan för detaljer.",
-          "message": "Teams-roboten kan inte svara: robotanslutningens autentiseringsuppgifter (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) är inte konfigurerade på servern."
+          "message": "Teams-roboten kan inte svara: robotanslutningens autentiseringsuppgifter (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) är inte konfigurerade på servern.",
+          "profileMessage": "Teams-roboten kan inte svara: Microsoft-profilen som valts för Teams tillhandahåller inga robotuppgifter. Välj en profil med klient-ID, katalog-ID (tenant) och klienthemlighet."
         },
         "wizard": {
           "title": "Guidad Teams-konfiguration",
@@ -4972,23 +4975,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Användaren har inte behörighet att visa integrationsinställningar",
       "manageIntegrationsPermission": "Användaren har inte behörighet att hantera integrationsinställningar"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Inkommande samtal",
-      "unknownCaller": "Okänd uppringare",
-      "noNumber": "Dolt nummer",
-      "extension": "Ringer anknytning {{dn}}",
-      "openTickets": "Öppna ärenden",
-      "recentInteractions": "Senaste interaktioner",
-      "openContact": "Öppna kontakt",
-      "openClient": "Öppna kund",
-      "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
-      "dismiss": "Avfärda",
-      "answer": "Svara",
-      "answerFailed": "PBX kunde inte besvara samtalet"
     }
   }
 }

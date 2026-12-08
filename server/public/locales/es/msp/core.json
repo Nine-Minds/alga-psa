@@ -878,5 +878,22 @@
     "loading": "Cargando espacio de trabajo…",
     "navigation": "Espacio de trabajo del cliente",
     "passwordError": "No se pudo comprobar el estado de la contraseña. Vuelva a cargar esta página."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Llamada entrante",
+      "unknownCaller": "Llamante desconocido",
+      "noNumber": "Sin identificador de llamada",
+      "extension": "Sonando en la extensión {{dn}}",
+      "openTickets": "Tickets abiertos",
+      "recentInteractions": "Interacciones recientes",
+      "openContact": "Abrir contacto",
+      "openClient": "Abrir cliente",
+      "newTicket": "Nuevo ticket",
+      "createContact": "Crear contacto",
+      "dismiss": "Descartar",
+      "answer": "Contestar",
+      "answerFailed": "La centralita no pudo contestar la llamada"
+    }
   }
 }

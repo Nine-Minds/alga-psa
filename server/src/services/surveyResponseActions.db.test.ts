@@ -39,8 +39,8 @@ vi.mock('../lib/eventBus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 vi.mock('@alga-psa/email', async () => {
-  const { DatabaseTemplateProcessor } = await import('../../../packages/email/src/templateProcessors');
-  return { DatabaseTemplateProcessor, TenantEmailService: { getInstance: () => ({
+  const { DatabaseTemplateProcessor, LanguageAwareTemplateProcessor } = await import('../../../packages/email/src/templateProcessors');
+  return { DatabaseTemplateProcessor, LanguageAwareTemplateProcessor, TenantEmailService: { getInstance: () => ({
     sendEmail: async (options: any) => {
       const rendered = await options.templateProcessor.process(options);
       state.emails.push({ ...rendered, to: options.to, headers: options.headers });
@@ -79,7 +79,7 @@ beforeEach(async () => {
   await trx.raw('SET LOCAL search_path TO ??, public', [schema]);
   // Clone the migrated column/default/check definitions. Fixtures and all writes
   // remain in a transaction-owned schema; the shared baseline stays untouched.
-  for (const table of ['projects', 'tickets', 'clients', 'contacts', 'users', 'tenants', 'survey_templates', 'survey_invitations', 'survey_responses', 'notification_categories', 'notification_subtypes', 'system_email_templates', 'tenant_email_templates']) {
+  for (const table of ['projects', 'tickets', 'clients', 'contacts', 'users', 'tenants', 'survey_templates', 'survey_form_versions', 'survey_invitations', 'survey_responses', 'notification_categories', 'notification_subtypes', 'system_email_templates', 'tenant_email_templates']) {
     await trx.raw('CREATE TABLE ?? (LIKE ?? INCLUDING ALL)', [table, `public.${table}`]);
   }
   if (!(await trx.schema.hasColumn('survey_invitations', 'project_id'))) await migration.up(trx);
@@ -110,7 +110,35 @@ async function fixture(kind: 'ticket' | 'project') {
     [`${kind}_id`]: subjectId, client_id: clientId, contact_id: contactId,
     survey_token_hash: token.hashedToken, token_expires_at: new Date(Date.now() + 3600000), sent_at: new Date(Date.now() - 60000),
   });
-  return { tenant, otherTenant, subjectId, clientId, contactId, invitationId, token: token.plainToken };
+  return { tenant, otherTenant, subjectId, clientId, contactId, templateId, invitationId, token: token.plainToken };
+}
+
+// A published version, pinned on the invitation. The version's scale differs
+// from the template's column on purpose: what the visitor is asked, what the
+// submit accepts and what lands on the response all come from the version the
+// invitation pinned, never from the template's current settings (A1).
+async function pinPublishedForm(f: { tenant: string; templateId: string; invitationId: string }) {
+  const trx = state.trx!;
+  const schema = {
+    fields: [
+      { key: 'score', type: 'rating', label: 'How did the visit go?', required: true,
+        rating: { type: 'emojis', scale: 10, labels: { '9': 'Delighted' } } },
+      { key: 'follow_up', type: 'short-text', label: 'What should we keep doing?', required: true },
+      { key: 'comment', type: 'long-text', label: 'Anything else?', required: false,
+        binding: { surveyResponseColumn: 'comment' } },
+    ],
+    settings: { successMessage: 'Thanks!' },
+  };
+  const [version] = await trx('survey_form_versions')
+    .insert({ tenant: f.tenant, template_id: f.templateId, version_number: 1,
+      form_schema_snapshot: JSON.stringify(schema) })
+    .returning('version_id');
+  const versionId = (version as { version_id: string }).version_id;
+  await trx('survey_templates').where({ tenant: f.tenant, template_id: f.templateId })
+    .update({ form_schema: JSON.stringify(schema), published_version_id: versionId });
+  await trx('survey_invitations').where({ tenant: f.tenant, invitation_id: f.invitationId })
+    .update({ form_version_id: versionId });
+  return { versionId, schema };
 }
 
 describe.each(['ticket', 'project'] as const)('%s survey response persistence', kind => {
@@ -153,7 +181,9 @@ describe.each(['ticket', 'project'] as const)('%s survey response persistence', 
     const invitation = await sendSurveyInvitation(params);
     const delivered = state.emails[0];
     expect(delivered.to).toBe('survey@example.test');
-    expect(delivered.subject).toContain(`${kind} ${kind === 'project' ? 'P-123' : 'T-123'}`);
+    // The house subject pattern carries the title; the number rides in the layout header meta.
+    expect(delivered.subject).toBe('How did we do? • Correct tenant');
+    expect(delivered.html).toContain(kind === 'project' ? 'P-123' : 'T-123');
     expect(delivered.text).toContain('Correct tenant');
     expect(delivered.html).toContain(invitation.surveyUrl);
     expect(delivered.html).not.toContain('{{');
@@ -209,6 +239,42 @@ describe.each(['ticket', 'project'] as const)('%s survey response persistence', 
     expect((await SurveyAnalyticsService.getResponsesPage(state.trx!, f.tenant)).items[0].technicianName).toBeNull();
     expect((await getSurveyFilterOptions()).technicians).toEqual([]);
   });
+  it('stores every answer against the pinned version, and refuses one the version does not accept', async () => {
+    const f = await fixture(kind);
+    const { versionId } = await pinPublishedForm(f);
+
+    // The pinned version asks for a follow-up; leaving it out is refused, and
+    // the invitation is still answerable.
+    expect(await submitSurveyResponse({ token: f.token, rating: 9 })).toHaveProperty('actionError');
+    expect(await state.trx!('survey_responses').select('*')).toHaveLength(0);
+    expect(await state.trx!('survey_invitations').where({ invitation_id: f.invitationId }).first())
+      .toMatchObject({ responded: false });
+
+    expect(await submitSurveyResponse({
+      token: f.token,
+      // Outside the template column's scale of 5, inside the pinned version's 10.
+      rating: 9,
+      comment: '  Smooth visit  ',
+      answers: { follow_up: 'Keep the same technician' },
+    })).toHaveProperty('responseId');
+
+    const [row] = await state.trx!('survey_responses').select('*');
+    expect(row).toMatchObject({
+      rating: 9,
+      comment: 'Smooth visit',
+      rating_scale: 10,
+      form_version_id: versionId,
+    });
+    const answers = typeof row.answers === 'string' ? JSON.parse(row.answers) : row.answers;
+    expect(answers).toEqual({
+      score: 9,
+      follow_up: 'Keep the same technician',
+      comment: 'Smooth visit',
+    });
+    // The template's own column is untouched by the answer.
+    expect(await state.trx!('survey_templates').where({ template_id: f.templateId }).first())
+      .toMatchObject({ rating_scale: 5 });
+  });
   it('rejects an out-of-range rating without consuming the invitation', async () => {
     const f = await fixture(kind);
     expect(await submitSurveyResponse({ token: f.token, rating: 6 })).toHaveProperty('actionError');
@@ -226,10 +292,10 @@ it('installs all project email translations idempotently and rolls back without 
   const { DatabaseTemplateProcessor } = await import('@alga-psa/email');
   for (const row of projects) {
     const rendered = await new DatabaseTemplateProcessor(trx, 'SURVEY_PROJECT_CLOSED').process({ locale: row.language_code,
-      templateData: { project_number: 'P-123', project_name: 'Migration project', project_closed_at: '', contact_name: 'Customer', technician_name: 'Technician', prompt_text: 'Rate your project', thank_you_text: 'Thanks', tenant_name: 'Team', survey_url: 'https://example.test/survey', rating_buttons_html: '<a href="https://example.test/survey">5</a>', rating_links_text: '5: https://example.test/survey' },
+      templateData: { project_number: 'P-123', project_name: 'Migration project', project_closed_at: '', contact_name: 'Customer', technician_name: 'Technician', prompt_text: 'Rate your project', thank_you_text: 'Thanks', tenant_name: 'Team', survey_url: 'https://example.test/survey', rating_buttons_html: '<a href="https://example.test/survey">5</a>', rating_links_text: '5: https://example.test/survey', rating_compact: false, rating_scale: 5, rating_low_label: 'Poor', rating_high_label: 'Great', rating_options: [{ rating: 5, label: 'Great', display: '5', url: 'https://example.test/survey?rating=5' }] },
     });
-    expect(rendered.subject).toContain('P-123');
-    expect(rendered.html).toContain('Migration project');
+    expect(rendered.subject).toContain('Migration project');
+    expect(rendered.html).toContain('P-123');
     expect(rendered.html).not.toContain('{{');
     expect(rendered.text).not.toContain('{{');
   }

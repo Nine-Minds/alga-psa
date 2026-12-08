@@ -8,7 +8,11 @@ vi.mock('@alga-psa/core/capability/server', () => ({ requireCapabilityForAction:
 vi.mock('@/lib/co-managed/browserActor', () => ({ coManagedBrowserActor: vi.fn(async () => ({ kind: 'session', tenant: 't', userId: 'u', sessionId: 's' })) }));
 vi.mock('@alga-psa/db', async () => {
   const { fakeTenantDb } = await import('../../../../../packages/co-managed/src/__tests__/fakeCoManagedDb');
-  return { createTenantKnex: async () => ({ knex: policy.db }), tenantDb: (db: any, tenant: string) => ({ ...fakeTenantDb(db, tenant), tenantJoin: () => undefined }),
+  return {
+    // The seat role module registers its owned identity at import; nothing here writes a role.
+    registerManagedRoleIdentity: () => undefined, registerManagedRoleRefusal: () => undefined,
+    runAsRoleOwner: (_owner: string, fn: () => unknown) => fn(),
+    createTenantKnex: async () => ({ knex: policy.db }), tenantDb: (db: any, tenant: string) => ({ ...fakeTenantDb(db, tenant), tenantJoin: () => undefined }),
     withTransaction: (db: any, work: any) => db.transaction(work) };
 });
 vi.mock('@alga-psa/co-managed/sharedWork', async () => ({

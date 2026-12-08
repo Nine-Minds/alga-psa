@@ -1,6 +1,11 @@
+import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
+import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
+import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   type AmpAssetRecord,
@@ -17,10 +22,20 @@ import {
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
-import { createLocation } from '@alga-psa/clients/models';
+import { createLocation, replaceContactLocations } from '@alga-psa/clients/models';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
 import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
-import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import {
+  HISTORICAL_COMMENT_ERROR_PREFIX,
+  HISTORICAL_TICKET_ERROR_PREFIX,
+  TicketModel,
+} from '@alga-psa/shared/models/ticketModel';
+import {
+  carriedCommentAuthor,
+  carriedSourceNumber,
+  carriedTimestamp,
+  recordSourceTicketNumber,
+} from './carriedHistory';
 import { createAssetInTransaction } from '@alga-psa/assets/actions';
 // LEVERAGE: pattern asset-attribute-coercion — same coercion used by planner validation.
 import { coerceAttributeValue } from '@alga-psa/assets/lib/assetTypeAttributes';
@@ -34,7 +49,7 @@ import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import type { ApplierContext } from './context';
-import { SKU_MATCH_WARNING_PREFIX } from '../types';
+import { skuMatchWarning } from '../types';
 
 export interface AppliedTarget {
   targetEntityType: string;
@@ -201,7 +216,8 @@ export class ContactMigrationApplier implements EntityApplier {
   async apply(
     trx: Knex.Transaction,
     context: ApplierContext,
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
+    staged?: { customFieldValues: Record<string, unknown> }
   ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpContactRecord;
     const warnings: string[] = [];
@@ -256,6 +272,30 @@ export class ContactMigrationApplier implements EntityApplier {
       throw new Error('Contact has no email address; the contact model requires one.');
     }
 
+    let locationId: string | null = null;
+    if (record.location_package_record_id) {
+      locationId = await context.resolveReference(trx, 'locations', record.location_package_record_id);
+      // The site may have been skipped by conversion or have failed to apply.
+      // The contact itself is complete, so it is imported without the site and
+      // its outcome says which site was lost — losing the contact (and every
+      // other contact at that site) is worse than losing one reference.
+      if (!locationId) {
+        warnings.push(JSON.stringify({
+          code: 'CONTACT_LOCATION_NOT_APPLIED',
+          context: { locationId: record.location_package_record_id },
+        }));
+      }
+    }
+    // AMP carries additional source phone columns as custom fields. Preserve
+    // mobile numbers in the normal contact phone model, without creating users.
+    const mobile = Object.entries(staged?.customFieldValues ?? {}).find(([name]) =>
+      ['phonemobile', 'mobilephone', 'mobile'].includes(name.toLowerCase().replace(/[^a-z]/g, '')))?.[1];
+    const mobilePhone = typeof mobile === 'string' || typeof mobile === 'number' ? String(mobile).trim() : '';
+    const phoneNumbers = [
+      ...(record.phone ? [{ phone_number: record.phone, canonical_type: 'work' as const, is_default: true }] : []),
+      ...(mobilePhone ? [{ phone_number: mobilePhone, canonical_type: 'mobile' as const, is_default: !record.phone }] : []),
+    ];
+
     // The run's user creates the contact through the one command (RBAC, record-create scope, scope-projected
     // duplicate check, one `contact.created`). The per-record savepoint is a knex savepoint, so a failed record
     // unwinds its queued event with it; the command's default publisher is therefore the only one. A refusal
@@ -269,11 +309,16 @@ export class ContactMigrationApplier implements EntityApplier {
         email: record.email,
         client_id: clientId ?? undefined,
         role: record.title ?? undefined,
-        phone_numbers: record.phone
-          ? [{ phone_number: record.phone, is_default: true }]
-          : undefined,
+        phone_numbers: phoneNumbers.length ? phoneNumbers : undefined,
       },
     });
+
+    if (locationId) {
+      // The shared writer enforces tenant and owning-client consistency. This
+      // shares the contact's savepoint and identity-ledger transaction.
+      await replaceContactLocations(trx, context.tenant, contact.contact_name_id,
+        [{ location_id: locationId, is_primary: true }], { createdBy: actor.user_id });
+    }
 
     return {
       targetEntityType: this.targetEntityType,
@@ -346,44 +391,128 @@ export class TicketMigrationApplier implements EntityApplier {
       locationId = resolved ?? undefined;
     }
 
-    const statusId = record.status_name ? ticketConfig.statusMapping[record.status_name] : undefined;
+    const statusId = record.status_name ? ticketConfig.statusMapping[record.status_name] : ticketConfig.defaultStatusId ?? undefined;
     if (record.status_name && !statusId) {
       throw new Error(`Source status "${record.status_name}" is not mapped.`);
     }
     const priorityId = record.priority_name
       ? ticketConfig.priorityMapping[record.priority_name]
-      : undefined;
+      : ticketConfig.defaultPriorityId ?? undefined;
     if (record.priority_name && !priorityId) {
       throw new Error(`Source priority "${record.priority_name}" is not mapped.`);
     }
 
-    const created = await TicketModel.createTicket(
-      {
-        title: record.title,
-        description: record.description ?? undefined,
-        board_id: ticketConfig.boardId,
-        status_id: statusId,
-        priority_id: priorityId,
-        client_id: clientId,
-        contact_id: contactId,
-        location_id: locationId,
-        assigned_to: ticketConfig.defaultAssigneeId ?? undefined,
-        entered_by: context.actorUserId,
-        source: 'migration',
-        closed_at: record.closed_at ?? undefined,
-        is_closed: Boolean(record.closed_at),
-        attributes: record.category_name ? { source_category: record.category_name } : undefined,
-      },
-      context.tenant,
-      trx,
-      // R6: a mapped priority that does not fit the board becomes the board's default (R7).
-      { boardFieldPolicy: 'fallback' },
-      silentTicketCreation('data migration'),
-      undefined,
-      context.actorUserId
-    );
+    const category = (record.category_name && ticketConfig.categoryMapping?.[record.category_name]) || { categoryId: ticketConfig.defaultCategoryId, subcategoryId: ticketConfig.defaultSubcategoryId };
+    // Recheck the selected values after preflight, without traversing every
+    // source mapping again for every ticket in a large migration. The run
+    // caches each distinct combination, so this is four queries per
+    // combination rather than per record.
+    const boardErrors = await context.boardSelectionErrors(trx, {
+      boardId: ticketConfig.boardId, defaultRequesterClientId: clientId,
+      statusMapping: {}, priorityMapping: {}, defaultStatusId: statusId,
+      defaultPriorityId: priorityId, defaultCategoryId: category.categoryId,
+      defaultSubcategoryId: category.subcategoryId,
+    });
+    if (boardErrors.length) throw new Error(boardErrors.join(' '));
+    const warnings: string[] = [];
+    const baseInput = {
+      title: record.title,
+      description: record.description ?? undefined,
+      board_id: ticketConfig.boardId,
+      status_id: statusId,
+      priority_id: priorityId,
+      category_id: category.categoryId ?? undefined,
+      subcategory_id: category.subcategoryId ?? undefined,
+      client_id: clientId,
+      contact_id: contactId,
+      location_id: locationId,
+      assigned_to: ticketConfig.defaultAssigneeId ?? undefined,
+      entered_by: context.actorUserId,
+      source: 'migration',
+      closed_at: record.closed_at ?? undefined,
+      is_closed: Boolean(record.closed_at),
+      attributes: record.category_name ? { source_category: record.category_name } : undefined,
+    };
+    // The source's own opening (and closure) time, so an imported ticket does
+    // not claim it was raised at import time. `silentTicketCreation` below is
+    // what the model requires before it will backdate: no SLA start, no
+    // TICKET_CREATED, no notifications.
+    const enteredAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
+    const closedAt = carriedTimestamp(record.closed_at) ?? record.closed_at?.trim();
+    const historical = enteredAt
+      ? { entered_at: enteredAt, ...(closedAt ? { closed_at: closedAt } : {}) }
+      : undefined;
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.ticket_id };
+    const create = (input: typeof baseInput & { historical?: { entered_at: string; closed_at?: string } }) =>
+      TicketModel.createTicket(
+        input,
+        context.tenant,
+        trx,
+        // Keep the import's R6 default policy; explicit selections were checked above.
+        { boardFieldPolicy: 'fallback' },
+        silentTicketCreation('data migration'),
+        undefined,
+        context.actorUserId
+      );
+
+    let created: Awaited<ReturnType<typeof create>>;
+    let backdated = false;
+    if (historical) {
+      // A record whose dates break the model's invariants (future date,
+      // entered_at after closed_at, a closed status with no closure time, an
+      // open status carrying one) must not cost the operator the ticket: it is
+      // imported without the backdate and the outcome says so.
+      const savepoint = `amp_ticket_${randomUUID().replace(/-/g, '')}`;
+      await trx.raw(`SAVEPOINT ${savepoint}`);
+      try {
+        created = await create({ ...baseInput, historical });
+        await trx.raw(`RELEASE SAVEPOINT ${savepoint}`);
+        backdated = true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith(HISTORICAL_TICKET_ERROR_PREFIX)) throw error;
+        await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        warnings.push(
+          'TICKET_SOURCE_DATES_UNUSABLE'
+        );
+        created = await create(baseInput);
+      }
+    } else {
+      created = await create(baseInput);
+    }
+
+    // A ticket imported already closed never passed through the close-rule
+    // gates; record the bypass on boards that have gates enabled. Only the
+    // backdated path actually closes the ticket, so a date that fell back
+    // leaves an open ticket and nothing to record.
+    // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the REST import (TicketService) and the CSV import (ticketImportActions.ts)
+    if (backdated && historical?.closed_at) {
+      await auditCloseRulesBypassIfGated(
+        trx,
+        context.tenant,
+        created.ticket_id,
+        ticketConfig.boardId,
+        'import',
+        { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.actorUserId },
+        TICKET_ACTIVITY_SOURCE.SYSTEM,
+      );
+    }
+
+    const sourceNumber = carriedSourceNumber(record.source_ticket_number);
+    if (sourceNumber) {
+      warnings.push(...(await recordSourceTicketNumber(trx, context, created.ticket_id, sourceNumber, record.external_identifier_namespace)));
+    }
+
+    // Silent imports bypass event subscribers. Index in the ledger transaction
+    // so a committed ticket is immediately searchable without emitting events.
+    const searchDoc = await ticketIndexer.loadOne(trx, context.tenant, created.ticket_id);
+    if (searchDoc) await upsertSearchDoc(trx, searchDoc);
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.ticket_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 
@@ -415,22 +544,73 @@ export class TicketCommentMigrationApplier implements EntityApplier {
       contactId = await context.resolveReference(trx, 'contacts', record.author_package_record_id);
     }
 
-    const created = await TicketModel.createComment(
-      {
-        ticket_id: ticketId,
-        content: record.body,
-        is_internal: record.is_internal === 1,
-        author_type: contactId ? 'contact' : 'system',
-        contact_id: contactId ?? undefined,
-      },
-      context.tenant,
-      trx,
-      undefined,
-      undefined,
-      context.actorUserId
-    );
+    const warnings: string[] = [];
+    // A source author with no tenant contact still has a name. It is kept as
+    // retained collaboration attribution ("Name (Organization)"), never by
+    // creating or guessing an Alga user. Only a genuinely author-less note
+    // stays a system comment.
+    const authorName = typeof record.author_name === 'string' ? record.author_name.trim() : '';
+    const attribution = !contactId && authorName
+      ? await carriedCommentAuthor(trx, context, authorName, record.author_organization ?? null)
+      : undefined;
+    if (record.author_package_record_id && !contactId) {
+      warnings.push(attribution ? 'COMMENT_AUTHOR_CONTACT_UNRESOLVED' : 'COMMENT_AUTHOR_UNAVAILABLE');
+    }
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.comment_id };
+    const createdAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
+    const commentInput = {
+      ticket_id: ticketId,
+      content: record.body,
+      is_internal: record.is_internal === 1,
+      author_type: contactId ? ('contact' as const) : attribution ? ('internal' as const) : ('system' as const),
+      contact_id: contactId ?? undefined,
+      // Silence belongs to the import, not to the stamp: a package with no
+      // comment dates, and the fallback below when a date cannot be carried,
+      // must be as quiet as a backdated one.
+      imported: true as const,
+      ...(attribution ? { retained_attribution: attribution } : {}),
+    };
+    // No eventPublisher: an imported comment is silent — no
+    // TICKET_COMMENT_ADDED, no notifications, no SLA first response, and no
+    // response-state change (so no TICKET_RESPONSE_STATE_CHANGED webhook).
+    const create = (createdAtIso?: string) =>
+      TicketModel.createComment(
+        { ...commentInput, ...(createdAtIso ? { historical: { created_at: createdAtIso } } : {}) },
+        context.tenant,
+        trx,
+        undefined,
+        undefined,
+        context.actorUserId
+      );
+
+    let created: Awaited<ReturnType<typeof create>>;
+    if (createdAt) {
+      // A stamp the model refuses (in the future, or before the ticket was
+      // opened) must not cost the operator the comment: it is imported
+      // un-backdated and the outcome says so.
+      const savepoint = `amp_comment_${randomUUID().replace(/-/g, '')}`;
+      await trx.raw(`SAVEPOINT ${savepoint}`);
+      try {
+        created = await create(createdAt);
+        await trx.raw(`RELEASE SAVEPOINT ${savepoint}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith(HISTORICAL_COMMENT_ERROR_PREFIX)) throw error;
+        await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        warnings.push(
+          'COMMENT_SOURCE_DATE_UNUSABLE'
+        );
+        created = await create();
+      }
+    } else {
+      created = await create();
+    }
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.comment_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 
@@ -555,6 +735,7 @@ export class AssetMigrationApplier implements EntityApplier {
       contact_name_id: assigneeContactId,
       serial_number: record.serial_number ?? undefined,
       purchase_date: record.purchase_date ?? undefined,
+      warranty_end_date: record.warranty_ends_on ?? undefined,
       // Manufacturer and model are first-class columns (FR-A4), not attributes.
       manufacturer: record.manufacturer ?? null,
       model: record.model ?? null,
@@ -652,7 +833,7 @@ export class ProductMigrationApplier implements EntityApplier {
           targetEntityType: this.targetEntityType,
           targetEntityId: existing.service_id,
           matchedExisting: true,
-          warnings: [`${SKU_MATCH_WARNING_PREFIX}Matched existing product "${existing.service_name}" by SKU ${sku}; it was left unchanged.`],
+          warnings: [skuMatchWarning(existing.service_name, sku)],
         };
       }
     }

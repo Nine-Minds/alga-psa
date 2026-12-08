@@ -1,5 +1,6 @@
 import type { AssetTypeFieldKind } from '@alga-psa/types';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
@@ -332,9 +333,10 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
     case 'queued':
     case 'applying':
       return ['run'];
+    case 'failed':
+      return ['configure', 'preflight', 'results'];
     case 'completed':
     case 'completed_with_errors':
-    case 'failed':
     case 'cancelled':
       return ['results'];
     case 'rejected':
@@ -458,6 +460,43 @@ export interface MigrationUploadErrorCopy {
  * the closed code set so a new code cannot be added without user-facing copy.
  */
 const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUploadErrorCopy> = {
+  AMP_CW_FILES_INVALID: {
+    key: 'importExport.migration.errors.cwFilesInvalid',
+    defaultValue: 'Select all six non-empty ConnectWise CSV files with their documented filenames.',
+  },
+  AMP_CW_FEED_MISSING: {
+    key: 'importExport.migration.errors.mspFeedMissing',
+    defaultValue: 'Missing feeds: {{files}}. Add these files and select the complete set again.',
+  },
+  AMP_CW_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.mspFeedDuplicate',
+    defaultValue: 'Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.',
+  },
+  AMP_CW_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.cwFeedUnknown',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.',
+  },
+  AMP_MSP_ACCOUNT_INVALID: {
+    key: 'importExport.migration.errors.mspAccountInvalid',
+    defaultValue: 'Use 1–80 letters, digits, dots, underscores or hyphens for the source account key, starting with a letter or digit.',
+  },
+  AMP_MSP_FILES_INVALID: {
+    key: 'importExport.migration.errors.mspFilesInvalid',
+    defaultValue: "Select the eight non-empty feed files with their original filenames.",
+  },
+  AMP_MSP_FEED_MISSING: {
+    key: 'importExport.migration.errors.mspFeedMissing',
+    defaultValue: "Missing feeds: {{files}}. Add these files and select the complete set again.",
+  },
+  AMP_MSP_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.mspFeedDuplicate',
+    defaultValue: "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
+  },
+  AMP_MSP_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.mspFeedUnknown',
+    defaultValue: "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+  },
+
   IMPORT_EXPORT_PERMISSION_DENIED: {
     key: 'importExport.migration.errors.permissionDenied',
     defaultValue: 'You do not have permission to import or export data.',
@@ -710,7 +749,12 @@ export function migrationDiagnosticMessage(
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
       (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
       (diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' && !diagnostic.entityType) ||
-      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) return diagnostic.message;
+      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
+    // A diagnostic without copy of its own may still carry a message code of
+    // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
+    // friends); anything else is prose and passes through unchanged.
+    return translateMigrationMessage(diagnostic.message, translate);
+  }
   return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
     defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
     count: diagnostic.recordCount,

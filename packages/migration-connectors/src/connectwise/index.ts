@@ -21,6 +21,12 @@ interface ConnectWiseFile {
   fileName: string;
   entityType: AmpEntityType;
   mapping: Record<string, string>;
+  /**
+   * Source columns copied to a second AMP column as well as their primary
+   * target. One source header cannot appear twice in a mapping, so the engine
+   * is given the extra copy here.
+   */
+  duplicateColumns?: Record<string, string>;
 }
 
 const CONNECTWISE_FILES: ConnectWiseFile[] = [
@@ -65,6 +71,10 @@ const CONNECTWISE_FILES: ConnectWiseFile[] = [
   {
     fileName: 'service_tickets.csv',
     entityType: 'tickets',
+    // In ConnectWise Manage the service record id *is* the number a human
+    // quotes, so it travels twice: as the import identity and as the source
+    // ticket number kept beside Alga's own.
+    duplicateColumns: { SR_Service_RecID: 'source_ticket_number' },
     mapping: {
       SR_Service_RecID: 'source_record_id',
       Company_RecID: 'organization_package_record_id',
@@ -213,10 +223,8 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       inputs.push({
         entityType: file.entityType,
         label: file.fileName,
-        headers: sheet.headers,
-        rows: sheet.rows,
-        mapping: file.mapping,
         transformValue: transformConnectWiseValue,
+        ...withDuplicatedColumns(sheet, file),
       });
     }
 
@@ -237,7 +245,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       );
     }
 
-    return { manifest: result.manifest, rowCounts: result.rowCounts };
+    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics };
   },
 };
 
@@ -245,4 +253,35 @@ function requireNonEmpty(value: string, name: string): void {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error(`connectwise-psa-csv requires a non-empty "${name}".`);
   }
+}
+
+/**
+ * A mapping is header -> one target, so a column that must land in two AMP
+ * columns is copied under a synthetic header first. The copy is mapped, so it
+ * is never reported as an unmapped column.
+ */
+function withDuplicatedColumns(
+  sheet: { headers: string[]; rows: Array<Record<string, string>> },
+  file: ConnectWiseFile
+): Pick<EntityRowsInput, 'headers' | 'rows' | 'mapping'> {
+  const duplicates = Object.entries(file.duplicateColumns ?? {}).filter(([source]) =>
+    sheet.headers.includes(source)
+  );
+  if (duplicates.length === 0) {
+    return { headers: sheet.headers, rows: sheet.rows, mapping: file.mapping };
+  }
+  const mapping = { ...file.mapping };
+  const headers = [...sheet.headers];
+  for (const [, target] of duplicates) {
+    headers.push(`__copy_${target}`);
+    mapping[`__copy_${target}`] = target;
+  }
+  const rows = sheet.rows.map((row) => {
+    const copy = { ...row };
+    for (const [source, target] of duplicates) {
+      copy[`__copy_${target}`] = row[source];
+    }
+    return copy;
+  });
+  return { headers, rows, mapping };
 }

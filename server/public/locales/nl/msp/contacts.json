@@ -40,6 +40,7 @@
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
     "resetFilters": "Opnieuw instellen",
+    "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",
     "noClient": "Geen klant",
     "thisContact": "deze contactpersoon",

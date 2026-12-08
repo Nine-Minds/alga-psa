@@ -217,6 +217,26 @@ it('delivers a telephony ring to the card over the same authenticated signal cha
   expect(result.current.incomingCall).toBeNull();
 });
 
+it('shares one token request and one socket between the bell and the ring-only instance, and closes it with the last subscriber', async () => {
+  const bell = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+  const ring = renderSessionHook(() => useInternalNotifications({ tenant, userId, limit: 1, enablePolling: false, enableInbox: false }));
+  await waitFor(() => expect(bell.result.current.isConnected).toBe(true));
+  await waitFor(() => expect(ring.result.current.isConnected).toBe(true));
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  expect(mocks.providers).toHaveLength(1);
+
+  // A signal reaches both; only the bell reads the inbox.
+  const call = { callId: 'call-1', participantId: 'p-1', dn: '101', contact: null };
+  await act(async () => { mocks.providers[0].options.onStateless({ payload: JSON.stringify({ type: 'telephony.incoming_call', entry: { event: 'ringing', call, receivedAt: new Date().toISOString() } }) }); });
+  expect(ring.result.current.incomingCall).toMatchObject({ event: 'ringing', call });
+
+  const socket = mocks.providers[0].configuration.websocketProvider.destroy;
+  bell.unmount();
+  expect(socket).not.toHaveBeenCalled();
+  ring.unmount();
+  expect(socket).toHaveBeenCalledOnce();
+});
+
 it('shares a pending request across consumers and Strict Mode remounts without reusing a settled token', async () => {
   let finish!: (response: unknown) => void;
   mocks.fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
@@ -233,6 +253,8 @@ it('shares a pending request across consumers and Strict Mode remounts without r
   expect(second.result.current.isConnected).toBe(true);
   expect(mocks.providers).toHaveLength(1);
 
+  // While a subscriber remains, a new consumer joins the shared socket; once the last leaves, a fresh token is minted.
+  second.unmount();
   renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(mocks.providers).toHaveLength(2));
   expect(mocks.fetch).toHaveBeenCalledTimes(2);

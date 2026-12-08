@@ -46,7 +46,11 @@
     "goToDashboard": "Zum Dashboard",
     "logoAlt": "Kundenportal-Logo",
     "expandSidebar": "Seitenleiste erweitern",
-    "collapseSidebar": "Seitenleiste einklappen"
+    "collapseSidebar": "Seitenleiste einklappen",
+    "needHelp": {
+      "title": "Benötigen Sie Hilfe?",
+      "trigger": "Supportkontakt anzeigen"
+    }
   },
   "devices": {
     "pageTitle": "Meine Geräte",
@@ -225,7 +229,9 @@
       "emailPlaceholder": "Geben Sie Ihre E-Mail-Adresse ein",
       "sendResetButton": "Link zum Zurücksetzen senden",
       "backToLogin": "← Zurück zur Anmeldung",
-      "resetLinkSent": "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet."
+      "resetLinkSent": "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet.",
+      "rateLimited_one": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut."
     },
     "resetPassword": "Passwort zurücksetzen",
     "backToSignIn": "Zurück zur Anmeldung",
@@ -354,6 +360,8 @@
       "submitting": "Wird gesendet...",
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
       "linksSent": "Prüfen Sie Ihren Posteingang auf Anmeldelinks",
+      "rateLimited_one": "Zu viele Anfragen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut.",
       "sent": {
         "title": "Prüfen Sie Ihre E-Mails",
         "description": "Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir Ihnen Anmeldelinks für jede Organisation gesendet, auf die Sie Zugriff haben.",

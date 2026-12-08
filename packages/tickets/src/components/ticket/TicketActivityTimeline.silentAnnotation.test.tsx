@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TicketActivityRow, TicketTimelineEntry } from '@alga-psa/shared/lib/ticketActivity';
 
+import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { formatEntries } from './TicketActivityTimeline';
 
 function makeActivity(overrides: Partial<TicketActivityRow>): TicketActivityRow {
@@ -122,5 +123,35 @@ describe('TicketActivityTimeline silent annotations', () => {
     ]);
 
     expect(entry.annotation).toBeUndefined();
+  });
+});
+
+
+describe('external-link activity system labels', () => {
+  const t = (key: string, options: Record<string, unknown> & { defaultValue: string }) => {
+    if (key === 'externalLinks.previousPsa') return 'Vorheriges PSA';
+    return interpolateFallback(options.defaultValue, options as Record<string, string>);
+  };
+  it.each(['TICKET_EXTERNAL_LINK_ADDED', 'TICKET_EXTERNAL_LINK_UPDATED', 'TICKET_EXTERNAL_LINK_REMOVED'])(
+    'translates the stored label key for %s', event_type => {
+      const [entry] = formatEntries([activityEntry(makeActivity({
+        event_type, details: { system: 'psa_import', system_label: 'Previous PSA', system_label_key: 'externalLinks.previousPsa', external_id: '42' },
+      }))], undefined, t);
+      expect(entry.title).toContain('Vorheriges PSA #42');
+      expect(entry.title).not.toContain('Previous PSA');
+    },
+  );
+  it('resolves older activities by stable system identity', () => {
+    const [entry] = formatEntries([activityEntry(makeActivity({
+      event_type: 'TICKET_EXTERNAL_LINK_ADDED', details: { system: 'psa_import', system_label: 'Previous PSA' },
+    }))], undefined, t);
+    expect(entry.title).toContain('Vorheriges PSA');
+  });
+  it.each([
+    { system: 'custom:vendor', system_label: 'Vendor chosen label' },
+    { system_label: 'Legacy label' },
+  ])('preserves custom and legacy snapshots: %j', details => {
+    const [entry] = formatEntries([activityEntry(makeActivity({ event_type: 'TICKET_EXTERNAL_LINK_UPDATED', details }))], undefined, t);
+    expect(entry.title).toContain(details.system_label);
   });
 });

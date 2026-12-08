@@ -878,5 +878,22 @@
     "loading": "Loading workspace…",
     "navigation": "Customer workspace",
     "passwordError": "Unable to check password status. Please reload this page."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Incoming call",
+      "unknownCaller": "Unknown caller",
+      "noNumber": "No caller ID",
+      "extension": "Ringing extension {{dn}}",
+      "openTickets": "Open tickets",
+      "recentInteractions": "Recent interactions",
+      "openContact": "Open contact",
+      "openClient": "Open client",
+      "newTicket": "New ticket",
+      "createContact": "Create contact",
+      "dismiss": "Dismiss",
+      "answer": "Answer",
+      "answerFailed": "The PBX could not answer the call"
+    }
   }
 }

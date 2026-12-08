@@ -4092,6 +4092,8 @@
             "package": "Generate the Teams app package before running end-to-end validation.",
             "baseUrl": "Regenerate the Teams package with a reachable base URL.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.",
+            "botProfileManifest": "Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.",
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
             "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
@@ -4121,7 +4123,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Run diagnostics below for details.",
-          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server."
+          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server.",
+          "profileMessage": "The Teams bot cannot reply: the Microsoft profile selected for Teams does not supply bot credentials. Select a profile with a client ID, directory (tenant) ID and client secret."
         },
         "wizard": {
           "title": "Guided Teams setup",
@@ -4972,23 +4975,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "User does not have permission to view integration settings",
       "manageIntegrationsPermission": "User does not have permission to manage integration settings"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Incoming call",
-      "unknownCaller": "Unknown caller",
-      "noNumber": "No caller ID",
-      "extension": "Ringing extension {{dn}}",
-      "openTickets": "Open tickets",
-      "recentInteractions": "Recent interactions",
-      "openContact": "Open contact",
-      "openClient": "Open client",
-      "newTicket": "New ticket",
-      "createContact": "Create contact",
-      "dismiss": "Dismiss",
-      "answer": "Answer",
-      "answerFailed": "The PBX could not answer the call"
     }
   }
 }

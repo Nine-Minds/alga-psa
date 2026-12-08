@@ -104,7 +104,8 @@
         "section": "Sectie",
         "text": "Toelichting",
         "callout": "Uitgelichte notitie",
-        "divider": "Scheidingslijn"
+        "divider": "Scheidingslijn",
+        "rating": "Beoordeling"
       },
       "visibility": {
         "title": "Tonen wanneer…",
@@ -131,7 +132,9 @@
           "is-true": "is aangevinkt / waar",
           "is-false": "is niet aangevinkt / onwaar",
           "has-value": "heeft een waarde",
-          "is-empty": "is leeg"
+          "is-empty": "is leeg",
+          "at-most": "is maximaal",
+          "at-least": "is minimaal"
         },
         "advancedJson": "Geavanceerd (JSON)",
         "advancedJsonHelp": "De volledige opgeslagen configuratie, inclusief contextstandaarden. Zichtbaarheidsregels wijzigt u makkelijker met „Tonen wanneer…” bij elk veld. Niet-opgeslagen wijzigingen hier worden verworpen als daar een regel wordt gewijzigd."
@@ -648,6 +651,9 @@
       },
       "divider": {
         "description": "Een lijn tussen elementen"
+      },
+      "rating": {
+        "description": "Een score op een schaal, als emoji, sterren of cijfers"
       }
     },
     "inspector": {
@@ -714,7 +720,9 @@
         "is-true": "aangevinkt",
         "is-false": "niet aangevinkt",
         "has-value": "beantwoord",
-        "is-empty": "leeg gelaten"
+        "is-empty": "leeg gelaten",
+        "at-most": "maximaal",
+        "at-least": "minimaal"
       },
       "addVisibilityRule": "Een voorwaarde toevoegen",
       "formSettings": {
@@ -728,7 +736,17 @@
         "submitLabel": "Tekst op de verzendknop",
         "submitLabelPlaceholder": "Aanvraag versturen",
         "successMessage": "Wat te tonen na verzending",
-        "successMessagePlaceholder": "Bedankt — de aanvraag is ontvangen en wij nemen contact op."
+        "successMessagePlaceholder": "Bedankt — de aanvraag is ontvangen en wij nemen contact op.",
+        "appearance": "Kleuren",
+        "appearanceHelp": "Laat een kleur leeg om de kleuren van de pagina waarop het formulier staat te behouden.",
+        "appearanceClear": "Wissen",
+        "appearanceContrastWarning": "{{first}} op {{second}} heeft een contrast van {{ratio}}:1 en is moeilijk te lezen.",
+        "appearanceColors": {
+          "accent": "Knoppen",
+          "pageBackground": "Paginaachtergrond",
+          "cardBackground": "Formulierachtergrond",
+          "text": "Tekst"
+        }
       },
       "startWithThisAnswer": "Begin met dit antwoord",
       "startWithThisAnswerHelp": "Het formulier opent met dit ingevuld. Het kan worden gewijzigd.",
@@ -739,7 +757,45 @@
       "legacyRuleOutsideBuilder": "Dit element heeft ook een regel buiten de bouwer, die blijft gelden.",
       "renameBreaksTemplates": "Het ticketonderwerp of de omschrijving verwijst nog naar ‘{{key}}’. Werk dat bij op de aanvraagpagina.",
       "renameKeyEmpty": "Een antwoordsleutel mag niet leeg zijn. De vorige sleutel blijft in gebruik.",
-      "renameKeyTaken": "Een andere vraag gebruikt de antwoordsleutel ‘{{key}}’ al. De vorige sleutel blijft in gebruik."
+      "renameKeyTaken": "Een andere vraag gebruikt de antwoordsleutel ‘{{key}}’ al. De vorige sleutel blijft in gebruik.",
+      "rating": {
+        "title": "Beoordeling",
+        "description": "De schaal waarop deze vraag wordt beantwoord. De tekens en teksten zijn ook die van de uitnodigingsmail.",
+        "marks": "Tekens",
+        "marksOptions": {
+          "stars": "Sterren",
+          "numbers": "Cijfers",
+          "emojis": "Emoji's"
+        },
+        "scale": "Schaal",
+        "scaleOption": "1 tot {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Slecht",
+            "2": "Goed",
+            "3": "Uitstekend"
+          },
+          "5": {
+            "1": "Zeer slecht",
+            "2": "Slecht",
+            "3": "Gemiddeld",
+            "4": "Goed",
+            "5": "Uitstekend"
+          },
+          "10": {
+            "1": "Verschrikkelijk",
+            "2": "Zeer slecht",
+            "3": "Slecht",
+            "4": "Onder gemiddeld",
+            "5": "Gemiddeld",
+            "6": "Boven gemiddeld",
+            "7": "Goed",
+            "8": "Zeer goed",
+            "9": "Uitstekend",
+            "10": "Perfect"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Antwoorden op dit scherm worden nergens bewaard. Regels en controles werken precies zoals bij een klant.",

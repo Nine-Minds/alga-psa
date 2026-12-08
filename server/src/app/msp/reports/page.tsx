@@ -1,9 +1,8 @@
-import Reports from '@alga-psa/msp-composition/reports/Reports';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import ReportsHubEmpty from '@alga-psa/msp-composition/reports/ReportsHubEmpty';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { getSession } from '@alga-psa/auth';
-import { resolveTier } from '@alga-psa/types';
-import { getCurrentTenantProduct } from '@/lib/productAccess';
+import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -13,12 +12,18 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/**
+ * The hub's bare path. Every report has its own URL, so this only picks one: the first report this
+ * viewer may actually open. A viewer with no accessible report gets the empty state rather than a
+ * redirect to something that would then 404 on them.
+ */
 export default async function ReportsPage() {
-  const [session, productCode] = await Promise.all([
-    getSession(),
-    getCurrentTenantProduct(),
-  ]);
-  const { tier } = resolveTier(session?.user?.effectiveTier ?? session?.user?.plan);
+  const reports = await loadAccessibleReports();
+  const first = reports[0];
 
-  return <Reports productCode={productCode} tier={tier} />;
+  if (!first) {
+    return <ReportsHubEmpty />;
+  }
+
+  redirect(`/msp/reports/${first.id}`);
 }

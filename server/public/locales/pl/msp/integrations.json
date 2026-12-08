@@ -4091,6 +4091,8 @@
             "package": "Wygeneruj pakiet aplikacji Teams przed uruchomieniem walidacji kompleksowej.",
             "baseUrl": "Wygeneruj ponownie pakiet Teams z osiągalnym adresem URL bazowym.",
             "botEnv": "Skonfiguruj TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID i TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Wybierz profil Microsoft z identyfikatorem klienta, identyfikatorem katalogu (tenant) i wpisem tajnym klienta dla Teams w sekcji Ustawienia -> Integracje -> Microsoft.",
+            "botProfileManifest": "Wygeneruj ponownie pakiet aplikacji Teams, aby identyfikator bota odpowiadał profilowi Microsoft wybranemu dla Teams.",
             "userLinkage": "Połącz swoje konto Microsoft w ustawieniach profilu.",
             "conversationReference": "Otwórz bota AlgaPSA w Teams i wyślij mu najpierw dowolną wiadomość, a następnie spróbuj ponownie.",
             "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny."
@@ -4120,7 +4122,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Uruchom poniżej diagnostykę, aby poznać szczegóły.",
-          "message": "Bot Teams nie może odpowiadać: dane uwierzytelniające łącznika bota (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) nie są skonfigurowane na serwerze."
+          "message": "Bot Teams nie może odpowiadać: dane uwierzytelniające łącznika bota (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) nie są skonfigurowane na serwerze.",
+          "profileMessage": "Bot Teams nie może odpowiadać: profil Microsoft wybrany dla Teams nie dostarcza danych uwierzytelniających bota. Wybierz profil z identyfikatorem klienta, identyfikatorem katalogu (tenant) i wpisem tajnym klienta."
         },
         "wizard": {
           "title": "Konfiguracja Teams z przewodnikiem",
@@ -4994,23 +4997,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Użytkownik nie ma uprawnień do wyświetlania ustawień integracji",
       "manageIntegrationsPermission": "Użytkownik nie ma uprawnień do zarządzania ustawieniami integracji"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Połączenie przychodzące",
-      "unknownCaller": "Nieznany dzwoniący",
-      "noNumber": "Brak identyfikatora dzwoniącego",
-      "extension": "Dzwoni numer wewnętrzny {{dn}}",
-      "openTickets": "Otwarte zgłoszenia",
-      "recentInteractions": "Ostatnie interakcje",
-      "openContact": "Otwórz kontakt",
-      "openClient": "Otwórz klienta",
-      "newTicket": "Nowe zgłoszenie",
-      "createContact": "Utwórz kontakt",
-      "dismiss": "Zamknij",
-      "answer": "Odbierz",
-      "answerFailed": "Centrala nie mogła odebrać połączenia"
     }
   }
 }

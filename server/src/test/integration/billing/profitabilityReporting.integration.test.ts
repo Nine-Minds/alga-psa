@@ -38,6 +38,16 @@ const holder = vi.hoisted(() => ({
   permissionCalls: [] as Array<[string | undefined, string | undefined]>,
 }));
 
+// The reports hub's access gate (internal-only, product, tier, permissions) and its client-scope
+// narrowing resolve from the request and are covered by their own tests in `packages/reporting`. This
+// suite pins the report arithmetic against a real database, so the gate is stubbed open. The report's
+// own `billing:read` check runs before it and is untouched, which is what the permission test below
+// asserts.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
 vi.mock('@alga-psa/auth', () => {
   const getCurrentUser = vi.fn(async () => ({ user_id: holder.userId, tenant: holder.tenantId }));
   const hasPermission = vi.fn(async () => holder.permissionGranted);

@@ -1,0 +1,230 @@
+[
+  {
+    "id": "F001",
+    "description": "Additive Citus-safe migration extends board_notification_rules with notify_on_customer_reply, filter columns (only_when_unassigned, exclude_automated_alerts, filter_priority_ids, filter_category_ids, filter_ticket_origins), delivery toggles (deliver_email, deliver_in_app), and unassigned escalation settings (unassigned_escalation_minutes, escalation_repeat_minutes, escalation_max_reminders) with backward-compatible defaults and CHECK constraints.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F002",
+    "description": "Additive Citus-safe migration extends board_notification_rule_recipients to support recipient_type = 'chat_channel' with provider-agnostic columns (channel_provider, channel_external_id, channel_container_id, channel_display_name), shape CHECK constraint, and tenant-scoped partial unique index.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F003",
+    "description": "Additive Citus-safe migration creates Citus-distributed table board_notification_rule_escalations keyed by (tenant, rule_id, ticket_id) to track reminder_count, last_sent_at, and unassigned_since with cascading tenant-scoped FKs.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F004",
+    "description": "Migration seeds internal and email notification subtypes and 9-locale templates for ticket-board-customer-reply (Board Ticket Customer Reply) and ticket-board-unassigned-escalation (Board Ticket Unassigned Escalation).",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F005",
+    "description": "CE provider-agnostic ChatChannelProvider interface, ChatTicketCardPayload domain contract, and provider registry in shared/lib/notifications/chatChannelProvider.ts decouple board rules and subscribers from any single chat vendor so Teams ships first and Slack plugs in later without core rewrites.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 1. Provider-Agnostic Chat Channel Abstraction (CE Seam, Slack-Ready)", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F006",
+    "description": "CE-to-EE chat channel delivery seam (packages/notifications/src/realtime/chatChannelDelivery.ts and @alga-psa/ee-stubs/lib/notifications/chatChannelProviders) returns empty providers and ce_unavailable skips in CE builds without importing ee/.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 1. Provider-Agnostic Chat Channel Abstraction (CE Seam, Slack-Ready)", "Requirements > Non-functional Requirements", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F007",
+    "description": "Shared ticket source classification helper (shared/lib/tickets/ticketSourceClassification.ts) deterministically identifies automated and monitoring tickets (RMM/Huntress providers in tickets.source, recurring origin, automated inbound email headers).",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S1"]
+  },
+  {
+    "id": "F008",
+    "description": "Mobile push dispatcher (pushNotificationDispatcher.ts and expoPushService.ts) dispatches Expo push notifications for sla-warning, sla-breach, sla-escalation, ticket-board-customer-reply, ticket-board-unassigned-escalation, and workflow-custom (ticket-linked or generic), respecting per-device priority thresholds.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 3. Mobile Push, Unassigned Reply Fallback & Source Payload Fixes (CE)", "Implementation Stages & Slice Dependency Architecture > S2"]
+  },
+  {
+    "id": "F009",
+    "description": "Workflow action notifications.send_in_app triggers after-commit realtime broadcast and post-creation push hooks so workflow-generated in-app notifications reach Alga Mobile devices.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 3. Mobile Push, Unassigned Reply Fallback & Source Payload Fixes (CE)", "Implementation Stages & Slice Dependency Architecture > S2"]
+  },
+  {
+    "id": "F010",
+    "description": "Non-internal customer replies on unassigned open tickets fall back in internalNotificationSubscriber.ts and ticketEmailSubscriber.ts to active members of ticket.assigned_team_id or board.default_assigned_team_id (filtered by filterRecipientsWhoCanReadTicket), and ticket-comment-added metadata carries authorType.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 3. Mobile Push, Unassigned Reply Fallback & Source Payload Fixes (CE)", "Implementation Stages & Slice Dependency Architecture > S2"]
+  },
+  {
+    "id": "F011",
+    "description": "Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook payloads expose ticket_origin and source in WEBHOOK_TICKET_PAYLOAD_FIELDS.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 3. Mobile Push, Unassigned Reply Fallback & Source Payload Fixes (CE)", "Implementation Stages & Slice Dependency Architecture > S2"]
+  },
+  {
+    "id": "F012",
+    "description": "Teams personal notification delivery (teamsNotificationDelivery.ts) fixes the customer_reply classification bug so MSP-facing ticket-comment-added (when metadata.authorType === 'client') and ticket-board-customer-reply deliver to MSP technicians, while client-portal ticket-comment-added-client is skipped.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
+  },
+  {
+    "id": "F013",
+    "description": "Teams personal notification delivery adds new_ticket category and maps ticket-created and ticket-board-created to new_ticket, ticket-team-assigned and ticket-additional-agent-assigned to assignment, and ticket-board-unassigned-escalation to escalation.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
+  },
+  {
+    "id": "F014",
+    "description": "Teams bot handler captures conversationUpdate and installationUpdate activities when the bot is added to a team or channel and persists trusted channel conversation references (conversation_id, service_url, team_id, channel name metadata) into teams_conversation_references.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
+  },
+  {
+    "id": "F015",
+    "description": "Add change_status action to TEAMS_ALLOWED_ACTIONS, TEAMS_ACTION_IDS, teamsActionRegistry.ts, and teamsPsaData.ts enforcing tenant allowed_actions, ticket:update RBAC, authorizeTicketRecordAccess, board status membership, ticket close rules, TICKET_STATUS_CHANGED publication, and teams_audit_events logging.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S6"]
+  },
+  {
+    "id": "F016",
+    "description": "Shared chat ticket card context loader (loadChatTicketCardContext) loads normalized ticket metadata, board-scoped status options, and authorized assignable internal technicians for interactive chat cards.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S6"]
+  },
+  {
+    "id": "F017",
+    "description": "Teams assign_ticket action supports explicit acknowledgment semantics (returning wasUnassigned and optional onlyIfUnassigned guard to prevent silent overwrites on concurrent claims) with audit recording.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S6"]
+  },
+  {
+    "id": "F018",
+    "description": "boardNotificationRules.ts evaluates created, status_entered, customer_reply, and unassigned_escalation triggers against ticket filter predicates (only_when_unassigned, exclude_automated_alerts, filter_priority_ids, filter_category_ids, filter_ticket_origins) and partitions recipients into emailUsers, inAppUsers, emailAddresses, and chatChannels per rule delivery toggles.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
+  },
+  {
+    "id": "F019",
+    "description": "boardNotificationActions.ts loads, validates, and saves all extended rule triggers, filters, delivery channel toggles, escalation settings, and provider-agnostic chat_channel recipients with audit logging.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
+  },
+  {
+    "id": "F020",
+    "description": "Server action listAvailableChatNotificationChannelsAction (guarded by ticket_settings:read) queries registered ChatChannelProviders via the CE-to-EE seam and returns provider availability, channel options, and remediation hints (empty in CE).",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
+  },
+  {
+    "id": "F021",
+    "description": "internalNotificationSubscriber.ts and ticketEmailSubscriber.ts pass ticket filter context to board notification rules for ticket creation, status changes, and customer replies, honor deliver_in_app and deliver_email toggles, and dispatch chat_channel recipients after commit with deterministic dedupe keys.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
+  },
+  {
+    "id": "F022",
+    "description": "Microsoft Graph team and channel discovery (teamsChannelDiscovery.ts) lists tenant Teams and channels using Team.ReadBasic.All and Channel.ReadBasic.All, merges with bot-installed teams_conversation_references, and returns structured consent remediation on 403.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
+  },
+  {
+    "id": "F023",
+    "description": "buildProactiveTicketChannelCard in teamsAdaptiveCards.ts renders Adaptive Card v1.5 for ticket_created, status_entered, customer_reply, and unassigned_escalation events with explicit unassigned-acknowledgment copy and inline actions: Claim & Acknowledge, Assign technician picker (Action.ShowCard), Change Status picker (Action.ShowCard), Add Note / Reply form (Action.ShowCard), and Open in AlgaPSA.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S7"]
+  },
+  {
+    "id": "F024",
+    "description": "Proactive Bot DM ticket notifications in teamsNotificationDelivery.ts use the actionable ticket Adaptive Card builder so 1:1 Teams DMs expose inline ticket triage actions.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
+  },
+  {
+    "id": "F025",
+    "description": "MicrosoftTeamsChatChannelProvider implements ChatChannelProvider and registers into the EE chat channel seam, posting proactive Adaptive Cards to Teams channels via Bot Framework, recording attempts in teams_notification_deliveries (destination_type = 'channel'), and returning actionable remediation when the bot is not installed in the target team.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
+  },
+  {
+    "id": "F026",
+    "description": "Teams setup validation and diagnostics actions (teamsSetupValidationActions.ts and teamsDiagnosticsActions.ts) verify Graph channel-discovery permissions and channel_bot readiness and provide sendTeamsTestChannelCardAction to test posting an interactive card to a channel.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
+  },
+  {
+    "id": "F027",
+    "description": "Unassigned escalation sweep (boardUnassignedEscalationSweep.ts) evaluates open unassigned tickets on boards with enabled escalation rules, applies rule filters, and enforces unassigned_escalation_minutes, optional escalation_repeat_minutes, and escalation_max_reminders via atomic idempotent upserts in board_notification_rule_escalations.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
+  },
+  {
+    "id": "F028",
+    "description": "Unassigned escalation sweep dispatches reminders across each rule's configured channels: in-app/mobile push (ticket-board-unassigned-escalation), email (Board Ticket Unassigned Escalation), and chat_channel providers (eventKind = 'unassigned_escalation' with elapsed minutes and reminder count).",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
+  },
+  {
+    "id": "F029",
+    "description": "Assigning or closing a ticket immediately stops future unassigned escalation reminders, and TICKET_UNASSIGNED resets the ticket's board_notification_rule_escalations rows so newly unassigned tickets re-enter escalation tracking.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
+  },
+  {
+    "id": "F030",
+    "description": "Maintenance job board-unassigned-escalation-sweep runs every 5 minutes across SERVER_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES, registerServerMaintenanceJobs.ts (with a TenantSelector filtering to tenants with active escalation rules), and CE pg-boss schedule parity.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
+  },
+  {
+    "id": "F031",
+    "description": "teamsBotHandler.ts executes inline Claim & Acknowledge (onlyIfUnassigned = true) and Assign picker card submits as the clicking user's linked Alga identity, refreshes the originating card in place via updateBotActivity with acknowledged state, and returns a clear non-destructive notice if another technician already claimed the ticket.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
+  },
+  {
+    "id": "F032",
+    "description": "teamsBotHandler.ts executes inline Change Status card submits via teamsActionRegistry, refreshes the originating card in place with the new status badge, and returns permission or close-rule validation failures as thread replies without breaking the card.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
+  },
+  {
+    "id": "F033",
+    "description": "teamsBotHandler.ts executes inline Add Note and Reply to Customer card submits directly without legacy text-command prompts, enforcing reply_to_contact permissions, posting a concise thread confirmation, and refreshing the card's latest activity summary.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
+  },
+  {
+    "id": "F034",
+    "description": "All inline Teams card actions operate reliably in both channel (channel_bot) and personal DM scopes on Teams desktop and mobile clients, prompting unlinked users to sign in without executing mutations.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Security / Permissions", "Implementation Stages & Slice Dependency Architecture > S8"]
+  },
+  {
+    "id": "F035",
+    "description": "Board Notification Rules settings editor (BoardsSettings.tsx and locale files) exposes customer-reply trigger, unassigned escalation controls with explicit assignment-acknowledgment helper copy, rule filters (unassigned-only, exclude automated/RMM alerts, priorities, categories, ticket origins), and per-rule Email and In-App & Mobile Push toggles.",
+    "implemented": false,
+    "prdRefs": ["UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S9"]
+  },
+  {
+    "id": "F036",
+    "description": "Board Notification Rules settings editor renders a provider-agnostic Chat Channel recipient picker (hydrated via listAvailableChatNotificationChannelsAction) showing human-readable Team / Channel labels (never raw IDs), setup guidance when Teams is not configured, and remaining hidden in CE builds.",
+    "implemented": false,
+    "prdRefs": ["UX / UI Notes", "Requirements > Non-functional Requirements", "Implementation Stages & Slice Dependency Architecture > S9"]
+  },
+  {
+    "id": "F037",
+    "description": "TeamsIntegrationSettings.tsx surfaces the channel_bot capability toggle, new_ticket notification category, change_status allowed action, Graph channel-discovery permission diagnostics, and a Send test ticket card channel diagnostic button.",
+    "implemented": false,
+    "prdRefs": ["UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S9"]
+  },
+  {
+    "id": "F038",
+    "description": "docs/integrations/teams-setup.md removes stale paid-add-on copy and documents Team.ReadBasic.All / Channel.ReadBasic.All Graph permissions, channel app installation, and hosted multi-tenant bot activation steps.",
+    "implemented": false,
+    "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Rollout / Migration", "Implementation Stages & Slice Dependency Architecture > S9"]
+  }
+]

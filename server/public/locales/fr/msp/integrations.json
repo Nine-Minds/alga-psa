@@ -4069,6 +4069,8 @@
             "package": "Générez le package de l'application Teams avant d'exécuter la validation de bout en bout.",
             "baseUrl": "Régénérez le package Teams avec une URL de base accessible.",
             "botEnv": "Configurez TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID et TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Sélectionnez un profil Microsoft doté d'un ID client, d'un ID d'annuaire (locataire) et d'un secret client pour Teams dans Paramètres -> Intégrations -> Microsoft.",
+            "botProfileManifest": "Régénérez le package de l'application Teams afin que son ID de bot corresponde au profil Microsoft sélectionné pour Teams.",
             "userLinkage": "Liez votre compte Microsoft dans les paramètres de votre profil.",
             "conversationReference": "Ouvrez le bot AlgaPSA dans Teams et envoyez-lui d'abord un message, puis réessayez.",
             "deliveryFailure": "Examinez le dernier échec de distribution Teams et réessayez après avoir corrigé la cause."
@@ -4098,7 +4100,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Exécutez les diagnostics ci-dessous pour plus de détails.",
-          "message": "Le bot Teams ne peut pas répondre : les identifiants du connecteur de bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) ne sont pas configurés sur le serveur."
+          "message": "Le bot Teams ne peut pas répondre : les identifiants du connecteur de bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) ne sont pas configurés sur le serveur.",
+          "profileMessage": "Le bot Teams ne peut pas répondre : le profil Microsoft sélectionné pour Teams ne fournit pas d'identifiants de bot. Sélectionnez un profil doté d'un ID client, d'un ID d'annuaire (locataire) et d'un secret client."
         },
         "wizard": {
           "title": "Configuration guidée de Teams",
@@ -4972,23 +4975,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "L'utilisateur n'a pas l'autorisation de consulter les paramètres d'intégration",
       "manageIntegrationsPermission": "L'utilisateur n'a pas l'autorisation de gérer les paramètres d'intégration"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Appel entrant",
-      "unknownCaller": "Appelant inconnu",
-      "noNumber": "Pas d'identifiant d'appelant",
-      "extension": "L'extension {{dn}} sonne",
-      "openTickets": "Tickets ouverts",
-      "recentInteractions": "Interactions récentes",
-      "openContact": "Ouvrir le contact",
-      "openClient": "Ouvrir le client",
-      "newTicket": "Nouveau ticket",
-      "createContact": "Créer un contact",
-      "dismiss": "Ignorer",
-      "answer": "Répondre",
-      "answerFailed": "Le PBX n'a pas pu répondre à l'appel"
     }
   }
 }

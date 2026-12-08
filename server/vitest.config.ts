@@ -313,6 +313,8 @@ export default defineConfig({
       { find: /^@alga-psa\/predicates\/(.*)$/, replacement: path.resolve(__dirname, '../packages/predicates/src/$1') },
       { find: /^@alga-psa\/formatting$/, replacement: path.resolve(__dirname, '../packages/formatting/src/index.ts') },
       { find: /^@alga-psa\/formatting\/(.*)$/, replacement: path.resolve(__dirname, '../packages/formatting/src/$1') },
+      { find: /^@alga-psa\/forms$/, replacement: path.resolve(__dirname, '../packages/forms/src/index.ts') },
+      { find: /^@alga-psa\/forms\/(.*)$/, replacement: path.resolve(__dirname, '../packages/forms/src/$1') },
       { find: /^@alga-psa\/projects$/, replacement: path.resolve(__dirname, '../packages/projects/src/index.ts') },
       { find: /^@alga-psa\/projects\/(.*)$/, replacement: path.resolve(__dirname, '../packages/projects/src/$1') },
       { find: /^@alga-psa\/onboarding$/, replacement: path.resolve(__dirname, '../packages/onboarding/src/index.ts') },
@@ -462,7 +464,15 @@ export default defineConfig({
       { find: '@product/chat/entry', replacement: path.resolve(__dirname, './src/test/stubs/product-chat-entry.ts') },
       { find: '@product/billing/entry', replacement: path.resolve(__dirname, './src/test/stubs/product-billing-entry.tsx') },
       { find: '@product/mcp/entry', replacement: path.resolve(__dirname, '../packages/product-mcp/oss/entry.ts') },
-      { find: '@product/service-principals/entry', replacement: path.resolve(__dirname, '../packages/product-service-principals/oss/entry.ts') },
+      {
+        find: '@product/service-principals/entry',
+        replacement: path.resolve(__dirname, process.env.EDITION === 'ee'
+          || process.env.EDITION === 'enterprise'
+          || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
+          ? '../packages/product-service-principals/ee/entry.ts'
+          : '../packages/product-service-principals/oss/entry.ts'),
+      },
+      { find: 'pdf-lib', replacement: 'empty-module' },
     ],
   },
   server: {

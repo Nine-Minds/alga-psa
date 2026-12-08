@@ -40,6 +40,7 @@
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
     "resetFilters": "Återställ",
+    "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
     "noClient": "Ingen kund",
     "thisContact": "den här kontakten",

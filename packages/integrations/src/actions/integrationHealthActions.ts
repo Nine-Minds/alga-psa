@@ -15,7 +15,10 @@ import { getStoredQboCredentialsMap } from '../lib/qbo/qboClientService';
 import type { QboTenantCredentials } from '../lib/qbo/types';
 import { getStoredXeroConnections, type XeroConnectionsStore } from '../lib/xero/xeroClientService';
 import { getTeamsAvailability } from '../lib/teamsAvailability';
-import { isBotConnectorConfiguredFromEnv } from '../lib/teamsBotConnector';
+import {
+  isBotConnectorConfiguredFromEnv,
+  resolveTeamsBotConnectorStatus,
+} from '../lib/teamsBotConnector';
 
 export type IntegrationHealthIntegration =
   | 'inbound_email'
@@ -374,6 +377,12 @@ const accountingSource: IntegrationHealthSource = async ({ user, tenant, knex })
  * reply is not something an admin visits that page to discover.
  */
 const teamsBotSource: IntegrationHealthSource = async ({ user, tenant, knex }) => {
+  // A configured connector suppresses this alert for everyone: a plain env check, so it goes first and
+  // spares the availability and permission lookups.
+  if (isBotConnectorConfiguredFromEnv()) {
+    return [];
+  }
+
   const availability = await getTeamsAvailability({ tenantId: tenant, userId: user.user_id });
   if (availability.enabled === false) {
     return [];
@@ -386,14 +395,14 @@ const teamsBotSource: IntegrationHealthSource = async ({ user, tenant, knex }) =
     return [];
   }
 
-  if (isBotConnectorConfiguredFromEnv()) {
-    return [];
-  }
-
   const row = await tenantDb(knex, tenant)
     .table('teams_integrations')
     .first('install_status');
   if (row?.install_status !== 'active') {
+    return [];
+  }
+
+  if ((await resolveTeamsBotConnectorStatus({ knex, tenant })).configured) {
     return [];
   }
 

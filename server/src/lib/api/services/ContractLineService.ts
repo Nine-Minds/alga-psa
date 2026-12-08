@@ -27,7 +27,7 @@ import { assertProtectedContractLineCadenceUnchanged } from '@alga-psa/billing/l
 // Import existing models and actions for integration
 import ContractLine from '@alga-psa/billing/models/contractLine';
 import ContractLineFixedConfig from '@alga-psa/billing/models/contractLineFixedConfig';
-import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services';
+import { BillingEngine, ContractLineServiceConfigurationService, MidPeriodTrueUpError } from '@alga-psa/billing/services';
 import { publishUnregisteredEventType } from 'server/src/lib/eventBus/publishers';
 import {
   addContractLine as repositoryAddContractLine,
@@ -90,6 +90,7 @@ import {
 
 import { ListOptions } from '../controllers/types';
 import { generateResourceLinks, addHateoasLinks } from '../utils/responseHelpers';
+import { CodedApiError } from '../middleware/apiErrors';
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
 import {
   activateClientContractAssignment,
@@ -207,6 +208,10 @@ function throwPlanServiceConfigurationApiError(error: unknown): never {
 
   if (/^Contract line .+ not found$/.test(error.message)) {
     throw new NotFoundError('Contract line not found');
+  }
+
+  if (error instanceof MidPeriodTrueUpError) {
+    throw new CodedApiError(error.status, error.code, error.message, error.details);
   }
 
   if (
@@ -1045,16 +1050,47 @@ export class ContractLineService extends BaseService<IContractLine> {
         // periods have been billed).
         // type_config / rate_tiers / user_type_rates are not columns of the base
         // configuration; passing them through as base fields fails the write.
-        const { type_config: _typeConfig, rate_tiers: rateTiers, user_type_rates: _userTypeRates, ...baseConfigUpdate } = data;
-        await this.planServiceConfigService.updateConfiguration(
+        const {
+          type_config: _typeConfig,
+          rate_tiers: rateTiers,
+          user_type_rates: _userTypeRates,
+          allow_mid_period: allowMidPeriod,
+          mid_period_effective_date: midPeriodEffectiveDate,
+          effective_period_start: effectivePeriodStart,
+          expected_version: expectedVersion,
+          idempotency_key: idempotencyKey,
+          ...baseConfigUpdate
+        } = data;
+        const result = await this.planServiceConfigService.updateConfigurationWithResult(
           config.config_id,
           baseConfigUpdate,
           typeConfig,
-          rateTiers as any
+          rateTiers as any,
+          null,
+          allowMidPeriod
+            ? {
+                allowMidPeriod: true,
+                midPeriodEffectiveDate,
+                effectivePeriodStart,
+                expectedVersion,
+                idempotencyKey,
+                userId: context.userId ?? null,
+              }
+            : undefined,
         ).catch(throwPlanServiceConfigurationApiError);
-        
+
+        // A changed true-up is materialized on an editable draft invoice; reprice it
+        // (tax, discounts, totals) in this same transaction so a failure rolls back
+        // the revision, the ledger and the draft together.
+        if (result.settledInvoiceId) {
+          await new BillingEngine().recalculateInvoice(result.settledInvoiceId, trx, context.tenant);
+        }
+
         // Return updated configuration
-        return await this.planServiceConfigService.getConfigurationWithDetails(config.config_id);
+        const updatedConfig = await this.planServiceConfigService.getConfigurationWithDetails(config.config_id);
+        return allowMidPeriod
+          ? { ...updatedConfig, replayed: result.replayed, unchanged: result.unchanged, revision: result.revision ?? null }
+          : updatedConfig;
       });
     }
 

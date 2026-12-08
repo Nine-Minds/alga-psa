@@ -139,7 +139,8 @@
     "more": "Meer",
     "closeDialog": "Dialoogvenster sluiten",
     "insertField": "Veld invoegen",
-    "clearSearch": "Zoekopdracht wissen"
+    "clearSearch": "Zoekopdracht wissen",
+    "exportCsv": "CSV exporteren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -933,6 +934,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail verzonden! Controleer uw inbox.",
       "resendFailed": "E-mail opnieuw verzenden is mislukt. Probeer het opnieuw.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "whatsNext": "Wat nu?",
       "didntReceive": "E-mail niet ontvangen?"
     },
@@ -1793,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
+    "unreadDot": "Ongelezen notificaties",
+    "reconnecting": "Opnieuw verbinden...",
+    "unreadCount_one": "{{count}} ongelezen notificatie",
+    "unreadCount_other": "{{count}} ongelezen notificaties",
+    "unreadCount_few": "{{count}} ongelezen notificaties",
+    "unreadCount_many": "{{count}} ongelezen notificaties",
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "detail": {

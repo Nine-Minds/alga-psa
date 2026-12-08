@@ -86,6 +86,10 @@ describe('connectwise-psa-csv', () => {
       });
       expect(bootTicket?.created_at).toBe('2026-01-05T09:30:00Z');
       expect(bootTicket?.updated_at).toBe('2026-01-05T10:15:00Z');
+      // ConnectWise's service record id is the number its users quote, so it
+      // travels as the source ticket number as well as the import identity.
+      expect(bootTicket?.source_ticket_number).toBe('401');
+      expect(tickets.every((row) => typeof row.source_ticket_number === 'string')).toBe(true);
 
       const onboarding = tickets.find((row) => row.package_record_id === 'tickets-404');
       expect(onboarding?.closed_at).toBe('2026-01-14T16:30:00Z');

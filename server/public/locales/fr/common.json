@@ -139,7 +139,8 @@
     "more": "Plus",
     "closeDialog": "Fermer la boîte de dialogue",
     "insertField": "Insérer un champ",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "exportCsv": "Exporter en CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -933,6 +934,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail envoyé ! Veuillez consulter votre boîte de réception.",
       "resendFailed": "Échec de l'envoi de l'e-mail. Veuillez réessayer.",
+      "rateLimited_one": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer.",
       "whatsNext": "Et maintenant ?",
       "didntReceive": "Vous n'avez pas reçu l'e-mail ?"
     },
@@ -1793,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} non lues)",
+    "unreadDot": "Notifications non lues",
+    "reconnecting": "Reconnexion...",
+    "unreadCount_one": "{{count}} notification non lue",
+    "unreadCount_other": "{{count}} notifications non lues",
+    "unreadCount_few": "{{count}} notifications non lues",
+    "unreadCount_many": "{{count}} notifications non lues",
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "detail": {

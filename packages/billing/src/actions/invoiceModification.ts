@@ -17,7 +17,7 @@ import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
 import { ExpectedInvoiceActionError, InvoiceNotDraftError, InvoiceHasPaymentsError } from '../lib/invoiceDeletionErrors';
-import { IInvoiceCharge, InvoiceViewModel, DiscountType, type ManualPartialPeriodMetadata } from '@alga-psa/types';
+import { IInvoiceCharge, InvoiceViewModel, DiscountType, type IUserWithRoles, type ManualPartialPeriodMetadata } from '@alga-psa/types';
 import { BillingEngine } from '../lib/billing/billingEngine';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
@@ -60,6 +60,7 @@ import {
 } from '../services/prepaidBlockLifecycleService';
 import { assertInvoiceExportReady, InvoiceExportReadinessError } from '../services/accountingSync/exportReadiness';
 import { AuthenticationError, withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { withSerializableAuth } from './serializableAuth';
 import { getSession } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -73,7 +74,8 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
-import { repointHeaderFollowingCharges } from '../lib/billing/repointHeaderFollowingCharges';
+import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { applyDraftBillingProfileChange } from '../lib/billing/applyDraftBillingProfileChange';
 import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
@@ -692,7 +694,21 @@ async function releaseRecurringServicePeriodInvoiceLinkageForInvoice(
 export interface DraftInvoicePropertiesUpdateInput {
   invoiceNumber: string;
   invoiceDate: string;
-  dueDate: string | null;
+  /**
+   * Optional due date override.
+   * - `undefined` with no profile change preserves the existing `due_date`.
+   * - `undefined` with a profile change re-resolves `due_date` from the new profile's terms.
+   * - `null` (or `''`) explicitly clears `due_date` to `null`.
+   * - ISO date string explicitly sets `due_date`.
+   */
+  dueDate?: string | null;
+  /**
+   * Optional payment method override.
+   * - `undefined` with no profile change preserves the existing `payment_method`.
+   * - `undefined` with a profile change re-resolves `payment_method` from the new profile's terms.
+   * - Explicit value (`PreferredPaymentMethod | null`) overrides the resolved method.
+   */
+  paymentMethod?: PreferredPaymentMethod | null;
   /**
    * Re-point the draft at another of its client's billing profiles. Omitted
    * (undefined) leaves the attribution alone; null unassigns it back to the
@@ -707,6 +723,7 @@ export interface DraftInvoicePropertiesUpdateResult {
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string | null;
+  paymentMethod?: PreferredPaymentMethod | null;
   billingProfileId: string | null;
   billingProfileName: string | null;
 }
@@ -927,8 +944,11 @@ export const updateDraftInvoiceProperties = withAuth(async (
     return actionError('Invoice date is required', 'msp/invoicing:errors.invoice.dateRequired');
   }
 
+  const explicitDueDateProvided = input.dueDate !== undefined;
+  const explicitPaymentMethodProvided = input.paymentMethod !== undefined;
+
   let normalizedInvoiceDate: string;
-  let normalizedDueDate: string | null = null;
+  let normalizedDueDate: string | null | undefined = explicitDueDateProvided ? null : undefined;
 
   try {
     normalizedInvoiceDate = toISODate(Temporal.PlainDate.from(input.invoiceDate));
@@ -951,6 +971,8 @@ export const updateDraftInvoiceProperties = withAuth(async (
   const nextBillingProfileId = input.billingProfileId?.trim() || null;
   let resolvedBillingProfileId: string | null = null;
   let resolvedBillingProfileName: string | null = null;
+  let resolvedDueDate: string | null = null;
+  let resolvedPaymentMethod: PreferredPaymentMethod | null = null;
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     const invoice = await tenantScopedTable(trx, tenant, 'invoices')
@@ -966,6 +988,17 @@ export const updateDraftInvoiceProperties = withAuth(async (
       return;
     }
 
+    if (invoice.client_id) {
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!await clientScope.permits('client', invoice.client_id)) {
+        expectedError = permissionError(
+          'Permission denied: you do not have access to this client’s billing.',
+          'msp/billing:errors.permissions.clientBillingAccess',
+        );
+        return;
+      }
+    }
+
     try {
       await assertInvoiceNotExported(trx, tenant, invoiceId, 'edit');
     } catch (error) {
@@ -979,6 +1012,16 @@ export const updateDraftInvoiceProperties = withAuth(async (
     }
 
     resolvedBillingProfileId = invoice.billing_profile_id ?? null;
+    const existingDueDate = invoice.due_date
+      ? (invoice.due_date instanceof Date
+        ? invoice.due_date.toISOString().slice(0, 10)
+        : String(invoice.due_date).slice(0, 10))
+      : null;
+    resolvedDueDate = explicitDueDateProvided ? (normalizedDueDate ?? null) : existingDueDate;
+    resolvedPaymentMethod = explicitPaymentMethodProvided
+      ? (input.paymentMethod ?? null)
+      : (invoice.payment_method ?? null);
+
     const movesProfile = repointsProfile && nextBillingProfileId !== resolvedBillingProfileId;
 
     // Correcting the profile a draft bills. The pick is validated against the
@@ -1013,18 +1056,25 @@ export const updateDraftInvoiceProperties = withAuth(async (
       return;
     }
 
+    const baseUpdate: Record<string, unknown> = {
+      invoice_number: trimmedInvoiceNumber,
+      invoice_date: normalizedInvoiceDate,
+      updated_at: currentDate,
+    };
+    if (explicitDueDateProvided) {
+      baseUpdate.due_date = normalizedDueDate ?? null;
+    }
+    if (explicitPaymentMethodProvided) {
+      baseUpdate.payment_method = input.paymentMethod ?? null;
+    }
+
     try {
       await tenantScopedTable(trx, tenant, 'invoices')
         .where({
           invoice_id: invoiceId,
           tenant,
         })
-        .update({
-          invoice_number: trimmedInvoiceNumber,
-          invoice_date: normalizedInvoiceDate,
-          due_date: normalizedDueDate,
-          updated_at: currentDate,
-        });
+        .update(baseUpdate);
     } catch (error: unknown) {
       if (
         error &&
@@ -1045,23 +1095,35 @@ export const updateDraftInvoiceProperties = withAuth(async (
     // from this callback, which commits rather than rolls back, so a rejected
     // edit must not have moved anything.
     if (movesProfile) {
-      // Charges keep their own attribution when they came from elsewhere (a
-      // contract line carrying a different profile); only the ones that
-      // followed the invoice header move with it, so profile spend and AR stay
-      // consistent with what the invoice now bills.
       const previousBillingProfileId = resolvedBillingProfileId;
-      await repointHeaderFollowingCharges(trx, {
+      const profileChange = await applyDraftBillingProfileChange(trx, {
         tenant,
         invoiceId,
-        fromProfileId: previousBillingProfileId,
-        toProfileId: nextBillingProfileId,
+        clientId: invoice.client_id,
+        invoiceDate: normalizedInvoiceDate,
+        previousBillingProfileId,
+        requestedBillingProfileId: nextBillingProfileId,
+        explicitDueDateProvided,
+        explicitPaymentMethodProvided,
       });
+
+      const profileUpdate: Record<string, unknown> = {
+        billing_profile_id: profileChange.billingProfileId,
+      };
+      if (profileChange.dueDate !== undefined) {
+        profileUpdate.due_date = profileChange.dueDate;
+        resolvedDueDate = profileChange.dueDate;
+      }
+      if (profileChange.paymentMethod !== undefined) {
+        profileUpdate.payment_method = profileChange.paymentMethod;
+        resolvedPaymentMethod = profileChange.paymentMethod;
+      }
 
       await tenantScopedTable(trx, tenant, 'invoices')
         .where({ invoice_id: invoiceId, tenant })
-        .update({ billing_profile_id: nextBillingProfileId });
+        .update(profileUpdate);
 
-      resolvedBillingProfileId = nextBillingProfileId;
+      resolvedBillingProfileId = profileChange.billingProfileId;
       if (!nextBillingProfileId) {
         resolvedBillingProfileName = null;
       }
@@ -1083,7 +1145,8 @@ export const updateDraftInvoiceProperties = withAuth(async (
     invoiceId,
     invoiceNumber: trimmedInvoiceNumber,
     invoiceDate: normalizedInvoiceDate,
-    dueDate: normalizedDueDate,
+    dueDate: resolvedDueDate,
+    paymentMethod: resolvedPaymentMethod,
     billingProfileId: resolvedBillingProfileId,
     billingProfileName: resolvedBillingProfileName,
   };

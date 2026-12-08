@@ -46,6 +46,7 @@ export default defineConfig({
       // revisions — listed explicitly so this package's own `npm test` target
       // covers the stale-source comparison, not only the server-wide glob.
       'src/lib/billing/recurringPricingIdentity.test.ts',
+      'src/lib/billing/__tests__/**/*.test.ts',
       'src/schemas/**/*.test.ts',
       'src/services/quoteAccessLinks.test.ts',
       'src/services/quoteAccessLinks.revoke.test.ts',

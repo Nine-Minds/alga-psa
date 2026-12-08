@@ -49,6 +49,7 @@ const hoisted = vi.hoisted(() => {
     mockUser: { user_id: 'user-1', user_type: 'internal' } as any,
     mockCtx: { tenant: 'tenant-1' } as any,
     tenantSecrets: new Map<string, string>(),
+    secretReads: 0,
     microsoftProfiles: [] as MicrosoftProfileRecord[],
     teamsIntegrations: [] as TeamsIntegrationRecord[],
     microsoftConsumerBindings: [] as MicrosoftConsumerBindingRecord[],
@@ -158,8 +159,10 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({
-    getTenantSecret: async (tenant: string, secretRef: string) =>
-      tenantSecrets.get(`${tenant}:${secretRef}`) || null,
+    getTenantSecret: async (tenant: string, secretRef: string) => {
+      hoisted.state.secretReads += 1;
+      return tenantSecrets.get(`${tenant}:${secretRef}`) || null;
+    },
   }),
 }));
 
@@ -224,6 +227,7 @@ describe('Teams integration actions', () => {
     teamsIntegrations.length = 0;
     microsoftConsumerBindings.length = 0;
     tenantSecrets.clear();
+    hoisted.state.secretReads = 0;
     hasPermissionMock.mockClear();
     hasPermissionMock.mockResolvedValue(true);
     fetchMock.mockReset();
@@ -306,13 +310,14 @@ describe('Teams integration actions', () => {
         installStatus: 'not_configured',
         enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
         notificationCategories: ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk'],
-        allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+        allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response', 'change_status'],
         appId: null,
 	        botId: null,
 	        packageMetadata: null,
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
 
@@ -352,6 +357,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
 
@@ -651,6 +657,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
   });
@@ -682,6 +689,42 @@ describe('Teams integration actions', () => {
       packageMetadata: { baseUrl: 'https://tenant.example.com' },
       ...DEFAULT_MEETING_SETTINGS,
     });
+  });
+
+  it('T022: the execution state never resolves bot credentials, so profile mode costs no secret read per activity', async () => {
+    addMicrosoftProfile({
+      tenant: 'tenant-1',
+      profileId: 'profile-1',
+      clientId: 'tenant-one-client',
+      tenantId: 'tenant-one-guid',
+      secretRef: 'tenant-one-secret-ref',
+    });
+    tenantSecrets.set('tenant-1:tenant-one-secret-ref', 'tenant-one-secret');
+    teamsIntegrations.push({
+      tenant: 'tenant-1',
+      selected_profile_id: 'profile-1',
+      install_status: 'active',
+      enabled_capabilities: ['personal_bot'],
+      notification_categories: ['assignment'],
+      allowed_actions: ['assign_ticket'],
+      last_error: null,
+      created_by: 'user-1',
+      updated_by: 'user-1',
+      created_at: '2026-03-08T00:00:00.000Z',
+      updated_at: '2026-03-08T00:00:00.000Z',
+    });
+    process.env.DEPLOYMENT_PROFILE = 'appliance';
+
+    try {
+      await getTeamsIntegrationExecutionState('tenant-1');
+      expect(hoisted.state.secretReads).toBe(0);
+
+      // The settings surface does surface the bot status, so it still reads.
+      await getTeamsIntegrationStatus();
+      expect(hoisted.state.secretReads).toBeGreaterThan(0);
+    } finally {
+      delete process.env.DEPLOYMENT_PROFILE;
+    }
   });
 
   it('T088/T461/T462/T253/T254/T383/T384: only tenant admins can load or save Teams setup state', async () => {
@@ -801,6 +844,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
     expect(microsoftConsumerBindings).toEqual([

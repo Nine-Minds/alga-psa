@@ -104,7 +104,8 @@
         "section": "Seção",
         "text": "Instruções",
         "callout": "Nota em destaque",
-        "divider": "Separador"
+        "divider": "Separador",
+        "rating": "Avaliação"
       },
       "visibility": {
         "title": "Mostrar quando…",
@@ -131,7 +132,9 @@
           "is-true": "está marcado / verdadeiro",
           "is-false": "está desmarcado / falso",
           "has-value": "tem um valor",
-          "is-empty": "está vazio"
+          "is-empty": "está vazio",
+          "at-most": "é no máximo",
+          "at-least": "é no mínimo"
         },
         "advancedJson": "Avançado (JSON)",
         "advancedJsonHelp": "A configuração salva completa, incluindo os padrões de contexto. As regras de visibilidade são mais fáceis de alterar com “Mostrar quando…” em cada campo. Edições não salvas aqui são descartadas se uma regra for alterada lá."
@@ -648,6 +651,9 @@
       },
       "divider": {
         "description": "Uma linha entre elementos"
+      },
+      "rating": {
+        "description": "Uma nota em uma escala, em emojis, estrelas ou números"
       }
     },
     "inspector": {
@@ -714,7 +720,9 @@
         "is-true": "marcada",
         "is-false": "não marcada",
         "has-value": "respondida",
-        "is-empty": "deixada em branco"
+        "is-empty": "deixada em branco",
+        "at-most": "no máximo",
+        "at-least": "no mínimo"
       },
       "addVisibilityRule": "Adicionar uma condição",
       "formSettings": {
@@ -728,7 +736,17 @@
         "submitLabel": "Texto do botão de envio",
         "submitLabelPlaceholder": "Enviar a solicitação",
         "successMessage": "O que dizer depois do envio",
-        "successMessagePlaceholder": "Obrigado — recebemos a solicitação e entraremos em contato."
+        "successMessagePlaceholder": "Obrigado — recebemos a solicitação e entraremos em contato.",
+        "appearance": "Cores",
+        "appearanceHelp": "Deixe uma cor sem definir para manter as cores da página onde o formulário aparece.",
+        "appearanceClear": "Limpar",
+        "appearanceContrastWarning": "{{first}} sobre {{second}} tem contraste de {{ratio}}:1, difícil de ler.",
+        "appearanceColors": {
+          "accent": "Botões",
+          "pageBackground": "Fundo da página",
+          "cardBackground": "Fundo do formulário",
+          "text": "Texto"
+        }
       },
       "startWithThisAnswer": "Começar com esta resposta",
       "startWithThisAnswerHelp": "O formulário abre com isto preenchido. Pode ser alterado.",
@@ -739,7 +757,45 @@
       "legacyRuleOutsideBuilder": "Este elemento também tem uma regra definida fora do construtor, que continua a aplicar-se.",
       "renameBreaksTemplates": "O assunto ou a descrição do ticket ainda faz referência a «{{key}}». Atualize-o na página do pedido.",
       "renameKeyEmpty": "A chave de resposta não pode estar vazia. A chave anterior continua em uso.",
-      "renameKeyTaken": "Outra pergunta já usa a chave de resposta «{{key}}». A chave anterior continua em uso."
+      "renameKeyTaken": "Outra pergunta já usa a chave de resposta «{{key}}». A chave anterior continua em uso.",
+      "rating": {
+        "title": "Avaliação",
+        "description": "A escala usada para responder a esta pergunta. Seus símbolos e textos também aparecem no e-mail de convite.",
+        "marks": "Símbolos",
+        "marksOptions": {
+          "stars": "Estrelas",
+          "numbers": "Números",
+          "emojis": "Emojis"
+        },
+        "scale": "Escala",
+        "scaleOption": "1 a {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Pobre",
+            "2": "Bom",
+            "3": "Excelente"
+          },
+          "5": {
+            "1": "Muito pobre",
+            "2": "Pobre",
+            "3": "Média",
+            "4": "Bom",
+            "5": "Excelente"
+          },
+          "10": {
+            "1": "Terrível",
+            "2": "Muito pobre",
+            "3": "Pobre",
+            "4": "Abaixo da média",
+            "5": "Média",
+            "6": "Acima da média",
+            "7": "Bom",
+            "8": "Muito bom",
+            "9": "Excelente",
+            "10": "Perfeito"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "As respostas desta tela não são guardadas. Regras e verificações funcionam como para um cliente.",

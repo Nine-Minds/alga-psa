@@ -139,7 +139,8 @@
     "more": "Mer",
     "closeDialog": "Stäng dialogruta",
     "insertField": "Infoga fält",
-    "clearSearch": "Rensa sökning"
+    "clearSearch": "Rensa sökning",
+    "exportCsv": "Exportera CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -355,6 +356,8 @@
     "checkEmail": {
       "resendSuccess": "E-postmeddelandet har skickats. Kontrollera din inkorg.",
       "resendFailed": "Det gick inte att skicka e-postmeddelandet igen. Försök igen.",
+      "rateLimited_one": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minut och försök igen.",
+      "rateLimited_other": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minuter och försök igen.",
       "whatsNext": "Vad händer nu?",
       "didntReceive": "Har du inte fått e-postmeddelandet?"
     },
@@ -1793,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Aviseringar ({{unread}} olästa)",
+    "unreadDot": "Olästa aviseringar",
+    "reconnecting": "Återansluter…",
+    "unreadCount_one": "{{count}} oläst avisering",
+    "unreadCount_other": "{{count}} olästa aviseringar",
+    "unreadCount_few": "{{count}} olästa aviseringar",
+    "unreadCount_many": "{{count}} olästa aviseringar",
     "needsAttention": "Kräver åtgärd ({{count}})",
     "lowPriority": "Låg prioritet ({{count}})",
     "detail": {

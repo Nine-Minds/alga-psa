@@ -10,6 +10,7 @@ import {
   type VisibilityRule,
 } from '../../lib/service-requests/formVisibility';
 import { collectFormFieldIssues } from '../../lib/service-requests/formValidation';
+import { formAccentButtonStyle } from '@alga-psa/forms';
 import type { BasicFormField, BasicFormSettings } from '../../lib/service-requests/formSchema';
 import { ServiceRequestFormRenderer } from './ServiceRequestFormRenderer';
 import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from './clientSubmissionKey';
@@ -181,7 +182,14 @@ export function RequestServiceForm({
         postFieldNames
         idPrefix="request-service-field"
       >
-        <Button id="request-service-submit" type="submit">
+        {/* The author's accent, where they can actually see it land: the one
+            button a client presses. No accent set leaves the portal's own
+            button styling alone. */}
+        <Button
+          id="request-service-submit"
+          type="submit"
+          style={formAccentButtonStyle(settings?.appearance)}
+        >
           {submitLabel}
         </Button>
       </ServiceRequestFormRenderer>

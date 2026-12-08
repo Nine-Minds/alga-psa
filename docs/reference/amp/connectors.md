@@ -101,12 +101,113 @@ never silently discarded. See [cli.md](cli.md) for exit codes.
 
 ### `connectwise-psa-csv`
 
+In Settings > Migrations, choose **Upload package → ConnectWise PSA (Manage)**
+and select all six CSV exports together: `companies.csv`, `sites.csv`,
+`contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, and `configurations.csv`.
+Use the documented connector headers. Keep the source account key unchanged for
+later exports from that instance; already imported records are skipped. The
+browser converts and stages the package before Configure, Preflight, and Apply.
+The CLI converter remains available for offline conversion.
+
 Converts a directory of ConnectWise PSA CSV exports (companies, sites,
 contacts, service tickets, ticket notes, configurations — exact filenames and
 columns in `packages/migration-connectors/src/connectwise/README.md`).
 Statuses, priorities, and boards travel as names and are resolved by the
 operator during AlgaPSA preflight, never guessed by the connector. Time
 entries, agreements, invoices, and attachments are declared omissions.
+
+### `mspmanager-odata`
+
+In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**
+and select all eight native feed files together. The browser accepts CSV, XLSX,
+and OData JSON using the feed names below, including `Users` for author lookup.
+It converts the set server-side through this connector, preserving cross-feed
+references, then opens the ordinary Configure → Preflight → Apply flow. No
+terminal, header renaming, or prebuilt AMP package is required. Missing,
+duplicate (including different formats of the same feed), and unknown files
+are rejected before staging. The combined upload uses the AMP size limit;
+temporary source files are removed after conversion, including failed uploads.
+The **Source account key** defaults to `default`. Reuse it for every export from
+that MSP Manager account; choose a different key only for a different source
+account. Identity is the destination tenant, source account key, entity type,
+and source GUID, independently of the file checksum. Reordered files, changed
+line endings, and corrected lookup data therefore retain the ledger identity.
+Previously imported records are skipped, not updated; the package checksum
+records content separately. Keys are case-insensitive and accept 1–80 ASCII
+letters, digits, dots, underscores, or hyphens, starting with a letter or digit.
+
+Choose the destination board before mapping ticket statuses, priorities, and
+categories. Statuses and categories belong to that board; priorities follow its
+custom/ITIL family. Subcategories must belong to the selected parent. Changing
+boards clears these selections, including defaults. Saved selections are
+checked again on save, preflight, and apply. Unmapped source category names
+remain in ticket attributes. Generic single-entity CSV/XLSX and AMP uploads
+remain available under the other import-source option.
+
+Converts a directory of saved N-able MSP Manager feeds (`Customers`,
+`Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`,
+`TicketsResponses`, `Users`) into one package. The feed and column tables are
+in `packages/migration-connectors/src/mspmanager/README.md`.
+
+The source is MSP Manager's Public API: OData v4 at `api.mspmanager.com/odata`,
+whose shape is published at `$metadata` and `swagger/v1/swagger.json`. The
+account needs a role with the **Read data via Public API** permission.
+
+Each feed is read as `<Feed>.json` (the OData envelope, or a bare array), or as
+`<Feed>.csv` / `<Feed>.xlsx` for the Excel and Power BI route N-able documents;
+file names and spreadsheet headers are matched case-insensitively. Downloading
+is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
+because a connector is pure and never holds credentials or touches the network.
+
+The public OpenAPI confirms API-key authentication through `X-API-Key` or
+HTTP Basic and page sizes of 10, 20 or 30 for all eight feeds. See the
+[pull command documentation](cli.md#mspmanager-pull) for
+authentication and paging details. No real-account run has been performed.
+
+Notable mapping decisions:
+
+- `TicketsView`, not the plain `Tickets` entity: only the view carries
+  `CustomerId`.
+- `TicketCustomStatusName` wins over `TicketStatusName`, so a tenant that
+  renamed its statuses keeps the name its techs recognise.
+- `TicketNumber` travels as `source_ticket_number`; AlgaPSA keeps its own
+  `ticket_number` and records the old one beside it. Retained identities display
+  without a URL and can be found in MSP, client portal, mobile/REST, bundle,
+  and co-managed ticket searches. Numbers are scoped to their source system
+  and source account; the same number from another account remains usable.
+  Portal visibility controls inclusion in shared search; editing, hiding, or
+  removing an origin refreshes the ticket search document.
+- A note or response whose `FromAddress` matches an exported contact is
+  attributed to that contact; otherwise its author's name is carried as text
+  from the `Users` feed. No Alga user is ever created or guessed.
+- An author's organization travels only when a feed states it: the customer a
+  matched contact belongs to, or the ticket's customer for a sender on one of
+  that customer's email domains. A technician's employer appears in no feed, so
+  their notes show the name with the source system the history came from, never
+  an invented organization.
+- `IsPrivate` makes a note internal. A response is what the customer was sent,
+  so it is always client-visible.
+- Rich-text bodies are reduced to plain text with one diagnostic per feed
+  saying formatting was not carried.
+
+Declared omissions: time entries, attachments (the schema lists only a file
+name, size and type — never the bytes), technician users, knowledge base items
+(some are passwords or credentials, which the connector never reads), service
+items, bills, invoices, projects, and queues with their assigned technicians.
+
+**Verified against the public schema and fixtures only.** The mapping was built
+from `$metadata` and the OpenAPI document, and is exercised by anonymized
+fixtures; a run against a real MSP Manager account is still owed, and the
+descriptor's `sourceSystemVersions` should be narrowed to the account's
+version once one has been done.
+
+Known follow-ups, deliberately out of scope here:
+
+- Mapping source technicians onto Alga users, and source queues onto boards,
+  at preflight. Both travel as names today, or not at all.
+- Time entries and attachments into an *existing* tenant. `MigrationStager`
+  refuses them outside the fresh-tenant workspace import by design, and this
+  connector does not export them, so nothing here loosens that.
 
 ## The Alga export producer
 

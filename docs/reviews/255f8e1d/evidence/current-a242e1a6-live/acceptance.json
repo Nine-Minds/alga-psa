@@ -1,0 +1,67 @@
+{
+  "card": "255f8e1d-085c-568b-8132-6200e4aa1e05",
+  "check": "security-finding-resolved",
+  "status": "passed",
+  "recordedAt": "2026-12-01T04:31:11.637Z",
+  "runId": "046273b4-bb65-4e19-ae4c-0eba225ae5e0",
+  "attemptRunId": "03f52676-03ff-426d-a63e-02163df169df",
+  "revision": "a242e1a6e020d4794427518d266e824a25f7d5c0",
+  "findings": [
+    {
+      "id": "f1",
+      "fingerprint": "packages/co-managed/src/deliveryProvider.ts#createCoManagedDeliveryProvider",
+      "severity": "high",
+      "disposition": "fixed",
+      "verification": "Current-revision isolated-DB runtime walkthrough plus co-managed projection regressions",
+      "runtimeEvidence": [
+        "db-verification.json#/comments",
+        "db-verification.json#/notifications",
+        "restricted-comment-mail.eml",
+        "control-comment-mail.eml",
+        "restricted-notification-panel.png",
+        "visible-notification-panel.png",
+        "restricted-sponsor-detail.png",
+        "visible-sponsor-detail.png",
+        "capture-summary.json",
+        "control-summary.json",
+        "notification-ui-summary.json"
+      ],
+      "observations": [
+        "Persisted Shared IT comments exist on ticket ea90c3fe-1e02-572f-b8b8-dc43cd9af134 (f6b9ab9e-992a-44f7-95d4-d7d8549c86e6, e19870fc-8b87-4dda-8d2a-6de751bd5a12).",
+        "Restricted sponsor mail subject uses the masked ticket label and the MIME contains neither 'Fixture restricted title' nor CANARY-A242-20261201041846 nor NOTIFY-001.",
+        "Restricted persisted in-app notification reads 'Customer Admin commented on ticket #Shared ticket: \"\"'.",
+        "Unrestricted control mail and in-app notification retain the title, ticket number and CONTROL-A242-20261201042648 comment body.",
+        "Restricted sponsor detail hides the title and conversation; unrestricted sponsor detail shows both."
+      ],
+      "tests": [
+        "tests-co-managed.log (51 passed: routingDeliveryReauth + sharedWorkProjection)",
+        "tests-inapp.log (6 passed: persisted in-app payload redaction)"
+      ]
+    },
+    {
+      "id": "f2",
+      "fingerprint": "packages/co-managed/src/deliveryProvider.ts#pendingRouting",
+      "severity": "medium",
+      "disposition": "fixed",
+      "verification": "Co-managed routing recovery regressions plus previously demonstrated live routing replay at the source-identical revision",
+      "tests": [
+        "tests-co-managed.log (51 passed: pendingRouting reauthorization, active/internal sponsor identity, normalized current address, captured ledger recipient completion)"
+      ],
+      "observations": [
+        "Focused regressions exercise current-address sponsor recovery and completion of the captured-address ledger row.",
+        "The security source at a242e1a6 is unchanged from the revision where routing recovery was demonstrated live (d17622d44fc011c45061041f61d221e113223e6b).",
+        "This evidence round did not repeat the live routing replay; the card acceptance is met by the passing regression suite for this finding."
+      ],
+      "priorLiveEvidence": [
+        "evidence/head-routing-mail.txt",
+        "evidence/head-routing-completed.json",
+        "evidence/head-routing-failed.json"
+      ]
+    }
+  ],
+  "notes": [
+    "No production code was changed in this round; PR #4459 remains documentation/evidence only.",
+    "The isolated database alga_card255f8e1d_evidence was created for this card; the shared server database was not migrated, altered, or dropped.",
+    "Focused fixture verification passed after restoring the baseline assignment to the restricted principal."
+  ]
+}

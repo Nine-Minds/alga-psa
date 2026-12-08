@@ -2245,6 +2245,7 @@
     "exact": [
       "true",
       "A4",
+      ", ",
       "{{count}} ticket(s)",
       "{{actor}} • {{eventType}}",
       "Actor",

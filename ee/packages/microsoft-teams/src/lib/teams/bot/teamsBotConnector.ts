@@ -1,5 +1,10 @@
 import { isTeamsEmulatorModeEnabled } from '../emulatorMode';
 import { getMicrosoftTokenUrl } from '../microsoftEndpoints';
+import {
+  evictProfileBotCredentials,
+  resolveBotCredentials,
+  type ResolvedBotCredentials,
+} from './teamsBotCredentials';
 import type { TeamsBotResponseActivity } from './teamsBotHandler';
 
 interface CachedToken {
@@ -7,11 +12,7 @@ interface CachedToken {
   expiresAt: number;
 }
 
-interface BotCredentials {
-  appId: string;
-  tenantId: string;
-  password: string;
-}
+type BotCredentials = ResolvedBotCredentials;
 
 // Bot Framework service URLs are issued by Microsoft and all live under a
 // small set of trusted hostname suffixes. Before sending a bearer token to a
@@ -26,21 +27,19 @@ const TRUSTED_SERVICE_URL_SUFFIXES = [
 
 const TOKEN_EXPIRY_BUFFER_MS = 60_000;
 
-let cachedToken: CachedToken | null = null;
-let inFlightTokenRequest: Promise<string> | null = null;
+// Keyed by app id + directory id: a deployment that resolves credentials per
+// tenant holds more than one bot identity, and two identities must never share
+// a token (or an in-flight token request).
+const tokenCache = new Map<string, CachedToken>();
+const inFlightTokenRequests = new Map<string, Promise<string>>();
 
-export function readBotCredentialsFromEnv(): BotCredentials | null {
-  const appId = process.env.TEAMS_BOT_APP_ID?.trim();
-  const tenantId = process.env.TEAMS_BOT_APP_TENANT_ID?.trim();
-  const password = process.env.TEAMS_BOT_APP_PASSWORD?.trim();
-  if (!appId || !tenantId || !password) {
-    return null;
-  }
-  return { appId, tenantId, password };
+function identityKey(credentials: BotCredentials): string {
+  return `${credentials.appId}|${credentials.tenantId}`;
 }
 
-export function isBotConnectorConfigured(): boolean {
-  return readBotCredentialsFromEnv() !== null;
+export function resetTeamsBotTokenCacheForTests(): void {
+  tokenCache.clear();
+  inFlightTokenRequests.clear();
 }
 
 const EMPTY_ALLOWLIST: ReadonlySet<string> = new Set();
@@ -159,24 +158,47 @@ async function fetchAccessToken(credentials: BotCredentials): Promise<string> {
   }
 
   const lifetimeMs = (payload.expires_in ?? 3600) * 1000;
-  cachedToken = {
+  tokenCache.set(identityKey(credentials), {
     accessToken: payload.access_token,
     expiresAt: Date.now() + lifetimeMs - TOKEN_EXPIRY_BUFFER_MS,
-  };
+  });
   return payload.access_token;
 }
 
-async function getAccessToken(credentials: BotCredentials): Promise<string> {
-  if (cachedToken && cachedToken.expiresAt > Date.now()) {
-    return cachedToken.accessToken;
+/**
+ * Microsoft rejected the credentials we hold. For profile-sourced credentials
+ * that is what a secret rotation looks like from here, so drop both the token
+ * and the cached profile read; the next send re-reads the profile and succeeds
+ * with the new secret without a restart. Env credentials have nothing to
+ * re-read, so only the token goes.
+ */
+function discardRejectedIdentity(credentials: BotCredentials, tenant: string | null): void {
+  tokenCache.delete(identityKey(credentials));
+  if (credentials.source === 'profile') {
+    evictProfileBotCredentials(tenant);
   }
-  if (inFlightTokenRequest) {
-    return inFlightTokenRequest;
+}
+
+async function getAccessToken(credentials: BotCredentials, tenant: string | null): Promise<string> {
+  const key = identityKey(credentials);
+  const cached = tokenCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.accessToken;
   }
-  inFlightTokenRequest = fetchAccessToken(credentials).finally(() => {
-    inFlightTokenRequest = null;
-  });
-  return inFlightTokenRequest;
+  const inFlight = inFlightTokenRequests.get(key);
+  if (inFlight) {
+    return inFlight;
+  }
+  const request = fetchAccessToken(credentials)
+    .catch((error) => {
+      discardRejectedIdentity(credentials, tenant);
+      throw error;
+    })
+    .finally(() => {
+      inFlightTokenRequests.delete(key);
+    });
+  inFlightTokenRequests.set(key, request);
+  return request;
 }
 
 /**
@@ -187,6 +209,12 @@ async function getAccessToken(credentials: BotCredentials): Promise<string> {
 export type BotConnectorActivity = TeamsBotResponseActivity | Record<string, unknown>;
 
 export interface SendBotActivityInput {
+  /**
+   * PSA tenant this send acts for. Required wherever credentials may come from
+   * the tenant's Microsoft profile; ignored when the deployment sets the
+   * `TEAMS_BOT_APP_*` variables.
+   */
+  tenant?: string | null;
   serviceUrl: string;
   conversationId: string;
   replyToId?: string | null;
@@ -214,15 +242,14 @@ async function dispatchBotConnectorRequest(params: {
   url: string;
   activity: BotConnectorActivity;
   operation: string;
+  credentials: BotCredentials;
+  tenant: string | null;
 }): Promise<void> {
-  const credentials = readBotCredentialsFromEnv();
-  if (!credentials) {
-    throw new Error('Bot Framework credentials are not configured.');
-  }
+  const { credentials, tenant } = params;
 
   const body = JSON.stringify(params.activity);
   const attempt = async (): Promise<Response> => {
-    const token = await getAccessToken(credentials);
+    const token = await getAccessToken(credentials, tenant);
     return fetch(params.url, {
       method: params.method,
       headers: {
@@ -242,12 +269,12 @@ async function dispatchBotConnectorRequest(params: {
   // welcome card, the diagnostics test send — survives an expiry identically.
   // A second 401 is a real credential problem and is surfaced.
   if (response.status === 401) {
-    cachedToken = null;
+    tokenCache.delete(identityKey(credentials));
     // Drain the discarded body so the connection is released before the replay.
     await response.text().catch(() => '');
     response = await attempt();
     if (response.status === 401) {
-      cachedToken = null;
+      discardRejectedIdentity(credentials, tenant);
     }
   }
 
@@ -265,38 +292,44 @@ function buildConversationBaseUrl(serviceUrl: string, conversationId: string): s
   return `${base}/v3/conversations/${encodeURIComponent(conversationId)}`;
 }
 
-function checkBotConnectorPreconditions(input: {
+type BotConnectorPreconditions =
+  | { status: 'ready'; credentials: BotCredentials }
+  | { status: 'skipped'; result: SendBotActivityResult };
+
+async function checkBotConnectorPreconditions(input: {
+  tenant?: string | null;
   serviceUrl: string;
   conversationId: string;
-}): SendBotActivityResult | null {
-  if (!readBotCredentialsFromEnv()) {
+}): Promise<BotConnectorPreconditions> {
+  const credentials = await resolveBotCredentials(input.tenant);
+  if (!credentials) {
     return {
       status: 'skipped',
-      reason: 'teams_bot_credentials_not_configured',
+      result: { status: 'skipped', reason: 'teams_bot_credentials_not_configured' },
     };
   }
 
   if (!input.serviceUrl || !input.conversationId) {
     return {
       status: 'skipped',
-      reason: 'missing_service_url_or_conversation_id',
+      result: { status: 'skipped', reason: 'missing_service_url_or_conversation_id' },
     };
   }
 
   if (!isTrustedServiceUrl(input.serviceUrl)) {
     return {
       status: 'skipped',
-      reason: 'untrusted_service_url',
+      result: { status: 'skipped', reason: 'untrusted_service_url' },
     };
   }
 
-  return null;
+  return { status: 'ready', credentials };
 }
 
 export async function sendBotActivity(input: SendBotActivityInput): Promise<SendBotActivityResult> {
-  const skipped = checkBotConnectorPreconditions(input);
-  if (skipped) {
-    return skipped;
+  const preconditions = await checkBotConnectorPreconditions(input);
+  if (preconditions.status === 'skipped') {
+    return preconditions.result;
   }
 
   const base = buildConversationBaseUrl(input.serviceUrl, input.conversationId);
@@ -309,12 +342,16 @@ export async function sendBotActivity(input: SendBotActivityInput): Promise<Send
     url,
     activity: input.activity,
     operation: 'send',
+    credentials: preconditions.credentials,
+    tenant: input.tenant ?? null,
   });
 
   return { status: 'sent' };
 }
 
 export interface UpdateBotActivityInput {
+  /** PSA tenant this update acts for; see SendBotActivityInput.tenant. */
+  tenant?: string | null;
   serviceUrl: string;
   conversationId: string;
   activityId: string;
@@ -323,9 +360,9 @@ export interface UpdateBotActivityInput {
 
 /** Update an existing activity in place (PUT), e.g. refresh a card after an inline action. */
 export async function updateBotActivity(input: UpdateBotActivityInput): Promise<SendBotActivityResult> {
-  const skipped = checkBotConnectorPreconditions(input);
-  if (skipped) {
-    return skipped;
+  const preconditions = await checkBotConnectorPreconditions(input);
+  if (preconditions.status === 'skipped') {
+    return preconditions.result;
   }
 
   if (!input.activityId) {
@@ -341,6 +378,8 @@ export async function updateBotActivity(input: UpdateBotActivityInput): Promise<
     url: `${base}/activities/${encodeURIComponent(input.activityId)}`,
     activity: input.activity,
     operation: 'update',
+    credentials: preconditions.credentials,
+    tenant: input.tenant ?? null,
   });
 
   return { status: 'sent' };

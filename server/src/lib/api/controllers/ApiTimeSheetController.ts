@@ -403,7 +403,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -437,11 +437,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Approve time sheet within tenant context
         const timeSheet = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.approveTimeSheet(id, approveData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+          return await this.timeSheetService.approveTimeSheet(id, approveData, apiRequest.context);
         });
 
         return createSuccessResponse(timeSheet);
@@ -485,7 +481,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -519,11 +515,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Request changes within tenant context
         const timeSheet = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.requestChanges(id, requestChangesData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+          return await this.timeSheetService.requestChanges(id, requestChangesData, apiRequest.context);
         });
 
         return createSuccessResponse(timeSheet);
@@ -649,7 +641,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -678,11 +670,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Bulk approve within tenant context
         const results = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.bulkApprove(bulkApproveData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+          return await this.timeSheetService.bulkApprove(bulkApproveData, apiRequest.context);
         });
 
         return createSuccessResponse({
