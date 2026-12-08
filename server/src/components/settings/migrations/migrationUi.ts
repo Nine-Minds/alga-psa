@@ -5,12 +5,14 @@ import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
 } from '@/lib/migrations/migrationUploadErrors';
+import { formatBytes } from '@alga-psa/core/formatters';
 import type {
   MigrationEntityProgress,
   MigrationJobState,
   MigrationOutcomeClaim,
   MigrationSkipProvenance,
   TenantExportExclusion,
+  TenantExportFailureCode,
   TenantExportLimitOverage,
   TenantExportState,
 } from '@/lib/migrations/types';
@@ -928,4 +930,77 @@ export function exportLimitMessage(overage: TenantExportLimitOverage, translate:
     value: formatMigrationCount(overage.value, locale),
     entity: overage.entity ? migrationEntityLabel(overage.entity, translate) : '',
   });
+}
+
+/**
+ * Why an export failed, as the admin's own language rather than the sentence
+ * the worker wrote. A row that carries no code, or one whose values are
+ * incomplete, falls back to the generic sentence and keeps the server's words
+ * as technical detail — the convention the migration results panel follows.
+ */
+export const EXPORT_FAILURE_COPY = {
+  limitRecords: '{{entity}} has more records than the {{value}} a single package may hold, so this export was stopped.',
+  limitBytes: 'The files of this export passed the {{value}} a single package may hold. Export records only and try again.',
+  limitFiles: 'This export has more files than the {{value}} a single package may hold.',
+  artifactTooLarge: 'The {{format}} of this export came to {{size}}, more than the {{limit}} this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.',
+  runnerLost: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
+  noProgress: 'This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.',
+  unknown: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
+};
+
+/** Which failure sentence each AMP limit reads as; byte limits are shown as sizes. */
+const EXPORT_LIMIT_FAILURE_KEYS: Record<TenantExportLimitOverage['limit'], keyof typeof EXPORT_FAILURE_COPY> = {
+  rowsPerEntity: 'limitRecords',
+  rowsPerPackage: 'limitRecords',
+  packageBytes: 'limitBytes',
+  attachmentBytes: 'limitBytes',
+  zipEntries: 'limitFiles',
+};
+
+export interface ExportFailureCopy {
+  message: string;
+  /** The server's own sentence, kept only when it is not what `message` says. */
+  detail?: string;
+}
+
+export function exportFailureMessage(
+  record: {
+    error: string | null;
+    errorCode?: TenantExportFailureCode | null;
+    errorValues?: Record<string, string | number> | null;
+  },
+  translate: MigrationTranslate,
+  locale = 'en'
+): ExportFailureCopy | null {
+  if (!record.error && !record.errorCode) return null;
+  const values = record.errorValues ?? {};
+  const copy = (key: keyof typeof EXPORT_FAILURE_COPY, parameters: Record<string, unknown>) =>
+    translate(`importExport.export.failures.${key}`, { defaultValue: EXPORT_FAILURE_COPY[key], ...parameters });
+
+  if (record.errorCode === 'LIMIT' && values.value != null) {
+    const limit = String(values.limit) as TenantExportLimitOverage['limit'];
+    if (Object.hasOwn(EXPORT_LIMIT_FAILURE_KEYS, limit)) {
+      const key = EXPORT_LIMIT_FAILURE_KEYS[limit];
+      return {
+        message: copy(key, {
+          value: key === 'limitBytes' ? formatBytes(Number(values.value)) : formatMigrationCount(Number(values.value), locale),
+          entity: values.entity ? migrationEntityLabel(String(values.entity), translate) : '',
+        }),
+      };
+    }
+  }
+  if (record.errorCode === 'ARTIFACT_TOO_LARGE' && values.size != null && values.limit != null) {
+    return {
+      message: copy('artifactTooLarge', {
+        format: exportArtifactLabel(String(values.kind), translate),
+        size: formatBytes(Number(values.size)),
+        limit: formatBytes(Number(values.limit)),
+      }),
+    };
+  }
+  if (record.errorCode === 'RUNNER_LOST') return { message: copy('runnerLost', {}) };
+  if (record.errorCode === 'NO_PROGRESS' && values.minutes != null) {
+    return { message: copy('noProgress', { minutes: formatMigrationCount(Number(values.minutes), locale) }) };
+  }
+  return { message: copy('unknown', {}), detail: record.error ?? undefined };
 }

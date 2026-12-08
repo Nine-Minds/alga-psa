@@ -23,6 +23,8 @@ import {
   TENANT_EXPORT_RETENTION_DAYS,
   type TenantExportArtifact,
   type TenantExportExclusion,
+  type TenantExportFailure,
+  type TenantExportFailureCode,
   type TenantExportFormat,
   type TenantExportJobRecord,
   type TenantExportProfileName,
@@ -86,6 +88,8 @@ export function toTenantExportRecord(row: Record<string, unknown>): TenantExport
     exclusions: parseJson<TenantExportExclusion[]>(row.exclusions, []),
     artifacts: parseJson<TenantExportArtifact[]>(row.artifacts, []),
     error: (row.error as string | null) ?? null,
+    errorCode: (row.error_code as TenantExportFailureCode | null) ?? null,
+    errorValues: parseJson<Record<string, string | number> | null>(row.error_values, null),
     queuedAt: timestamp(row.queued_at),
     startedAt: timestamp(row.started_at),
     cancelRequestedAt: timestamp(row.cancel_requested_at),
@@ -171,6 +175,8 @@ export class TenantExportJobRepository {
         job_id: jobId,
         started_at: this.knex.fn.now(),
         error: null,
+        error_code: null,
+        error_values: null,
         updated_at: this.knex.fn.now(),
       });
     return claimed > 0;
@@ -218,6 +224,8 @@ export class TenantExportJobRepository {
         exclusions: JSON.stringify([...result.exclusions]),
         artifacts: JSON.stringify([...result.artifacts]),
         error: null,
+        error_code: null,
+        error_values: null,
         completed_at: this.knex.fn.now(),
         expires_at: result.expiresAt,
         updated_at: this.knex.fn.now(),
@@ -225,15 +233,21 @@ export class TenantExportJobRepository {
     return completed > 0;
   }
 
-  /** Record a readable reason and free the tenant slot. */
-  async fail(exportJobId: string, error: string): Promise<void> {
+  /**
+   * Record a readable reason and free the tenant slot. The reason is stored
+   * twice: the English sentence for logs and support, and the code plus values
+   * the Exports screen renders in the admin's language.
+   */
+  async fail(exportJobId: string, failure: TenantExportFailure): Promise<void> {
     await this.db
       .table('tenant_export_jobs')
       .where({ export_job_id: exportJobId })
       .whereIn('state', tenantExportStatesInto('failed'))
       .update({
         state: 'failed',
-        error: error.slice(0, 2000),
+        error: failure.message.slice(0, 2000),
+        error_code: failure.code,
+        error_values: failure.values ? JSON.stringify(failure.values) : null,
         artifacts: JSON.stringify([]),
         completed_at: this.knex.fn.now(),
         updated_at: this.knex.fn.now(),
@@ -490,14 +504,35 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
   });
 }
 
-/** What the history row shows a tenant admin; never a stack or a connection string. */
-export function tenantExportFailureReason(error: unknown): string {
-  if (error instanceof WorkspaceExportLimitError) return error.message;
-  if (error instanceof TenantExportArtifactTooLargeError) return error.message;
+/**
+ * What the history row shows a tenant admin; never a stack or a connection
+ * string. A recognised failure also carries its code and values, so the screens
+ * state it in the admin's language instead of showing this English sentence.
+ */
+export function tenantExportFailureReason(error: unknown): TenantExportFailure {
+  if (error instanceof WorkspaceExportLimitError) {
+    return {
+      message: error.message,
+      code: 'LIMIT',
+      // The limit and the entity, not a count: the extractor stops reading one
+      // row past the limit, so it never knows how many rows the tenant has.
+      values: { limit: error.limit, value: error.value, entity: error.entity },
+    };
+  }
+  if (error instanceof TenantExportArtifactTooLargeError) {
+    return {
+      message: error.message,
+      code: 'ARTIFACT_TOO_LARGE',
+      values: { kind: error.kind, size: error.size, limit: error.limit },
+    };
+  }
   const message = error instanceof Error ? error.message : String(error);
-  return message.trim().length > 0
-    ? message
-    : 'The export failed before it could be written. Try again; if it keeps failing, contact support.';
+  return {
+    message: message.trim().length > 0
+      ? message
+      : 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
+    code: 'UNKNOWN',
+  };
 }
 
 async function runTenantExport(context: {
@@ -669,8 +704,15 @@ export async function reconcileTenantExportRunnerFailure(
     await repository.fail(
       exportJobId,
       runnerLost
-        ? 'The worker running this export reported a failure. Nothing was stored; run the export again.'
-        : `This export stopped reporting progress for more than ${TENANT_EXPORT_STALE_MINUTES} minutes and was marked failed. Run it again.`
+        ? {
+            message: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
+            code: 'RUNNER_LOST',
+          }
+        : {
+            message: `This export stopped reporting progress for more than ${TENANT_EXPORT_STALE_MINUTES} minutes and was marked failed. Run it again.`,
+            code: 'NO_PROGRESS',
+            values: { minutes: TENANT_EXPORT_STALE_MINUTES },
+          }
     );
   } catch {
     // Recovery is an optimisation on a read path; an unavailable runner table

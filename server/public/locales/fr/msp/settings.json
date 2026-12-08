@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} compte {{actual}} enregistrements, plus que les {{value}} qu’une entité peut contenir dans un paquet.",
         "rowsPerPackage": "Ce locataire a {{actual}} enregistrements, plus que les {{value}} qu’un seul paquet peut contenir."
       },
+      "failures": {
+        "limitRecords": "{{entity}} compte plus d’enregistrements que les {{value}} qu’un seul paquet peut contenir ; cet export a donc été arrêté.",
+        "limitBytes": "Les fichiers de cet export ont dépassé les {{value}} qu’un seul paquet peut contenir. Exportez uniquement les enregistrements et réessayez.",
+        "limitFiles": "Cet export contient plus de fichiers que les {{value}} qu’un seul paquet peut contenir.",
+        "artifactTooLarge": "Le {{format}} de cet export atteint {{size}}, plus que les {{limit}} que cette installation conserve dans un seul fichier. Exportez uniquement les enregistrements ou demandez à votre administrateur d’augmenter la limite de taille de fichier du stockage.",
+        "runnerLost": "Le worker qui exécutait cet export a signalé une erreur. Rien n’a été conservé ; relancez l’export.",
+        "noProgress": "Cet export n’a plus signalé de progression pendant plus de {{minutes}} minutes et a été marqué comme échoué. Relancez-le.",
+        "unknown": "L’export a échoué avant d’avoir pu être écrit. Réessayez ; si l’échec persiste, contactez le support."
+      },
       "errors": {
         "load": "Échec du chargement des exportations.",
         "cancel": "L’exportation n’a pas pu être annulée.",

@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} hat {{actual}} Datensätze, mehr als die {{value}}, die eine Entität in einem Paket haben darf.",
         "rowsPerPackage": "Dieser Mandant hat {{actual}} Datensätze, mehr als die {{value}}, die ein einzelnes Paket aufnehmen kann."
       },
+      "failures": {
+        "limitRecords": "{{entity}} hat mehr Datensätze als die {{value}}, die ein einzelnes Paket aufnehmen kann; dieser Export wurde daher abgebrochen.",
+        "limitBytes": "Die Dateien dieses Exports haben die {{value}} überschritten, die ein einzelnes Paket aufnehmen kann. Exportieren Sie nur Datensätze und versuchen Sie es erneut.",
+        "limitFiles": "Dieser Export hat mehr Dateien als die {{value}}, die ein einzelnes Paket aufnehmen kann.",
+        "artifactTooLarge": "Das {{format}} dieses Exports umfasst {{size}}, mehr als die {{limit}}, die diese Installation in einer Datei speichert. Exportieren Sie nur Datensätze oder bitten Sie Ihre Administratorin oder Ihren Administrator, die Dateigrößengrenze des Speichers zu erhöhen.",
+        "runnerLost": "Der Worker, der diesen Export ausgeführt hat, hat einen Fehler gemeldet. Es wurde nichts gespeichert; führen Sie den Export erneut aus.",
+        "noProgress": "Dieser Export hat länger als {{minutes}} Minuten keinen Fortschritt gemeldet und wurde als fehlgeschlagen markiert. Führen Sie ihn erneut aus.",
+        "unknown": "Der Export ist fehlgeschlagen, bevor er geschrieben werden konnte. Versuchen Sie es erneut; wenn es weiterhin fehlschlägt, wenden Sie sich an den Support."
+      },
       "errors": {
         "load": "Die Exporte konnten nicht geladen werden.",
         "cancel": "Der Export konnte nicht abgebrochen werden.",

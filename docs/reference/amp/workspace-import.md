@@ -122,6 +122,13 @@ per statement, so the Exports screen renders the same statement from
 `importExport.export.exclusionDetails.*` in the admin's language and collapses repeated statements
 with a count.
 
+**Failures on the screen.** A failed export row stores the worker's English sentence in `error` for
+logs and support, and the same failure as `error_code` plus `error_values` — an AMP limit with its
+entity, an artifact over the storage ceiling with both sizes, or either recovery verdict. The
+Exports screen renders it from `importExport.export.failures.*`, so a failure reads in the same
+language as the rest of the screen; only an unrecognised failure falls back to a generic localized
+sentence with the server's own words kept beside it as technical detail.
+
 **Storage, download and retention.** Artifacts are stored under the tenant's own storage prefix as
 file-store objects with no `documents` row, so they never appear in a document list. They are served
 only by `GET /api/migrations/exports/<exportJobId>/download?artifact=amp|csv`, which re-checks

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeExclusions } from '@/lib/migrations/tenantExportJob';
 import type { WorkspaceExclusionNote } from '@/lib/migrations/workspaceExport';
-import { EXPORT_EXCLUSION_COPY, exportExclusionDetailMessage } from '@/components/settings/migrations/migrationUi';
+import {
+  EXPORT_EXCLUSION_COPY,
+  EXPORT_FAILURE_COPY,
+  exportExclusionDetailMessage,
+  exportFailureMessage,
+} from '@/components/settings/migrations/migrationUi';
+import type { TenantExportFailureCode } from '@/lib/migrations/types';
+import englishSettings from '../../../../public/locales/en/msp/settings.json';
 
 const note = (overrides: Partial<WorkspaceExclusionNote> & Pick<WorkspaceExclusionNote, 'packageRecordId' | 'code'>): WorkspaceExclusionNote => ({
   reason: 'deferred',
@@ -105,5 +112,70 @@ describe('the sentence an admin reads', () => {
         translate
       )
     ).toBe(`${EXPORT_EXCLUSION_COPY.FILE_UNREADABLE} (12)`);
+  });
+});
+
+/**
+ * A failed export is read on the same fully translated screen as every other
+ * row, so the reason it failed has to be a localized statement too — the worker
+ * writes English for the log, not for the admin.
+ */
+describe('the reason a failed export gives', () => {
+  const translate = ((key: string, options?: Record<string, unknown>) => {
+    const fallback = String(options?.defaultValue ?? key);
+    return fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
+  }) as never;
+
+  const failure = (
+    code: TenantExportFailureCode | null,
+    values?: Record<string, string | number>,
+    error = 'The AMP rowsPerEntity limit of 500000 was exceeded while exporting tickets.'
+  ) => exportFailureMessage({ error, errorCode: code, errorValues: values ?? null }, translate, 'en');
+
+  it('says nothing for an export that did not fail', () => {
+    expect(exportFailureMessage({ error: null, errorCode: null, errorValues: null }, translate)).toBeNull();
+  });
+
+  it('states a row limit through its entity, never the server sentence', () => {
+    const copy = failure('LIMIT', { limit: 'rowsPerEntity', value: 500_000, entity: 'tickets' });
+    expect(copy?.message).toBe('Tickets has more records than the 500,000 a single package may hold, so this export was stopped.');
+    expect(copy?.detail).toBeUndefined();
+  });
+
+  it('states a byte limit as a size', () => {
+    expect(failure('LIMIT', { limit: 'packageBytes', value: 1024 * 1024 * 1024 })?.message).toContain('1 GB');
+  });
+
+  it('names the artifact, its size and the storage ceiling', () => {
+    const copy = failure('ARTIFACT_TOO_LARGE', { kind: 'amp', size: 600_000_000, limit: 524_288_000 });
+    expect(copy?.message).toContain('AMP package');
+    expect(copy?.message).toContain('572.2 MB');
+    expect(copy?.message).toContain('500 MB');
+  });
+
+  it('states both recovery verdicts', () => {
+    expect(failure('RUNNER_LOST')?.message).toMatch(/worker/i);
+    expect(failure('NO_PROGRESS', { minutes: 20 })?.message).toContain('20');
+  });
+
+  // An unexpected failure still reads as a sentence; the server's own words stay
+  // beside it as technical detail, the way the migration results panel does it.
+  it('keeps the server diagnostic as detail under a localized sentence', () => {
+    const copy = failure('UNKNOWN', undefined, 'connect ETIMEDOUT 10.0.0.4:5432');
+    expect(copy?.message).toBe(EXPORT_FAILURE_COPY.unknown);
+    expect(copy?.detail).toBe('connect ETIMEDOUT 10.0.0.4:5432');
+  });
+
+  it('falls back the same way for a code it does not know or values it lacks', () => {
+    expect(failure('LIMIT', { limit: 'rowsPerEntity' })?.detail).toBe(
+      'The AMP rowsPerEntity limit of 500000 was exceeded while exporting tickets.'
+    );
+    expect(failure(null)?.message).toBe(EXPORT_FAILURE_COPY.unknown);
+  });
+
+  it('has copy in every locale for every sentence it can render', () => {
+    for (const key of Object.keys(EXPORT_FAILURE_COPY)) {
+      expect(englishSettings.importExport.export.failures, key).toHaveProperty(key);
+    }
   });
 });

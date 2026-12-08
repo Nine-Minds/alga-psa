@@ -15,6 +15,7 @@ import {
   exportArtifactLabel,
   exportExclusionDetailMessage,
   exportExclusionReasonLabel,
+  exportFailureMessage,
   exportStateBadge,
   formatMigrationCount,
   formatMigrationTimestamp,
@@ -97,6 +98,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
       exportExclusionDetailMessage(exclusion, t),
     ]);
   }
+  const failure = record ? exportFailureMessage(record, t, i18n.language) : null;
   const counts = Object.entries(record?.rowCounts ?? {})
     .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
     .sort(([, left], [, right]) => right - left);
@@ -161,7 +163,12 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                   {t('importExport.export.detail.expired', { defaultValue: 'The artifacts of this export have been deleted; its record of what was exported is kept.' })}
                 </p>
               )}
-              {record.error && <p className="text-destructive">{record.error}</p>}
+              {failure && (
+                <div className="text-destructive">
+                  <p>{failure.message}</p>
+                  {failure.detail && <p className="text-xs text-muted-foreground">{failure.detail}</p>}
+                </div>
+              )}
               {active && record.progress?.entity && (
                 <p className="text-muted-foreground">
                   {t('importExport.export.home.progress', {

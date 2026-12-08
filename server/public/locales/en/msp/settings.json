@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} has {{actual}} records, more than the {{value}} one entity may hold in a package.",
         "rowsPerPackage": "This tenant has {{actual}} records, more than the {{value}} a single package may hold."
       },
+      "failures": {
+        "limitRecords": "{{entity}} has more records than the {{value}} a single package may hold, so this export was stopped.",
+        "limitBytes": "The files of this export passed the {{value}} a single package may hold. Export records only and try again.",
+        "limitFiles": "This export has more files than the {{value}} a single package may hold.",
+        "artifactTooLarge": "The {{format}} of this export came to {{size}}, more than the {{limit}} this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.",
+        "runnerLost": "The worker running this export reported a failure. Nothing was stored; run the export again.",
+        "noProgress": "This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.",
+        "unknown": "The export failed before it could be written. Try again; if it keeps failing, contact support."
+      },
       "errors": {
         "load": "Failed to load exports.",
         "cancel": "The export could not be cancelled.",

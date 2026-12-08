@@ -2690,6 +2690,15 @@
         "rowsPerEntity": "{{entity}} ma {{actual}} rekordów, więcej niż {{value}}, które jedna encja może zawierać w pakiecie.",
         "rowsPerPackage": "Ta organizacja ma {{actual}} rekordów, więcej niż {{value}}, które może pomieścić jeden pakiet."
       },
+      "failures": {
+        "limitRecords": "{{entity}} ma więcej rekordów niż {{value}}, które może pomieścić jeden pakiet, dlatego ten eksport został zatrzymany.",
+        "limitBytes": "Pliki tego eksportu przekroczyły {{value}}, które może pomieścić jeden pakiet. Wyeksportuj tylko rekordy i spróbuj ponownie.",
+        "limitFiles": "Ten eksport ma więcej plików niż {{value}}, które może pomieścić jeden pakiet.",
+        "artifactTooLarge": "{{format}} tego eksportu osiągnął {{size}}, więcej niż {{limit}}, które ta instalacja przechowuje w jednym pliku. Wyeksportuj tylko rekordy albo poproś administratora o zwiększenie limitu rozmiaru pliku w magazynie.",
+        "runnerLost": "Worker wykonujący ten eksport zgłosił błąd. Nic nie zostało zapisane; uruchom eksport ponownie.",
+        "noProgress": "Ten eksport nie zgłaszał postępu przez ponad {{minutes}} minut i został oznaczony jako nieudany. Uruchom go ponownie.",
+        "unknown": "Eksport nie udał się, zanim mógł zostać zapisany. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się ze wsparciem."
+      },
       "errors": {
         "load": "Nie udało się wczytać eksportów.",
         "cancel": "Nie udało się anulować eksportu.",

@@ -15,6 +15,7 @@ import NewExportDialog from './NewExportDialog';
 import {
   AMP_DOCS_URL,
   exportArtifactLabel,
+  exportFailureMessage,
   exportStateBadge,
   formatMigrationCount,
   formatMigrationTimestamp,
@@ -156,6 +157,7 @@ const ExportsHome = ({ onSelectExport }: ExportsHomeProps): React.JSX.Element =>
                 {(list?.exports ?? []).map(record => {
                   const badge = exportStateBadge(record.state, t);
                   const running = record.state === 'running' || record.state === 'queued';
+                  const failure = record.state === 'failed' ? exportFailureMessage(record, t, i18n.language) : null;
                   return (
                     <TableRow
                       key={record.exportJobId}
@@ -230,8 +232,11 @@ const ExportsHome = ({ onSelectExport }: ExportsHomeProps): React.JSX.Element =>
                             </Button>
                           )}
                         </div>
-                        {record.state === 'failed' && record.error && (
-                          <p className="mt-1 text-xs text-destructive">{record.error}</p>
+                        {failure && (
+                          <div className="mt-1 text-xs text-destructive">
+                            <p>{failure.message}</p>
+                            {failure.detail && <p className="text-muted-foreground">{failure.detail}</p>}
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>

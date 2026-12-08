@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} heeft {{actual}} records, meer dan de {{value}} die één entiteit in een pakket mag hebben.",
         "rowsPerPackage": "Deze tenant heeft {{actual}} records, meer dan de {{value}} die één pakket mag bevatten."
       },
+      "failures": {
+        "limitRecords": "{{entity}} heeft meer records dan de {{value}} die één pakket mag bevatten, dus deze export is gestopt.",
+        "limitBytes": "De bestanden van deze export zijn voorbij de {{value}} die één pakket mag bevatten. Exporteer alleen records en probeer het opnieuw.",
+        "limitFiles": "Deze export heeft meer bestanden dan de {{value}} die één pakket mag bevatten.",
+        "artifactTooLarge": "Het {{format}} van deze export kwam uit op {{size}}, meer dan de {{limit}} die deze installatie in één bestand bewaart. Exporteer alleen records of vraag uw beheerder de bestandsgroottegrens van de opslag te verhogen.",
+        "runnerLost": "De worker die deze export uitvoerde meldde een fout. Er is niets opgeslagen; voer de export opnieuw uit.",
+        "noProgress": "Deze export meldde langer dan {{minutes}} minuten geen voortgang en is als mislukt gemarkeerd. Voer hem opnieuw uit.",
+        "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support."
+      },
       "errors": {
         "load": "De exports konden niet worden geladen.",
         "cancel": "De export kon niet worden geannuleerd.",

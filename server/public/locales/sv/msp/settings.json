@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} har {{actual}} poster, mer än de {{value}} en entitet får ha i ett paket.",
         "rowsPerPackage": "Organisationen har {{actual}} poster, mer än de {{value}} ett enda paket får innehålla."
       },
+      "failures": {
+        "limitRecords": "{{entity}} har fler poster än de {{value}} ett enda paket får innehålla, så den här exporten stoppades.",
+        "limitBytes": "Filerna i den här exporten passerade de {{value}} ett enda paket får innehålla. Exportera bara poster och försök igen.",
+        "limitFiles": "Den här exporten har fler filer än de {{value}} ett enda paket får innehålla.",
+        "artifactTooLarge": "Exportens {{format}} blev {{size}}, mer än de {{limit}} den här installationen lagrar i en fil. Exportera bara poster, eller be administratören höja lagringens filstorleksgräns.",
+        "runnerLost": "Workern som körde exporten rapporterade ett fel. Inget sparades; kör exporten igen.",
+        "noProgress": "Den här exporten rapporterade ingen förloppsinformation på mer än {{minutes}} minuter och markerades som misslyckad. Kör den igen.",
+        "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten."
+      },
       "errors": {
         "load": "Exporterna kunde inte hämtas.",
         "cancel": "Exporten kunde inte avbrytas.",

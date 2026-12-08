@@ -343,6 +343,21 @@ export interface TenantExportExclusion {
   occurrences?: number;
 }
 
+/**
+ * Why an export failed, as something a screen can state in the admin's own
+ * language: a code and its values, never only the server's English sentence.
+ * `LIMIT` carries an AMP limit overage, so the failure reads with the same
+ * localized copy the dialog uses before the export starts.
+ */
+export type TenantExportFailureCode = 'LIMIT' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'UNKNOWN';
+
+export interface TenantExportFailure {
+  /** The English sentence kept on the row for logs and support. */
+  message: string;
+  code: TenantExportFailureCode;
+  values?: Record<string, string | number>;
+}
+
 export interface TenantExportJobRecord {
   exportJobId: string;
   requestedBy: string;
@@ -357,6 +372,8 @@ export interface TenantExportJobRecord {
   exclusions: TenantExportExclusion[];
   artifacts: TenantExportArtifact[];
   error: string | null;
+  errorCode: TenantExportFailureCode | null;
+  errorValues: Record<string, string | number> | null;
   queuedAt: string | null;
   startedAt: string | null;
   cancelRequestedAt: string | null;

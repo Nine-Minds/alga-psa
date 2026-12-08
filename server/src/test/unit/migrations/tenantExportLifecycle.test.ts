@@ -10,6 +10,7 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
   },
 }));
 
+const { WorkspaceExportLimitError } = await import('@/lib/migrations/workspaceExport');
 const {
   TENANT_EXPORT_HEARTBEAT_MS,
   TENANT_EXPORT_STALE_MINUTES,
@@ -22,7 +23,8 @@ const {
 const SCHEMA = `CREATE TABLE tenant_export_jobs (
   tenant text, export_job_id text DEFAULT (lower(hex(randomblob(16)))), requested_by text, state text,
   formats text, include_files integer, profile text, job_id text, package_id text, progress text,
-  row_counts text, exclusions text, artifacts text, error text, queued_at text, started_at text,
+  row_counts text, exclusions text, artifacts text, error text, error_code text, error_values text,
+  queued_at text, started_at text,
   cancel_requested_at text, completed_at text, expires_at text,
   created_at text DEFAULT CURRENT_TIMESTAMP, updated_at text DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (tenant, export_job_id));
@@ -186,9 +188,42 @@ describe('retention', () => {
 
 describe('a failure a tenant admin can act on', () => {
   it('names the artifact, its size and the storage ceiling', () => {
-    const error = new TenantExportArtifactTooLargeError('amp', 600_000_000, 524_288_000);
-    expect(tenantExportFailureReason(error)).toContain('600000000');
-    expect(tenantExportFailureReason(error)).toContain('524288000');
-    expect(tenantExportFailureReason(error)).toMatch(/records only/i);
+    const failure = tenantExportFailureReason(new TenantExportArtifactTooLargeError('amp', 600_000_000, 524_288_000));
+    expect(failure.message).toContain('600000000');
+    expect(failure.message).toContain('524288000');
+    expect(failure.message).toMatch(/records only/i);
+    // And the same failure as a code the screens can state in any language.
+    expect(failure).toMatchObject({ code: 'ARTIFACT_TOO_LARGE', values: { kind: 'amp', size: 600_000_000, limit: 524_288_000 } });
+  });
+
+  it('carries the limit and the entity of a limit failure', () => {
+    const failure = tenantExportFailureReason(new WorkspaceExportLimitError('rowsPerEntity', 'tickets', 500_000));
+    expect(failure).toMatchObject({ code: 'LIMIT', values: { limit: 'rowsPerEntity', value: 500_000, entity: 'tickets' } });
+  });
+
+  it('stores a code and its values on the row, and clears them on a later attempt', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.fail(record.exportJobId, {
+      message: 'This export stopped reporting progress for more than 20 minutes and was marked failed. Run it again.',
+      code: 'NO_PROGRESS',
+      values: { minutes: 20 },
+    });
+
+    const failed = await repository.get(record.exportJobId);
+    expect(failed).toMatchObject({ state: 'failed', errorCode: 'NO_PROGRESS', errorValues: { minutes: 20 } });
+    expect(failed?.error).toContain('20 minutes');
+
+    const next = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(next.exportJobId, 'runner-2');
+    expect(await repository.get(next.exportJobId)).toMatchObject({ error: null, errorCode: null, errorValues: null });
+  });
+
+  it('keeps an unrecognised failure readable without a code to translate', () => {
+    expect(tenantExportFailureReason(new Error('connect ETIMEDOUT'))).toEqual({
+      message: 'connect ETIMEDOUT',
+      code: 'UNKNOWN',
+    });
+    expect(tenantExportFailureReason(new Error('  ')).message).toMatch(/contact support/i);
   });
 });

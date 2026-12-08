@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} tem {{actual}} registros, mais do que os {{value}} que uma entidade pode conter em um pacote.",
         "rowsPerPackage": "Este inquilino tem {{actual}} registros, mais do que os {{value}} que um único pacote pode conter."
       },
+      "failures": {
+        "limitRecords": "{{entity}} tem mais registros do que os {{value}} que um único pacote pode conter, por isso esta exportação foi interrompida.",
+        "limitBytes": "Os arquivos desta exportação passaram dos {{value}} que um único pacote pode conter. Exporte apenas os registros e tente novamente.",
+        "limitFiles": "Esta exportação tem mais arquivos do que os {{value}} que um único pacote pode conter.",
+        "artifactTooLarge": "O {{format}} desta exportação chegou a {{size}}, mais do que os {{limit}} que esta instalação guarda em um único arquivo. Exporte apenas os registros ou peça ao seu administrador para aumentar o limite de tamanho de arquivo do armazenamento.",
+        "runnerLost": "O worker que executava esta exportação informou um erro. Nada foi guardado; execute a exportação novamente.",
+        "noProgress": "Esta exportação parou de informar progresso por mais de {{minutes}} minutos e foi marcada como falha. Execute-a novamente.",
+        "unknown": "A exportação falhou antes de poder ser gravada. Tente novamente; se continuar falhando, entre em contato com o suporte."
+      },
       "errors": {
         "load": "Não foi possível carregar as exportações.",
         "cancel": "Não foi possível cancelar a exportação.",

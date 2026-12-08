@@ -2682,6 +2682,15 @@
         "rowsPerEntity": "{{entity}} ha {{actual}} record, più dei {{value}} che un’entità può contenere in un pacchetto.",
         "rowsPerPackage": "Questo tenant ha {{actual}} record, più dei {{value}} che un singolo pacchetto può contenere."
       },
+      "failures": {
+        "limitRecords": "{{entity}} ha più record dei {{value}} che un singolo pacchetto può contenere, quindi questa esportazione è stata interrotta.",
+        "limitBytes": "I file di questa esportazione hanno superato i {{value}} che un singolo pacchetto può contenere. Esporta solo i record e riprova.",
+        "limitFiles": "Questa esportazione ha più file dei {{value}} che un singolo pacchetto può contenere.",
+        "artifactTooLarge": "Il {{format}} di questa esportazione è arrivato a {{size}}, più dei {{limit}} che questa installazione conserva in un unico file. Esporta solo i record oppure chiedi all’amministratore di aumentare il limite di dimensione dei file dello storage.",
+        "runnerLost": "Il worker che eseguiva questa esportazione ha segnalato un errore. Non è stato salvato nulla; esegui di nuovo l’esportazione.",
+        "noProgress": "Questa esportazione non ha segnalato progressi per più di {{minutes}} minuti ed è stata contrassegnata come non riuscita. Eseguila di nuovo.",
+        "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza."
+      },
       "errors": {
         "load": "Non è stato possibile caricare le esportazioni.",
         "cancel": "Non è stato possibile annullare l’esportazione.",

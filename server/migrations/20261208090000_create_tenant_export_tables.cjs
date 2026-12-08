@@ -33,7 +33,12 @@ exports.up = async function up(knex) {
       table.jsonb('row_counts').notNullable().defaultTo(knex.raw(`'{}'::jsonb`));
       table.jsonb('exclusions').notNullable().defaultTo(knex.raw(`'[]'::jsonb`));
       table.jsonb('artifacts').notNullable().defaultTo(knex.raw(`'[]'::jsonb`));
+      // `error` is the English sentence support reads; `error_code` plus
+      // `error_values` is the same failure as something the Exports screen can
+      // state in the admin's own language.
       table.text('error').nullable();
+      table.text('error_code').nullable();
+      table.jsonb('error_values').nullable();
       table.timestamp('queued_at', { useTz: true }).nullable();
       table.timestamp('started_at', { useTz: true }).nullable();
       table.timestamp('cancel_requested_at', { useTz: true }).nullable();
