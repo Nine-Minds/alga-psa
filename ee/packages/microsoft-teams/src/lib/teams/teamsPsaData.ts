@@ -1,5 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
+import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import {
+  publishTicketTransitionsAfterCommit,
+  type TicketTransitionSnapshot,
+} from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import {
+  authorizeTicketRecordAccess,
+  TicketRecordAccessDeniedError,
+  type TicketRecordRow,
+} from '@alga-psa/authorization/ticketRecordAuthorization';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import {
   User,
@@ -13,9 +24,18 @@ import {
   type ServiceContext,
 } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import {
+  enforceTicketCloseRules,
+  TicketCloseValidationError,
+} from '@alga-psa/tickets/lib/validateTicketClosure';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { recalculateProjectTaskActualHoursForEntryChange } from '@alga-psa/db';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from './actions/teamsActionErrors';
 
 export interface TeamsTicketRecord {
   ticket_id: string;
@@ -283,6 +303,215 @@ export async function searchTeamsTickets(params: {
     .limit(params.limit);
 
   return rows as TeamsTicketRecord[];
+}
+
+export interface UpdateTeamsTicketStatusResult {
+  ticketId: string;
+  previousStatusId: string;
+  statusId: string;
+  statusName: string;
+  isClosed: boolean;
+  changed: boolean;
+}
+
+export async function updateTeamsTicketStatus(params: {
+  ticketId: string;
+  tenantId: string;
+  statusId: string;
+  user: IUserWithRoles;
+}): Promise<UpdateTeamsTicketStatusResult> {
+  const { knex } = await createTenantKnex(params.tenantId);
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, params.tenantId);
+
+    const ticket = (await db
+      .table('tickets')
+      .where({ ticket_id: params.ticketId })
+      .forUpdate()
+      .first(
+        'ticket_id',
+        'board_id',
+        'status_id',
+        'priority_id',
+        'category_id',
+        'subcategory_id',
+        'assigned_to',
+        'assigned_team_id',
+        'entered_by',
+        'client_id',
+        'contact_name_id',
+        'billing_profile_id',
+        'attributes',
+        'escalated',
+        'response_state'
+      )) as
+      | (TicketRecordRow & {
+          status_id: string;
+          priority_id: string | null;
+          category_id: string | null;
+          subcategory_id: string | null;
+          escalated: boolean | null;
+          response_state: string | null;
+        })
+      | undefined;
+
+    if (!ticket) {
+      throw new NotFoundError('Ticket not found');
+    }
+
+    try {
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant: params.tenantId,
+        user: params.user,
+        ticketId: params.ticketId,
+        action: 'update',
+        ticketRow: ticket,
+      });
+    } catch (error) {
+      if (
+        error instanceof TicketRecordAccessDeniedError ||
+        (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+      ) {
+        throw new ForbiddenError('You do not have permission to update this ticket from Teams.');
+      }
+      throw error;
+    }
+
+    if (!UUID_PATTERN.test(params.statusId)) {
+      throw new ValidationError('Validation failed', [
+        {
+          path: ['statusId'],
+          message: 'Select a valid status for this ticket board.',
+        },
+      ]);
+    }
+
+    const nextStatus = (await db
+      .table('statuses')
+      .where({ status_id: params.statusId, status_type: 'ticket' })
+      .first('status_id', 'name', 'board_id', 'is_closed')) as
+      | { status_id: string; name: string; board_id: string | null; is_closed: boolean | null }
+      | undefined;
+
+    if (!nextStatus) {
+      throw new ValidationError('Validation failed', [
+        {
+          path: ['statusId'],
+          message: 'The selected status was not found.',
+        },
+      ]);
+    }
+
+    if (!ticket.board_id || nextStatus.board_id !== ticket.board_id) {
+      throw new ValidationError('Validation failed', [
+        {
+          path: ['statusId'],
+          message: 'The selected status does not belong to this ticket board.',
+        },
+      ]);
+    }
+
+    const previousStatus = ticket.status_id
+      ? ((await db
+          .table('statuses')
+          .where({ status_id: ticket.status_id })
+          .first('status_id', 'is_closed')) as { status_id: string; is_closed: boolean | null } | undefined)
+      : undefined;
+
+    const previousIsClosed = Boolean(previousStatus?.is_closed);
+    const nextIsClosed = Boolean(nextStatus.is_closed);
+    const statusChanged = ticket.status_id !== params.statusId;
+
+    if (statusChanged && !previousIsClosed && nextIsClosed) {
+      try {
+        await enforceTicketCloseRules(trx, params.tenantId, {
+          ticket: {
+            ticket_id: ticket.ticket_id,
+            board_id: ticket.board_id,
+            category_id: ticket.category_id ?? null,
+            subcategory_id: ticket.subcategory_id ?? null,
+            priority_id: ticket.priority_id ?? null,
+            assigned_to: ticket.assigned_to ?? null,
+          },
+          actor: {
+            actorType: TICKET_ACTIVITY_ACTOR.USER,
+            userId: params.user.user_id,
+          },
+          source: TICKET_ACTIVITY_SOURCE.API,
+        });
+      } catch (error) {
+        if (error instanceof TicketCloseValidationError) {
+          throw new ValidationError(
+            error.message,
+            error.failures.map((failure) => ({
+              path: ['statusId'],
+              message: failure.message,
+            }))
+          );
+        }
+        throw error;
+      }
+    }
+
+    if (statusChanged) {
+      const before: TicketTransitionSnapshot = {
+        ticketId: ticket.ticket_id,
+        statusId: ticket.status_id,
+        priorityId: ticket.priority_id ?? null,
+        assignedTo: ticket.assigned_to ?? null,
+        assignedTeamId: ticket.assigned_team_id ?? null,
+        boardId: ticket.board_id,
+        escalated: ticket.escalated ?? null,
+      };
+
+      const updateData: Record<string, unknown> = {
+        status_id: params.statusId,
+        is_closed: nextIsClosed,
+        updated_by: params.user.user_id,
+        updated_at: trx.raw('now()'),
+      };
+
+      if (nextIsClosed && !previousIsClosed) {
+        updateData.closed_at = new Date();
+        updateData.closed_by = params.user.user_id;
+        if (ticket.response_state) {
+          updateData.response_state = null;
+        }
+      } else if (!nextIsClosed && previousIsClosed) {
+        updateData.closed_at = null;
+        updateData.closed_by = null;
+      }
+
+      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
+      await db
+        .table('tickets')
+        .where({ ticket_id: params.ticketId })
+        .update({
+          ...updateData,
+          ...ticketStatusClockPatch(trx, params.statusId),
+        });
+
+      await publishTicketTransitionsAfterCommit(trx, {
+        tenant: params.tenantId,
+        before,
+        after: {
+          ...before,
+          statusId: params.statusId,
+        },
+        actorUserId: params.user.user_id,
+      });
+    }
+
+    return {
+      ticketId: ticket.ticket_id,
+      previousStatusId: ticket.status_id,
+      statusId: params.statusId,
+      statusName: nextStatus.name,
+      isClosed: nextIsClosed,
+      changed: statusChanged,
+    };
+  });
 }
 
 export async function updateTeamsTicketAssignee(params: {

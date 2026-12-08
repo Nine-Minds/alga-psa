@@ -45,6 +45,7 @@ import {
   resolveTeamsTicketByReference,
   searchTeamsTickets,
   updateTeamsTicketAssignee,
+  updateTeamsTicketStatus,
 } from '../teamsPsaData';
 
 export const TEAMS_ACTION_SURFACES = ['bot', 'message_extension', 'quick_action'] as const;
@@ -63,6 +64,7 @@ export const TEAMS_ACTION_IDS = [
   'create_ticket_from_message',
   'update_from_message',
   'assign_ticket',
+  'change_status',
   'add_note',
   'reply_to_contact',
   'log_time',
@@ -263,6 +265,7 @@ const inFlightResults = new Map<string, Promise<TeamsActionResult>>();
 
 const AUDITED_MUTATION_ACTION_IDS = new Set<TeamsActionId>([
   'assign_ticket',
+  'change_status',
   'add_note',
   'reply_to_contact',
   'log_time',
@@ -316,6 +319,11 @@ const assignTicketInputSchema = z.object({
   ticketId: nonEmptyString,
   assigneeId: nonEmptyString,
   note: boundedText('Assignment note').optional(),
+});
+
+const changeStatusInputSchema = z.object({
+  ticketId: nonEmptyString,
+  statusId: nonEmptyString,
 });
 
 const addNoteInputSchema = z.object({
@@ -1525,6 +1533,55 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         summary: {
           title: 'Ticket assigned',
           text: `Ticket ${ticketLabel} was reassigned successfully.`,
+        },
+        destination: refreshedTarget.destination,
+        target: refreshedTarget,
+      };
+    },
+  },
+  change_status: {
+    id: 'change_status',
+    title: 'Change status',
+    description: 'Update a ticket status using the shared Teams action layer.',
+    operation: 'mutation',
+    targetEntityTypes: ['ticket'],
+    requiredInputs: [
+      { name: 'ticketId', type: 'entity', required: true, description: 'Ticket whose status will be changed.' },
+      { name: 'statusId', type: 'string', required: true, description: 'Target board-scoped ticket status ID.' },
+    ],
+    businessOperations: ['TicketService.update'],
+    allowedAction: 'change_status',
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
+    normalize: (request) =>
+      parseActionInput(
+        changeStatusInputSchema,
+        buildPayloadFromRequest(request, request.target?.entityType === 'ticket' ? { ticketId: request.target.ticketId } : {})
+      ),
+    authorize: async (_normalized, context) =>
+      ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to change ticket status from Teams.'),
+    execute: async (normalized, context, target) => {
+      const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
+      const updated = await updateTeamsTicketStatus({
+        ticketId: resolvedTicketId,
+        tenantId: context.request.tenantId,
+        statusId: String(normalized.statusId),
+        user: context.request.user,
+      });
+
+      const refreshedTarget = await resolveTargetInternal(
+        { entityType: 'ticket', ticketId: resolvedTicketId },
+        context.serviceContext
+      );
+      const ticketLabel = typeof (refreshedTarget.entity as any)?.ticket_number === 'string'
+        ? (refreshedTarget.entity as any).ticket_number.trim()
+        : resolvedTicketId;
+      const statusLabel = updated.statusName || String(normalized.statusId);
+      return {
+        summary: {
+          title: 'Ticket status updated',
+          text: updated.changed
+            ? `Ticket ${ticketLabel} status was updated to ${statusLabel}.`
+            : `Ticket ${ticketLabel} is already in status ${statusLabel}.`,
         },
         destination: refreshedTarget.destination,
         target: refreshedTarget,

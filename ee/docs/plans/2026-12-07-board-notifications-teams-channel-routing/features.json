@@ -86,7 +86,7 @@
   {
     "id": "F015",
     "description": "Add change_status action to TEAMS_ALLOWED_ACTIONS, TEAMS_ACTION_IDS, teamsActionRegistry.ts, and teamsPsaData.ts enforcing tenant allowed_actions, ticket:update RBAC, authorizeTicketRecordAccess, board status membership, ticket close rules, TICKET_STATUS_CHANGED publication, and teams_audit_events logging.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S6"]
   },
   {
