@@ -317,6 +317,7 @@ const TENANT_TABLE_METADATA = {
   board_auto_close_rules: { scope: 'tenant' },
   board_close_rules: { scope: 'tenant' },
   board_default_watchers: { scope: 'tenant' },
+  board_notification_rule_escalations: { scope: 'tenant' },
   board_notification_rule_recipients: { scope: 'tenant' },
   board_notification_rule_statuses: { scope: 'tenant' },
   board_notification_rules: { scope: 'tenant' },
