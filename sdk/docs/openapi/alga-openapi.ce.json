@@ -28333,6 +28333,57 @@
           "external_id"
         ]
       },
+      "WorkV1TicketProjectLinkParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Ticket UUID."
+          },
+          "linkId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
+          }
+        },
+        "required": [
+          "id",
+          "linkId"
+        ]
+      },
+      "WorkV1TicketProjectLinkCreateBody": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project task to link the ticket to, from GET /api/v1/projects/{id}/tasks or GET /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project are resolved server-side."
+          },
+          "phase_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project phase, from GET /api/v1/projects/{id}/phases. Send it alone for a phase-level link (task_id comes back null); sent together with task_id it must be that task's own phase, or the request is refused with 400."
+          },
+          "bill_under_project": {
+            "type": "boolean",
+            "description": "Whether the ticket's uninvoiced time bills as project work. Defaults to true; send false to keep billing it at the ticket's client."
+          }
+        },
+        "description": "Provide task_id, phase_id, or both; a body with neither is refused with 400."
+      },
+      "WorkV1TicketProjectLinkUpdateBody": {
+        "type": "object",
+        "properties": {
+          "bill_under_project": {
+            "type": "boolean",
+            "description": "Required. True bills the ticket's uninvoiced time as project work; false bills it at the ticket's client."
+          }
+        },
+        "required": [
+          "bill_under_project"
+        ]
+      },
       "WorkV1TicketTemplateParams": {
         "type": "object",
         "properties": {
@@ -102940,7 +102991,7 @@
       },
       "post": {
         "summary": "Create ticket",
-        "description": "Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
+        "description": "Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional `project_task` ({task_id, bill_under_project}) links the new ticket to a project task in the same transaction, so the time logged on it bills as project work unless bill_under_project is false; a task that does not exist or that the caller cannot update refuses the create and writes no ticket. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
         "tags": [
           "Work Management v1"
         ],
@@ -114892,6 +114943,344 @@
         "responses": {
           "200": {
             "description": "Linked project tasks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for ticket resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ticket or sub-resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Link a ticket to a project task",
+        "description": "Links the ticket to a project task, so the work on the ticket is tracked as part of the project. Linking makes the ticket's uninvoiced time bill as project work unless bill_under_project is false. Name a task_id (the usual case) or only a phase_id, which makes a phase-level link with task_id null. A ticket may be linked to several tasks; the same ticket and task pair twice returns 409. Needs project read and update plus ticket:read, and the caller must be able to update the task's project — the same rules the Projects UI applies. Returns the created link in the same shape GET /api/v1/tickets/{id}/project-links returns.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-rbac-additional-required": "ticket:read",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkV1TicketProjectLinkCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Project link created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for ticket resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ticket or sub-resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/project-links/{linkId}": {
+      "patch": {
+        "summary": "Change whether a project link bills as project work",
+        "description": "Flips bill_under_project on a link that belongs to this ticket (404 otherwise). Linking makes the ticket's uninvoiced time bill as project work unless bill_under_project is false; setting it false hands that time back to the ticket's own client billing. Invoiced time is never re-attributed either way. Returns the updated link in the same shape GET /api/v1/tickets/{id}/project-links returns.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-rbac-additional-required": "ticket:read",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Ticket UUID."
+            },
+            "required": true,
+            "description": "Ticket UUID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
+            },
+            "required": true,
+            "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.",
+            "name": "linkId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkV1TicketProjectLinkUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Project link updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for ticket resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ticket or sub-resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unlink a ticket from a project task",
+        "description": "Removes a link that belongs to this ticket (404 otherwise). Only the link is deleted: the ticket and the project task both remain, as does any time already logged. The ticket's uninvoiced time stops billing as project work from then on; invoiced time is untouched.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-rbac-additional-required": "ticket:read",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Ticket UUID."
+            },
+            "required": true,
+            "description": "Ticket UUID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
+            },
+            "required": true,
+            "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.",
+            "name": "linkId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project link removed.",
             "content": {
               "application/json": {
                 "schema": {

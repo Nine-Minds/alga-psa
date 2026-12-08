@@ -49365,7 +49365,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets",
     "displayName": "Create Ticket",
     "summary": "Create a new ticket",
-    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
+    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. PROJECT WORK: send project_task {task_id, bill_under_project} to link the new ticket to a project task atomically, which makes the time logged on it bill as project work unless bill_under_project is false; a bad or unauthorized task refuses the whole create. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
     "tags": [
       "Work Management v1"
     ],
@@ -49511,6 +49511,24 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "type": "string"
           },
           "description": "Optional labels to associate with the ticket. Discover existing tag values via GET /api/v1/tags or GET /api/v1/tags/search before reusing them."
+        },
+        "project_task": {
+          "type": "object",
+          "description": "Links the new ticket to a project task in the same transaction as the insert, so the ticket is tracked as work on that project. A task that does not exist, or whose project the caller cannot update, refuses the create and writes no ticket. To link an existing ticket instead, use POST /api/v1/tickets/{id}/project-links.",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project task identifier, from GET /api/v1/projects/{id}/tasks. Its phase and project are resolved server-side."
+            },
+            "bill_under_project": {
+              "type": "boolean",
+              "description": "Whether the time logged on this ticket bills as project work. Defaults to true; send false to keep billing it at the ticket's client."
+            }
+          },
+          "required": [
+            "task_id"
+          ]
         },
         "entered_at": {
           "type": "string",
@@ -60347,12 +60365,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "id": "get-_api_v1_tickets_id_projectlinks",
     "method": "get",
     "path": "/api/v1/tickets/{id}/project-links",
-    "displayName": "List the project tasks a ticket is linked to",
+    "displayName": "List Ticket Project Links",
     "summary": "List the project tasks a ticket is linked to",
-    "description": "Returns each project task the ticket is linked to, with its project, phase and current status (custom status name, then project status, then standard), is_closed, and when the task last changed. Requires read on the ticket and on project; links to projects the caller cannot read are omitted.",
+    "description": "Returns each project task the ticket is linked to: project, phase, task, the task's current status and is_closed, when the task last changed, and bill_under_project (whether the ticket's uninvoiced time bills as project work). Use it to answer 'is this ticket part of a project?' and to get the link_id the unlink and billing endpoints take. Links to projects the caller cannot read are omitted.",
     "tags": [
       "Work Management v1"
     ],
+    "rbacResource": "project",
     "approvalRequired": false,
     "parameters": [
       {
@@ -60364,6 +60383,223 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "format": "uuid",
           "description": "UUID path identifier from underlying resource tables."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_tickets_id_projectlinks",
+    "method": "post",
+    "path": "/api/v1/tickets/{id}/project-links",
+    "displayName": "Link Ticket To Project Task",
+    "summary": "Link a ticket to a project task",
+    "description": "Links the ticket to a project task, so the work on the ticket is tracked as part of the project. BILLING: the ticket's uninvoiced time then bills as project work unless bill_under_project is false; invoiced time is never re-attributed. Send task_id (the usual case, from GET /api/v1/projects/{id}/tasks) or only phase_id, which makes a phase-level link with task_id null; sending both requires phase_id to be that task's own phase. A ticket may be linked to several tasks, but the same ticket and task pair twice returns 409. Needs project read and update plus ticket:read, and the caller must be able to update the task's project. Returns the created link in the same shape GET /api/v1/tickets/{id}/project-links returns. To link a task while creating the ticket, use the project_task field on POST /api/v1/tickets instead.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "UUID path identifier from underlying resource tables.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID path identifier from underlying resource tables."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task to link the ticket to, from GET /api/v1/projects/{id}/tasks or GET /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project are resolved server-side."
+        },
+        "phase_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project phase, from GET /api/v1/projects/{id}/phases. Send it alone for a phase-level link (task_id comes back null); sent together with task_id it must be that task's own phase, or the request is refused with 400."
+        },
+        "bill_under_project": {
+          "type": "boolean",
+          "description": "Whether the ticket's uninvoiced time bills as project work. Defaults to true; send false to keep billing it at the ticket's client."
+        }
+      },
+      "description": "Provide task_id, phase_id, or both; a body with neither is refused with 400."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
+    "playbooks": [
+      "Attach a ticket to a project, or say a ticket is work on a project task: POST the ticket's project-links endpoint with the task_id.",
+      "Stop a linked ticket's time from billing as project work without unlinking it: PATCH the link with bill_under_project false."
+    ]
+  },
+  {
+    "id": "patch-_api_v1_tickets_id_projectlinks_linkid",
+    "method": "patch",
+    "path": "/api/v1/tickets/{id}/project-links/{linkId}",
+    "displayName": "Update Ticket Project Link Billing",
+    "summary": "Change whether a ticket's project link bills as project work",
+    "description": "Flips bill_under_project on a link that belongs to this ticket (404 otherwise); {linkId} is the link_id from GET /api/v1/tickets/{id}/project-links. True bills the ticket's uninvoiced time as project work; false hands it back to the ticket's own client billing. Time already invoiced is never re-attributed. The link itself is kept either way — use DELETE to remove it. Returns the updated link.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bill_under_project": {
+          "type": "boolean",
+          "description": "Required. True bills the ticket's uninvoiced time as project work; false bills it at the ticket's client."
+        }
+      },
+      "required": [
+        "bill_under_project"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_tickets_id_projectlinks_linkid",
+    "method": "delete",
+    "path": "/api/v1/tickets/{id}/project-links/{linkId}",
+    "displayName": "Unlink Ticket From Project Task",
+    "summary": "Remove a ticket's link to a project task",
+    "description": "Removes a link that belongs to this ticket (404 otherwise); {linkId} is the link_id from GET /api/v1/tickets/{id}/project-links. Only the link row is deleted: neither the ticket nor the project task is removed, and time already logged stays. The ticket's uninvoiced time stops billing as project work; invoiced time is untouched. To keep the link but stop billing its time under the project, PATCH bill_under_project to false instead.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
         }
       }
     ],

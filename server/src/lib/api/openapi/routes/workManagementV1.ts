@@ -501,7 +501,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/tags/{id}/text', summary: 'Update tag text', description: 'Updates tag display text.', family: 'tag' },
 
     { method: 'get', path: '/api/v1/tickets', summary: 'List tickets', description: 'Lists tickets via ApiTicketController.list() with authorization-aware pagination. `sort` is validated against an allowlist (unknown values return 400) and supports latest_activity_at, which is also selectable through `fields`.', family: 'ticket' },
-    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional `project_task` ({task_id, bill_under_project}) links the new ticket to a project task in the same transaction, so the time logged on it bills as project work unless bill_under_project is false; a task that does not exist or that the caller cannot update refuses the create and writes no ticket. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/search', summary: 'Search tickets', description: 'Searches tickets via ApiTicketController.search().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
@@ -1211,6 +1211,41 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const ProjectLinkParams = registry.registerSchema(
+    'WorkV1TicketProjectLinkParams',
+    zOpenApi.object({
+      id: zOpenApi.string().guid().describe('Ticket UUID.'),
+      linkId: zOpenApi.string().guid().describe('Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.'),
+    }),
+  );
+  // One sentence, reused across the three write descriptions: an agent that
+  // links or unlinks a ticket is changing where its time bills.
+  const PROJECT_LINK_BILLING = "Linking makes the ticket's uninvoiced time bill as project work unless bill_under_project is false";
+  const PROJECT_LINK_LIST = 'GET /api/v1/tickets/{id}/project-links returns';
+  const ProjectLinkCreateBody = registry.registerSchema(
+    'WorkV1TicketProjectLinkCreateBody',
+    zOpenApi.object({
+      task_id: zOpenApi.string().guid().optional().describe('Project task to link the ticket to, from GET /api/v1/projects/{id}/tasks or GET /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project are resolved server-side.'),
+      phase_id: zOpenApi.string().guid().optional().describe('Project phase, from GET /api/v1/projects/{id}/phases. Send it alone for a phase-level link (task_id comes back null); sent together with task_id it must be that task\'s own phase, or the request is refused with 400.'),
+      bill_under_project: zOpenApi.boolean().optional().describe("Whether the ticket's uninvoiced time bills as project work. Defaults to true; send false to keep billing it at the ticket's client."),
+    }).describe('Provide task_id, phase_id, or both; a body with neither is refused with 400.'),
+  );
+  const ProjectLinkUpdateBody = registry.registerSchema(
+    'WorkV1TicketProjectLinkUpdateBody',
+    zOpenApi.object({
+      bill_under_project: zOpenApi.boolean().describe("Required. True bills the ticket's uninvoiced time as project work; false bills it at the ticket's client."),
+    }),
+  );
+  // A project link is a project-side record: project:update decides the write,
+  // ticket:read gates the ticket named in the path.
+  const projectLinkExt = () => ({
+    'x-tenant-scoped': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': 'update',
+    'x-rbac-additional-required': 'ticket:read',
+    'x-chat-approval-required': true,
+  });
+
   const ticketStdResponses = (success: { code: number; description: string }, withNotFound = true) => ({
     [success.code]: { description: success.description, schema: ApiSuccess },
     400: { description: 'Validation or request parsing failure.', schema: ApiError },
@@ -1787,6 +1822,36 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 200, description: 'Linked project tasks.' }),
     extensions: ticketExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/{id}/project-links',
+    summary: 'Link a ticket to a project task',
+    description: `Links the ticket to a project task, so the work on the ticket is tracked as part of the project. ${PROJECT_LINK_BILLING}. Name a task_id (the usual case) or only a phase_id, which makes a phase-level link with task_id null. A ticket may be linked to several tasks; the same ticket and task pair twice returns 409. Needs project read and update plus ticket:read, and the caller must be able to update the task's project — the same rules the Projects UI applies. Returns the created link in the same shape ${PROJECT_LINK_LIST}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: IdParam, body: { schema: ProjectLinkCreateBody } },
+    responses: ticketStdResponses({ code: 201, description: 'Project link created.' }),
+    extensions: projectLinkExt(), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'patch', path: '/api/v1/tickets/{id}/project-links/{linkId}',
+    summary: 'Change whether a project link bills as project work',
+    description: `Flips bill_under_project on a link that belongs to this ticket (404 otherwise). ${PROJECT_LINK_BILLING}; setting it false hands that time back to the ticket's own client billing. Invoiced time is never re-attributed either way. Returns the updated link in the same shape ${PROJECT_LINK_LIST}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectLinkParams, body: { schema: ProjectLinkUpdateBody } },
+    responses: ticketStdResponses({ code: 200, description: 'Project link updated.' }),
+    extensions: projectLinkExt(), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete', path: '/api/v1/tickets/{id}/project-links/{linkId}',
+    summary: 'Unlink a ticket from a project task',
+    description: "Removes a link that belongs to this ticket (404 otherwise). Only the link is deleted: the ticket and the project task both remain, as does any time already logged. The ticket's uninvoiced time stops billing as project work from then on; invoiced time is untouched.",
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectLinkParams },
+    responses: ticketStdResponses({ code: 200, description: 'Project link removed.' }),
+    extensions: projectLinkExt(), edition: 'both',
   });
 
   registry.registerRoute({
