@@ -89,7 +89,10 @@ describe('independent upgrade composed real-path integration (CE+EE overlay)', (
 
   beforeAll(async () => {
     migrationsDir = buildMergedEeMigrationsDir();
-    db = await createTestDbConnection({ migrationsDir });
+    db = await createTestDbConnection({
+      databaseName: 'test_database_co_managed_l8b_composed',
+      migrationsDir,
+    });
     for (const table of ['tenant_workflow_schedule', 'stripe_subscriptions', 'co_managed_upgrade_purchases']) {
       if (!await db.schema.hasTable(table)) throw new Error(`CM L8b full fixture is incomplete: missing ${table}`);
     }

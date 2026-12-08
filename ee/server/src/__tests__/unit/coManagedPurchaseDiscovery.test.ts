@@ -53,7 +53,7 @@ describe('co-managed first-purchase discovery (commercial eligibility)', () => {
   it.each([
     ['client portal actor', () => { mocks.user.user_type = 'client'; }, 'not_internal'],
     ['another tenant\'s principal', () => { mocks.user.tenant = 'other'; }, 'tenant_mismatch'],
-    ['release flag / kill switch / missing price', () => { mocks.surface.mockResolvedValue(false); }, 'surface_closed'],
+    ['kill switch / missing price', () => { mocks.surface.mockResolvedValue(false); }, 'surface_closed'],
     ['no account update', () => { mocks.permission.mockImplementation(async (_u: unknown, _r: string, action: string) => action === 'read'); }, 'no_permission'],
     ['no account read', () => { mocks.permission.mockImplementation(async (_u: unknown, _r: string, action: string) => action === 'update'); }, 'no_permission'],
     ['non-Pro plan', () => { mocks.tenantRow.mockResolvedValue({ product_code: 'psa', plan: 'solo', billing_source: 'stripe' }); }, 'not_hosted_pro'],

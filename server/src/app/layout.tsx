@@ -26,6 +26,7 @@ import { ClientUIStateProvider } from '@alga-psa/ui/ui-reflection/ClientUIStateP
 import { getServerLocale, getServerTranslation, registerServerLocaleResolver } from "@alga-psa/ui/lib/i18n/serverOnly";
 import { getRenderHierarchicalLocale } from '@/lib/i18n/getRenderHierarchicalLocale';
 import { registerPublicQuoteRouteLocale } from '@/lib/quote/publicQuoteRouteLocale';
+import { registerSurveyRespondRouteLocale } from '@/lib/surveys/surveyRespondRouteLocale';
 import { cookies, headers } from 'next/headers.js';
 import { generateBrandingStyles } from "@alga-psa/tenancy";
 import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
@@ -74,6 +75,7 @@ export const dynamic = 'force-dynamic';
 registerServerLocaleResolver(() => getRenderHierarchicalLocale());
 // Token-addressed routes speak their recipient's language, not the session's.
 registerPublicQuoteRouteLocale();
+registerSurveyRespondRouteLocale();
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();
@@ -186,8 +188,8 @@ export default async function RootLayout({
     : Promise.resolve(DEFAULT_TENANT_THEME);
   // Drives screen-reader pronunciation, browser translation prompts and CSS
   // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
-  // Server-evaluated release flag + capability decisions, so gated UI renders on
-  // first paint and follows the server even when posthog-js is blocked.
+  // Server-evaluated capability decisions, so gated UI renders on first paint and
+  // follows the server even when posthog-js is blocked.
   // The three reads are independent once the tenant is known, so they overlap.
   const [theme, locale, initialFeatureFlags] = await Promise.all([
     themeRequest,

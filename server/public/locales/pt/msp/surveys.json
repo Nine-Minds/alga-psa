@@ -99,6 +99,13 @@
         "validationFailed": "Falha ao validar a exclusão. Por favor, tente novamente.",
         "error": "Não foi possível excluir o modelo",
         "entityFallback": "este modelo de pesquisa"
+      },
+      "form": {
+        "title": "Formulário de resposta",
+        "description": "A pergunta de avaliação, as perguntas de acompanhamento e as cores da página ficam no designer de formulários.",
+        "design": "Desenhar formulário",
+        "designDenied": "Apenas um administrador pode alterar este formulário. Peça a um administrador para abrir o designer de formulários.",
+        "afterCreate": "Guarde primeiro o modelo e depois desenhe o seu formulário."
       }
     },
     "triggerList": {
@@ -174,8 +181,20 @@
       },
       "noTemplates": "Crie um modelo de pesquisa antes de adicionar gatilhos.",
       "prioritiesMixed": "Os painéis selecionados usam diferentes tipos de prioridade. Mostrando todas as prioridades.",
+      "statusesScoped": "Apenas os status dos painéis selecionados são listados.",
       "errors": {
         "reference": "Não foi possível carregar as opções do acionador. Por favor, tente novamente."
+      }
+    },
+    "form": {
+      "loading": "A carregar o formulário de resposta…",
+      "loadFailedTitle": "Não foi possível abrir este formulário",
+      "notFound": "Este modelo de inquérito já não existe.",
+      "publishBlocked": "Corrija as perguntas indicadas abaixo e depois publique.",
+      "defaults": {
+        "promptText": "Como você avaliaria sua experiência de suporte?",
+        "commentPrompt": "Comentários adicionais (opcional)",
+        "thankYouText": "Obrigado pelo seu feedback!"
       }
     }
   },
@@ -194,7 +213,14 @@
     "retryButton": "Tente novamente",
     "selectRatingError": "Selecione uma classificação antes de enviar.",
     "errorMessage": "Não foi possível registrar seu feedback. Por favor, tente novamente.",
-    "supportMessage": "Se você tiver dúvidas, entre em contato com seu técnico."
+    "supportMessage": "Se você tiver dúvidas, entre em contato com seu técnico.",
+    "prefillNotice": "Escolheu {{mark}} {{label}}. Ainda não foi enviado: prima {{submit}} para enviar.",
+    "validation": {
+      "required": "Esta pergunta precisa de uma resposta.",
+      "invalid": "Reveja esta resposta."
+    },
+    "selectPlaceholder": "Selecione uma opção",
+    "datePlaceholder": "Escolha uma data"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -266,7 +292,8 @@
         "ticket": "Ticket",
         "rating": "Avaliação",
         "comment": "Comentário",
-        "project": "Projeto"
+        "project": "Projeto",
+        "answers": "Respostas"
       },
       "fallbacks": {
         "unknown": "Desconhecido",
@@ -286,7 +313,7 @@
         "responseRate": "Taxa de resposta",
         "averageRating": "Avaliação Média",
         "outstanding": "Convites excelentes",
-        "negative": "Respostas negativas (<= 2 estrelas)"
+        "negative": "Respostas negativas (40% inferior da escala)"
       },
       "badges": {
         "awaitingResponses": "Aguardando respostas",
@@ -347,6 +374,14 @@
         "assignedTo": "Atribuído a: {{name}}",
         "project": "Projeto {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Respostas por pergunta",
+      "empty": "Ainda não há respostas a uma pergunta com lista de opções. Adicione uma no designer de formulários e serão contadas aqui.",
+      "answerCount_one": "{{count}} resposta",
+      "answerCount_other": "{{count}} respostas",
+      "answerCount_few": "{{count}} respostas",
+      "answerCount_many": "{{count}} respostas"
     },
     "loadFailed": "Não foi possível carregar os dados do inquérito."
   },
@@ -444,7 +479,8 @@
       "technician": "Técnico",
       "submitted": "Enviado",
       "comment": "Comentário",
-      "subject": "Ticket / Projeto"
+      "subject": "Ticket / Projeto",
+      "answers": "Respostas"
     },
     "metrics": {
       "averageRating": "Avaliação média",
@@ -498,7 +534,18 @@
       "alreadyCompleted": "Esta pesquisa já foi concluída.",
       "missingField": "Falta um campo obrigatório do feedback.",
       "missingFieldNamed": "Falta um campo obrigatório do feedback: {{field}}.",
-      "invalidData": "Os dados da resposta da pesquisa são inválidos. Revise seu feedback e tente novamente."
+      "invalidData": "Os dados da resposta da pesquisa são inválidos. Revise seu feedback e tente novamente.",
+      "answerInvalid": "Reveja a sua resposta a «{{field}}» e tente novamente."
+    },
+    "form": {
+      "ratingMissing": "Um formulário de inquérito tem de conter uma pergunta de avaliação.",
+      "ratingDuplicated": "Um formulário de inquérito só pode conter uma pergunta de avaliação.",
+      "ratingOptional": "A pergunta de avaliação é sempre feita e não pode ser opcional.",
+      "ratingConditional": "A pergunta de avaliação não pode ser mostrada condicionalmente.",
+      "unsupportedType": "Um formulário de inquérito não pode usar uma pergunta «{{type}}»: a página de resposta é pública.",
+      "unsupportedOptionSource": "Um formulário de inquérito não pode obter as opções dos dados da sua organização: a página de resposta é pública.",
+      "permission": "Não tem permissão para gerir os formulários de inquérito.",
+      "invalid": "Este formulário de inquérito não é válido. Reveja as perguntas e tente novamente."
     }
   }
 }

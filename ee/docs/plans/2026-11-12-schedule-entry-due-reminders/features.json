@@ -265,7 +265,7 @@
   {
     "id": "F033",
     "description": "pushNotificationDispatcher resolves schedule-entry-reminder to a new 'schedule' push target",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R10"
     ]
@@ -273,7 +273,7 @@
   {
     "id": "F034",
     "description": "buildScheduleReminderPushMessage sends data {kind:'schedule-reminder', entryId, workItemType, workItemId, url} with no top-level ticketId/taskId",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R12"
     ]
@@ -281,7 +281,7 @@
   {
     "id": "F035",
     "description": "Push for reminders is sent only to tokens whose app_version meets the configured minimum; getActivePushTokensForUser selects app_version",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R13"
     ]

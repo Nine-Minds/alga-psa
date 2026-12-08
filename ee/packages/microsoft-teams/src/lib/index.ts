@@ -16,8 +16,19 @@ export * from './meetings/artifactSubscriptions';
 export * from './meetings/meetingConfig';
 export * from './meetings/updateTeamsMeeting';
 export * from './meetings/verifyMeetingOrganizer';
-export { getTeamsTicketCreationDefaults } from './teams/teamsPsaData';
-export type { TeamsTicketCreationDefaults } from './teams/teamsPsaData';
+export {
+  getTeamsTicketCreationDefaults,
+  loadChatTicketCardContext,
+} from './teams/teamsPsaData';
+export type {
+  ChatTicketCardContext,
+  ChatTicketCardStatusOption,
+  ChatTicketCardTechnicianOption,
+  ChatTicketCardTicket,
+  LoadChatTicketCardContextParams,
+  TeamsTicketCreationDefaults,
+  UpdateTeamsTicketAssigneeResult,
+} from './teams/teamsPsaData';
 export * from './telephony/callArtifacts';
 export * from './telephony/callRecords';
 export * from './telephony/callSubscriptions';

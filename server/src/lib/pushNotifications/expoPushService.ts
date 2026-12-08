@@ -50,6 +50,17 @@ export interface GenericPushParams {
   link?: string | null;
 }
 
+export interface ScheduleReminderPushParams {
+  expoPushToken: string;
+  title: string;
+  body: string;
+  entryId: string;
+  workItemType: string | null;
+  workItemId: string | null;
+  tenant: string;
+  priority?: PushPriority;
+}
+
 function buildPushMessage(params: {
   expoPushToken: string;
   title: string;
@@ -101,6 +112,27 @@ export function buildGenericPushMessage(params: GenericPushParams): ExpoPushMess
   return buildPushMessage({
     ...params,
     data,
+  });
+}
+
+/**
+ * Routes taps through the mobile schedule-reminder handler. Top-level `ticketId`
+ * and `taskId` keys are intentionally omitted so the foreground listener toasts
+ * instead of auto-navigating on arrival.
+ */
+export function buildScheduleReminderPushMessage(params: ScheduleReminderPushParams): ExpoPushMessage {
+  return buildPushMessage({
+    expoPushToken: params.expoPushToken,
+    title: params.title,
+    body: params.body,
+    priority: params.priority,
+    data: {
+      kind: 'schedule-reminder',
+      entryId: params.entryId,
+      workItemType: params.workItemType,
+      workItemId: params.workItemId,
+      url: 'alga://schedule',
+    },
   });
 }
 

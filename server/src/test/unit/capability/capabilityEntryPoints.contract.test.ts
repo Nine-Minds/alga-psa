@@ -189,8 +189,8 @@ export const ADAPTER_EXPORTS = new Set([
   'isCapabilityServed', //         5 subscriber
   'filterCapabilityServed', //     5 subscriber (batch)
   'activityServesCapability', //   6 Temporal
-  // 7 purchase surface (L8a): a purchase creates the FIRST entitlement, so `admits` (flag AND entitlement)
-  // would make it unreachable. The surface is price AND kill switch AND release flag; it grants nothing.
+  // 7 purchase surface (L8a): a purchase creates the FIRST entitlement, so `admits` (which needs one)
+  // would make it unreachable. The surface is price AND kill switch; it grants nothing.
   'isCoManagedPurchaseSurfaceOpen',
   // 8 first-purchase discovery: the commercial decision for an actor with no entitlement yet. It opens with
   // the purchase surface (7) and then account permissions and the hosted-Pro tenant row; it grants only the
@@ -486,16 +486,19 @@ export function ruleA2(files: SourceFile[]): string[] {
   return out;
 }
 
-/** Rule B: the retired flag key, anywhere in scanned source. */
+/** The release flags co-managed shipped behind. Both are retired: the capability decides. */
+export const RETIRED_FLAG_KEYS: readonly string[] = ['release-v1-6-feature', 'release-v2-0-feature'];
+
+/** Rule B: a retired flag key, anywhere in scanned source. */
 export function ruleB(files: SourceFile[]): string[] {
   const out: string[] = [];
   for (const f of files) {
-    if (f.path in ALLOWLIST || !f.source.includes('release-v1-6-feature')) continue;
+    if (f.path in ALLOWLIST || !RETIRED_FLAG_KEYS.some((key) => f.source.includes(key))) continue;
     const sf = parse(f);
     const visit = (n: ts.Node) => {
-      if (ts.isStringLiteralLike(n) && n.text === 'release-v1-6-feature') {
+      if (ts.isStringLiteralLike(n) && RETIRED_FLAG_KEYS.includes(n.text)) {
         out.push(
-          `capabilityEntryPoints: 'release-v1-6-feature' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (${f.path}:${lineOf(sf, n)})`,
+          `capabilityEntryPoints: '${n.text}' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (${f.path}:${lineOf(sf, n)})`,
         );
       }
       ts.forEachChild(n, visit);
@@ -504,6 +507,9 @@ export function ruleB(files: SourceFile[]): string[] {
   }
   return out;
 }
+
+/** A raw `useFeatureFlag` read of a retired release key or of a `capability:` bootstrap key. */
+export const RAW_GATE_FLAG_READ = new RegExp(`useFeatureFlag\\(\\s*['"](?:${[...RETIRED_FLAG_KEYS, 'capability:'].join('|')})`);
 
 /** Rule C: raw flag reads inside co-managed entry points. */
 export function ruleC(files: SourceFile[], inScope: (path: string) => boolean = (p) => matchesEntryPointGlob(p) !== null): string[] {
@@ -514,9 +520,9 @@ export function ruleC(files: SourceFile[], inScope: (path: string) => boolean = 
     const visit = (n: ts.Node) => {
       if (ts.isCallExpression(n) && calleeName(n) === 'useFeatureFlag') {
         const a = n.arguments[0];
-        if (a && ts.isStringLiteralLike(a) && (a.text === 'release-v2-0-feature' || a.text.startsWith('capability:'))) {
+        if (a && ts.isStringLiteralLike(a) && (RETIRED_FLAG_KEYS.includes(a.text) || a.text.startsWith('capability:'))) {
           out.push(
-            `capabilityEntryPoints: raw useFeatureFlag('${a.text}') at ${f.path}:${lineOf(sf, n)} — co-managed UI must read useCapability('co-managed'); the release flag alone never changes co-managed behaviour`,
+            `capabilityEntryPoints: raw useFeatureFlag('${a.text}') at ${f.path}:${lineOf(sf, n)} — co-managed UI must read useCapability('co-managed'); a release flag alone never changes co-managed behaviour`,
           );
         }
       }
@@ -675,7 +681,7 @@ describe('capability gate coverage (AST) — branch is green', () => {
     expect(ruleA2(repoFiles)).toEqual([]);
   });
 
-  it('Rule B: release-v1-6-feature is referenced nowhere', () => {
+  it('Rule B: the retired release flags are referenced nowhere', () => {
     expect(ruleB(repoFiles)).toEqual([]);
   });
 
@@ -717,15 +723,8 @@ describe('capability gate coverage (AST) — branch is green', () => {
     for (const f of Object.keys(ALLOWLIST)) {
       expect(paths.has(f), `${f} no longer exists`).toBe(true);
       const src = repoFiles.find((x) => x.path === f)!.source;
-      expect(src.includes('release-v1-6-feature') || matchesEntryPointGlob(f) !== null, `${f} no longer needs its allowlist entry`).toBe(true);
+      expect(RETIRED_FLAG_KEYS.some((key) => src.includes(key)) || matchesEntryPointGlob(f) !== null, `${f} no longer needs its allowlist entry`).toBe(true);
     }
-  });
-
-  it('ProjectDetail Timeline keeps its own flag read and is not an entry point', () => {
-    const f = repoFiles.find((x) => x.path === 'packages/projects/src/components/ProjectDetail.tsx')!;
-    expect(f.source).toContain("useFeatureFlag('release-v2-0-feature'");
-    expect(matchesEntryPointGlob(f.path)).toBeNull();
-    expect(ruleC([f])).toEqual([]);
   });
 });
 
@@ -843,10 +842,10 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
     });
   });
 
-  it('Rule B fails on any release-v1-6-feature reference, with the plan message', () => {
-    const v = ruleB([file('packages/anything/src/Foo.tsx', `const x = useFeatureFlag('release-v1-6-feature');`)]);
+  it.each(['release-v1-6-feature', 'release-v2-0-feature'])('Rule B fails on any %s reference, with the plan message', (key) => {
+    const v = ruleB([file('packages/anything/src/Foo.tsx', `const x = useFeatureFlag('${key}');`)]);
     expect(v).toEqual([
-      "capabilityEntryPoints: 'release-v1-6-feature' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (packages/anything/src/Foo.tsx:1)",
+      `capabilityEntryPoints: '${key}' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (packages/anything/src/Foo.tsx:1)`,
     ]);
   });
 
@@ -858,13 +857,13 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
     const v = ruleC([f]);
     expect(v).toHaveLength(1);
     expect(v[0]).toBe(
-      "capabilityEntryPoints: raw useFeatureFlag('release-v2-0-feature') at server/src/app/msp/co-managed/page.tsx:2 — co-managed UI must read useCapability('co-managed'); the release flag alone never changes co-managed behaviour",
+      "capabilityEntryPoints: raw useFeatureFlag('release-v2-0-feature') at server/src/app/msp/co-managed/page.tsx:2 — co-managed UI must read useCapability('co-managed'); a release flag alone never changes co-managed behaviour",
     );
   });
 
   it("Rule C fails on useFeatureFlag('capability:*') and ignores the same call outside entry points", () => {
     expect(ruleC([file(ACTION, `useFeatureFlag('capability:co-managed');`)])).toHaveLength(1);
-    expect(ruleC([file('packages/projects/src/components/ProjectDetail.tsx', `useFeatureFlag('release-v2-0-feature');`)])).toEqual([]);
+    expect(ruleC([file('packages/projects/src/components/ProjectTemplates.tsx', `useFeatureFlag('release-v2-0-feature');`)])).toEqual([]);
   });
 
   it('Rule C catches DO-NOT-PORT 24 at its own path: a raw-flag CoManagedFeatureBoundary', () => {
@@ -969,7 +968,7 @@ describe('UI-slot mounts (A8)', () => {
     for (const f of mounts) {
       expect(f.source, f.path).toMatch(MOUNT_SERVED_SET);
       for (const surface of UI_SLOT_MOUNTS[f.path]) expect(f.source, f.path).toContain(`'${surface}'`);
-      expect(f.source, f.path).not.toMatch(/useFeatureFlag\(\s*'release-v2-0-feature'/);
+      expect(f.source, f.path).not.toMatch(RAW_GATE_FLAG_READ);
     }
   });
 
@@ -1042,7 +1041,7 @@ describe('Seat UI entry points (T047)', () => {
     );
     expect(ruleC([f], isSeatUiPath)).toHaveLength(1);
     // Outside the seat registry (and any co-managed glob) the same read is not this rule's business.
-    expect(ruleC([file('packages/projects/src/components/ProjectDetail.tsx', `useFeatureFlag('release-v2-0-feature');`)], isSeatUiPath)).toEqual([]);
+    expect(ruleC([file('packages/projects/src/components/ProjectTemplates.tsx', `useFeatureFlag('release-v2-0-feature');`)], isSeatUiPath)).toEqual([]);
   });
 
   it("every gated seat family reads the seat capability, and the gate check fails without it", () => {
@@ -1053,7 +1052,7 @@ describe('Seat UI entry points (T047)', () => {
   });
 
   it('seat UI names no raw release flag anywhere, including strings in the slot contributions', () => {
-    for (const f of seatFiles) expect(f.source, f.path).not.toMatch(/useFeatureFlag\(\s*['"](release-v2-0-feature|capability:)/);
+    for (const f of seatFiles) expect(f.source, f.path).not.toMatch(RAW_GATE_FLAG_READ);
   });
 });
 

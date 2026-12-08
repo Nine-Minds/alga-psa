@@ -12,11 +12,26 @@ import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
  * network round-trips — the client seeds i18next from these resources.
  *
  * Namespaces are resolved from the middleware-stamped `x-pathname` header, so
- * the shared MSP layout preloads exactly what the concrete page needs.
+ * the shared MSP layout preloads exactly what the concrete page needs — unless
+ * the caller names them, which a page outside the MSP shell does (the public
+ * survey respond page mounts its own provider and wants its two namespaces,
+ * not the shell's).
  */
 export async function preloadLocaleResources(
   locale: string,
-): Promise<{ resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }> {
+  namespaces: readonly string[],
+): Promise<PreloadedNamespaceResources>;
+export async function preloadLocaleResources(
+  locale: string,
+): Promise<{ resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }>;
+export async function preloadLocaleResources(
+  locale: string,
+  namespaces?: readonly string[],
+): Promise<PreloadedNamespaceResources | { resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }> {
+  if (namespaces) {
+    return readNamespaces(locale, Array.from(new Set(namespaces)));
+  }
+
   let pathname = '/';
   try {
     const headerList = await headers();
@@ -41,9 +56,9 @@ export async function preloadLocaleResources(
     'features/projects',
     ...(!isDirectoryListRoute(pathname) ? ['features/documents'] : []),
   ];
-  const namespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  const resolvedNamespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
   const [resources, fallbackResources] = await Promise.all([
-    readNamespaces(locale, namespaces),
+    readNamespaces(locale, resolvedNamespaces),
     locale === LOCALE_CONFIG.defaultLocale ? undefined : readNamespaces(LOCALE_CONFIG.defaultLocale, ['common']),
   ]);
   return { resources, fallbackResources };

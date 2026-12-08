@@ -18,6 +18,7 @@ const {
   createTenantKnexMock,
   getReportsToSubordinateIdsMock,
   isFeatureFlagEnabledMock,
+  writeTeamsAuditEventMock,
   teamsPsaDataMocks,
 } = vi.hoisted(() => ({
   getTeamsIntegrationExecutionStateMock: vi.fn(),
@@ -28,6 +29,7 @@ const {
   createTenantKnexMock: vi.fn(),
   getReportsToSubordinateIdsMock: vi.fn(),
   isFeatureFlagEnabledMock: vi.fn(),
+  writeTeamsAuditEventMock: vi.fn(),
   teamsPsaDataMocks: {
     addTeamsTicketComment: vi.fn(),
     approveTeamsTimeSheet: vi.fn(),
@@ -43,6 +45,7 @@ const {
     resolveTeamsTicketByReference: vi.fn(),
     searchTeamsTickets: vi.fn(),
     updateTeamsTicketAssignee: vi.fn(),
+    updateTeamsTicketStatus: vi.fn(),
   },
 }));
 
@@ -73,6 +76,10 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsDeepLinks', () => ({
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData', () => teamsPsaDataMocks);
 
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/actions/teamsAuditRecorder', () => ({
+  writeTeamsAuditEvent: writeTeamsAuditEventMock,
+}));
+
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: hasPermissionMock,
 }));
@@ -96,7 +103,7 @@ function buildIntegrationState(overrides: Record<string, unknown> = {}) {
     selectedProfileId: 'profile-1',
     installStatus: 'active',
     enabledCapabilities: ['personal_bot', 'message_extension', 'personal_tab', 'activity_notifications'],
-    allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+    allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response', 'change_status'],
     appId: 'teams-app-1',
     packageMetadata: {
       baseUrl: 'https://example.test',
@@ -118,6 +125,7 @@ describe('teamsActionRegistry', () => {
     buildTeamsPersonalTabDeepLinkFromPsaUrlMock.mockReturnValue('https://teams.test/tab-link');
     isFeatureFlagEnabledMock.mockResolvedValue(false);
     getReportsToSubordinateIdsMock.mockResolvedValue([]);
+    writeTeamsAuditEventMock.mockResolvedValue(undefined);
     createTenantKnexMock.mockResolvedValue({
       knex: Object.assign(
         vi.fn(() => {
@@ -153,6 +161,7 @@ describe('teamsActionRegistry', () => {
       'create_ticket_from_message',
       'update_from_message',
       'assign_ticket',
+      'change_status',
       'add_note',
       'reply_to_contact',
       'log_time',
@@ -182,6 +191,16 @@ describe('teamsActionRegistry', () => {
       operation: 'mutation',
       targetEntityTypes: ['ticket'],
       businessOperations: ['TicketService.update', 'TicketService.addComment'],
+    });
+
+    expect(definitions.find((definition) => definition.id === 'change_status')).toMatchObject({
+      operation: 'mutation',
+      targetEntityTypes: ['ticket'],
+      requiredInputs: [
+        expect.objectContaining({ name: 'ticketId', type: 'entity', required: true }),
+        expect.objectContaining({ name: 'statusId', type: 'string', required: true }),
+      ],
+      businessOperations: ['TicketService.update'],
     });
   });
 
@@ -680,6 +699,322 @@ describe('teamsActionRegistry', () => {
       error: {
         code: 'not_configured',
       },
+    });
+  });
+
+  it('executes change_status through updateTeamsTicketStatus, refreshes the ticket target, and honors tenant allowed_actions and RBAC', async () => {
+    teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+      ticket_id: 'ticket-1',
+      ticket_number: 'T-101',
+      title: 'Broken VPN',
+      status_name: 'In Progress',
+    } as any);
+    teamsPsaDataMocks.updateTeamsTicketStatus.mockResolvedValue({
+      ticketId: 'ticket-1',
+      previousStatusId: 'status-open',
+      statusId: 'status-in-progress',
+      statusName: 'In Progress',
+      isClosed: false,
+      changed: true,
+    });
+
+    const normalized = normalizeTeamsActionRequest({
+      actionId: 'change_status',
+      surface: 'bot',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      target: { entityType: 'ticket', ticketId: 'ticket-1' },
+      input: { statusId: 'status-in-progress' },
+    });
+    expect(normalized.normalizedInput).toEqual({
+      ticketId: 'ticket-1',
+      statusId: 'status-in-progress',
+    });
+
+    const success = await executeTeamsAction({
+      actionId: 'change_status',
+      surface: 'bot',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      target: { entityType: 'ticket', ticketId: 'ticket-1' },
+      input: { statusId: 'status-in-progress' },
+    });
+
+    expect(success).toMatchObject({
+      success: true,
+      actionId: 'change_status',
+      summary: {
+        title: 'Ticket status updated',
+        text: 'Ticket T-101 status was updated to In Progress.',
+      },
+      target: {
+        entityType: 'ticket',
+        id: 'ticket-1',
+      },
+    });
+    expect(teamsPsaDataMocks.updateTeamsTicketStatus).toHaveBeenCalledWith({
+      ticketId: 'ticket-1',
+      tenantId: 'tenant-1',
+      statusId: 'status-in-progress',
+      user: expect.objectContaining({ user_id: 'user-1', tenant: 'tenant-1' }),
+    });
+
+    getTeamsIntegrationExecutionStateMock.mockResolvedValue(
+      buildIntegrationState({
+        allowedActions: ['assign_ticket', 'add_note'],
+      })
+    );
+    const disabled = await executeTeamsAction({
+      actionId: 'change_status',
+      surface: 'bot',
+      tenantId: 'tenant-1',
+      user: buildUser(),
+      target: { entityType: 'ticket', ticketId: 'ticket-1' },
+      input: { statusId: 'status-in-progress' },
+    });
+    expect(disabled).toMatchObject({
+      success: false,
+      error: {
+        code: 'capability_disabled',
+      },
+    });
+    expect(teamsPsaDataMocks.updateTeamsTicketStatus).toHaveBeenCalledTimes(1);
+  });
+
+  describe('assign_ticket guarded claim (onlyIfUnassigned)', () => {
+    it('documents and normalizes optional onlyIfUnassigned for booleans and string literals', () => {
+      const assignDef = listTeamsActionDefinitions().find((definition) => definition.id === 'assign_ticket');
+      expect(assignDef?.requiredInputs).toContainEqual(
+        expect.objectContaining({
+          name: 'onlyIfUnassigned',
+          type: 'boolean',
+          required: false,
+        })
+      );
+
+      const fromBool = normalizeTeamsActionRequest({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { assigneeId: 'user-2', onlyIfUnassigned: true },
+      });
+      expect(fromBool.normalizedInput).toEqual({
+        ticketId: 'ticket-1',
+        assigneeId: 'user-2',
+        onlyIfUnassigned: true,
+      });
+
+      const fromStringTrue = normalizeTeamsActionRequest({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { assigneeId: 'user-2', onlyIfUnassigned: 'true' },
+      });
+      expect(fromStringTrue.normalizedInput.onlyIfUnassigned).toBe(true);
+
+      const fromStringFalse = normalizeTeamsActionRequest({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { assigneeId: 'user-2', onlyIfUnassigned: 'false' },
+      });
+      expect(fromStringFalse.normalizedInput.onlyIfUnassigned).toBe(false);
+
+      const omitted = normalizeTeamsActionRequest({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { assigneeId: 'user-2' },
+      });
+      expect(omitted.normalizedInput.onlyIfUnassigned).toBeUndefined();
+    });
+
+    it('propagates wasUnassigned and records audit outcome on guarded claim success', async () => {
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+        ticket_id: 'ticket-1',
+        ticket_number: 'T-100',
+        title: 'Printer jammed',
+        assigned_to: null,
+      } as any);
+      teamsPsaDataMocks.updateTeamsTicketAssignee.mockResolvedValue({
+        updated: true,
+        wasUnassigned: true,
+        previousAssigneeId: null,
+        previousAssigneeName: null,
+        currentAssigneeId: 'user-1',
+        currentAssigneeName: 'Alex Tech',
+      });
+
+      const result = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: {
+          assigneeId: 'user-1',
+          onlyIfUnassigned: 'true',
+          note: 'Claiming from Teams',
+        },
+      });
+
+      expect(teamsPsaDataMocks.updateTeamsTicketAssignee).toHaveBeenCalledWith({
+        ticketId: 'ticket-1',
+        tenantId: 'tenant-1',
+        assigneeId: 'user-1',
+        actorUserId: 'user-1',
+        onlyIfUnassigned: true,
+      });
+      expect(teamsPsaDataMocks.addTeamsTicketComment).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        success: true,
+        wasUnassigned: true,
+        summary: {
+          title: 'Ticket assigned',
+          text: 'Ticket T-100 was reassigned successfully.',
+        },
+      });
+      expect(writeTeamsAuditEventMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenant: 'tenant-1',
+          actionId: 'assign_ticket',
+          targetType: 'ticket',
+          targetId: 'ticket-1',
+          resultStatus: 'success',
+          errorCode: null,
+          payload: expect.objectContaining({
+            outcome: {
+              wasUnassigned: true,
+              onlyIfUnassigned: true,
+            },
+          }),
+        })
+      );
+    });
+
+    it('maps guarded claim conflict to already_assigned without adding a note and records failure audit', async () => {
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+        ticket_id: 'ticket-1',
+        ticket_number: 'T-100',
+        title: 'Printer jammed',
+        assigned_to: 'user-2',
+        assigned_to_name: 'Sam Rivera',
+      } as any);
+      teamsPsaDataMocks.updateTeamsTicketAssignee.mockResolvedValue({
+        updated: false,
+        wasUnassigned: false,
+        previousAssigneeId: 'user-2',
+        previousAssigneeName: 'Sam Rivera',
+        currentAssigneeId: 'user-2',
+        currentAssigneeName: 'Sam Rivera',
+      });
+
+      const result = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: {
+          assigneeId: 'user-1',
+          onlyIfUnassigned: true,
+          note: 'Should not be added on conflict',
+        },
+      });
+
+      expect(teamsPsaDataMocks.addTeamsTicketComment).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        success: false,
+        actionId: 'assign_ticket',
+        error: {
+          code: 'already_assigned',
+          message: 'Ticket T-100 is already assigned to Sam Rivera.',
+          retryable: false,
+        },
+      });
+      if (!result.success) {
+        expect(result.error.message).not.toContain('user-2');
+      }
+      expect(writeTeamsAuditEventMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenant: 'tenant-1',
+          actionId: 'assign_ticket',
+          targetType: 'ticket',
+          targetId: 'ticket-1',
+          resultStatus: 'failure',
+          errorCode: 'already_assigned',
+          payload: expect.objectContaining({
+            outcome: {
+              wasUnassigned: false,
+              onlyIfUnassigned: true,
+              alreadyAssigned: true,
+            },
+          }),
+        })
+      );
+    });
+
+    it('preserves unguarded reassignment behavior and legacy mock compatibility', async () => {
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+        ticket_id: 'ticket-1',
+        ticket_number: 'T-101',
+        title: 'VPN outage',
+        assigned_to: 'user-2',
+      } as any);
+      teamsPsaDataMocks.updateTeamsTicketAssignee.mockResolvedValue({
+        updated: true,
+        wasUnassigned: false,
+        previousAssigneeId: 'user-2',
+        previousAssigneeName: 'Sam Rivera',
+        currentAssigneeId: 'user-3',
+        currentAssigneeName: 'Casey Jordan',
+      });
+
+      const result = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: {
+          assigneeId: 'user-3',
+        },
+      });
+
+      expect(teamsPsaDataMocks.updateTeamsTicketAssignee).toHaveBeenCalledWith({
+        ticketId: 'ticket-1',
+        tenantId: 'tenant-1',
+        assigneeId: 'user-3',
+        actorUserId: 'user-1',
+      });
+      expect(result).toMatchObject({
+        success: true,
+        wasUnassigned: false,
+        summary: {
+          title: 'Ticket assigned',
+          text: 'Ticket T-101 was reassigned successfully.',
+        },
+      });
+      expect(writeTeamsAuditEventMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resultStatus: 'success',
+          errorCode: null,
+          payload: expect.objectContaining({
+            outcome: {
+              wasUnassigned: false,
+              onlyIfUnassigned: false,
+            },
+          }),
+        })
+      );
     });
   });
 });
