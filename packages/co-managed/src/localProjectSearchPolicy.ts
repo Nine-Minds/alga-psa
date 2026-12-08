@@ -29,7 +29,8 @@ export async function getCoManagedLocalProjectSearchPolicy(trx: Knex.Transaction
   await getCoManagedOperationalState(trx, actor.tenant);
   const locked = await owner.table('tenants').forShare().first('product_code', 'suspended_at');
   if (!locked || locked.suspended_at) throw new CoManagedSharedWorkError();
-  const base = owner.table('projects').select('tenant', 'project_id', 'client_id', 'assigned_to', 'project_name', 'description', 'created_at', 'updated_at',
+  // project_number rides along so search can index it as the identifier (masked by the reader's redactions).
+  const base = owner.table('projects').select('tenant', 'project_id', 'client_id', 'assigned_to', 'project_number', 'project_name', 'description', 'created_at', 'updated_at',
     trx.raw('NULL::uuid as auth_owner'), { auth_client: 'client_id', auth_assigned: 'assigned_to' }, trx.raw('NULL::uuid as auth_board'), trx.raw('NULL::uuid as auth_team'));
   const projects = trx.from(base.as('q')).select('q.*');
   // Task notes have never been a client-portal surface; requester project policy needs its own admission.

@@ -43,6 +43,7 @@ export const updateProjectSchema = createUpdateSchema(createProjectSchema);
 // Project filter schema
 export const projectFilterSchema = baseFilterSchema.extend({
   project_name: z.string().optional(),
+  project_number: z.string().optional(),
   client_id: uuidSchema.optional(),
   status: projectStatusSchema.optional(),
   assigned_to: uuidSchema.optional(),
