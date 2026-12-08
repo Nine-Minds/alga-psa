@@ -147,6 +147,7 @@ import {
   surveyReminderSentEventPayloadSchema,
   surveyResponseReceivedEventPayloadSchema,
   surveySentEventPayloadSchema,
+  workflowInAppNotificationCreatedEventPayloadSchema,
 } from './domain/communicationsEventSchemas';
 import {
   externalMappingChangedEventPayloadSchema,
@@ -500,6 +501,8 @@ const CORE_EVENT_TYPES = [
   'NOTIFICATION_DELIVERED',
   'NOTIFICATION_FAILED',
   'NOTIFICATION_READ',
+  // Workflow in-app notification created in worker runtime; server subscriber broadcasts & pushes
+  'WORKFLOW_IN_APP_NOTIFICATION_CREATED',
 
   // Surveys/CSAT (legacy + domain expansion)
   'SURVEY_INVITATION_SENT',
@@ -1579,6 +1582,7 @@ export const CorePayloadSchemas = {
   NOTIFICATION_DELIVERED: notificationDeliveredEventPayloadSchema,
   NOTIFICATION_FAILED: notificationFailedEventPayloadSchema,
   NOTIFICATION_READ: notificationReadEventPayloadSchema,
+  WORKFLOW_IN_APP_NOTIFICATION_CREATED: workflowInAppNotificationCreatedEventPayloadSchema,
 
   // Surveys/CSAT (legacy + domain expansion)
   SURVEY_INVITATION_SENT: SurveyInvitationSentPayloadSchema,

@@ -12,7 +12,7 @@
  * (at least the service catalog and the tax regions) never fire for the seat, and also scans every request's URL and
  * body for the commercial reader names a REST call would carry.
  *
- * The mode follows the seat principal alone (it fails closed), so no release flag is needed; seeding the seat rows
+ * The mode follows the seat principal alone (it fails closed), so nothing has to be unlocked; seeding the seat rows
  * is enough, as in T027. Run against a running app with PLAYWRIGHT_SKIP_WEB_SERVER=true and BASE_URL/NEXTAUTH_URL/PORT
  * set to that app, and NEXTAUTH_SECRET to the app's secret so the injected session is accepted. The server-side halves
  * are also covered by unit tests:
