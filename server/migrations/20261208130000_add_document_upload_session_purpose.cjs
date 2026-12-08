@@ -30,6 +30,12 @@ const TABLE = 'document_upload_sessions';
 const CHECK = 'document_upload_sessions_purpose_check';
 const PURPOSES = ['document', 'migration-source'];
 
+// Postgres takes no bind parameters in DDL, so the CHECK list is inlined as
+// quoted literals rather than passed as `?` placeholders: an ALTER TABLE sent
+// with binds is rejected ("bind message supplies N parameters, but prepared
+// statement requires 0") and aborts the whole migration run.
+const PURPOSE_LITERALS = PURPOSES.map((purpose) => `'${purpose.replace(/'/g, "''")}'`).join(', ');
+
 async function hasConstraint(knex, name) {
   const { rows } = await knex.raw(
     `SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = ?::regclass`,
@@ -52,8 +58,7 @@ exports.up = async function up(knex) {
   }
   if (!(await hasConstraint(knex, CHECK))) {
     await knex.raw(
-      `ALTER TABLE ${TABLE} ADD CONSTRAINT ${CHECK} CHECK (purpose IN (${PURPOSES.map(() => '?').join(', ')})) NOT VALID`,
-      PURPOSES
+      `ALTER TABLE ${TABLE} ADD CONSTRAINT ${CHECK} CHECK (purpose IN (${PURPOSE_LITERALS})) NOT VALID`
     );
   }
 };
