@@ -1500,7 +1500,7 @@
       },
       "help": {
         "companyName": "Isso será exibido no cabeçalho do portal do cliente",
-        "colorPalette": "São acentos sobre o tema da organização: a cor primária pinta botões, links e o banner de boas-vindas, a cor secundária a segunda metade do banner e os acentos de apoio, e o painel lateral adota a que escolher. Todas as outras superfícies — página, cartões, texto, contornos — vêm do tema em Configurações → Aparência.",
+        "colorPalette": "São acentos sobre o tema da organização: a cor primária pinta botões, links e o banner de boas-vindas, a cor secundária a segunda metade do banner e os acentos de apoio, e o painel lateral adota a que você escolher. Todas as outras superfícies — página, cartões, texto, bordas — vêm do tema em Configurações → Aparência.",
         "companyLogo": "Recomendado: PNG ou SVG, máximo de 2 MB, fundo transparente",
         "companyLogoMsp": "Este logotipo também substitui a marca Alga no menu lateral MSP.",
         "companyLogoDark": "Opcional. Usado no painel lateral do portal e nas telas em modo escuro. Se ficar vazio, o logotipo da empresa é usado.",
@@ -1822,7 +1822,7 @@
     "whiteLabel": {
       "title": "Marca própria no aplicativo MSP",
       "description": "Envie seu logotipo uma vez. Ele substitui a marca Alga no menu lateral MSP, e o portal do cliente usa as mesmas imagens.",
-      "logoHelp": "A marca quadrada é usada sempre que o espaço é quadrado: no menu lateral recolhido e nas molduras circulares. Solte um logotipo largo em um espaço quadrado e escolha qual parte se torna a marca; depois de enviar um logotipo largo, também pode recortar a marca diretamente a partir dele. O logotipo largo opcional substitui a marca e o nome no menu lateral expandido, então envie um que já contenha o nome da sua empresa. O menu lateral segue o próprio fundo: usa as variantes para fundos escuros quando o menu é escuro e as claras quando é claro, recorrendo à variante que você enviou.",
+      "logoHelp": "A marca quadrada é usada sempre que o espaço é quadrado: no menu lateral recolhido e nas molduras circulares. Solte um logotipo largo em um espaço quadrado e escolha qual parte se torna a marca; depois de enviar um logotipo largo, você também pode recortar a marca diretamente a partir dele. O logotipo largo opcional substitui a marca e o nome no menu lateral expandido, então envie um que já contenha o nome da sua empresa. O menu lateral segue o próprio fundo: usa as variantes para fundos escuros quando o menu é escuro e as claras quando é claro, recorrendo à variante que você enviou.",
       "cropHelp": "Arraste e amplie para escolher a parte mostrada no menu lateral recolhido e em todas as molduras circulares. O seu logotipo largo não é alterado.",
       "cropHelpFromSquare": "Arraste e amplie para escolher a parte mostrada no menu lateral recolhido e em todas as molduras circulares. Apenas a marca é alterada, então você pode ajustá-la novamente depois.",
       "linkDocument": {
@@ -1859,7 +1859,7 @@
       "discarded": "Pré-visualização descartada"
     },
     "unsaved": {
-      "notice": "Você está pré-visualizando um tema não salvo. Os demais mantêm o tema salvo até você aplicá-lo.",
+      "notice": "Você está pré-visualizando um tema não salvo. Os demais usuários continuam com o tema salvo até que você aplique este.",
       "save": "Aplicar a todos",
       "discard": "Descartar"
     },
@@ -2640,12 +2640,12 @@
         "cancelState": "Não é possível cancelar um trabalho no estado “{{state}}”.",
         "cleanPreflightRequired": "Somente um trabalho com verificação prévia sem erros pode ser executado. Execute a verificação primeiro.",
         "schedulingFailed": "O agendamento do trabalho de migração foi concluído sem retornar um ID de trabalho.",
-        "sourceTypeNotAllowed": "Esse tipo de arquivo não pode ser usado como origem da migração. Carregue arquivos CSV, XLSX, JSON OData ou .amp.",
-        "uploadInterrupted": "O carregamento foi interrompido antes de terminar. Selecione os arquivos novamente e tente outra vez."
+        "sourceTypeNotAllowed": "Esse tipo de arquivo não pode ser usado como origem da migração. Envie arquivos CSV, XLSX, JSON OData ou .amp.",
+        "uploadInterrupted": "O envio foi interrompido antes de terminar. Selecione os arquivos novamente e repita o envio."
       },
       "carried": {
         "title": "Histórico mantido",
-        "description": "Contagens verificadas nos registros salvos desta importação, incluindo os reutilizados em uma nova execução. Valores com falhas ou descartados são excluídos.",
+        "description": "Contagens verificadas em relação aos registros salvos desta importação, incluindo os registros reutilizados em uma nova execução. Valores com falhas ou descartados são excluídos.",
         "ticketCreatedAt": "Tickets que preservam a data de abertura original",
         "ticketClosedAt": "Tickets que preservam a data de fechamento original",
         "ticketSourceNumber": "Tickets que preservam o número do sistema de origem",
@@ -2859,7 +2859,7 @@
         "tableCaption": "(tabela: {{table}})",
         "recordCaption": "(registro: {{recordId}})",
         "fileHintNoLimit": "AMP (.amp) ou CSV/XLSX. As planilhas e as exportações de origem são convertidas em segundo plano; nada é importado até executar a migração.",
-        "progressOverall": "Carregados {{uploaded}} de {{total}} MB"
+        "progressOverall": "Enviados {{uploaded}} de {{total}} MB"
       },
       "detail": {
         "source": "Origem: {{system}}",
@@ -2872,7 +2872,7 @@
         "inspectingRefresh": ". Esta visualização é atualizada automaticamente.",
         "rejectedBody": "Este pacote foi rejeitado durante a inspeção; nenhum registro foi preparado e nada será importado dele. Corrija o pacote no sistema de origem e envie um novo.",
         "rejectionDetails": "Detalhes da rejeição",
-        "converting": "Os arquivos carregados estão sendo convertidos e validados em segundo plano",
+        "converting": "Os arquivos enviados estão sendo convertidos e validados em segundo plano",
         "findings": "O que a validação encontrou",
         "failureDetails": "Detalhes da falha"
       },
@@ -3106,19 +3106,19 @@
         "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0."
       },
       "failures": {
-        "memoryLimit": "Esta importação necessitou de mais memória do que uma conversão pode usar. Divida a exportação em arquivos menores e tente novamente.",
+        "memoryLimit": "Esta importação precisou de mais memória do que uma conversão pode usar. Divida a exportação em arquivos menores e tente novamente.",
         "conversionTimeout": "A conversão desta importação demorou muito tempo e foi interrompida. Divida a exportação em arquivos menores e tente novamente.",
         "conversionFailed": "Não foi possível converter esta importação. Verifique os arquivos de exportação e tente novamente.",
-        "workerUnavailable": "Esta instalação não pode executar a conversão de migrações. Peça à sua administração para verificar o worker em segundo plano.",
-        "schedulingFailed": "Não foi possível iniciar a preparação. Carregue os arquivos novamente e peça à sua administração para verificar o worker em segundo plano.",
-        "packageRejected": "O pacote convertido não passou a validação. Nada foi preparado.",
+        "workerUnavailable": "Esta instalação não pode executar a conversão de migrações. Peça ao administrador para verificar o processo de trabalho em segundo plano.",
+        "schedulingFailed": "Não foi possível iniciar a preparação. Envie os arquivos novamente e peça ao administrador para verificar o processo de trabalho em segundo plano.",
+        "packageRejected": "O pacote convertido não passou na validação. Nada foi preparado.",
         "packageTooLarge": "O pacote convertido é maior do que esta instalação aceita. Divida a exportação em importações menores.",
-        "sourceUnreadable": "Não foi possível ler um dos arquivos carregados. Exporte-o novamente e tente outra vez.",
-        "sourceMissing": "Os arquivos carregados não estão mais disponíveis. Carregue-os novamente.",
-        "spreadsheetUnrecognized": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e carregue-a novamente.",
-        "unsupportedFormat": "Este pacote usa um formato AMP antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
+        "sourceUnreadable": "Não foi possível ler um dos arquivos enviados. Exporte-o novamente e repita o envio.",
+        "sourceMissing": "Os arquivos enviados não estão mais disponíveis. Envie-os novamente.",
+        "spreadsheetUnrecognized": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e envie-a novamente.",
+        "unsupportedFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
         "noImportableRecords": "Esta importação não continha registros que pudessem ser preparados.",
-        "checksumMismatch": "O pacote armazenado mudou depois de ser validado, por isso nada foi preparado. Carregue-o novamente.",
+        "checksumMismatch": "O pacote armazenado foi alterado depois de ser validado, por isso nada foi preparado. Envie-o novamente.",
         "stagingFailed": "Não foi possível preparar o pacote validado. Tente novamente.",
         "unknown": "Não foi possível preparar esta importação."
       }
@@ -4600,7 +4600,7 @@
     }
   },
   "common": {
-    "saving": "Salvando…",
+    "saving": "Salvando...",
     "cancel": "Cancelar"
   },
   "loginPolicy": {
@@ -4613,7 +4613,7 @@
     },
     "require2faInternal": {
       "title": "Exigir autenticação de dois fatores no login com senha da equipe do MSP",
-      "body": "A equipe sem autenticador será solicitada a configurar um no próximo login."
+      "body": "Os membros da equipe sem autenticador serão solicitados a configurar um no próximo login."
     },
     "require2faClient": {
       "title": "Exigir autenticação de dois fatores no login com senha do portal do cliente",
@@ -4621,7 +4621,7 @@
     },
     "knownDeviceSkip": {
       "title": "Permitir que dispositivos conhecidos dispensem o código",
-      "body": "Os usuários que confiaram em um dispositivo não recebem solicitação de código nesse dispositivo. Os administradores de emergência sempre precisam de um código."
+      "body": "Os usuários que optaram por confiar em um dispositivo não precisam informar um código nesse dispositivo. Os administradores de emergência sempre precisam de um código."
     },
     "breakGlass": {
       "title": "Administradores de emergência",
@@ -4639,7 +4639,7 @@
     },
     "clientPortalSso": {
       "title": "Opções de login do portal do cliente",
-      "body": "Escolha quais provedores de login único aparecem na página de login do portal do cliente. Somente os provedores com os quais a sua organização pode fazer login são listados. O login com senha não é afetado.",
+      "body": "Escolha quais provedores de login único aparecem na página de login do portal do cliente. Somente os provedores que podem ser usados para fazer login na sua organização são listados. O login com senha não é afetado.",
       "providers": {
         "google": "Google",
         "azure-ad": "Microsoft",
@@ -4648,7 +4648,7 @@
       "noneAvailable": "Não há provedores de login único configurados para a sua organização. Configure um nas configurações de login único para oferecê-lo no portal do cliente."
     },
     "guard": {
-      "sso_provider_required": "Configure pelo menos um provedor de login único antes de exigi-lo.",
+      "sso_provider_required": "Configure pelo menos um provedor de login único antes de exigir o login único.",
       "break_glass_required": "Selecione pelo menos um administrador de emergência antes de exigir o login único.",
       "break_glass_invalid_user": "Os usuários de emergência precisam ser administradores ativos com a autenticação de dois fatores ativada.",
       "client_portal_sso_provider_invalid": "Escolha apenas provedores de login único suportados."
