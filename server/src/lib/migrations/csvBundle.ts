@@ -47,6 +47,19 @@ export interface CsvBundleInput {
 type CellValue = unknown;
 
 /**
+ * A number this writer formatted itself (a money decimal). It is never user
+ * text, so it is written as the number it is: a negative amount must stay
+ * `-5.00`, not become the literal text `'-5.00` a spreadsheet will not add up.
+ */
+class CsvNumber {
+  constructor(readonly text: string) {}
+}
+
+export function csvNumber(text: string): CsvNumber {
+  return new CsvNumber(text);
+}
+
+/**
  * RFC 4180 field. A value is quoted when it carries a delimiter, a quote, a
  * newline or edge whitespace a spreadsheet would eat; embedded quotes double.
  */
@@ -66,6 +79,7 @@ export function neutralizeCsvInjection(value: string): string {
 
 export function csvCell(value: CellValue): string {
   if (value == null) return '';
+  if (value instanceof CsvNumber) return csvField(value.text);
   if (typeof value === 'number' || typeof value === 'boolean') return csvField(String(value));
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   return csvField(neutralizeCsvInjection(text));
@@ -184,9 +198,10 @@ const README = `This ZIP is a CSV rendering of one Alga export snapshot.
                 snapshot has one. A money column holds integer minor units (US
                 cents, for example) and the column beside it, without the
                 _minor suffix, holds the same amount as a decimal in that
-                record's currency. A cell that begins with =, +, -, @, a tab or a
-                carriage return is prefixed with an apostrophe so no spreadsheet
-                treats exported text as a formula.
+                record's currency; both stay numbers, negative ones included.
+                A text cell that begins with =, +, -, @, a tab or a carriage
+                return is prefixed with an apostrophe so no spreadsheet treats
+                exported text as a formula.
 manifest.json   The package id this bundle shares with its .amp sibling, the
                 snapshot window, the producer, and the record count per entity.
 exclusions.csv  Everything the export deliberately left out, with the reason.
@@ -295,7 +310,9 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
             if (minorColumn) {
               const amount = record[minorColumn];
               const currency = currencyOf?.(record);
-              return amount == null || !currency ? null : minorUnitsToPlainDecimalText(Number(amount), 'en-US', currency);
+              return amount == null || !currency
+                ? null
+                : csvNumber(minorUnitsToPlainDecimalText(Number(amount), 'en-US', currency));
             }
             const resolved = resolvedNames.get(column);
             if (resolved) {

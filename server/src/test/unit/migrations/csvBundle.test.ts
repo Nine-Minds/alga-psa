@@ -277,10 +277,15 @@ describe('CSV bundle money columns', () => {
 
   // The decimal column divides by the currency's own exponent, so JPY is not
   // silently reported as a hundredth of itself.
+  // A discount or operator credit is stored as a negative amount, and the
+  // decimal column must stay a number a spreadsheet can add up: an apostrophe
+  // would turn -5.00 into text.
   it.each([
     ['USD', 1050, '10.50'],
     ['JPY', 10_000, '10000'],
     ['BHD', 1050, '1.050'],
+    ['USD', -500, '-5.00'],
+    ['JPY', -10_000, '-10000'],
   ])('renders %s minor units beside the integer column', async (currency, minor, expected) => {
     const bundle = await writeCsvBundle({ rows: invoiceRows(currency, minor), attachments: [], includeFiles: false, manifest });
     try {
