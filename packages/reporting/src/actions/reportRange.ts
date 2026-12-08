@@ -187,6 +187,29 @@ export function rangeConditionSql(
 }
 
 /**
+ * The exclusive upper bound that covers all of an inclusive end bound's day.
+ *
+ * Every window in this file names *inclusive* calendar days, so a bare
+ * `YYYY-MM-DD` compared `<=` against a timestamp column is a trap: Postgres
+ * promotes the bare day to its own midnight, which drops the whole of the last
+ * day the window is labelled with — usually today. Comparing `<` against the
+ * midnight that follows is the step {@link rangeConditionSql} already makes in
+ * SQL, offered here for the hand-written queries that take the bounds as
+ * parameters instead.
+ *
+ * The next day is returned as a calendar day too, so both ends of a window are
+ * read in the same (database session) timezone. A bound that already carries a
+ * time of day means exactly what it says and is passed through unchanged.
+ */
+export function exclusiveEndBound(bound: string): string {
+  const day = bound.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return bound;
+  const next = new Date(`${day}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/**
  * The same window for a DATE column that already holds the entry's own
  * calendar day (time entries' `work_date`). Custom windows compare days
  * directly; presets keep the rolling timestamp window on `fallbackColumn`.

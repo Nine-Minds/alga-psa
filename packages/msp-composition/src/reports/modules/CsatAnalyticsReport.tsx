@@ -1,0 +1,10 @@
+'use client';
+
+import SurveyAnalyticsView from '@alga-psa/surveys/components/analytics/SurveyAnalyticsView';
+import { useHostedWindow } from './hostedModule';
+import type { ReportModuleProps } from '../reportModules';
+
+/** CSAT analytics in the hub's detail pane — the same view `/msp/surveys/analytics` renders. */
+export default function CsatAnalyticsReport({ range }: ReportModuleProps) {
+  return <SurveyAnalyticsView hostedRange={useHostedWindow(range)} />;
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration (S1): Migrated schema enforces board_notification_rules defaults and escalation CHECK bounds, board_notification_rule_recipients chat_channel shape and tenant-scoped uniqueness, board_notification_rule_escalations cascade deletion, and seeds all internal and email templates for ticket-board-customer-reply and ticket-board-unassigned-escalation.",
+    "implemented": true,
+    "featureIds": ["F001", "F002", "F003", "F004"]
+  },
+  {
+    "id": "T002",
+    "description": "Unit & CE boundary (S1): ChatChannelProvider registry dispatches cleanly, CE stub (@alga-psa/ee-stubs/lib/notifications/chatChannelProviders) resolves inertly in CE builds without importing ee/, and isAutomatedOrMonitoringTicket accurately separates RMM/Huntress/recurring/automated tickets from genuine customer email and portal requests.",
+    "implemented": false,
+    "featureIds": ["F005", "F006", "F007"]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration (S2): pushNotificationDispatcher dispatches Expo push messages for sla-warning, sla-breach, sla-escalation, ticket-board-customer-reply, ticket-board-unassigned-escalation, and workflow notifications.send_in_app after commit (never on rolled-back transactions) while honoring device priority thresholds.",
+    "implemented": false,
+    "featureIds": ["F008", "F009"]
+  },
+  {
+    "id": "T004",
+    "description": "DB integration (S2): A customer reply on an unassigned open ticket notifies active members of the ticket or board default team who pass filterRecipientsWhoCanReadTicket with metadata.authorType === 'client', while skipping unauthorized users and internal notes.",
+    "implemented": false,
+    "featureIds": ["F010"]
+  },
+  {
+    "id": "T005",
+    "description": "Unit/integration (S2): Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook serialization includes ticket_origin and source.",
+    "implemented": false,
+    "featureIds": ["F011"]
+  },
+  {
+    "id": "T006",
+    "description": "Unit/integration (S3): Teams personal notification delivery classifies MSP customer-reply ticket-comment-added and ticket-board-customer-reply as customer_reply, skips client-portal ticket-comment-added-client, and maps ticket-created, ticket-board-created, ticket-team-assigned, ticket-additional-agent-assigned, and ticket-board-unassigned-escalation to their target categories.",
+    "implemented": false,
+    "featureIds": ["F012", "F013"]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration (S3): Teams bot conversationUpdate/installationUpdate handler persists channel conversation_id, trusted service_url, team_id, and channel display metadata in teams_conversation_references and rejects untrusted service URLs.",
+    "implemented": false,
+    "featureIds": ["F014"]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration (S6): Teams change_status action updates tickets.status_id and records teams_audit_events for valid board statuses, and rejects cross-board status IDs, unauthorized callers, disabled allowed_actions, or unmet ticket close rules without mutating data.",
+    "implemented": false,
+    "featureIds": ["F015"]
+  },
+  {
+    "id": "T009",
+    "description": "DB integration (S6): loadChatTicketCardContext returns board-scoped statuses and authorized technicians, and assign_ticket with onlyIfUnassigned: true claims an unassigned ticket (wasUnassigned: true) while refusing to silently overwrite an already-assigned ticket.",
+    "implemented": false,
+    "featureIds": ["F016", "F017"]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration (S4): boardNotificationRules and saveBoardNotificationSettings persist and evaluate only_when_unassigned, exclude_automated_alerts, priority, category, origin filters, deliver_email/deliver_in_app partitioning, and chat_channel recipients, rejecting invalid trigger or empty-delivery configurations.",
+    "implemented": false,
+    "featureIds": ["F018", "F019"]
+  },
+  {
+    "id": "T011",
+    "description": "DB integration & CE guard (S4): TICKET_CREATED, TICKET_STATUS_CHANGED, and customer TICKET_COMMENT_ADDED honor rule filters, suppress email when deliver_email = false while sending in-app/push, invoke the chat channel seam after commit with deterministic dedupe keys, and listAvailableChatNotificationChannelsAction returns empty cleanly in CE.",
+    "implemented": false,
+    "featureIds": ["F020", "F021"]
+  },
+  {
+    "id": "T012",
+    "description": "Unit/integration (S7): teamsChannelDiscovery lists Graph teams and channels, merges bot-installed teams_conversation_references, surfaces structured 403 missing-permission remediation, and teamsDiagnosticsActions executes sendTeamsTestChannelCardAction.",
+    "implemented": false,
+    "featureIds": ["F022", "F026"]
+  },
+  {
+    "id": "T013",
+    "description": "DB integration (S7): MicrosoftTeamsChatChannelProvider and buildProactiveTicketChannelCard render Adaptive Card v1.5 with all 5 inline actions and unassigned-acknowledgment copy, post proactively to channels (and Bot DM cards), record destination_type = 'channel' rows in teams_notification_deliveries idempotently, and record actionable errors when the bot is missing from a team.",
+    "implemented": false,
+    "featureIds": ["F023", "F024", "F025"]
+  },
+  {
+    "id": "T014",
+    "description": "DB integration (S5): boardUnassignedEscalationSweep dispatches reminders across configured channels once unassigned_escalation_minutes elapses, honors repeat interval and escalation_max_reminders, skips automated/filtered-out tickets, halts immediately on assignment or closure, and resets cleanly on TICKET_UNASSIGNED.",
+    "implemented": false,
+    "featureIds": ["F027", "F028", "F029"]
+  },
+  {
+    "id": "T015",
+    "description": "Unit/parity (S5): board-unassigned-escalation-sweep is registered in SERVER_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES, and CE maintenance schedules, and its TenantSelector skips tenants without active escalation rules.",
+    "implemented": false,
+    "featureIds": ["F030"]
+  },
+  {
+    "id": "T016",
+    "description": "DB integration (S8): Teams bot handler executes Claim & Acknowledge and Assign picker submits from channel and DM cards as the clicking user's linked Alga identity, updates the card in place via updateBotActivity with acknowledged state, blocks unlinked/unauthorized users, and returns a non-destructive conflict message on concurrent double-claim.",
+    "implemented": false,
+    "featureIds": ["F031", "F034"]
+  },
+  {
+    "id": "T017",
+    "description": "DB integration (S8): Teams bot handler executes inline Change Status (updating card in place and surfacing close-rule errors cleanly) and inline Add Note / Reply to Customer submits (creating internal vs. public comments with permission enforcement and refreshing card activity).",
+    "implemented": false,
+    "featureIds": ["F032", "F033"]
+  },
+  {
+    "id": "T018",
+    "description": "UI component (S9): BoardsSettingsNotifications renders and saves customer-reply trigger, unassigned escalation inputs with acknowledgment copy, filter controls, Email and In-App & Mobile Push toggles, and provider-agnostic Chat Channel picker with human-readable labels (no raw IDs; hidden in CE when providers list is empty).",
+    "implemented": false,
+    "featureIds": ["F035", "F036"]
+  },
+  {
+    "id": "T019",
+    "description": "UI component (S9): TeamsIntegrationSettings toggles channel_bot, new_ticket category, and change_status allowed action, displays Graph channel-discovery permission diagnostics, and invokes the Send test ticket card diagnostic flow.",
+    "implemented": false,
+    "featureIds": ["F037"]
+  },
+  {
+    "id": "T020",
+    "description": "E2E smoke (S9): MSP admin configures a filtered Board Notification Rule targeting a Teams channel (Email off, Push on) plus unassigned escalation threshold, triggers an unassigned customer ticket, and verifies settings persistence, clean UI copy with no raw IDs, and docs accuracy.",
+    "implemented": false,
+    "featureIds": ["F035", "F036", "F037", "F038"]
+  }
+]

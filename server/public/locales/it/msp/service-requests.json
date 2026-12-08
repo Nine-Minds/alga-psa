@@ -104,7 +104,8 @@
         "section": "Sezione",
         "text": "Istruzioni",
         "callout": "Nota in evidenza",
-        "divider": "Separatore"
+        "divider": "Separatore",
+        "rating": "Valutazione"
       },
       "visibility": {
         "title": "Mostra quando…",
@@ -131,7 +132,9 @@
           "is-true": "è selezionato / vero",
           "is-false": "non è selezionato / falso",
           "has-value": "ha un valore",
-          "is-empty": "è vuoto"
+          "is-empty": "è vuoto",
+          "at-most": "è al massimo",
+          "at-least": "è almeno"
         },
         "advancedJson": "Avanzate (JSON)",
         "advancedJsonHelp": "La configurazione salvata completa, inclusi i valori predefiniti di contesto. Le regole di visibilità si modificano più facilmente con «Mostra quando…» su ogni campo. Le modifiche non salvate qui vengono scartate se lì si modifica una regola."
@@ -648,6 +651,9 @@
       },
       "divider": {
         "description": "Una linea tra gli elementi"
+      },
+      "rating": {
+        "description": "Un punteggio su una scala, con emoji, stelle o numeri"
       }
     },
     "inspector": {
@@ -714,7 +720,9 @@
         "is-true": "selezionata",
         "is-false": "non selezionata",
         "has-value": "compilata",
-        "is-empty": "lasciata vuota"
+        "is-empty": "lasciata vuota",
+        "at-most": "al massimo",
+        "at-least": "almeno"
       },
       "addVisibilityRule": "Aggiungi una condizione",
       "formSettings": {
@@ -728,7 +736,17 @@
         "submitLabel": "Testo del pulsante di invio",
         "submitLabelPlaceholder": "Invia la richiesta",
         "successMessage": "Messaggio dopo l'invio",
-        "successMessagePlaceholder": "Grazie: abbiamo ricevuto la richiesta e Le risponderemo."
+        "successMessagePlaceholder": "Grazie: abbiamo ricevuto la richiesta e Le risponderemo.",
+        "appearance": "Colori",
+        "appearanceHelp": "Lascia un colore non impostato per mantenere i colori della pagina in cui compare il modulo.",
+        "appearanceClear": "Cancella",
+        "appearanceContrastWarning": "{{first}} su {{second}} ha un contrasto di {{ratio}}:1, difficile da leggere.",
+        "appearanceColors": {
+          "accent": "Pulsanti",
+          "pageBackground": "Sfondo della pagina",
+          "cardBackground": "Sfondo del modulo",
+          "text": "Testo"
+        }
       },
       "startWithThisAnswer": "Inizia con questa risposta",
       "startWithThisAnswerHelp": "Il modulo si apre con questo già compilato. Si può cambiare.",
@@ -739,7 +757,45 @@
       "legacyRuleOutsideBuilder": "Questo elemento ha anche una regola impostata fuori dal generatore, che continua a valere.",
       "renameBreaksTemplates": "L'oggetto o la descrizione del ticket fa ancora riferimento a «{{key}}». Aggiornalo nella pagina della richiesta.",
       "renameKeyEmpty": "La chiave di risposta non può essere vuota. Resta in uso la chiave precedente.",
-      "renameKeyTaken": "Un’altra domanda usa già la chiave di risposta «{{key}}». Resta in uso la chiave precedente."
+      "renameKeyTaken": "Un’altra domanda usa già la chiave di risposta «{{key}}». Resta in uso la chiave precedente.",
+      "rating": {
+        "title": "Valutazione",
+        "description": "La scala con cui si risponde a questa domanda. I suoi simboli e i suoi testi sono anche quelli dell'e-mail di invito.",
+        "marks": "Simboli",
+        "marksOptions": {
+          "stars": "Stelle",
+          "numbers": "Numeri",
+          "emojis": "Emoticon"
+        },
+        "scale": "Scala",
+        "scaleOption": "da 1 a {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Scarso",
+            "2": "Buono",
+            "3": "Eccellente"
+          },
+          "5": {
+            "1": "Molto scarso",
+            "2": "Scarso",
+            "3": "Nella media",
+            "4": "Buono",
+            "5": "Eccellente"
+          },
+          "10": {
+            "1": "Pessimo",
+            "2": "Molto scarso",
+            "3": "Scarso",
+            "4": "Sotto la media",
+            "5": "Nella media",
+            "6": "Sopra la media",
+            "7": "Buono",
+            "8": "Molto buono",
+            "9": "Eccellente",
+            "10": "Perfetto"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Le risposte su questa schermata non vengono salvate. Regole e controlli si comportano come per un cliente.",

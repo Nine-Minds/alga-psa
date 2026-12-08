@@ -252,6 +252,28 @@ const DEFINITIONS: Record<FieldTypeKey, FieldTypeDefinition> = {
     isEmpty: (value) => value === null || value === undefined,
     format: () => '',
   },
+  rating: {
+    key: 'rating',
+    kind: 'input',
+    valueShape: 'number',
+    control: 'rating',
+    // The scale is the element's own (`field.rating.scale`), so min/max would
+    // be a second, contradictory source of truth.
+    validationRules: [],
+    operators: NUMBER_OPERATORS,
+    supportsOptions: false,
+    supportsPlaceholder: false,
+    // A survey must record what the visitor chose, never a score nobody gave.
+    supportsDefaultValue: false,
+    supportsHelpText: true,
+    group: 'choice',
+    coerce: coerceNumber,
+    isEmpty: (value) => coerceNumber(value) === null,
+    format: (value) => {
+      const parsed = coerceNumber(value);
+      return parsed === null ? '' : String(parsed);
+    },
+  },
   section: displayType('section'),
   text: displayType('text'),
   callout: displayType('callout'),

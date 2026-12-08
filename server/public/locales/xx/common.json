@@ -139,7 +139,8 @@
     "more": "⟦Ḿȯřḗ⟧",
     "closeDialog": "⟦Ƈŀȯşḗ Ḓīȧŀȯɠ⟧",
     "insertField": "⟦Īƞşḗřŧ ƒīḗŀḓ⟧",
-    "clearSearch": "⟦Ƈŀḗȧř şḗȧřƈħ⟧"
+    "clearSearch": "⟦Ƈŀḗȧř şḗȧřƈħ⟧",
+    "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧"
   },
   "upgradePrompt": {
     "editionLabel": "⟦Ƥřȯ⟧",
