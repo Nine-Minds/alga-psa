@@ -11,6 +11,10 @@ import {
   type ChatChannelDestination,
 } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import {
+  listCategoriesForBoard,
+  listPrioritiesForBoard,
+} from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import {
   BOARD_NOTIFICATION_EMAIL_MAX_LENGTH,
   loadBoardNotificationRules,
   normalizeBoardNotificationEmail,
@@ -605,26 +609,20 @@ export const saveBoardNotificationSettings = withAuth(
 
         const filterPriorityIds = dedupe(rules.flatMap((rule) => rule.filter_priority_ids));
         if (filterPriorityIds.length > 0) {
-          const foundPriorities = await scoped
-            .table('priorities')
-            .where({ item_type: 'ticket' })
-            .whereIn('priority_id', filterPriorityIds)
-            .pluck('priority_id');
-          if (filterPriorityIds.some((id) => !foundPriorities.includes(id))) {
-            throw new Error('Notification rule priority filter must reference a valid ticket priority');
+          const allowedPriorityIds = new Set(
+            (await listPrioritiesForBoard(trx, tenant, boardId, 'ticket')).map((p) => p.priority_id)
+          );
+          if (filterPriorityIds.some((id) => !allowedPriorityIds.has(id))) {
+            throw new Error('Notification rule priority filter must reference a valid ticket priority for this board');
           }
         }
 
         const filterCategoryIds = dedupe(rules.flatMap((rule) => rule.filter_category_ids));
         if (filterCategoryIds.length > 0) {
-          const foundCategories = await scoped
-            .table('categories')
-            .whereIn('category_id', filterCategoryIds)
-            .where(function () {
-              this.where({ board_id: boardId }).orWhereNull('board_id');
-            })
-            .pluck('category_id');
-          if (filterCategoryIds.some((id) => !foundCategories.includes(id))) {
+          const allowedCategoryIds = new Set(
+            (await listCategoriesForBoard(trx, tenant, boardId)).map((c) => c.category_id)
+          );
+          if (filterCategoryIds.some((id) => !allowedCategoryIds.has(id))) {
             throw new Error('Notification rule category filter must reference a category on this board');
           }
         }

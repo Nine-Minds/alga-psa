@@ -469,8 +469,10 @@ describe('board notification settings actions (integration)', () => {
   describe('extended rule settings, filters, delivery toggles, escalations, and chat channels (T010)', () => {
     let ticketPriority1: string;
     let ticketPriority2: string;
+    let itilTicketPriority: string;
     let nonTicketPriority: string;
     let boardCategory: string;
+    let boardCategory2: string;
     let globalCategory: string;
     let otherBoardCategory: string;
 
@@ -507,6 +509,7 @@ describe('board notification settings actions (integration)', () => {
     beforeAll(async () => {
       ticketPriority1 = uuidv4();
       ticketPriority2 = uuidv4();
+      itilTicketPriority = uuidv4();
       nonTicketPriority = uuidv4();
       await scoped.table('priorities').insert([
         {
@@ -529,16 +532,28 @@ describe('board notification settings actions (integration)', () => {
         },
         {
           tenant,
+          priority_id: itilTicketPriority,
+          priority_name: 'ITIL P1 T010',
+          item_type: 'ticket',
+          is_from_itil_standard: true,
+          itil_priority_level: 1,
+          order_number: 93,
+          color: '#cc0000',
+          created_by: adminUser,
+        },
+        {
+          tenant,
           priority_id: nonTicketPriority,
           priority_name: 'Task Prio T010',
           item_type: 'project_task',
-          order_number: 93,
+          order_number: 94,
           color: '#0088ff',
           created_by: adminUser,
         },
       ]);
 
       boardCategory = uuidv4();
+      boardCategory2 = uuidv4();
       globalCategory = uuidv4();
       otherBoardCategory = uuidv4();
       await scoped.table('categories').insert([
@@ -546,6 +561,13 @@ describe('board notification settings actions (integration)', () => {
           tenant,
           category_id: boardCategory,
           category_name: 'Board Cat T010',
+          board_id: boardId,
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          category_id: boardCategory2,
+          category_name: 'Board Cat 2 T010',
           board_id: boardId,
           created_by: adminUser,
         },
@@ -612,7 +634,7 @@ describe('board notification settings actions (integration)', () => {
             only_when_unassigned: true,
             exclude_automated_alerts: true,
             filter_priority_ids: [ticketPriority1, ticketPriority1, ticketPriority2],
-            filter_category_ids: [boardCategory, globalCategory, boardCategory],
+            filter_category_ids: [boardCategory, boardCategory2, boardCategory],
             filter_ticket_origins: ['  INBOUND_EMAIL ', 'client_portal', 'inbound_email'],
             deliver_email: false,
             deliver_in_app: true,
@@ -670,7 +692,7 @@ describe('board notification settings actions (integration)', () => {
         only_when_unassigned: true,
         exclude_automated_alerts: true,
         filter_priority_ids: [ticketPriority1, ticketPriority2],
-        filter_category_ids: [boardCategory, globalCategory],
+        filter_category_ids: [boardCategory, boardCategory2],
         filter_ticket_origins: ['inbound_email', 'client_portal'],
         deliver_email: false,
         deliver_in_app: true,
@@ -793,6 +815,12 @@ describe('board notification settings actions (integration)', () => {
       );
       expectError(
         await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_priority_ids: [itilTicketPriority] }],
+        }),
+        'valid ticket priority'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
           rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: ['bad-uuid'] }],
         }),
         'invalid category filter'
@@ -800,6 +828,12 @@ describe('board notification settings actions (integration)', () => {
       expectError(
         await saveBoardNotificationSettings(boardId, {
           rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: [uuidv4()] }],
+        }),
+        'category on this board'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: [globalCategory] }],
         }),
         'category on this board'
       );
