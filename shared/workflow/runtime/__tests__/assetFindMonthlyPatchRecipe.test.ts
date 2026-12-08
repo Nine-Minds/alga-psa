@@ -283,12 +283,16 @@ describe('monthly pending-patch recipe built on assets.find', () => {
 
   describe('at assets.find\'s own hard cap', () => {
     // assets.find's `limit` max is 50, chosen because the workflow engine
-    // budgets each expression evaluation's context at 1MB
-    // (MAX_INPUT_BYTES, expressionEngine.ts): a forEach over more devices
-    // than that on one client fails the run outright, independent of the
-    // action's own cap. This pins the cap against the real engine with
-    // realistic field sizes, concentrated on one client — the shape that
-    // sinks the per-client recipe's inner forEach first.
+    // budgets each expression evaluation's context at 1MB (MAX_INPUT_BYTES,
+    // expressionEngine.ts): past a certain number of devices on one client a
+    // forEach over them fails the run outright, independent of the action's
+    // own cap.
+    //
+    // Measured here against the real engine rather than estimated from the
+    // byte walk, because the context the interpreter builds carries more than
+    // the action's output: 76 devices still completes and 80 fails. So the cap
+    // of 50 keeps roughly a third of the budget in hand, and raising it has to
+    // answer the boundary case below.
     const fat = (index: number) => {
       const name = `DESKTOP-ACCOUNTING-${String(index).padStart(4, '0')}.corp.northwind-managed.local`;
       const tag = `NW-WS-ACCT-${String(index).padStart(4, '0')}-RENEWAL-2027`;
@@ -323,33 +327,38 @@ describe('monthly pending-patch recipe built on assets.find', () => {
       return { ...base, summary: `${name} (${tag}) — ${signals.join(', ')}` };
     };
 
-    const capAssets = Array.from({ length: 50 }, (_, index) => fat(index));
-    const capFixture = {
-      assets: capAssets,
-      // The grouped copy is lean (asset_id/name/asset_tag only) — the real
-      // action never duplicates the full signal set per client.
-      clients: [
-        {
-          client_id: CLIENT_A,
-          client_name: 'Northwind Managed IT Services, LLC',
-          count: capAssets.length,
-          assets: capAssets.map((a) => ({ asset_id: a.asset_id, name: a.name, asset_tag: a.asset_tag })),
-          summary_markdown: capAssets.map((a) => `- ${a.summary}`).join('\n'),
-        },
-      ],
-      count: capAssets.length,
-      truncated: false,
-      first_asset: capAssets[0],
-      summary_markdown: capAssets.map((a) => `- ${a.summary}`).join('\n'),
+    /** `count` matched devices, all on one client — the heaviest shape. */
+    const oneClientFixture = (count: number) => {
+      const assets = Array.from({ length: count }, (_, index) => fat(index));
+      const bullets = assets.map((a) => `- ${a.summary}`).join('\n');
+      return {
+        assets,
+        // The grouped copy is lean (asset_id/name/asset_tag only) — the real
+        // action never duplicates the full signal set per client.
+        clients: [
+          {
+            client_id: CLIENT_A,
+            client_name: 'Northwind Managed IT Services, LLC',
+            count,
+            assets: assets.map((a) => ({ asset_id: a.asset_id, name: a.name, asset_tag: a.asset_tag })),
+            summary_markdown: bullets,
+          },
+        ],
+        count,
+        truncated: false,
+        first_asset: assets[0],
+        summary_markdown: bullets,
+      };
     };
-    const capFixtures = { ...fixtures, 'assets.find': capFixture };
+
+    const run = (definition: WorkflowDefinition, count: number) => simulateWorkflowDefinition({
+      definition,
+      fixtures: { ...fixtures, 'assets.find': oneClientFixture(count) },
+      options: { maxForEachIterations: count },
+    });
 
     it('runs the fleet-wide recipe for 50 devices on one client', async () => {
-      const result = await simulateWorkflowDefinition({
-        definition: oneTicketRecipe,
-        fixtures: capFixtures,
-        options: { maxForEachIterations: 50 },
-      });
+      const result = await run(oneTicketRecipe, 50);
 
       expect(result.errors).toEqual([]);
       expect(result.status).toBe('completed');
@@ -357,16 +366,31 @@ describe('monthly pending-patch recipe built on assets.find', () => {
     });
 
     it('runs the per-client recipe when the whole cap lands on one client', async () => {
-      const result = await simulateWorkflowDefinition({
-        definition: perClientRecipe,
-        fixtures: capFixtures,
-        options: { maxForEachIterations: 50 },
-      });
+      const result = await run(perClientRecipe, 50);
 
       expect(result.errors).toEqual([]);
       expect(result.status).toBe('completed');
       expect(callsTo(result, 'tickets.create')).toHaveLength(1);
       expect(callsTo(result, 'tickets.link_entities')).toHaveLength(50);
+    });
+
+    it('still runs at 76 devices on one client, and fails the engine at 80', async () => {
+      // The measurement the cap rests on. The grouped shape is the binding
+      // one: its inner forEach evaluates with the client's whole bucket in
+      // scope. If a change to the output makes this pass at 80 the cap can
+      // rise; if it starts failing at 76 the cap has to fall.
+      expect((await run(perClientRecipe, 76)).status).toBe('completed');
+
+      const over = await run(perClientRecipe, 80);
+      expect(over.status).toBe('failed');
+      expect(over.errors[0]?.message).toContain('Expression input exceeded max size');
+    });
+
+    it('is the grouped shape that binds — the flat list carries past 100', async () => {
+      const result = await run(oneTicketRecipe, 100);
+
+      expect(result.status).toBe('completed');
+      expect(callsTo(result, 'tickets.link_entities')).toHaveLength(100);
     });
   });
 });

@@ -234,19 +234,26 @@ export function registerAssetActions(): void {
       // own documented shape (forEach over `assets`, or forEach over
       // `clients` with a client's whole bucket in one body) hands the matched
       // devices back to the workflow engine as one evaluation context, and
-      // that context is budgeted at 1MB per evaluation
-      // (MAX_INPUT_BYTES, expressionEngine.ts) — measured against the real
-      // engine, not estimated, a cap past roughly 80-90 devices on one
-      // client fails that budget outright mid-run, cap or no cap. 50 leaves
-      // real margin under that ceiling for larger field values and whatever
-      // else a longer-running workflow has already saved to `vars`.
+      // that context is budgeted at 1MB per evaluation (MAX_INPUT_BYTES,
+      // expressionEngine.ts).
+      //
+      // Measured by running both recipes through the real engine at rising
+      // device counts, with the longest field values a fleet plausibly has
+      // (FQDN names, renewal-coded tags, all nine signals set) and every match
+      // on ONE client, which is the shape that sinks the per-client recipe's
+      // inner forEach first: 76 devices still completes, 80 fails outright
+      // mid-run. The flat recipe survives past 100. The binding ceiling is
+      // therefore ~78 on the grouped shape, cap or no cap, and 50 keeps about
+      // a third of the budget in hand for whatever else a longer-running
+      // workflow has already saved to `vars`. The measurement is pinned in
+      // assetFindMonthlyPatchRecipe.test.ts so raising this cap has to face it.
       limit: z
         .number()
         .int()
         .positive()
         .max(50)
         .default(25)
-        .describe('Maximum devices to return (hard cap 50 — the workflow engine cannot safely forEach over more in one run). When more match, truncated is true.'),
+        .describe('Maximum devices to return (hard cap 50 — the workflow engine cannot safely forEach over more in one run). When more match, truncated is true: narrow the conditions, or run one client at a time with client_id.'),
       on_not_found: withWorkflowNotFoundPolicy(
         z.enum(['return_empty', 'error']).default('return_empty'),
         'What to do when no device matches'
@@ -258,7 +265,7 @@ export function registerAssetActions(): void {
       count: z.number().int(),
       truncated: z
         .boolean()
-        .describe('True when more devices matched than were returned — raise the limit or narrow the conditions'),
+        .describe('True when more devices matched than were returned — raise the limit, narrow the conditions, or run one client at a time with client_id'),
       first_asset: matchedAssetSchema.nullable(),
       summary_markdown: z.string().describe('Bulleted list of every matched device, for a ticket body'),
     }),
