@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar o reanudar mantenimiento",
         "description": "Pausar o reanudar un plan de mantenimiento."
+      },
+      "assets.find": {
+        "label": "Buscar activos",
+        "description": "Seleccione los dispositivos que cumplen una condición: parches pendientes, parches fallidos, estado del agente, última conexión obsoleta, tiempo desde el último reinicio, garantía, uso del disco o estado del antivirus."
       }
     },
     "validation": {

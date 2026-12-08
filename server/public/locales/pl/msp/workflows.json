@@ -1048,6 +1048,10 @@
         "label": "Wstrzymaj lub wznów konserwację",
         "description": "Wstrzymaj lub wznów plan konserwacji."
       },
+      "assets.find": {
+        "label": "Wyszukaj zasoby",
+        "description": "Wybierz urządzenia spełniające warunek: oczekujące aktualizacje, nieudane aktualizacje, status agenta, przestarzałe ostatnie połączenie, czas od ostatniego ponownego uruchomienia, gwarancja, wykorzystanie dysku lub status antywirusa."
+      },
       "ai": {
         "infer": {
           "label": "Wnioskuj ustrukturyzowane dane wyjściowe",

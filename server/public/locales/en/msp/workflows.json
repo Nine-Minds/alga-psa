@@ -1047,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pause or Resume Asset Maintenance",
         "description": "Pause or resume a maintenance plan."
+      },
+      "assets.find": {
+        "label": "Find Assets",
+        "description": "Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status."
       }
     },
     "validation": {

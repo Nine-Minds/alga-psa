@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Suspendre ou reprendre la maintenance",
         "description": "Suspendre ou reprendre un plan de maintenance."
+      },
+      "assets.find": {
+        "label": "Rechercher des actifs",
+        "description": "Sélectionner les appareils qui remplissent une condition : correctifs en attente, correctifs en échec, statut de l'agent, dernière connexion trop ancienne, temps depuis le dernier redémarrage, garantie, utilisation du disque ou statut de l'antivirus."
       }
     },
     "validation": {

@@ -1047,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar ou retomar manutenção",
         "description": "Pause ou retome um plano de manutenção."
+      },
+      "assets.find": {
+        "label": "Pesquisar ativos",
+        "description": "Selecione os dispositivos que atendem a uma condição: patches pendentes, patches com falha, status do agente, última conexão desatualizada, tempo desde a última reinicialização, garantia, uso do disco ou status do antivírus."
       }
     },
     "validation": {

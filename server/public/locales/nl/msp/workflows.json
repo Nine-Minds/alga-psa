@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Assetonderhoud pauzeren of hervatten",
         "description": "Pauzeer of hervat een onderhoudsplan."
+      },
+      "assets.find": {
+        "label": "Assets zoeken",
+        "description": "Selecteer de apparaten die aan een voorwaarde voldoen: openstaande patches, mislukte patches, agentstatus, verouderde laatste verbinding, tijd sinds de laatste herstart, garantie, schijfgebruik of antivirusstatus."
       }
     },
     "validation": {

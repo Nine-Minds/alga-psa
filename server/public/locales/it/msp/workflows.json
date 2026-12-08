@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {

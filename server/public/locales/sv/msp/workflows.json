@@ -1047,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausa eller återuppta underhåll",
         "description": "Pausa eller återuppta en underhållsplan."
+      },
+      "assets.find": {
+        "label": "Sök tillgångar",
+        "description": "Välj de enheter som uppfyller ett villkor: väntande patchar, misslyckade patchar, agentstatus, för gammal senaste anslutning, tid sedan senaste omstart, garanti, diskanvändning eller antivirusstatus."
       }
     },
     "validation": {
