@@ -156,11 +156,27 @@ export const action1PageSchema = z.object({
 
 /** Tunables stored in rmm_integrations.settings.action1. The request ceiling
  * stays below Action1's recommended 30 per minute per enterprise because the
- * throttle is per process and the web server and worker each hold one. */
+ * throttle is held per tenant per process, and the web server and the job
+ * worker each hold one. */
 export const ACTION1_REQUESTS_PER_MINUTE_DEFAULT = 20;
 export const ACTION1_REQUESTS_PER_MINUTE_MIN = 5;
 export const ACTION1_REQUESTS_PER_MINUTE_MAX = 30;
 export const ACTION1_SOFTWARE_PER_RUN_DEFAULT = 50;
+
+/**
+ * Software calls one request-bound "Sync endpoints now" may make inline.
+ *
+ * A software pull is one throttled call per endpoint, so the scheduled
+ * rotation's 50 would be at least 150 seconds at the default 20 requests a
+ * minute — long past the proxy budget of the server action an admin is waiting
+ * on. Listing and ingest stay inline (that is the feedback the button exists
+ * for: a 1,000-endpoint estate is about ten listing calls, ~30 s), and the
+ * software rotation is capped to this many endpoints, roughly ten more
+ * seconds. The rest arrives from the scheduled rotation, from the next manual
+ * sync — the rotation is oldest-first, so repeats make progress — or at once
+ * from an asset's own Refresh.
+ */
+export const ACTION1_INLINE_SOFTWARE_LIMIT = 3;
 
 /**
  * The four condition signals derived by polling the endpoint listing — the

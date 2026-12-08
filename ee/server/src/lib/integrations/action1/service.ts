@@ -41,6 +41,25 @@ export interface Action1DeviceState {
   metadata: Record<string, unknown>;
 }
 
+/**
+ * One API client per tenant per process, so the bearer token and the throttle
+ * really do last as long as the process says they do: a device sync, an alert
+ * poll and a technician's refresh share one token and one request budget
+ * instead of each counting from zero against the enterprise's 30 per minute.
+ *
+ * The key is everything that would change the connection — the region, the
+ * integration row's version, the throttle setting and the credentials
+ * themselves — so rotating a secret or switching region builds a new client on
+ * the next call rather than reusing a stale one. One entry per tenant: a newer
+ * key replaces the older client.
+ */
+const action1Clients = new Map<string, { key: string; client: Action1ApiClient }>();
+
+export function clearAction1ClientCache(tenant?: string): void {
+  if (tenant) action1Clients.delete(tenant);
+  else action1Clients.clear();
+}
+
 export async function buildAction1Client(tenant: string) {
   const { knex } = await createTenantKnex();
   // updated_at::text preserves PostgreSQL's microseconds for the optimistic
@@ -55,10 +74,16 @@ export async function buildAction1Client(tenant: string) {
   const region = action1RegionForOrigin(integration?.instance_url);
   if (!region || !clientId || !clientSecret) throw new Action1Error('Save the Action1 region, client ID and client secret first.');
   const settings = parseAction1Settings(integration.settings);
-  return {
-    knex, integration, settings, region,
-    client: new Action1ApiClient({ region, clientId, clientSecret, requestsPerMinute: settings.requestsPerMinute }),
-  };
+  const key = createHash('sha256').update(JSON.stringify([
+    integration.instance_url, integration.configuration_version ?? null, settings.requestsPerMinute, clientId, clientSecret,
+  ])).digest('hex');
+  const cached = action1Clients.get(tenant);
+  let client = cached?.key === key ? cached.client : null;
+  if (!client) {
+    client = new Action1ApiClient({ region, clientId, clientSecret, requestsPerMinute: settings.requestsPerMinute });
+    action1Clients.set(tenant, { key, client });
+  }
+  return { knex, integration, settings, region, client };
 }
 
 /**
@@ -100,10 +125,16 @@ export async function discoverAction1Organizations(tenant: string): Promise<numb
  * ingest skipped for endpoints last seen before the cursor whose stored sync
  * hash is unchanged. An endpoint missing from a listing is left alone: absence
  * is never a deletion.
+ *
+ * `softwareLimit` caps this run's software rotation below
+ * `settings.softwarePerRun`. A request-bound caller — the settings card's
+ * "Sync endpoints now" — passes a small one so the action answers inside the
+ * proxy budget; the scheduled job passes none and rotates the full
+ * `softwarePerRun`.
  */
 export async function runAction1DeviceSync(
   tenant: string,
-  options: { integrationId?: string; since?: Date } = {},
+  options: { integrationId?: string; since?: Date; softwareLimit?: number } = {},
 ): Promise<Action1SyncResult> {
   const { knex, integration, settings, client } = await buildAction1Client(tenant);
   if (options.integrationId && integration.integration_id !== options.integrationId) {
@@ -195,7 +226,8 @@ export async function runAction1DeviceSync(
     }
   }
 
-  const rotation = await syncAction1SoftwareRotation(tenant, knex, client, ingested, assets, state, settings.softwarePerRun);
+  const softwarePerRun = Math.min(settings.softwarePerRun, options.softwareLimit ?? settings.softwarePerRun);
+  const rotation = await syncAction1SoftwareRotation(tenant, knex, client, ingested, assets, state, softwarePerRun);
   result.softwareSynced = rotation.synced;
   result.softwareFailed = rotation.failed;
 

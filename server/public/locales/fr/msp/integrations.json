@@ -3672,6 +3672,7 @@
         "discovered_other": "{{count}} organisations détectées. Associez un client avant de synchroniser les postes.",
         "syncDevices": "Synchroniser les postes maintenant",
         "synced": "{{created}} créés, {{updated}} mis à jour, {{failed}} en échec.",
+        "softwareRotation": "Le logiciel installé n’est actualisé que pour quelques endpoints à chaque exécution ; le reste suit la planification de synchronisation des endpoints.",
         "searchOrganizations": "Rechercher des organisations",
         "mappingStatus": "Statut de l’association",
         "allOrganizations": "Toutes les organisations",

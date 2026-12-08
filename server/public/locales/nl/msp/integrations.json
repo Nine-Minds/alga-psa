@@ -3672,6 +3672,7 @@
         "discovered_other": "{{count}} organisaties gevonden. Wijs een klant toe voordat u endpoints synchroniseert.",
         "syncDevices": "Endpoints nu synchroniseren",
         "synced": "{{created}} aangemaakt, {{updated}} bijgewerkt, {{failed}} mislukt.",
+        "softwareRotation": "Geïnstalleerde software wordt per uitvoering voor slechts enkele endpoints bijgewerkt; de rest volgt via het synchronisatieschema voor endpoints.",
         "searchOrganizations": "Organisaties zoeken",
         "mappingStatus": "Toewijzingsstatus",
         "allOrganizations": "Alle organisaties",

@@ -3695,6 +3695,7 @@
         "discovered_other": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
         "syncDevices": "Synkronisera slutpunkter nu",
         "synced": "{{created}} skapade, {{updated}} uppdaterade, {{failed}} misslyckade.",
+        "softwareRotation": "Installerad programvara uppdateras bara för några slutpunkter per körning; resten följer schemat för slutpunktssynkronisering.",
         "searchOrganizations": "Sök organisationer",
         "mappingStatus": "Mappningsstatus",
         "allOrganizations": "Alla organisationer",

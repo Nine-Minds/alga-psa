@@ -3694,6 +3694,7 @@
         "discovered_other": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
         "syncDevices": "Synchronizuj punkty końcowe teraz",
         "synced": "Utworzono: {{created}}, zaktualizowano: {{updated}}, nieudane: {{failed}}.",
+        "softwareRotation": "Zainstalowane oprogramowanie jest odświeżane tylko dla kilku punktów końcowych w każdym przebiegu; pozostałe zostaną pobrane zgodnie z harmonogramem synchronizacji punktów końcowych.",
         "searchOrganizations": "Szukaj organizacji",
         "mappingStatus": "Status powiązania",
         "allOrganizations": "Wszystkie organizacje",

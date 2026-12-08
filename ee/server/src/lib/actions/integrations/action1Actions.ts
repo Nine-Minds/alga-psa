@@ -11,11 +11,13 @@ import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizat
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createAssetReadContext, isAssetClientActionAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import {
-  ACTION1_ALERT_SIGNAL_IDS, ACTION1_CLIENT_ID_SECRET, ACTION1_CLIENT_SECRET_SECRET, Action1Error, action1ErrorMessage,
-  action1RegionForOrigin, action1RegionOrigin, action1RegionSchema, parseAction1Settings, validateAction1ClientId,
-  validateAction1ClientSecret, type Action1AlertSignalId,
+  ACTION1_ALERT_SIGNAL_IDS, ACTION1_CLIENT_ID_SECRET, ACTION1_CLIENT_SECRET_SECRET, ACTION1_INLINE_SOFTWARE_LIMIT,
+  Action1Error, action1ErrorMessage, action1RegionForOrigin, action1RegionOrigin, action1RegionSchema,
+  parseAction1Settings, validateAction1ClientId, validateAction1ClientSecret, type Action1AlertSignalId,
 } from '../../integrations/action1/contracts';
-import { buildAction1Client, discoverAction1Organizations, runAction1DeviceSync, ACTION1_PROVIDER } from '../../integrations/action1/service';
+import {
+  buildAction1Client, clearAction1ClientCache, discoverAction1Organizations, runAction1DeviceSync, ACTION1_PROVIDER,
+} from '../../integrations/action1/service';
 
 /** Authenticated, tier-gated and permission-gated, with provider failures
  * mapped to messages written for the operator. */
@@ -255,6 +257,16 @@ export const updateAction1Mapping = action('update', async (user, tenant, input:
   return { saved: true };
 });
 
+/**
+ * Listing and ingest run inline — seeing the endpoints land is what the button
+ * is for — but the software rotation is capped to ACTION1_INLINE_SOFTWARE_LIMIT
+ * endpoints. The uncapped rotation of 50 is one throttled call each, at least
+ * 150 seconds at the default rate, which a hosted request would never survive:
+ * the proxy would time out while the sync carried on and the admin would be
+ * shown a failure. The capped remainder follows on the scheduled rotation, on
+ * the next manual sync (oldest first, so repeats make progress) or at once from
+ * an asset's own Refresh, and the result message says so.
+ */
 export const syncAction1Devices = action('update', async (user, tenant) => {
   if (!await hasPermission(user, 'asset', 'create') || !await hasPermission(user, 'asset', 'update')) {
     throw new Action1Error('Permission denied: Cannot sync assets.');
@@ -271,10 +283,11 @@ export const syncAction1Devices = action('update', async (user, tenant) => {
       throw new Action1Error('Permission denied: Cannot sync assets for every mapped organization.');
     }
   }
-  const result = await runAction1DeviceSync(tenant);
+  const result = await runAction1DeviceSync(tenant, { softwareLimit: ACTION1_INLINE_SOFTWARE_LIMIT });
   return {
     created: result.created, updated: result.updated, skipped: result.skipped, failed: result.failed,
     softwareSynced: result.softwareSynced, softwareFailed: result.softwareFailed,
+    softwareLimit: ACTION1_INLINE_SOFTWARE_LIMIT,
   };
 });
 
@@ -285,6 +298,8 @@ export const disconnectAction1 = action('update', async (_user, tenant) => {
   const secrets = await getSecretProviderInstance();
   await secrets.setTenantSecret(tenant, ACTION1_CLIENT_ID_SECRET, null);
   await secrets.setTenantSecret(tenant, ACTION1_CLIENT_SECRET_SECRET, null);
+  // A disconnect must not leave this process holding a usable bearer token.
+  clearAction1ClientCache(tenant);
   // Retire the schedules now rather than letting them fail for 15 minutes.
   await convergePollingSchedulesBestEffort();
   return { disconnected: true };

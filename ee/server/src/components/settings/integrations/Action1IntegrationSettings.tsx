@@ -246,10 +246,15 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
               </Button>
               <Button id="action1-sync-devices" type="button" variant="outline" size="sm"
                 disabled={!canReadApi || !settings?.isActive || !mappings.some(mapping => mapping.client_id)} onClick={() => void perform(syncAction1Devices,
-                  data => t('integrations.rmm.action1.synced', {
+                  // A manual sync pulls software for a few endpoints only, so
+                  // the action answers inside the request budget; say so rather
+                  // than let the inventory look half-read.
+                  data => `${t('integrations.rmm.action1.synced', {
                     defaultValue: '{{created}} created, {{updated}} updated, {{failed}} failed.',
                     created: data.created, updated: data.updated, failed: data.failed,
-                  }))}>
+                  })} ${t('integrations.rmm.action1.softwareRotation', {
+                    defaultValue: 'Installed software is refreshed for a few endpoints per run; the rest follows on the endpoint sync schedule.',
+                  })}`)}>
                 {t('integrations.rmm.action1.syncDevices', { defaultValue: 'Sync endpoints now' })}
               </Button>
             </div>

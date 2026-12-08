@@ -68,7 +68,8 @@ vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({ ingestNorma
 vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({ syncAssetSoftwareList: h.syncSoftware }));
 
 import {
-  buildAction1Client, discoverAction1Organizations, refreshAction1Endpoint, runAction1DeviceSync,
+  buildAction1Client, clearAction1ClientCache, discoverAction1Organizations, refreshAction1Endpoint,
+  runAction1DeviceSync,
 } from '../../../../lib/integrations/action1/service';
 import { action1DeviceSyncStrategy } from '../../../../lib/integrations/action1/deviceSyncStrategy';
 import { Action1Error } from '../../../../lib/integrations/action1/contracts';
@@ -88,6 +89,9 @@ const identity = (endpointId: string, organizationId = 'org-1', metadata: Record
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The client is cached per tenant for the life of the process, so each
+  // scenario starts from a cold cache.
+  clearAction1ClientCache();
   h.queries = [];
   h.integration = {
     integration_id: 'integration-1', provider: 'action1', instance_url: 'https://app.action1.com',
@@ -123,6 +127,36 @@ describe('Action1 client construction', () => {
   it('refuses to build a client for an unknown stored region', async () => {
     h.integration.instance_url = 'https://app.evil.example';
     await expect(buildAction1Client('tenant-a')).rejects.toThrow('Save the Action1 region');
+  });
+  /**
+   * The token cache and the throttle live on the client, so a client per call
+   * would mean a device sync, an alert poll and a technician's refresh each
+   * counting from zero against the enterprise's 30 per minute.
+   */
+  it('reuses one client per tenant across calls, and keeps tenants apart', async () => {
+    const first = await buildAction1Client('tenant-a');
+    const second = await buildAction1Client('tenant-a');
+    expect(second.client).toBe(first.client);
+    expect(h.createClient).toHaveBeenCalledTimes(1);
+    // Each call still reads the live integration row and settings.
+    expect(second.integration).not.toBe(first.integration);
+
+    const other = await buildAction1Client('tenant-b');
+    expect(other.client).not.toBe(first.client);
+    expect(h.createClient).toHaveBeenCalledTimes(2);
+    expect(await (await buildAction1Client('tenant-a')).client).toBe(first.client);
+  });
+  it.each([
+    ['a rotated secret', () => { h.secret.mockImplementation(async (_t: string, name: string) => (name === 'action1_client_id' ? 'synthetic-id' : 'rotated-secret')); }],
+    ['a saved configuration', () => { h.integration.configuration_version = '2026-12-02 10:00:00.000000+00'; }],
+    ['a changed region', () => { h.integration.instance_url = 'https://app.eu.action1.com'; }],
+    ['a changed request ceiling', () => { h.integration.settings = { action1: { requestsPerMinute: 30 } }; }],
+  ])('builds a new client after %s', async (_label, change) => {
+    const first = await buildAction1Client('tenant-a');
+    change();
+    const second = await buildAction1Client('tenant-a');
+    expect(second.client).not.toBe(first.client);
+    expect(h.createClient).toHaveBeenCalledTimes(2);
   });
   it('reads the clamped per-run tunables from settings', async () => {
     h.integration.settings = { action1: { requestsPerMinute: 100, softwarePerRun: 10, includePatchCounts: false } };
@@ -378,6 +412,24 @@ describe('Action1 software rotation', () => {
     const result = await runAction1DeviceSync('tenant-a');
     expect(h.getInstalledSoftware).toHaveBeenCalledTimes(50);
     expect(result).toMatchObject({ created: 120, softwareSynced: 50, softwareFailed: 0 });
+  });
+  /**
+   * The budget a request-bound caller gets. 200 endpoints at the scheduled
+   * rotation's 50 software calls would be 150 seconds of throttled requests on
+   * top of the listing, which is past the proxy budget of the server action an
+   * admin is waiting on.
+   */
+  it('pulls software for at most softwareLimit endpoints on a request-bound sync', async () => {
+    h.listEndpoints.mockResolvedValue(manyEndpoints(200));
+    const result = await runAction1DeviceSync('tenant-a', { softwareLimit: 3 });
+    expect(h.getInstalledSoftware).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ created: 200, softwareSynced: 3 });
+  });
+  it('never raises the rotation above softwarePerRun', async () => {
+    h.integration.settings = { action1: { softwarePerRun: 2 } };
+    h.listEndpoints.mockResolvedValue(manyEndpoints(200));
+    await runAction1DeviceSync('tenant-a', { softwareLimit: 25 });
+    expect(h.getInstalledSoftware).toHaveBeenCalledTimes(2);
   });
   it('takes never-synced endpoints first, then the oldest softwareSyncedAt', async () => {
     h.integration.settings = { action1: { softwarePerRun: 2 } };

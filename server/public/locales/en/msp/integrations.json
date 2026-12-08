@@ -3695,6 +3695,7 @@
         "discovered_other": "{{count}} organizations discovered. Map a client before syncing endpoints.",
         "syncDevices": "Sync endpoints now",
         "synced": "{{created}} created, {{updated}} updated, {{failed}} failed.",
+        "softwareRotation": "Installed software is refreshed for a few endpoints per run; the rest follows on the endpoint sync schedule.",
         "searchOrganizations": "Search organizations",
         "mappingStatus": "Mapping status",
         "allOrganizations": "All organizations",

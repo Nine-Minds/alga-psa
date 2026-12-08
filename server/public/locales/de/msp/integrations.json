@@ -3672,6 +3672,7 @@
         "discovered_other": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
         "syncDevices": "Endpunkte jetzt synchronisieren",
         "synced": "{{created}} erstellt, {{updated}} aktualisiert, {{failed}} fehlgeschlagen.",
+        "softwareRotation": "Installierte Software wird pro Durchlauf nur für einige Endpunkte aktualisiert; der Rest folgt im Zeitplan für die Endpunktsynchronisierung.",
         "searchOrganizations": "Organisationen suchen",
         "mappingStatus": "Zuordnungsstatus",
         "allOrganizations": "Alle Organisationen",

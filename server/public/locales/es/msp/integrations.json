@@ -3672,6 +3672,7 @@
         "discovered_other": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
         "syncDevices": "Sincronizar endpoints ahora",
         "synced": "{{created}} creados, {{updated}} actualizados, {{failed}} con error.",
+        "softwareRotation": "El software instalado se actualiza solo para algunos endpoints en cada ejecución; el resto se completa según la programación de sincronización de endpoints.",
         "searchOrganizations": "Buscar organizaciones",
         "mappingStatus": "Estado de asignación",
         "allOrganizations": "Todas las organizaciones",

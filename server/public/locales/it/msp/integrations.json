@@ -3672,6 +3672,7 @@
         "discovered_other": "Trovate {{count}} organizzazioni. Associa un cliente prima di sincronizzare gli endpoint.",
         "syncDevices": "Sincronizza subito gli endpoint",
         "synced": "{{created}} creati, {{updated}} aggiornati, {{failed}} non riusciti.",
+        "softwareRotation": "Il software installato viene aggiornato solo per alcuni endpoint a ogni esecuzione; il resto segue la pianificazione di sincronizzazione degli endpoint.",
         "searchOrganizations": "Cerca organizzazioni",
         "mappingStatus": "Stato dell’associazione",
         "allOrganizations": "Tutte le organizzazioni",

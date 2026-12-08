@@ -3695,6 +3695,7 @@
         "discovered_other": "{{count}} organizações encontradas. Mapeie um cliente antes de sincronizar os endpoints.",
         "syncDevices": "Sincronizar endpoints agora",
         "synced": "{{created}} criados, {{updated}} atualizados, {{failed}} com falha.",
+        "softwareRotation": "O software instalado é atualizado apenas para alguns endpoints em cada execução; os restantes seguem o agendamento de sincronização de endpoints.",
         "searchOrganizations": "Buscar organizações",
         "mappingStatus": "Status do mapeamento",
         "allOrganizations": "Todas as organizações",

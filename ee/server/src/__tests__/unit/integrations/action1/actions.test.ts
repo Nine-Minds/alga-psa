@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   writes: [] as any[], filters: [] as any[], locks: [] as unknown[][],
   tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(),
   build: vi.fn(), discover: vi.fn(), sync: vi.fn(), move: vi.fn(), reconcile: vi.fn(),
+  clearClientCache: vi.fn(),
   registerFetcher: vi.fn(), reconcileAlerts: vi.fn(),
 }));
 
@@ -40,6 +41,7 @@ vi.mock('../../../../lib/integrations/action1/alerts/reconciliationFetcher', () 
 vi.mock('../../../../lib/integrations/action1/service', () => ({
   ACTION1_PROVIDER: 'action1',
   buildAction1Client: h.build,
+  clearAction1ClientCache: h.clearClientCache,
   discoverAction1Organizations: h.discover,
   runAction1DeviceSync: h.sync,
 }));
@@ -84,6 +86,9 @@ import {
   runAction1AlertCheck, syncAction1Organizations, testAction1Connection, updateAction1AlertSettings,
   updateAction1Mapping,
 } from '../../../../lib/actions/integrations/action1Actions';
+import {
+  ACTION1_INLINE_SOFTWARE_LIMIT, ACTION1_SOFTWARE_PER_RUN_DEFAULT,
+} from '../../../../lib/integrations/action1/contracts';
 
 const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
@@ -232,6 +237,16 @@ describe('Action1 organization mapping and sync', () => {
       success: true, data: { created: 1, updated: 1, failed: 0, softwareSynced: 1, softwareFailed: 0 },
     });
   });
+  /** A manual sync is a request an admin waits on: the software rotation is
+   * capped so it cannot outlive the proxy, and the cap is reported. */
+  it('caps the inline software pull on a manual sync', async () => {
+    h.existing = { integration_id: 'integration-1' };
+    h.mappings = [{ client_id: UUID_C }];
+    const result = await invoke(syncAction1Devices);
+    expect(h.sync).toHaveBeenCalledWith('tenant-a', { softwareLimit: ACTION1_INLINE_SOFTWARE_LIMIT });
+    expect(ACTION1_INLINE_SOFTWARE_LIMIT).toBeLessThan(ACTION1_SOFTWARE_PER_RUN_DEFAULT);
+    expect(result).toMatchObject({ success: true, data: { softwareLimit: ACTION1_INLINE_SOFTWARE_LIMIT } });
+  });
   it.each(['asset:create', 'asset:update'])('requires %s in addition to settings access for a manual sync', async permission => {
     h.existing = { integration_id: 'integration-1' };
     h.deniedPermissions = [permission];
@@ -358,6 +373,8 @@ describe('Action1 disconnect', () => {
     expect(h.setSecret).toHaveBeenCalledWith('tenant-a', 'action1_client_secret', null);
     expect(h.writes).toEqual([{ tenant: 'tenant-a', table: 'rmm_integrations', patch: { is_active: false, connected_at: null, updated_at: 'now' } }]);
     expect(h.filters).toContainEqual({ tenant: 'tenant-a', table: 'rmm_integrations', filter: { provider: 'action1' } });
+    // No cached client may keep holding this tenant's bearer token.
+    expect(h.clearClientCache).toHaveBeenCalledWith('tenant-a');
   });
 });
 
