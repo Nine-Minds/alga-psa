@@ -1,7 +1,7 @@
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
-import { addTicketLinkInTransaction } from '@alga-psa/projects/actions/projectTaskActions';
+import { addTicketLinkInTransaction, toProjectTaskActionError } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
@@ -102,7 +102,7 @@ import {
   persistExternalLinksForCreate,
   publishExternalLinkEvent,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
-import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError } from '../middleware/apiMiddleware';
+import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError, throwServerActionError } from '../middleware/apiMiddleware';
 import { locationAddressSql } from './locationAddressSql';
 import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
@@ -1931,6 +1931,13 @@ export class TicketService extends BaseService<ITicket> {
    * phase and project are resolved here; the link itself (and all of its
    * authorization) is written by the Projects package core the UI link path
    * uses, inside the create transaction so nothing survives a refusal.
+   *
+   * `addTicketLinkInTransaction` throws plain Errors so this shared
+   * transaction still rolls back on a refusal, but a plain Error reaches
+   * `handleApiError` unmapped and answers 500. Classify it into the same 4xx
+   * the REST link endpoint already gives the identical refusal, so an
+   * under-privileged caller (or an agent retrying after a chat-approval
+   * denial) sees a refusal, not a server fault.
    */
   private async linkProjectTaskOnCreate(
     ticketId: string,
@@ -1952,13 +1959,31 @@ export class TicketService extends BaseService<ITicket> {
       }]);
     }
 
-    await addTicketLinkInTransaction(trx, context.tenant, context.user as TicketServiceUser, {
-      projectId: target.project_id,
-      taskId: projectTask.task_id,
-      ticketId,
-      phaseId: target.phase_id,
-      billUnderProject: projectTask.bill_under_project,
-    });
+    try {
+      await addTicketLinkInTransaction(trx, context.tenant, context.user as TicketServiceUser, {
+        projectId: target.project_id,
+        taskId: projectTask.task_id,
+        ticketId,
+        phaseId: target.phase_id,
+        billUnderProject: projectTask.bill_under_project,
+      });
+    } catch (error) {
+      // The model's duplicate guard throws rather than returning an action
+      // error, same as the REST link endpoint's own mapping.
+      if (error instanceof Error && error.message.startsWith('This ticket is already linked')) {
+        throw new ConflictError(error.message);
+      }
+      // 'Permission denied: Cannot read project' means the caller cannot even
+      // see the task's own project; the classifier below collapses that into
+      // "Task not found" so an existing-but-hidden task is a 404, never a
+      // confirmation it exists -- the same rule the REST link endpoint's own
+      // task resolution applies.
+      const expected = await toProjectTaskActionError(error);
+      if (expected) {
+        throwServerActionError(expected);
+      }
+      throw error;
+    }
   }
 
   /**

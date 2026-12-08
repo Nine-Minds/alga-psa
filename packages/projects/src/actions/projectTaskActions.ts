@@ -158,6 +158,18 @@ function projectTaskActionErrorFrom(error: unknown): ProjectTaskActionError | nu
     return null;
 }
 
+/**
+ * Async wrapper around the classifier above for a caller outside this
+ * 'use server' module -- every export here must be async, but the
+ * classification itself needs no I/O. TicketService's inline ticket-create
+ * link uses it so a create-time refusal from `addTicketLinkInTransaction`
+ * maps to the same 4xx this module's own actions, and the REST link
+ * endpoint, already give the identical refusal.
+ */
+export async function toProjectTaskActionError(error: unknown): Promise<ProjectTaskActionError | null> {
+    return projectTaskActionErrorFrom(error);
+}
+
 async function withProjectTaskActionErrors<T>(work: () => Promise<T>): Promise<T | ProjectTaskActionError> {
     try {
         return await work();

@@ -68,8 +68,14 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+// `toProjectTaskActionError` is kept real (not stubbed): it is the pure
+// classifier the REST link endpoint itself relies on, and the refusal test
+// below needs the genuine mapping, not a hand-maintained copy of it.
 const addTicketLinkInTransaction = vi.hoisted(() => vi.fn(async () => ({ link_id: 'link-1' })));
-vi.mock('@alga-psa/projects/actions/projectTaskActions', () => ({ addTicketLinkInTransaction }));
+vi.mock('@alga-psa/projects/actions/projectTaskActions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/projects/actions/projectTaskActions')>();
+  return { ...actual, addTicketLinkInTransaction };
+});
 
 vi.mock('@alga-psa/tickets/actions/externalLinks/externalLinkPersistence', () => ({
   persistExternalLinksForCreate: vi.fn(async () => []),
@@ -83,7 +89,7 @@ vi.mock('@alga-psa/shared/lib/ticketActivity', async (importOriginal) => {
 
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { TicketModel } from '@shared/models/ticketModel';
-import { ValidationError } from '../../../lib/api/middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/api/middleware/apiMiddleware';
 
 const TASK = 'aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PHASE = 'bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -172,14 +178,34 @@ describe('TicketService.create links the named project task', () => {
     expect(addTicketLinkInTransaction).not.toHaveBeenCalled();
   });
 
-  it('lets a refused link fail the create, so no orphan ticket is left', async () => {
+  it('maps a mutation refusal on the link to a 403, not an unmapped fault, and leaves no orphan ticket', async () => {
     addTicketLinkInTransaction.mockRejectedValue(new Error('Permission denied: Cannot update project'));
 
-    await expect(newService().create(baseRequest({ task_id: TASK }), context))
-      .rejects.toThrow('Permission denied: Cannot update project');
+    const failure: unknown = await newService().create(baseRequest({ task_id: TASK }), context).catch((error) => error);
 
+    expect(failure).toBeInstanceOf(ForbiddenError);
+    expect((failure as ForbiddenError).statusCode).toBe(403);
+    expect((failure as ForbiddenError).message).toBe('Permission denied: Cannot update project');
     // The insert happened inside the transaction the rejection unwinds, and the
     // external links and the TICKET_CREATED publication are never reached.
     expect(addTicketLinkInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps an existing-but-hidden task to a 404, the same non-confirmation the REST link endpoint gives an unreadable task', async () => {
+    addTicketLinkInTransaction.mockRejectedValue(new Error('Permission denied: Cannot read project'));
+
+    const failure: unknown = await newService().create(baseRequest({ task_id: TASK }), context).catch((error) => error);
+
+    expect(failure).toBeInstanceOf(NotFoundError);
+    expect((failure as NotFoundError).statusCode).toBe(404);
+  });
+
+  it('maps the model duplicate-link guard to a 409, the same conflict the REST link endpoint gives', async () => {
+    addTicketLinkInTransaction.mockRejectedValue(new Error('This ticket is already linked to this task'));
+
+    const failure: unknown = await newService().create(baseRequest({ task_id: TASK }), context).catch((error) => error);
+
+    expect(failure).toBeInstanceOf(ConflictError);
+    expect((failure as ConflictError).statusCode).toBe(409);
   });
 });
