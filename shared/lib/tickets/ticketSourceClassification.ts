@@ -19,6 +19,7 @@ const KNOWN_RMM_ALERT_PROVIDERS: Readonly<Record<RmmProvider, true>> = {
   tanium: true,
   unifi: true,
   connectwise_automate: true,
+  action1: true,
 };
 
 const GENERIC_AUTOMATED_OR_MONITORING_SOURCES = [
