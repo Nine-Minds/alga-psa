@@ -2881,6 +2881,7 @@
         "source": "Importquelle",
         "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
         "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten.",
+        "workbook": "Sie können auch eine einzelne Excel-Arbeitsmappe auswählen, die sie als separate Arbeitsblätter enthält. Arbeitsblätter werden anhand ihres Namens zugeordnet oder, bei allgemeinen Namen, anhand ihrer Spalten.",
         "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert.",
         "accountLabel": "Schlüssel des Quellkontos",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."

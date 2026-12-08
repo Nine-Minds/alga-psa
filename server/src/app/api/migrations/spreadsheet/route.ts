@@ -107,6 +107,10 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.name === 'AmpConnectorValidationError' && Array.isArray((error as { diagnostics?: unknown }).diagnostics)) {
       return NextResponse.json({ error: 'AMP_PACKAGE_REJECTED', diagnostics: (error as unknown as { diagnostics: unknown[] }).diagnostics.slice(0, MAX_REJECTION_DIAGNOSTICS) }, { status: 400 });
     }
+    // A workbook is only known to lack a feed once its sheets are read; name the feeds as the multi-file check does.
+    if (error instanceof Error && error.name === 'MspManagerMissingFeedsError' && Array.isArray((error as { feeds?: unknown }).feeds)) {
+      return NextResponse.json({ error: 'AMP_MSP_FEED_MISSING', files: (error as unknown as { feeds: string[] }).feeds }, { status: 400 });
+    }
     const code = error instanceof MspManagerUploadError ? error.code : migrationUploadErrorCode(error, 'AMP_SPREADSHEET_FAILED');
     if (code === 'AMP_SPREADSHEET_FAILED' || code === 'AMP_STORAGE_REJECTED') {
       logMigrationUploadFailure('/api/migrations/spreadsheet', user.tenant, error);
