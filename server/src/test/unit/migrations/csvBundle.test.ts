@@ -1,0 +1,243 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { extractZipEntry, readZipDirectory } from '@alga-psa/migration-sdk';
+import type { AmpPackageRows } from '@alga-psa/migration-spec';
+import { writeCsvBundle, neutralizeCsvInjection, sanitizedFileEntryName } from '@/lib/migrations/csvBundle';
+
+let scratch: string;
+
+const manifest = {
+  packageId: 'pkg-0001',
+  formatVersion: '2.1.0',
+  producerName: 'alga-export',
+  producerVersion: '1.0.0',
+  exportStartedAt: '2026-12-07T10:00:00.000Z',
+  exportCompletedAt: '2026-12-07T10:01:00.000Z',
+};
+
+/** Read a bundle entry back as text, through the same verified extractor the importer uses. */
+const entryText = async (bundlePath: string, name: string): Promise<string> => {
+  const entry = readZipDirectory(bundlePath, 50_000).find(candidate => candidate.name === name);
+  if (!entry) throw new Error(`${name} is not in the bundle`);
+  const destination = join(scratch, `read-${createHash('sha256').update(name).digest('hex')}`);
+  extractZipEntry(bundlePath, entry, destination, { maxBytes: 64 * 1024 * 1024 });
+  return readFile(destination, 'utf8');
+};
+
+/** Minimal RFC 4180 parser, so the assertions read the file the way a spreadsheet does. */
+const parseCsv = (content: string): string[][] => {
+  const text = content.replace(/^﻿/, '');
+  const rows: string[][] = [[]];
+  let field = '';
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') { field += '"'; index += 1; continue; }
+      if (character === '"') { quoted = false; continue; }
+      field += character;
+      continue;
+    }
+    if (character === '"') { quoted = true; continue; }
+    if (character === ',') { rows[rows.length - 1].push(field); field = ''; continue; }
+    if (character === '\r' && text[index + 1] === '\n') {
+      rows[rows.length - 1].push(field); field = ''; rows.push([]); index += 1; continue;
+    }
+    field += character;
+  }
+  if (field.length > 0 || rows[rows.length - 1].length > 0) rows[rows.length - 1].push(field);
+  return rows.filter(row => row.length > 1 || (row.length === 1 && row[0] !== ''));
+};
+
+const baseRows = (): AmpPackageRows => ({
+  organizations: [
+    { package_record_id: 'org-1', source_record_id: '1', external_identifier_namespace: 'alga:t', name: 'Wonderland Ltd', created_at: '2026-01-01T00:00:00.000Z', updated_at: null },
+  ],
+  contacts: [
+    {
+      package_record_id: 'contact-1', source_record_id: 'c1', external_identifier_namespace: 'alga:t',
+      organization_package_record_id: 'org-1', first_name: 'Alice', last_name: 'Liddell',
+      email: 'alice@example.invalid', created_at: '2026-01-02T03:04:05.000Z', updated_at: null,
+    },
+  ],
+  exclusions: [
+    { package_record_id: 'secret-1', reason: 'secret', detail: 'Credential vault material is never exported.' },
+  ],
+});
+
+beforeEach(async () => {
+  scratch = await mkdtemp(join(tmpdir(), 'csv-bundle-test-'));
+});
+
+afterEach(async () => {
+  await rm(scratch, { recursive: true, force: true });
+});
+
+describe('CSV bundle layout', () => {
+  it('writes one CSV per non-empty entity and none for empty ones', async () => {
+    const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest });
+    try {
+      const names = readZipDirectory(bundle.path, 50_000).map(entry => entry.name).sort();
+      expect(names).toEqual(['README.txt', 'contacts.csv', 'exclusions.csv', 'manifest.json', 'organizations.csv']);
+      expect(names).not.toContain('tickets.csv');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  it('agrees with the manifest and the snapshot on per-entity counts', async () => {
+    const rows = baseRows();
+    const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles: false, manifest });
+    try {
+      const manifestJson = JSON.parse(await entryText(bundle.path, 'manifest.json'));
+      expect(manifestJson.package_id).toBe('pkg-0001');
+      expect(manifestJson.export_started_at).toBe(manifest.exportStartedAt);
+      expect(manifestJson.row_counts).toEqual({ organizations: 1, contacts: 1 });
+      expect(bundle.rowCounts.contacts).toBe((rows.contacts ?? []).length);
+      expect(parseCsv(await entryText(bundle.path, 'contacts.csv')).length - 1).toBe(1);
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  it('lists every exclusion with its reason, and explains the layout', async () => {
+    const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest });
+    try {
+      const exclusions = parseCsv(await entryText(bundle.path, 'exclusions.csv'));
+      expect(exclusions[0]).toEqual(['reason', 'detail', 'entity_type', 'entity_package_record_id']);
+      expect(exclusions[1][0]).toBe('secret');
+      expect(exclusions[1][1]).toContain('Credential vault');
+      expect(await entryText(bundle.path, 'README.txt')).toContain('exclusions.csv');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  it('carries the referenced id and its display name side by side', async () => {
+    const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest });
+    try {
+      const [header, contact] = parseCsv(await entryText(bundle.path, 'contacts.csv'));
+      expect(header[header.indexOf('organization_package_record_id') + 1]).toBe('organization_name');
+      expect(contact[header.indexOf('organization_package_record_id')]).toBe('org-1');
+      expect(contact[header.indexOf('organization_name')]).toBe('Wonderland Ltd');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  it('round-trips non-ASCII text, quotes, commas and newlines, and leaves nulls empty', async () => {
+    const rows = baseRows();
+    rows.organizations = [
+      {
+        package_record_id: 'org-1', source_record_id: '1', external_identifier_namespace: 'alga:t',
+        name: 'Grüße, "Mad Hatter"\nTea Room — 日本', website: null,
+        created_at: '2026-01-01T00:00:00.000Z', updated_at: null,
+      },
+    ];
+    const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles: false, manifest });
+    try {
+      const content = await entryText(bundle.path, 'organizations.csv');
+      expect(content.startsWith('﻿')).toBe(true);
+      const [header, organization] = parseCsv(content);
+      expect(organization[header.indexOf('name')]).toBe('Grüße, "Mad Hatter"\nTea Room — 日本');
+      expect(organization[header.indexOf('website')]).toBe('');
+      expect(organization[header.indexOf('created_at')]).toBe('2026-01-01T00:00:00.000Z');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  it('neutralises formula cells and keeps ordinary numbers intact', async () => {
+    const rows = baseRows();
+    rows.tickets = [
+      {
+        package_record_id: 'ticket-1', source_record_id: 't1', external_identifier_namespace: 'alga:t',
+        title: '=cmd|/c calc', description: '@SUM(A1)', status_name: '\there', priority_name: '-5 degrees',
+        created_at: '2026-02-01T00:00:00.000Z', updated_at: null,
+      },
+    ];
+    rows.products = [
+      {
+        package_record_id: 'product-1', source_record_id: 'p1', external_identifier_namespace: 'alga:t',
+        name: 'Credit note', price_minor: -500, price_currency: 'USD', created_at: null, updated_at: null,
+      },
+    ];
+    const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles: false, manifest });
+    try {
+      const [ticketHeader, ticket] = parseCsv(await entryText(bundle.path, 'tickets.csv'));
+      expect(ticket[ticketHeader.indexOf('title')]).toBe("'=cmd|/c calc");
+      expect(ticket[ticketHeader.indexOf('description')]).toBe("'@SUM(A1)");
+      expect(ticket[ticketHeader.indexOf('status_name')]).toBe("'\there");
+      expect(ticket[ticketHeader.indexOf('priority_name')]).toBe("'-5 degrees");
+      const [productHeader, product] = parseCsv(await entryText(bundle.path, 'products.csv'));
+      expect(product[productHeader.indexOf('price_minor')]).toBe('-500');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+});
+
+describe('CSV bundle files', () => {
+  it('maps every file to an entry under files/ whose digest matches', async () => {
+    const bytes = Buffer.from('the white rabbit was here');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const staged = join(scratch, 'staged-1');
+    await writeFile(staged, bytes);
+    const rows = baseRows();
+    rows.files = [
+      { package_record_id: 'files:1', source_record_id: '1', external_identifier_namespace: 'alga:t', name: 'notes.txt', media_type: 'text/plain' },
+    ];
+    rows.attachments = [
+      { package_record_id: 'file-content:1', entity_type: 'files', entity_package_record_id: 'files:1', sha256, size: bytes.length, file_name: 'notes.txt', media_type: 'text/plain' },
+    ];
+
+    const bundle = await writeCsvBundle({
+      rows,
+      attachments: [{ sha256, size: bytes.length, filePath: staged }],
+      includeFiles: true,
+      manifest,
+    });
+    try {
+      const [header, file] = parseCsv(await entryText(bundle.path, 'attachments.csv'));
+      const path = file[header.indexOf('path')];
+      expect(path).toBe('files/notes.txt');
+      expect(file[header.indexOf('sha256')]).toBe(sha256);
+      const entry = readZipDirectory(bundle.path, 50_000).find(candidate => candidate.name === path);
+      expect(entry).toBeDefined();
+      const extracted = extractZipEntry(bundle.path, entry!, join(scratch, 'out-1'), { maxBytes: 1024 });
+      expect(extracted.sha256).toBe(sha256);
+      // files.csv is the record view of the same byte: same path, same digest.
+      const [fileHeader, fileRecord] = parseCsv(await entryText(bundle.path, 'files.csv'));
+      expect(fileRecord[fileHeader.indexOf('path')]).toBe(path);
+      expect(fileRecord[fileHeader.indexOf('sha256')]).toBe(sha256);
+      expect(fileRecord[fileHeader.indexOf('byte_size')]).toBe(String(bytes.length));
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
+  it('confines hostile and duplicate names to distinct entries inside files/', () => {
+    const taken = new Set<string>();
+    expect(sanitizedFileEntryName('../../etc/passwd', 'fallback', taken)).toBe('files/passwd');
+    expect(sanitizedFileEntryName('..\\..\\windows\\system32\\cmd.exe', 'fallback', taken)).toBe('files/cmd.exe');
+    expect(sanitizedFileEntryName('notes.txt', 'fallback', taken)).toBe('files/notes.txt');
+    expect(sanitizedFileEntryName('notes.txt', 'fallback', taken)).toBe('files/notes-2.txt');
+    expect(sanitizedFileEntryName('notes.txt', 'fallback', taken)).toBe('files/notes-3.txt');
+    expect(sanitizedFileEntryName('..', 'digest-abc', taken)).toBe('files/digest-abc');
+    expect(sanitizedFileEntryName('', 'digest-def', taken)).toBe('files/digest-def');
+    expect([...taken].every(name => name.startsWith('files/') && !name.includes('..'))).toBe(true);
+  });
+
+  it('prefixes only what a spreadsheet would execute', () => {
+    expect(neutralizeCsvInjection('=1+1')).toBe("'=1+1");
+    expect(neutralizeCsvInjection('+1')).toBe("'+1");
+    expect(neutralizeCsvInjection('-1')).toBe("'-1");
+    expect(neutralizeCsvInjection('@x')).toBe("'@x");
+    expect(neutralizeCsvInjection('\rx')).toBe("'\rx");
+    expect(neutralizeCsvInjection('Alice')).toBe('Alice');
+    expect(neutralizeCsvInjection('1-2')).toBe('1-2');
+  });
+});

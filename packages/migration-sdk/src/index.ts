@@ -14,5 +14,8 @@ export {
 export type { ConformanceExpectation, ConformanceReport } from './conformance';
 export { openPackageDatabase, openWritableDatabase } from './sqlite';
 export { createAmpTemporaryDirectory } from './temporary';
+// The ZIP container is also how the CSV bundle of a tenant export is written and read back.
+export { ZipFileWriter, ZipFormatError, extractZipEntry, readZipDirectory } from './zip';
+export type { ExtractedEntry, ZipEntry } from './zip';
 export type { SqliteDatabase, SqliteStatement } from './sqlite';
 export { rewriteAmpContent } from './content';

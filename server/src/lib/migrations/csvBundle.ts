@@ -1,0 +1,349 @@
+import { createWriteStream } from 'node:fs';
+import { rm, stat } from 'node:fs/promises';
+import { once } from 'node:events';
+import { join } from 'node:path';
+import {
+  AMP_ENTITY_REFERENCES,
+  AMP_ENTITY_TABLES,
+  AMP_LIMITS,
+  AMP_TABLE_COLUMNS,
+  type AmpEntityType,
+  type AmpPackageRows,
+} from '@alga-psa/migration-spec';
+import { createAmpTemporaryDirectory, ZipFileWriter, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
+
+/** Above this, an entry is stored rather than deflated: deflate needs the whole entry in memory. */
+const DEFLATE_MAX_BYTES = 8 * 1024 * 1024;
+
+/** A sealed CSV bundle on private temporary disk. The caller streams it and disposes it. */
+export interface CsvBundleResult {
+  path: string;
+  size: number;
+  entryCount: number;
+  /** Data rows written per entity; identical to the AMP package's counts by construction. */
+  rowCounts: Record<string, number>;
+  dispose: () => Promise<void>;
+}
+
+export interface CsvBundleInput {
+  rows: AmpPackageRows;
+  /** Staged attachment bytes from the same snapshot, keyed by digest. */
+  attachments: readonly AmpAttachmentInput[];
+  includeFiles: boolean;
+  manifest: {
+    packageId: string;
+    formatVersion: string;
+    producerName: string;
+    producerVersion: string;
+    exportStartedAt: string;
+    exportCompletedAt: string;
+  };
+}
+
+/** A cell the caller gave us as a value, not yet a CSV field. */
+type CellValue = unknown;
+
+/**
+ * RFC 4180 field. A value is quoted when it carries a delimiter, a quote, a
+ * newline or edge whitespace a spreadsheet would eat; embedded quotes double.
+ */
+function csvField(value: string): string {
+  return /[",\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+/**
+ * Spreadsheets execute a cell that starts with one of these, so a hostile
+ * ticket title cannot be allowed to become a formula. Numbers are written by
+ * the serializer, never by a user, so a negative number is left alone and only
+ * string cells are prefixed.
+ */
+export function neutralizeCsvInjection(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+export function csvCell(value: CellValue): string {
+  if (value == null) return '';
+  if (typeof value === 'number' || typeof value === 'boolean') return csvField(String(value));
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return csvField(neutralizeCsvInjection(text));
+}
+
+/** A reader opening `contacts.csv` needs the organization's name, not only its id. */
+function displayName(row: Record<string, unknown>): string | null {
+  const text = (key: string) => (typeof row[key] === 'string' && row[key] ? String(row[key]) : null);
+  const names = [text('first_name'), text('last_name')].filter(Boolean);
+  return (
+    text('name') ??
+    text('title') ??
+    (names.length ? names.join(' ') : null) ??
+    text('username') ??
+    text('label') ??
+    text('slug') ??
+    text('email') ??
+    null
+  );
+}
+
+/** `organization_package_record_id` → `organization_name`, the column written beside it. */
+function referenceNameColumn(column: string): string | null {
+  return column.endsWith('_package_record_id') ? `${column.slice(0, -'_package_record_id'.length)}_name` : null;
+}
+
+function referenceTargets(entity: AmpEntityType): Record<string, AmpEntityType> {
+  return Object.fromEntries(AMP_ENTITY_REFERENCES[entity].map(edge => [edge.column, edge.targetTable]));
+}
+
+/** Streams one CSV to disk; a row is handed to the OS as soon as it is formatted. */
+class CsvWriter {
+  private readonly stream;
+  rowsWritten = 0;
+
+  constructor(path: string, private readonly columns: readonly string[]) {
+    this.stream = createWriteStream(path, { flags: 'wx', mode: 0o600 });
+  }
+
+  /** UTF-8 BOM first: Excel reads a BOM-less file as the local code page. */
+  async begin(): Promise<void> {
+    await this.put(`﻿${this.columns.map(column => csvField(column)).join(',')}\r\n`);
+  }
+
+  async writeRow(values: readonly CellValue[]): Promise<void> {
+    await this.put(`${values.map(csvCell).join(',')}\r\n`);
+    this.rowsWritten += 1;
+  }
+
+  private async put(text: string): Promise<void> {
+    if (!this.stream.write(text)) await once(this.stream, 'drain');
+  }
+
+  async close(): Promise<void> {
+    this.stream.end();
+    await once(this.stream, 'finish');
+  }
+}
+
+/** A ZIP entry name that cannot leave `files/`, with duplicates made distinct. */
+export function sanitizedFileEntryName(fileName: string | null | undefined, fallback: string, taken: Set<string>): string {
+  const base = String(fileName ?? '')
+    .split(/[\\/]/)
+    .pop()!
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .replace(/^\.+/, '')
+    .trim();
+  const safe = base.length > 0 && base !== '.' && base !== '..' ? base.slice(0, 180) : fallback;
+  const dot = safe.lastIndexOf('.');
+  const stem = dot > 0 ? safe.slice(0, dot) : safe;
+  const extension = dot > 0 ? safe.slice(dot) : '';
+  let candidate = `files/${safe}`;
+  for (let sequence = 2; taken.has(candidate); sequence += 1) candidate = `files/${stem}-${sequence}${extension}`;
+  taken.add(candidate);
+  return candidate;
+}
+
+const README = `This ZIP is a CSV rendering of one Alga export snapshot.
+
+<entity>.csv    One file per exported record type, with a header row. Values are
+                UTF-8 (with a byte-order mark so a spreadsheet reads them
+                correctly), quoted per RFC 4180, and timestamps are ISO-8601 in
+                UTC. An empty cell is a null. A reference column holds the
+                exported id of the referenced record; the <reference>_name
+                column beside it holds that record's display name where the
+                snapshot has one. A cell that begins with =, +, -, @, a tab or a
+                carriage return is prefixed with an apostrophe so no spreadsheet
+                treats exported text as a formula.
+manifest.json   The package id this bundle shares with its .amp sibling, the
+                snapshot window, the producer, and the record count per entity.
+exclusions.csv  Everything the export deliberately left out, with the reason.
+files.csv       The exported file records. When files were included, each row
+                also carries the path of its bytes under files/, their SHA-256
+                and their byte size.
+attachments.csv Present when files were included: every exported byte stream,
+                including conversation attachments that belong to a comment
+                rather than to a file record, mapped to its path under files/.
+files/          The file bytes themselves.
+
+The .amp package of the same export is the re-importable form; this bundle is
+for reading. Both are generated from the same database snapshot, so their
+record counts match.
+`;
+
+/**
+ * Write an AMP snapshot as a ZIP of per-entity CSV files. Rows are streamed to
+ * disk one at a time and file bytes are copied entry by entry, so neither the
+ * records nor the attachments are ever held whole in memory.
+ */
+export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleResult> {
+  const directory = createAmpTemporaryDirectory('package');
+  const dispose = () => rm(directory, { recursive: true, force: true });
+  try {
+    const rows = input.rows as unknown as Record<string, ReadonlyArray<Record<string, unknown>>>;
+    const rowCounts: Record<string, number> = {};
+    const entries: Array<{ name: string; path: string }> = [];
+
+    // Every staged byte, named once, so the files entity and the byte index agree.
+    const stagedByDigest = new Map(input.attachments.map(attachment => [attachment.sha256, attachment]));
+    const files: Array<{ name: string; staged: AmpAttachmentInput; record: Record<string, unknown> }> = [];
+    if (input.includeFiles) {
+      const taken = new Set<string>();
+      for (const attachment of input.rows.attachments ?? []) {
+        const staged = stagedByDigest.get(attachment.sha256);
+        if (!staged) continue;
+        files.push({
+          name: sanitizedFileEntryName(attachment.file_name, attachment.sha256, taken),
+          staged,
+          record: attachment as unknown as Record<string, unknown>,
+        });
+      }
+    }
+    const bytesByOwner = new Map(files.map(file => [String(file.record.entity_package_record_id), file]));
+
+    // Display names are resolved from the snapshot itself, so a reference never
+    // needs a second database read.
+    const namesByEntity = new Map<string, Map<string, string>>();
+    for (const entity of AMP_ENTITY_TABLES) {
+      const records = rows[entity] ?? [];
+      if (records.length === 0) continue;
+      const index = new Map<string, string>();
+      for (const record of records) {
+        const name = displayName(record);
+        if (name) index.set(String(record.package_record_id), name);
+      }
+      namesByEntity.set(entity, index);
+    }
+
+    for (const entity of AMP_ENTITY_TABLES) {
+      const records = rows[entity] ?? [];
+      if (records.length === 0) continue;
+      const targets = referenceTargets(entity);
+      const columns: string[] = [];
+      /** Only the columns this writer adds; a native `status_name` stays the record's own value. */
+      const resolvedNames = new Map<string, { column: string; target: AmpEntityType }>();
+      for (const column of AMP_TABLE_COLUMNS[entity]) {
+        columns.push(column);
+        const nameColumn = referenceNameColumn(column);
+        const target = targets[column];
+        // Several entities already carry the name themselves (tickets.status_name);
+        // a second column of the same name would make the header ambiguous.
+        if (!nameColumn || !target || AMP_TABLE_COLUMNS[entity].includes(nameColumn) || resolvedNames.has(nameColumn)) continue;
+        columns.push(nameColumn);
+        resolvedNames.set(nameColumn, { column, target });
+      }
+      // files.csv is where a reader looks for "which record is which file", so the
+      // file records carry their path and digest beside their metadata.
+      const byteColumns = entity === 'files' && input.includeFiles ? ['path', 'sha256', 'byte_size'] : [];
+      columns.push(...byteColumns);
+      const path = join(directory, `${entity}.csv`);
+      const writer = new CsvWriter(path, columns);
+      await writer.begin();
+      for (const record of records) {
+        const bytes = byteColumns.length ? bytesByOwner.get(String(record.package_record_id)) : undefined;
+        await writer.writeRow(
+          columns.map(column => {
+            if (column === 'path') return bytes?.name ?? null;
+            if (column === 'sha256') return bytes?.staged.sha256 ?? null;
+            if (column === 'byte_size') return bytes?.staged.size ?? null;
+            const resolved = resolvedNames.get(column);
+            if (resolved) {
+              const value = record[resolved.column];
+              return value == null ? null : namesByEntity.get(resolved.target)?.get(String(value)) ?? null;
+            }
+            return record[column];
+          })
+        );
+      }
+      await writer.close();
+      rowCounts[entity] = writer.rowsWritten;
+      entries.push({ name: `${entity}.csv`, path });
+    }
+
+    const exclusionsPath = join(directory, 'exclusions.csv');
+    const exclusions = new CsvWriter(exclusionsPath, ['reason', 'detail', 'entity_type', 'entity_package_record_id']);
+    await exclusions.begin();
+    for (const exclusion of input.rows.exclusions ?? []) {
+      await exclusions.writeRow([exclusion.reason, exclusion.detail, exclusion.entity_type ?? null, exclusion.entity_package_record_id ?? null]);
+    }
+    await exclusions.close();
+    entries.push({ name: 'exclusions.csv', path: exclusionsPath });
+
+    if (input.includeFiles) {
+      const attachmentsPath = join(directory, 'attachments.csv');
+      const attachmentsCsv = new CsvWriter(attachmentsPath, [
+        'path', 'file_name', 'media_type', 'byte_size', 'sha256', 'entity_type', 'entity_package_record_id',
+      ]);
+      await attachmentsCsv.begin();
+      for (const file of files) {
+        await attachmentsCsv.writeRow([
+          file.name,
+          file.record.file_name ?? null,
+          file.record.media_type ?? null,
+          file.staged.size,
+          file.staged.sha256,
+          file.record.entity_type ?? null,
+          file.record.entity_package_record_id ?? null,
+        ]);
+      }
+      await attachmentsCsv.close();
+      rowCounts.attachments = attachmentsCsv.rowsWritten;
+      entries.push({ name: 'attachments.csv', path: attachmentsPath });
+    }
+
+    const manifestPath = join(directory, 'manifest.json');
+    await writeTextFile(manifestPath, `${JSON.stringify({
+      package_id: input.manifest.packageId,
+      format_version: input.manifest.formatVersion,
+      producer_name: input.manifest.producerName,
+      producer_version: input.manifest.producerVersion,
+      export_started_at: input.manifest.exportStartedAt,
+      export_completed_at: input.manifest.exportCompletedAt,
+      include_files: input.includeFiles,
+      row_counts: Object.fromEntries(Object.entries(rowCounts).filter(([entity]) => !entity.endsWith('.csv'))),
+      file_count: files.length,
+      exclusion_count: (input.rows.exclusions ?? []).length,
+    }, null, 2)}\n`);
+    entries.push({ name: 'manifest.json', path: manifestPath });
+
+    const readmePath = join(directory, 'README.txt');
+    await writeTextFile(readmePath, README);
+    entries.push({ name: 'README.txt', path: readmePath });
+
+    if (entries.length + files.length > AMP_LIMITS.zipEntries) {
+      throw new Error(`The CSV bundle would need ${entries.length + files.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
+    }
+
+    const bundlePath = join(directory, 'export-csv.zip');
+    const writer = new ZipFileWriter(bundlePath);
+    try {
+      for (const entry of entries) {
+        const { size } = await stat(entry.path);
+        writer.addFile(entry.name, entry.path, size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
+      }
+      for (const file of files) {
+        writer.addFile(file.name, file.staged.filePath, file.staged.size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
+      }
+      writer.finish();
+    } catch (error) {
+      writer.finish();
+      throw error;
+    }
+    // The CSV sources are only inputs to the archive; the ZIP is the artifact.
+    for (const entry of entries) await rm(entry.path, { force: true });
+
+    return {
+      path: bundlePath,
+      size: (await stat(bundlePath)).size,
+      entryCount: entries.length + files.length,
+      rowCounts,
+      dispose,
+    };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+}
+
+async function writeTextFile(path: string, content: string): Promise<void> {
+  const stream = createWriteStream(path, { flags: 'wx', mode: 0o600 });
+  stream.end(content);
+  await once(stream, 'finish');
+}
