@@ -26,7 +26,7 @@
   {
     "id": "T005",
     "description": "Unit/integration (S2): Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook serialization includes ticket_origin and source.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F011"]
   },
   {
