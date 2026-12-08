@@ -6,7 +6,7 @@
     "featureIds": [
       "F001"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T002",

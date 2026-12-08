@@ -429,6 +429,84 @@ async function connectWiseRequest(options: { omit?: string; duplicate?: boolean;
   }, body: options.truncated ? body.slice(0, -5) : body });
 }
 
+describe('in-request conversion stopgap', () => {
+  beforeEach(() => {
+    hoisted.insert.mockReturnValue({ returning: hoisted.insertReturning });
+    hoisted.insert.mockClear();
+    vi.mocked(convertSpreadsheets).mockClear();
+  });
+
+  it('refuses a spreadsheet above the measured threshold before parsing anything', async () => {
+    const { MAX_IN_REQUEST_CONVERSION_BYTES } = await import('@/lib/migrations/conversionThresholds');
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const request = new Request('http://localhost/api/migrations/spreadsheet', {
+      method: 'POST',
+      body: 'Name,Email\nJane Doe,jane@example.com\n',
+      headers: {
+        'x-amp-file-name': 'contacts.csv',
+        'x-amp-entity-type': 'contacts',
+        'x-amp-file-size': String(MAX_IN_REQUEST_CONVERSION_BYTES + 1),
+      },
+    });
+    const response = await POST(request);
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: 'AMP_CONVERSION_TOO_LARGE' });
+    // Nothing was parsed, converted or recorded: the refusal is the first thing
+    // the route does with a size it cannot afford.
+    expect(vi.mocked(convertSpreadsheets)).not.toHaveBeenCalled();
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a source export above the threshold with the same size code', async () => {
+    const { MAX_IN_REQUEST_CONVERSION_BYTES } = await import('@/lib/migrations/conversionThresholds');
+    const { CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+    const perFile = Math.ceil((MAX_IN_REQUEST_CONVERSION_BYTES + 6) / CONNECTWISE_EXPORT_FILES.length);
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const response = await POST(new Request('http://localhost/api/migrations/spreadsheet', {
+      method: 'POST',
+      body: 'Company_RecID\n1\n',
+      headers: {
+        'x-amp-source': 'connectwise-psa-csv',
+        'x-amp-source-account': 'primary',
+        'x-amp-file-size': String(perFile * CONNECTWISE_EXPORT_FILES.length),
+        'x-amp-feed-files': JSON.stringify(CONNECTWISE_EXPORT_FILES.map((name) => ({ name, size: perFile }))),
+      },
+    }));
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: 'AMP_CONVERSION_TOO_LARGE' });
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+
+  it('leaves a size under the threshold alone', async () => {
+    const { MAX_IN_REQUEST_CONVERSION_BYTES } = await import('@/lib/migrations/conversionThresholds');
+    const csv = 'Name,Email\nJane Doe,jane@example.com\n';
+    expect(Buffer.byteLength(csv)).toBeLessThan(MAX_IN_REQUEST_CONVERSION_BYTES);
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    expect((await POST(spreadsheetRequest(csv))).status).toBe(201);
+  });
+
+  it('does not apply the conversion threshold to a prebuilt .amp upload', async () => {
+    const { MAX_IN_REQUEST_CONVERSION_BYTES } = await import('@/lib/migrations/conversionThresholds');
+    const body = 'PK not really a package';
+    const { POST } = await import('@/app/api/migrations/upload/route');
+    const response = await POST(new Request('http://localhost/api/migrations/upload', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/vnd.alga.amp+zip',
+        'x-amp-file-name': 'package.amp',
+        'x-amp-file-size': String(MAX_IN_REQUEST_CONVERSION_BYTES + 1),
+      },
+      body,
+    }));
+
+    // It fails on the body it was actually given, not on a conversion budget it
+    // never spends: an .amp package is staged, never converted.
+    expect(await response.json()).not.toEqual({ error: 'AMP_CONVERSION_TOO_LARGE' });
+  });
+});
+
 describe('ConnectWise browser conversion', () => {
   beforeEach(() => {
     hoisted.insert.mockReturnValue({ returning: hoisted.insertReturning });

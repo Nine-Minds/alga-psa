@@ -18,6 +18,7 @@ import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { listMigrationJobs } from '@/lib/migrations/migrationActions';
 import { MAX_MIGRATION_UPLOAD_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
+import { MAX_IN_REQUEST_CONVERSION_BYTES } from '@/lib/migrations/conversionThresholds';
 import {
   formatMigrationTimestamp,
   migrationEntityLabel,
@@ -29,6 +30,12 @@ import {
 } from './migrationUi';
 
 const MAX_PACKAGE_MEGABYTES = Math.round(MAX_MIGRATION_UPLOAD_BYTES / (1024 * 1024));
+/** Spreadsheets and source exports are converted in the request, so they get the smaller cap. */
+const MAX_CONVERSION_MEGABYTES = Math.round(MAX_IN_REQUEST_CONVERSION_BYTES / (1024 * 1024));
+
+/** True when the selection needs conversion; a prebuilt .amp package does not. */
+const converts = (source: string, file: File | null): boolean =>
+  source !== 'generic' || (file !== null && /\.(csv|xlsx)$/i.test(file.name));
 const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
@@ -246,8 +253,15 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     if (!file && !sourceExport) {
       return;
     }
-    if ((sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_UPLOAD_BYTES) {
+    const selectedBytes = sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size;
+    if (selectedBytes > MAX_MIGRATION_UPLOAD_BYTES) {
       setUploadError({ key: 'importExport.migration.upload.tooLarge', defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', values: { megabytes: MAX_PACKAGE_MEGABYTES } });
+      return;
+    }
+    // Conversion still happens inside the request, so say so before sending
+    // bytes the route will refuse anyway.
+    if (converts(source, file) && selectedBytes > MAX_IN_REQUEST_CONVERSION_BYTES) {
+      setUploadError({ ...migrationUploadErrorCopy('AMP_CONVERSION_TOO_LARGE'), values: { megabytes: MAX_CONVERSION_MEGABYTES } });
       return;
     }
 
@@ -257,7 +271,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     setStageDiagnostics(null);
     setStagedJobId(null);
     try {
-      const spreadsheet = sourceExport || /\.(csv|xlsx)$/i.test(file!.name);
+      const spreadsheet = converts(source, file);
       const response = await fetch(spreadsheet ? '/api/migrations/spreadsheet' : '/api/migrations/upload', {
         method: 'POST',
         headers: {
@@ -276,8 +290,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
           setRejectionDiagnostics(result.diagnostics);
           return;
         }
-        const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError({ ...copy, values: { files: Array.isArray(result.files) ? result.files.join(', ') : '', megabytes: MAX_PACKAGE_MEGABYTES } });
+        const code = typeof result.error === 'string' ? result.error : '';
+        const copy = migrationUploadErrorCopy(code);
+        setUploadError({ ...copy, values: { files: Array.isArray(result.files) ? result.files.join(', ') : '', megabytes: code === 'AMP_CONVERSION_TOO_LARGE' ? MAX_CONVERSION_MEGABYTES : MAX_PACKAGE_MEGABYTES } });
         return;
       }
       if (result.state === 'rejected') {
@@ -346,6 +361,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
             />
             <p className="text-xs text-muted-foreground">
               {t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: MAX_PACKAGE_MEGABYTES })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t('importExport.migration.upload.conversionLimitHint', { defaultValue: 'Spreadsheets and source exports are converted in the request for now, so they are limited to {{megabytes}} MB. A prebuilt .amp package has no conversion step and keeps the larger limit.', megabytes: MAX_CONVERSION_MEGABYTES })}
             </p>
           </div>
           {source === 'generic' && file && /\.(csv|xlsx)$/i.test(file.name) && (

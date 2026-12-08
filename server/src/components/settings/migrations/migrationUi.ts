@@ -518,6 +518,11 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.tooLarge',
     defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
   },
+  // The caller supplies {{megabytes}}.
+  AMP_CONVERSION_TOO_LARGE: {
+    key: 'importExport.migration.errors.conversionTooLarge',
+    defaultValue: 'This import is too large to convert in one request. Spreadsheet and source-export uploads are limited to {{megabytes}} MB until conversion runs in the background.',
+  },
   AMP_UPLOAD_SIZE_MISMATCH: {
     key: 'importExport.migration.errors.sizeMismatch',
     defaultValue: 'The upload did not complete. Please try again.',

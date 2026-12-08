@@ -20,6 +20,7 @@ import { validateConnectWiseFiles } from '@/lib/migrations/connectWiseUpload';
 import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { MAX_MIGRATION_UPLOAD_BYTES } from '@/lib/migrations/types';
+import { MAX_IN_REQUEST_CONVERSION_BYTES } from '@/lib/migrations/conversionThresholds';
 import { AMP_MAX_PACKAGE_BYTES } from '../upload/route';
 
 /** Bounds the rejection response; the dialog lists them in a scrolling box. */
@@ -52,6 +53,13 @@ export async function POST(request: Request) {
   const declaredSize = declaredSizeHeader === null ? NaN : Number(declaredSizeHeader);
   // A size problem gets the size code; the generic one below would blame the file's contents.
   if (Number.isSafeInteger(declaredSize) && declaredSize > MAX_MIGRATION_UPLOAD_BYTES) return NextResponse.json({ error: 'AMP_LIMIT_EXCEEDED' }, { status: 400 });
+  // Stopgap (FR24): conversion owns this pod's event loop for its whole
+  // duration, so a set larger than this process can convert inside a liveness
+  // probe's patience is refused here — before a temporary directory exists, let
+  // alone a parse. Removed with the body-carrying routes.
+  if (Number.isSafeInteger(declaredSize) && declaredSize > MAX_IN_REQUEST_CONVERSION_BYTES) {
+    return NextResponse.json({ error: 'AMP_CONVERSION_TOO_LARGE' }, { status: 413 });
+  }
   if (!request.body || !name || (!sourceExport && !ENTITY_TYPES.has(entityType)) || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || (!sourceExport && !/\.(csv|xlsx)$/i.test(name)) || (sourceExport && feedFiles.reduce((sum, file) => sum + file.size, 0) !== declaredSize)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   const directory = await mkdtemp(join(tmpdir(), 'amp-spreadsheet-'));
   const inputPath = join(directory, name.toLowerCase().endsWith('.xlsx') ? 'source.xlsx' : 'source.csv');
