@@ -56,7 +56,7 @@
   {
     "id": "T010",
     "description": "DB integration (S4): boardNotificationRules and saveBoardNotificationSettings persist and evaluate only_when_unassigned, exclude_automated_alerts, priority, category, origin filters, deliver_email/deliver_in_app partitioning, and chat_channel recipients, rejecting invalid trigger or empty-delivery configurations.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F018", "F019"]
   },
   {
