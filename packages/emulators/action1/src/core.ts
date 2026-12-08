@@ -194,6 +194,13 @@ export interface Action1Config {
   /** Documented bearer lifetime. Shorten it to exercise a consumer's
    * refresh-before-expiry margin without moving the clock. */
   tokenTtlSeconds: number;
+  /**
+   * Largest page the emulator will serve, whatever `limit` was asked for; 0
+   * serves the requested limit. The maximum `limit` Action1 honours is
+   * undocumented, so a consumer must cope with a page shorter than the one it
+   * asked for and still walk the whole listing.
+   */
+  maxPageSize: number;
 }
 
 export interface Action1Snapshot {
@@ -226,6 +233,7 @@ function defaultConfig(): Action1Config {
     requestsPerMinute: ACTION1_DEFAULT_REQUESTS_PER_MINUTE,
     retryAfterSeconds: ACTION1_DEFAULT_RETRY_AFTER_SECONDS,
     tokenTtlSeconds: ACTION1_TOKEN_TTL_SECONDS,
+    maxPageSize: 0,
   };
 }
 
@@ -432,6 +440,7 @@ export class Action1EmulatorCore implements EmulatorCore {
     requestsPerMinute?: number;
     retryAfterSeconds?: number;
     tokenTtlSeconds?: number;
+    maxPageSize?: number;
   }): Action1Config {
     if (patch.clientId !== undefined) this.config.clientId = patch.clientId;
     if (patch.clientSecret !== undefined) this.config.clientSecret = patch.clientSecret;
@@ -439,6 +448,7 @@ export class Action1EmulatorCore implements EmulatorCore {
     if (patch.requestsPerMinute !== undefined) this.config.requestsPerMinute = patch.requestsPerMinute;
     if (patch.retryAfterSeconds !== undefined) this.config.retryAfterSeconds = patch.retryAfterSeconds;
     if (patch.tokenTtlSeconds !== undefined) this.config.tokenTtlSeconds = patch.tokenTtlSeconds;
+    if (patch.maxPageSize !== undefined) this.config.maxPageSize = patch.maxPageSize;
     return this.config;
   }
 
@@ -885,21 +895,27 @@ export class Action1EmulatorCore implements EmulatorCore {
    * `next_page`, `prev_page`. The listing faults inject the three ways a walk
    * can become untrustworthy — a drifting `total_items`, a repeated id and a
    * page that will not parse.
+   *
+   * `config.maxPageSize` caps the page below the requested `limit`; the
+   * envelope then reports the size actually served, which is an emulator
+   * choice (PROTOCOL_PARITY.md) because Action1 does not document what `limit`
+   * echoes back when the server serves fewer.
    */
   paginate<T>(items: T[], query: Record<string, unknown>, path: string): Record<string, unknown> {
     const from = this.intParam(query.from, 0, 0, 1_000_000, 'from');
     const limit = this.intParam(query.limit, ACTION1_DEFAULT_LIMIT, 1, ACTION1_MAX_LIMIT, 'limit');
+    const served = this.config.maxPageSize > 0 ? Math.min(limit, this.config.maxPageSize) : limit;
     const faults = this.listingFaults;
-    const page = items.slice(from, from + limit);
+    const page = items.slice(from, from + served);
     if (faults.duplicateIds && from > 0 && page.length > 0) page[page.length - 1] = page[0];
     const total = items.length + (faults.totalItemsDrift && from > 0 ? faults.totalItemsDrift : 0);
-    const nextFrom = from + limit;
+    const nextFrom = from + served;
     const body: Record<string, unknown> = {
       items: faults.malformedPage ? 'not-an-array' : page,
       total_items: total,
-      limit,
+      limit: served,
       ...(nextFrom < items.length ? { next_page: `${path}?from=${nextFrom}&limit=${limit}` } : {}),
-      ...(from > 0 ? { prev_page: `${path}?from=${Math.max(0, from - limit)}&limit=${limit}` } : {}),
+      ...(from > 0 ? { prev_page: `${path}?from=${Math.max(0, from - served)}&limit=${limit}` } : {}),
     };
     return body;
   }

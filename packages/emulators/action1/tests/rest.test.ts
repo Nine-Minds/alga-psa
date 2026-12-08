@@ -97,6 +97,28 @@ describe('GET /api/3.0/organizations', () => {
     expect((await h.get('/organizations?from=-1', bearer)).status).toBe(400);
   });
 
+  /** Action1's real maximum `limit` is undocumented, so a server that serves
+   * fewer than the requested page is a shape every consumer has to walk. */
+  it('serves no more than maxPageSize however large a limit is asked for', async () => {
+    await h.action('configure', { maxPageSize: 2 });
+    const bearer = await h.bearer();
+    const seen: string[] = [];
+    let from = 0;
+    for (let page = 0; page < 20; page += 1) {
+      const body = (await h.get(`/organizations?from=${from}&limit=100`, bearer)).body;
+      expect(body.items.length).toBeLessThanOrEqual(2);
+      // The envelope reports the size actually served, not the size asked for.
+      expect(body.limit).toBe(body.items.length === 2 ? 2 : body.items.length);
+      seen.push(...body.items.map((organization: any) => organization.id));
+      from += body.items.length;
+      if (!body.next_page) break;
+    }
+    const total = (await h.state('organizations')).length;
+    expect(seen).toHaveLength(total);
+    expect(new Set(seen).size).toBe(total);
+    await h.action('configure', { maxPageSize: 0 });
+  });
+
   it('picks up a rename and drops a removed organization with its endpoints', async () => {
     const bearer = await h.bearer();
     const before = (await h.get('/organizations', bearer)).body;

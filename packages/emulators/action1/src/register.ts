@@ -54,7 +54,7 @@ export function register(reg: ControlRegistry, core: Action1EmulatorCore): void 
   reg.action({
     name: 'configure',
     description:
-      'Set the accepted client id/secret, the enterprise id used in remote-session URLs, the requests-per-minute ceiling (0 disables it) with its retry_after, and the bearer lifetime in seconds',
+      'Set the accepted client id/secret, the enterprise id used in remote-session URLs, the requests-per-minute ceiling (0 disables it) with its retry_after, the bearer lifetime in seconds, and maxPageSize — the largest page served whatever limit was asked for (0 serves the requested limit), which is how a consumer\'s paging is checked against a server that serves short pages',
     params: z.object({
       clientId: z.string().min(1).optional(),
       clientSecret: z.string().min(1).optional(),
@@ -62,6 +62,7 @@ export function register(reg: ControlRegistry, core: Action1EmulatorCore): void 
       requestsPerMinute: z.number().int().min(0).max(1000).optional(),
       retryAfterSeconds: z.number().int().min(0).max(3600).optional(),
       tokenTtlSeconds: z.number().int().min(1).max(86_400).optional(),
+      maxPageSize: z.number().int().min(0).max(1000).optional(),
     }),
     run: (patch) => {
       const config = core.configure(patch as ConfigurePatch);

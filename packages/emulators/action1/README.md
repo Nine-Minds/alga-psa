@@ -97,7 +97,7 @@ algasim clock  advance 25h
 
 | Kind | Name | What it does |
 | --- | --- | --- |
-| action | `configure` | Client id/secret, enterprise id, the requests-per-minute ceiling (0 = off) and its `retry_after` |
+| action | `configure` | Client id/secret, enterprise id, the requests-per-minute ceiling (0 = off) with its `retry_after`, the bearer lifetime, and `maxPageSize` — the largest page served whatever `limit` was asked for (0 = serve the requested limit), since Action1's real maximum is undocumented |
 | action | `revoke-tokens` | Every issued bearer answers 401 from now on |
 | seeder | `organization` | Add an organization (`count` for many) |
 | action | `rename-organization` / `remove-organization` | The rename a rediscovery must pick up, and the "customer left" path (removes its endpoints too) |

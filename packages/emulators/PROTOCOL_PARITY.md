@@ -370,7 +370,10 @@ Emulator choices, not confirmed against Action1:
 - `expires_in` recomputed from the virtual clock rather than fixed at 3600.
 - The maximum `limit`: 200, with an out-of-range value answered 400. Action1
   documents neither the maximum nor a rejection; PSAction1 caps at 200 and
-  Action1's Halo connector asks for 100.
+  Action1's Halo connector asks for 100. Because the real cap is unknown, the
+  `maxPageSize` control serves a page shorter than the requested `limit`, and
+  the envelope's `limit` then reports the size actually served — what a real
+  response echoes in that case is undocumented too.
 - `prev_page` presence rules, and the exact `next_page` URL shape. The envelope
   is documented; the link contents are the emulator's.
 - `online_status` thresholds applied as `SUCCESS` ≤ 7 days, `WARNING` 8–30,

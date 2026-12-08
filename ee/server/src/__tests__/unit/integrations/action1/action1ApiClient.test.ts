@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
 import { Action1ApiClient, Action1Throttle, normalizeAction1Origin } from '../../../../lib/integrations/action1/action1ApiClient';
-import { action1EndpointSchema } from '../../../../lib/integrations/action1/contracts';
+import {
+  ACTION1_INLINE_SOFTWARE_LIMIT, ACTION1_REQUESTS_PER_MINUTE_DEFAULT, action1EndpointSchema,
+} from '../../../../lib/integrations/action1/contracts';
 
 vi.mock('axios', () => ({ default: { create: vi.fn(), isAxiosError: (error: any) => error?.isAxiosError === true } }));
 
@@ -227,6 +229,61 @@ describe('Action1 paging', () => {
     expect(index).toBe(3);
     const walk = request.mock.calls.filter(call => String(call[0].url).includes('/endpoints/managed/all'));
     expect(walk.map(call => call[0].params.from)).toEqual([0, 100, 200]);
+  });
+  /** Action1's real maximum `limit` is undocumented. A server that serves 40
+   * when 100 was asked for must still be walked in full: `from` advances by
+   * what arrived, not by the requested page size. */
+  it('walks a server that serves fewer items than the requested limit', async () => {
+    const pages = [
+      { data: { items: ids(0, 40), total_items: 100, limit: 40, next_page: '/API/3.0/endpoints/managed/all?from=40' } },
+      { data: { items: ids(40, 40), total_items: 100, limit: 40, next_page: '/API/3.0/endpoints/managed/all?from=80' } },
+      { data: { items: ids(80, 20), total_items: 100, limit: 40, next_page: '' } },
+    ];
+    let index = 0;
+    route({ data: () => pages[index++] });
+    const endpoints = await settle(makeClient().listEndpoints('all'));
+    expect(endpoints).toHaveLength(100);
+    const walk = request.mock.calls.filter(call => String(call[0].url).includes('/endpoints/managed/all'));
+    expect(walk.map(call => call[0].params.from)).toEqual([0, 40, 80]);
+  });
+  /**
+   * What a request-bound "Sync endpoints now" costs on the biggest estate the
+   * PRD budgets for: ten listing pages plus the inline software cap. The
+   * uncapped rotation of 50 would be 150 seconds of software calls on its own,
+   * which is why the manual path passes ACTION1_INLINE_SOFTWARE_LIMIT.
+   */
+  it('keeps a 1,000-endpoint listing plus the inline software cap inside a minute at the default rate', async () => {
+    let pageIndex = 0;
+    route({ data: (config: any) => {
+      if (String(config.url).includes('/installed-software')) return page([{ Name: 'Synthetic App' }]);
+      const from = pageIndex++ * 100;
+      return { data: { items: ids(from, 100), total_items: 1000, limit: 100,
+        next_page: from + 100 < 1000 ? `/API/3.0/endpoints/managed/all?from=${from + 100}` : '' } };
+    } });
+    const client = new Action1ApiClient({
+      region: 'na', clientId: 'synthetic-client-id', clientSecret: CLIENT_SECRET,
+      requestsPerMinute: ACTION1_REQUESTS_PER_MINUTE_DEFAULT,
+    });
+    const started = Date.now();
+    const endpoints = await settle((async () => {
+      const listed = await client.listEndpoints('all');
+      for (let index = 0; index < ACTION1_INLINE_SOFTWARE_LIMIT; index++) {
+        await client.getInstalledSoftware('org-1', `endpoint-${index}`);
+      }
+      return listed;
+    })());
+    expect(endpoints).toHaveLength(1000);
+    expect(Date.now() - started).toBeLessThan(60_000);
+  });
+  it('stops on an empty page rather than paging forever', async () => {
+    const pages = [
+      { data: { items: ids(0, 40), limit: 100, next_page: 'next' } },
+      { data: { items: [], limit: 100, next_page: 'next' } },
+    ];
+    let index = 0;
+    route({ data: () => pages[Math.min(index++, 1)] });
+    expect(await settle(makeClient().listEndpoints('all'))).toHaveLength(40);
+    expect(index).toBe(2);
   });
   it('rejects a walk whose total_items changes between pages', async () => {
     const pages = [

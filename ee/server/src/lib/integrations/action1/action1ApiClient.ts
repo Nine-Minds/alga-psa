@@ -196,6 +196,14 @@ export class Action1ApiClient {
    * Walks from/limit pages and refuses a walk it cannot prove complete: a
    * moving `total_items`, a repeated id or a page that fails to parse all
    * reject rather than returning a partial listing a caller might write.
+   *
+   * The maximum `limit` Action1 honours is undocumented, so a page may be
+   * shorter than the one asked for. `from` therefore advances by the number of
+   * items that actually arrived — advancing by the requested limit would
+   * re-read the same window on a server that serves fewer, failing a listing
+   * with `total_items` on every run and silently truncating one without it. A
+   * walk ends on an empty page, a missing `next_page`, or `total_items`
+   * reached.
    */
   private async walk<S extends z.ZodTypeAny>(
     url: string, schema: S, params: Record<string, unknown>,
@@ -205,8 +213,8 @@ export class Action1ApiClient {
     const collected: z.infer<S>[] = [];
     const seen = new Set<string>();
     let total: number | undefined;
+    let from = 0;
     for (let page = 0; page < MAX_PAGES; page++) {
-      const from = page * PAGE_LIMIT;
       const body = await this.readPage(url, { ...params, from, limit: PAGE_LIMIT }, priority);
       if (total === undefined) total = body.total_items;
       else if (body.total_items !== undefined && body.total_items !== total) {
@@ -220,7 +228,8 @@ export class Action1ApiClient {
         }
         collected.push(item);
       }
-      const done = !body.next_page?.trim() || body.items.length < PAGE_LIMIT
+      from += body.items.length;
+      const done = body.items.length === 0 || !body.next_page?.trim()
         || (total !== undefined && collected.length >= total);
       if (done) {
         if (total !== undefined && collected.length !== total) {

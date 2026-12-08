@@ -212,6 +212,29 @@ describe('Action1 organizations against the emulator', () => {
     ]);
   });
 
+  /**
+   * Action1's real maximum `limit` is an open question, so the emulator can
+   * serve a page shorter than the one asked for. The walk has to advance by
+   * what arrived: advancing by the requested limit would re-read the same
+   * window and reject the listing as incomplete on every run.
+   */
+  it('walks a listing served in short pages and still returns every item', { timeout: TEST_TIMEOUT }, async () => {
+    await seed('organization', { name: 'Short Page Co', count: 20 });
+    const expected = core.organizations.size;
+    await action('configure', { maxPageSize: 7 });
+    try {
+      const organizations = await client().listOrganizations();
+      expect(organizations).toHaveLength(expected);
+      expect(new Set(organizations.map(organization => organization.id)).size).toBe(expected);
+      // from advances 7 at a time even though every request asked for 100.
+      expect(vendorRequests()).toEqual(
+        Array.from({ length: Math.ceil(expected / 7) }, (_, page) => `/api/3.0/organizations?from=${page * 7}&limit=100`),
+      );
+    } finally {
+      await action('configure', { maxPageSize: 0 });
+    }
+  });
+
   it('picks up a rename and loses a removed organization', { timeout: TEST_TIMEOUT }, async () => {
     const before = await client().listOrganizations();
     const target = before[0];
