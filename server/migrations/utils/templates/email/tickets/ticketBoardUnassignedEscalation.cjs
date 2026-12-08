@@ -29,7 +29,7 @@ const LOCALIZED = {
   fr: {
     subject: 'Escalade de ticket non assigné sur {{ticket.board}} • {{ticket.title}}',
     headerLabel: 'Escalade de ticket non assigné',
-    intro: 'Un ticket pour <strong>{{ticket.clientName}}</strong> sur le tableau <strong>{{ticket.board}}</strong> reste sans responsable depuis <strong>{{escalation.elapsedMinutes}} minutes</strong>. L\'assignation de ce ticket confirme sa prise en charge et arrête les rappels suivants.',
+    intro: 'Un ticket pour <strong>{{ticket.clientName}}</strong> sur le tableau <strong>{{ticket.board}}</strong> reste sans responsable depuis <strong>{{escalation.elapsedMinutes}} minutes</strong>. L\'affectation de ce ticket confirme sa prise en charge et arrête les rappels suivants.',
     textHeader: 'Escalade de ticket non assigné sur {{ticket.board}} pour {{ticket.clientName}}',
     unassignedFor: 'Non assigné depuis',
     unassignedForValue: '{{escalation.elapsedMinutes}} min',

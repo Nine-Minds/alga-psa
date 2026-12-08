@@ -555,6 +555,9 @@ describe('board notification rule schema, escalations & templates migrations (T0
             expect(row.title.trim().length).toBeGreaterThan(0);
             expect(row.message.trim().length).toBeGreaterThan(0);
             expect(row.subtype_id).toBe(internalSubtype.internal_notification_subtype_id);
+            if (row.language_code === 'fr') {
+              expect(`${row.title} ${row.message}`).not.toMatch(/\bassignations?\b/i);
+            }
           }
 
           const emailSubtype = await knex('notification_subtypes')
@@ -573,6 +576,9 @@ describe('board notification rule schema, escalations & templates migrations (T0
             expect(row.html_content.trim().length).toBeGreaterThan(0);
             expect(row.text_content.trim().length).toBeGreaterThan(0);
             expect(row.notification_subtype_id).toBe(emailSubtype.id);
+            if (row.language_code === 'fr') {
+              expect(`${row.subject} ${row.html_content} ${row.text_content}`).not.toMatch(/\bassignations?\b/i);
+            }
           }
         }
       };
