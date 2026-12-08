@@ -41,6 +41,7 @@ export default defineConfig({
     'services/tickets/ticketResourceCore': 'services/tickets/ticketResourceCore.ts',
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
+    'lib/assets/assetConditions': 'lib/assets/assetConditions.ts',
     'lib/itil/priorityMatrix': 'lib/itil/priorityMatrix.ts',
     'lib/tickets/ticketEmailAudience': 'lib/tickets/ticketEmailAudience.ts',
     'lib/tickets/ticketEmailNotificationGate': 'lib/tickets/ticketEmailNotificationGate.ts',

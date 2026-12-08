@@ -82,6 +82,8 @@
     "./lib/sla/slaPauseConditions": "./dist/lib/sla/slaPauseConditions.js",
     "./lib/sla/slaDeadlineExplanation": "./dist/lib/sla/slaDeadlineExplanation.js",
     "./lib/sla/itilSlaDefaults": "./dist/lib/sla/itilSlaDefaults.js",
+    "./lib/assets/assetConditions": "./dist/lib/assets/assetConditions.js",
+    "./lib/assets/assetConditions.js": "./dist/lib/assets/assetConditions.js",
     "./lib/itil/priorityMatrix": "./dist/lib/itil/priorityMatrix.js",
     "./lib/itil/priorityMatrix.js": "./dist/lib/itil/priorityMatrix.js",
     "./lib/tickets/ticketEmailAudience": "./dist/lib/tickets/ticketEmailAudience.js",

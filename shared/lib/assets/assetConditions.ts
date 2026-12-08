@@ -1,0 +1,390 @@
+import type { Knex } from 'knex';
+import { z } from 'zod';
+import { tenantDb } from '@alga-psa/db';
+
+/**
+ * "Which devices match this condition?" — one schema and one query, shared by
+ * the `assets.find` workflow action and the asset rules on recurring tickets.
+ * Both must answer identically, so neither owns the SQL.
+ *
+ * Two rules hold everywhere in here:
+ *
+ * 1. **Unknown never matches.** A device whose signal is NULL — no RMM agent,
+ *    a provider that does not report that field, a disk with capacity but no
+ *    used space — is not selected by a condition on it. "Reboot older than 30
+ *    days" must not ticket every device the agent has never reported a boot
+ *    time for. SQL comparisons against NULL are already unknown, so the
+ *    predicates below inherit this; the derived patch counts restate it.
+ * 2. **Conditions AND together.** Every condition supplied narrows the set.
+ *    An empty condition set matches every asset the scope allows.
+ *
+ * Only columns every RMM provider populates are offered. There is no stored
+ * "reboot pending" flag anywhere in the schema, so no condition claims one.
+ *
+ * Every signal here is the last one an agent reported, not a live reading. The
+ * derived patch counts additionally require a current agent (see
+ * ASSET_PENDING_PATCHES_SQL); for the rest, scope with `rmm_managed: true`
+ * when a device that no longer has an agent should not be selected on its
+ * leftover readings.
+ */
+
+/** `assets.agent_status`, as written by the RMM sync. */
+export const ASSET_AGENT_STATUSES = ['online', 'offline', 'overdue', 'unknown'] as const;
+/** `antivirus_status` on the workstation/server extension row. */
+export const ASSET_ANTIVIRUS_STATUSES = ['protected', 'at_risk', 'unknown'] as const;
+
+const dayWindow = z.number().int().min(1).max(3650);
+
+export const assetConditionsSchema = z.object({
+  pending_patches_at_least: z
+    .number()
+    .int()
+    .min(1)
+    .max(100_000)
+    .optional()
+    .describe(
+      'Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match.'
+    ),
+  has_failed_patches: z
+    .boolean()
+    .optional()
+    .describe(
+      'True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither.'
+    ),
+  agent_status: z
+    .enum(ASSET_AGENT_STATUSES)
+    .optional()
+    .describe(
+      "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+    ),
+  not_seen_for_days: dayWindow
+    .optional()
+    .describe('Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match.'),
+  last_reboot_older_than_days: dayWindow
+    .optional()
+    .describe('Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match.'),
+  warranty_ends_within_days: z
+    .number()
+    .int()
+    .min(0)
+    .max(3650)
+    .optional()
+    .describe(
+      'Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match.'
+    ),
+  disk_utilization_at_least_percent: z
+    .number()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      'Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%.'
+    ),
+  antivirus_status: z
+    .enum(ASSET_ANTIVIRUS_STATUSES)
+    .optional()
+    .describe(
+      "Matches the antivirus status on the device's workstation or server record. Devices reporting no antivirus status do not match."
+    ),
+});
+
+export type AssetConditions = z.infer<typeof assetConditionsSchema>;
+
+/**
+ * Which devices the conditions are evaluated over. `rmm_managed` mirrors
+ * `applyAssetListFilters`: managed means both rmm_provider and rmm_device_id
+ * are present, so a half-written mapping does not count as managed.
+ */
+export const assetConditionScopeSchema = z.object({
+  client_id: z.string().uuid().optional().describe('Restrict to one client'),
+  asset_type: z.string().min(1).optional().describe('Restrict to one asset type slug, e.g. workstation'),
+  asset_types: z.array(z.string().min(1)).optional().describe('Restrict to any of several asset type slugs'),
+  rmm_managed: z.boolean().optional().describe('True restricts to RMM-managed devices, false to unmanaged ones'),
+});
+
+export type AssetConditionScope = z.infer<typeof assetConditionScopeSchema>;
+
+export interface AssetConditionQueryOptions {
+  /**
+   * Connection or transaction the query runs on. Taken instead of a prebuilt
+   * TenantDb because the derived patch counts and the disk-utilisation
+   * predicate are raw fragments, which need the connection to bind.
+   */
+  conn: Knex | Knex.Transaction;
+  tenant: string;
+  /** Injected clock, so every day-window cutoff in one call shares an instant. */
+  now: Date;
+  conditions?: AssetConditions | null;
+  scope?: AssetConditionScope | null;
+}
+
+const WORKSTATION = 'wa';
+const SERVER = 'sa';
+
+/** The extension column, from whichever of the two extension rows exists. */
+function extension(column: string, fallback?: string): string {
+  const coalesced = `COALESCE("${WORKSTATION}"."${column}", "${SERVER}"."${column}")`;
+  return fallback === undefined ? coalesced : `COALESCE("${WORKSTATION}"."${column}", "${SERVER}"."${column}", ${fallback})`;
+}
+
+/**
+ * The pending count the product already shows, in SQL: the OS + software split
+ * when either is reported, else the single total. Null for an unmanaged device,
+ * matching `patchSummary` in packages/assets — a stale count left on a device
+ * whose agent was removed is not a pending patch.
+ */
+const PATCH_SPLIT = `(${extension('pending_os_patches', '0')} + ${extension('pending_software_patches', '0')})`;
+export const ASSET_PENDING_PATCHES_SQL = `CASE
+    WHEN "assets"."rmm_provider" IS NULL THEN NULL
+    WHEN ${PATCH_SPLIT} > 0 THEN ${PATCH_SPLIT}
+    ELSE ${extension('pending_patches')}
+  END`;
+export const ASSET_FAILED_PATCHES_SQL = `CASE WHEN "assets"."rmm_provider" IS NULL THEN NULL ELSE ${extension('failed_patches')} END`;
+
+const LAST_REBOOT_SQL = extension('last_reboot_at');
+const ANTIVIRUS_SQL = extension('antivirus_status');
+
+/**
+ * disk_usage as an array no matter what the provider wrote: an object or a
+ * scalar would make `jsonb_array_elements` raise rather than not match.
+ */
+const DISK_USAGE_SQL = `CASE WHEN jsonb_typeof(${extension('disk_usage')}) = 'array' THEN ${extension('disk_usage')} ELSE '[]'::jsonb END`;
+
+/**
+ * Row-local EXISTS over this device's own disk array — no table is read, so
+ * the predicate stays inside the single-shard plan Citus routes the
+ * tenant-scoped query to. A disk with no numeric utilization_percent is
+ * skipped, never read as zero.
+ */
+const DISK_UTILIZATION_PREDICATE = `EXISTS (
+    SELECT 1 FROM jsonb_array_elements(${DISK_USAGE_SQL}) AS disk(entry)
+    WHERE jsonb_typeof(disk.entry -> 'utilization_percent') = 'number'
+      AND (disk.entry ->> 'utilization_percent')::numeric >= ?
+  )`;
+
+/** The assets query the conditions are applied to, with its extension rows and client joined. */
+export function assetConditionBaseQuery(options: Pick<AssetConditionQueryOptions, 'conn' | 'tenant'>): Knex.QueryBuilder {
+  const db = tenantDb(options.conn, options.tenant);
+  const query = db.table('assets');
+  // Every join carries the tenant predicate: under Citus a join without the
+  // shard key fans out across shards.
+  db.tenantJoin(query, `workstation_assets as ${WORKSTATION}`, `${WORKSTATION}.asset_id`, 'assets.asset_id', { type: 'left' });
+  db.tenantJoin(query, `server_assets as ${SERVER}`, `${SERVER}.asset_id`, 'assets.asset_id', { type: 'left' });
+  db.tenantJoin(query, 'clients', 'clients.client_id', 'assets.client_id', { type: 'left' });
+  return query;
+}
+
+function daysBefore(now: Date, days: number): string {
+  return new Date(now.getTime() - days * 86_400_000).toISOString();
+}
+
+function daysAfter(now: Date, days: number): string {
+  return new Date(now.getTime() + days * 86_400_000).toISOString();
+}
+
+/** The scope predicates, AND-ed onto the query. */
+export function applyAssetConditionScope(
+  query: Knex.QueryBuilder,
+  scope: AssetConditionScope | null | undefined
+): Knex.QueryBuilder {
+  if (!scope) return query;
+
+  if (scope.client_id) {
+    query.where('assets.client_id', scope.client_id);
+  }
+
+  const types = Array.from(new Set(scope.asset_types?.length ? scope.asset_types : scope.asset_type ? [scope.asset_type] : []));
+  if (types.length === 1) {
+    query.where('assets.asset_type', types[0]);
+  } else if (types.length > 1) {
+    query.whereIn('assets.asset_type', types);
+  }
+
+  if (scope.rmm_managed !== undefined) {
+    if (scope.rmm_managed) {
+      query.whereNotNull('assets.rmm_provider').whereNotNull('assets.rmm_device_id');
+    } else {
+      query.where(function unmanaged() {
+        this.whereNull('assets.rmm_provider').orWhereNull('assets.rmm_device_id');
+      });
+    }
+  }
+
+  return query;
+}
+
+/**
+ * The condition predicates, AND-ed onto a query built by
+ * {@link assetConditionBaseQuery}. Supplying no condition adds no predicate.
+ */
+export function applyAssetConditions(
+  query: Knex.QueryBuilder,
+  options: AssetConditionQueryOptions
+): Knex.QueryBuilder {
+  applyAssetConditionScope(query, options.scope);
+
+  const conditions = options.conditions;
+  if (!conditions) return query;
+
+  if (conditions.pending_patches_at_least !== undefined) {
+    query.whereRaw(`(${ASSET_PENDING_PATCHES_SQL}) >= ?`, [conditions.pending_patches_at_least]);
+  }
+
+  if (conditions.has_failed_patches !== undefined) {
+    // `false` asks for a reported zero, not for "nothing reported".
+    query.whereRaw(`(${ASSET_FAILED_PATCHES_SQL}) ${conditions.has_failed_patches ? '>' : '='} 0`);
+  }
+
+  if (conditions.agent_status !== undefined) {
+    query.where('assets.agent_status', conditions.agent_status);
+  }
+
+  if (conditions.not_seen_for_days !== undefined) {
+    query.whereRaw('"assets"."last_seen_at" < ?::timestamptz', [daysBefore(options.now, conditions.not_seen_for_days)]);
+  }
+
+  if (conditions.last_reboot_older_than_days !== undefined) {
+    query.whereRaw(`${LAST_REBOOT_SQL} < ?::timestamptz`, [daysBefore(options.now, conditions.last_reboot_older_than_days)]);
+  }
+
+  if (conditions.warranty_ends_within_days !== undefined) {
+    query.whereRaw('"assets"."warranty_end_date" <= ?::timestamptz', [daysAfter(options.now, conditions.warranty_ends_within_days)]);
+  }
+
+  if (conditions.disk_utilization_at_least_percent !== undefined) {
+    query.whereRaw(DISK_UTILIZATION_PREDICATE, [conditions.disk_utilization_at_least_percent]);
+  }
+
+  if (conditions.antivirus_status !== undefined) {
+    query.whereRaw(`${ANTIVIRUS_SQL} = ?`, [conditions.antivirus_status]);
+  }
+
+  return query;
+}
+
+/** The raw row shape {@link selectAssetConditionSignals} returns. */
+export interface AssetConditionRow {
+  asset_id: string;
+  name: string | null;
+  asset_tag: string | null;
+  client_id: string | null;
+  client_name: string | null;
+  asset_type: string | null;
+  agent_status: string | null;
+  last_seen_at: Date | string | null;
+  warranty_end_date: Date | string | null;
+  pending_patches: number | string | null;
+  failed_patches: number | string | null;
+  last_reboot_at: Date | string | null;
+  antivirus_status: string | null;
+  disk_usage: unknown;
+}
+
+/**
+ * The identity columns plus every signal a condition can match on, so a
+ * matched asset can be described without a second read.
+ */
+export function selectAssetConditionSignals(
+  query: Knex.QueryBuilder,
+  options: Pick<AssetConditionQueryOptions, 'conn'>
+): Knex.QueryBuilder {
+  return query.select(
+    'assets.asset_id',
+    'assets.name',
+    'assets.asset_tag',
+    'assets.client_id',
+    'clients.client_name',
+    'assets.asset_type',
+    'assets.agent_status',
+    'assets.last_seen_at',
+    'assets.warranty_end_date',
+    options.conn.raw(`${ASSET_PENDING_PATCHES_SQL} as pending_patches`),
+    options.conn.raw(`${ASSET_FAILED_PATCHES_SQL} as failed_patches`),
+    options.conn.raw(`${LAST_REBOOT_SQL} as last_reboot_at`),
+    options.conn.raw(`${ANTIVIRUS_SQL} as antivirus_status`),
+    options.conn.raw(`${DISK_USAGE_SQL} as disk_usage`)
+  );
+}
+
+/**
+ * Scope + conditions + signal columns + the stable order a capped read needs.
+ * Name first so a truncated list is the same truncated list next run.
+ */
+export function buildAssetConditionQuery(options: AssetConditionQueryOptions): Knex.QueryBuilder {
+  const query = assetConditionBaseQuery(options);
+  applyAssetConditions(query, options);
+  selectAssetConditionSignals(query, options);
+  return query.orderBy('assets.name', 'asc').orderBy('assets.asset_id', 'asc');
+}
+
+export interface AssetConditionSignals {
+  pending_patches: number | null;
+  failed_patches: number | null;
+  agent_status: string | null;
+  last_seen_at: string | null;
+  last_reboot_at: string | null;
+  warranty_end_date: string | null;
+  warranty_days_remaining: number | null;
+  disk_utilization_percent: number | null;
+  antivirus_status: string | null;
+}
+
+function toNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toIso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
+/**
+ * The fullest measured disk, read in JS from the row's own jsonb. Disks whose
+ * utilisation the provider did not report are ignored — the same choice
+ * `worstStorage` makes on the asset detail page.
+ */
+function maxDiskUtilization(diskUsage: unknown): number | null {
+  const entries = typeof diskUsage === 'string' ? safeParse(diskUsage) : diskUsage;
+  if (!Array.isArray(entries)) return null;
+  let worst: number | null = null;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const measured = (entry as { utilization_percent?: unknown }).utilization_percent;
+    if (typeof measured !== 'number' || !Number.isFinite(measured)) continue;
+    if (worst === null || measured > worst) worst = measured;
+  }
+  return worst;
+}
+
+function safeParse(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+/** Whole days until the warranty ends; negative once it has lapsed. */
+export function warrantyDaysRemainingFrom(warrantyEndDate: string | null, now: Date): number | null {
+  if (!warrantyEndDate) return null;
+  const end = new Date(warrantyEndDate).getTime();
+  return Number.isFinite(end) ? Math.round((end - now.getTime()) / 86_400_000) : null;
+}
+
+export function toAssetConditionSignals(row: AssetConditionRow, now: Date): AssetConditionSignals {
+  const warrantyEndDate = toIso(row.warranty_end_date);
+  return {
+    pending_patches: toNumber(row.pending_patches),
+    failed_patches: toNumber(row.failed_patches),
+    agent_status: row.agent_status ?? null,
+    last_seen_at: toIso(row.last_seen_at),
+    last_reboot_at: toIso(row.last_reboot_at),
+    warranty_end_date: warrantyEndDate,
+    warranty_days_remaining: warrantyDaysRemainingFrom(warrantyEndDate, now),
+    disk_utilization_percent: maxDiskUtilization(row.disk_usage),
+    antivirus_status: row.antivirus_status ?? null,
+  };
+}
