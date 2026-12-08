@@ -1,4 +1,5 @@
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
+import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
   normalizeDateOnly,
@@ -149,10 +150,11 @@ export const mspManagerODataConnector: AmpConnector = {
     });
 
     if (!result.valid) {
-      throw new Error(
+      throw new AmpConnectorValidationError(
         `mspmanager-odata produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
-          `Inspect ${outputPath} with "alga-migrate validate".`
+          `Inspect ${outputPath} with "alga-migrate validate".`,
+        result.validation.diagnostics
       );
     }
 

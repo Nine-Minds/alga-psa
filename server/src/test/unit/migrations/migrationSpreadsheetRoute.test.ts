@@ -505,4 +505,27 @@ describe('ConnectWise browser conversion', () => {
     expect(() => validateConnectWiseFiles(files.map(file => ({...file, size: 0})))).toThrow('AMP_CW_FILES_INVALID');
     expect(() => validateConnectWiseFiles(files.map(file => ({...file, size: Number.MAX_SAFE_INTEGER})))).toThrow('AMP_LIMIT_EXCEEDED');
   });
+  it('answers an oversized upload with the size code, not the invalid-spreadsheet code', async () => {
+    const { validateConnectWiseFiles, CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+    const { MAX_MIGRATION_UPLOAD_BYTES } = await import('@/lib/migrations/types');
+    const files = CONNECTWISE_EXPORT_FILES.map((name, index) => ({ name, size: index === 0 ? MAX_MIGRATION_UPLOAD_BYTES : 1 }));
+    expect(() => validateConnectWiseFiles(files)).toThrow('AMP_LIMIT_EXCEEDED');
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const response = await POST(new Request('http://localhost/api/migrations/spreadsheet', {
+      method: 'POST', body: 'a,b\n', headers: { 'x-amp-file-name': 'contacts.csv', 'x-amp-entity-type': 'contacts', 'x-amp-file-size': String(MAX_MIGRATION_UPLOAD_BYTES + 1) },
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_LIMIT_EXCEEDED' });
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+  it('returns the validator findings when the converted package fails AMP validation', async () => {
+    const connectors = await import('@alga-psa/migration-connectors');
+    const diagnostics = [{ code: 'AMP_LIMIT_EXCEEDED', severity: 'error', message: 'Table "ticket_comments" has 541697 rows; the per-entity limit is 500000.', table: 'ticket_comments' }];
+    vi.spyOn(connectors.connectwisePsaCsvConnector, 'produce').mockRejectedValueOnce(new connectors.AmpConnectorValidationError('fails AMP validation', diagnostics as never));
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const response = await POST(await connectWiseRequest());
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_PACKAGE_REJECTED', diagnostics });
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
 });

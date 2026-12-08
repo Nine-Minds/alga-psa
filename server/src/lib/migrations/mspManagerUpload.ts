@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MigrationUploadErrorCode } from './migrationUploadErrors';
-import { MAX_MIGRATION_PACKAGE_BYTES } from './types';
+import { MAX_MIGRATION_UPLOAD_BYTES } from './types';
 
 export const MSP_MANAGER_FEEDS = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'] as const;
 /** Stable across re-exports and independent of the package checksum. GUID source
@@ -34,7 +34,7 @@ export function validateMspManagerFiles(input: unknown): FeedUpload[] {
   });
   const missing = MSP_MANAGER_FEEDS.filter((feed) => !seen.has(feed));
   if (missing.length) throw new MspManagerUploadError('AMP_MSP_FEED_MISSING', missing);
-  if (files.reduce((sum, file) => sum + file.size, 0) > MAX_MIGRATION_PACKAGE_BYTES) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
+  if (files.reduce((sum, file) => sum + file.size, 0) > MAX_MIGRATION_UPLOAD_BYTES) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;
 }
 
