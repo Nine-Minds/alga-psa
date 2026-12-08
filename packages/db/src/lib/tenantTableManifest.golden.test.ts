@@ -31,10 +31,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 643 unique ordered names, including comment attachment drafts', () => {
+  it('has 645 unique ordered names, including comment attachment drafts', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(643);
-    expect(new Set(order).size).toBe(643);
+    expect(order).toHaveLength(645);
+    expect(new Set(order).size).toBe(645);
     expect(order).toContain('comment_attachment_drafts');
   });
 
