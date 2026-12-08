@@ -26,6 +26,8 @@ const MigrationsWorkspace = (): React.JSX.Element => {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(jobIdParam);
   const [selectedExportId, setSelectedExportId] = useState<string | null>(exportIdParam);
   const [view, setView] = useState<WorkspaceView>(viewParam);
+  /** Set by "Run again" in the detail view: the list opens the dialog on arrival. */
+  const [startExportOnList, setStartExportOnList] = useState(false);
 
   // Resync from the URL when it changes (back/forward, shared links).
   useEffect(() => {
@@ -76,6 +78,13 @@ const MigrationsWorkspace = (): React.JSX.Element => {
     updateUrl({ view: 'exports' });
   }, [updateUrl]);
 
+  // Run again is the same action the history row offers: go back to the list and
+  // open the new-export dialog there, so one estimate and one dialog serve both.
+  const handleRunAgain = useCallback(() => {
+    setStartExportOnList(true);
+    handleBackToExports();
+  }, [handleBackToExports]);
+
   const handleViewChange = useCallback(
     (next: string) => {
       const chosen: WorkspaceView = next === 'exports' ? 'exports' : 'imports';
@@ -93,7 +102,7 @@ const MigrationsWorkspace = (): React.JSX.Element => {
       <ExportDetail
         exportJobId={selectedExportId}
         onBack={handleBackToExports}
-        onRunAgain={handleBackToExports}
+        onRunAgain={handleRunAgain}
       />
     );
   }
@@ -112,7 +121,13 @@ const MigrationsWorkspace = (): React.JSX.Element => {
         {
           id: 'exports',
           label: t('importExport.tabs.exports', { defaultValue: 'Exports' }),
-          content: <ExportsHome onSelectExport={handleSelectExport} />,
+          content: (
+            <ExportsHome
+              onSelectExport={handleSelectExport}
+              startNewExport={startExportOnList}
+              onNewExportHandled={() => setStartExportOnList(false)}
+            />
+          ),
         },
       ]}
     />

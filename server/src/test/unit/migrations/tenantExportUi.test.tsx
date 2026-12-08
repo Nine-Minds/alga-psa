@@ -1,0 +1,298 @@
+/** @vitest-environment jsdom */
+import React from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createInstance } from 'i18next';
+import englishSettings from '../../../../public/locales/en/msp/settings.json';
+import type { TenantExportEstimate, TenantExportJobRecord } from '@/lib/migrations/types';
+
+const actions = vi.hoisted(() => ({
+  listTenantExports: vi.fn(),
+  getTenantExportDetails: vi.fn(),
+  cancelTenantExport: vi.fn(),
+  estimateTenantExport: vi.fn(),
+  startTenantExport: vi.fn(),
+}));
+
+const english = createInstance();
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: (namespace: string) => ({
+    t: english.getFixedT('en', namespace),
+    i18n: { language: 'en' },
+  }),
+}));
+vi.mock('@/lib/migrations/tenantExportActions', () => actions);
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ options, value, onValueChange, id }: any) => (
+    <select id={id} value={value} onChange={event => onValueChange(event.target.value)}>
+      {options.map((option: any) => (
+        <option key={option.value} value={option.value}>{option.label}</option>
+      ))}
+    </select>
+  ),
+}));
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, onCheckedChange }: any) => (
+    <input id={id} type="checkbox" checked={checked} onChange={event => onCheckedChange(event.target.checked)} />
+  ),
+}));
+
+const ExportsHome = (await import('@/components/settings/migrations/ExportsHome')).default;
+const ExportDetail = (await import('@/components/settings/migrations/ExportDetail')).default;
+const NewExportDialog = (await import('@/components/settings/migrations/NewExportDialog')).default;
+
+const exportRecord = (overrides: Partial<TenantExportJobRecord> = {}): TenantExportJobRecord => ({
+  exportJobId: 'export-1',
+  requestedBy: 'user-1',
+  state: 'completed',
+  formats: ['amp', 'csv'],
+  includeFiles: true,
+  profile: 'tenant_owner',
+  jobId: 'job-1',
+  packageId: 'package-1',
+  progress: null,
+  rowCounts: { tickets: 42 },
+  exclusions: [],
+  artifacts: [
+    { kind: 'amp', fileId: 'file-amp', fileName: 'export.amp', size: 2048, sha256: 'a'.repeat(64) },
+    { kind: 'csv', fileId: 'file-csv', fileName: 'export-csv.zip', size: 1024, sha256: 'b'.repeat(64) },
+  ],
+  error: null,
+  errorCode: null,
+  errorValues: null,
+  queuedAt: '2026-12-07T10:00:00.000Z',
+  startedAt: '2026-12-07T10:00:01.000Z',
+  cancelRequestedAt: null,
+  completedAt: '2026-12-07T10:05:00.000Z',
+  expiresAt: '2026-12-14T10:05:00.000Z',
+  createdAt: '2026-12-07T10:00:00.000Z',
+  updatedAt: '2026-12-07T10:05:00.000Z',
+  ...overrides,
+});
+
+const list = (exports: TenantExportJobRecord[], overrides: Partial<{ canManage: boolean }> = {}) => ({
+  exports,
+  active: exports.find(record => ['queued', 'running'].includes(record.state)) ?? null,
+  userNames: { 'user-1': 'Ada Lovelace' },
+  canManage: overrides.canManage ?? true,
+});
+
+const estimate = (overrides: Partial<TenantExportEstimate> = {}): TenantExportEstimate => ({
+  entities: [{ entity: 'tickets', count: 4200 }, { entity: 'contacts', count: 120 }],
+  totalRows: 4320,
+  fileCount: 18,
+  fileBytes: 5_000_000,
+  exceeded: [],
+  notices: [],
+  fitsWithFiles: true,
+  fitsRecordsOnly: true,
+  ...overrides,
+});
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  await english.init({
+    lng: 'en',
+    defaultNS: 'msp/settings',
+    resources: { en: { 'msp/settings': englishSettings } },
+  });
+  actions.estimateTenantExport.mockResolvedValue(estimate());
+  actions.startTenantExport.mockResolvedValue({ exportJobId: 'export-2' });
+  actions.cancelTenantExport.mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+describe('the exports history (T050, T053, T055, T057, T059)', () => {
+  it('explains both formats when there is nothing to show yet', async () => {
+    actions.listTenantExports.mockResolvedValue(list([]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+
+    expect(await screen.findByText('No exports yet')).toBeTruthy();
+    expect(screen.getByText(/An AMP package \(\.amp\)/)).toBeTruthy();
+    expect(screen.getByText(/A CSV bundle is a ZIP/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Read the AMP package reference' })).toBeTruthy();
+  });
+
+  it('offers both downloads and the expiry of a completed export', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord()]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+
+    expect(await screen.findByRole('button', { name: 'Download AMP package' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download CSV bundle' })).toBeTruthy();
+    expect(screen.getByText('Completed')).toBeTruthy();
+    expect(screen.getByText('3 KB')).toBeTruthy();
+  });
+
+  it('offers no download for an expired export, only another run', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord({ state: 'expired' })]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+
+    expect(await screen.findByRole('button', { name: 'Run again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
+  });
+
+  it('refuses a second export while one is running, and says why', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord({ state: 'running', artifacts: [], expiresAt: null })]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+
+    const start = await screen.findByRole('button', { name: 'New export' });
+    expect(start.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/One export runs at a time/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+
+  // import_export:read sees the history and nothing that would change it.
+  it('shows a read-only user the history with no controls', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord()], { canManage: false }));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+
+    expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New export' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
+  // The reason is a code plus values on the row, so it reads as a sentence in
+  // the admin's language rather than the worker's English.
+  it('states why an export failed instead of showing the server sentence', async () => {
+    actions.listTenantExports.mockResolvedValue(list([
+      exportRecord({
+        state: 'failed',
+        artifacts: [],
+        expiresAt: null,
+        error: 'The AMP rowsPerEntity limit of 500000 was exceeded while exporting tickets.',
+        errorCode: 'LIMIT',
+        errorValues: { limit: 'rowsPerEntity', value: 500_000, entity: 'tickets' },
+      }),
+    ]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+
+    expect(await screen.findByText(/Tickets has more records than the 500,000/)).toBeTruthy();
+    expect(screen.queryByText(/rowsPerEntity/)).toBeNull();
+  });
+
+  // "Run again" in a detail view hands the list this flag; one dialog serves both.
+  it('opens the dialog when another surface asked for a new export', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord({ state: 'failed', artifacts: [] })]));
+    const handled = vi.fn();
+    render(<ExportsHome onSelectExport={vi.fn()} startNewExport onNewExportHandled={handled} />);
+
+    expect(await screen.findByText('New export', { selector: 'h2, h3, div' })).toBeTruthy();
+    await waitFor(() => expect(actions.estimateTenantExport).toHaveBeenCalled());
+    expect(handled).toHaveBeenCalled();
+  });
+
+  it('does not open it while an export is already running', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord({ state: 'running', artifacts: [] })]));
+    render(<ExportsHome onSelectExport={vi.fn()} startNewExport onNewExportHandled={vi.fn()} />);
+
+    await screen.findByText('Running');
+    expect(actions.estimateTenantExport).not.toHaveBeenCalled();
+  });
+});
+
+describe('the new export dialog (T051, T052)', () => {
+  it('shows the estimate and starts what was chosen', async () => {
+    const onStarted = vi.fn();
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
+
+    expect(await screen.findByText(/4,320 records · 18 files/)).toBeTruthy();
+    expect(screen.getByText('Tickets')).toBeTruthy();
+
+    await userEvent.selectOptions(screen.getByLabelText('Format'), 'csv');
+    await userEvent.click(screen.getByLabelText('Include files'));
+    await userEvent.click(screen.getByRole('button', { name: 'Start export' }));
+
+    await waitFor(() =>
+      expect(actions.startTenantExport).toHaveBeenCalledWith({ formats: ['csv'], includeFiles: false })
+    );
+    expect(onStarted).toHaveBeenCalledWith('export-2');
+  });
+
+  it('offers records only when the files cannot fit, and turns them off', async () => {
+    actions.estimateTenantExport.mockResolvedValue(estimate({
+      fileBytes: 2_000_000_000,
+      exceeded: [{ limit: 'packageBytes', value: 1_073_741_824, actual: 2_000_000_000 }],
+      fitsWithFiles: false,
+      fitsRecordsOnly: true,
+    }));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+
+    expect(await screen.findByText(/more than the 1,073,741,824 bytes one package may hold/)).toBeTruthy();
+    expect(screen.getByText(/Export records only and the export will fit/)).toBeTruthy();
+    expect((screen.getByLabelText('Include files') as HTMLInputElement).checked).toBe(false);
+  });
+
+  // An oversize attachment is excluded by the exporter and declared; asking for
+  // everything must not quietly become a records-only export.
+  it('keeps the files when one attachment is over the per-file limit', async () => {
+    actions.estimateTenantExport.mockResolvedValue(estimate({
+      notices: [{ limit: 'attachmentBytes', value: 104_857_600, actual: 1 }],
+    }));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+
+    expect(await screen.findByText(/1 file\(s\) are larger than the 104,857,600-byte per-file limit/)).toBeTruthy();
+    expect(screen.queryByText(/Export records only and the export will fit/)).toBeNull();
+    expect((screen.getByLabelText('Include files') as HTMLInputElement).checked).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    await waitFor(() =>
+      expect(actions.startTenantExport).toHaveBeenCalledWith({ formats: ['amp', 'csv'], includeFiles: true })
+    );
+  });
+});
+
+describe('one export in detail (T055, T056, T058)', () => {
+  const details = (record: TenantExportJobRecord, overrides: Record<string, unknown> = {}) => ({
+    export: record,
+    downloads: [{ downloadId: 'download-1', artifactKind: 'amp', userId: 'user-1', downloadedAt: '2026-12-07T11:00:00.000Z' }],
+    userNames: { 'user-1': 'Ada Lovelace' },
+    canManage: true,
+    ...overrides,
+  });
+
+  it('lists counts, artifacts with their digests and who downloaded them', async () => {
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({
+      exclusions: [{ reason: 'secret', detail: 'Credential vault material…', code: 'CREDENTIALS' }],
+    })));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+
+    expect(await screen.findByText('Records exported')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('a'.repeat(64))).toBeTruthy();
+    expect(screen.getByText(/Credential vault material and connection secrets are never exported/)).toBeTruthy();
+    expect(screen.getByText('Download history')).toBeTruthy();
+    expect(screen.getAllByText('Ada Lovelace').length).toBeGreaterThan(0);
+  });
+
+  // The label promised another export; it has to ask for one.
+  it('asks for another export from a failed one, and not from a completed one', async () => {
+    const onRunAgain = vi.fn();
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({
+      state: 'failed',
+      artifacts: [],
+      error: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
+      errorCode: 'RUNNER_LOST',
+    })));
+    const failed = render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={onRunAgain} />);
+
+    expect(await screen.findByText(/The worker running this export reported a failure/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }));
+    expect(onRunAgain).toHaveBeenCalled();
+
+    failed.unmount();
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord()));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={onRunAgain} />);
+    expect(await screen.findByRole('button', { name: 'Download AMP package' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+  });
+
+  it('cancels a running export from its detail view', async () => {
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({ state: 'running', artifacts: [] })));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(actions.cancelTenantExport).toHaveBeenCalledWith('export-1');
+  });
+});

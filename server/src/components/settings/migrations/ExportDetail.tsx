@@ -67,6 +67,9 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
 
   const record = details?.export ?? null;
   const active = record ? ['queued', 'running'].includes(record.state) : false;
+  // The same states the history row offers it in, under the same label: a
+  // completed export is downloaded, not run again.
+  const canRunAgain = record ? ['failed', 'cancelled', 'expired'].includes(record.state) : false;
 
   useEffect(() => {
     if (!active) return undefined;
@@ -116,7 +119,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
               {t('importExport.export.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
           )}
-          {details?.canManage && !active && (
+          {details?.canManage && canRunAgain && (
             <Button id="tenant-export-detail-run-again-button" variant="outline" size="sm" onClick={onRunAgain}>
               {t('importExport.export.actions.runAgain', { defaultValue: 'Run again' })}
             </Button>

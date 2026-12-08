@@ -29,12 +29,15 @@ const ACTIVE_REFRESH_MS = 5_000;
 
 interface ExportsHomeProps {
   onSelectExport: (exportJobId: string) => void;
+  /** Open the new-export dialog as soon as the history is known: "Run again" from a detail view. */
+  startNewExport?: boolean;
+  onNewExportHandled?: () => void;
 }
 
 export const exportTotalBytes = (record: TenantExportJobRecord): number =>
   record.artifacts.reduce((total, artifact) => total + artifact.size, 0);
 
-const ExportsHome = ({ onSelectExport }: ExportsHomeProps): React.JSX.Element => {
+const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: ExportsHomeProps): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
   const [list, setList] = useState<TenantExportList | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -66,6 +69,15 @@ const ExportsHome = ({ onSelectExport }: ExportsHomeProps): React.JSX.Element =>
       isMounted.current = false;
     };
   }, [load]);
+
+  // "Run again" elsewhere asks for this dialog; it waits for the history so an
+  // export that is already running refuses the second one quietly instead of
+  // offering a start the database would reject.
+  useEffect(() => {
+    if (!startNewExport || !list) return;
+    onNewExportHandled?.();
+    if (list.canManage && !list.active) setNewExportOpen(true);
+  }, [startNewExport, list, onNewExportHandled]);
 
   // A running export reports its progress on its row, so the view polls while
   // one is active and stops as soon as it ends.
