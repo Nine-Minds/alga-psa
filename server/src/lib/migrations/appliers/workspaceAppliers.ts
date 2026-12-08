@@ -6,7 +6,7 @@ import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEnti
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { WORKSPACE_MAPPING } from '../workspaceMapping';
-import { DOCUMENT_TARGET_TYPES } from '../workspaceExport';
+import { DOCUMENT_TARGET_TYPES, folderRuleEntityType } from '../workspaceExport';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
 
@@ -71,7 +71,9 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by = context.actorUserId; }
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
-      const nativeType = Object.entries(DOCUMENT_TARGET_TYPES).reverse().find(([, entity]) => entity === payload.kind)?.[0];
+      // A rule for content AMP has no entity for travels under the native
+      // namespace; the producer's own value is restored as it stood.
+      const nativeType = folderRuleEntityType(payload.kind);
       if (!nativeType) throw new Error('Unsupported document folder rule kind');
       native.entity_type = nativeType;
     }

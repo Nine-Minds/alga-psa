@@ -364,8 +364,10 @@ export async function exportWorkspaceRecords(
     const target = DOCUMENT_TARGET_TYPES[String(row.kind)];
     if (!target) {
       // A rule for a native kind AMP does not classify is still this tenant's own
-      // filing convention; only the co-managed boundary drops it.
-      if (profile.includeUnclassifiedFolderRules) return [row];
+      // filing convention; only the co-managed boundary drops it. It travels
+      // namespaced, never as a bare value a reader would mistake for an AMP
+      // entity name and an importer would refuse.
+      if (profile.includeUnclassifiedFolderRules) return [{ ...row, kind: `${NATIVE_FOLDER_RULE_KIND_PREFIX}${row.kind}` }];
       exclude('commercial', 'A folder rule for commercial or unclassified content was omitted.', { code: 'FOLDER_RULE_UNCLASSIFIED' });
       return [];
     }
@@ -407,6 +409,38 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
 
 function timestamp(value: unknown): string | null {
   return value == null ? null : new Date(String(value)).toISOString();
+}
+
+/**
+ * A folder rule may file content AMP has no entity for (a contract, a quote).
+ * The rule is still the tenant's own filing convention, so its kind travels
+ * under this namespace: a reader can tell a producer's native vocabulary from
+ * an AMP entity name, and an importer restores the native value instead of
+ * refusing a record it cannot classify.
+ */
+export const NATIVE_FOLDER_RULE_KIND_PREFIX = 'native:';
+
+/** The native entity type a namespaced folder-rule kind carries, or null when the kind is AMP's own. */
+export function nativeFolderRuleKind(kind: unknown): string | null {
+  const value = String(kind ?? '');
+  if (!value.startsWith(NATIVE_FOLDER_RULE_KIND_PREFIX)) return null;
+  return value.slice(NATIVE_FOLDER_RULE_KIND_PREFIX.length) || null;
+}
+
+/**
+ * The native `document_default_folders.entity_type` a folder-rule record files
+ * for: the producer's own value when the kind is namespaced, otherwise the
+ * native kind behind an AMP entity name. Null for a kind that is neither, which
+ * the applier refuses rather than guesses at.
+ */
+export function folderRuleEntityType(kind: unknown): string | null {
+  return (
+    nativeFolderRuleKind(kind) ??
+    Object.entries(DOCUMENT_TARGET_TYPES)
+      .reverse()
+      .find(([, entity]) => entity === kind)?.[0] ??
+    null
+  );
 }
 
 /** Native association kinds are translated to AMP entity names at the producer boundary. */

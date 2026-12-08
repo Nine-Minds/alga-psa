@@ -325,6 +325,10 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 
 `document_links.target_type` names an AMP entity table and `target_id` must resolve to a record
 in that table. This is a typed polymorphic relationship, not a native entity discriminator.
+`document_folder_rules.kind` names an AMP entity table in the same way; a rule that files content
+AMP has no entity for carries the producer's own value under the `native:` namespace
+(`native:contract`), which a consumer either restores natively or reports as unsupported. A bare
+value outside AMP's vocabulary is not conforming.
 `time_records` and `calendar_entries` may name a ticket or work item, never both.
 `files.size` must equal its one attachment's size. Multiple file identities can share content;
 there is one binary ZIP entry per digest. Other entities can own attachments directly.

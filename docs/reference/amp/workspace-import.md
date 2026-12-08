@@ -86,7 +86,8 @@ import.
 **Profile.** The export uses the **tenant-owner** profile of `WorkspaceExportProfile`
 (`server/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as
 the co-managed customer-admin export, but without the co-managed admission boundary: private, draft
-and unclassified documents and their bytes travel, unclassified folder rules travel, and no
+and unclassified documents and their bytes travel, unclassified folder rules travel (their kind
+namespaced as `native:<entity_type>`, which the importer restores), and no
 msp_private redaction is applied to conversation attachments — the exporting tenant owns the
 conversation store it reads, so its own `organization_private` thread files travel, and the package
 says so: the statement about MSP-private stores is replaced by one about the stores, authorizations
