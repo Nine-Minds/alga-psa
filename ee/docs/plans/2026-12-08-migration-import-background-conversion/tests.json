@@ -1,0 +1,219 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "C02",
+    "description": "Unit: in-request conversion above the stopgap threshold is refused before any parsing",
+    "featureIds": [
+      "F001"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "commitGroup": "C03",
+    "description": "DB integration: a migration-source upload session completes into a system-artifact file with no document row; a document upload creates its session with purpose document and still produces a document",
+    "featureIds": [
+      "F002",
+      "F004",
+      "F005",
+      "F033"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "commitGroup": "C03",
+    "description": "DB integration: creating a migration-source session without import_export:manage is refused",
+    "featureIds": [
+      "F003"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "commitGroup": "C05",
+    "description": "DB integration: job-creation endpoint persists the job with its source metadata and schedules migration_prepare",
+    "featureIds": [
+      "F009",
+      "F012",
+      "F014"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "commitGroup": "C04",
+    "description": "DB integration: job-creation endpoint rejects a file id owned by another tenant and an incomplete ConnectWise file set",
+    "featureIds": [
+      "F010",
+      "F011"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "commitGroup": "C05",
+    "description": "DB integration: migration_prepare converts a six-file ConnectWise fixture from storage, the server stages it without re-validating, and the job ends in needs_configuration",
+    "featureIds": [
+      "F015",
+      "F016",
+      "F017",
+      "F018",
+      "F021"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "commitGroup": "C05",
+    "description": "DB integration: staging refuses a validation result whose checksum does not match the stored package",
+    "featureIds": [
+      "F034"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "commitGroup": "C05",
+    "description": "DB integration: migration_prepare on a package that fails validation ends rejected with findings persisted on the job",
+    "featureIds": [
+      "F021",
+      "F022"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T009",
+    "commitGroup": "C05",
+    "description": "Integration: the host event loop answers a timer within one second while a large fixture converts in the worker thread",
+    "featureIds": [
+      "F019"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T010",
+    "commitGroup": "C05",
+    "description": "Integration: a conversion that exceeds the memory ceiling fails the job with the memory reason and leaves the host process running",
+    "featureIds": [
+      "F020"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T011",
+    "commitGroup": "C05",
+    "description": "DB integration: re-running migration_prepare for a staged job changes nothing; re-running after a simulated crash completes from stored sources and leaves no temp files",
+    "featureIds": [
+      "F023",
+      "F024"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T012",
+    "commitGroup": "C07",
+    "description": "Temporal: migration_prepare is handled natively by the worker and is absent from the forwarded-handler set (extended to migration_apply in C11)",
+    "featureIds": [
+      "F026",
+      "F043",
+      "F044"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T013",
+    "commitGroup": "C08",
+    "description": "Unit: streaming conversion of the existing ConnectWise, MSP Manager and spreadsheet fixtures yields packages equal to the current converter's, including diagnostics",
+    "featureIds": [
+      "F040",
+      "F038",
+      "F039"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T014",
+    "commitGroup": "C08",
+    "description": "Integration: converting a generated large CSV keeps peak heap under a fixed bound that does not grow with row count",
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T015",
+    "commitGroup": "C11",
+    "description": "DB integration: apply run through the worker entry point creates clients, contacts, tickets, comments and assets from a fixture package, and a second run after a forced interruption skips applied records",
+    "featureIds": [
+      "F041",
+      "F042",
+      "F045",
+      "F046"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T016",
+    "commitGroup": "C06",
+    "description": "UI: dialog uploads files through the session client, shows progress, creates the job and closes; job detail shows findings for a failed conversion",
+    "featureIds": [
+      "F006",
+      "F007",
+      "F029",
+      "F031"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T017",
+    "commitGroup": "C09",
+    "description": "Unit: validator accepts a package with more than 500,000 rows of one entity and rejects one over the new per-entity and per-package limits",
+    "featureIds": [
+      "F048"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T018",
+    "commitGroup": "C09",
+    "description": "DB integration: a converted package between 250 MB and the storage upload limit is stored and staged; one over the limit fails the job with the size reason, and an oversized source file is refused at session creation",
+    "featureIds": [
+      "F049",
+      "F050",
+      "F051"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T019",
+    "commitGroup": "C09",
+    "description": "Unit: workspace export still refuses an entity over its export bound after the import limit is raised",
+    "featureIds": [
+      "F052"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T020",
+    "commitGroup": "C01",
+    "description": "Benchmark smoke: the script runs a small generated set end to end and emits wall time, event-loop delay and peak memory for each stage",
+    "featureIds": [
+      "F054",
+      "F055",
+      "F056"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T021",
+    "commitGroup": "C10",
+    "description": "DB integration: staging run through the worker entry point stages a fixture package identically to server staging (same staged rows and validation outcome)",
+    "featureIds": [
+      "F059",
+      "F060"
+    ],
+    "implemented": false
+  }
+]
