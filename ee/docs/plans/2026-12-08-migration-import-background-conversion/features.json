@@ -739,5 +739,16 @@
       "FR12"
     ],
     "implemented": true
+  },
+  {
+    "id": "F074",
+    "area": "Upload surface",
+    "commitGroup": "C06",
+    "description": "The published REST artifacts stop advertising the two deleted body-carrying migration endpoints and list the job-creation endpoint that replaced them",
+    "prdRefs": [
+      "FR7",
+      "FR5"
+    ],
+    "implemented": true
   }
 ]

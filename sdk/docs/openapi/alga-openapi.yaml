@@ -97150,45 +97150,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /api/migrations/spreadsheet:
-    post:
-      summary: POST migrations
-      description: This operation was generated automatically from the route
-        inventory. Replace with canonical OpenAPI metadata.
-      tags:
-        - migrations
-      extensions:
-        x-generated-from: docs/openapi/route-inventory.json
-        x-placeholder: true
-      x-alga-products: []
-      requestBody:
-        description: Placeholder request body
-        required: true
-        content:
-          application/json:
-            description: Placeholder request body
-            schema:
-              $ref: "#/components/schemas/PlaceholderObject"
-      responses:
-        "201":
-          description: Placeholder success response
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PlaceholderObject"
-        "401":
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /api/migrations/upload:
+  /api/migrations/jobs:
     post:
       summary: POST migrations
       description: This operation was generated automatically from the route

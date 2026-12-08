@@ -323,5 +323,14 @@
       "F073"
     ],
     "implemented": true
+  },
+  {
+    "id": "T034",
+    "commitGroup": "C06",
+    "description": "Unit: neither deleted migration route has a handler, and the route inventory, schema coverage and the three published OpenAPI specs name /api/migrations/jobs instead of them",
+    "featureIds": [
+      "F074"
+    ],
+    "implemented": true
   }
 ]
