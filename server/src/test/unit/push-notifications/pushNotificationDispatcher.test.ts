@@ -12,17 +12,27 @@ vi.mock('../../../lib/pushNotifications/pushTokenService', async (importOriginal
 }));
 
 vi.mock('../../../lib/pushNotifications/expoPushService', () => ({
-  buildTicketPushMessage: (params: { expoPushToken: string; title: string; body: string; ticketId: string; tenant: string }) => ({
+  buildTicketPushMessage: (params: { expoPushToken: string; title: string; body: string; ticketId: string; tenant: string; priority?: string }) => ({
     to: params.expoPushToken,
     title: params.title,
     body: params.body,
     data: { ticketId: params.ticketId },
   }),
-  buildTaskPushMessage: (params: { expoPushToken: string; title: string; body: string; taskId: string; tenant: string }) => ({
+  buildTaskPushMessage: (params: { expoPushToken: string; title: string; body: string; taskId: string; tenant: string; priority?: string }) => ({
     to: params.expoPushToken,
     title: params.title,
     body: params.body,
     data: { taskId: params.taskId, url: `alga://project-task/${params.taskId}` },
+  }),
+  buildGenericPushMessage: (params: { expoPushToken: string; title: string; body: string; tenant: string; priority?: string; link?: string | null }) => ({
+    to: params.expoPushToken,
+    title: params.title,
+    body: params.body,
+    data: {
+      kind: 'generic',
+      ...(params.link?.trim() ? { link: params.link.trim() } : {}),
+      priority: params.priority ?? 'normal',
+    },
   }),
   sendPushNotifications: (...args: unknown[]) => mockSendPush(...args),
 }));
@@ -275,6 +285,184 @@ describe('pushNotificationDispatcher', () => {
       });
       expect(mockSendPush).toHaveBeenCalledWith(
         [expect.objectContaining({ data: { ticketId: '99999999-8888-4777-8666-555555555555' } })],
+        baseNotification.tenant,
+      );
+    });
+  });
+
+  describe('SLA, board notification, and workflow-custom templates (F008)', () => {
+    const ticketId = '12345678-1234-4123-8123-123456789abc';
+
+    beforeEach(() => {
+      mockGetActiveTokens.mockResolvedValue([
+        { expo_push_token: 'ExponentPushToken[t]', device_id: 'd', platform: 'ios', push_priority_threshold: 'low' },
+      ]);
+      mockSendPush.mockResolvedValue(undefined);
+    });
+
+    it.each(['sla-warning', 'sla-breach', 'sla-escalation'])(
+      'pushes %s using snake_case metadata.ticket_id even when link is omitted',
+      async (template) => {
+        await triggerPushForNotification({
+          ...baseNotification,
+          template_name: template,
+          link: null,
+          metadata: { ticket_id: ticketId.toUpperCase(), sla_template: template },
+        });
+
+        expect(mockSendPush).toHaveBeenCalledWith(
+          [expect.objectContaining({ data: { ticketId } })],
+          baseNotification.tenant,
+        );
+      },
+    );
+
+    it.each(['sla-warning', 'sla-breach', 'sla-escalation'])(
+      'falls back to link extraction for %s when metadata has no ticket id',
+      async (template) => {
+        await triggerPushForNotification({
+          ...baseNotification,
+          template_name: template,
+          link: `/msp/tickets/${ticketId}`,
+          metadata: null,
+        });
+
+        expect(mockSendPush).toHaveBeenCalledWith(
+          [expect.objectContaining({ data: { ticketId } })],
+          baseNotification.tenant,
+        );
+      },
+    );
+
+    it.each(['ticket-board-customer-reply', 'ticket-board-unassigned-escalation'])(
+      'pushes %s as a ticket notification',
+      async (template) => {
+        await triggerPushForNotification({
+          ...baseNotification,
+          template_name: template,
+          link: `/msp/tickets/${ticketId}`,
+          metadata: { ticketId },
+        });
+
+        expect(mockSendPush).toHaveBeenCalledWith(
+          [expect.objectContaining({ data: { ticketId } })],
+          baseNotification.tenant,
+        );
+      },
+    );
+
+    it('pushes workflow-custom as a ticket push when linked to a ticket via link or metadata', async () => {
+      await triggerPushForNotification({
+        ...baseNotification,
+        template_name: 'workflow-custom',
+        title: 'Ticket Escalated',
+        message: 'Check ticket immediately',
+        link: `/msp/tickets/${ticketId}`,
+        metadata: { source: 'workflow', run_id: 'run-1' },
+      });
+
+      expect(mockSendPush).toHaveBeenCalledWith(
+        [expect.objectContaining({
+          title: 'Ticket Escalated',
+          body: 'Check ticket immediately',
+          data: { ticketId },
+        })],
+        baseNotification.tenant,
+      );
+
+      mockSendPush.mockClear();
+      await triggerPushForNotification({
+        ...baseNotification,
+        template_name: 'workflow-custom',
+        link: null,
+        metadata: { source: 'workflow', ticket_id: ticketId },
+      });
+
+      expect(mockSendPush).toHaveBeenCalledWith(
+        [expect.objectContaining({ data: { ticketId } })],
+        baseNotification.tenant,
+      );
+    });
+
+    it('pushes workflow-custom as a generic push when not linked to a ticket', async () => {
+      await triggerPushForNotification({
+        ...baseNotification,
+        template_name: 'workflow-custom',
+        title: 'Daily Summary',
+        message: 'All jobs passed',
+        link: '/msp/dashboard',
+        metadata: { source: 'workflow', run_id: 'run-2' },
+      });
+
+      expect(mockSendPush).toHaveBeenCalledWith(
+        [expect.objectContaining({
+          title: 'Daily Summary',
+          body: 'All jobs passed',
+          data: { kind: 'generic', link: '/msp/dashboard', priority: 'normal' },
+        })],
+        baseNotification.tenant,
+      );
+
+      mockSendPush.mockClear();
+      await triggerPushForNotification({
+        ...baseNotification,
+        template_name: 'workflow-custom',
+        title: 'Ping',
+        message: 'No link attached',
+        link: null,
+        metadata: { source: 'workflow' },
+      });
+
+      expect(mockSendPush).toHaveBeenCalledWith(
+        [expect.objectContaining({
+          data: { kind: 'generic', priority: 'normal' },
+        })],
+        baseNotification.tenant,
+      );
+    });
+
+    it.each([
+      'sla-warning',
+      'sla-breach',
+      'sla-escalation',
+      'ticket-board-customer-reply',
+      'ticket-board-unassigned-escalation',
+      'workflow-custom',
+    ])('honors per-device push_priority_threshold for %s', async (template) => {
+      mockGetActiveTokens.mockResolvedValue([
+        { expo_push_token: 'ExponentPushToken[low]', device_id: 'd1', platform: 'ios', push_priority_threshold: 'low' },
+        { expo_push_token: 'ExponentPushToken[normal]', device_id: 'd2', platform: 'android', push_priority_threshold: 'normal' },
+        { expo_push_token: 'ExponentPushToken[high]', device_id: 'd3', platform: 'ios', push_priority_threshold: 'high' },
+      ]);
+
+      await triggerPushForNotification({
+        ...baseNotification,
+        template_name: template,
+        priority: 'normal',
+        link: template === 'workflow-custom' ? null : `/msp/tickets/${ticketId}`,
+      });
+
+      expect(mockSendPush).toHaveBeenLastCalledWith(
+        [
+          expect.objectContaining({ to: 'ExponentPushToken[low]' }),
+          expect.objectContaining({ to: 'ExponentPushToken[normal]' }),
+        ],
+        baseNotification.tenant,
+      );
+
+      await triggerPushForNotification({
+        ...baseNotification,
+        template_name: template,
+        priority: 'high',
+        link: template === 'workflow-custom' ? null : `/msp/tickets/${ticketId}`,
+      });
+
+      expect(mockSendPush).toHaveBeenLastCalledWith(
+        [
+          expect.objectContaining({ to: 'ExponentPushToken[low]' }),
+          expect.objectContaining({ to: 'ExponentPushToken[normal]' }),
+          expect.objectContaining({ to: 'ExponentPushToken[high]' }),
+        ],
         baseNotification.tenant,
       );
     });
