@@ -120,9 +120,20 @@ export async function createTestDbConnection(
   const databaseName = options.databaseName || TEST_DB_NAME;
   // The EE integration runner supplies a disposable CE+EE overlay. Every
   // per-file recreate must use it, not revert the database to CE-only schema.
-  const migrationsDir = options.migrationsDir || process.env.TEST_MIGRATIONS_DIR || path.join(serverRoot, 'migrations');
+  const defaultMigrationsDir = process.env.TEST_MIGRATIONS_DIR || path.join(serverRoot, 'migrations');
+  const migrationsDir = options.migrationsDir || defaultMigrationsDir;
   const seedsDir = options.seedsDir || path.join(serverRoot, 'seeds', 'dev');
   const runSeeds = options.runSeeds ?? true;
+
+  if (
+    options.migrationsDir &&
+    path.resolve(options.migrationsDir) !== path.resolve(defaultMigrationsDir) &&
+    (!options.databaseName || options.databaseName === TEST_DB_NAME)
+  ) {
+    throw new Error(
+      `createTestDbConnection({ migrationsDir }) must also pass an isolated databaseName (not ${TEST_DB_NAME}) so custom migrations do not corrupt subsequent suites`
+    );
+  }
 
   verifyTestDatabase(databaseName);
 

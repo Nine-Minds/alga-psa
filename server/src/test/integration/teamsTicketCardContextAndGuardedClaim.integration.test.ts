@@ -30,10 +30,13 @@ import { createClient, createTenant, createUser } from '../../../test-utils/test
  *   atomically under FOR UPDATE without mutating already-assigned tickets, preserves unguarded
  *   reassignment behavior, and records audit outcomes in teams_audit_events.
  */
+const CARD_CONTEXT_TEST_DB = 'test_database_teams_card_context';
+
 describe('T009: Teams chat ticket card context loader & guarded claim (integration)', () => {
   let db: Knex;
   let migrationsDir: string;
   let previousEdition: string | undefined;
+  let previousDbNameServer: string | undefined;
 
   let tenant: string;
   let otherTenant: string;
@@ -152,10 +155,15 @@ describe('T009: Teams chat ticket card context loader & guarded claim (integrati
 
   beforeAll(async () => {
     previousEdition = process.env.EDITION;
+    previousDbNameServer = process.env.DB_NAME_SERVER;
     process.env.EDITION = 'enterprise';
 
     migrationsDir = buildMergedEeMigrationsDir();
-    db = await createTestDbConnection({ migrationsDir });
+    db = await createTestDbConnection({
+      databaseName: CARD_CONTEXT_TEST_DB,
+      migrationsDir,
+    });
+    process.env.DB_NAME_SERVER = CARD_CONTEXT_TEST_DB;
     await destroyTenantConnection();
 
     tenant = await createTenant(db, `TeamsCardContext ${uuidv4().slice(0, 6)}`);
@@ -420,6 +428,11 @@ describe('T009: Teams chat ticket card context loader & guarded claim (integrati
       delete process.env.EDITION;
     } else {
       process.env.EDITION = previousEdition;
+    }
+    if (previousDbNameServer === undefined) {
+      delete process.env.DB_NAME_SERVER;
+    } else {
+      process.env.DB_NAME_SERVER = previousDbNameServer;
     }
     await destroyTenantConnection().catch(() => undefined);
     await db?.destroy().catch(() => undefined);
