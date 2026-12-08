@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
-const deleteSystemArtifact = vi.fn(async () => {});
+const deleteSystemArtifact = vi.fn(async (..._args: unknown[]) => true);
 const deleteFile = vi.fn(async () => {});
 vi.mock('@alga-psa/storage/StorageService', () => ({
   StorageService: {
-    deleteSystemArtifact: (...args: unknown[]) => deleteSystemArtifact(...(args as [])),
+    deleteSystemArtifact: (...args: unknown[]) => deleteSystemArtifact(...args),
     deleteFile: (...args: unknown[]) => deleteFile(...(args as [])),
   },
 }));
@@ -38,7 +38,8 @@ let fixture: ReturnType<typeof itilSqliteKnex>;
 let repository: InstanceType<typeof TenantExportJobRepository>;
 
 beforeEach(() => {
-  deleteSystemArtifact.mockClear();
+  deleteSystemArtifact.mockReset();
+  deleteSystemArtifact.mockResolvedValue(true);
   deleteFile.mockClear();
   fixture = itilSqliteKnex();
   fixture.sqlite.exec(SCHEMA);
@@ -126,7 +127,7 @@ describe('what an ended export still says about itself', () => {
 });
 
 describe('retention', () => {
-  it('deletes the bytes without announcing a document deletion, and is idempotent', async () => {
+  const expiredExport = async () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
     await repository.claim(record.exportJobId, 'runner-1');
     await repository.complete(record.exportJobId, {
@@ -136,9 +137,19 @@ describe('retention', () => {
       artifacts: ARTIFACTS,
       expiresAt: new Date('2020-06-01T00:00:00.000Z'),
     });
+    return record;
+  };
+
+  it('deletes the bytes without announcing a document deletion, and is idempotent', async () => {
+    const record = await expiredExport();
 
     expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
-    expect(deleteSystemArtifact.mock.calls.map(call => call[0])).toEqual(['file-amp', 'file-csv']);
+    // The tenant is passed, never inherited: this sweep runs with no tenant in
+    // async context, and a file row read without one cannot be deleted at all.
+    expect(deleteSystemArtifact.mock.calls).toEqual([
+      ['tenant-a', 'file-amp', 'user-a'],
+      ['tenant-a', 'file-csv', 'user-a'],
+    ]);
     // An export artifact was never a document; deleteFile would publish DOCUMENT_DELETED.
     expect(deleteFile).not.toHaveBeenCalled();
     expect((await repository.get(record.exportJobId))?.state).toBe('expired');
@@ -146,6 +157,30 @@ describe('retention', () => {
     deleteSystemArtifact.mockClear();
     expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
     expect(deleteSystemArtifact).not.toHaveBeenCalled();
+  });
+
+  // `expired` is the product's statement that the bytes are gone, and this sweep
+  // only ever selects `completed` rows: marking one whose deletion failed would
+  // leave a full copy of the book of business in storage with nothing to retry.
+  it('keeps a row whose bytes it could not delete, and sweeps it again', async () => {
+    const record = await expiredExport();
+    deleteSystemArtifact.mockRejectedValueOnce(new Error('storage provider unreachable'));
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    expect((await repository.get(record.exportJobId))?.state).toBe('completed');
+
+    deleteSystemArtifact.mockClear();
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect(deleteSystemArtifact.mock.calls.map(call => call[1])).toEqual(['file-amp', 'file-csv']);
+    expect((await repository.get(record.exportJobId))?.state).toBe('expired');
+  });
+
+  it('treats bytes storage has already lost as deleted', async () => {
+    const record = await expiredExport();
+    deleteSystemArtifact.mockResolvedValue(false);
+
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect((await repository.get(record.exportJobId))?.state).toBe('expired');
   });
 });
 

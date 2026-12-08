@@ -1,8 +1,15 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(),
-}));
+// A real AsyncLocalStorage, so a model call can be asked which tenant it ran in.
+vi.mock('@alga-psa/db', async () => {
+  const { AsyncLocalStorage } = await import('node:async_hooks');
+  const tenantContext = new AsyncLocalStorage<string | undefined>();
+  return {
+    createTenantKnex: vi.fn(),
+    runWithTenant: <T>(tenant: string, fn: () => Promise<T>) => tenantContext.run(tenant, fn),
+    tenantInContext: () => tenantContext.getStore(),
+  };
+});
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(),
@@ -45,6 +52,7 @@ vi.mock('file-type', () => ({
   supportedMimeTypes: new Set<string>(),
 }));
 
+import * as db from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { StorageProviderFactory } from '../src/StorageProviderFactory';
@@ -173,5 +181,51 @@ describe('StorageService.uploadFile workflow events', () => {
         ctx: expect.objectContaining({ tenantId: 'tenant-1' }),
       })
     );
+  });
+});
+
+/**
+ * A system artifact (a tenant export package) is deleted by background sweeps
+ * that hold no tenant in async context, and `file_stores` reads resolve their
+ * tenant from that context alone.
+ */
+describe('StorageService.deleteSystemArtifact', () => {
+  const tenantInContext = (db as unknown as { tenantInContext: () => string | undefined }).tenantInContext;
+  const providerDelete = vi.fn(async () => {});
+
+  beforeEach(() => {
+    providerDelete.mockClear();
+    vi.mocked(FileStoreModel.findById).mockReset();
+    vi.mocked(FileStoreModel.softDelete).mockReset();
+    vi.mocked(StorageProviderFactory.createProvider).mockResolvedValue({ delete: providerDelete } as any);
+    vi.mocked(createTenantKnex).mockResolvedValue({ knex: {}, tenant: 'tenant-1' } as any);
+    vi.mocked(publishWorkflowEvent).mockReset();
+  });
+
+  it('reads and deletes the row in the tenant it was given, with no caller context', async () => {
+    const seen: Array<string | undefined> = [];
+    vi.mocked(FileStoreModel.findById).mockImplementation(async () => {
+      seen.push(tenantInContext());
+      return { file_id: 'file-1', storage_path: 'tenant-1/files/export.amp' } as any;
+    });
+    vi.mocked(FileStoreModel.softDelete).mockImplementation(async () => {
+      seen.push(tenantInContext());
+      return {} as any;
+    });
+
+    expect(tenantInContext()).toBeUndefined();
+    await expect(StorageService.deleteSystemArtifact('tenant-1', 'file-1', 'user-1')).resolves.toBe(true);
+
+    expect(seen).toEqual(['tenant-1', 'tenant-1']);
+    expect(providerDelete).toHaveBeenCalledWith('tenant-1/files/export.amp');
+    // An artifact was never a document, so its deletion announces nothing.
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  });
+
+  it('reports a row that is already gone instead of failing the sweep', async () => {
+    vi.mocked(FileStoreModel.findById).mockResolvedValue(null as any);
+
+    await expect(StorageService.deleteSystemArtifact('tenant-1', 'file-1', 'user-1')).resolves.toBe(false);
+    expect(providerDelete).not.toHaveBeenCalled();
   });
 });

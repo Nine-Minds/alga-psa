@@ -128,9 +128,14 @@ at download time, requires a same-origin request, and streams the bytes under
 `Cache-Control: no-store`, `nosniff` and a sandbox CSP. Every download writes a
 `tenant_export_downloads` row. Artifacts expire 7 days after completion; the
 `tenant-export-retention` maintenance job deletes the bytes and marks the export `expired`, keeping
-who ran it and what it contained, including each artifact's size and digest. Artifact deletion goes
-through `StorageService.deleteSystemArtifact`: an export artifact is not a document, so no
-`DOCUMENT_DELETED` event is published for it, just as none is published when it is written.
+who ran it and what it contained, including each artifact's size and digest. `expired` is the
+product's statement that the bytes are gone, so a row whose deletion failed stays `completed` and is
+swept again — the download route refuses anything past `expires_at` meanwhile. Artifact deletion
+goes through `StorageService.deleteSystemArtifact(tenant, …)`, which takes its tenant as an argument
+rather than inheriting one (the maintenance fan-out calls its handlers with no tenant in async
+context, and a `file_stores` read without one cannot resolve a row at all); an export artifact is
+not a document, so no `DOCUMENT_DELETED` event is published for it, just as none is published when
+it is written.
 
 **One at a time.** `tenant_export_jobs` carries a partial unique index on `(tenant)` over the
 `queued` and `running` states, so starting an export is the slot claim and a second concurrent start

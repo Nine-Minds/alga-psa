@@ -46,7 +46,7 @@ async function validateUpload(origin: StorageArtifactOrigin | undefined, mimeTyp
     await validateFileConfig(mimeType, fileSize);
 }
 import { LocalProviderConfig, S3ProviderConfig } from './types/storage';
-import { createTenantKnex } from '@alga-psa/db';
+import { createTenantKnex, runWithTenant } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { isValidUUID } from '@alga-psa/validation';
 import {
@@ -589,10 +589,31 @@ export class StorageService {
      * (`uploadStream` with `origin: 'system-artifact'`) publishes no document
      * event either, so an artifact that was never a document does not announce
      * its deletion to the document indexer or to tenant workflow triggers.
+     *
+     * The tenant is a parameter, not an inherited async context: the callers are
+     * background sweeps (maintenance fan-out calls its handlers directly), and a
+     * row read with no tenant in context throws instead of deleting anything.
+     * Returns false when there is no such row left to delete, so an idempotent
+     * caller can tell "already gone" from "could not be deleted".
      */
-    static async deleteSystemArtifact(file_id: string, deleted_by_id: string, transaction?: Knex.Transaction): Promise<void> {
+    static async deleteSystemArtifact(
+        tenant: string,
+        file_id: string,
+        deleted_by_id: string,
+        transaction?: Knex.Transaction
+    ): Promise<boolean> {
         try {
-            await this.removeStoredFile(file_id, deleted_by_id, transaction);
+            return await runWithTenant(tenant, async () => {
+                const { knex: connection } = await createTenantKnex(tenant);
+                const knex = transaction ?? connection;
+                const fileRecord = await FileStoreModel.findById(knex, file_id);
+                if (!fileRecord) return false;
+                const provider = await StorageProviderFactory.createProvider();
+                // Both supported providers treat deleting an absent path as a success.
+                await provider.delete(fileRecord.storage_path);
+                await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
+                return true;
+            });
         } catch (error) {
             if (error instanceof StorageError) {
                 throw error;
