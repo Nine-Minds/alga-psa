@@ -219,6 +219,64 @@ raised limits, which are its last two groups.
   the appliers' `@alga-psa/assets/actions` import is still the one server-action
   dependency in the way.
 
+What that deferral costs, stated plainly so nobody reads this branch as the
+whole plan. Four of the PRD's acceptance criteria are **not** met yet:
+
+- "A source with more than 500,000 rows of one entity imports as one package" —
+  `AMP_LIMITS.rowsPerEntity` is still 500,000 (C09).
+- "Converting a multi-hundred-megabyte export keeps worker memory within the
+  configured ceiling" — at 5.4 KB of heap per source row, a 500 MiB CSV wants
+  about 27 GB against a 768 MB ceiling, so it fails the job with
+  `memory_limit` rather than converting (C08). Everything at or near the
+  incident's shape (57 MB, 76,700 rows, 568 MB peak) does convert, which is
+  what this branch set out to fix.
+- "In Enterprise no web pod runs conversion, validation, staging or apply" —
+  conversion and validation are native in the worker (C07); staging is still a
+  forwarded `migration_stage` job and apply is still forwarded (C10/C11).
+- The 250 MB `AMP_MAX_PACKAGE_BYTES` went away with the routes that used it, so
+  a stored package is already bounded by the 500 MiB storage upload limit alone
+  (part of F052). `docs/reference/amp/security.md` is still accurate because the
+  row limits have not moved; C09 is what changes both.
+
+## Review round (defects found after C05–C07, all fixed)
+
+- **Conversion notes were produced and discarded.** The thread returned
+  `conversionDiagnostics` and the handler dropped them, so an operator was no
+  longer told about a skipped row, an unresolved reference or a column carried
+  as a custom field — and the 13 `importExport.migration.conversion.*` strings
+  in every locale had no reader. They are persisted now as the job's
+  `conversion` report (bounded, with the count behind the bound, which the
+  thread also reports) and rendered by `MigrationJobDetail` through the same
+  translation map the dialog used.
+- **Abandoned uploads were swept by nothing.** The dialog commits every file
+  before it asks for a job, so a refusal from job creation left bytes with no
+  job row, no document row and no sweeper: `expireUploadSessions` only touches
+  `active`/`completing`, and `cleanupMigrationSources` walks `migration_jobs`.
+  `cleanupOrphanedMigrationUploads` now walks completed `migration-source`
+  sessions whose file no job names, after `AMP_RETENTION.abandonedPackageHours`
+  so a job still being created is never raced, and clears `file_id` as its
+  marker.
+- **The empty-package refusal was lost on the `.amp` path.** Only the converted
+  branch checked for importable rows. Both branches now ask
+  `requireImportableRecords` of the thread's row counts, so the host still
+  never opens a package to answer it. `MigrationStager.hasImportableRecords`
+  stays as the integration suite's package-shape helper and has no production
+  caller.
+- **Nothing serialized two prepare attempts.** `converting` must stay claimable
+  for a dead host's job, but a live attempt could be claimed beside itself —
+  pg-boss re-queues a job past its 15-minute default expiry. Two attempts hash
+  differently (`package_id: randomUUID()`, `created_at: now`), so the first
+  one's staging would re-hash the second one's bytes and fail with
+  `checksum_mismatch`. An attempt now stamps `updated_at` every minute and only
+  a claim unstamped for five may be taken over.
+- **The 4-hour activity timeout was unreachable.** `TemporalJobRunner`
+  hard-coded `workflowExecutionTimeout: '1h'`, so the workflow was terminated
+  while its activity kept writing to `migration_jobs` and the runner's `jobs`
+  row stayed `processing` with no reconciler. Both runners now read the
+  handler's declared `timeoutMs` — Temporal as the workflow budget for all
+  attempts, pg-boss as `expireInSeconds` — with the previous values as floors,
+  so no other job is cut shorter than it is today.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package
