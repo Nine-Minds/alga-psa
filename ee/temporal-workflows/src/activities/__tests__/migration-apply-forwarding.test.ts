@@ -110,6 +110,34 @@ describe('migration_prepare in the Temporal worker', () => {
     expect(mocks.wait).not.toHaveBeenCalled();
   });
 
+  it('lets a retryable preparation failure reach the activity retry policy', async () => {
+    await initializeJobHandlersForWorker();
+    const tenantId = randomUUID();
+    const jobId = randomUUID();
+    // The handler rethrows only what a second conversion could survive, and
+    // declares two attempts for it. A returned `{ success: false }` fails the
+    // workflow instead of the activity, so that policy would never apply.
+    mocks.prepare.mockRejectedValueOnce(new Error('Migration source file is no longer stored'));
+
+    await expect(executeJobHandler({
+      jobName: 'migration_prepare',
+      jobId,
+      tenantId,
+      jobExecutionId: randomUUID(),
+      data: { tenantId, userId: randomUUID(), migrationJobId: randomUUID() },
+    })).rejects.toThrow('Migration source file is no longer stored');
+
+    // Every other job keeps reporting a failure as a result.
+    mocks.publish.mockRejectedValueOnce(new Error('Redis unavailable'));
+    expect(await executeJobHandler({
+      jobName: 'migration_apply',
+      jobId,
+      tenantId,
+      jobExecutionId: randomUUID(),
+      data: { tenantId, userId: randomUUID(), migrationJobId: randomUUID() },
+    })).toEqual({ success: false, error: 'Redis unavailable' });
+  });
+
   it('still forwards staging, which writes through the server', async () => {
     await initializeJobHandlersForWorker();
     const tenantId = randomUUID();

@@ -696,5 +696,16 @@
       "FR22"
     ],
     "implemented": true
+  },
+  {
+    "id": "F070",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "A prepare failure the handler rethrows fails the Temporal activity, so its declared two attempts apply in Enterprise as they do in CE",
+    "prdRefs": [
+      "FR13",
+      "FR15"
+    ],
+    "implemented": true
   }
 ]

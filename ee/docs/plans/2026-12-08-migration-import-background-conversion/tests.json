@@ -278,5 +278,14 @@
       "F069"
     ],
     "implemented": true
+  },
+  {
+    "id": "T029",
+    "commitGroup": "C07",
+    "description": "Unit: executeJobHandler rethrows a migration_prepare handler failure and keeps returning success:false for every other job",
+    "featureIds": [
+      "F070"
+    ],
+    "implemented": true
   }
 ]

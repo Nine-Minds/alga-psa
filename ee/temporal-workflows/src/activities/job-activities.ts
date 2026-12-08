@@ -53,6 +53,22 @@ const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
 
+/**
+ * Jobs whose handler failure must reach Temporal's activity retry policy.
+ *
+ * `{ success: false }` fails the *workflow*, not the activity, so the per-job
+ * retry policy the workflow declares never applies to it. Quote finalization
+ * retries a failed server handoff that way; `migration_prepare` rethrows only
+ * the failures a second conversion could survive (a missing source, a timeout,
+ * a host with no worker file) and records every terminal one itself, so its
+ * declared two attempts are exactly what should happen here — and the pg-boss
+ * runner in CE already retries the same codes.
+ */
+const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
+  FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  MIGRATION_PREPARE_JOB,
+]);
+
 // Configure logger
 const logger = createLogger({
   level: process.env.LOG_LEVEL || 'info',
@@ -493,10 +509,7 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    // Quote finalization must use Temporal's activity retry policy when the
-    // server-side execution handoff fails. Returning success:false would fail
-    // the workflow without retrying this activity.
-    if (jobName === FINALIZE_LINK_ACCEPTED_QUOTE_JOB) {
+    if (ACTIVITY_RETRYING_JOBS.has(jobName)) {
       throw error;
     }
     return { success: false, error: errorMessage };
