@@ -102,6 +102,34 @@ describe('webhook payload fields', () => {
       task_name: 'Plan rollout',
     });
   });
+
+  it('allows selecting and projecting ticket_origin and source on ticket payloads', () => {
+    expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.ticket).toContain('ticket_origin');
+    expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.ticket).toContain('source');
+    expect(
+      payloadFieldsByEntitySchema.safeParse({
+        ticket: ['ticket_origin', 'source'],
+      }).success,
+    ).toBe(true);
+
+    const payload = {
+      ticket_id: 'ticket-1',
+      title: 'Alert',
+      ticket_origin: 'api',
+      source: 'ninjaone',
+    };
+
+    expect(applyPayloadAllowlist('ticket', payload, ['ticket_origin', 'source'])).toEqual({
+      ticket_id: 'ticket-1',
+      ticket_origin: 'api',
+      source: 'ninjaone',
+    });
+
+    expect(applyPayloadAllowlist('ticket', payload, ['title'])).toEqual({
+      ticket_id: 'ticket-1',
+      title: 'Alert',
+    });
+  });
 });
 
 describe('client / contact / client_location payload fields', () => {

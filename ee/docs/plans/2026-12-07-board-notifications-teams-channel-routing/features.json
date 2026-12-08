@@ -62,7 +62,7 @@
   {
     "id": "F011",
     "description": "Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook payloads expose ticket_origin and source in WEBHOOK_TICKET_PAYLOAD_FIELDS.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 3. Mobile Push, Unassigned Reply Fallback & Source Payload Fixes (CE)", "Implementation Stages & Slice Dependency Architecture > S2"]
   },
   {
