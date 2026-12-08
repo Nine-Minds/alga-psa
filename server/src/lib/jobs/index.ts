@@ -21,6 +21,7 @@ import { ReconcileBucketUsageJobData } from '@alga-psa/jobs/handlers/reconcileBu
 import { ReconcileHourBlockAllocationsJobData } from '@alga-psa/jobs/handlers/reconcileHourBlockAllocationsHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
 import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { TENANT_EXPORT_JOB_NAME, handleTenantExportJob, type TenantExportJobData } from '@/lib/migrations/tenantExportJob';
 import { EmailWebhookMaintenanceJobData } from './handlers/emailWebhookMaintenanceHandler';
 import { GoogleGmailWatchRenewalJobData } from '@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler';
 import { RenewalQueueProcessorJobData } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
@@ -154,6 +155,9 @@ export const initializeScheduler = async (storageService?: StorageService) => {
 
     // Register the AMP migration application handler
     jobScheduler.registerJobHandler<MigrationApplyJobData>('migration_apply', handleMigrationApplyJob);
+
+    // Self-serve tenant data export
+    jobScheduler.registerJobHandler<TenantExportJobData>(TENANT_EXPORT_JOB_NAME, handleTenantExportJob);
     
     jobScheduler.registerJobHandler<ProjectDateReadinessJobData>(PROJECT_DATE_READINESS_JOB, async (job: Job<ProjectDateReadinessJobData>) => {
       await projectDateReadinessHandler(job.data);

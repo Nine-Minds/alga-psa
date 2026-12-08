@@ -39,6 +39,7 @@ const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
+const TENANT_EXPORT_JOB = 'tenant_export';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
@@ -257,6 +258,9 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // AMP apply uses server-bound migration appliers and the tenant database
   // connection, so Temporal forwards it to the server's registered handler.
   registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true });
+  // A tenant data export reads the workspace through the server's extractors and
+  // writes to tenant storage, so Temporal forwards it like the AMP apply above.
+  registerForwardedJobHandler(TENANT_EXPORT_JOB, { strict: true });
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The

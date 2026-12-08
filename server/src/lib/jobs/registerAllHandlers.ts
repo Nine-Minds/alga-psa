@@ -20,6 +20,7 @@ import {
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
 import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { TENANT_EXPORT_JOB_NAME, handleTenantExportJob, type TenantExportJobData } from '@/lib/migrations/tenantExportJob';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -495,6 +496,21 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 3600000, // 1 hour for large packages
+    },
+    registerOpts
+  );
+
+  // Self-serve tenant data export. Not retried: a failed attempt has already
+  // recorded its reason and freed the per-tenant slot, and a second attempt
+  // would take a second snapshot rather than resume the first.
+  JobHandlerRegistry.register<TenantExportJobData & BaseJobData>(
+    {
+      name: TENANT_EXPORT_JOB_NAME,
+      handler: async (jobId, data) => {
+        await handleTenantExportJob({ id: jobId, data } as any);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 3600000, // 1 hour for a whole book of business with files
     },
     registerOpts
   );

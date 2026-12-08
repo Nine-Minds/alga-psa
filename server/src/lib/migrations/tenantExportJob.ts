@@ -1,85 +1,35 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
+import type { Job } from 'pg-boss';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { AMP_FORMAT_VERSION } from '@alga-psa/migration-spec';
+import { StorageService } from '@alga-psa/storage/StorageService';
+import { runWithTenant } from '@/lib/db';
+import { getConnection } from '@/lib/db/db';
+import { AmpExportService } from './AmpExportService';
+import { writeCsvBundle } from './csvBundle';
+import {
+  WorkspaceExportCancelledError,
+  WorkspaceExportLimitError,
+  type WorkspaceExportProgressUpdate,
+} from './workspaceExport';
+import {
+  TENANT_EXPORT_JOB_NAME,
+  TENANT_EXPORT_RETENTION_DAYS,
+  type TenantExportArtifact,
+  type TenantExportExclusion,
+  type TenantExportFormat,
+  type TenantExportJobRecord,
+  type TenantExportProfileName,
+  type TenantExportProgress,
+  type TenantExportState,
+  tenantExportStatesInto,
+} from './types';
 
-/** Artifacts expire this long after the export completed; the retention job then deletes the bytes. */
-export const TENANT_EXPORT_RETENTION_DAYS = 7;
-
-export const TENANT_EXPORT_JOB_NAME = 'tenant_export';
-
-export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
-export type TenantExportFormat = 'amp' | 'csv';
-export type TenantExportProfileName = 'tenant_owner';
-
-/** A stored artifact: the file-store id of the bytes, with the digest the download is checked against. */
-export interface TenantExportArtifact {
-  kind: TenantExportFormat;
-  fileId: string;
-  fileName: string;
-  size: number;
-  sha256: string;
-}
-
-/** What the runner has read so far; the exports view polls this while a job is active. */
-export interface TenantExportProgress {
-  entity: string | null;
-  entitiesDone: number;
-  entitiesTotal: number;
-  rows: number;
-  files: number;
-}
-
-export interface TenantExportExclusion {
-  reason: string;
-  detail: string;
-}
-
-export interface TenantExportJobRecord {
-  exportJobId: string;
-  requestedBy: string;
-  state: TenantExportState;
-  formats: TenantExportFormat[];
-  includeFiles: boolean;
-  profile: TenantExportProfileName;
-  jobId: string | null;
-  packageId: string | null;
-  progress: TenantExportProgress | null;
-  rowCounts: Record<string, number>;
-  exclusions: TenantExportExclusion[];
-  artifacts: TenantExportArtifact[];
-  error: string | null;
-  queuedAt: string | null;
-  startedAt: string | null;
-  cancelRequestedAt: string | null;
-  completedAt: string | null;
-  expiresAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/**
- * The only legal state moves. Every repository mutation derives its `WHERE
- * state IN (...)` from this map, so an illegal move (completed → running,
- * expired → completed) updates no row rather than rewriting history.
- */
-export const TENANT_EXPORT_TRANSITIONS: Readonly<Record<TenantExportState, readonly TenantExportState[]>> = Object.freeze({
-  queued: ['running', 'cancelled', 'failed'],
-  running: ['completed', 'failed', 'cancelled'],
-  completed: ['expired'],
-  failed: [],
-  cancelled: [],
-  expired: [],
-});
-
-export function canTransitionTenantExport(from: TenantExportState, to: TenantExportState): boolean {
-  return (TENANT_EXPORT_TRANSITIONS[from] ?? []).includes(to);
-}
-
-/** States an export may legally move into `to` from. */
-export function tenantExportStatesInto(to: TenantExportState): TenantExportState[] {
-  return (Object.keys(TENANT_EXPORT_TRANSITIONS) as TenantExportState[]).filter(from =>
-    canTransitionTenantExport(from, to)
-  );
-}
+export { TENANT_EXPORT_JOB_NAME };
 
 /** The per-tenant running slot is already taken; `tenant_export_jobs_active_uk` refused the insert. */
 export class TenantExportSlotTakenError extends Error {
@@ -347,4 +297,263 @@ export class TenantExportJobRepository {
       downloadedAt: timestamp(row.downloaded_at)!,
     }));
   }
+}
+
+export interface TenantExportJobData extends Record<string, unknown> {
+  tenantId: string;
+  userId: string;
+  exportJobId: string;
+  jobServiceId?: string;
+}
+
+/** A running export writes progress at most this often, so a long file capture is still visible. */
+const PROGRESS_INTERVAL_MS = 2_000;
+
+/** An export whose row has not been touched for this long had its worker die under it. */
+export const TENANT_EXPORT_STALE_MINUTES = 20;
+
+const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
+  amp: 'application/vnd.alga.amp+zip',
+  csv: 'application/zip',
+};
+
+async function sha256OfFile(path: string): Promise<string> {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(path), async source => {
+    for await (const chunk of source) hash.update(chunk as Buffer);
+  });
+  return hash.digest('hex');
+}
+
+/**
+ * Background tenant data export.
+ *
+ * Order of operations: claim the queued row for this attempt, take one
+ * repeatable-read snapshot, write every requested format from it, store each
+ * artifact under the tenant's storage prefix, then record the terminal state.
+ * Cancellation is honoured at entity and file boundaries and deletes whatever
+ * was already stored; any other failure records a readable reason. Either way
+ * the per-tenant slot is freed and the temporary directories are removed.
+ */
+export async function handleTenantExportJob(job: Job<TenantExportJobData>): Promise<void> {
+  const { tenantId, userId, exportJobId } = job.data;
+  if (!tenantId) throw new Error('tenantId is required in job payload');
+  if (!exportJobId) throw new Error('exportJobId is required in job payload');
+  if (!userId) throw new Error('userId is required in job payload');
+
+  await runWithTenant(tenantId, async () => {
+    const knex = await getConnection(tenantId);
+    const repository = new TenantExportJobRepository(knex, tenantId);
+    const runnerJobId = job.data.jobServiceId ?? job.id;
+    // Claim first: a duplicate or late delivery must not export twice.
+    if (!(await repository.claim(exportJobId, runnerJobId))) return;
+    const record = await repository.get(exportJobId);
+    if (!record) return;
+
+    const stored: TenantExportArtifact[] = [];
+    try {
+      const result = await runTenantExport({ knex, tenant: tenantId, userId, record, repository, stored });
+      await repository.complete(exportJobId, {
+        packageId: result.packageId,
+        rowCounts: result.rowCounts,
+        exclusions: result.exclusions,
+        artifacts: stored,
+        expiresAt: new Date(Date.now() + TENANT_EXPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000),
+      });
+    } catch (error) {
+      // A cancelled or failed export keeps no artifact: the bytes are a snapshot
+      // nobody asked for any more, and the row must not offer a download.
+      await discardArtifacts(stored, userId);
+      if (error instanceof WorkspaceExportCancelledError) {
+        await repository.markCancelled(exportJobId);
+        return;
+      }
+      await repository.fail(exportJobId, tenantExportFailureReason(error));
+      throw error;
+    }
+  });
+}
+
+/** What the history row shows a tenant admin; never a stack or a connection string. */
+export function tenantExportFailureReason(error: unknown): string {
+  if (error instanceof WorkspaceExportLimitError) return error.message;
+  const message = error instanceof Error ? error.message : String(error);
+  return message.trim().length > 0
+    ? message
+    : 'The export failed before it could be written. Try again; if it keeps failing, contact support.';
+}
+
+async function runTenantExport(context: {
+  knex: Knex;
+  tenant: string;
+  userId: string;
+  record: TenantExportJobRecord;
+  repository: TenantExportJobRepository;
+  stored: TenantExportArtifact[];
+}): Promise<{ packageId: string | null; rowCounts: Record<string, number>; exclusions: TenantExportExclusion[] }> {
+  const { knex, tenant, userId, record, repository, stored } = context;
+  const service = new AmpExportService(knex, tenant);
+
+  const progress: TenantExportProgress = { entity: null, entitiesDone: 0, entitiesTotal: 0, rows: 0, files: 0 };
+  let lastWrite = 0;
+  const signals = {
+    onProgress: async (update: WorkspaceExportProgressUpdate) => {
+      progress.entity = update.entity;
+      if (update.entitiesDone != null) progress.entitiesDone = update.entitiesDone;
+      if (update.entitiesTotal != null) progress.entitiesTotal = update.entitiesTotal;
+      if (update.rows != null) progress.rows = update.rows;
+      if (update.files != null) progress.files = update.files;
+      if (Date.now() - lastWrite < PROGRESS_INTERVAL_MS) return;
+      lastWrite = Date.now();
+      await repository.saveProgress(record.exportJobId, { ...progress });
+    },
+    assertNotCancelled: async () => {
+      if (await repository.isCancelRequested(record.exportJobId)) throw new WorkspaceExportCancelledError();
+    },
+  };
+
+  return service.withTenantOwnerSnapshot({ includeFiles: record.includeFiles, signals }, async snapshot => {
+    await signals.assertNotCancelled();
+    const rowCounts = Object.fromEntries(
+      Object.entries(snapshot.rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
+    );
+    const exclusions: TenantExportExclusion[] = (snapshot.rows.exclusions ?? []).map(exclusion => ({
+      reason: exclusion.reason,
+      detail: exclusion.detail,
+    }));
+    let packageId: string | null = null;
+
+    if (record.formats.includes('amp')) {
+      // writeAmpPackage runs the SDK validator and refuses a non-conforming
+      // package, so a stored .amp artifact is always importable.
+      const amp = await service.writeAmpPackage(snapshot);
+      try {
+        packageId = amp.manifest.package_id;
+        stored.push(await storeArtifact({
+          tenant, userId, kind: 'amp', path: amp.path,
+          fileName: `alga-export-${amp.manifest.package_id}.amp`,
+        }));
+      } finally {
+        await amp.dispose();
+      }
+    }
+
+    if (record.formats.includes('csv')) {
+      await signals.assertNotCancelled();
+      // The bundle shares the .amp package id when both were asked for, so the
+      // two artifacts of one export are provably the same snapshot.
+      packageId ??= randomUUID();
+      const bundle = await writeCsvBundle({
+        rows: snapshot.rows,
+        attachments: snapshot.attachments,
+        includeFiles: record.includeFiles,
+        manifest: {
+          packageId,
+          formatVersion: AMP_FORMAT_VERSION,
+          producerName: 'alga-export',
+          producerVersion: '1.0.0',
+          exportStartedAt: snapshot.window.startedAt,
+          exportCompletedAt: snapshot.window.completedAt,
+        },
+      });
+      try {
+        stored.push(await storeArtifact({
+          tenant, userId, kind: 'csv', path: bundle.path,
+          fileName: `alga-export-${packageId}-csv.zip`,
+        }));
+      } finally {
+        await bundle.dispose();
+      }
+    }
+
+    await signals.assertNotCancelled();
+    return { packageId, rowCounts, exclusions };
+  });
+}
+
+/**
+ * Artifacts live in tenant storage under the tenant's own prefix, as file-store
+ * rows with no `documents` row: they never appear in a document list.
+ */
+async function storeArtifact(input: {
+  tenant: string;
+  userId: string;
+  kind: TenantExportFormat;
+  path: string;
+  fileName: string;
+}): Promise<TenantExportArtifact> {
+  const sha256 = await sha256OfFile(input.path);
+  const { size } = await stat(input.path);
+  const file = await StorageService.uploadStream(input.tenant, createReadStream(input.path), input.fileName, {
+    mime_type: ARTIFACT_MEDIA_TYPES[input.kind],
+    uploaded_by_id: input.userId,
+    size,
+    origin: 'system-artifact',
+  });
+  return { kind: input.kind, fileId: file.file_id, fileName: input.fileName, size, sha256 };
+}
+
+async function discardArtifacts(artifacts: readonly TenantExportArtifact[], userId: string): Promise<void> {
+  for (const artifact of artifacts) {
+    // Already-missing bytes are the desired end state, so a failure here is logged, never raised.
+    await StorageService.deleteFile(artifact.fileId, userId).catch(error =>
+      console.warn('[tenant-export] could not delete a partial export artifact', error)
+    );
+  }
+}
+
+/**
+ * Best-effort recovery on the read screens, modeled on the migration runner's:
+ * an export whose runner row reports failure, or whose row has not been touched
+ * for TENANT_EXPORT_STALE_MINUTES, had its worker die and is marked failed so
+ * the tenant can start another export.
+ */
+export async function reconcileTenantExportRunnerFailure(
+  knex: Knex,
+  tenant: string,
+  exportJobId: string
+): Promise<void> {
+  try {
+    const repository = new TenantExportJobRepository(knex, tenant);
+    const record = await repository.get(exportJobId);
+    if (!record || !['queued', 'running'].includes(record.state)) return;
+    const stale = Date.now() - new Date(record.updatedAt).getTime() > TENANT_EXPORT_STALE_MINUTES * 60 * 1000;
+    const runner = record.jobId
+      ? await tenantDb(knex, tenant).table('jobs').where({ job_id: record.jobId }).first()
+      : undefined;
+    const runnerLost = Boolean(runner && ['failed', 'cancelled'].includes(String(runner.status)));
+    if (!stale && !runnerLost) return;
+    await repository.fail(
+      exportJobId,
+      runnerLost
+        ? 'The worker running this export reported a failure. Nothing was stored; run the export again.'
+        : `This export stopped reporting progress for more than ${TENANT_EXPORT_STALE_MINUTES} minutes and was marked failed. Run it again.`
+    );
+  } catch {
+    // Recovery is an optimisation on a read path; an unavailable runner table
+    // must not keep the exports list from rendering.
+    console.warn('[tenant-export] runner reconciliation unavailable; preserving current state.');
+  }
+}
+
+/**
+ * Retention: delete the bytes of every export past its expiry and mark the row
+ * `expired`, keeping who ran it, when, and what it contained. Idempotent, and
+ * tolerant of artifacts storage has already lost.
+ */
+export async function expireTenantExports(knex: Knex, tenant: string): Promise<number> {
+  const db = tenantDb(knex, tenant);
+  const rows = await db
+    .table('tenant_export_jobs')
+    .where({ state: 'completed' })
+    .whereNotNull('expires_at')
+    .where('expires_at', '<=', knex.fn.now())
+    .limit(200);
+  const repository = new TenantExportJobRepository(knex, tenant);
+  for (const row of rows) {
+    const record = toTenantExportRecord(row);
+    await discardArtifacts(record.artifacts, record.requestedBy);
+    await repository.markExpired(record.exportJobId);
+  }
+  return rows.length;
 }

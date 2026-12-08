@@ -283,3 +283,83 @@ export function migrationTargetPolicies(job: { created_target?: unknown; target_
   if (!['createTargetTenant', 'deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
   return value as unknown as MigrationTargetPolicies;
 }
+
+/** Artifacts expire this long after the export completed; the retention job then deletes the bytes. */
+export const TENANT_EXPORT_RETENTION_DAYS = 7;
+
+export const TENANT_EXPORT_JOB_NAME = 'tenant_export';
+
+export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
+export type TenantExportFormat = 'amp' | 'csv';
+export type TenantExportProfileName = 'tenant_owner';
+
+/** A stored artifact: the file-store id of the bytes, with the digest the download is checked against. */
+export interface TenantExportArtifact {
+  kind: TenantExportFormat;
+  fileId: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+}
+
+/** What the runner has read so far; the exports view polls this while a job is active. */
+export interface TenantExportProgress {
+  entity: string | null;
+  entitiesDone: number;
+  entitiesTotal: number;
+  rows: number;
+  files: number;
+}
+
+export interface TenantExportExclusion {
+  reason: string;
+  detail: string;
+}
+
+export interface TenantExportJobRecord {
+  exportJobId: string;
+  requestedBy: string;
+  state: TenantExportState;
+  formats: TenantExportFormat[];
+  includeFiles: boolean;
+  profile: TenantExportProfileName;
+  jobId: string | null;
+  packageId: string | null;
+  progress: TenantExportProgress | null;
+  rowCounts: Record<string, number>;
+  exclusions: TenantExportExclusion[];
+  artifacts: TenantExportArtifact[];
+  error: string | null;
+  queuedAt: string | null;
+  startedAt: string | null;
+  cancelRequestedAt: string | null;
+  completedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * The only legal state moves. Every repository mutation derives its `WHERE
+ * state IN (...)` from this map, so an illegal move (completed → running,
+ * expired → completed) updates no row rather than rewriting history.
+ */
+export const TENANT_EXPORT_TRANSITIONS: Readonly<Record<TenantExportState, readonly TenantExportState[]>> = Object.freeze({
+  queued: ['running', 'cancelled', 'failed'],
+  running: ['completed', 'failed', 'cancelled'],
+  completed: ['expired'],
+  failed: [],
+  cancelled: [],
+  expired: [],
+});
+
+export function canTransitionTenantExport(from: TenantExportState, to: TenantExportState): boolean {
+  return (TENANT_EXPORT_TRANSITIONS[from] ?? []).includes(to);
+}
+
+/** States an export may legally move into `to` from. */
+export function tenantExportStatesInto(to: TenantExportState): TenantExportState[] {
+  return (Object.keys(TENANT_EXPORT_TRANSITIONS) as TenantExportState[]).filter(from =>
+    canTransitionTenantExport(from, to)
+  );
+}

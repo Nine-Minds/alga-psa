@@ -4,7 +4,7 @@ import {
   canTransitionTenantExport,
   tenantExportStatesInto,
   type TenantExportState,
-} from '@/lib/migrations/tenantExportJob';
+} from '@/lib/migrations/types';
 
 const STATES = Object.keys(TENANT_EXPORT_TRANSITIONS) as TenantExportState[];
 
