@@ -270,6 +270,39 @@ describe('monthly pending-patch recipe built on assets.find', () => {
       .toEqual([ASSET_1, ASSET_2, ASSET_3]);
   });
 
+  /**
+   * The designer's "+ Set" opens a condition with an empty box for the author
+   * to fill. Published with the box still empty, the run used to die on the
+   * step with Zod's own sentence — "expected string to have >=1 characters" —
+   * naming neither the condition nor the action. A condition that is set but
+   * empty is refused here, before it can be saved against a monthly schedule.
+   */
+  it('refuses to publish a condition that was set and left empty, in words', () => {
+    const blank = workflowDefinitionSchema.parse({
+      ...oneTicketRecipe,
+      id: 'wf-monthly-patch-blank-condition',
+      steps: [
+        {
+          ...findStep,
+          config: {
+            ...findStep.config,
+            inputMapping: { ...findStep.config.inputMapping, conditions: { antivirus_status: '' } },
+          },
+        },
+        ...oneTicketRecipe.steps.slice(1),
+      ],
+    });
+
+    const validation = validateWorkflowDefinition(blank);
+
+    expect(validation.ok).toBe(false);
+    expect(validation.errors).toHaveLength(1);
+    expect(validation.errors[0]).toMatchObject({ code: 'EMPTY_LITERAL_VALUE', stepId: 'find-devices' });
+    expect(validation.errors[0].message).toContain('inputMapping.conditions.antivirus_status');
+    expect(validation.errors[0].message).toContain('set but empty');
+    expect(validation.errors[0].message).not.toContain('characters');
+  });
+
   it('creates no ticket on a month where nothing matches', async () => {
     const result = await simulateWorkflowDefinition({
       definition: oneTicketRecipe,
