@@ -382,6 +382,7 @@ async function fetchTicketForEmail(
       db.raw("TRIM(CONCAT(COALESCE(au.first_name, ''), ' ', COALESCE(au.last_name, ''))) as assigned_to_name"),
       db.raw("TRIM(CONCAT(COALESCE(eb.first_name, ''), ' ', COALESCE(eb.last_name, ''))) as created_by_name"),
       'ch.board_name',
+      'ch.default_assigned_team_id as board_default_team_id',
       'cat.category_name',
       'subcat.category_name as subcategory_name',
       'cl.location_name',
@@ -3796,6 +3797,97 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
+    // Customer reply on an unassigned open ticket: fall back to active internal members of the
+    // ticket's assigned team (or, when unset, the board's default assigned team) who can read the
+    // ticket. Runs before board notification rules so members covered here are not double-notified.
+    const isUnassignedOpenClientReply = Boolean(
+      isPublicComment &&
+      commentAuthorType === 'client' &&
+      !ticket.assigned_to &&
+      !ticket.is_closed &&
+      shouldSendTicketCommentNotification(suppression, 'internal')
+    );
+
+    const notifiedFallbackUserIds = new Set<string>();
+    if (isUnassignedOpenClientReply) {
+      const fallbackTeamId = ticket.assigned_team_id || ticket.board_default_team_id || null;
+      if (fallbackTeamId) {
+        const scopedDb = tenantDb(db, tenantId);
+        const teamMembersQuery = scopedDb.table('team_members as tm');
+        scopedDb.tenantJoin(teamMembersQuery, 'users as u', 'tm.user_id', 'u.user_id');
+        const teamMembers = await teamMembersQuery
+          .select(
+            'tm.user_id as user_id',
+            'u.email as email',
+            'u.first_name as first_name',
+            'u.last_name as last_name'
+          )
+          .where({
+            'tm.team_id': fallbackTeamId,
+            'u.is_inactive': false,
+            'u.user_type': 'internal',
+          });
+
+        const seenCandidateIds = new Set<string>();
+        const candidates: ResolvedRecipient[] = [];
+        const normalizedAuthorEmail = commentAuthorEmail ? normalizeRecipientEmail(commentAuthorEmail) : '';
+        for (const member of teamMembers as Array<{
+          user_id?: string | null;
+          email?: string | null;
+          first_name?: string | null;
+          last_name?: string | null;
+        }>) {
+          if (!member.user_id) continue;
+          const email = safeString(member.email);
+          if (!isValidEmail(email)) continue;
+          if (commentAuthorUserId && member.user_id === commentAuthorUserId) continue;
+          const normalizedEmail = normalizeRecipientEmail(email);
+          if (normalizedAuthorEmail && normalizedEmail === normalizedAuthorEmail) continue;
+          if (sentEmails.has(normalizedEmail)) continue;
+          if (seenCandidateIds.has(member.user_id)) continue;
+          seenCandidateIds.add(member.user_id);
+          const displayName = [member.first_name, member.last_name].filter(Boolean).join(' ').trim() || email;
+          candidates.push({
+            userId: member.user_id,
+            email,
+            displayName,
+          });
+        }
+
+        const visibleFallbackRecipients = candidates.length > 0
+          ? await filterRecipientsWhoCanReadTicket(db, tenantId, payload.ticketId, candidates)
+          : [];
+
+        for (const recipient of visibleFallbackRecipients) {
+          await sendIfUnique({
+            tenantId,
+            ...emailEntityContext,
+            to: recipient.email,
+            addressedAs: 'msp',
+            subject: `New Comment on Ticket: ${ticket.title}`,
+            template: 'ticket-comment-added',
+            context: buildContext(internalUrl),
+            replyContext: {
+              ticketId: ticket.ticket_id || payload.ticketId,
+              commentId: payload.comment?.id,
+              threadId: ticket.email_metadata?.threadId
+            },
+            attachments: inlineCommentImageAttachments,
+          }, 'Ticket Comment Added', recipient.userId);
+          notifiedFallbackUserIds.add(recipient.userId);
+        }
+
+        if (visibleFallbackRecipients.length > 0) {
+          logger.info('[TicketEmailSubscriber] Sent unassigned team fallback emails for customer ticket reply', {
+            eventId: event.id,
+            ticketId: payload.ticketId,
+            teamId: fallbackTeamId,
+            recipientCount: visibleFallbackRecipients.length,
+          });
+        }
+      }
+    }
+
     // Board notification rules (trigger: client replied on an unassigned ticket). The reply flips
     // the response state to "waiting on internal" but reaches nobody when the ticket has no
     // assignee, so the rule's users and teams are mailed. `author_type` (already read from the
@@ -3804,19 +3896,12 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     // created/status triggers are: a client-authored comment sends watchers no standard email, so
     // excluding them would silence a watcher who is a rule recipient. `sentEmails` already keeps
     // every recipient to one message.
-    if (
-      isPublicComment &&
-      commentAuthorType === 'client' &&
-      !ticket.assigned_to &&
-      !ticket.is_closed &&
-      ticket.board_id &&
-      shouldSendTicketCommentNotification(suppression, 'internal')
-    ) {
+    if (isUnassignedOpenClientReply && ticket.board_id) {
       const { users: ruleUsers, addresses: ruleAddresses } = await resolveBoardNotificationAudience(
         db,
         tenantId,
         { kind: 'client_reply_unassigned', boardId: ticket.board_id },
-        { excludeUserIds: [commentAuthorUserId] }
+        { excludeUserIds: [commentAuthorUserId, ...notifiedFallbackUserIds] }
       );
       // Only principals go through the visibility filter. Plain addresses have no principal.
       const ruleRecipients = ruleUsers.length > 0
