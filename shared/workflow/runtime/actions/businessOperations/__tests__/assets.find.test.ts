@@ -176,7 +176,7 @@ describe('assets.find', () => {
     expect(sql).not.toContain('"assets"."client_id" =');
     expect(sql).not.toContain('"assets"."asset_type" =');
     expect(sql).not.toContain('rmm_provider" is not null');
-    expect(bindings).toContain(101);
+    expect(bindings).toContain(26);
   });
 
   it('reports a cap as a cap and drops the probe row', async () => {
@@ -298,6 +298,15 @@ describe('assets.find', () => {
     expect(result.clients.map((group) => group.client_id)).toEqual([CLIENT_A, CLIENT_B]);
     expect(result.clients[0]).toMatchObject({ client_name: 'Acme', count: 2 });
     expect(result.clients[0].assets.map((asset) => asset.name)).toEqual(['A', 'C']);
+    // Link-only fields, not the full matched-asset record: duplicating every
+    // signal value per client is exactly the weight that sinks this recipe's
+    // own forEach against the workflow engine's per-evaluation context-size
+    // budget well under this action's own `limit` cap.
+    expect(result.clients[0].assets[0]).toEqual({
+      asset_id: result.assets[0].asset_id,
+      name: 'A',
+      asset_tag: 'A',
+    });
     expect(result.clients[0].summary_markdown).toBe('- A — pending_patches=4\n- C — pending_patches=9');
     expect(result.clients[1]).toMatchObject({ client_id: CLIENT_B, count: 1 });
     expect(result.clients[1].summary_markdown).toBe('- B — pending_patches=7');
@@ -390,7 +399,7 @@ describe('assets.find', () => {
       scoped_to_client: true,
       result_count: 1,
       client_count: 1,
-      limit: 100,
+      limit: 25,
       truncated: false,
       // The gap to result_count is what record-level authorization removed.
       candidates_scanned: 1,
@@ -398,9 +407,12 @@ describe('assets.find', () => {
   });
 
   it('caps the limit a workflow can ask for', async () => {
+    // 50, not 500: past roughly that many devices on one client, the recipe's
+    // own forEach exceeds the workflow engine's per-evaluation context-size
+    // budget and the run fails outright — see the `limit` field's comment.
     const action = state.actions.find((candidate) => candidate.id === 'assets.find');
-    expect(() => action.inputSchema.parse({ limit: 501 })).toThrow();
-    expect(action.inputSchema.parse({}).limit).toBe(100);
+    expect(() => action.inputSchema.parse({ limit: 51 })).toThrow();
+    expect(action.inputSchema.parse({}).limit).toBe(25);
   });
 
   it('leaves retired hardware out unless it is asked for', async () => {

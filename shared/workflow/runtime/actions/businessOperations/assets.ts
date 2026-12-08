@@ -62,7 +62,8 @@ async function createAssetReadContextForActor(
 /**
  * How many candidate rows `assets.find` will read before giving up on filling
  * its cap. Reached only when record-level authorization rejects most matches;
- * ten pages at the hard cap of 500.
+ * a hundred pages at the hard cap of 50 (see the `limit` field below for why
+ * that cap is 50, not the flat list's own read-performance ceiling).
  */
 const ASSET_FIND_MAX_CANDIDATE_SCAN = 5_000;
 
@@ -118,11 +119,24 @@ export function registerAssetActions(): void {
 
   type MatchedAsset = z.infer<typeof matchedAssetSchema>;
 
+  // Deliberately not the full matchedAssetSchema: a workflow step only ever
+  // reads `asset_id` off a grouped entry to link it, and the per-client text
+  // is already in `summary_markdown`. The signal values live once, on the
+  // top-level `assets` list — duplicating them per client is exactly the
+  // weight that sinks the recipe's own forEach against the engine's
+  // per-evaluation context-size budget (expressionEngine.ts) well under this
+  // action's own `limit` cap; see the `limit` field below.
+  const linkedAssetSchema = z.object({
+    asset_id: withWorkflowPicker(uuidSchema, 'Asset id', 'asset'),
+    name: z.string(),
+    asset_tag: z.string(),
+  });
+
   const matchedClientSchema = z.object({
     client_id: withWorkflowPicker(uuidSchema, 'Client id', 'client'),
     client_name: z.string().nullable(),
     count: z.number().int(),
-    assets: z.array(matchedAssetSchema),
+    assets: z.array(linkedAssetSchema).describe('Id, name and tag — enough to link each device. Signal values are on the top-level `assets` list.'),
     summary_markdown: z.string().describe("Bulleted list of this client's matched devices, for a ticket body"),
   });
 
@@ -187,13 +201,23 @@ export function registerAssetActions(): void {
       conditions: assetConditionsSchema
         .optional()
         .describe('Device conditions, all of which must hold. Leave empty to list every asset in scope.'),
+      // 50, not a rounder-looking 100 or 500: a recipe built on this action's
+      // own documented shape (forEach over `assets`, or forEach over
+      // `clients` with a client's whole bucket in one body) hands the matched
+      // devices back to the workflow engine as one evaluation context, and
+      // that context is budgeted at 1MB per evaluation
+      // (MAX_INPUT_BYTES, expressionEngine.ts) — measured against the real
+      // engine, not estimated, a cap past roughly 80-90 devices on one
+      // client fails that budget outright mid-run, cap or no cap. 50 leaves
+      // real margin under that ceiling for larger field values and whatever
+      // else a longer-running workflow has already saved to `vars`.
       limit: z
         .number()
         .int()
         .positive()
-        .max(500)
-        .default(100)
-        .describe('Maximum devices to return (hard cap 500). When more match, truncated is true.'),
+        .max(50)
+        .default(25)
+        .describe('Maximum devices to return (hard cap 50 — the workflow engine cannot safely forEach over more in one run). When more match, truncated is true.'),
       on_not_found: withWorkflowNotFoundPolicy(
         z.enum(['return_empty', 'error']).default('return_empty'),
         'What to do when no device matches'
@@ -225,7 +249,7 @@ export function registerAssetActions(): void {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
 
       const startedAt = Date.now();
-      const limit = input.limit ?? 100;
+      const limit = input.limit ?? 25;
       const now = new Date(ctx.nowIso());
 
       const candidateQuery = () => buildAssetConditionQuery({
@@ -309,7 +333,7 @@ export function registerAssetActions(): void {
         client_id: clientId,
         client_name: clientAssets[0].client_name,
         count: clientAssets.length,
-        assets: clientAssets,
+        assets: clientAssets.map((asset) => ({ asset_id: asset.asset_id, name: asset.name, asset_tag: asset.asset_tag })),
         summary_markdown: bulletList(clientAssets),
       }));
 

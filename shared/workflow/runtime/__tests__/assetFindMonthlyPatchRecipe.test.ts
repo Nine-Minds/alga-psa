@@ -38,7 +38,7 @@ const findStep = {
     inputMapping: {
       rmm_managed: true,
       conditions: { pending_patches_at_least: 10 },
-      limit: 200,
+      limit: 50,
     },
   },
 };
@@ -279,5 +279,94 @@ describe('monthly pending-patch recipe built on assets.find', () => {
     expect(result.status).toBe('completed');
     expect(callsTo(result, 'tickets.create')).toHaveLength(0);
     expect(callsTo(result, 'tickets.link_entities')).toHaveLength(0);
+  });
+
+  describe('at assets.find\'s own hard cap', () => {
+    // assets.find's `limit` max is 50, chosen because the workflow engine
+    // budgets each expression evaluation's context at 1MB
+    // (MAX_INPUT_BYTES, expressionEngine.ts): a forEach over more devices
+    // than that on one client fails the run outright, independent of the
+    // action's own cap. This pins the cap against the real engine with
+    // realistic field sizes, concentrated on one client — the shape that
+    // sinks the per-client recipe's inner forEach first.
+    const fat = (index: number) => {
+      const name = `DESKTOP-ACCOUNTING-${String(index).padStart(4, '0')}.corp.northwind-managed.local`;
+      const tag = `NW-WS-ACCT-${String(index).padStart(4, '0')}-RENEWAL-2027`;
+      const base = {
+        asset_id: `77777777-7777-4777-8777-${String(index).padStart(12, '0')}`,
+        name,
+        asset_tag: tag,
+        client_id: CLIENT_A,
+        client_name: 'Northwind Managed IT Services, LLC',
+        asset_type: 'workstation',
+        pending_patches: 14,
+        failed_patches: 2,
+        agent_status: 'online',
+        last_seen_at: '2026-12-07T06:00:00.000Z',
+        last_reboot_at: '2026-10-07T06:00:00.000Z',
+        warranty_end_date: '2027-03-07T06:00:00.000Z',
+        warranty_days_remaining: 90,
+        disk_utilization_percent: 93,
+        antivirus_status: 'at_risk',
+      };
+      const signals = [
+        `pending_patches=${base.pending_patches}`,
+        `failed_patches=${base.failed_patches}`,
+        `agent_status=${base.agent_status}`,
+        `last_seen_at=2026-12-07`,
+        `last_reboot_at=2026-10-07`,
+        `warranty_end_date=2027-03-07`,
+        `warranty_days_remaining=${base.warranty_days_remaining}`,
+        `disk_utilization_percent=${base.disk_utilization_percent}`,
+        `antivirus_status=${base.antivirus_status}`,
+      ];
+      return { ...base, summary: `${name} (${tag}) — ${signals.join(', ')}` };
+    };
+
+    const capAssets = Array.from({ length: 50 }, (_, index) => fat(index));
+    const capFixture = {
+      assets: capAssets,
+      // The grouped copy is lean (asset_id/name/asset_tag only) — the real
+      // action never duplicates the full signal set per client.
+      clients: [
+        {
+          client_id: CLIENT_A,
+          client_name: 'Northwind Managed IT Services, LLC',
+          count: capAssets.length,
+          assets: capAssets.map((a) => ({ asset_id: a.asset_id, name: a.name, asset_tag: a.asset_tag })),
+          summary_markdown: capAssets.map((a) => `- ${a.summary}`).join('\n'),
+        },
+      ],
+      count: capAssets.length,
+      truncated: false,
+      first_asset: capAssets[0],
+      summary_markdown: capAssets.map((a) => `- ${a.summary}`).join('\n'),
+    };
+    const capFixtures = { ...fixtures, 'assets.find': capFixture };
+
+    it('runs the fleet-wide recipe for 50 devices on one client', async () => {
+      const result = await simulateWorkflowDefinition({
+        definition: oneTicketRecipe,
+        fixtures: capFixtures,
+        options: { maxForEachIterations: 50 },
+      });
+
+      expect(result.errors).toEqual([]);
+      expect(result.status).toBe('completed');
+      expect(callsTo(result, 'tickets.link_entities')).toHaveLength(50);
+    });
+
+    it('runs the per-client recipe when the whole cap lands on one client', async () => {
+      const result = await simulateWorkflowDefinition({
+        definition: perClientRecipe,
+        fixtures: capFixtures,
+        options: { maxForEachIterations: 50 },
+      });
+
+      expect(result.errors).toEqual([]);
+      expect(result.status).toBe('completed');
+      expect(callsTo(result, 'tickets.create')).toHaveLength(1);
+      expect(callsTo(result, 'tickets.link_entities')).toHaveLength(50);
+    });
   });
 });
