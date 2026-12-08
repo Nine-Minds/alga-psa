@@ -3195,7 +3195,7 @@
         "custom_field_values": "Valeurs des champs personnalisés",
         "package_diagnostics": "Notes du paquet",
         "attachments": "Pièces jointes",
-        "exclusions": "Exclusions"
+        "exclusions": "Éléments exclus"
       },
       "states": {
         "uploaded": "Téléversée",
