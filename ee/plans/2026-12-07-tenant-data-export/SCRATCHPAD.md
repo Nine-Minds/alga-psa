@@ -254,3 +254,80 @@ automated test in this repo asserts this behaviour". Deviations worth knowing:
   tests for the runner/retention/download route, the UI tests, and
   `alga-migrate validate` against a package produced from real tenant data.
   The plan's T005-T014, T026-T059, T068-T074 and T077-T078 remain unwritten.
+
+## Review follow-up (2026-12-08, fourth pass)
+
+Five findings, all addressed.
+
+- **(1) Every export carried the previous ones.** A stored artifact is an
+  `external_files` row with no `documents` row — the exact shape the `files`
+  entity reads — so Monday's two artifacts travelled inside Tuesday's package
+  and the estimate promised their bytes; with a 7-day window the eighth daily
+  export carried a week of exports until `packageBytes` refused the run. An
+  artifact's file row is now marked as product output (`metadata.alga_artifact`,
+  written *with* the insert: `uploadStream` no longer stamps metadata in a second
+  statement, so there is no window in which the row is unmarked),
+  `withholdProductArtifacts` drops those rows from the `files` entity and
+  declares how many (`PRODUCT_ARTIFACTS`, copy in all eleven locales), and the
+  estimate excludes them from both file queries. The filter is profile-agnostic:
+  before this branch no artifact existed, so the co-managed export's output is
+  unchanged in practice.
+- **(2) A package this product produced would not import.** Every tenant is
+  seeded with `document_default_folders` rows for `contract` and `quote`, kinds
+  `DOCUMENT_TARGET_TYPES` does not classify. The tenant-owner profile carried
+  them with their bare native kind and `workspaceAppliers` only reverse-maps AMP
+  entity names, so each one failed as 'Unsupported document folder rule kind'.
+  An unclassified kind now travels namespaced (`native:contract`) and
+  `folderRuleEntityType` — the resolution the applier uses — restores the
+  producer's value, while a kind that is neither AMP's nor namespaced is still
+  refused. `kind` stays free text, so no format-version surface moved; the
+  namespace is documented in the data dictionary.
+- **(3) Artifacts orphaned by a dead worker.** `complete()` was the only writer
+  of the artifact list and `fail()` blanked it, so a pod restart during the CSV
+  phase left the uploaded `.amp` — a full copy of the book of business — in
+  object storage with no row naming it and no sweep selecting it (`expireTenantExports`
+  read `completed` only, and `storeArtifact` uploads outside the file-upload
+  session the storage recovery sweep reads). The row now learns of an artifact
+  as soon as its bytes exist (`recordArtifact`), an ended export keeps that
+  record, `releaseArtifacts` leaves exactly what storage refused to delete, and
+  retention sweeps a `failed`/`cancelled` row's leftovers on its first pass
+  (there is no expiry to wait for), clearing the list only once the bytes are
+  gone. Those leftovers are not an inventory, so the history size column and the
+  detail Artifacts card render for `completed`/`expired` only
+  (`exportArtifactsAreContent`).
+- **(4) `CARRIED_NOT_APPLIED` was English prose.** It is now the
+  `RECORD_CARRIED_NOT_APPLIED` code with copy in all eleven locales, which the
+  existing `MIGRATION_MESSAGE_CODES` locale gate keeps complete. No legacy
+  mapping: the carried path ships in this branch, so no stored outcome holds the
+  old sentence.
+- **(5) Auxiliary tables had no label and no file.** `rowCounts` names every
+  table of the snapshot, so `custom_field_values` and `package_diagnostics` read
+  as raw snake_case beside translated entity names — and the CSV bundle wrote no
+  file for them, so the card named records the artifact did not contain.
+  `MIGRATION_AUXILIARY_LABELS` labels them (all eleven locales, gated by the
+  surface suite against `AMP_ENTITY_TABLES + AMP_AUXILIARY_TABLES`), and the
+  bundle writes `<table>.csv` for every non-empty auxiliary table from the
+  catalog, with no entity-specific code; `exclusions` and `attachments` keep the
+  files they already had.
+
+### Validation run (fourth pass)
+
+- `server` typecheck clean (`--max-old-space-size=12288`); `packages/storage`
+  and `packages/migration-spec` typechecks clean; eslint on every touched file:
+  0 errors (pre-existing warning kinds only); `lint:migrations` 0 violations.
+- `server/src/test/unit/migrations`: 632 passed, 13 skipped. The only failures
+  are the four pre-existing `*.db.test.ts` suites needing Postgres on :5472,
+  which this worktree has no DB for. `server/src/test/unit/jobs`: 168 passed.
+  `packages/migration-sdk`: 68 passed. `packages/storage` provenance: 4 passed.
+- New/changed suites: `tenantExportArtifactFiles.test.ts` (5),
+  `documentFolderRuleKinds.test.ts` (4), `tenantExportLifecycle.test.ts` (24),
+  `csvBundle.test.ts` (18), `tenantExportUi.test.tsx` (16),
+  `tenantExportSurfaceConventions.test.ts` (7),
+  `billingCarriedNotApplied.test.ts` (7), `migrationMessages.test.ts` (17).
+- `npm run test:i18n`: 0 errors, 0 warnings, 81 node tests, no working-tree
+  drift (pseudo-locales regenerated).
+- Still not run here, as before: the workspace DB suite, a real
+  `alga-migrate validate` on a package from live data, the round-trip import
+  (where finding 2 lands), Citus up/down, and the runner/retention/download
+  route against a live worker — no runtime is provisioned for this card, so the
+  export screens are covered by the jsdom suites rather than a browser.
