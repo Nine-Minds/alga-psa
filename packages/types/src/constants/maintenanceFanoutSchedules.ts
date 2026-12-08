@@ -52,6 +52,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME, cron: '0 4 * * *' },
 
   { jobName: 'recover-file-uploads', cron: '*/5 * * * *' },
+  // Tenant data exports expire 7 days after they complete; the sweep deletes the bytes.
+  { jobName: 'tenant-export-retention', cron: '45 2 * * *' },
   // Resumable document uploads past their expiry: marks them expired and aborts the provider write session.
   { jobName: 'expire-document-upload-sessions', cron: '*/15 * * * *' },
   // Co-managed upload/transfer cleanup. Capability-gated in the fan-out (inert for tenants
