@@ -163,43 +163,66 @@ linux/arm64, 2 CPU / 2 GiB:
 | generate | 36 | 10 | 0.874 | 105.8 | 24.4 |
 | convert-inline | 35,730 | 63 | **1.000** | 188.2 | 60.1 |
 | convert-worker | 37,745 | 18 | **0.001** | 226.4 | 19.6 |
-| validate | 840 | 0 | — | 172.2 | 46.3 |
-| stage-read | 65 | 0 | — | 120.6 | 23.5 |
+| validate | 840 | 0 | 1.000 | 172.2 | 46.3 |
+| stage-read | 65 | 0 | 1.000 | 120.6 | 23.5 |
+
+`--scale 1`, the incident shape (47.3 MB over six files, 76,700 AMP rows),
+same image and limits:
+
+| stage | wall ms | loop max ms | loop util | peak RSS MB | heap MB |
+| --- | --- | --- | --- | --- | --- |
+| generate | 265 | 10 | 0.827 | 111.1 | 26.8 |
+| convert-inline | 377,071 | 349 | **1.000** | 567.7 | 433.9 |
+| convert-worker | 430,207 | 95 | **0.001** | 628.8 | 18.7 |
+| validate | 6,745 | 6,749 | 1.000 | 483.4 | 319.5 |
+| stage-read | 653 | 656 | 1.000 | 133.5 | 23.9 |
 
 What the numbers say:
 
-- **Conversion owns the loop.** Utilization is 1.000 for the whole 35.7 s.
-  `monitorEventLoopDelay` alone hides this (max 63 ms): each `node:sqlite` write
-  is shorter than the histogram's resolution, so a long run of short blocks
-  reports as a responsive loop. Utilization is the metric to watch; the stage is
-  bracketed by two loop turns so a wholly synchronous stage cannot report 0.
-- **The worker thread works.** Same conversion, 5.6 % more wall time, and the
-  host thread's utilization drops from 1.000 to 0.001 with a 18 ms worst tick —
-  a health check is answered throughout. This is the FR10/FR16 evidence.
-- **Rate.** 0.132 MB of source per second, 215 AMP rows per second, in the
-  2-CPU container. The incident's 8-CPU web pod managed 57 MB in about 120 s =
-  0.475 MB/s, so this container is 3.6x slower than a web pod. That gap is the
-  margin for the stopgap.
-- **Memory.** About 5.2 KB of heap per source row above a ~20 MB floor
-  (60.1 MB at 7,670 rows). Peak RSS stays well inside 2 GiB at this size.
-- **Validation and staging are cheap** next to conversion: 110 µs per row to
-  validate, and reading the package back in staging batches is under 0.2 % of
-  the conversion cost. Staging's real cost is its database writes, which this
-  script deliberately does not measure.
+- **Conversion owns the loop.** Utilization is 1.000 for the whole 35.7 s, and
+  for the whole 6.3 minutes at the incident shape. `monitorEventLoopDelay` alone
+  hides this (max 63 ms, 349 ms): each `node:sqlite` write is shorter than the
+  histogram's resolution, so a long run of short blocks reports as a responsive
+  loop. Utilization is the metric to watch; the stage is bracketed by two loop
+  turns so a wholly synchronous stage cannot report 0.
+- **The worker thread works.** Same conversion, 5.6 % more wall time at the
+  small shape and 14 % at the incident shape, and the host thread's utilization
+  drops from 1.000 to 0.001 with a 95 ms worst tick — a health check is answered
+  throughout. This is the FR10/FR16 evidence.
+- **Rate, and it is linear.** 0.132 MB/s and 215 rows/s at a tenth of the
+  incident; 0.125 MB/s and 203 rows/s at the incident itself. The incident's
+  8-CPU web pod managed 57 MB in about 120 s = 0.475 MB/s, so this container is
+  3.8x slower than a web pod. That gap is the margin for the stopgap.
+- **Memory.** About 5.4 KB of heap per source row above a ~20 MB floor
+  (433.9 MB at 76,700 rows; 60.1 MB at 7,670). Peak RSS reaches 568 MB for the
+  incident shape, so conversion in a web pod is also a memory cost that grows
+  with the input, exactly as NFR2 says it must not.
+- **Validation blocks too**, just far less: 88 µs per row, 6.7 s for the
+  incident shape at utilization 1.000 — enough on its own to miss a liveness
+  probe, which is why validation joins conversion in the worker thread rather
+  than staying behind. Reading the package back in staging batches costs 653 ms,
+  under 0.2 % of conversion. Staging's real cost is its database writes, which
+  this script deliberately does not measure.
 
 Thresholds derived from this, as constants in
 `server/src/lib/migrations/conversionThresholds.ts`:
 
-- `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB (FR24 stopgap). 7.9 s at the
+- `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB (FR24 stopgap). 8.4 s at the
   container's rate, 2.2 s at the web pod's; both inside the liveness probe's
-  10 s timeout, with the 3.6x rate gap as the margin.
-- `CONVERSION_WORKER_MEMORY_LIMIT_MB` = 768. At 5.2 KB/row that carries about
-  147,000 rows — roughly twice the incident's 67,000 — and leaves the worker
+  10 s timeout, with the 3.8x rate gap as the margin.
+- `CONVERSION_WORKER_MEMORY_LIMIT_MB` = 768. At 5.4 KB/row that carries about
+  140,000 rows — roughly twice the incident's 76,700 — and leaves the worker
   pod's 2 GiB for the host thread, SQLite's page cache and a second job.
-- Consequence for FR25: at 215 rows/s and 5.2 KB/row, 5,000,000 rows would need
-  about 6.5 hours and 26 GB of heap. The raised row limits are unreachable
+- Consequence for FR25: at 203 rows/s and 5.4 KB/row, 5,000,000 rows would need
+  about 6.8 hours and 27 GB of heap. The raised row limits are unreachable
   without streaming conversion, which is why C09 follows C08.
 - `convert-stream` reports itself unavailable until C08 lands.
+
+Still to measure: the size that actually trips a given `resourceLimits` ceiling.
+The run that was meant to do it (`--scale 1 --stages convert-worker
+--memory-mb 256`) used a fresh temporary directory with no generated input, so
+it failed on the missing files rather than on memory. Pass the same `--dir` as
+the generating run, or include `generate` in `--stages`.
 
 ## Apply dependencies (for the native-apply phase)
 

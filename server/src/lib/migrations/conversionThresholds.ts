@@ -17,11 +17,11 @@
  * Conversion occupies the event loop for its whole duration — the benchmark
  * measures a loop utilization of 1.000 while it runs — so the bound is a time
  * budget, not a memory one, and the budget is the liveness probe's 10 s
- * timeout. Measured rates: 0.13 MB of source per second in the benchmark's
+ * timeout. Measured rates: 0.125 MB of source per second in the benchmark's
  * 2-CPU container, and 0.48 MB/s on the 8-CPU web pod that the 2026-12-08
  * incident blocked (57 MB in about 120 s). 1 MiB is 2.2 s at the pod's rate and
- * 7.9 s at the container's, so even the slower measurement stays inside one
- * probe timeout; the 3.6x gap between the two rates is the margin.
+ * 8.4 s at the container's, so even the slower measurement stays inside one
+ * probe timeout; the 3.8x gap between the two rates is the margin.
  *
  * This is the stopgap of FR24: it exists only until the upload goes through the
  * chunked session API and conversion happens in `migration_prepare`, and it is
@@ -34,8 +34,8 @@ export const MAX_IN_REQUEST_CONVERSION_BYTES = 1024 * 1024;
  * (`resourceLimits.maxOldGenerationSizeMb`).
  *
  * The benchmark's conversion holds every mapped row in memory, costing about
- * 5 KB of heap per source row above a ~20 MB floor, so the 67,000-row incident
- * export needs roughly 350 MB. 768 MB therefore carries about twice that shape
+ * 5.4 KB of heap per source row above a ~20 MB floor: the incident export's
+ * 76,700 rows measured 434 MB. 768 MB therefore carries about twice that shape
  * — some 140,000 rows — while leaving the worker pod's 2 GiB limit room for the
  * host thread, SQLite's page cache and a second concurrent job. A conversion
  * that needs more fails its migration job with the memory reason rather than
