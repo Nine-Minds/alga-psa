@@ -76,13 +76,21 @@ describe('migration_stage', () => {
   });
 
   it('stamps the row while it stages, so the abandoned sweep leaves it alone', async () => {
-    vi.useFakeTimers();
+    let started: (() => void) | undefined;
+    const staging = new Promise<void>((resolve) => { started = resolve; });
     let finish: (() => void) | undefined;
-    hoisted.stage.mockImplementation(() => new Promise<Record<string, unknown>>((resolve) => {
-      finish = () => resolve({ rejected: false, stagedCounts: { organizations: 2 } });
-    }));
+    hoisted.stage.mockImplementation(() => {
+      started?.();
+      return new Promise<Record<string, unknown>>((resolve) => {
+        finish = () => resolve({ rejected: false, stagedCounts: { organizations: 2 } });
+      });
+    });
 
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const running = runStage();
+    // Wait for the handler to be inside stage(), so the heartbeat it set up
+    // exists before the clock moves — the module load ahead of it is real work.
+    await staging;
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.advanceTimersByTimeAsync(60_000);
     // Two minutes of staging, two stamps, and the state is untouched.
