@@ -417,6 +417,7 @@ const findIds = {
   categoryId: '66666666-6666-4666-8666-666666666666',
   subcategoryId: '77777777-7777-4777-8777-777777777777',
   assignedTo: '88888888-8888-4888-8888-888888888888',
+  assignedTeamId: '8a8a8a8a-8a8a-48a8-88a8-8a8a8a8a8a8a',
   comment1: '99999999-9999-4999-8999-999999999991',
   comment2: '99999999-9999-4999-8999-999999999992',
   comment3: '99999999-9999-4999-8999-999999999993',
@@ -949,6 +950,33 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     );
 
     expect(result.ticket.board_id).toBeNull();
+  });
+
+  it('T005: tickets.find returns source and assigned_team_id when present and null when absent', async () => {
+    setTenantTx({
+      tickets: [createFindTicket({ source: 'ninjaone', assigned_team_id: findIds.assignedTeamId })],
+    });
+
+    const action = getAction('tickets.find');
+    const populated = await action.handler(
+      { ticket_id: findIds.ticketId },
+      createActionContext()
+    );
+
+    expect(populated.ticket.source).toBe('ninjaone');
+    expect(populated.ticket.assigned_team_id).toBe(findIds.assignedTeamId);
+
+    setTenantTx({
+      tickets: [createFindTicket({ source: undefined, assigned_team_id: null })],
+    });
+
+    const absent = await action.handler(
+      { ticket_id: findIds.ticketId },
+      createActionContext()
+    );
+
+    expect(absent.ticket.source).toBeNull();
+    expect(absent.ticket.assigned_team_id).toBeNull();
   });
 
   it('T043: tickets.find returns oldest comments first by default with truncation metadata', async () => {

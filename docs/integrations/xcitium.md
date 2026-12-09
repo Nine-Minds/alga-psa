@@ -150,6 +150,79 @@ Numeric OS/form-factor enums are not guessed. Unknown types remain unknown unles
 the asset already has a type. Enrollment tokens and HTML are discarded from returned inventory. The remote-link
 method retains enrollment tokens only transiently inside the API client. Public inventory fields do not establish AV/EDR health.
 
+### Synced device fields
+
+The device-list response fills these asset fields; everything else is dropped at
+the schema boundary. A malformed value in an optional field is dropped on its
+own and never fails the device or the inventory read.
+
+| Xcitium field | Asset data |
+| --- | --- |
+| `name`, `hardware.serial_number`, `hardware.system_model` or `model`, `hardware.system_manufacturer`, `hardware.processor` | name, serial, model, manufacturer, CPU model |
+| `ram.total`, `ram.usage_percent`, `ram.usage_mb` | RAM GB, memory usage percent, memory used GB |
+| `disks[]`, `net.internal_ip_addresses[0]`, `net.external_ip_addresses[0]` | disk usage, LAN IP, WAN IP |
+| `logged_in_user`, `os_name`/`os_version`, `agent_version`, `is_online`, `was_active_at` or `last_logged_at` | signed-in user, OS name/version, agent version, agent status, last seen |
+| `patches_available_count` | pending OS patches |
+| `third_party_upgradable_count` | pending software patches |
+| `is_ces_installed` | antivirus product name only, `Xcitium Client Security` |
+
+The two patch counts are also summed into the headline pending-patch count,
+because asset signals and the asset layout read `(OS + third party) || total`.
+The sum is therefore never counted twice.
+
+#### Numeric codes are retained, never interpreted
+
+No numeric code meaning could be established from public documentation:
+
+- The [device-list topic](https://developer.xcitium.com/frontend/web/topic/device-list)
+  lists `patches_status`, `formfactor`, `online_status`, `os_type`, `added_at`,
+  `is_ces_installed`, `ccs_version` and `predefined_components` as response fields
+  with no value tables. `third_party_patch_status`, `third_party_upgradable_count`,
+  `securityClientStatus` and `active_components` are not documented there at all;
+  they were only observed in a live read-only response on 2026-12-07.
+- [How to understand connection and security status of devices](https://wiki.itarian.com/frontend/web/topic/how-to-understand-connection-and-security-status-of-devices-from-endpoint-manager-device-list)
+  documents shield and connection icon colours in the portal only, with no
+  integer mapping.
+
+So `patches_status`, `third_party_patch_status`, `securityClientStatus`,
+`formfactor`, `active_components`, `ccs_version`, `cpu.frequency`, `added_at`
+and the EDR booleans are kept only in the extension's non-displayed
+`system_info`, as `patchesStatusRaw`, `thirdPartyPatchStatusRaw`,
+`securityClientStatusRaw`, `activeComponentsRaw`, `ccsVersion`,
+`cpuFrequencyMhz`, `formFactorRaw`, `enrolledAt`, `edrInstalled` and
+`edrAvailable`. No AV, EDR, firewall, containment or patch health status is
+derived from them, and `formfactor` never sets an asset type. `is_ces_installed`
+and `ccs_version` are documented fields, so they justify naming the installed
+security client and nothing more: `antivirus_status` stays unset, and the asset
+layout shows the product name without a health claim. (`SecurityPatchingPanel`
+pairs that name with a running/inactive badge, but no current screen mounts it;
+wiring it would need a verified status first.)
+
+Xcitium supplied its v2 API specification on 2026-12-08, which has value tables
+for the v2 security and patch status fields — including the security-status
+listing `POST /devices/load-with-ccs-details` (antivirus, firewall, containment
+and malware status codes, virus database state, last scan). Mapping health from
+those documented codes is a follow-up; the v1 device-list codes above are still
+not interpreted here.
+
+Left out deliberately, because no existing asset field fits and no signal needs
+them: `notes`, `is_managed`, `network_activity_status`, `online_status_at`,
+`predefined_components` and `is_ccsl_installed`. `cpu.total` is CPU usage
+percent, not a core count — the live Windows Server device reported `0` while
+the v2 device summary gave `totalUsage` 0 with `maxClockSpeed` 2600 — and the
+snapshot contract has no CPU usage field, so it is not mapped at all.
+
+Last reboot, uptime, a requires-reboot flag, BIOS and warranty are not part of
+the device-list response and are never invented from it. Last reboot, uptime and
+a requires-reboot flag are available from the v2 device summary
+(`GET /devices/{id}/summary`); a follow-up card will sync them.
+
+Follow-ups that need a new column or vendor confirmation, not done here:
+`cpu.frequency` (MHz) and `added_at` (enrolment date) as first-class asset
+fields; EDR, firewall and containment component health once Xcitium publishes
+code tables or verified samples; whether `online_status_at` is a sound third
+last-seen fallback, which needs one real-value check against a known device.
+
 ## Alert closure requirement
 
 The requested direction is **Xcitium → AlgaPSA**: when an RMM, AV, EDR, or ITDR alert
@@ -265,7 +338,10 @@ links are never written to asset metadata.
    accepted the staff token for device summaries and software inventory. Earlier
    HTTP 401 results were from the EU gateway; they do not establish that the US
    monitor APIs are inaccessible. A scoped summary check on 2026-12-02 returned
-   HTTP 500, so monitor-log verification remains pending.
+   HTTP 500, so monitor-log verification remains pending. A read-only repeat on
+   2026-12-07 returned HTTP 500 again for the same device; software inventory
+   depends on that call and preserves existing inventory when it fails. The same
+   call succeeded on 2026-12-08, so the fault was temporary.
 2. Obtain supported detection and recovery/closure payload examples for the
    authorized test device, including correlation IDs. Omit credentials and
    unrelated customer records. Distinguish monitor condition recovery from

@@ -2614,7 +2614,8 @@
         "invalidSpreadsheet": "Dat spreadsheet kon niet worden gelezen. Controleer of het een geldig CSV- of XLSX-bestand is en probeer het opnieuw.",
         "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp-bestand.",
         "unsupportedAmpFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
-        "tooLarge": "Deze upload is groter dan de maximaal toegestane grootte.",
+        "tooLarge": "Migratiepakketten mogen niet groter zijn dan {{megabytes}} MB.",
+        "packageRejected": "Het pakket is afgewezen en er zijn geen records klaargezet. Los deze problemen in het bronpakket op en upload het opnieuw:",
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
         "storageRejected": "De server heeft deze upload geweigerd. Vraag uw beheerder de bestandstypeconfiguratie van de opslag te controleren.",
@@ -2880,6 +2881,7 @@
         "source": "Importbron",
         "generic": "AMP-pakket of algemene CSV/XLSX",
         "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden.",
+        "workbook": "Eén Excel-werkmap die ze als afzonderlijke werkbladen bevat, kan ook worden geselecteerd. Werkbladen worden herkend aan hun naam of, bij algemene namen, aan hun kolommen.",
         "omissions": "Users levert alleen auteursnamen; er worden geen Alga-gebruikers aangemaakt. Tijdregistraties, bijlagen, kennisbankitems (inclusief inloggegevens), diensten, facturen, projecten, wachtrijen en technicustoewijzingen worden niet geïmporteerd.",
         "accountLabel": "Sleutel van bronaccount",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."

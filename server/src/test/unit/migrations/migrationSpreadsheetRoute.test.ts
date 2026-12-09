@@ -261,6 +261,29 @@ describe('migration upload routes', () => {
 
 /** Synthetic public fixtures only; exercise the browser's multi-file wire format
  * through the real connector and inspect the package handed to staging. */
+/** One workbook with a generically named worksheet per feed, as the Excel route saves it. */
+async function workbookRequest(options: { omit?: string[] } = {}) {
+  const { readFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const { default: ExcelJS } = await import('exceljs');
+  const { MSP_MANAGER_FEEDS } = await import('@/lib/migrations/mspManagerUpload');
+  const workbook = new ExcelJS.Workbook();
+  for (const [index, feed] of MSP_MANAGER_FEEDS.entries()) {
+    if (options.omit?.includes(feed)) continue;
+    const json = JSON.parse(await readFile(resolve('../packages/migration-connectors/fixtures/mspmanager', `${feed}.json`), 'utf8'));
+    const rows: Array<Record<string, unknown>> = Array.isArray(json) ? json : json.value;
+    const headers = [...new Set<string>(rows.flatMap((row) => Object.keys(row)))];
+    const sheet = workbook.addWorksheet(`Sheet${index + 1}`);
+    sheet.addRow(headers);
+    for (const row of rows) sheet.addRow(headers.map((header) => (row[header] === null || row[header] === undefined ? '' : typeof row[header] === 'object' ? JSON.stringify(row[header]) : String(row[header]))));
+  }
+  const body = Buffer.from(await workbook.xlsx.writeBuffer());
+  return new Request('http://localhost:3105/api/migrations/spreadsheet', { method: 'POST', headers: {
+    'x-amp-source': 'mspmanager-odata', 'x-amp-file-size': String(body.byteLength),
+    'x-amp-feed-files': JSON.stringify([{ name: 'mspmanagerdata1.xlsx', size: body.byteLength }]),
+  }, body });
+}
+
 async function nativeFeedRequest(options: { omit?: string; duplicate?: boolean; unknown?: boolean; reverse?: boolean; crlf?: boolean; corrected?: boolean; account?: string } = {}) {
   const { readFile } = await import('node:fs/promises');
   const { resolve } = await import('node:path');
@@ -362,6 +385,24 @@ describe('MSP Manager browser conversion', () => {
     expect(await response.json()).toEqual({ error: code, files: [file] });
     expect(hoisted.insert).not.toHaveBeenCalled();
   });
+  it('converts a single workbook whose worksheets hold the feeds, and names the feeds a workbook lacks', async () => {
+    const { AmpSqliteReader } = await import('@alga-psa/migration-sdk');
+    const counts: Record<string, number>[] = [];
+    hoisted.staged.mockImplementation(async (path: string) => {
+      const reader = new AmpSqliteReader(path);
+      try { counts.push(Object.fromEntries(['organizations', 'locations', 'contacts', 'assets', 'tickets', 'ticket_comments'].map((table) => [table, reader.allRows(table as never).length]))); }
+      finally { reader.close(); }
+    });
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const complete = await POST(await workbookRequest());
+    expect(complete.status).toBe(201);
+    expect(counts).toEqual([{ organizations: 2, locations: 2, contacts: 2, assets: 2, tickets: 2, ticket_comments: 5 }]);
+    hoisted.insert.mockClear();
+    const partial = await POST(await workbookRequest({ omit: ['Locations', 'AssetsView'] }));
+    expect(partial.status).toBe(400);
+    expect(await partial.json()).toEqual({ error: 'AMP_MSP_FEED_MISSING', files: ['Locations', 'AssetsView'] });
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
 });
 
 describe('MSP Manager upload boundaries', () => {
@@ -406,6 +447,15 @@ describe('MSP Manager upload boundaries', () => {
     expect(() => validateMspManagerFiles([{ name: '../Customers.csv', size: 1 }])).toThrow('AMP_MSP_FEED_UNKNOWN');
     expect(() => validateMspManagerFiles(files.map((file) => ({ ...file, size: 0 })))).toThrow('AMP_MSP_FILES_INVALID');
     expect(() => validateMspManagerFiles(files.map((file) => ({ ...file, size: MAX_MIGRATION_PACKAGE_BYTES })))).toThrow('AMP_LIMIT_EXCEEDED');
+  });
+  it('accepts one workbook under a fixed stored name, and still requires all feeds for a feed-named file', async () => {
+    const { validateMspManagerFiles, MSP_MANAGER_WORKBOOK_FILE } = await import('@/lib/migrations/mspManagerUpload');
+    const { MAX_MIGRATION_UPLOAD_BYTES } = await import('@/lib/migrations/types');
+    expect(validateMspManagerFiles([{ name: '../My Export (1).XLSX', size: 10 }])).toEqual([{ name: MSP_MANAGER_WORKBOOK_FILE, size: 10 }]);
+    expect(() => validateMspManagerFiles([{ name: 'export.xlsx', size: MAX_MIGRATION_UPLOAD_BYTES + 1 }])).toThrow('AMP_LIMIT_EXCEEDED');
+    expect(() => validateMspManagerFiles([{ name: 'export.xlsx', size: 0 }])).toThrow('AMP_MSP_FILES_INVALID');
+    expect(() => validateMspManagerFiles([{ name: 'Customers.xlsx', size: 10 }])).toThrow('AMP_MSP_FEED_MISSING');
+    expect(() => validateMspManagerFiles([{ name: 'export.csv', size: 10 }])).toThrow('AMP_MSP_FEED_UNKNOWN');
   });
 });
 
@@ -504,5 +554,28 @@ describe('ConnectWise browser conversion', () => {
     expect(validateConnectWiseFiles(files.map(file => ({...file, name: file.name.toUpperCase()})))).toEqual(files);
     expect(() => validateConnectWiseFiles(files.map(file => ({...file, size: 0})))).toThrow('AMP_CW_FILES_INVALID');
     expect(() => validateConnectWiseFiles(files.map(file => ({...file, size: Number.MAX_SAFE_INTEGER})))).toThrow('AMP_LIMIT_EXCEEDED');
+  });
+  it('answers an oversized upload with the size code, not the invalid-spreadsheet code', async () => {
+    const { validateConnectWiseFiles, CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+    const { MAX_MIGRATION_UPLOAD_BYTES } = await import('@/lib/migrations/types');
+    const files = CONNECTWISE_EXPORT_FILES.map((name, index) => ({ name, size: index === 0 ? MAX_MIGRATION_UPLOAD_BYTES : 1 }));
+    expect(() => validateConnectWiseFiles(files)).toThrow('AMP_LIMIT_EXCEEDED');
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const response = await POST(new Request('http://localhost/api/migrations/spreadsheet', {
+      method: 'POST', body: 'a,b\n', headers: { 'x-amp-file-name': 'contacts.csv', 'x-amp-entity-type': 'contacts', 'x-amp-file-size': String(MAX_MIGRATION_UPLOAD_BYTES + 1) },
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_LIMIT_EXCEEDED' });
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+  it('returns the validator findings when the converted package fails AMP validation', async () => {
+    const connectors = await import('@alga-psa/migration-connectors');
+    const diagnostics = [{ code: 'AMP_LIMIT_EXCEEDED', severity: 'error', message: 'Table "ticket_comments" has 541697 rows; the per-entity limit is 500000.', table: 'ticket_comments' }];
+    vi.spyOn(connectors.connectwisePsaCsvConnector, 'produce').mockRejectedValueOnce(new connectors.AmpConnectorValidationError('fails AMP validation', diagnostics as never));
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const response = await POST(await connectWiseRequest());
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_PACKAGE_REJECTED', diagnostics });
+    expect(hoisted.insert).not.toHaveBeenCalled();
   });
 });

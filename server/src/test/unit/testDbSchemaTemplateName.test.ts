@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { schemaTemplateName } from '../../../test-utils/dbConfig';
+import { createTestDbConnection, schemaTemplateName } from '../../../test-utils/dbConfig';
 
 // Template databases are keyed by the content of the migration and seed
 // sources, so an edited or added file must yield a new template name.
@@ -41,5 +41,18 @@ describe('schemaTemplateName', () => {
     fs.mkdirSync(path.join(migrations, '__tests__'));
     fs.writeFileSync(path.join(migrations, '__tests__', 'x.test.ts'), 'x');
     expect(schemaTemplateName(migrations, seeds, true)).toBe(before);
+  });
+
+  it('rejects custom migrationsDir without an isolated databaseName so shared test_database stays uncorrupted', async () => {
+    await expect(
+      createTestDbConnection({ migrationsDir: migrations })
+    ).rejects.toThrow(/isolated databaseName/i);
+
+    await expect(
+      createTestDbConnection({
+        databaseName: process.env.TEST_DB_NAME || 'test_database',
+        migrationsDir: migrations,
+      })
+    ).rejects.toThrow(/isolated databaseName/i);
   });
 });

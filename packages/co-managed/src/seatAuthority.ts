@@ -228,6 +228,18 @@ export function isCoManagedSeatSubject(subject: Pick<AuthorizationSubject, 'reso
   return coManagedSeatAuthority(subject) !== null;
 }
 
+/**
+ * Whether the tenant the subject was loaded in holds any seat subject at all, from the facts
+ * already carried: they are present (even empty) only when the native tenant probe found a
+ * membership-index row, and the assignment's foreign key puts every technician in that index.
+ * False for every reader of a tenant that has no seat technician, with no statement, so a seat
+ * surface can resolve to "nothing offered" there without asking the capability gate.
+ */
+export function coManagedSeatSubjectsPresent(subject: Pick<AuthorizationSubject, 'resolverFacts'>): boolean {
+  const facts = subject.resolverFacts?.[CO_MANAGED_SEAT_RESOLVER_ID];
+  return facts !== undefined && facts !== null;
+}
+
 function conditionRule(resource: string, action: string, condition: CoManagedSeatCondition, scope: CoManagedSeatScope): BuiltinResolverRule {
   const rule = { id: `seat:${resource}:${action}:${condition}`, resource, action };
   switch (condition) {

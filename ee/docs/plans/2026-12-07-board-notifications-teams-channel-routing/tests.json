@@ -26,7 +26,7 @@
   {
     "id": "T005",
     "description": "Unit/integration (S2): Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook serialization includes ticket_origin and source.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F011"]
   },
   {
@@ -44,25 +44,25 @@
   {
     "id": "T008",
     "description": "DB integration (S6): Teams change_status action updates tickets.status_id and records teams_audit_events for valid board statuses, and rejects cross-board status IDs, unauthorized callers, disabled allowed_actions, or unmet ticket close rules without mutating data.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F015"]
   },
   {
     "id": "T009",
     "description": "DB integration (S6): loadChatTicketCardContext returns board-scoped statuses and authorized technicians, and assign_ticket with onlyIfUnassigned: true claims an unassigned ticket (wasUnassigned: true) while refusing to silently overwrite an already-assigned ticket.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F016", "F017"]
   },
   {
     "id": "T010",
     "description": "DB integration (S4): boardNotificationRules and saveBoardNotificationSettings persist and evaluate only_when_unassigned, exclude_automated_alerts, priority, category, origin filters, deliver_email/deliver_in_app partitioning, and chat_channel recipients, rejecting invalid trigger or empty-delivery configurations.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F018", "F019"]
   },
   {
     "id": "T011",
     "description": "DB integration & CE guard (S4): TICKET_CREATED, TICKET_STATUS_CHANGED, and customer TICKET_COMMENT_ADDED honor rule filters, suppress email when deliver_email = false while sending in-app/push, invoke the chat channel seam after commit with deterministic dedupe keys, and listAvailableChatNotificationChannelsAction returns empty cleanly in CE.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F020", "F021"]
   },
   {
@@ -80,7 +80,7 @@
   {
     "id": "T014",
     "description": "DB integration (S5): boardUnassignedEscalationSweep dispatches reminders across configured channels once unassigned_escalation_minutes elapses, honors repeat interval and escalation_max_reminders, skips automated/filtered-out tickets, halts immediately on assignment or closure, and resets cleanly on TICKET_UNASSIGNED.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F027", "F028", "F029"]
   },
   {

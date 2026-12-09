@@ -50,7 +50,7 @@ const MINUTES_SQL = 'GREATEST(ROUND(EXTRACT(EPOCH FROM (end_time - start_time)) 
  * split on `time_entries.billing_mode`, so the structures share only the minutes rule.
  *
  * Returns null unless the ticket has a seat context (a live arrangement, a reader who is staff or a technician) AND the
- * `co-managed-seat` capability admits the tenant (release flag on). Off by default on both counts.
+ * `co-managed-seat` capability admits the tenant (an eligible pool). Off by default on both counts.
  */
 export async function resolveSeatEffortSummary(
   db: Db,
@@ -59,8 +59,8 @@ export async function resolveSeatEffortSummary(
 ): Promise<SeatEffortSummary | null> {
   const { seatTicket } = input;
   if (!seatTicket?.arrangement || !input.clientId) return null;
-  // The summary is user-visible, so it needs the capability ADMITTED (release flag `release-v2-0-feature` AND an eligible pool);
-  // the seat context alone only says the tenant participates, which survives the flag being turned off.
+  // The summary is user-visible, so it needs the capability ADMITTED (an eligible pool); the seat
+  // context alone only says the tenant participates, which survives the entitlement going away.
   if (!(await admits('co-managed-seat', tenant)).admitted) return null;
   const scoped = tenantDb(db, tenant);
   const ticketEntries = () => scoped.table('time_entries').where({ work_item_type: 'ticket', work_item_id: input.ticketId });

@@ -35,7 +35,10 @@ describe('Xcitium enriched inventory', () => {
   });
   it('maps null fields exactly like missing fields', () => {
     const snapshot = map({ hardware: null, cpu: null, ram: null, disks: null, net: null,
-      logged_in_user: null, last_logged_at: null, was_active_at: null, os_type: null, os_name: null, os_version: null, model: null });
+      logged_in_user: null, last_logged_at: null, was_active_at: null, os_type: null, os_name: null, os_version: null, model: null,
+      added_at: null, patches_available_count: null, third_party_upgradable_count: null, patches_status: null,
+      third_party_patch_status: null, securityClientStatus: null, formfactor: null, active_components: null,
+      ccs_version: null, is_ces_installed: null, is_edr_installed: null, is_edr_available: null });
     expect(snapshot).toEqual(map({}));
   });
   it('drops bad nested fields and array entries while retaining valid siblings', () => {
@@ -53,7 +56,6 @@ describe('Xcitium enriched inventory', () => {
       lanIp: '10.0.1.1', wanIp: undefined,
       diskUsage: [{ name: 'Disk 2', total_gb: 1 }, { name: 'Disk 3', total_gb: 2, free_gb: 2, utilization_percent: 0 }],
     });
-    expect(snapshot.extension?.cpuCores).toBeUndefined();
   });
   it('prefers activity over login and falls back when activity is malformed', () => {
     expect(map({ was_active_at: 1700000000, last_logged_at: 1600000000 }).lastSeenAt).toBe('2023-11-14T22:13:20.000Z');
@@ -68,6 +70,79 @@ describe('Xcitium enriched inventory', () => {
     { os_type: 3, os_name: 'Windows 11 Pro', expected: 'workstation' },
   ])('uses the OS enum only as a fallback: %s', ({ expected, ...fields }) => {
     expect(map(fields).assetType).toBe(expected);
+  });
+});
+
+describe('Xcitium device detail fields', () => {
+  const base = { id: 1, name: 'SYNTHETIC-PC', company: { id: 2 } };
+  const map = (fields: Record<string, unknown>) => mapXcitiumDevice(deviceSchema.parse({ ...base, ...fields }), 'integration');
+  // cpu.total is CPU usage percent: the live Windows Server device reported 0,
+  // matching the v2 summary's totalUsage 0 / maxClockSpeed 2600.
+  it.each([8, 0, 45, 2.5, null])('never reads cpu.total %s as a core count', total => {
+    expect(map({ cpu: { total, frequency: 2600 } }).extension?.cpuCores).toBeUndefined();
+  });
+  // patchSummary() and the bento layout read (os + third party) || total, so the
+  // headline count must be exactly that sum and never add the two again.
+  it.each([
+    { fields: { patches_available_count: 4, third_party_upgradable_count: 3 }, os: 4, software: 3, pending: 7 },
+    { fields: { patches_available_count: 4 }, os: 4, software: undefined, pending: 4 },
+    { fields: { third_party_upgradable_count: 3 }, os: undefined, software: 3, pending: 3 },
+    { fields: { patches_available_count: 0, third_party_upgradable_count: 0 }, os: 0, software: 0, pending: 0 },
+    { fields: {}, os: undefined, software: undefined, pending: undefined },
+    { fields: { patches_available_count: 'many', third_party_upgradable_count: -1 }, os: undefined, software: undefined, pending: undefined },
+    { fields: { patches_available_count: 'many', third_party_upgradable_count: 2 }, os: undefined, software: 2, pending: 2 },
+  ])('splits and totals pending patches: %s', ({ fields, os, software, pending }) => {
+    expect(map(fields).extension).toMatchObject({ pendingOsPatches: os, pendingSoftwarePatches: software, pendingPatches: pending });
+  });
+  it.each([[true, 'Xcitium Client Security'], [false, undefined], [null, undefined], ['yes', undefined]])
+    ('names the security client only when is_ces_installed is %s', (installed, expected) => {
+      const extension = map({ is_ces_installed: installed }).extension;
+      expect(extension?.antivirusProduct).toBe(expected);
+      expect(extension?.antivirusStatus).toBeUndefined();
+    });
+  it('never derives antivirus health from the undocumented status codes', () => {
+    const extension = map({ is_ces_installed: true, securityClientStatus: 2, active_components: { AV: 1 } }).extension;
+    expect(extension?.antivirusStatus).toBeUndefined();
+    expect(extension?.systemInfo).toMatchObject({ securityClientStatusRaw: 2, activeComponentsRaw: { AV: 1 } });
+  });
+  it('maps reported memory usage alongside total capacity', () => {
+    expect(map({ ram: { total: 8192, usage_mb: 2572, usage_percent: 31.4 } }).extension)
+      .toMatchObject({ ramGb: 8, memoryUsedGb: 2.51, memoryUsagePercent: 31.4 });
+  });
+  it.each(['bad', -1, Infinity, null, {}])('drops an invalid used-memory reading: %s', value => {
+    const extension = map({ ram: { total: 8192, usage_mb: value, usage_percent: 50 } }).extension;
+    expect(extension?.memoryUsedGb).toBeUndefined();
+    expect(extension).toMatchObject({ ramGb: 8, memoryUsagePercent: 50 });
+  });
+  it.each(['bad', -1, 101, null, {}])('drops an invalid memory-usage percentage: %s', value => {
+    const extension = map({ ram: { total: 8192, usage_mb: 1024, usage_percent: value } }).extension;
+    expect(extension?.memoryUsagePercent).toBeUndefined();
+    expect(extension).toMatchObject({ ramGb: 8, memoryUsedGb: 1 });
+  });
+  it('retains undocumented codes and extra inventory as raw system info', () => {
+    expect(map({ patches_status: 2, third_party_patch_status: 1, securityClientStatus: 2, ccs_version: ' 12.6.0 ',
+      cpu: { total: 8, frequency: 2600 }, formfactor: 1, added_at: 1700000000, is_edr_installed: true, is_edr_available: false,
+      active_components: { AG: 1, AV: 2, FW: 0, CO: 3, EDR: 1, EXDR: 0, MDR: 0 } }).extension?.systemInfo).toEqual({
+      patchesStatusRaw: 2, thirdPartyPatchStatusRaw: 1, securityClientStatusRaw: 2, ccsVersion: '12.6.0',
+      cpuFrequencyMhz: 2600, formFactorRaw: 1, enrolledAt: '2023-11-14T22:13:20.000Z',
+      edrInstalled: true, edrAvailable: false,
+      activeComponentsRaw: { AG: 1, AV: 2, FW: 0, CO: 3, EDR: 1, EXDR: 0, MDR: 0 },
+    });
+  });
+  it('omits system info entirely when the device reports none of those fields', () => {
+    expect(map({}).extension?.systemInfo).toBeUndefined();
+  });
+  it('keeps only the keys the device actually reported and drops malformed codes', () => {
+    expect(map({ patches_status: 'two', third_party_patch_status: 1, securityClientStatus: [], ccs_version: '  ',
+      formfactor: null, added_at: Infinity, active_components: 'AG=1', cpu: { frequency: 0 } }).extension?.systemInfo)
+      .toEqual({ thirdPartyPatchStatusRaw: 1 });
+  });
+  it('drops a malformed component value without losing its siblings', () => {
+    expect(map({ active_components: { AG: 1, AV: 'bad' } }).extension?.systemInfo)
+      .toEqual({ activeComponentsRaw: { AG: 1 } });
+  });
+  it('drops the whole component map when a key is not a plain component name', () => {
+    expect(map({ active_components: { AG: 1, '<script>bad</script>': 2 } }).extension?.systemInfo).toBeUndefined();
   });
 });
 
