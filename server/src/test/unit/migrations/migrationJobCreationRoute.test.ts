@@ -270,6 +270,21 @@ describe('migration job creation endpoint', () => {
     expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 
+  it('creates an MSP Manager job from one workbook holding every feed', async () => {
+    // The Excel route out of N-able saves all eight feeds as worksheets of one
+    // file with a name of its own, which the deleted single-request route
+    // accepted. The job path accepts the same selection.
+    hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'MSPManager-Export.xlsx', declared_size: 2_000_000 });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds: [FILE_IDS[0]], sourceType: 'mspmanager-odata', sourceAccountKey: 'Primary' }));
+
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'mspmanager-odata', source_file_name: 'MSP-Manager', source_account_key: 'Primary', entity_type: null,
+    });
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses an invalid source-account key before any job row exists', async () => {
     const fileIds = await connectWiseSet();
     const { POST } = await import('@/app/api/migrations/jobs/route');
