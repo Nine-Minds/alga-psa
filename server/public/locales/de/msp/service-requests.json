@@ -320,11 +320,11 @@
         "title": "Antwortzuordnung",
         "description": "Wenden Sie die veröffentlichte Antwortzuordnung an, um das Konto und seine Assets aus dieser Einreichung zu aktualisieren. Die ursprüngliche Antwort wird nie verändert.",
         "noPublishedMapping": "Keine veröffentlichte Antwortzuordnung für diese Definition. Veröffentlichen Sie eine im Abschnitt „Antwortzuordnung“ oben.",
-        "preview": "Vorschau",
-        "previewing": "Vorschau wird erstellt…",
+        "preview": "Probelauf",
+        "previewing": "Probelauf läuft…",
         "apply": "Zuordnung anwenden",
         "applying": "Wird angewendet…",
-        "previewTitle": "Vorschau (keine Änderungen geschrieben) · Zuordnung v{{version}}",
+        "previewTitle": "Probelauf (keine Änderungen geschrieben) · Zuordnung v{{version}}",
         "resultsTitle": "Angewendete Läufe",
         "noRuns": "Auf diese Einreichung wurde noch keine Zuordnung angewendet.",
         "runLabel": "Lauf {{date}} · {{status}}",
@@ -440,7 +440,7 @@
         "saveFailed": "Zuordnungsregel konnte nicht gespeichert werden",
         "removeFailed": "Zuordnungsregel konnte nicht entfernt werden",
         "publishFailed": "Antwortzuordnung konnte nicht veröffentlicht werden",
-        "previewFailed": "Vorschau der Antwortzuordnung fehlgeschlagen",
+        "previewFailed": "Probelauf der Antwortzuordnung fehlgeschlagen",
         "applyFailed": "Antwortzuordnung konnte nicht angewendet werden",
         "applied": "Antwortzuordnung angewendet"
       }
