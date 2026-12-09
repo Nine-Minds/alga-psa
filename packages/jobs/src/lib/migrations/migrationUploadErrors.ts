@@ -1,8 +1,8 @@
 /**
- * Closed set of error codes the migration upload routes may return. The routes
- * emit only these; the upload dialog maps each to localized copy. Keeping the
- * set in one module stops a raw storage or engine string from leaking into the
- * browser and keeps the two routes and the UI in lockstep.
+ * Closed set of error codes the migration upload path may return — the
+ * job-creation endpoint, and the chunked upload session the dialog drives
+ * before it. The dialog maps each to localized copy. Keeping the set in one
+ * module stops a raw storage or engine string from leaking into the browser.
  */
 export const MIGRATION_UPLOAD_ERROR_CODES = [
   'IMPORT_EXPORT_PERMISSION_DENIED',
@@ -16,10 +16,12 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_MSP_FEED_MISSING',
   'AMP_MSP_FEED_DUPLICATE',
   'AMP_MSP_FEED_UNKNOWN',
+  'AMP_SOURCE_FILES_UNKNOWN',
 
   'AMP_NOT_SQLITE',
   'AMP_UNSUPPORTED_FORMAT',
   'AMP_LIMIT_EXCEEDED',
+  'AMP_CONVERSION_SIZE_EXCEEDED',
   'AMP_UPLOAD_SIZE_MISMATCH',
   'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS',
   'AMP_PACKAGE_NO_IMPORTABLE_RECORDS',
@@ -27,6 +29,10 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_STORAGE_REJECTED',
   'AMP_SPREADSHEET_FAILED',
   'AMP_UPLOAD_FAILED',
+
+  // Chunked upload-session outcomes the dialog has to explain.
+  'AMP_SOURCE_TYPE_NOT_ALLOWED',
+  'AMP_UPLOAD_INTERRUPTED',
 ] as const;
 
 export type MigrationUploadErrorCode = (typeof MIGRATION_UPLOAD_ERROR_CODES)[number];

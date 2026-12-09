@@ -1,8 +1,6 @@
 'use client';
 
-import { translateConversionDiagnostic, type ConversionDiagnostic } from './migrationConversionMessages';
-
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -14,21 +12,59 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { listMigrationJobs } from '@/lib/migrations/migrationActions';
-import { MAX_MIGRATION_UPLOAD_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
+import {
+  UploadSessionClientError,
+  uploadFileInSession,
+  type UploadedSourceFile,
+} from '@alga-psa/documents/lib/uploadSessionClient';
+import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
+import { getMigrationUploadLimit, listMigrationJobs } from '@/lib/migrations/migrationActions';
+import {
+  MIGRATION_PHASE_ORDER,
+  migrationSourceTypeForSelection,
+  type MigrationJobSummary,
+  type MigrationSourceType,
+} from '@/lib/migrations/types';
 import {
   formatMigrationTimestamp,
+  isMigrationStateTransient,
   migrationEntityLabel,
-  migrationDiagnosticMessage,
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   migrationOutcomeBadge,
   migrationUploadErrorCopy,
 } from './migrationUi';
 
-const MAX_PACKAGE_MEGABYTES = Math.round(MAX_MIGRATION_UPLOAD_BYTES / (1024 * 1024));
+/** How often the list refreshes while a job is converting, inspecting or applying. */
+const TRANSIENT_POLL_MS = 4000;
+
+const megabytes = (bytes: number): number => Math.round(bytes / (1024 * 1024));
+
+/** The conversion ceiling in whole MB, for the hint and the refusal. */
+const CONVERTIBLE_MEGABYTES = megabytes(MAX_CONVERTIBLE_SOURCE_BYTES);
+
+/**
+ * Whether this selection has to be converted before it can be staged.
+ *
+ * Everything but a prebuilt `.amp` package does: a spreadsheet and a source
+ * export both go through a converter that holds its rows in memory, so they
+ * answer to the conversion ceiling as well as the storage one.
+ */
+const needsConversion = (source: MigrationSourceType, files: readonly File[]): boolean =>
+  migrationSourceTypeForSelection(source, files.map((file) => file.name)) !== 'amp';
+
+/** The upload-session failure reasons, as codes the dialog already has copy for. */
+const SESSION_ERROR_CODES = {
+  tooLarge: 'AMP_LIMIT_EXCEEDED',
+  typeNotAllowed: 'AMP_SOURCE_TYPE_NOT_ALLOWED',
+  permissionDenied: 'IMPORT_EXPORT_PERMISSION_DENIED',
+  sessionGone: 'AMP_UPLOAD_INTERRUPTED',
+  network: 'AMP_UPLOAD_INTERRUPTED',
+  cancelled: 'AMP_UPLOAD_INTERRUPTED',
+  unknown: 'AMP_UPLOAD_FAILED',
+} as const;
+
 const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
@@ -60,17 +96,21 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
     void loadJobs(true);
   }, [loadJobs]);
 
-  const handleUploaded = useCallback(
-    (migrationJobId: string, rejected: boolean) => {
-      if (!rejected) {
-        setUploadOpen(false);
-        onSelectJob(migrationJobId);
-        return;
-      }
+  // A job converts and inspects in the background now, so the list follows it
+  // rather than showing a state the operator has to refresh to leave.
+  const hasTransientJob = jobs.some((job) => isMigrationStateTransient(job.state));
+  useEffect(() => {
+    if (!hasTransientJob) return undefined;
+    const timer = setInterval(() => void loadJobs(false), TRANSIENT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [hasTransientJob, loadJobs]);
 
-      void loadJobs(false);
+  const handleCreated = useCallback(
+    (migrationJobId: string) => {
+      setUploadOpen(false);
+      onSelectJob(migrationJobId);
     },
-    [loadJobs, onSelectJob]
+    [onSelectJob]
   );
 
   return (
@@ -141,7 +181,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
       <UploadPackageDialog
         isOpen={isUploadOpen}
         onClose={() => setUploadOpen(false)}
-        onUploaded={handleUploaded}
+        onCreated={handleCreated}
       />
     </div>
   );
@@ -199,121 +239,165 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
 interface UploadPackageDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onUploaded: (migrationJobId: string, rejected: boolean) => void;
+  onCreated: (migrationJobId: string) => void;
 }
 
-const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialogProps): React.JSX.Element => {
+interface FileProgress {
+  name: string;
+  committed: number;
+  total: number;
+}
+
+/**
+ * Selecting a source and getting it to the server.
+ *
+ * Nothing is converted here, and nothing waits for a conversion: each file goes
+ * to object storage through the chunked upload-session API (purpose
+ * `migration-source`), the resulting file ids become a migration job, and the
+ * dialog closes onto that job, which shows Converting while a background job
+ * does the work. The one size limit comes from the storage upload policy, is
+ * shown in the hint, and refuses an oversized selection before any byte leaves
+ * the browser.
+ */
+const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialogProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  const [source, setSource] = useState('generic');
+  const [source, setSource] = useState<MigrationSourceType>('generic');
   const [sourceAccount, setSourceAccount] = useState('default');
-  const [feedFiles, setFeedFiles] = useState<File[]>([]);
-  const [file, setFile] = useState<File | null>(null);
+  const [selected, setSelected] = useState<File[]>([]);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
+  const [progress, setProgress] = useState<FileProgress[]>([]);
   const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
-  const [rejectionDiagnostics, setRejectionDiagnostics] = useState<AmpDiagnostic[] | null>(null);
-  const [stageDiagnostics, setStageDiagnostics] = useState<ConversionDiagnostic[] | null>(null);
-  const [stagedJobId, setStagedJobId] = useState<string | null>(null);
+  const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
+  const abort = useRef<AbortController | null>(null);
+
+  // The limit is the storage policy's, read once the dialog opens rather than
+  // restated as a browser constant.
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void getMigrationUploadLimit()
+      .then((policy) => { if (active) setMaxFileSize(policy.maxFileSize); })
+      .catch(() => { if (active) setMaxFileSize(null); });
+    return () => { active = false; };
+  }, [isOpen]);
+
+  const limitMegabytes = maxFileSize === null ? null : megabytes(maxFileSize);
+  const totals = useMemo(() => ({
+    committed: progress.reduce((sum, item) => sum + item.committed, 0),
+    total: progress.reduce((sum, item) => sum + item.total, 0),
+  }), [progress]);
 
   const resetUploadState = useCallback(() => {
-    setFile(null);
-    setFeedFiles([]);
-    setSource('generic');
+    setSelected([]);
+    setProgress([]);
     setUploadError(null);
-    setRejectionDiagnostics(null);
-    setStageDiagnostics(null);
-    setStagedJobId(null);
   }, []);
 
   const resetAndClose = useCallback(() => {
     if (isUploading) {
+      // The same button cancels: an upload in flight is aborted, not abandoned.
+      abort.current?.abort();
       return;
     }
     resetUploadState();
+    setSource('generic');
     onClose();
   }, [isUploading, onClose, resetUploadState]);
 
-  const continueToStagedJob = useCallback(() => {
-    const jobId = stagedJobId;
-    resetUploadState();
-    if (jobId) {
-      onUploaded(jobId, false);
-    }
-  }, [onUploaded, resetUploadState, stagedJobId]);
-
   const handleUpload = useCallback(async () => {
-    const sourceExport = source !== 'generic';
-    if (!file && !sourceExport) {
-      return;
+    if (selected.length === 0) return;
+    if (maxFileSize !== null) {
+      const tooLarge = selected.find((file) => file.size > maxFileSize);
+      if (tooLarge) {
+        setUploadError({ ...migrationUploadErrorCopy('AMP_LIMIT_EXCEEDED'), values: { megabytes: megabytes(maxFileSize) } });
+        return;
+      }
     }
-    if ((sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_UPLOAD_BYTES) {
-      setUploadError({ key: 'importExport.migration.upload.tooLarge', defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', values: { megabytes: MAX_PACKAGE_MEGABYTES } });
+    // Conversion is bounded by memory, not by storage, and the endpoint refuses
+    // the same total: say so before the bytes move rather than after the job
+    // has failed on them.
+    if (needsConversion(source, selected) && selected.reduce((sum, file) => sum + file.size, 0) > MAX_CONVERTIBLE_SOURCE_BYTES) {
+      setUploadError({
+        ...migrationUploadErrorCopy('AMP_CONVERSION_SIZE_EXCEEDED'),
+        values: { megabytes: CONVERTIBLE_MEGABYTES },
+      });
       return;
     }
 
+    const controller = new AbortController();
+    abort.current = controller;
     setIsUploading(true);
     setUploadError(null);
-    setRejectionDiagnostics(null);
-    setStageDiagnostics(null);
-    setStagedJobId(null);
+    setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
     try {
-      const spreadsheet = sourceExport || /\.(csv|xlsx)$/i.test(file!.name);
-      const response = await fetch(spreadsheet ? '/api/migrations/spreadsheet' : '/api/migrations/upload', {
+      const uploaded: UploadedSourceFile[] = [];
+      for (const [index, file] of selected.entries()) {
+        const stored = await uploadFileInSession({
+          file,
+          purpose: 'migration-source',
+          signal: controller.signal,
+          onProgress: ({ committed }) => setProgress((current) => current.map(
+            (item, position) => (position === index ? { ...item, committed } : item),
+          )),
+        });
+        uploaded.push(stored);
+      }
+
+      // The selector's first option offers a package and a spreadsheet as one
+      // choice; the file decides which of the two this is. An .amp package
+      // needs neither an entity type nor a source account.
+      const sourceType = migrationSourceTypeForSelection(source, uploaded.map((file) => file.file_name));
+      const response = await fetch('/api/migrations/jobs', {
         method: 'POST',
-        headers: {
-          'content-type': file?.type || 'application/vnd.alga.amp+zip',
-          'x-amp-file-size': String(sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size),
-          'x-amp-file-name': encodeURIComponent(file?.name ?? source),
-          ...(spreadsheet ? { 'x-amp-entity-type': entityType } : {}),
-          ...(sourceExport ? { 'x-amp-source': source, 'x-amp-source-account': sourceAccount, 'x-amp-feed-files': JSON.stringify(feedFiles.map(({ name, size }) => ({ name, size }))) } : {}),
-        },
-        body: sourceExport ? new Blob(feedFiles) : file,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          fileIds: uploaded.map((file) => file.file_id),
+          sourceType,
+          ...(sourceType === 'generic' ? { entityType }
+            : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
+        }),
       });
       const result = await response.json();
       if (!response.ok) {
-        // A rejected conversion lists its findings under the rejection heading instead of a one-line error.
-        if (result.error === 'AMP_PACKAGE_REJECTED' && Array.isArray(result.diagnostics)) {
-          setRejectionDiagnostics(result.diagnostics);
-          return;
-        }
-        const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError({ ...copy, values: { files: Array.isArray(result.files) ? result.files.join(', ') : '', megabytes: MAX_PACKAGE_MEGABYTES } });
+        const code = typeof result.error === 'string' ? result.error : '';
+        setUploadError({
+          ...migrationUploadErrorCopy(code),
+          values: {
+            files: Array.isArray(result.files) ? result.files.join(', ') : '',
+            megabytes: limitMegabytes ?? 0,
+          },
+        });
         return;
       }
-      if (result.state === 'rejected') {
-        setRejectionDiagnostics(result.diagnostics);
-        onUploaded(result.migrationJobId, true);
+      resetUploadState();
+      onCreated(result.migrationJobId);
+    } catch (error) {
+      if (error instanceof UploadSessionClientError) {
+        // A cancelled upload is the operator's own doing: say what happened and
+        // let them select again, rather than reporting a failure.
+        const copy = migrationUploadErrorCopy(SESSION_ERROR_CODES[error.reason]);
+        setUploadError({
+          ...copy,
+          values: { megabytes: error.details.maxFileSize ? megabytes(error.details.maxFileSize) : (limitMegabytes ?? 0) },
+        });
         return;
       }
-      // Surface conversion diagnostics after a successful stage so an ignored
-      // client or name column is visible before the user reaches apply.
-      const conversionDiagnostics = Array.isArray(result.conversionDiagnostics)
-        ? result.conversionDiagnostics.filter(
-            (diagnostic: { code?: unknown; message?: unknown }) =>
-              typeof diagnostic?.message === 'string' && diagnostic.message.length > 0
-          )
-        : [];
-      if (conversionDiagnostics.length > 0) {
-        setStageDiagnostics(conversionDiagnostics);
-        setStagedJobId(result.migrationJobId);
-        return;
-      }
-      setFile(null);
-      onUploaded(result.migrationJobId, false);
-    } catch {
-      const copy = migrationUploadErrorCopy('AMP_UPLOAD_FAILED');
-      setUploadError(copy);
+      setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_FAILED'));
     } finally {
+      abort.current = null;
       setIsUploading(false);
     }
-  }, [entityType, file, feedFiles, source, sourceAccount, onUploaded]);
+  }, [entityType, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
+
+  const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
   return (
     <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
       <DialogContent>
         <div className="space-y-4">
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
-          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value); }} options={[
+          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={[
             { value: 'generic', label: t('importExport.migration.mspManager.generic') },
             { value: 'mspmanager-odata', label: 'N-able MSP Manager' },
             { value: 'connectwise-psa-csv', label: 'ConnectWise PSA (Manage)' },
@@ -337,19 +421,26 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
               accept={source === 'connectwise-psa-csv' ? '.csv' : source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
               disabled={isUploading}
               onChange={(event) => {
-                setFile(event.target.files?.[0] ?? null);
-                setFeedFiles(Array.from(event.target.files ?? []));
+                setSelected(Array.from(event.target.files ?? []));
+                setProgress([]);
                 setUploadError(null);
-                setRejectionDiagnostics(null);
-                setStageDiagnostics(null);
-                setStagedJobId(null);
               }}
             />
             <p className="text-xs text-muted-foreground">
-              {t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: MAX_PACKAGE_MEGABYTES })}
+              {limitMegabytes === null
+                ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
+                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
+            </p>
+            {/* The conversion ceiling is lower than the storage one and is what
+                a spreadsheet or a source export actually has to fit in. */}
+            <p className="text-xs text-muted-foreground">
+              {t('importExport.migration.upload.convertHint', {
+                defaultValue: 'Files that have to be converted — spreadsheets and ConnectWise or MSP Manager exports — must total {{megabytes}} MB or less. A prebuilt .amp package has no such limit.',
+                megabytes: CONVERTIBLE_MEGABYTES,
+              })}
             </p>
           </div>
-          {source === 'generic' && file && /\.(csv|xlsx)$/i.test(file.name) && (
+          {spreadsheetSelected && (
             <div className="space-y-2">
               <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
               <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => setEntityType(value as AmpEntityType)} disabled={isUploading} options={[
@@ -364,90 +455,55 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
             </div>
           )}
 
+          {progress.length > 0 && (
+            <div className="space-y-2" data-testid="amp-upload-progress">
+              <p className="text-xs font-medium text-foreground">
+                {t('importExport.migration.upload.progressOverall', {
+                  defaultValue: 'Uploaded {{uploaded}} of {{total}} MB',
+                  uploaded: megabytes(totals.committed),
+                  total: megabytes(totals.total),
+                })}
+              </p>
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {progress.map((item) => (
+                  <li key={item.name} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{item.name}</span>
+                    <span className="shrink-0 font-mono">
+                      {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {uploadError && (
             <Alert variant="destructive">
               <AlertDescription>{migrationDisplayErrorMessage(uploadError, t)}</AlertDescription>
             </Alert>
           )}
-
-          {rejectionDiagnostics && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <span className="font-medium">
-                  {t('importExport.migration.upload.rejected', { defaultValue: 'The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:' })}
-                </span>
-                <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-                  {rejectionDiagnostics.map((diagnostic, index) => (
-                    <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-2">
-                      <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
-                        {diagnostic.code}
-                      </Badge>
-                      <span className="break-words">
-                        {migrationDiagnosticMessage(diagnostic, t)}
-                        {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
-                        {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {stageDiagnostics && (
-            <Alert>
-              <AlertDescription>
-                <span className="font-medium">
-                  {t('importExport.migration.upload.stagedWithDiagnostics', { defaultValue: 'The package staged, but some source data needs your attention before you run the import:' })}
-                </span>
-                <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-                  {stageDiagnostics.map((diagnostic, index) => {
-                    // Conversion codes (CW_/MSPM_/CSV_*) come from the feed converters and are
-                    // not in the generic migration-diagnostic copy map; fall back to that map
-                    // for any code the conversion translator does not recognize.
-                    const converted = translateConversionDiagnostic(diagnostic, t);
-                    return (
-                      <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-2">
-                        <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
-                          {diagnostic.code}
-                        </Badge>
-                        <span className="break-words">{converted !== diagnostic.message ? converted : migrationDiagnosticMessage(diagnostic, t)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
         </div>
       </DialogContent>
       <DialogFooter>
-        {stagedJobId ? (
-          <Button id="amp-upload-continue-button" onClick={continueToStagedJob}>
-            {t('importExport.migration.upload.continueToConfigure', { defaultValue: 'Continue to configure' })}
-          </Button>
-        ) : (
-          <>
-            <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose} disabled={isUploading}>
-              {rejectionDiagnostics
-                ? t('importExport.migration.actions.close', { defaultValue: 'Close' })
-                : t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={(source !== 'generic' ? feedFiles.length === 0 : !file) || isUploading}>
-              {isUploading ? (
-                <span className="flex items-center gap-2">
-                  <Spinner size="sm" />
-                  {t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
-                </span>
-              ) : (
-                t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
-              )}
-            </Button>
-          </>
-        )}
+        <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
+          {isUploading
+            ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
+            : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
+        </Button>
+        <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={selected.length === 0 || isUploading}>
+          {isUploading ? (
+            <span className="flex items-center gap-2">
+              <Spinner size="sm" />
+              {t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
+            </span>
+          ) : (
+            t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
+          )}
+        </Button>
       </DialogFooter>
     </Dialog>
   );
 };
+
 
 export default MigrationJobsHome;

@@ -2615,6 +2615,7 @@
         "notAmpPackage": "That file is not an AMP package. Upload a .amp file.",
         "unsupportedAmpFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
         "tooLarge": "Migration packages must be {{megabytes}} MB or smaller.",
+        "conversionTooLarge": "Files that have to be converted must total {{megabytes}} MB or less. Split this export into smaller imports and upload them one after another.",
         "packageRejected": "The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:",
         "sizeMismatch": "The upload did not complete. Please try again.",
         "noRecognizedHeaders": "None of the columns in that spreadsheet were recognized. Check the header row and try again.",
@@ -2631,6 +2632,7 @@
         "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
         "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
         "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+        "sourceFilesUnknown": "Some uploaded files are no longer available: {{files}}. Select the files again and retry the upload.",
         "mspAccountInvalid": "Use 1–80 letters, digits, dots, underscores or hyphens, starting with a letter or digit.",
         "notAuthenticated": "No authenticated user found.",
         "noTenant": "No tenant found.",
@@ -2638,7 +2640,9 @@
         "preflightState": "A job in state {{state}} cannot be preflighted.",
         "cancelState": "A job in state {{state}} cannot be cancelled.",
         "cleanPreflightRequired": "Only a job with a clean preflight can run. Preflight it first.",
-        "schedulingFailed": "Migration job scheduling completed without returning a job id."
+        "schedulingFailed": "Migration job scheduling completed without returning a job id.",
+        "sourceTypeNotAllowed": "That file type cannot be used as a migration source. Upload CSV, XLSX, OData JSON or .amp files.",
+        "uploadInterrupted": "The upload was interrupted before it finished. Select the files again and retry."
       },
       "carried": {
         "title": "History retained",
@@ -2848,17 +2852,16 @@
       },
       "upload": {
         "title": "Upload migration package",
-        "tooLarge": "Migration packages must be {{megabytes}} MB or smaller.",
         "fileLabel": "Package or spreadsheet",
-        "fileHint": "AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.",
+        "fileHint": "AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.",
+        "convertHint": "Files that have to be converted — spreadsheets and ConnectWise or MSP Manager exports — must total {{megabytes}} MB or less. A prebuilt .amp package has no such limit.",
         "entityLabel": "Spreadsheet records represent",
-        "rejected": "The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:",
-        "stagedWithDiagnostics": "The package staged, but some source data needs your attention before you run the import:",
-        "continueToConfigure": "Continue to configure",
         "uploading": "Uploading…",
         "submit": "Upload",
         "tableCaption": "(table: {{table}})",
-        "recordCaption": "(record: {{recordId}})"
+        "recordCaption": "(record: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.",
+        "progressOverall": "Uploaded {{uploaded}} of {{total}} MB"
       },
       "detail": {
         "source": "Source: {{system}}",
@@ -2870,7 +2873,12 @@
         "packageSuffix": "(package {{packageId}})",
         "inspectingRefresh": ". This view refreshes automatically.",
         "rejectedBody": "This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.",
-        "rejectionDetails": "Rejection details"
+        "rejectionDetails": "Rejection details",
+        "converting": "The uploaded files are being converted and validated in the background",
+        "findings": "What the validator found",
+        "failureDetails": "Failure details",
+        "conversionNotes": "What the conversion skipped or changed",
+        "conversionNotesMore": "{{notes}} more are not shown."
       },
       "connectWise": {
         "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved.",
@@ -3052,6 +3060,7 @@
       },
       "states": {
         "uploaded": "Uploaded",
+        "converting": "Converting",
         "inspecting": "Inspecting",
         "needs_configuration": "Needs configuration",
         "rejected": "Rejected",
@@ -3100,6 +3109,24 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Location records missing required address fields: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0."
+      },
+      "failures": {
+        "memoryLimit": "This import needed more memory than one conversion may use. Split the export into smaller files and try again.",
+        "conversionTimeout": "Converting this import took too long and was stopped. Split the export into smaller files and try again.",
+        "conversionFailed": "This import could not be converted. Check the export files and try again.",
+        "workerUnavailable": "This deployment cannot run migration conversion. Ask your administrator to check the background worker.",
+        "schedulingFailed": "Preparation could not be started. Upload the files again, and ask your administrator to check the background worker.",
+        "preparationAbandoned": "Preparing this import stopped before it finished, usually because the background worker restarted. Upload the files again.",
+        "packageRejected": "The converted package did not pass validation. Nothing was staged.",
+        "packageTooLarge": "The converted package is larger than this deployment accepts. Split the export into smaller imports.",
+        "sourceUnreadable": "One of the uploaded files could not be read. Export it again and retry.",
+        "sourceMissing": "The uploaded files are no longer available. Upload them again.",
+        "spreadsheetUnrecognized": "None of the columns in that spreadsheet were recognized. Check the header row and upload it again.",
+        "unsupportedFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
+        "noImportableRecords": "This import contained no records that could be staged.",
+        "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
+        "stagingFailed": "The validated package could not be staged. Please try again.",
+        "unknown": "This import could not be prepared."
       }
     },
     "jobDetails": {

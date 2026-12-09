@@ -8,6 +8,7 @@ import {
   type AmpDiagnostic,
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
+import { packageDigest } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { migrationPhaseFor, migrationTargetPolicies } from './types';
 
 const STAGING_BATCH_SIZE = 500;
@@ -17,6 +18,29 @@ export interface StagingResult {
   stagedCounts: Partial<Record<AmpEntityType, number>>;
   /** True when validation produced blocking diagnostics; nothing was staged. */
   rejected: boolean;
+}
+
+/**
+ * A validation result produced elsewhere, with the package it describes.
+ *
+ * `migration_prepare` validates in its worker thread, so staging would
+ * otherwise scan the whole package a second time on the main thread — 88 µs per
+ * row, enough on its own to miss a liveness probe. Passing the result instead
+ * is only safe if it provably belongs to these bytes, which is what the digest
+ * is for: staging re-reads the file, and a mismatch refuses rather than stages.
+ */
+export interface TrustedValidation {
+  validation: AmpValidationResult;
+  /** sha256 the package had when that result was produced. */
+  packageSha256: string;
+}
+
+/** Thrown when a trusted validation result does not belong to the stored package. */
+export class PackageChecksumMismatchError extends Error {
+  constructor(expected: string, actual: string) {
+    super(`The stored package hashes to ${actual} but its validation ran against ${expected}`);
+    this.name = 'PackageChecksumMismatchError';
+  }
 }
 
 /**
@@ -51,8 +75,24 @@ export class MigrationStager {
     }
   }
 
-  async stage(migrationJobId: string, packagePath: string): Promise<StagingResult> {
-    const validation = validateAmpPackage(packagePath);
+  /**
+   * The handed-over validation result, once the package it describes is proven
+   * to be the one on disk. Never falls back to validating here: a mismatch is a
+   * refusal, because staging without validating unverified bytes is exactly
+   * what the checksum exists to prevent.
+   */
+  private async verifiedValidation(packagePath: string, trusted: TrustedValidation): Promise<AmpValidationResult> {
+    const actual = await packageDigest(packagePath);
+    if (actual !== trusted.packageSha256) {
+      throw new PackageChecksumMismatchError(trusted.packageSha256, actual);
+    }
+    return trusted.validation;
+  }
+
+  async stage(migrationJobId: string, packagePath: string, trusted?: TrustedValidation): Promise<StagingResult> {
+    const validation = trusted
+      ? await this.verifiedValidation(packagePath, trusted)
+      : validateAmpPackage(packagePath);
     const stagedCounts: Partial<Record<AmpEntityType, number>> = {};
 
     if (!validation.valid || !validation.manifest) {

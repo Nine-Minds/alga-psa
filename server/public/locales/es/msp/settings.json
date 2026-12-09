@@ -2615,6 +2615,7 @@
         "notAmpPackage": "Ese archivo no es un paquete AMP. Suba un archivo .amp.",
         "unsupportedAmpFormat": "Este paquete usa un formato AMP anterior (un archivo SQLite simple, AMP 1.x) que ya no es compatible. Expórtelo de nuevo como paquete AMP 2.",
         "tooLarge": "Los paquetes de migración deben tener un tamaño máximo de {{megabytes}} MB.",
+        "conversionTooLarge": "Los archivos que deben convertirse no pueden superar {{megabytes}} MB en total. Divida esta exportación en importaciones más pequeñas y súbalas una tras otra.",
         "packageRejected": "El paquete se rechazó y no se preparó ningún registro. Corrija estos problemas en el paquete de origen y vuelva a subirlo:",
         "sizeMismatch": "La carga no se completó. Inténtelo de nuevo.",
         "noRecognizedHeaders": "No se reconoció ninguna de las columnas de esa hoja de cálculo. Compruebe la fila de encabezados e inténtelo de nuevo.",
@@ -2631,6 +2632,7 @@
         "mspFeedMissing": "Faltan fuentes: {{files}}. Añada estos archivos y seleccione de nuevo el conjunto completo.",
         "mspFeedDuplicate": "Fuentes duplicadas: {{files}}. Seleccione solo un archivo por fuente, aunque los formatos sean distintos.",
         "mspFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo las ocho fuentes indicadas con sus nombres originales.",
+        "sourceFilesUnknown": "Algunos archivos cargados ya no están disponibles: {{files}}. Seleccione los archivos de nuevo y vuelva a cargarlos.",
         "mspAccountInvalid": "Use entre 1 y 80 letras, dígitos, puntos, guiones bajos o guiones, comenzando con una letra o un dígito.",
         "notAuthenticated": "No se encontró un usuario autenticado.",
         "noTenant": "No se encontró un inquilino.",
@@ -2638,7 +2640,9 @@
         "preflightState": "No se puede realizar la validación previa de un trabajo en el estado «{{state}}».",
         "cancelState": "No se puede cancelar un trabajo en el estado «{{state}}».",
         "cleanPreflightRequired": "Solo se puede ejecutar un trabajo cuya validación previa no tenga errores. Ejecute primero la validación previa.",
-        "schedulingFailed": "La programación del trabajo de migración finalizó sin devolver un ID de trabajo."
+        "schedulingFailed": "La programación del trabajo de migración finalizó sin devolver un ID de trabajo.",
+        "sourceTypeNotAllowed": "Ese tipo de archivo no puede usarse como origen de migración. Suba archivos CSV, XLSX, JSON de OData o .amp.",
+        "uploadInterrupted": "La subida se interrumpió antes de terminar. Seleccione los archivos de nuevo y vuelva a intentarlo."
       },
       "carried": {
         "title": "Historial conservado",
@@ -2848,17 +2852,16 @@
       },
       "upload": {
         "title": "Subir paquete de migración",
-        "tooLarge": "Los paquetes de migración deben tener un tamaño máximo de {{megabytes}} MB.",
         "fileLabel": "Paquete u hoja de cálculo",
-        "fileHint": "AMP (.amp) o CSV/XLSX, hasta {{megabytes}} MB. Las hojas de cálculo se convierten en un paquete AMP antes de preparar los registros; no se importa nada hasta que ejecute la migración.",
+        "fileHint": "AMP (.amp) o CSV/XLSX, hasta {{megabytes}} MB por archivo. Las hojas de cálculo y las exportaciones de origen se convierten en segundo plano; no se importa nada hasta que ejecute la migración.",
+        "convertHint": "Los archivos que deben convertirse —hojas de cálculo y exportaciones de ConnectWise o MSP Manager— no pueden superar {{megabytes}} MB en total. Un paquete .amp ya creado no tiene ese límite.",
         "entityLabel": "Los registros de la hoja de cálculo representan",
-        "rejected": "El paquete se rechazó y no se preparó ningún registro. Corrija estos problemas en el paquete de origen y vuelva a subirlo:",
-        "stagedWithDiagnostics": "Se prepararon los registros del paquete, pero algunos datos de origen requieren su atención antes de ejecutar la importación:",
-        "continueToConfigure": "Continuar con la configuración",
         "uploading": "Subiendo…",
         "submit": "Subir",
         "tableCaption": "(tabla: {{table}})",
-        "recordCaption": "(registro: {{recordId}})"
+        "recordCaption": "(registro: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) o CSV/XLSX. Las hojas de cálculo y las exportaciones de origen se convierten en segundo plano; no se importa nada hasta que ejecute la migración.",
+        "progressOverall": "Se han subido {{uploaded}} de {{total}} MB"
       },
       "detail": {
         "source": "Origen: {{system}}",
@@ -2870,7 +2873,12 @@
         "packageSuffix": "(paquete {{packageId}})",
         "inspectingRefresh": ". Esta vista se actualiza automáticamente.",
         "rejectedBody": "Este paquete se rechazó durante la inspección; no se preparó ningún registro ni se importará nada de él. Corrija el paquete en el sistema de origen y suba uno nuevo.",
-        "rejectionDetails": "Detalles del rechazo"
+        "rejectionDetails": "Detalles del rechazo",
+        "converting": "Los archivos subidos se están convirtiendo y validando en segundo plano",
+        "findings": "Lo que encontró la validación",
+        "failureDetails": "Detalles del fallo",
+        "conversionNotes": "Lo que la conversión omitió o cambió",
+        "conversionNotesMore": "No se muestran {{notes}} más."
       },
       "connectWise": {
         "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad.",
@@ -3052,6 +3060,7 @@
       },
       "states": {
         "uploaded": "Cargado",
+        "converting": "Convirtiendo",
         "inspecting": "Inspeccionando",
         "needs_configuration": "Requiere configuración",
         "rejected": "Rechazado",
@@ -3100,6 +3109,24 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de ubicaciones sin los campos de dirección obligatorios: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
         "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0."
+      },
+      "failures": {
+        "memoryLimit": "Esta importación necesitó más memoria de la que puede usar una conversión. Divida la exportación en archivos más pequeños y vuelva a intentarlo.",
+        "conversionTimeout": "La conversión de esta importación tardó demasiado y se detuvo. Divida la exportación en archivos más pequeños y vuelva a intentarlo.",
+        "conversionFailed": "No se pudo convertir esta importación. Revise los archivos de exportación y vuelva a intentarlo.",
+        "workerUnavailable": "Esta instalación no puede ejecutar la conversión de migraciones. Pida a su administración que revise el worker en segundo plano.",
+        "schedulingFailed": "No se pudo iniciar la preparación. Suba los archivos de nuevo y pida a su administración que revise el worker en segundo plano.",
+        "preparationAbandoned": "La preparación de esta importación se detuvo antes de terminar, normalmente porque el worker en segundo plano se reinició. Vuelva a subir los archivos.",
+        "packageRejected": "El paquete convertido no pasó la validación. No se preparó nada.",
+        "packageTooLarge": "El paquete convertido es mayor de lo que acepta esta instalación. Divida la exportación en importaciones más pequeñas.",
+        "sourceUnreadable": "No se pudo leer uno de los archivos subidos. Expórtelo de nuevo y vuelva a intentarlo.",
+        "sourceMissing": "Los archivos subidos ya no están disponibles. Vuelva a subirlos.",
+        "spreadsheetUnrecognized": "No se reconoció ninguna de las columnas de esa hoja de cálculo. Revise la fila de encabezado y vuelva a subirla.",
+        "unsupportedFormat": "Este paquete usa un formato AMP antiguo (un archivo SQLite simple, AMP 1.x) que ya no es compatible. Expórtelo de nuevo como paquete AMP 2.",
+        "noImportableRecords": "Esta importación no contenía registros que se pudieran preparar.",
+        "checksumMismatch": "El paquete almacenado cambió después de validarse, por lo que no se preparó nada. Vuelva a subirlo.",
+        "stagingFailed": "No se pudo preparar el paquete validado. Inténtelo de nuevo.",
+        "unknown": "No se pudo preparar esta importación."
       }
     },
     "jobDetails": {

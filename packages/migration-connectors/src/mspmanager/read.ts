@@ -50,10 +50,22 @@ export async function readFeedFile(
   return null;
 }
 
-/** Thrown when required feeds are absent; `feeds` names them for the caller's own message. */
+/**
+ * Thrown when required feeds are absent; `feeds` names them for the caller's own message.
+ *
+ * The field is declared and assigned rather than written as a constructor
+ * parameter property, because this package is loaded from source by the
+ * conversion worker thread, where Node strips types rather than compiling them:
+ * a parameter property raises `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and takes the
+ * whole connector graph with it. Same rule for enums and namespaces anywhere
+ * under `src/`.
+ */
 export class MspManagerMissingFeedsError extends Error {
-  constructor(message: string, readonly feeds: string[]) {
+  readonly feeds: string[];
+
+  constructor(message: string, feeds: string[]) {
     super(message);
+    this.feeds = feeds;
     this.name = 'MspManagerMissingFeedsError';
   }
 }
