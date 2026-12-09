@@ -305,20 +305,51 @@ describe('migration job creation endpoint', () => {
     expect(hoisted.inserted).toHaveLength(0);
   });
 
-  it('accepts files far larger than a single request could ever have carried', async () => {
+  it('accepts a package far larger than a single request could ever have carried', async () => {
+    // The file was bounded by the storage upload limit when its session was
+    // created. The old single-request path truncated anything over 100 MB, and
+    // a prebuilt package is not converted, so nothing else bounds it here.
+    hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'big.amp', declared_size: 400 * 1024 * 1024 });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds: [FILE_IDS[0]], sourceType: 'amp' }));
+
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a convertible selection larger than one conversion can hold', async () => {
     const fileIds = await connectWiseSet();
-    // Each file was bounded by the storage upload limit when its session was
-    // created. The old single-request path truncated anything over 100 MB; this
-    // one has no such ceiling of its own.
+    const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
+    // Each file is inside the storage upload limit, but together they are more
+    // than the conversion thread's measured ceiling can hold — which the
+    // operator has to be told before the bytes move, not a quarter of an hour
+    // later through `memory_limit`.
     for (const id of fileIds) {
-      const row = hoisted.sessions.get(id)!;
-      hoisted.sessions.set(id, { ...row, declared_size: 400 * 1024 * 1024 });
+      hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: Math.ceil(MAX_CONVERTIBLE_SOURCE_BYTES / 4) });
+    }
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_CONVERSION_SIZE_EXCEEDED' });
+    expect(hoisted.inserted).toHaveLength(0);
+    expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+  });
+
+  it('accepts a convertible selection at the conversion ceiling', async () => {
+    const fileIds = await connectWiseSet();
+    const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
+    // The incident's own 57 MB export is inside this, which is the point of the
+    // number: the shape this whole change exists to import still imports.
+    const each = Math.floor(MAX_CONVERTIBLE_SOURCE_BYTES / fileIds.length);
+    for (const id of fileIds) {
+      hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: each });
     }
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
-    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 });

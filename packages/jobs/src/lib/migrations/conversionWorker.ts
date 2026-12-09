@@ -27,9 +27,11 @@ import type { MigrationFailureCode } from './migrationFailure';
 /**
  * Backstop for a thread that is making no progress. Deliberately far above any
  * real conversion: the benchmark's 2-CPU container converts 0.125 MB of source
- * per second, so the largest input the storage upload limit allows (500 MiB)
- * needs a little over an hour. Three hours is that with room to spare; a job
- * that hits it reports `conversion_timeout` rather than occupying a thread.
+ * per second, so the largest convertible selection the job path accepts
+ * (`MAX_CONVERTIBLE_SOURCE_BYTES`, 64 MiB) needs about nine minutes, and a
+ * 500 MiB `.amp` package — which is validated, not converted — a few minutes
+ * more. Three hours is both with room to spare; a job that hits it reports
+ * `conversion_timeout` rather than occupying a thread.
  */
 export const CONVERSION_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 

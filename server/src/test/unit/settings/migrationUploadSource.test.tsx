@@ -132,6 +132,50 @@ it('refuses a file over the storage limit before uploading anything', async () =
   expect(uploads.upload).not.toHaveBeenCalled();
 });
 
+it('states the conversion ceiling and refuses a bigger export before uploading', async () => {
+  const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
+  storingFiles();
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  // The storage limit (500 MB) is not what a converted export has to fit in,
+  // and the dialog says both numbers rather than only the larger one.
+  await waitFor(() => expect(screen.getByText(/up to 500 MB per file/)).toBeInTheDocument());
+  expect(screen.getByText(/must total 64 MB or less/)).toBeInTheDocument();
+
+  selectSource('connectwise-psa-csv');
+  const oversized = CONNECTWISE.map((name) => {
+    const file = new File(['header\nvalue'], `${name}.csv`, { type: 'text/csv' });
+    Object.defineProperty(file, 'size', { value: Math.ceil(MAX_CONVERTIBLE_SOURCE_BYTES / 4) });
+    return file;
+  });
+  chooseFiles(oversized);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  expect(await screen.findByText(/must total 64 MB or less/, { selector: 'div' })).toBeInTheDocument();
+  expect(uploads.upload).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('lets a prebuilt package past the conversion ceiling', async () => {
+  const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-amp', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  const file = new File(['PK'], 'export.amp', { type: 'application/octet-stream' });
+  // Nothing converts a package, so only the storage limit applies to it.
+  Object.defineProperty(file, 'size', { value: MAX_CONVERTIBLE_SOURCE_BYTES * 2 });
+  chooseFiles([file]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
+  expect(uploads.upload).toHaveBeenCalledTimes(1);
+});
+
 it('shows a localized refusal from the job endpoint without opening a job', async () => {
   storingFiles();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
