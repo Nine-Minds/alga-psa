@@ -8,6 +8,10 @@ import {
   type ChatChannelProvider,
   type ChatTicketCardPayload,
 } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
+import {
+  MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+  microsoftTeamsChatChannelProvider,
+} from '@alga-psa/ee-microsoft-teams/lib/notifications/teamsChatChannelProvider';
 import * as ceStubViaAlias from '@alga-psa/ee-stubs/lib/notifications/chatChannelProviders';
 import * as ceStubDirect from '../../../../../packages/ee/src/lib/notifications/chatChannelProviders';
 import * as eeSeamDirect from '../../../../../ee/server/src/lib/notifications/chatChannelProviders';
@@ -44,6 +48,7 @@ describe('CE stub and EE seam real resolution (F006 / T002)', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     clearChatChannelProvidersForTest();
   });
 
@@ -80,18 +85,34 @@ describe('CE stub and EE seam real resolution (F006 / T002)', () => {
     expect(stubSource).not.toContain('@alga-psa/ee-microsoft-teams');
   });
 
-  it('keeps ee/server/src/lib/notifications/chatChannelProviders.ts inert with zero registered providers in S2', async () => {
+  it('registers microsoft_teams idempotently in ee/server/src/lib/notifications/chatChannelProviders.ts and skips unknown providers', async () => {
     await expect(eeSeamDirect.ensureChatChannelProvidersRegistered()).resolves.toBeUndefined();
-    expect(listChatChannelProviders()).toEqual([]);
+    await expect(eeSeamDirect.ensureChatChannelProvidersRegistered()).resolves.toBeUndefined();
 
-    expect(await eeSeamDirect.listChatChannelProvidersImpl('tenant-1')).toEqual([]);
-    expect(await eeSeamDirect.deliverChatTicketCardImpl(makePayload())).toEqual({
+    expect(listChatChannelProviders().map((provider) => provider.id)).toEqual([
+      MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+    ]);
+
+    expect(await eeSeamDirect.deliverChatTicketCardImpl(makePayload('unknown_chat'))).toEqual({
       status: 'skipped',
       reason: 'provider_not_found',
     });
   });
 
-  it('delegates through ee/server/src/lib/notifications/chatChannelProviders.ts once a provider registers', async () => {
+  it('delegates through ee/server/src/lib/notifications/chatChannelProviders.ts alongside registered EE providers', async () => {
+    vi.spyOn(microsoftTeamsChatChannelProvider, 'listChannels').mockResolvedValue({
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      displayName: 'Microsoft Teams',
+      configured: false,
+      available: false,
+      channels: [],
+      remediationHint: {
+        code: 'integration_inactive',
+        message: 'Teams inactive',
+        settingsPath: '/msp/settings/integrations',
+      },
+    });
+
     const provider: ChatChannelProvider = {
       id: 'test_chat',
       displayName: 'Test Chat',
@@ -119,9 +140,12 @@ describe('CE stub and EE seam real resolution (F006 / T002)', () => {
     registerChatChannelProvider(provider);
 
     const channels = await eeSeamDirect.listChatChannelProvidersImpl('tenant-1');
-    expect(channels).toHaveLength(1);
-    expect(channels[0].provider).toBe('test_chat');
-    expect(channels[0].channels[0].channelId).toBe('chan-42');
+    expect(channels.map((entry) => entry.provider)).toEqual([
+      'test_chat',
+      MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+    ]);
+    const testChatResult = channels.find((entry) => entry.provider === 'test_chat');
+    expect(testChatResult?.channels[0].channelId).toBe('chan-42');
 
     const payload = makePayload('test_chat');
     const result = await eeSeamDirect.deliverChatTicketCardImpl(payload);
@@ -130,6 +154,15 @@ describe('CE stub and EE seam real resolution (F006 / T002)', () => {
   });
 
   it('isolates provider listing errors inside the EE seam without throwing', async () => {
+    vi.spyOn(microsoftTeamsChatChannelProvider, 'listChannels').mockResolvedValue({
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      displayName: 'Microsoft Teams',
+      configured: true,
+      available: true,
+      channels: [],
+      remediationHint: null,
+    });
+
     const failingProvider: ChatChannelProvider = {
       id: 'broken_chat',
       displayName: 'Broken Chat',
@@ -147,18 +180,21 @@ describe('CE stub and EE seam real resolution (F006 / T002)', () => {
     registerChatChannelProvider(failingProvider);
 
     const results = await eeSeamDirect.listChatChannelProvidersImpl('tenant-1');
-    expect(results).toEqual([
-      {
-        provider: 'broken_chat',
-        displayName: 'Broken Chat',
-        configured: false,
-        available: false,
-        channels: [],
-        remediationHint: {
-          code: 'provider_error',
-          message: 'upstream timeout',
-        },
+    const brokenResult = results.find((entry) => entry.provider === 'broken_chat');
+    expect(brokenResult).toEqual({
+      provider: 'broken_chat',
+      displayName: 'Broken Chat',
+      configured: false,
+      available: false,
+      channels: [],
+      remediationHint: {
+        code: 'provider_error',
+        message: 'upstream timeout',
       },
-    ]);
+    });
+    expect(results.find((entry) => entry.provider === MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID)).toMatchObject({
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      available: true,
+    });
   });
 });

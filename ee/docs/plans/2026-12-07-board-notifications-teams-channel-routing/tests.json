@@ -74,7 +74,7 @@
   {
     "id": "T013",
     "description": "DB integration (S7): MicrosoftTeamsChatChannelProvider and buildProactiveTicketChannelCard render Adaptive Card v1.5 with all 5 inline actions and unassigned-acknowledgment copy, post proactively to channels (and Bot DM cards), record destination_type = 'channel' rows in teams_notification_deliveries idempotently, and record actionable errors when the bot is missing from a team.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F023", "F024", "F025"]
   },
   {
