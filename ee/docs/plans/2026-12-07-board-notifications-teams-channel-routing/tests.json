@@ -80,7 +80,7 @@
   {
     "id": "T014",
     "description": "DB integration (S5): boardUnassignedEscalationSweep dispatches reminders across configured channels once unassigned_escalation_minutes elapses, honors repeat interval and escalation_max_reminders, skips automated/filtered-out tickets, halts immediately on assignment or closure, and resets cleanly on TICKET_UNASSIGNED.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F027", "F028", "F029"]
   },
   {
