@@ -226,8 +226,10 @@ whole plan. Four of the PRD's acceptance criteria are **not** met yet:
   `AMP_LIMITS.rowsPerEntity` is still 500,000 (C09).
 - "Converting a multi-hundred-megabyte export keeps worker memory within the
   configured ceiling" — at 5.4 KB of heap per source row, a 500 MiB CSV wants
-  about 27 GB against a 768 MB ceiling, so it fails the job with
-  `memory_limit` rather than converting (C08). Everything at or near the
+  about 27 GB against a 768 MB ceiling, so it cannot be converted (C08). Since
+  the fifth review round such a selection is **refused before it is uploaded**
+  (`MAX_CONVERTIBLE_SOURCE_BYTES`, 64 MiB) rather than failing with
+  `memory_limit` after the bytes have moved. Everything at or near the
   incident's shape (57 MB, 76,700 rows, 568 MB peak) does convert, which is
   what this branch set out to fix.
 - "In Enterprise no web pod runs conversion, validation, staging or apply" —
@@ -431,6 +433,86 @@ removed, `/api/migrations/jobs` added in the generator's own shape and sort
 order, rather than regenerating it and adding ~50 unrelated placeholder paths)
 and the specs regenerated from it with `npm run generate:openapi`, which is the
 artifact the drift gate checks.
+
+## Fifth review round (five defects, and a merge that had to happen here)
+
+**`origin/main` is merged into the branch now (42 commits).** The branch was
+behind, and two of main's files are ones this branch deletes
+(`/api/migrations/spreadsheet` and its test), so the merge produced
+modify/delete conflicts that someone else would otherwise have resolved — and
+resolving them by taking the deletions silently drops **main's single-workbook
+upload** (`8e7e3922be`, landed the same afternoon): a lone
+`MSPManager-Export.xlsx` would have gone back to `AMP_MSP_FEED_UNKNOWN`,
+"Unrecognized files", with the operator's bytes already committed. Git's rename
+detection carried main's rule into the relocated validator in
+`@alga-psa/jobs`; it is kept, adapted to the `FileSetBounds` signature, and the
+dialog hint arrived with the merge in all eleven locales. The job path needed
+nothing else: `conversionFor` already downloads each validated file under the
+connector's own canonical name, which for this case is `workbook.xlsx`, and
+`readWorkbookFeeds` claims any `.xlsx` in the directory not named after a feed.
+
+The merge also exposed a defect neither side had on its own: main's
+`MspManagerMissingFeedsError` declares its field as a **constructor parameter
+property**, and the conversion thread loads this package's sources through
+Node's type *stripping* (`registerSourceLoader.mjs`), where that syntax raises
+`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and takes the whole connector graph with
+it. Every background conversion failed after the merge — caught by the probe in
+`conversionWorkerThread.test.ts` and the `convert-worker` stage of the benchmark
+smoke test, both of which went red. The field is declared and assigned instead,
+with the rule written next to it: no parameter properties, enums or namespaces
+anywhere under `packages/migration-connectors/src`.
+
+The five findings:
+
+1. **The dialog advertised a limit conversion does not have.** It read the
+   storage policy (500 MB per file) while the 768 MB thread ceiling tops out
+   near 85 MB of ConnectWise-shaped CSV, so an 80–300 MB export uploaded for
+   minutes and then failed `memory_limit` — worse than before this branch,
+   where an oversized input was refused before any byte moved. New
+   `MAX_CONVERTIBLE_SOURCE_BYTES` = 64 MiB bounds any selection that has to be
+   converted: 8.75 MB of heap per MB of source (433.9 MB for 47.3 MB) over a
+   ~20 MB floor puts the ceiling at ~85 MB, 64 MiB is that with a margin for
+   denser rows, and the incident's own 57 MB export is inside it. Enforced at
+   the endpoint (`AMP_CONVERSION_SIZE_EXCEEDED`, before a row exists) and in the
+   dialog (before the upload), with a prebuilt `.amp` package — validated, not
+   converted — left on the storage limit alone. This is a **deliberate
+   deviation from FR27** ("no separate ceiling is introduced") for as long as
+   C08 is deferred; C08 is what removes it.
+2. **Nothing bounded concurrency.** `workerConfig.ts` allows ten concurrent
+   activities per worker and each native prepare may hold a 768 MB thread on a
+   2 CPU / 2 GiB pod, so three imports together would OOM-kill the worker and
+   every unrelated job on it (PRD Open Question 3). The answer:
+   `conversionSlots.ts` allows one conversion per process
+   (`MIGRATION_CONVERSION_CONCURRENCY` raises it), the gate is taken before the
+   job is claimed, and a host with no free slot **reschedules the job five
+   minutes out** rather than waiting inside its activity — waiting there would
+   hold one of those ten slots for the length of a conversion. The bound lives
+   with the job, so CE's pg-boss host gets it too.
+3. **`inspecting` had no reconciler.** `reclaimAbandonedPreparations` swept only
+   `converting`; a job whose `migration_stage` delivery was lost sat in
+   `inspecting` forever (the prepare attempt had already returned success, and
+   the trusted validation result travelled in that delivery, so it can never be
+   re-staged). `inspecting` is swept on the same window now, and the stage
+   handler stamps `updated_at` every minute while it writes so a large
+   package's batched inserts are not mistaken for a dead host. One failure code
+   for both halves (`preparation_abandoned` — one operator action, "upload the
+   files again"), with the stored detail naming which half stopped.
+4. **Storage internals reached the tenant.** `storageTarget.ts` put
+   `basePath=…`/`bucket=…` into `migration_jobs.error`, which the job detail
+   renders verbatim to any tenant user with `import_export:manage`.
+   `describeStorageTarget` now returns the provider alone and the new
+   `storageTargetDetails` adds the path or bucket for the host's log, which is
+   logged at both storage read sites, so diagnosis is unchanged.
+5. (The workbook regression above, which the reviewer rated fail-level.)
+
+Not changed, deliberately: the precise `AMP_MSP_FEED_MISSING` answer main's
+route gave for a workbook that lacks feeds. A lone workbook's contents are
+unknown until it is parsed, which now happens in the background, so the job
+fails with `conversion_failed` and the connector's message — which names the
+missing feeds — in Failure details, the same convention every other connector
+refusal on this branch already uses.
+
+C08–C11 remain deferred, with the accounting above unchanged.
 
 ## Limits: why they exist and what raising them touches
 

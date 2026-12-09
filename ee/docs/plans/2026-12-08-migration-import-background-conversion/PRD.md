@@ -185,6 +185,11 @@ validation and staging still run in the job.
   existing storage upload limit (500 MiB by default), the same one documents
   use. No separate ceiling is introduced for now. A package that converts to
   more than that fails the job with the size reason.
+  **Amended (fifth review round):** while C08 is deferred, a selection that has
+  to be *converted* is additionally bounded by the measured conversion ceiling
+  (`MAX_CONVERTIBLE_SOURCE_BYTES`, 64 MiB) and refused before it is uploaded,
+  because the storage limit promises an import that cannot finish. A prebuilt
+  `.amp` package is unaffected. C08 removes the extra bound.
 - FR28. Workspace export, which loads up to the per-entity limit into memory,
   keeps its current bound (or streams) so raising the import limit does not
   raise export memory in the web process.
@@ -351,8 +356,13 @@ Groups C01–C09 are phase 1; C10 and C11 are phase 2.
 2. **Worker temporary disk.** Source files and the package are written to the
    worker's ephemeral disk. At 500 MiB per file a six-file set plus its package
    can still reach a few gigabytes; the node disk observed was 85% full.
-3. **Concurrency.** How many prepare jobs may run at once per worker, given the
-   memory ceiling and two worker replicas.
+3. **Concurrency.** ~~How many prepare jobs may run at once per worker, given the
+   memory ceiling and two worker replicas.~~ **Answered (fifth review round):**
+   one per process, in `@alga-psa/jobs/lib/migrations/conversionSlots`
+   (`MIGRATION_CONVERSION_CONCURRENCY` raises it on a host with the memory).
+   Two 768 MB ceilings do not fit in the worker's 2 GiB, and
+   `maxConcurrentActivityTaskExecutions` is worker-wide, so a host with no free
+   slot reschedules the job instead of waiting in its activity.
 
 ## Acceptance Criteria (Definition of Done)
 

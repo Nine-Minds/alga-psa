@@ -750,5 +750,61 @@
       "FR5"
     ],
     "implemented": true
+  },
+  {
+    "id": "F075",
+    "area": "Upload surface",
+    "commitGroup": "C06",
+    "description": "One MSP Manager workbook holding every feed as a worksheet is accepted by the job path: the file-set rule stores a lone non-feed .xlsx under a fixed name, the prepare job downloads it under that name for the connector to match its sheets, and the dialog keeps the workbook hint in every locale",
+    "prdRefs": [
+      "FR5",
+      "FR9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F076",
+    "area": "Upload surface",
+    "commitGroup": "C06",
+    "description": "A selection that has to be converted is bounded by the measured conversion ceiling (MAX_CONVERTIBLE_SOURCE_BYTES, 64 MiB) rather than by the storage upload limit: the dialog states it and refuses before uploading, the job endpoint refuses it before a row exists, and a prebuilt .amp package keeps the storage limit alone",
+    "prdRefs": [
+      "FR24",
+      "FR27",
+      "NFR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F077",
+    "area": "Execution host",
+    "commitGroup": "C05",
+    "description": "A host runs one conversion at a time (MIGRATION_CONVERSION_CONCURRENCY raises it), because the thread's memory ceiling multiplied by the worker's ten activity slots exceeds its 2 GiB; a busy host reschedules the prepare job instead of waiting inside its activity",
+    "prdRefs": [
+      "FR15",
+      "NFR2",
+      "NFR3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F078",
+    "area": "Job lifecycle",
+    "commitGroup": "C05",
+    "description": "A staging hand-off nothing comes back for is given up on: the stage handler stamps the inspecting row while it writes and the maintenance sweep fails an unstamped inspecting job on the same window as an abandoned conversion",
+    "prdRefs": [
+      "FR13"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F079",
+    "area": "Execution host",
+    "commitGroup": "C05",
+    "description": "A storage failure shows the tenant the provider only; the path or bucket behind it goes to the host's log",
+    "prdRefs": [
+      "FR12",
+      "NFR7"
+    ],
+    "implemented": true
   }
 ]

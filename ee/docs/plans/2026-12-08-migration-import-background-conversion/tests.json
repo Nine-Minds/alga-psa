@@ -332,5 +332,50 @@
       "F074"
     ],
     "implemented": true
+  },
+  {
+    "id": "T035",
+    "commitGroup": "C06",
+    "description": "Unit: a lone workbook of any name validates to workbook.xlsx (and a feed-named file or a workbook beside other files does not), the conversion thread converts that workbook to the fixtures' row counts, a workbook missing feeds fails naming them, and the endpoint creates the job from one .xlsx",
+    "featureIds": [
+      "F075"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T036",
+    "commitGroup": "C06",
+    "description": "Unit: the endpoint refuses a convertible selection over the conversion ceiling before any row exists and accepts one at it, a 400 MB .amp package is still accepted, and the dialog states both limits and refuses an oversized export before uploading while letting a package past",
+    "featureIds": [
+      "F076"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T037",
+    "commitGroup": "C05",
+    "description": "Unit: the slot gate allows one conversion per host, honours MIGRATION_CONVERSION_CONCURRENCY and never drops below one, and a prepare delivery that finds no slot reschedules itself without claiming the job, converting once the slot frees",
+    "featureIds": [
+      "F077"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T038",
+    "commitGroup": "C05",
+    "description": "Unit: the stage handler stamps the inspecting row every minute while staging and stops when the attempt ends, and the sweep fails an unstamped inspecting job with the abandoned reason while leaving a stamping one alone",
+    "featureIds": [
+      "F078"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T039",
+    "commitGroup": "C05",
+    "description": "Unit: the source_missing failure names the provider and not the base path, and the base path appears in the host's log instead",
+    "featureIds": [
+      "F079"
+    ],
+    "implemented": true
   }
 ]
