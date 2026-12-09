@@ -514,6 +514,64 @@ refusal on this branch already uses.
 
 C08–C11 remain deferred, with the accounting above unchanged.
 
+## Sixth review round (one defect: the ceiling was void under a host heap flag)
+
+`resourceLimits.maxOldGenerationSizeMb` is a *constraint*, and V8 takes the
+process-global `--max-old-space-size` over any constraint — so on a host started
+with that flag the 768 MB conversion ceiling did not exist at all. Measured on
+the worker image's own runtime (`node:22-bookworm`, v22.23.5, `--cpus=2
+--memory=2g`): a thread started with `maxOldGenerationSizeMb: 16` is
+`ERR_WORKER_OUT_OF_MEMORY` on a clean host, and with
+`NODE_OPTIONS=--max-old-space-size=4096` it allocates past a gigabyte until the
+container is **OOM-killed, exit 137** — the incident shape, moved from the web
+pod to the worker. Hosts carrying the flag today: `Dockerfile.dev` (4096),
+`server/package.json`'s `test` script (4096), the CI server-unit shard (8192).
+The one test that would have caught it was disabled by the same flag.
+
+The flag cannot be set per thread (`execArgv` refuses it with
+`ERR_WORKER_INVALID_EXEC_ARGV`), but it can be taken out of effect while the
+thread's isolate is created: V8 reads it when it configures a heap, and the
+host's own heap was configured at startup. `runConversionTask` parses the flag
+once at load — `process.execArgv` first, then `NODE_OPTIONS`, and deliberately
+not re-read per call, because a process that later sets `NODE_OPTIONS` for the
+children it spawns would otherwise have a flag *installed* and the ceiling of
+every other thread it starts voided — sets `--max-old-space-size=0` before
+`new Worker()`, and restores it on `online`, refcounted so concurrent
+conversions cannot restore it early. Verified on v22.23.5 through the real
+`execArgv` loader: a 768 MB ceiling gives a 792 MB thread heap with no flag,
+with `NODE_OPTIONS=4096`, and with `--max-old-space-size=8192` on the command
+line, while the host keeps its own 1048 / 4120 / 8216 MB in the three cases.
+
+Backstop, because that leans on V8 behaviour: the thread compares its own
+`heap_size_limit` against `workerData.heapCeilingMb` — `heapCeilingAllowanceMb`
+= 1.5× the ceiling + 256 MB, because the young generation adds a runtime-chosen
+24 MB on Node 22.23 and 192 MB on 25.8, constant across ceilings from 16 to
+1024 MB — and refuses with `memory_limit` **before reading a row** when the
+ceiling is not in effect. A future Node that stops honouring the suspension
+fails the job loudly instead of OOM-killing the host.
+
+Tests (`conversionWorkerThread.test.ts`, five now): the flagged-host case puts
+the flag into effect itself with `setFlagsFromString`, asserts that a plain
+thread asking for 16 MB really is handed the host's 4 GB (the hazard, proven
+rather than assumed), then asserts the conversion still fails `memory_limit`
+*through V8's ceiling* — by message, so a regression to the backstop is visible
+rather than silently green — and that the host's own heap limit is unchanged
+afterwards. Green with the flag and without it; red with the suspension removed,
+checked both ways. The fifth test forces the backstop with
+`heapCeilingAllowanceMb: 8`.
+
+Not changed: `benchmarkConversion.ts`'s `convert-worker` stage starts the entry
+itself, so its `--memory-mb` ceiling is still void on a flagged host — measure
+ceiling behaviour on a host with no `--max-old-space-size`.
+
+Release notes this branch still owes its operator (both unchanged by this
+round, neither fixable in code here):
+
+- the hosted Temporal worker needs `STORAGE_DEFAULT_PROVIDER` and `EDITION` set
+  in `nm-kube-config`, or every EE import ends `failed` / `source_missing`;
+- migration `20261208140000`'s `down` deletes every `migration_jobs` row with a
+  null `package_sha256`, so a rollback discards the jobs the new flow created.
+
 ## Limits: why they exist and what raising them touches
 
 - `packages/migration-spec/src/limits.ts` calls them security limits: a package

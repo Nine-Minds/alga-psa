@@ -19,6 +19,7 @@
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import type { AmpDiagnostic, AmpValidationResult } from '@alga-psa/migration-sdk';
 import { CONVERSION_WORKER_MEMORY_LIMIT_MB } from './conversionThresholds';
@@ -37,6 +38,89 @@ export const CONVERSION_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 
 const WORKER_ENTRY_RELATIVE = 'packages/migration-connectors/worker/conversionWorker.mjs';
 const SOURCE_LOADER_RELATIVE = 'packages/migration-connectors/worker/registerSourceLoader.mjs';
+
+/**
+ * Keeping the thread's memory ceiling in effect.
+ *
+ * `resourceLimits.maxOldGenerationSizeMb` is a *constraint* on the worker's
+ * isolate, and V8 takes the process-global `--max-old-space-size` over any
+ * constraint. On a host started with that flag — `Dockerfile.dev` sets 4096,
+ * `server/package.json`'s test script 4096, the CI server-unit lane 8192 — a
+ * thread asked for 768 MB is handed the host's heap instead, and a runaway
+ * conversion grows until the container is OOM-killed: measured on
+ * `node:22-bookworm` under `--memory=2g`, exit 137, which is the incident this
+ * whole change exists to move off the web pods. The flag cannot be set per
+ * thread either: `execArgv` refuses it with `ERR_WORKER_INVALID_EXEC_ARGV`.
+ *
+ * What does work is taking the flag out of effect while the thread's isolate is
+ * created and putting it back once the thread runs. V8 reads the flag when it
+ * configures a heap, so the host's own heap — configured at its startup — keeps
+ * the size the operator asked for, while the new isolate falls back to its
+ * constraint (verified on Node 22.23 and 25.8: ceiling 16 MB honoured with
+ * `--max-old-space-size=4096` in `NODE_OPTIONS`, host limit unchanged). The
+ * window is the few milliseconds between `new Worker()` and `online`; another
+ * isolate created inside it would get default heap sizing, so it is closed at
+ * the first opportunity and opened only on a host that carries the flag at all.
+ *
+ * The thread checks the result for itself (`workerData.heapCeilingMb`), so if a
+ * future Node stops honouring this, a conversion is refused with the memory
+ * reason instead of quietly running with no ceiling.
+ *
+ * The host's `--max-old-space-size` in MB, from the command line or NODE_OPTIONS.
+ */
+export function hostHeapFlagMb(): number | null {
+  // The command line wins over the environment when both state it.
+  for (const source of [process.execArgv.join(' '), process.env.NODE_OPTIONS ?? '']) {
+    const stated = [...source.matchAll(/--max[-_]old[-_]space[-_]size[=\s]+(\d+)/g)].pop();
+    if (stated) return Number(stated[1]);
+  }
+  return null;
+}
+
+/**
+ * Read once, at load: this is the flag V8 is *running* with. A later change to
+ * `process.env.NODE_OPTIONS` — something processes do for the children they
+ * spawn — changes nothing in this isolate, so suspending on it would put a flag
+ * into effect that the host never had, and void the ceiling of every other
+ * thread the host starts.
+ */
+const startupHeapFlagMb = hostHeapFlagMb();
+
+let heapFlagHolders = 0;
+let suspendedHeapFlagMb: number | null = null;
+
+/** Suspend the host's heap flag for one thread start; the result restores it. */
+function suspendHostHeapFlag(flagMb: number | null): () => void {
+  if (flagMb === null) return () => {};
+  if (heapFlagHolders++ === 0) {
+    suspendedHeapFlagMb = flagMb;
+    setFlagsFromString('--max-old-space-size=0');
+  }
+  let restored = false;
+  return () => {
+    if (restored) return;
+    restored = true;
+    if (--heapFlagHolders === 0 && suspendedHeapFlagMb !== null) {
+      setFlagsFromString(`--max-old-space-size=${suspendedHeapFlagMb}`);
+      suspendedHeapFlagMb = null;
+    }
+  };
+}
+
+/**
+ * The largest heap a thread may report for `memoryLimitMb` before its ceiling
+ * is treated as absent.
+ *
+ * A thread's `heap_size_limit` is its old-generation ceiling plus the young
+ * generation, which the runtime sizes itself: 24 MB on the worker image's Node
+ * 22.23, 192 MB on Node 25.8, both constant across ceilings from 16 to 1024 MB.
+ * Half the ceiling plus 256 MB covers both with room for a future default and
+ * still catches what this guards against — a 4096 or 8192 MB host flag standing
+ * in for a 768 MB ceiling.
+ */
+export function heapCeilingAllowanceMb(memoryLimitMb: number): number {
+  return Math.round(memoryLimitMb * 1.5) + 256;
+}
 
 /** Conversion work a thread can be asked to do. */
 export type ConversionTask =
@@ -156,6 +240,17 @@ function sourceLoader(): string {
 export interface RunConversionTaskOptions {
   /** `resourceLimits.maxOldGenerationSizeMb`; the measured ceiling by default. */
   memoryLimitMb?: number;
+  /**
+   * Heap the thread may report before it refuses to convert; derived from
+   * `memoryLimitMb` by {@link heapCeilingAllowanceMb} unless stated.
+   */
+  heapCeilingAllowanceMb?: number;
+  /**
+   * The host heap flag to suspend while the thread starts, in MB. Defaults to
+   * the one this process was started with; stating it is how a test asks for
+   * the flagged host's path whatever the process running it carries.
+   */
+  hostHeapFlagMb?: number | null;
   timeoutMs?: number;
 }
 
@@ -165,7 +260,9 @@ export interface RunConversionTaskOptions {
  * Every failure arrives as a `ConversionWorkerError` with the code the job
  * records: a thread that exhausts `memoryLimitMb` is `memory_limit`, a package
  * the validator refuses is `package_rejected`, an unreadable source is its own
- * code from the connector. The host process keeps running in all of them.
+ * code from the connector. The host process keeps running in all of them — the
+ * ceiling holds whatever heap flag the host itself was started with, and a
+ * thread that finds otherwise refuses the work rather than converting unbounded.
  */
 export async function runConversionTask(
   task: ConversionTask,
@@ -174,22 +271,34 @@ export async function runConversionTask(
   const entry = conversionWorkerEntry();
   const loader = sourceLoader();
   const memoryLimitMb = options.memoryLimitMb ?? CONVERSION_WORKER_MEMORY_LIMIT_MB;
+  const heapCeilingMb = options.heapCeilingAllowanceMb ?? heapCeilingAllowanceMb(memoryLimitMb);
   const timeoutMs = options.timeoutMs ?? CONVERSION_TIMEOUT_MS;
 
   return await new Promise<ConversionSuccess>((resolvePromise, rejectPromise) => {
-    const worker = new Worker(entry, {
-      workerData: { task },
-      // The thread resolves the connector sources itself: module customization
-      // hooks are not inherited across the boundary.
-      execArgv: ['--import', pathToFileURL(loader).href],
-      resourceLimits: { maxOldGenerationSizeMb: memoryLimitMb },
-      stdout: false,
-      stderr: false,
-    });
+    const releaseHeapFlag = suspendHostHeapFlag(options.hostHeapFlagMb ?? startupHeapFlagMb);
+    let worker: Worker;
+    try {
+      worker = new Worker(entry, {
+        workerData: { task, heapCeilingMb },
+        // The thread resolves the connector sources itself: module customization
+        // hooks are not inherited across the boundary.
+        execArgv: ['--import', pathToFileURL(loader).href],
+        resourceLimits: { maxOldGenerationSizeMb: memoryLimitMb },
+        stdout: false,
+        stderr: false,
+      });
+    } catch (error) {
+      releaseHeapFlag();
+      throw error;
+    }
+    // By the time the thread runs JS its isolate is configured, so the host can
+    // have its own flag back.
+    worker.on('online', releaseHeapFlag);
     let settled = false;
     const finish = (outcome: () => void) => {
       if (settled) return;
       settled = true;
+      releaseHeapFlag();
       clearTimeout(timer);
       void worker.terminate();
       outcome();
@@ -233,6 +342,9 @@ function failureCode(code: string | undefined): MigrationFailureCode {
   switch (code) {
     case 'package_rejected':
       return 'package_rejected';
+    // The thread's own refusal when its heap ceiling is not in effect.
+    case 'memory_limit':
+      return 'memory_limit';
     case 'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS':
       return 'spreadsheet_unrecognized';
     case 'ENOENT':

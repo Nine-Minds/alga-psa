@@ -6,7 +6,8 @@
  * while it runs — and its memory grows with the input. Both belong off the
  * host's main thread: this file is what the host starts, with
  * `resourceLimits.maxOldGenerationSizeMb` as the memory ceiling, so a too-large
- * input kills the thread instead of the process.
+ * input kills the thread instead of the process. That ceiling is checked here
+ * before any conversion begins — see `run()`.
  *
  * Plain `.mjs`, not TypeScript, and deliberately so: the host may be a compiled
  * Temporal worker or a webpack-bundled Next server, and neither can hand a
@@ -24,6 +25,7 @@
  * One message is posted, always: `{ ok: true, result }` or
  * `{ ok: false, failure: { code, message, diagnostics } }`.
  */
+import { getHeapStatistics } from 'node:v8';
 import { parentPort, workerData } from 'node:worker_threads';
 
 /** Most validator findings carried back to the host (and persisted on the job). */
@@ -89,6 +91,30 @@ async function runSpreadsheet(task) {
 
 async function run() {
   const task = workerData?.task ?? {};
+  // The ceiling belongs to V8, not to us, and a process-global
+  // `--max-old-space-size` on the host overrides the `resourceLimits` this
+  // thread was started with. The host suspends that flag while this isolate is
+  // created; here is where that is checked, because a conversion with no
+  // ceiling grows until the container is OOM-killed and takes every other job
+  // on the host with it. `heapCeilingMb` is what the host allows (see
+  // `heapCeilingAllowanceMb`); above it the work is refused, not attempted.
+  const heapCeilingMb = workerData?.heapCeilingMb;
+  const heapLimitMb = getHeapStatistics().heap_size_limit / (1024 * 1024);
+  if (typeof heapCeilingMb === 'number' && heapLimitMb > heapCeilingMb) {
+    parentPort?.postMessage({
+      ok: false,
+      failure: {
+        code: 'memory_limit',
+        message: `Conversion refused: this thread may grow to ${Math.round(heapLimitMb)} MB,`
+          + ` past the ${heapCeilingMb} MB its memory ceiling allows. A --max-old-space-size`
+          + ' flag on the host is overriding the ceiling; remove it from the process running'
+          + ' migration jobs.',
+        diagnostics: [],
+        diagnosticCount: 0,
+      },
+    });
+    return;
+  }
   try {
     if (task.kind === 'probe') {
       // Loading the package is the whole point of the probe: it proves this
