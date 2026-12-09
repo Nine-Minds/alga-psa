@@ -322,6 +322,10 @@
         "message": "«{{name}}» verrà rimosso definitivamente, insieme ai suoi allegati e alle sue esecuzioni di mappatura. Il richiedente non lo vedrà più. L'operazione non può essere annullata.",
         "confirm": "Elimina l'invio"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Questa richiesta ha un pagamento Stripe in corso e deve essere conservata per poter abbinare il pagamento. Annulla la richiesta invece di eliminarla.",
+        "licenseOrderLicenseIssued": "Questa richiesta contiene i dati della licenza emessa e deve essere conservata. Annulla la richiesta invece di eliminarla."
+      },
       "historyOperations": {
         "service_request_submission_created": "Invio creato",
         "service_request_submission_execution_succeeded": "Esecuzione riuscita",

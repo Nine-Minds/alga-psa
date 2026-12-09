@@ -17,7 +17,10 @@ import {
 } from './formVisibility';
 import { collectFormFieldIssues, type FormFieldIssue } from './formValidation';
 import { describeFieldValidationIssue } from '@alga-psa/ui/form-fields';
-import type { ServiceRequestExecutionResult } from './providers/contracts';
+import type {
+  ServiceRequestExecutionResult,
+  ServiceRequestSubmissionDeleteBlockedReasonCode,
+} from './providers/contracts';
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
 import { recordServiceRequestSubmissionAudit } from './submissionAudit';
 import { isUniqueViolationOnIndex } from './pgUniqueConstraint';
@@ -797,10 +800,15 @@ async function findSubmissionLifecycleRow(
 
 /**
  * Raised when the submission's execution provider refuses to let the row be destroyed. The
- * caller surfaces `reason` to the MSP user; cancel stays available.
+ * caller shows the MSP user `reasonCode` in their own language and keeps `reason` for logs;
+ * cancel stays available.
  */
 export class ServiceRequestSubmissionDeleteBlockedError extends Error {
-  constructor(readonly reason: string, readonly providerKey: string) {
+  constructor(
+    readonly reason: string,
+    readonly providerKey: string,
+    readonly reasonCode: ServiceRequestSubmissionDeleteBlockedReasonCode
+  ) {
     super(reason);
     this.name = 'ServiceRequestSubmissionDeleteBlockedError';
   }
@@ -830,7 +838,11 @@ async function assertSubmissionIsDeletable(
   });
 
   if (blocker) {
-    throw new ServiceRequestSubmissionDeleteBlockedError(blocker.reason, existing.execution_provider);
+    throw new ServiceRequestSubmissionDeleteBlockedError(
+      blocker.reason,
+      existing.execution_provider,
+      blocker.reasonCode
+    );
   }
 }
 

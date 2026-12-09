@@ -42,18 +42,21 @@ describe('deleteServiceRequestDefinitionSubmissionAction refusals', () => {
     vi.mocked(hasPermission).mockResolvedValue(true);
   });
 
-  it('returns the provider reason instead of throwing', async () => {
+  it('returns the provider reason code and its English fallback instead of throwing', async () => {
     deleteSubmissionMock.mockRejectedValue(
       new ServiceRequestSubmissionDeleteBlockedError(
         'This request has a Stripe checkout in flight.',
-        'license-order-stripe'
+        'license-order-stripe',
+        'LICENSE_ORDER_CHECKOUT_IN_FLIGHT'
       )
     );
 
+    // The code is what the editor translates; the prose only backs it up.
     await expect(
       deleteServiceRequestDefinitionSubmissionAction(DEFINITION_ID, SUBMISSION_ID)
     ).resolves.toEqual({
       deleted: false,
+      blockedReasonCode: 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT',
       blockedReason: 'This request has a Stripe checkout in flight.',
     });
     expect(revalidatePathMock).not.toHaveBeenCalled();

@@ -419,7 +419,12 @@ describe('service request submission lifecycle (cancel + delete)', () => {
           validateConfig: () => ({ isValid: true }),
           execute: async () => ({ status: 'succeeded' }),
           getSubmissionDeleteBlocker: ({ workflowExecutionId }) =>
-            workflowExecutionId ? { reason: `Checkout ${workflowExecutionId} is still in flight.` } : null,
+            workflowExecutionId
+              ? {
+                  reasonCode: 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT',
+                  reason: `Checkout ${workflowExecutionId} is still in flight.`,
+                }
+              : null,
         },
       ],
       formBehaviorProviders: [],

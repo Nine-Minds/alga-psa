@@ -38,15 +38,18 @@ describe('enterprise service request provider registrations', () => {
 
     it('keeps an order whose Stripe checkout is still to be matched', async () => {
       await expect(blockerFor('stripe_session_cs_test_123')).resolves.toMatchObject({
+        reasonCode: 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT',
         reason: expect.stringContaining('Stripe checkout'),
       });
     });
 
     it('keeps an order whose license was issued', async () => {
       await expect(blockerFor('license-issued-connected:CLAIM-123')).resolves.toMatchObject({
+        reasonCode: 'LICENSE_ORDER_LICENSE_ISSUED',
         reason: expect.stringContaining('issued license'),
       });
       await expect(blockerFor('license-issued-airgap:2027-01-01')).resolves.toMatchObject({
+        reasonCode: 'LICENSE_ORDER_LICENSE_ISSUED',
         reason: expect.stringContaining('issued license'),
       });
     });

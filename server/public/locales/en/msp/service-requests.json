@@ -322,6 +322,10 @@
         "message": "\"{{name}}\" will be permanently removed, along with its attachments and mapping runs. The requester will no longer see it. This cannot be undone.",
         "confirm": "Delete submission"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "This request has a Stripe checkout in flight and must stay so the payment can be matched to it. Cancel the request instead.",
+        "licenseOrderLicenseIssued": "This request holds the issued license details and must stay. Cancel the request instead."
+      },
       "historyOperations": {
         "service_request_submission_created": "Submission created",
         "service_request_submission_execution_succeeded": "Execution succeeded",

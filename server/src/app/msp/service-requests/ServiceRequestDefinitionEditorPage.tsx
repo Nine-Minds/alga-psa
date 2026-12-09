@@ -78,6 +78,7 @@ import {
   normalizeBasicFormSchema,
   type BasicFormField,
 } from '../../../lib/service-requests/formSchema';
+import type { ServiceRequestSubmissionDeleteBlockedReasonCode } from '../../../lib/service-requests/providers/contracts';
 import {
   findUnknownServiceRequestTemplateTokens,
   getServiceRequestTemplateFields,
@@ -264,6 +265,31 @@ function translateValidationError(error: string, t: TFunction): string {
   }
 
   return error;
+}
+
+/**
+ * A provider's refusal to lose a submission arrives as a code plus English prose. The map is
+ * a total Record over the union, so a new refusal cannot ship without a translated message;
+ * the server's English only shows if a locale file is missing the key.
+ */
+const SUBMISSION_DELETE_BLOCKED_KEY_MAP: Record<ServiceRequestSubmissionDeleteBlockedReasonCode, string> = {
+  LICENSE_ORDER_CHECKOUT_IN_FLIGHT: 'licenseOrderCheckoutInFlight',
+  LICENSE_ORDER_LICENSE_ISSUED: 'licenseOrderLicenseIssued',
+};
+
+function translateSubmissionDeleteBlocked(
+  result: { blockedReasonCode?: ServiceRequestSubmissionDeleteBlockedReasonCode; blockedReason?: string },
+  t: TFunction
+): string | null {
+  const mapped = result.blockedReasonCode
+    ? SUBMISSION_DELETE_BLOCKED_KEY_MAP[result.blockedReasonCode]
+    : undefined;
+  if (mapped) {
+    return t(`editor.submissions.deleteBlockedReasons.${mapped}`, {
+      defaultValue: result.blockedReason ?? '',
+    });
+  }
+  return result.blockedReason ?? null;
 }
 
 /** The submission's execution status in the reader's language; an unknown value reads as itself. */
@@ -546,7 +572,9 @@ export default function ServiceRequestDefinitionEditorPage() {
       const result = await deleteServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
       if (!result.deleted) {
         // The provider that executed it refuses to lose the row, or it is already gone.
-        toast.error(result.blockedReason ?? t('messages.error.submissionDeleteFailed'));
+        toast.error(
+          translateSubmissionDeleteBlocked(result, t) ?? t('messages.error.submissionDeleteFailed')
+        );
         setSubmissionPendingDelete(null);
         await refreshSubmissionsList();
         return;

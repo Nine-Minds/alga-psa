@@ -322,6 +322,10 @@
         "message": "‘{{name}}’ wordt definitief verwijderd, samen met de bijlagen en toewijzingsruns. De aanvrager ziet de inzending niet meer. Dit kan niet ongedaan worden gemaakt.",
         "confirm": "Inzending verwijderen"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Deze aanvraag heeft een Stripe-betaling in behandeling en moet bewaard blijven, zodat de betaling eraan kan worden gekoppeld. Annuleer de aanvraag in plaats daarvan.",
+        "licenseOrderLicenseIssued": "Deze aanvraag bevat de gegevens van de uitgegeven licentie en moet bewaard blijven. Annuleer de aanvraag in plaats daarvan."
+      },
       "historyOperations": {
         "service_request_submission_created": "Inzending aangemaakt",
         "service_request_submission_execution_succeeded": "Uitvoering geslaagd",

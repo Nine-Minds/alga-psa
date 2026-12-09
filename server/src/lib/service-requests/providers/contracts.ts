@@ -50,8 +50,19 @@ export interface ServiceRequestSubmissionDeleteContext {
   config: Record<string, unknown>;
 }
 
+/**
+ * Which refusal a provider raised. The editor maps the whole union to locale keys, so a
+ * code added here fails the typecheck until it has a message the MSP user can read in
+ * their own language.
+ */
+export type ServiceRequestSubmissionDeleteBlockedReasonCode =
+  | 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT'
+  | 'LICENSE_ORDER_LICENSE_ISSUED';
+
 export interface ServiceRequestSubmissionDeleteBlocker {
-  /** Why the submission must stay, shown to the MSP user who tried to delete it. */
+  /** The refusal, as the UI translates it. */
+  reasonCode: ServiceRequestSubmissionDeleteBlockedReasonCode;
+  /** English fallback for logs and for a surface that has no message for the code. */
   reason: string;
 }
 

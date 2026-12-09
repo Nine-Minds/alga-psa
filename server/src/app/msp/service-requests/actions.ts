@@ -42,6 +42,7 @@ import {
   cancelServiceRequestSubmission,
   deleteServiceRequestSubmission,
   ServiceRequestSubmissionDeleteBlockedError,
+  type ServiceRequestSubmissionDeleteBlockedReasonCode,
   validateServiceRequestDefinitionForPublish,
   type LinkableServiceOption,
   type ServiceRequestAdminDefinitionSubmissionDetail,
@@ -696,7 +697,10 @@ export interface ServiceRequestSubmissionDeleteActionResult {
   /**
    * Why the submission stayed: the provider that executed it refuses to lose the row (a
    * payment still to be matched, an issued license). Absent when the row was simply gone.
+   * `blockedReasonCode` is what the editor translates; `blockedReason` is the English
+   * fallback it only falls back to for a code it has no message for.
    */
+  blockedReasonCode?: ServiceRequestSubmissionDeleteBlockedReasonCode;
   blockedReason?: string;
 }
 
@@ -720,8 +724,9 @@ export const deleteServiceRequestDefinitionSubmissionAction = withAuth(async (
   } catch (error) {
     if (error instanceof ServiceRequestSubmissionDeleteBlockedError) {
       // An expected refusal, not a failure: the reason travels in the result so the editor
-      // can tell the user why (a thrown message is redacted in production).
-      return { deleted: false, blockedReason: error.reason };
+      // can tell the user why in their own language (a thrown message is redacted in
+      // production, and the provider's prose is English only).
+      return { deleted: false, blockedReasonCode: error.reasonCode, blockedReason: error.reason };
     }
     throw error;
   }

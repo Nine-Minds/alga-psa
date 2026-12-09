@@ -322,6 +322,10 @@
         "message": "“{{name}}” será removido permanentemente, junto com seus anexos e suas execuções de mapeamento. A pessoa solicitante deixará de vê-lo. Esta ação não pode ser desfeita.",
         "confirm": "Excluir envio"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Esta solicitação tem um pagamento do Stripe em andamento e precisa ser mantida para que o pagamento possa ser vinculado a ela. Em vez disso, cancele a solicitação.",
+        "licenseOrderLicenseIssued": "Esta solicitação contém os dados da licença emitida e precisa ser mantida. Em vez disso, cancele a solicitação."
+      },
       "historyOperations": {
         "service_request_submission_created": "Envio criado",
         "service_request_submission_execution_succeeded": "Execução bem-sucedida",

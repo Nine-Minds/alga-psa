@@ -322,6 +322,10 @@
         "message": "„{{name}}” zostanie trwale usunięte wraz z załącznikami i przebiegami mapowania. Osoba zgłaszająca przestanie je widzieć. Tej operacji nie można cofnąć.",
         "confirm": "Usuń przesłane zgłoszenie"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "To zgłoszenie ma trwającą płatność Stripe i musi zostać zachowane, aby można było do niego dopasować płatność. Zamiast tego anuluj zgłoszenie.",
+        "licenseOrderLicenseIssued": "To zgłoszenie zawiera dane wydanej licencji i musi zostać zachowane. Zamiast tego anuluj zgłoszenie."
+      },
       "historyOperations": {
         "service_request_submission_created": "Zgłoszenie utworzone",
         "service_request_submission_execution_succeeded": "Wykonanie powiodło się",

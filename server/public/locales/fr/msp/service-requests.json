@@ -322,6 +322,10 @@
         "message": "« {{name}} » sera supprimée définitivement, avec ses pièces jointes et ses exécutions de correspondance. Le demandeur ne la verra plus. Cette action est irréversible.",
         "confirm": "Supprimer la soumission"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Cette demande a un paiement Stripe en cours et doit être conservée pour que le paiement puisse lui être rattaché. Annulez plutôt la demande.",
+        "licenseOrderLicenseIssued": "Cette demande contient les informations de la licence émise et doit être conservée. Annulez plutôt la demande."
+      },
       "historyOperations": {
         "service_request_submission_created": "Soumission créée",
         "service_request_submission_execution_succeeded": "Exécution réussie",

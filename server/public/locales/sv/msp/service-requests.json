@@ -322,6 +322,10 @@
         "message": "”{{name}}” tas bort permanent, tillsammans med sina bilagor och mappningskörningar. Beställaren ser den inte längre. Det går inte att ångra.",
         "confirm": "Ta bort inskickad förfrågan"
       },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Den här förfrågan har en pågående Stripe-betalning och måste finnas kvar så att betalningen kan kopplas till den. Avbryt förfrågan i stället.",
+        "licenseOrderLicenseIssued": "Den här förfrågan innehåller uppgifterna om den utfärdade licensen och måste finnas kvar. Avbryt förfrågan i stället."
+      },
       "historyOperations": {
         "service_request_submission_created": "Inskickad förfrågan skapad",
         "service_request_submission_execution_succeeded": "Utförandet lyckades",

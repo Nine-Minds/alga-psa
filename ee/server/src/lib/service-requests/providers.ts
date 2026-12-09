@@ -380,6 +380,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
     const stamp = workflowExecutionId ?? '';
     if (stamp.startsWith('stripe_session_')) {
       return {
+        reasonCode: 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT',
         reason:
           'This request has a Stripe checkout in flight and must stay so the payment can be '
           + 'matched to it. Cancel the request instead.',
@@ -387,6 +388,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
     }
     if (stamp.startsWith('license-issued-')) {
       return {
+        reasonCode: 'LICENSE_ORDER_LICENSE_ISSUED',
         reason:
           'This request holds the issued license details and must stay. Cancel the request instead.',
       };
