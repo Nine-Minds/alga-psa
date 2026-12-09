@@ -16,9 +16,10 @@ import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import logger from '@alga-psa/core/logger';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { ConversionWorkerError } from './conversionWorker';
-import { describeStorageTarget } from './storageTarget';
+import { describeStorageTarget, storageTargetDetails } from './storageTarget';
 
 export interface MigrationSourceRequest {
   fileId: string;
@@ -38,9 +39,11 @@ export interface DownloadedMigrationSource extends MigrationSourceRequest {
  *
  * Throws `ConversionWorkerError('source_missing')` when a file the job names is
  * no longer in storage — the job can say so rather than failing as an
- * unreadable export. The message names the store it looked in: a host that was
- * never given the server's storage configuration looks in the wrong one, and
- * that is indistinguishable from a deleted upload without it.
+ * unreadable export. The message names the provider it looked in: a host that
+ * was never given the server's storage configuration looks in the wrong one,
+ * and that is indistinguishable from a deleted upload without it. Where that
+ * provider reads from goes to the log rather than into the job row, which the
+ * job detail shows to the tenant.
  */
 export async function downloadMigrationSources(
   files: readonly MigrationSourceRequest[],
@@ -55,6 +58,9 @@ export async function downloadMigrationSources(
     try {
       source = await storage.getFileReadStream(file.fileId);
     } catch (error) {
+      logger.error('[migration_prepare] could not read a source file from storage', {
+        fileId: file.fileId, store: await storageTargetDetails(), error,
+      });
       throw new ConversionWorkerError('source_missing',
         `Migration source file ${file.fileId} could not be read from storage (${await describeStorageTarget()}): ${error instanceof Error ? error.message : String(error)}`);
     }

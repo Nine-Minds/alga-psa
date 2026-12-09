@@ -30,7 +30,7 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
 }));
 
 const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
-const { describeStorageTarget } = await import('@alga-psa/jobs/lib/migrations/storageTarget');
+const { describeStorageTarget, storageTargetDetails } = await import('@alga-psa/jobs/lib/migrations/storageTarget');
 
 const repoRoot = resolve(__dirname, '../../../../..');
 const compose = readFileSync(resolve(repoRoot, 'docker-compose.ee.yaml'), 'utf8');
@@ -46,13 +46,23 @@ function serviceBlock(name: string): string {
 }
 
 describe('a storage failure in prepare names the store the host looked in', () => {
-  it('describes the configured provider and where it reads from', async () => {
-    expect(await describeStorageTarget()).toBe('provider=local basePath=/srv/alga-storage-target-test');
+  it('names the provider for the operator and the path only for the log', async () => {
+    // `migration_jobs.error` is rendered verbatim under "Failure details" to any
+    // tenant user with import_export:manage, so the deployment's own paths and
+    // bucket names stay out of it.
+    expect(await describeStorageTarget()).toBe('provider=local');
+    expect(await storageTargetDetails()).toBe('provider=local basePath=/srv/alga-storage-target-test');
   });
 
   it('carries the store into the source_missing failure, not just "no longer available"', async () => {
     hoisted.getFileReadStream.mockRejectedValue(new Error('File not found'));
     const directory = await mkdtemp(join(tmpdir(), 'amp-storage-target-'));
+    const logged: unknown[] = [];
+    const logger = (await import('@alga-psa/core/logger')).default;
+    const spy = vi.spyOn(logger, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+      return undefined as never;
+    });
 
     const error = await downloadMigrationSources(
       [{ fileId: 'file-1', name: 'companies.csv' }],
@@ -60,8 +70,12 @@ describe('a storage failure in prepare names the store the host looked in', () =
     ).then(() => null, (thrown: unknown) => thrown as Error & { code?: string });
 
     expect(error?.code).toBe('source_missing');
-    expect(error?.message).toContain('provider=local basePath=/srv/alga-storage-target-test');
+    expect(error?.message).toContain('provider=local');
     expect(error?.message).toContain('File not found');
+    // Which local directory it was is diagnosable, from the host's log.
+    expect(error?.message).not.toContain('/srv/alga-storage-target-test');
+    expect(JSON.stringify(logged)).toContain('/srv/alga-storage-target-test');
+    spy.mockRestore();
   });
 });
 

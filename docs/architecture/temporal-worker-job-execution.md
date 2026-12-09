@@ -123,8 +123,12 @@ A worker that has the database but not these reads an empty directory inside its
 own container: every file the web pods stored is "not found", which looks like a
 deleted upload rather than a misconfiguration. `migration_prepare` (the first
 native job to read and write tenant files) therefore names the store it looked in
-on every storage failure (`describeStorageTarget`, `@alga-psa/jobs/lib/migrations/storageTarget`),
-and `initializeJobHandlersForWorker` warns at boot when the provider was never set.
+on every storage failure (`@alga-psa/jobs/lib/migrations/storageTarget`), and
+`initializeJobHandlersForWorker` warns at boot when the provider was never set.
+The failure a tenant reads carries the provider alone (`describeStorageTarget`
+→ `provider=s3`), because `migration_jobs.error` is rendered verbatim in the job
+detail; the path or bucket behind it (`storageTargetDetails`) goes to this host's
+log, which is where you are looking anyway.
 
 **Operator step when deploying a worker that runs such a job** — the values files
 live outside this repository (`nm-kube-config/temporal-worker`), so the image

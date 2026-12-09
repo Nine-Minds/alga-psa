@@ -10,12 +10,29 @@
  * fails as if the operator's files had been deleted.
  *
  * Every storage read failure in the prepare path therefore says which store it
- * looked in. The sentence lands in the job's failure diagnostics and in the
- * host's log, which is where a misconfigured worker is diagnosed from.
+ * looked in, in two resolutions. {@link describeStorageTarget} names the
+ * provider and nothing else, because it travels in `migration_jobs.error`,
+ * which the job detail renders verbatim to any tenant user with
+ * `import_export:manage`: a bucket name or a server path is this deployment's
+ * business, not theirs. {@link storageTargetDetails} adds where that provider
+ * reads from and goes to the host's log, which is where a misconfigured worker
+ * is actually diagnosed from.
  */
 import { getStorageConfig } from '@alga-psa/storage/config/storage';
 
+/** The provider this process would read from. Safe to show an operator. */
 export async function describeStorageTarget(): Promise<string> {
+  try {
+    const config = await getStorageConfig();
+    const provider = config.providers[config.defaultProvider];
+    return `provider=${provider?.type ?? config.defaultProvider}`;
+  } catch (error) {
+    return `provider unavailable: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+/** The same, plus the path or bucket behind it. For logs only. */
+export async function storageTargetDetails(): Promise<string> {
   try {
     const config = await getStorageConfig();
     const provider = config.providers[config.defaultProvider];
