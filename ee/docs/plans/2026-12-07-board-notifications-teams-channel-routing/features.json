@@ -206,7 +206,7 @@
   {
     "id": "F035",
     "description": "Board Notification Rules settings editor (BoardsSettings.tsx and locale files) exposes customer-reply trigger, unassigned escalation controls with explicit assignment-acknowledgment helper copy, rule filters (unassigned-only, exclude automated/RMM alerts, priorities, categories, ticket origins), and per-rule Email and In-App & Mobile Push toggles.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S9"]
   },
   {
