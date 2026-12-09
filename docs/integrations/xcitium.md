@@ -5,7 +5,8 @@ A live read-only company request confirmed that v1 auth type 2 accepts the
 supplied staff API token.
 Company-scoped device inventory, pagination, and the selected device identity
 have also been verified with read-only calls. Remote link generation has been verified
-against the authorized management device without opening a session. Alert tickets are not part of this release (see the alert sections below). No customer credentials, enrollment tokens,
+against the authorized management device without opening a session. Monitor alerts become alerts and tickets through
+the shared alert pipeline (see "Monitor alerts"); antivirus and EDR detections are not available. No customer credentials, enrollment tokens,
 hostnames, or device data belong in the repository or its fixtures.
 
 ## Implemented
@@ -44,15 +45,17 @@ hostnames, or device data belong in the repository or its fixtures.
   remote-access UI. Links are generated on demand, validated as `crc://` or
   `crcc://`, and never stored. Remote launch requires asset update plus the shared
   `rmm:execute_command` permission. Reboots/scripts are not implemented.
+- Monitor alerts, polled from the vendor's v2 monitor log on the shared alert
+  reconciliation schedule. Off by default. See "Monitor alerts" below.
 - An internal alert normalization/ingestion seam covering RMM, AV, EDR and ITDR.
   Explicit resolved/closed observations become shared `reset` events. IDs are
   scoped by product and company. ITDR alerts need not have a device ID.
 
-The alert observation shape is an **internal contract**, not an asserted Xcitium
-API payload. No webhook, poller, or server action exposes it. The security-list reader
-below is research code for an endpoint that support has since confirmed is internal.
-It must not be enabled as a production poller. Alert automation requires a supported
-source, such as a vendor-confirmed webhook with an appropriate payload.
+That observation shape (`alertAdapter.ts`) is an **internal contract**, not an
+asserted Xcitium API payload. No webhook, poller, or server action exposes it; the
+monitor alert poller does not use it. The security-list reader below is research
+code for an endpoint that support has since confirmed is internal. It must not be
+enabled as a production poller.
 
 ## Runtime boundary
 
@@ -152,7 +155,7 @@ method retains enrollment tokens only transiently inside the API client. Public 
 
 ### Synced device fields
 
-The device-list response fills these asset fields; everything else is dropped at
+The device-list response, and the two v2 reads marked below, fill these asset fields; everything else is dropped at
 the schema boundary. A malformed value in an optional field is dropped on its
 own and never fails the device or the inventory read.
 
@@ -164,7 +167,9 @@ own and never fails the device or the inventory read.
 | `logged_in_user`, `os_name`/`os_version`, `agent_version`, `is_online`, `was_active_at` or `last_logged_at` | signed-in user, OS name/version, agent version, agent status, last seen |
 | `patches_available_count` | pending OS patches |
 | `third_party_upgradable_count` | pending software patches |
-| `is_ces_installed` | antivirus product name only, `Xcitium Client Security` |
+| `is_ces_installed` | antivirus product name, `Xcitium Client Security` |
+| v2 summary `last_reboot.time` | last reboot; uptime is derived from it (now minus last reboot) only while `is_online` is true |
+| v2 security status `av_status`, `av_installation_status` | antivirus status (see below) |
 
 The two patch counts are also summed into the headline pending-patch count,
 because asset signals and the asset layout read `(OS + third party) || total`.
@@ -193,17 +198,48 @@ and the EDR booleans are kept only in the extension's non-displayed
 `edrAvailable`. No AV, EDR, firewall, containment or patch health status is
 derived from them, and `formfactor` never sets an asset type. `is_ces_installed`
 and `ccs_version` are documented fields, so they justify naming the installed
-security client and nothing more: `antivirus_status` stays unset, and the asset
-layout shows the product name without a health claim. (`SecurityPatchingPanel`
-pairs that name with a running/inactive badge, but no current screen mounts it;
-wiring it would need a verified status first.)
+security client and nothing more. Health comes only from the v2 endpoints below.
 
-Xcitium supplied its v2 API specification on 2026-12-08, which has value tables
-for the v2 security and patch status fields — including the security-status
-listing `POST /devices/load-with-ccs-details` (antivirus, firewall, containment
-and malware status codes, virus database state, last scan). Mapping health from
-those documented codes is a follow-up; the v1 device-list codes above are still
-not interpreted here.
+#### Reboot and security status (v2)
+
+Each sync makes one summary and one security-status request per imported,
+non-deleted device (plus the Windows software inventory pages), inside the same
+four-worker loop:
+
+- `GET /devices/{id}/summary`, read once per device. It verifies the device ID
+  and UUID (the software inventory reuses it) and supplies `last_reboot.time`,
+  `last_reboot.reason` and `is_requires_reboot`. Its `uptime` string has an
+  unverified unit and is not read.
+- `POST /devices/load-with-ccs-details` filtered to the one device ID. The row
+  carries no device ID, so it is used only when `pagination.count` is 1 and
+  exactly one row is returned; otherwise the read counts as failed.
+
+Codes are decoded with the v2 specification's tables; any other value becomes
+`unknown`:
+
+| Field | Codes |
+| --- | --- |
+| `av_status`, `fw_status`, `containment_status` | -1 error, 1 active, 2 not_active, 3 not_installed, 4 sandbox_with_baseline |
+| `malware_status` | 1 unknown, 2 requires_attention, 3 none_detected |
+| `av_db_state` | 0 unknown, 1 complete, 2 updating, 3 sent, 4 aborted, 5 failed, 6 empty_db |
+| `scan_state` | 0 unknown, 1 complete, 2 in_progress, 3 failed, 5 canceled, 7 starting |
+
+`antivirus_status` uses the values the asset screens already read: `active` for
+an active antivirus, `at_risk` for error or not active (the asset summary flags
+it), and `unknown` for not installed, sandbox, unknown codes, or
+`av_installation_status: false`. The remaining values are kept in the
+non-displayed `system_info` as `rebootRequired`, `lastRebootReason` (trimmed, at
+most 500 characters), `antivirusState`, `firewallStatus`, `containmentStatus`,
+`malwareStatus`, `virusDbState`, `lastScanState` and `lastScanAt` (ISO).
+`patch_status` is not read.
+
+A failed or invalid read never fails the batch. Shared ingestion overwrites these
+columns on every sync, so for an existing workstation or server asset the sync
+carries the stored `last_reboot_at`, `antivirus_status` and matching
+`system_info` keys forward for whichever read failed (uptime is recomputed from
+the stored last reboot). If the summary fails, neither the software inventory
+nor the security status is read for that device. Failures are returned as
+`healthFailed` next to `softwareFailed`; the settings screen does not show it yet.
 
 Left out deliberately, because no existing asset field fits and no signal needs
 them: `notes`, `is_managed`, `network_activity_status`, `online_status_at`,
@@ -212,16 +248,76 @@ percent, not a core count — the live Windows Server device reported `0` while
 the v2 device summary gave `totalUsage` 0 with `maxClockSpeed` 2600 — and the
 snapshot contract has no CPU usage field, so it is not mapped at all.
 
-Last reboot, uptime, a requires-reboot flag, BIOS and warranty are not part of
-the device-list response and are never invented from it. Last reboot, uptime and
-a requires-reboot flag are available from the v2 device summary
-(`GET /devices/{id}/summary`); a follow-up card will sync them.
+BIOS and warranty are not part of either response and are never invented.
 
 Follow-ups that need a new column or vendor confirmation, not done here:
 `cpu.frequency` (MHz) and `added_at` (enrolment date) as first-class asset
-fields; EDR, firewall and containment component health once Xcitium publishes
-code tables or verified samples; whether `online_status_at` is a sound third
+fields; EDR health; whether `online_status_at` is a sound third
 last-seen fallback, which needs one real-value check against a known device.
+
+## Monitor alerts
+
+Xcitium has no alert feed and no webhooks. On 2026-12-08 Xcitium support supplied
+the v2 API specification and Postman collection, which document per-device monitor
+and alert logs. The integration reads the monitor log, because it carries the
+current state of every monitor assigned to a device:
+
+- `POST /api/v2/itsm/monitors/logs-by-device/{deviceId}` on the regional gateway,
+  with the same `Authorization: CONESSO <token>` header the software inventory
+  uses. Each row has `monitoring.id`, `monitoring.name`, `status`, `lastHitTime`
+  and `lastUpdateTime`.
+- `POST /api/v2/itsm/monitors/execution-log-details` for the vendor's description
+  of the latest trigger, for example "RAM Monitor : Threshold is More than 10% -
+  usage is 24% during 300s". It is read once, when an alert is new, and is ticket
+  text only.
+
+Verified read-only against the authorized test device on 2026-12-08: a monitor
+with no breach reported `status: "OFF"`; after its threshold was lowered it
+reported `status: "ON"` with `lastHitTime` set and stayed `ON` with a single hit
+for hours, so the log records a state, not one entry per evaluation. The alert log
+(`alerts/logs-by-device`) showed the attached alert with status `1` (On) and origin
+type `2` (Monitoring). After the threshold was raised again on 2026-12-09 the
+monitor log returned to `status: "OFF"` with a new detail entry, and the next
+polling cycle resolved the alert and auto-closed its untouched ticket. The alert
+log then reported status `0`, not the `2` (Off) the specification documents, which
+is one more reason the integration reads the monitor log and not the alert log.
+
+How a cycle works (`alerts/reconciliationFetcher.ts`):
+
+1. It runs on the shared `rmm-alert-reconciliation` job when Alert Polling is
+   turned on in the Xcitium settings (`settings.alertPolling.enabled`, written as
+   `false` when the integration is first saved). The interval is 5 to 60 minutes.
+2. It reads the monitor log of every imported device whose company is mapped to
+   an Alga client, four requests at a time: one request per device per cycle.
+3. Every monitor reporting `ON` is returned as an active alert with the stable id
+   `monitor:<deviceId>:<monitorId>`. Alert rules, maintenance windows, dedup and
+   ticket creation are the shared pipeline's.
+4. An open alert whose monitor now reports `OFF`, or is no longer assigned to the
+   device, is absent from the cycle, and the shared stale pass resolves it. The
+   rule's auto-resolve setting decides what happens to the ticket.
+
+Nothing resolves on missing evidence. Open alerts are held when their device could
+not be read this cycle, when its company is no longer mapped, or when a monitor
+reports a state other than `ON` or `OFF`. If no device can be read at all the cycle
+fails, so a dead token or an outage is reported instead of looking like a quiet
+estate. Alerts of a device that is no longer imported are resolved.
+
+Limits:
+
+- The monitor log has no severity. Alerts are ingested as `moderate`; the alert
+  rule sets the ticket priority. The monitor name is the alert class, so a rule
+  can target one monitor and the default ticket title names it; the vendor's
+  trigger description is the alert message.
+- There is no outbound reset: closing the ticket does not change the monitor in
+  Xcitium. If a ticket is closed while its monitor is still `ON`, the next cycle
+  opens a new ticket, as for other providers without an outbound adapter.
+- Antivirus, containment and EDR detections are not covered. The v2 API has
+  security actions (scan, quarantine, malware action) but no detection listing.
+  `POST /devices/load-with-ccs-details` reports a per-device malware status
+  (`1` unknown, `2` requires attention, `3` none detected), which could back a
+  device-level condition alert later.
+- The specification states no rate limit. Large estates should use a longer
+  polling interval.
 
 ## Alert closure requirement
 
@@ -341,7 +437,9 @@ links are never written to asset metadata.
    HTTP 500, so monitor-log verification remains pending. A read-only repeat on
    2026-12-07 returned HTTP 500 again for the same device; software inventory
    depends on that call and preserves existing inventory when it fails. The same
-   call succeeded on 2026-12-08, so the fault was temporary.
+   call succeeded on 2026-12-08, so the fault was temporary. The monitor log was
+   verified on the US gateway the same day and is now used (see "Monitor alerts");
+   a full trigger and recovery cycle was observed on 2026-12-09.
 2. Obtain supported detection and recovery/closure payload examples for the
    authorized test device, including correlation IDs. Omit credentials and
    unrelated customer records. Distinguish monitor condition recovery from

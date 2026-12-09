@@ -3611,6 +3611,7 @@
         "emptyCompanies": "No companies found. Click Sync Companies to load them from Xcitium.",
         "noMatches": "No companies match your search or filter.",
         "capabilitiesHelp": "Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.",
+        "monitorAlertsHelp": "Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.",
         "selectedClient": "the selected client",
         "viewDevices": "View devices",
         "devices": {
