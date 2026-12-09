@@ -711,7 +711,9 @@
       "cropFromWide": "Aus breitem Logo ausschneiden",
       "recropSuccess": "Zeichen aktualisiert.",
       "recropError": "Das Zeichen konnte nicht aktualisiert werden.",
-      "fileNameLabel": "Gespeicherte Datei"
+      "fileNameLabel": "Gespeicherte Datei",
+      "changeLogo": "Logo ändern",
+      "changeAvatar": "Avatar ändern"
     },
     "validation": {
       "clientNameRequired": "Firmenname ist erforderlich",

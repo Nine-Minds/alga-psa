@@ -713,7 +713,9 @@
       "cropFromWide": "〖Ƈřȯƥ ƒřȯḿ ẇīḓḗ ŀȯɠȯ ········〗",
       "recropSuccess": "〖Ḿȧřķ ŭƥḓȧŧḗḓ. ······〗",
       "recropError": "〖Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ŧħḗ ḿȧřķ. ···········〗",
-      "fileNameLabel": "〖Şŧȯřḗḓ ƒīŀḗ ·····〗"
+      "fileNameLabel": "〖Şŧȯřḗḓ ƒīŀḗ ·····〗",
+      "changeLogo": "〖Ƈħȧƞɠḗ ŀȯɠȯ ·····〗",
+      "changeAvatar": "〖Ƈħȧƞɠḗ ȧṽȧŧȧř ······〗"
     },
     "validation": {
       "clientNameRequired": "〖Ƈŀīḗƞŧ ƞȧḿḗ īş řḗʠŭīřḗḓ ··········〗",

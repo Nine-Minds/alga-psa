@@ -331,7 +331,8 @@
       "retry": "Réessayer"
     },
     "audits": "Audits",
-    "submitServiceRequest": "Soumettre une demande de service"
+    "submitServiceRequest": "Soumettre une demande de service",
+    "editDetails": "Modifier les détails"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Chargé de compte",
       "additionalInfo": "Informations complémentaires",
+      "clientName": "Nom du client",
       "clientSince": "Client depuis",
       "defaultContact": "Contact par défaut",
       "edit": "Modifier",

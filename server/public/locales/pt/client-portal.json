@@ -707,7 +707,9 @@
       "cropFromWide": "Recortar do logotipo largo",
       "recropSuccess": "Marca atualizada.",
       "recropError": "Não foi possível atualizar a marca.",
-      "fileNameLabel": "Arquivo armazenado"
+      "fileNameLabel": "Arquivo armazenado",
+      "changeLogo": "Alterar logotipo",
+      "changeAvatar": "Alterar avatar"
     },
     "validation": {
       "clientNameRequired": "O nome do cliente é obrigatório",

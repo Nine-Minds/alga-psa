@@ -713,7 +713,9 @@
       "cropFromWide": "Crop from wide logo",
       "recropSuccess": "Mark updated.",
       "recropError": "Failed to update the mark.",
-      "fileNameLabel": "Stored file"
+      "fileNameLabel": "Stored file",
+      "changeLogo": "Change logo",
+      "changeAvatar": "Change avatar"
     },
     "validation": {
       "clientNameRequired": "Client name is required",

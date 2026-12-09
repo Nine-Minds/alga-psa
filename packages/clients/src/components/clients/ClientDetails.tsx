@@ -47,7 +47,7 @@ import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureConte
 import { Button } from '@alga-psa/ui/components/Button';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
-import { ExternalLink, Merge, RefreshCw, Trash2 } from 'lucide-react';
+import { ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import InteractionsFeed from '../interactions/InteractionsFeed';
 import MergeClientsDialog from './MergeClientsDialog';
@@ -93,6 +93,7 @@ import {
   shouldShowEntraSyncAction,
   } from './clientDetailsEntraSyncAction';
 import { useEntraSyncPermission } from './useEntraSyncPermission';
+import { useClientUpdatePermission } from './useClientUpdatePermission';
 
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -219,8 +220,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isQuickAddTicketOpen, setIsQuickAddTicketOpen] = useState(false);
   const [isAddContactOpen, setIsAddContactOpen] = useState(false);
-  // In-place tab requests from a header summary action (no server navigation).
-  const [coManagedTabRequest, setCoManagedTabRequest] = useState<{ tabId: string; nonce: number } | null>(null);
+  // In-place tab requests from header actions (no server navigation).
+  const [openTabRequest, setOpenTabRequest] = useState<{ tabId: string; nonce: number } | null>(null);
   // Bumped after quick-adds so the command center refetches the pulse cards.
   const [pulseRefreshNonce, setPulseRefreshNonce] = useState(0);
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
@@ -280,6 +281,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     defaultValue: false,
   });
   const entraSyncPermission = useEntraSyncPermission();
+  const clientUpdatePermission = useClientUpdatePermission();
+  const canUpdateClient = clientUpdatePermission.canUpdate;
   const showEntraSyncAction = shouldShowEntraSyncAction(
     isEEAvailable ? 'enterprise' : process.env.NEXT_PUBLIC_EDITION,
     entraClientSyncFlag.enabled,
@@ -1102,11 +1105,34 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     setTags(updatedTags);
   }, []);
 
+  const urlTab = searchParams?.get('tab')?.toLowerCase() || 'details';
+  const [drawerActiveTab, setDrawerActiveTab] = useState<string>(urlTab);
+  useEffect(() => {
+    setDrawerActiveTab(urlTab);
+  }, [urlTab]);
+
   const handleTabChange = useCallback(async (tabValue: string) => {
     const params = new URLSearchParams(searchParams?.toString() || '');
     params.set('tab', tabValue);
     memoizedRouter.push(`${pathname}?${params.toString()}`);
   }, [pathname, memoizedRouter, searchParams]);
+
+  const handleDrawerTabChange = useCallback(async (tabValue: string) => {
+    setDrawerActiveTab(tabValue);
+    await handleTabChange(tabValue);
+  }, [handleTabChange]);
+
+  const requestOpenTab = useCallback((tabId: string) => {
+    setOpenTabRequest((prev) => ({ tabId, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
+  const handleOpenDetails = useCallback(() => {
+    if (isInDrawer) {
+      void handleDrawerTabChange('details');
+      return;
+    }
+    requestOpenTab('details');
+  }, [isInDrawer, handleDrawerTabChange, requestOpenTab]);
 
   // Command-center focus views sync ?tab= with replace (no history spam), and
   // clear it when the focus view closes (D3).
@@ -1850,6 +1876,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             uploadAction={uploadClientLogo}
             deleteAction={deleteClientLogo}
             recropAction={recropClientLogo}
+            canModify={canUpdateClient}
             cropWideToSquare
             previewShape="auto"
             onImageChange={async (newLogoUrl, newWideUrl) => {
@@ -1871,10 +1898,31 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           />
         </div>
 
-        <div className="flex-1 flex items-center justify-between">
-          <Heading size="6" tabIndex={quickView ? 0 : undefined} autoFocus={quickView}>
-            {editedClient.client_name}
-          </Heading>
+        <div
+          aria-hidden="true"
+          className="h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]"
+        />
+
+        <div className="flex-1 flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Heading size="6" className="truncate" tabIndex={quickView ? 0 : undefined} autoFocus={quickView}>
+              {editedClient.client_name}
+            </Heading>
+            {canUpdateClient && !quickView && (
+              <Button
+                id={`${id}-edit-details-button`}
+                type="button"
+                onClick={handleOpenDetails}
+                variant="outline"
+                size="sm"
+                className="shrink-0 flex items-center gap-1.5"
+                data-print-hide
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
+              </Button>
+            )}
+          </div>
           
           {isInDrawer && (
             <Button
@@ -1997,8 +2045,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             tabs={quickView ? [clientTabs[0]] : clientTabs}
             // In quick view we only render the Details tab. Force default to details
             // to avoid a mismatch with the current page's ?tab= query (e.g. "Tickets").
-            defaultTab={quickView ? 'details' : searchParams?.get('tab')?.toLowerCase() || 'details'}
-            onTabChange={handleTabChange}
+            defaultTab={quickView ? 'details' : urlTab}
+            value={quickView ? undefined : drawerActiveTab}
+            onTabChange={quickView ? handleTabChange : handleDrawerTabChange}
           />
         ) : (
           // Full-page client screen: command center replaces the tab bar (D1);
@@ -2020,10 +2069,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             onAddContact={() => setIsAddContactOpen(true)}
             onOpenTicketDetails={openTicketDetails ?? null}
             refreshNonce={pulseRefreshNonce}
-            openTabRequest={coManagedTabRequest}
+            openTabRequest={openTabRequest}
             surveySummary={surveySummary}
             renderSurveySummaryCard={renderSurveySummaryCard}
             isAlgaDeskMode={isAlgaDeskMode}
+            canUpdateClient={canUpdateClient}
             t={t}
           />
         )}
@@ -2178,7 +2228,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       clientName: client.client_name,
       idPrefix: `${id}-co-managed`,
       relationshipId: searchParams?.get('relationshipId') ?? null,
-      onOpenTab: (tabId: string) => setCoManagedTabRequest({ tabId, nonce: Date.now() }),
+      onOpenTab: requestOpenTab,
       children: renderClientBody,
     });
   }

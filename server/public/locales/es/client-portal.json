@@ -713,7 +713,9 @@
       "cropFromWide": "Recortar del logotipo ancho",
       "recropSuccess": "Marca actualizada.",
       "recropError": "No se pudo actualizar la marca.",
-      "fileNameLabel": "Archivo almacenado"
+      "fileNameLabel": "Archivo almacenado",
+      "changeLogo": "Cambiar logotipo",
+      "changeAvatar": "Cambiar avatar"
     },
     "validation": {
       "clientNameRequired": "El nombre de la empresa es obligatorio",
