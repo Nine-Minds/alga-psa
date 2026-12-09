@@ -3633,6 +3633,94 @@
           "total_one": "{{count}} dispositivo",
           "total_other": "{{count}} dispositivos"
         }
+      },
+      "action1": {
+        "loadError": "No se pudo cargar la configuración de Action1.",
+        "operationError": "La operación falló. Inténtelo de nuevo.",
+        "mappingSaved": "Asignación de organización guardada.",
+        "title": "Action1",
+        "description": "Conecte Action1 y asigne sus organizaciones a clientes de Alga para sincronizar sus endpoints.",
+        "configured": "Credenciales guardadas",
+        "notConfigured": "No configurado",
+        "regionSaved": "Región: {{region}}",
+        "regionNotSet": "Región no establecida",
+        "mappingCount": "{{mapped}} de {{total}} organizaciones asignadas",
+        "region": "Región",
+        "regions": {
+          "na": "América del Norte",
+          "na-2": "América del Norte 2",
+          "eu": "Europa",
+          "uk": "Reino Unido",
+          "au": "Australia"
+        },
+        "regionLocked": "La región no se puede cambiar una vez que hay organizaciones asignadas.",
+        "clientId": "ID de cliente",
+        "keepClientId": "Hay un ID de cliente guardado. Déjelo en blanco para conservarlo.",
+        "clientSecret": "Secreto de cliente",
+        "keepSecret": "Hay un secreto de cliente guardado. Déjelo en blanco para conservarlo.",
+        "showSecret": "Mostrar el secreto de cliente",
+        "hideSecret": "Ocultar el secreto de cliente",
+        "save": "Guardar configuración",
+        "saved": "Configuración guardada. No se realizó ninguna conexión.",
+        "test": "Probar conexión",
+        "tested": "Action1 responde. La integración está activa.",
+        "disconnect": "Eliminar credenciales guardadas",
+        "disconnected": "Credenciales guardadas eliminadas. Los activos sincronizados se conservan.",
+        "organizations": "Asignación de organizaciones",
+        "mappingDescription": "Asigne cada organización de Action1 a un cliente de Alga existente o nuevo. Se sincronizan todos los endpoints de una organización asignada.",
+        "discover": "Sincronizar organizaciones",
+        "discovered": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
+        "discovered_one": "Se encontró {{count}} organización. Asigne un cliente antes de sincronizar endpoints.",
+        "discovered_other": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
+        "syncDevices": "Sincronizar endpoints ahora",
+        "synced": "{{created}} creados, {{updated}} actualizados, {{failed}} con error.",
+        "softwareRotation": "El software instalado se actualiza solo para algunos endpoints en cada ejecución; el resto se completa según la programación de sincronización de endpoints.",
+        "searchOrganizations": "Buscar organizaciones",
+        "mappingStatus": "Estado de asignación",
+        "allOrganizations": "Todas las organizaciones",
+        "mapped": "Asignadas",
+        "unmapped": "Sin asignar",
+        "loading": "Cargando organizaciones…",
+        "emptyOrganizations": "No se encontraron organizaciones. Pulse «Sincronizar organizaciones» para cargarlas desde Action1.",
+        "noMatches": "Ninguna organización coincide con su búsqueda o filtro.",
+        "organizationColumn": "Organización de Action1",
+        "organizationId": "ID de Action1: {{id}}",
+        "clientColumn": "Cliente de Alga",
+        "selectClient": "Seleccionar cliente",
+        "userColumn": "Asociar usuario con contacto",
+        "userForOrganization": "Asociar los usuarios conectados con contactos de {{organization}}",
+        "lastSync": "Última sincronización",
+        "never": "Nunca",
+        "userHelp": "Asocie el usuario conectado del endpoint con un contacto existente de Alga. Las asignaciones manuales se conservan.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "Action1 no ofrece una API de alertas, por lo que Alga deriva estos estados del listado de endpoints según la programación de sondeo de alertas. Cada uno está desactivado de forma predeterminada; se abre un ticket a través de las reglas de alertas cuando el estado se mantiene durante su periodo de gracia y se cierra de nuevo cuando el endpoint se recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint sin conexión",
+            "help": "El endpoint lleva desconectado de Action1 más tiempo que el periodo de gracia."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinicio necesario",
+            "help": "Action1 informa de un reinicio pendiente desde hace más tiempo que el periodo de gracia."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Actualizaciones críticas pendientes",
+            "help": "Al endpoint le falta al menos una actualización crítica. Requiere que se recojan los recuentos de actualizaciones."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "Action1 informa de al menos una vulnerabilidad crítica. Requiere que se recojan los recuentos de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Periodo de gracia (minutos)",
+        "saveAlerts": "Guardar señales de alerta",
+        "checkAlerts": "Comprobar estados ahora",
+        "alertsChecked": "Comprobación de estados finalizada: {{opened}} tickets abiertos, {{resolved}} resueltos.",
+        "alertsCheckedRecorded": "Se registraron {{recorded}} estados sin ticket porque ninguna regla de alerta coincidió con ellos. Agregue una regla de alerta más abajo y vuelva a ejecutar esta comprobación.",
+        "alertsSaved": "Señales de alerta guardadas.",
+        "alertsHelp": "Las señales de actualizaciones y vulnerabilidades necesitan que Action1 informe sus recuentos, que el listado de endpoints solo recoge cuando los recuentos de parches están activados.",
+        "capabilitiesHelp": "Los endpoints de las organizaciones asignadas se sincronizan con su software instalado, un lote de endpoints por ejecución. Escritorio remoto abre una sesión de navegador de Action1 para los endpoints Windows.",
+        "selectedClient": "ese cliente"
       }
     },
     "sso": {

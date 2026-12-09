@@ -2755,7 +2755,8 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "{{devices}}; {{contacts}}.",
-      "Online"
+      "Online",
+      "Action1"
     ],
     "caseInsensitive": [
       "api",

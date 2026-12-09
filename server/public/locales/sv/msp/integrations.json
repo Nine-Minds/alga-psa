@@ -3656,6 +3656,94 @@
           "total_one": "{{count}} enhet",
           "total_other": "{{count}} enheter"
         }
+      },
+      "action1": {
+        "loadError": "Det gick inte att läsa in Action1-inställningarna.",
+        "operationError": "Det gick inte att utföra åtgärden. Försök igen.",
+        "mappingSaved": "Organisationsmappningen har sparats.",
+        "title": "Action1",
+        "description": "Anslut Action1 och mappa dess organisationer till Alga-kunder för att synkronisera deras slutpunkter.",
+        "configured": "Autentiseringsuppgifterna har sparats",
+        "notConfigured": "Inte konfigurerad",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Ingen region angiven",
+        "mappingCount": "{{mapped}} av {{total}} organisationer mappade",
+        "region": "Region",
+        "regions": {
+          "na": "Nordamerika",
+          "na-2": "Nordamerika 2",
+          "eu": "Europa",
+          "uk": "Storbritannien",
+          "au": "Australien"
+        },
+        "regionLocked": "Regionen kan inte ändras när organisationer har mappats.",
+        "clientId": "Klient-ID",
+        "keepClientId": "Ett klient-ID är sparat. Lämna tomt för att behålla det.",
+        "clientSecret": "Klienthemlighet",
+        "keepSecret": "En klienthemlighet är sparad. Lämna tomt för att behålla den.",
+        "showSecret": "Visa klienthemligheten",
+        "hideSecret": "Dölj klienthemligheten",
+        "save": "Spara konfiguration",
+        "saved": "Konfigurationen har sparats. Ingen anslutning upprättades.",
+        "test": "Testa anslutning",
+        "tested": "Action1 går att nå. Integrationen är aktiv.",
+        "disconnect": "Ta bort sparade autentiseringsuppgifter",
+        "disconnected": "De sparade autentiseringsuppgifterna har tagits bort. Synkroniserade tillgångar behålls.",
+        "organizations": "Organisationsmappning",
+        "mappingDescription": "Mappa varje Action1-organisation till en befintlig eller ny Alga-kund. Alla slutpunkter i en mappad organisation synkroniseras.",
+        "discover": "Synkronisera organisationer",
+        "discovered": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "discovered_one": "{{count}} organisation hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "discovered_other": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "syncDevices": "Synkronisera slutpunkter nu",
+        "synced": "{{created}} skapade, {{updated}} uppdaterade, {{failed}} misslyckade.",
+        "softwareRotation": "Installerad programvara uppdateras bara för några slutpunkter per körning; resten följer schemat för slutpunktssynkronisering.",
+        "searchOrganizations": "Sök organisationer",
+        "mappingStatus": "Mappningsstatus",
+        "allOrganizations": "Alla organisationer",
+        "mapped": "Mappade",
+        "unmapped": "Inte mappade",
+        "loading": "Läser in organisationer…",
+        "emptyOrganizations": "Inga organisationer hittades. Klicka på ”Synkronisera organisationer” för att läsa in dem från Action1.",
+        "noMatches": "Inga organisationer matchar din sökning eller ditt filter.",
+        "organizationColumn": "Action1-organisation",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-kund",
+        "selectClient": "Välj kund",
+        "userColumn": "Matcha användare mot kontakt",
+        "userForOrganization": "Matcha inloggade användare mot kontakter för {{organization}}",
+        "lastSync": "Senaste synkronisering",
+        "never": "Aldrig",
+        "userHelp": "Matcha slutpunktens inloggade användare mot en befintlig Alga-kontakt. Manuella tilldelningar behålls.",
+        "alerts": "Tillståndslarm",
+        "alertsDescription": "Action1 har inget API för larm, så Alga härleder dessa tillstånd från slutpunktslistan enligt schemat för larmhämtning. Varje tillstånd är avstängt som standard; ett ärende öppnas via larmreglerna när tillståndet har varat längre än respitperioden och stängs igen när slutpunkten återhämtar sig.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Slutpunkt offline",
+            "help": "Slutpunkten har varit frånkopplad från Action1 längre än respitperioden."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Omstart krävs",
+            "help": "Action1 rapporterar en väntande omstart sedan längre än respitperioden."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Saknade kritiska uppdateringar",
+            "help": "Slutpunkten saknar minst en kritisk uppdatering. Kräver insamlade antal uppdateringar."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritiska sårbarheter",
+            "help": "Action1 rapporterar minst en kritisk sårbarhet. Kräver insamlade antal sårbarheter."
+          }
+        },
+        "graceMinutes": "Respitperiod (minuter)",
+        "saveAlerts": "Spara larmsignaler",
+        "checkAlerts": "Kontrollera tillstånd nu",
+        "alertsChecked": "Tillståndskontroll klar: {{opened}} ärenden öppnade, {{resolved}} lösta.",
+        "alertsCheckedRecorded": "{{recorded}} tillstånd registrerades utan ärende eftersom ingen larmregel matchade dem. Lägg till en larmregel nedan och kör kontrollen igen.",
+        "alertsSaved": "Larmsignalerna har sparats.",
+        "alertsHelp": "Signalerna för uppdateringar och sårbarheter kräver de antal som Action1 rapporterar, vilka slutpunktslistan bara samlar in när antal för korrigeringar är aktiverat.",
+        "capabilitiesHelp": "Slutpunkter i mappade organisationer synkroniseras med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-webbsession för Windows-slutpunkter.",
+        "selectedClient": "den valda kunden"
       }
     },
     "sso": {

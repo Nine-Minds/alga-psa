@@ -3653,6 +3653,96 @@
           "total_many": "{{count}} urządzeń",
           "total_other": "{{count}} urządzenia"
         }
+      },
+      "action1": {
+        "loadError": "Nie udało się wczytać ustawień Action1.",
+        "operationError": "Operacja nie powiodła się. Spróbuj ponownie.",
+        "mappingSaved": "Zapisano powiązanie organizacji.",
+        "title": "Action1",
+        "description": "Połącz Action1 i powiąż jego organizacje z klientami w Alga, aby synchronizować ich punkty końcowe.",
+        "configured": "Zapisano poświadczenia",
+        "notConfigured": "Nie skonfigurowano",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Nie ustawiono regionu",
+        "mappingCount": "Powiązane organizacje: {{mapped}} z {{total}}",
+        "region": "Region",
+        "regions": {
+          "na": "Ameryka Północna",
+          "na-2": "Ameryka Północna 2",
+          "eu": "Europa",
+          "uk": "Wielka Brytania",
+          "au": "Australia"
+        },
+        "regionLocked": "Regionu nie można zmienić po powiązaniu organizacji.",
+        "clientId": "Identyfikator klienta",
+        "keepClientId": "Identyfikator klienta jest zapisany. Pozostaw puste, aby go zachować.",
+        "clientSecret": "Sekret klienta",
+        "keepSecret": "Sekret klienta jest zapisany. Pozostaw puste, aby go zachować.",
+        "showSecret": "Pokaż sekret klienta",
+        "hideSecret": "Ukryj sekret klienta",
+        "save": "Zapisz konfigurację",
+        "saved": "Zapisano konfigurację. Nie nawiązano połączenia.",
+        "test": "Testuj połączenie",
+        "tested": "Action1 odpowiada. Integracja jest aktywna.",
+        "disconnect": "Usuń zapisane poświadczenia",
+        "disconnected": "Usunięto zapisane poświadczenia. Zsynchronizowane zasoby zostały zachowane.",
+        "organizations": "Powiązania organizacji",
+        "mappingDescription": "Powiąż każdą organizację w Action1 z istniejącym lub nowym klientem w Alga. Synchronizowane są wszystkie punkty końcowe powiązanej organizacji.",
+        "discover": "Synchronizuj organizacje",
+        "discovered": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "discovered_one": "Znaleziono {{count}} organizację. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "discovered_few": "Znaleziono {{count}} organizacje. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "discovered_many": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "discovered_other": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "syncDevices": "Synchronizuj punkty końcowe teraz",
+        "synced": "Utworzono: {{created}}, zaktualizowano: {{updated}}, nieudane: {{failed}}.",
+        "softwareRotation": "Zainstalowane oprogramowanie jest odświeżane tylko dla kilku punktów końcowych w każdym przebiegu; pozostałe zostaną pobrane zgodnie z harmonogramem synchronizacji punktów końcowych.",
+        "searchOrganizations": "Szukaj organizacji",
+        "mappingStatus": "Status powiązania",
+        "allOrganizations": "Wszystkie organizacje",
+        "mapped": "Powiązane",
+        "unmapped": "Niepowiązane",
+        "loading": "Ładowanie organizacji…",
+        "emptyOrganizations": "Nie znaleziono organizacji. Kliknij „Synchronizuj organizacje”, aby wczytać je z Action1.",
+        "noMatches": "Żadna organizacja nie pasuje do wyszukiwania ani filtra.",
+        "organizationColumn": "Organizacja w Action1",
+        "organizationId": "Identyfikator Action1: {{id}}",
+        "clientColumn": "Klient w Alga",
+        "selectClient": "Wybierz klienta",
+        "userColumn": "Dopasuj użytkownika do kontaktu",
+        "userForOrganization": "Dopasuj zalogowanych użytkowników do kontaktów dla {{organization}}",
+        "lastSync": "Ostatnia synchronizacja",
+        "never": "Nigdy",
+        "userHelp": "Dopasuj zalogowanego użytkownika punktu końcowego do istniejącego kontaktu w Alga. Ręczne przypisania zostają zachowane.",
+        "alerts": "Alerty stanu",
+        "alertsDescription": "Action1 nie udostępnia interfejsu API alertów, dlatego Alga wyprowadza te stany z listy punktów końcowych zgodnie z harmonogramem odpytywania alertów. Każdy stan jest domyślnie wyłączony; zgłoszenie jest otwierane przez reguły alertów, gdy stan utrzymuje się dłużej niż okres karencji, i zamykane ponownie, gdy punkt końcowy wróci do normy.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Punkt końcowy offline",
+            "help": "Punkt końcowy jest odłączony od Action1 dłużej niż okres karencji."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Wymagany restart",
+            "help": "Action1 zgłasza oczekujący restart dłużej niż okres karencji."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Brakujące aktualizacje krytyczne",
+            "help": "W punkcie końcowym brakuje co najmniej jednej aktualizacji krytycznej. Wymaga zebranych liczników aktualizacji."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Podatności krytyczne",
+            "help": "Action1 zgłasza co najmniej jedną podatność krytyczną. Wymaga zebranych liczników podatności."
+          }
+        },
+        "graceMinutes": "Okres karencji (minuty)",
+        "saveAlerts": "Zapisz sygnały alertów",
+        "checkAlerts": "Sprawdź stany teraz",
+        "alertsChecked": "Sprawdzanie stanów zakończone: otwarte zgłoszenia: {{opened}}, rozwiązane: {{resolved}}.",
+        "alertsCheckedRecorded": "Zarejestrowano {{recorded}} stanów bez zgłoszenia, ponieważ nie dopasowano żadnej reguły alertów. Dodaj poniżej regułę alertów, a następnie ponownie uruchom to sprawdzanie.",
+        "alertsSaved": "Zapisano sygnały alertów.",
+        "alertsHelp": "Sygnały aktualizacji i podatności wymagają liczników raportowanych przez Action1, które lista punktów końcowych zbiera tylko przy włączonych licznikach poprawek.",
+        "capabilitiesHelp": "Punkty końcowe zmapowanych organizacji są synchronizowane wraz z zainstalowanym oprogramowaniem, po partii punktów końcowych na przebieg. Pulpit zdalny otwiera sesję Action1 w przeglądarce dla punktów końcowych Windows.",
+        "selectedClient": "wybranego klienta"
       }
     },
     "sso": {

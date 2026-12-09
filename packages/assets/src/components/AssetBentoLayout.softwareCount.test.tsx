@@ -136,6 +136,40 @@ describe('AssetBentoLayout software tile count', () => {
   });
 });
 
+describe('AssetBentoLayout security tile vulnerabilities', () => {
+  beforeEach(() => {
+    getAssetSoftwareSummary.mockReset();
+    getAssetSoftwareSummary.mockResolvedValue({ total_installed: 0 });
+  });
+  afterEach(cleanup);
+
+  const withCounts = (vulnerabilities: unknown) => ({
+    ...asset,
+    server: { installed_software: [], system_info: { vulnerabilities } },
+  });
+
+  const securityRow = () => document.getElementById('asset-bento-security-vulnerabilities');
+
+  it('shows the critical count the RMM reported, with the other count beside it', async () => {
+    renderLayout(vi.fn(), undefined, withCounts({ critical: 3, other: 12 }));
+    expect(await screen.findByText('3 critical')).toBeInTheDocument();
+    expect(screen.getByText('+12 other')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities3 critical +12 other');
+  });
+
+  it('leaves the other count out when nothing else is outstanding', async () => {
+    renderLayout(vi.fn(), undefined, withCounts({ critical: 0, other: 0 }));
+    expect(await screen.findByText('0 critical')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities0 critical');
+  });
+
+  it('shows no count for a provider that never reported vulnerabilities', async () => {
+    renderLayout(vi.fn(), undefined, asset);
+    expect(await screen.findByText('No software inventory reported.')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities—');
+  });
+});
+
 describe('AssetBentoLayout on a read-only device surface', () => {
   beforeEach(() => {
     getAssetSoftwareSummary.mockReset();

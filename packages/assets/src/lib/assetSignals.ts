@@ -127,6 +127,37 @@ export function patchSummary(asset: Asset, t: TFn): PatchSummary {
   return { pending, failed, lastScanAt: ext.last_patch_scan_at, tone, label };
 }
 
+export interface VulnerabilitySummary {
+  critical: number;
+  other: number;
+}
+
+/**
+ * Vulnerability counts ride in the untyped `system_info` blob (Action1 writes
+ * `{ critical, other }` there), so they are narrowed rather than trusted: a
+ * missing, non-object or unparseable blob reads as "not reported" and the row
+ * shows nothing instead of a wrong zero.
+ */
+export function vulnerabilityCounts(
+  systemInfo: Record<string, unknown> | undefined | null
+): VulnerabilitySummary | null {
+  const raw = (systemInfo as { vulnerabilities?: unknown } | undefined)?.vulnerabilities;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const count = (value: unknown): number | null => {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
+    if (typeof value === 'string' && value.trim() !== '') {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    }
+    return null;
+  };
+  const { critical, other } = raw as { critical?: unknown; other?: unknown };
+  const criticalCount = count(critical);
+  const otherCount = count(other);
+  if (criticalCount == null && otherCount == null) return null;
+  return { critical: criticalCount ?? 0, other: otherCount ?? 0 };
+}
+
 export function isRmmManaged(asset: Asset): boolean {
   return Boolean(asset.rmm_provider);
 }

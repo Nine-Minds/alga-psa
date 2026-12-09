@@ -52,6 +52,7 @@ import {
   formatAge,
   formatUptime,
   osLabel,
+  vulnerabilityCounts,
   warrantyPhrase,
   worstStorage,
 } from '../lib/assetSignals';
@@ -168,6 +169,9 @@ export function AssetBentoLayout({
 
   const pendingPatches =
     (ext?.pending_os_patches ?? 0) + (ext?.pending_software_patches ?? 0) || ext?.pending_patches;
+  // Reported by providers that collect vulnerability counts (Action1); the row
+  // stays blank for the ones that don't, like the patch rows above it.
+  const vulnerabilities = vulnerabilityCounts(ext?.system_info);
 
   const closeFooter = (
     <Button id="asset-bento-focus-done" variant="outline" onClick={() => onFocusChange(null)}>
@@ -555,6 +559,23 @@ export function AssetBentoLayout({
                 <BentoLabelValue
                   label={t('assetBento.failedPatches', { defaultValue: 'Failed patches' })}
                   value={ext?.failed_patches != null ? <span className={BENTO_TONE_TEXT[ext.failed_patches > 0 ? 'bad' : 'good']}>{ext.failed_patches}</span> : undefined}
+                />
+                <BentoLabelValue
+                  id="asset-bento-security-vulnerabilities"
+                  label={t('assetBento.vulnerabilities', { defaultValue: 'Vulnerabilities' })}
+                  value={vulnerabilities ? (
+                    <>
+                      <span className={BENTO_TONE_TEXT[vulnerabilities.critical > 0 ? 'bad' : 'good']}>
+                        {t('assetBento.vulnerabilitiesCritical', { defaultValue: '{{count}} critical', count: vulnerabilities.critical })}
+                      </span>
+                      {vulnerabilities.other > 0 ? (
+                        <span className="text-[rgb(var(--color-text-400))]">
+                          {' '}
+                          {t('assetBento.vulnerabilitiesOther', { defaultValue: '+{{count}} other', count: vulnerabilities.other })}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : undefined}
                 />
                 <BentoLabelValue label={t('assetBento.lastScan', { defaultValue: 'Last scan' })} value={formatAge(ext?.last_patch_scan_at, now, t) ?? undefined} />
                 <BentoLabelValue label={t('assetBento.agentVersion', { defaultValue: 'Agent' })} value={ext?.agent_version} mono />

@@ -3633,6 +3633,94 @@
           "total_one": "{{count}} dispositivo",
           "total_other": "{{count}} dispositivi"
         }
+      },
+      "action1": {
+        "loadError": "Impossibile caricare le impostazioni di Action1.",
+        "operationError": "Operazione non riuscita. Riprova.",
+        "mappingSaved": "Associazione dell’organizzazione salvata.",
+        "title": "Action1",
+        "description": "Collega Action1 e associa le sue organizzazioni ai clienti Alga per sincronizzarne gli endpoint.",
+        "configured": "Credenziali salvate",
+        "notConfigured": "Non configurato",
+        "regionSaved": "Area: {{region}}",
+        "regionNotSet": "Area non impostata",
+        "mappingCount": "Organizzazioni associate: {{mapped}} su {{total}}",
+        "region": "Area",
+        "regions": {
+          "na": "America del Nord",
+          "na-2": "America del Nord 2",
+          "eu": "Europa",
+          "uk": "Regno Unito",
+          "au": "Australia"
+        },
+        "regionLocked": "L’area non può essere modificata dopo l’associazione delle organizzazioni.",
+        "clientId": "ID client",
+        "keepClientId": "È salvato un ID client. Lascia vuoto per mantenerlo.",
+        "clientSecret": "Segreto client",
+        "keepSecret": "È salvato un segreto client. Lascia vuoto per mantenerlo.",
+        "showSecret": "Mostra il segreto client",
+        "hideSecret": "Nascondi il segreto client",
+        "save": "Salva configurazione",
+        "saved": "Configurazione salvata. Non è stata effettuata alcuna connessione.",
+        "test": "Verifica connessione",
+        "tested": "Action1 è raggiungibile. L’integrazione è attiva.",
+        "disconnect": "Rimuovi credenziali salvate",
+        "disconnected": "Credenziali salvate rimosse. Gli asset sincronizzati vengono mantenuti.",
+        "organizations": "Associazione organizzazioni",
+        "mappingDescription": "Associa ogni organizzazione Action1 a un cliente Alga esistente o nuovo. Vengono sincronizzati tutti gli endpoint di un’organizzazione associata.",
+        "discover": "Sincronizza organizzazioni",
+        "discovered": "Trovate {{count}} organizzazioni. Associa un cliente prima di sincronizzare gli endpoint.",
+        "discovered_one": "Trovata {{count}} organizzazione. Associa un cliente prima di sincronizzare gli endpoint.",
+        "discovered_other": "Trovate {{count}} organizzazioni. Associa un cliente prima di sincronizzare gli endpoint.",
+        "syncDevices": "Sincronizza subito gli endpoint",
+        "synced": "{{created}} creati, {{updated}} aggiornati, {{failed}} non riusciti.",
+        "softwareRotation": "Il software installato viene aggiornato solo per alcuni endpoint a ogni esecuzione; il resto segue la pianificazione di sincronizzazione degli endpoint.",
+        "searchOrganizations": "Cerca organizzazioni",
+        "mappingStatus": "Stato dell’associazione",
+        "allOrganizations": "Tutte le organizzazioni",
+        "mapped": "Associate",
+        "unmapped": "Non associate",
+        "loading": "Caricamento organizzazioni…",
+        "emptyOrganizations": "Nessuna organizzazione trovata. Fai clic su «Sincronizza organizzazioni» per caricarle da Action1.",
+        "noMatches": "Nessuna organizzazione corrisponde alla ricerca o al filtro.",
+        "organizationColumn": "Organizzazione Action1",
+        "organizationId": "ID Action1: {{id}}",
+        "clientColumn": "Cliente Alga",
+        "selectClient": "Seleziona cliente",
+        "userColumn": "Abbina utente al contatto",
+        "userForOrganization": "Abbina gli utenti connessi ai contatti per {{organization}}",
+        "lastSync": "Ultima sincronizzazione",
+        "never": "Mai",
+        "userHelp": "Abbina l’utente connesso all’endpoint a un contatto Alga esistente. Le assegnazioni manuali vengono mantenute.",
+        "alerts": "Avvisi di stato",
+        "alertsDescription": "Action1 non offre un’API per gli avvisi, quindi Alga ricava questi stati dall’elenco degli endpoint secondo la pianificazione di interrogazione degli avvisi. Ogni stato è disattivato per impostazione predefinita; un ticket viene aperto tramite le regole degli avvisi quando lo stato persiste oltre il periodo di tolleranza e viene chiuso di nuovo quando l’endpoint si ristabilisce.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint disconnesso",
+            "help": "L’endpoint è disconnesso da Action1 da più tempo del periodo di tolleranza."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Riavvio necessario",
+            "help": "Action1 segnala un riavvio in sospeso da più tempo del periodo di tolleranza."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Aggiornamenti critici mancanti",
+            "help": "All’endpoint manca almeno un aggiornamento critico. Richiede la raccolta dei conteggi degli aggiornamenti."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilità critiche",
+            "help": "Action1 segnala almeno una vulnerabilità critica. Richiede la raccolta dei conteggi delle vulnerabilità."
+          }
+        },
+        "graceMinutes": "Periodo di tolleranza (minuti)",
+        "saveAlerts": "Salva segnali di avviso",
+        "checkAlerts": "Controlla ora gli stati",
+        "alertsChecked": "Controllo degli stati completato: {{opened}} ticket aperti, {{resolved}} risolti.",
+        "alertsCheckedRecorded": "{{recorded}} stati sono stati registrati senza ticket perché nessuna regola per gli avvisi corrispondeva. Aggiungi una regola per gli avvisi qui sotto, poi esegui di nuovo questo controllo.",
+        "alertsSaved": "Segnali di avviso salvati.",
+        "alertsHelp": "I segnali relativi ad aggiornamenti e vulnerabilità richiedono i conteggi comunicati da Action1, che l’elenco degli endpoint raccoglie solo quando i conteggi delle patch sono attivi.",
+        "capabilitiesHelp": "Gli endpoint delle organizzazioni mappate vengono sincronizzati con il software installato, un gruppo di endpoint per esecuzione. Desktop remoto apre una sessione Action1 nel browser per gli endpoint Windows.",
+        "selectedClient": "il cliente selezionato"
       }
     },
     "sso": {
