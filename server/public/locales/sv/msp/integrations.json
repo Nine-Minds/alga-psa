@@ -1841,7 +1841,9 @@
           "displayName": "Profilens visningsnamn",
           "microsoftTenant": "Microsoft-klientorganisations-ID eller verifierad domän",
           "tenantId": "Microsoft-klientorganisations-ID",
-          "redirectUri": "Omdirigerings-URI att lägga till i Entra"
+          "redirectUri": "Omdirigerings-URI för postlåda",
+          "setupRedirectUri": "Omdirigerings-URI för administratörsmedgivande / konfiguration",
+          "redirectUrisHelp": "Registrera båda webbomdirigerings-URI:erna i din Microsoft Entra-app innan du fortsätter."
         },
         "manual": {
           "description": "Använd en befintlig Entra-app som underhålls av din organisation.",

@@ -1849,7 +1849,9 @@
           "tenantId": "Identyfikator organizacji Microsoft",
           "clientSecret": "Klucz tajny klienta",
           "microsoftTenant": "Identyfikator organizacji Microsoft lub zweryfikowana domena",
-          "redirectUri": "Identyfikator URI przekierowania do dodania w Entra"
+          "redirectUri": "Identyfikator URI przekierowania skrzynki pocztowej",
+          "setupRedirectUri": "Identyfikator URI przekierowania zgody administratora / konfiguracji",
+          "redirectUrisHelp": "Zarejestruj oba internetowe identyfikatory URI przekierowania w aplikacji Microsoft Entra przed kontynuowaniem."
         },
         "manual": {
           "description": "Użyj istniejącej aplikacji Entra zarządzanej przez swoją organizację.",

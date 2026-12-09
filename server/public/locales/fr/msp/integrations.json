@@ -1841,7 +1841,9 @@
           "tenantId": "Tenant ID Microsoft",
           "clientSecret": "Secret client",
           "microsoftTenant": "Tenant ID Microsoft ou domaine vérifié",
-          "redirectUri": "URI de redirection à ajouter dans Entra"
+          "redirectUri": "URI de redirection de la boîte aux lettres",
+          "setupRedirectUri": "URI de redirection de consentement administrateur / configuration",
+          "redirectUrisHelp": "Enregistrez les deux URI de redirection Web dans votre application Microsoft Entra avant de continuer."
         },
         "manual": {
           "description": "Utilisez une application Entra existante gérée par votre organisation.",

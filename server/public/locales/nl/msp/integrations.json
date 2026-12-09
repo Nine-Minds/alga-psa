@@ -1841,7 +1841,9 @@
           "tenantId": "Microsoft-tenant-id",
           "clientSecret": "Clientgeheim",
           "microsoftTenant": "Microsoft-tenant-id of geverifieerd domein",
-          "redirectUri": "Redirect-URI om toe te voegen in Entra"
+          "redirectUri": "Redirect-URI voor postvak",
+          "setupRedirectUri": "Redirect-URI voor beheerderstoestemming / configuratie",
+          "redirectUrisHelp": "Registreer beide Web-redirect-URI’s in uw Microsoft Entra-app voordat u doorgaat."
         },
         "manual": {
           "description": "Gebruik een bestaande Entra-app die door uw organisatie wordt beheerd.",
