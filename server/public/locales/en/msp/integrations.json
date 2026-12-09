@@ -1840,7 +1840,9 @@
           "displayName": "Profile display name",
           "microsoftTenant": "Microsoft tenant ID or verified domain",
           "tenantId": "Microsoft tenant ID",
-          "redirectUri": "Redirect URI to add in Entra"
+          "redirectUri": "Mailbox redirect URI",
+          "setupRedirectUri": "Admin consent / setup redirect URI",
+          "redirectUrisHelp": "Register both Web redirect URIs in your Microsoft Entra app before continuing."
         },
         "manual": {
           "description": "Use an existing Entra app maintained by your organization.",

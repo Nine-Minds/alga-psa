@@ -1840,7 +1840,9 @@
           "tenantId": "Microsoft-Mandanten-ID",
           "clientSecret": "Client Secret",
           "microsoftTenant": "Microsoft-Mandanten-ID oder verifizierte Domäne",
-          "redirectUri": "In Entra hinzuzufügende Redirect-URI"
+          "redirectUri": "Postfach-Redirect-URI",
+          "setupRedirectUri": "Admin-Zustimmungs- / Einrichtungs-Redirect-URI",
+          "redirectUrisHelp": "Registrieren Sie beide Web-Redirect-URIs in Ihrer Microsoft-Entra-App, bevor Sie fortfahren."
         },
         "manual": {
           "description": "Verwenden Sie eine vorhandene Entra-App, die von Ihrer Organisation verwaltet wird.",

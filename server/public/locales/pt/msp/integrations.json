@@ -1840,7 +1840,9 @@
           "displayName": "Nome de exibição do perfil",
           "microsoftTenant": "ID do tenant da Microsoft ou domínio verificado",
           "tenantId": "ID do tenant da Microsoft",
-          "redirectUri": "URI de redirecionamento a ser adicionada no Entra"
+          "redirectUri": "URI de redirecionamento da caixa de correio",
+          "setupRedirectUri": "URI de redirecionamento de consentimento do administrador / configuração",
+          "redirectUrisHelp": "Registre ambos os URIs de redirecionamento Web no seu aplicativo do Microsoft Entra antes de continuar."
         },
         "manual": {
           "description": "Use um aplicativo Entra existente gerenciado pela sua organização.",
