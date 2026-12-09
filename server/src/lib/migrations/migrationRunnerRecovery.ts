@@ -21,31 +21,46 @@ export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string
 }
 
 /**
- * Give up on conversions nothing is coming back for (FR13).
+ * Give up on preparations nothing is coming back for (FR13).
  *
  * A prepare attempt records a reason for every failure it survives, and stamps
  * its claim while it runs. A host killed between the claim and the answer — a
  * deploy, an OOM kill, an evicted pod — records nothing, and nothing re-delivers
  * the job in time to notice: in Enterprise the activity has four hours before
  * its timeout, and once both attempts are spent no delivery comes at all. The
- * row stays `converting`, which both migration screens poll indefinitely, so
+ * row stays where it was, which both migration screens poll indefinitely, so
  * the operator watches a spinner that resolves never.
  *
- * An unstamped claim older than {@link PREPARE_ABANDONED_MS} therefore becomes
- * a failed job with a reason of its own. Nothing else is touched: the sources
- * stay, so a later delivery or a re-upload can still convert them, and a slow
- * attempt that wakes up and finishes still writes its own outcome over this one.
+ * Two states need this, for the same reason and with the same window:
+ * `converting`, and `inspecting` — the hand-off to staging, where a lost
+ * delivery can never be re-staged because the trusted validation result
+ * travelled in the job payload. Both stamp `updated_at` while an attempt is
+ * alive, so an unstamped row older than {@link PREPARE_ABANDONED_MS} belongs to
+ * nobody and becomes a failed job with a reason.
+ *
+ * Nothing else is touched: the sources stay (`cleanupMigrationSources` keeps
+ * them for a failed job), so a later delivery or a re-upload can still convert
+ * them, and a slow attempt that wakes up and finishes still writes its own
+ * outcome over this one.
  */
 export async function reclaimAbandonedPreparations(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasColumn('migration_jobs', 'failure_code')) return 0;
+  // One code for both, because it is one step to the operator ("upload the
+  // files again"); the stored detail says which half stopped reporting.
+  const converting = await failAbandoned(knex, tenant, 'converting', 'Preparation stopped reporting before it finished');
+  const inspecting = await failAbandoned(knex, tenant, 'inspecting', 'Staging stopped reporting before it finished');
+  return converting + inspecting;
+}
+
+async function failAbandoned(knex: Knex, tenant: string, state: string, detail: string): Promise<number> {
   return tenantDb(knex, tenant)
     .table('migration_jobs')
-    .where({ state: 'converting' })
+    .where({ state })
     .where('updated_at', '<=', new Date(Date.now() - PREPARE_ABANDONED_MS))
     .update({
       state: 'failed',
       failure_code: 'preparation_abandoned' satisfies MigrationFailureCode,
-      error: 'Preparation stopped reporting before it finished',
+      error: detail,
       completed_at: knex.fn.now(),
       updated_at: knex.fn.now(),
     });

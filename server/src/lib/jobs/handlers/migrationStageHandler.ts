@@ -20,6 +20,7 @@ import type { AmpValidationResult } from '@alga-psa/migration-sdk';
 import { MigrationStager, PackageChecksumMismatchError } from '@/lib/migrations/MigrationStager';
 import type { MigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
+import { PREPARE_HEARTBEAT_MS } from '@alga-psa/jobs/lib/migrations/preparationClaim';
 
 export interface MigrationStageJobData extends Record<string, unknown> {
   tenantId: string;
@@ -52,6 +53,21 @@ export async function handleMigrationStageJob(_jobId: string, data: MigrationSta
     }
     if (!job.source_file_id) throw new Error(`Migration job ${migrationJobId} has no stored package to stage`);
 
+    // Say so while this attempt is alive. `inspecting` is the one state with no
+    // claim of its own — the validation result travels in the job payload, so a
+    // lost delivery cannot be re-staged — and the maintenance sweep gives up on
+    // an unstamped one rather than leaving both screens polling it forever.
+    const heartbeat = setInterval(() => {
+      void tenantDb(knex, tenantId)
+        .table('migration_jobs')
+        .where({ migration_job_id: migrationJobId, state: 'inspecting' })
+        .update({ updated_at: knex.fn.now() })
+        .catch((error: unknown) => {
+          logger.warn('[migration_stage] could not stamp the staging run', { tenant: tenantId, migrationJobId, error });
+        });
+    }, PREPARE_HEARTBEAT_MS);
+    heartbeat.unref?.();
+
     try {
       const staged = await withPackageFile(job.source_file_id, async (packagePath) =>
         new MigrationStager(knex, tenantId).stage(migrationJobId, packagePath, {
@@ -70,6 +86,8 @@ export async function handleMigrationStageJob(_jobId: string, data: MigrationSta
       await recordFailure(knex, tenantId, migrationJobId,
         error instanceof PackageChecksumMismatchError ? 'checksum_mismatch' : 'staging_failed', error);
       throw error;
+    } finally {
+      clearInterval(heartbeat);
     }
   });
 }

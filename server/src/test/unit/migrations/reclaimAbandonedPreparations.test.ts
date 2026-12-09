@@ -91,15 +91,39 @@ describe('abandoned migration preparations', () => {
     expect(await sweep()).toBe(1);
   });
 
+  it('fails a staging hand-off nothing is coming back for either', async () => {
+    // `inspecting` waits for `migration_stage`, whose trusted validation result
+    // travelled in the delivery: a lost one can never be re-staged, and the job
+    // would otherwise be polled forever by both screens.
+    hoisted.jobs.push({ migration_job_id: 'job-1', state: 'inspecting', updated_at: minutesAgo(40) });
+
+    expect(await sweep()).toBe(1);
+    expect(hoisted.updates[0].update).toMatchObject({
+      state: 'failed', failure_code: 'preparation_abandoned',
+    });
+    // The half that stopped is named, since the code is shared with conversion.
+    expect(String(hoisted.updates[0].update.error)).toContain('Staging stopped reporting');
+    expect(await sweep()).toBe(0);
+  });
+
+  it('leaves a staging run that is still stamping alone', async () => {
+    // The stage handler stamps every minute while it writes, as the prepare
+    // attempt does, so a large package's batched inserts are not given up on.
+    hoisted.jobs.push({ migration_job_id: 'job-1', state: 'inspecting', updated_at: minutesAgo(3) });
+
+    expect(await sweep()).toBe(0);
+    expect(hoisted.jobs[0].state).toBe('inspecting');
+  });
+
   it('touches no other state', async () => {
     hoisted.jobs.push(
       { migration_job_id: 'job-1', state: 'uploaded', updated_at: minutesAgo(600) },
-      { migration_job_id: 'job-2', state: 'inspecting', updated_at: minutesAgo(600) },
+      { migration_job_id: 'job-2', state: 'needs_configuration', updated_at: minutesAgo(600) },
       { migration_job_id: 'job-3', state: 'applying', updated_at: minutesAgo(600) },
     );
 
     expect(await sweep()).toBe(0);
-    expect(hoisted.jobs.map((job) => job.state)).toEqual(['uploaded', 'inspecting', 'applying']);
+    expect(hoisted.jobs.map((job) => job.state)).toEqual(['uploaded', 'needs_configuration', 'applying']);
   });
 
   it('does nothing before the column it writes exists', async () => {
