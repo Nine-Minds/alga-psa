@@ -101,14 +101,13 @@ vi.mock('@alga-psa/ui/components/EntityImageUpload', () => ({
   },
 }));
 
-vi.mock('./command-center/ClientCommandCenter', () => ({
-  __esModule: true,
-  default: (props: {
+vi.mock('./command-center/ClientCommandCenter', () => {
+  function MockClientCommandCenter(props: {
     tabs: TabContent[];
     openTabRequest?: { tabId: string; nonce: number } | null;
     onTabUrlChange: (tabId: string | null) => void;
     canUpdateClient?: boolean;
-  }) => {
+  }) {
     commandCenterPropsSpy(props);
     const [activeTabId, setActiveTabId] = React.useState<string | null>(null);
     const lastNonceRef = React.useRef<number | null>(null);
@@ -127,8 +126,12 @@ vi.mock('./command-center/ClientCommandCenter', () => ({
         data-can-update-client={String(Boolean(props.canUpdateClient))}
       />
     );
-  },
-}));
+  }
+  return {
+    __esModule: true,
+    default: MockClientCommandCenter,
+  };
+});
 
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
   __esModule: true,
