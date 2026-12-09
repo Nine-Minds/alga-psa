@@ -2887,6 +2887,7 @@
         "source": "Importkälla",
         "generic": "AMP-paket eller generell CSV/XLSX",
         "instructions": "Välj alla åtta MSP Manager-filer tillsammans: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses och Users. Behåll originalnamnen med .csv, .xlsx eller .json. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras.",
+        "workbook": "Du kan också välja en enda Excel-arbetsbok som innehåller dem som separata kalkylblad. Kalkylbladen identifieras efter namn eller, om de har generiska namn, efter sina kolumner.",
         "omissions": "Users tillhandahåller bara författarnamn; inga Alga-användare skapas. Tidposter, bilagor, kunskapsbasinnehåll (inklusive inloggningsuppgifter), tjänster, fakturor, projekt, köer och teknikertilldelningar importeras inte.",
         "accountLabel": "Nyckel för källkonto",
         "accountHelp": "Återanvänd nyckeln för varje export från samma MSP Manager-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."

@@ -158,6 +158,18 @@ function projectTaskActionErrorFrom(error: unknown): ProjectTaskActionError | nu
     return null;
 }
 
+/**
+ * Async wrapper around the classifier above for a caller outside this
+ * 'use server' module -- every export here must be async, but the
+ * classification itself needs no I/O. TicketService's inline ticket-create
+ * link uses it so a create-time refusal from `addTicketLinkInTransaction`
+ * maps to the same 4xx this module's own actions, and the REST link
+ * endpoint, already give the identical refusal.
+ */
+export async function toProjectTaskActionError(error: unknown): Promise<ProjectTaskActionError | null> {
+    return projectTaskActionErrorFrom(error);
+}
+
 async function withProjectTaskActionErrors<T>(work: () => Promise<T>): Promise<T | ProjectTaskActionError> {
     try {
         return await work();
@@ -1175,6 +1187,47 @@ export const deleteTask = withAuth(async (
     }
 });
 
+/**
+ * The whole link rule set — project:update, read on the ticket, and a mutation
+ * decision on both the link's project and the task's own project — inside the
+ * caller's transaction. Callers that already own a transaction (the REST ticket
+ * create, which links the task it was given in the same transaction as the
+ * insert) bind the link atomically with their own writes; `addTicketLinkAction`
+ * is the UI's wrapper around it and keeps its behavior exactly.
+ */
+export async function addTicketLinkInTransaction(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    {
+        projectId,
+        taskId,
+        ticketId,
+        phaseId,
+        // Linking a ticket to a task means its time is project work unless the
+        // linker says otherwise (alga-2026-0002622).
+        billUnderProject = true,
+    }: {
+        projectId: string;
+        taskId: string | null;
+        ticketId: string;
+        phaseId: string;
+        billUnderProject?: boolean;
+    }
+): Promise<IProjectTicketLink> {
+    await checkPermission(user, 'project', 'update', trx);
+    await assertTicketReadAllowedById(trx, tenant, user, ticketId);
+    await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update');
+    if (taskId) {
+        const taskProjectId = await resolveProjectIdForTask(trx, tenant, taskId);
+        if (!taskProjectId) {
+            throw new Error('Project not found for task');
+        }
+        await assertProjectMutationAllowed(trx, tenant, user, taskProjectId, 'update');
+    }
+    return await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
+}
+
 export const addTicketLinkAction = withAuth(async (
     user,
     { tenant },
@@ -1182,25 +1235,16 @@ export const addTicketLinkAction = withAuth(async (
     taskId: string | null,
     ticketId: string,
     phaseId: string,
-    // Linking a ticket to a task means its time is project work unless the
-    // linker says otherwise (alga-2026-0002622).
     billUnderProject: boolean = true
 ): Promise<IProjectTicketLink | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
-        return await withTransaction(db, async (trx: Knex.Transaction) => {
-            await checkPermission(user, 'project', 'update', trx);
-            await assertTicketReadAllowedById(trx, tenant, user as IUserWithRoles, ticketId);
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            if (taskId) {
-                const taskProjectId = await resolveProjectIdForTask(trx, tenant, taskId);
-                if (!taskProjectId) {
-                    throw new Error('Project not found for task');
-                }
-                await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, taskProjectId, 'update');
-            }
-            return await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
-        });
+        return await withTransaction(db, async (trx: Knex.Transaction) => addTicketLinkInTransaction(
+            trx,
+            tenant,
+            user as IUserWithRoles,
+            { projectId, taskId, ticketId, phaseId, billUnderProject },
+        ));
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
         if (expected) {

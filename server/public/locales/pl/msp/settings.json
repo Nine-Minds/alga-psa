@@ -2899,6 +2899,7 @@
         "source": "Źródło importu",
         "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
         "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane.",
+        "workbook": "Możesz też wybrać jeden skoroszyt programu Excel, który zawiera je w osobnych arkuszach. Arkusze są rozpoznawane po nazwie, a jeśli mają ogólne nazwy, po kolumnach.",
         "omissions": "Plik Users dostarcza tylko nazwy autorów; użytkownicy Alga nie są tworzeni. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), pozycje usługowe, rachunki, faktury, projekty, kolejki i przypisania techników nie są importowane.",
         "accountLabel": "Klucz konta źródłowego",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."

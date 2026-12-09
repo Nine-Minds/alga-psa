@@ -37,9 +37,9 @@ describe('useCapability', () => {
     expect(result.current).toEqual({ enabled: true, admitted: false, resolved: true });
   });
 
-  it('does not treat the release flag alone as the capability', () => {
+  it('does not treat some other bootstrapped flag as the capability', () => {
     const { result } = renderHook(() => useCapability('co-managed'), {
-      wrapper: withBootstrap({ 'release-v2-0-feature': true }),
+      wrapper: withBootstrap({ 'sample-release-flag': true }),
     });
     expect(result.current).toMatchObject({ enabled: false, admitted: false, resolved: false });
   });

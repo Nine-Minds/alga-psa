@@ -75,7 +75,7 @@ it('the route returns the handler Response with its Content-Length untouched', a
   expect(await response.text()).toBe(body);
 });
 
-it('release flag on without entitlement or participation keeps export entry points closed', async () => {
+it('no entitlement and no participation keeps export entry points closed', async () => {
   delete process.env.FORCE_CAPABILITIES;
   const { registerCapabilityEligibility, registerCapabilityParticipation } = await import('@alga-psa/core/capability');
   const { registerFeatureFlagChecker } = await import('@alga-psa/core/features');

@@ -2887,6 +2887,7 @@
         "source": "Source de l’import",
         "generic": "Paquet AMP ou CSV/XLSX générique",
         "instructions": "Sélectionnez ensemble les huit fichiers MSP Manager : Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses et Users. Conservez leurs noms et les extensions .csv, .xlsx ou .json. Les dates, numéros de tickets, auteurs et visibilités des commentaires sont conservés.",
+        "workbook": "Vous pouvez aussi sélectionner un seul classeur Excel qui les contient dans des feuilles distinctes. Les feuilles sont identifiées par leur nom ou, si elles portent des noms génériques, par leurs colonnes.",
         "omissions": "Users fournit uniquement les noms des auteurs ; aucun utilisateur Alga n’est créé. Les temps saisis, pièces jointes, éléments de base de connaissances (dont les identifiants), services, factures, projets, files et affectations de techniciens ne sont pas importés.",
         "accountLabel": "Clé du compte source",
         "accountHelp": "Réutilisez cette clé pour chaque export du même compte MSP Manager, y compris les corrections. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."

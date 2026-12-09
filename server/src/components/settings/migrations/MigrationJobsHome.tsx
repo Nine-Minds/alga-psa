@@ -380,6 +380,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           ]} />
           {source !== 'generic' && <>
             <p className="text-sm">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
+            {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
             <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
             <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
               onChange={(event) => setSourceAccount(event.target.value)} />

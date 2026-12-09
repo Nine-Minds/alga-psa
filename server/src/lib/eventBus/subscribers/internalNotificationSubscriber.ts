@@ -14,7 +14,7 @@ import {
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions';
 import logger from '@alga-psa/core/logger';
 import { getConnection } from '../../db/db';
-import { resolveEffectiveTimeZone, normalizeIanaTimeZone, tenantDb, withTransaction } from '@alga-psa/db';
+import { resolveEffectiveTimeZone, normalizeIanaTimeZone, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { formatInTimeZone } from 'date-fns-tz';
 import { formatDate as formatAppointmentDate, formatTime as formatAppointmentTime } from '@alga-psa/scheduling/actions';
 import type { Knex } from 'knex';
@@ -29,7 +29,19 @@ import {
 } from '@alga-psa/shared/services/email/inboundEmailConsumerDedupe';
 import { resolveTicketSubjectLabel, usableDisplayName } from '@alga-psa/shared/lib/ticketRequesterDisplay';
 import { isInboundOutboxEvent } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
-import { resolveBoardNotificationAudience, type ResolvedRecipient } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
+import {
+  resolveBoardNotificationAudience,
+  type BoardNotificationTicketContext,
+  type ResolvedRecipient,
+} from '@alga-psa/shared/lib/tickets/boardNotificationRules';
+import type {
+  ChatChannelDestination,
+  ChatChannelEventKind,
+  ChatTicketCardCommentContext,
+  ChatTicketCardPayload,
+  ChatTicketCardTicketSummary,
+} from '@alga-psa/shared/lib/notifications/chatChannelProvider';
+import { deliverChatTicketCard } from '@alga-psa/notifications/realtime/chatChannelDelivery';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { deliverCoManagedSeatSharedNoteNotifications } from '../../notifications/coManagedSeatNotifications';
@@ -102,6 +114,282 @@ function userDisplayName(
   return name || fallback;
 }
 
+const UNASSIGNED_CHAT_ACKNOWLEDGMENT_HINT =
+  'Unassigned — Claim or assign this ticket to acknowledge it and stop unassigned reminders.';
+
+function buildBoardNotificationTicketContext(ticket: {
+  assigned_to?: string | null;
+  priority_id?: string | null;
+  category_id?: string | null;
+  ticket_origin?: string | null;
+  source?: string | null;
+  email_metadata?: unknown;
+}): BoardNotificationTicketContext {
+  return {
+    assignedTo: ticket.assigned_to ?? null,
+    priorityId: ticket.priority_id ?? null,
+    categoryId: ticket.category_id ?? null,
+    ticketOrigin: ticket.ticket_origin ?? null,
+    source: ticket.source ?? null,
+    emailMetadata: ticket.email_metadata ?? null,
+  };
+}
+
+function dedupeChatChannelDestinations(
+  destinations: ChatChannelDestination[]
+): ChatChannelDestination[] {
+  const byKey = new Map<string, ChatChannelDestination>();
+  for (const channel of destinations) {
+    const key = `${channel.provider}:${channel.channelId}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, {
+        provider: channel.provider,
+        channelId: channel.channelId,
+        containerId: channel.containerId ?? null,
+        displayName: channel.displayName ?? null,
+      });
+    } else {
+      if (!existing.containerId && channel.containerId) {
+        existing.containerId = channel.containerId;
+      }
+      if (!existing.displayName && channel.displayName) {
+        existing.displayName = channel.displayName;
+      }
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+function extractTicketDescriptionExcerpt(attributes: unknown): string | null {
+  let raw: unknown;
+  if (typeof attributes === 'string') {
+    try {
+      const parsed = JSON.parse(attributes);
+      if (parsed && typeof parsed === 'object') {
+        raw = (parsed as Record<string, unknown>).description;
+      }
+    } catch {
+      return null;
+    }
+  } else if (attributes && typeof attributes === 'object') {
+    raw = (attributes as Record<string, unknown>).description;
+  }
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return null;
+  }
+  try {
+    const text = convertBlockNoteToMarkdown(raw).replace(/[*_~`#\[\]]/g, '').trim();
+    if (text) return truncateText(text, 300);
+  } catch {
+    // Fall back to plain/HTML stripping for legacy content.
+  }
+  const stripped = stripHtml(raw).trim();
+  return stripped ? truncateText(stripped, 300) : null;
+}
+
+function toIsoTimestamp(value: unknown): string | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (typeof value === 'string') {
+    return value.trim() || null;
+  }
+  return null;
+}
+
+async function loadChatTicketCardSummary(
+  db: Knex,
+  tenantId: string,
+  ticketId: string,
+  options: {
+    internalUrl: string;
+    statusOverride?: { statusId: string; statusName?: string | null };
+  }
+): Promise<ChatTicketCardTicketSummary | null> {
+  const scopedDb = tenantDb(db, tenantId);
+  const query = tenantScopedTable(db, 'tickets as t', tenantId).select(
+    't.ticket_id',
+    't.ticket_number',
+    't.title',
+    't.attributes',
+    't.board_id',
+    'b.board_name',
+    't.status_id',
+    's.name as status_name',
+    't.is_closed',
+    's.is_closed as status_is_closed',
+    't.priority_id',
+    'p.priority_name',
+    't.category_id',
+    'cat.category_name',
+    't.client_id',
+    'c.client_name',
+    't.contact_name_id',
+    'ct.full_name as contact_name',
+    't.assigned_to',
+    'au.first_name as assigned_to_first_name',
+    'au.last_name as assigned_to_last_name',
+    'au.email as assigned_to_email',
+    't.assigned_team_id',
+    'tm.team_name as assigned_team_name',
+    't.entered_at',
+    't.updated_at'
+  );
+  scopedDb.tenantJoin(query, 'boards as b', 't.board_id', 'b.board_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'categories as cat', 't.category_id', 'cat.category_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'contacts as ct', 't.contact_name_id', 'ct.contact_name_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'users as au', 't.assigned_to', 'au.user_id', { type: 'left' });
+  scopedDb.tenantJoin(query, 'teams as tm', 't.assigned_team_id', 'tm.team_id', { type: 'left' });
+
+  const row = await query.where('t.ticket_id', ticketId).first();
+  if (!row) return null;
+
+  const effectiveStatusId = options.statusOverride?.statusId ?? row.status_id ?? null;
+  let effectiveStatusName: string | null =
+    options.statusOverride?.statusName ?? row.status_name ?? null;
+  let effectiveIsClosed = Boolean(row.is_closed ?? row.status_is_closed);
+  if (
+    options.statusOverride?.statusId &&
+    options.statusOverride.statusId !== row.status_id
+  ) {
+    const enteredStatusRow = await tenantScopedTable(db, 'statuses', tenantId)
+      .select('name', 'is_closed')
+      .where({ status_id: options.statusOverride.statusId })
+      .first();
+    if (enteredStatusRow) {
+      effectiveStatusName = effectiveStatusName || enteredStatusRow.name || null;
+      effectiveIsClosed = Boolean(enteredStatusRow.is_closed);
+    }
+  }
+
+  const assignedTo = row.assigned_to || null;
+  const assignedToName = assignedTo
+    ? userDisplayName(
+        { first_name: row.assigned_to_first_name, last_name: row.assigned_to_last_name },
+        row.assigned_to_email || ''
+      ) || null
+    : null;
+
+  return {
+    ticketId: row.ticket_id,
+    ticketNumber: row.ticket_number || 'Ticket',
+    title: row.title || '',
+    descriptionExcerpt: extractTicketDescriptionExcerpt(row.attributes),
+    url: options.internalUrl,
+    boardId: row.board_id ?? null,
+    boardName: row.board_name ?? null,
+    statusId: effectiveStatusId,
+    statusName: effectiveStatusName,
+    isClosed: effectiveIsClosed,
+    priorityId: row.priority_id ?? null,
+    priorityName: row.priority_name ?? null,
+    categoryId: row.category_id ?? null,
+    categoryName: row.category_name ?? null,
+    clientId: row.client_id ?? null,
+    clientName: row.client_name ?? null,
+    contactId: row.contact_name_id ?? null,
+    contactName: row.contact_name ?? null,
+    assignedTo,
+    assignedToName,
+    assignedTeamId: row.assigned_team_id ?? null,
+    assignedTeamName: row.assigned_team_name ?? null,
+    createdAt: toIsoTimestamp(row.entered_at),
+    updatedAt: toIsoTimestamp(row.updated_at),
+  };
+}
+
+async function dispatchChatTicketCardPayloads(
+  payloads: ChatTicketCardPayload[]
+): Promise<void> {
+  await Promise.allSettled(
+    payloads.map(async (payload) => {
+      try {
+        const result = await deliverChatTicketCard(payload);
+        if (result.status === 'failed') {
+          logger.warn('[InternalNotificationSubscriber] Chat channel ticket card delivery failed', {
+            eventKind: payload.eventKind,
+            tenantId: payload.tenantId,
+            ticketId: payload.ticket.ticketId,
+            provider: payload.destination.provider,
+            channelId: payload.destination.channelId,
+            dedupeKey: payload.dedupeKey,
+            errorCode: result.errorCode,
+            errorMessage: result.errorMessage,
+            retryable: result.retryable,
+          });
+        }
+      } catch (error) {
+        logger.warn('[InternalNotificationSubscriber] Chat channel ticket card delivery threw', {
+          eventKind: payload.eventKind,
+          tenantId: payload.tenantId,
+          ticketId: payload.ticket.ticketId,
+          provider: payload.destination.provider,
+          channelId: payload.destination.channelId,
+          dedupeKey: payload.dedupeKey,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })
+  );
+}
+
+async function scheduleBoardChatChannelDeliveries(
+  db: Knex,
+  params: {
+    eventKind: ChatChannelEventKind;
+    tenantId: string;
+    ticketId: string;
+    destinations: ChatChannelDestination[];
+    internalUrl: string;
+    statusOverride?: { statusId: string; statusName?: string | null };
+    comment?: ChatTicketCardCommentContext | null;
+    dedupeKeyFor: (destination: ChatChannelDestination) => string;
+    label: string;
+  }
+): Promise<void> {
+  const uniqueDestinations = dedupeChatChannelDestinations(params.destinations);
+  if (uniqueDestinations.length === 0) {
+    return;
+  }
+
+  const ticketSummary = await loadChatTicketCardSummary(db, params.tenantId, params.ticketId, {
+    internalUrl: params.internalUrl,
+    statusOverride: params.statusOverride,
+  });
+  if (!ticketSummary) {
+    return;
+  }
+
+  const acknowledgmentHint = ticketSummary.assignedTo
+    ? null
+    : UNASSIGNED_CHAT_ACKNOWLEDGMENT_HINT;
+
+  const payloads: ChatTicketCardPayload[] = uniqueDestinations.map((destination) => ({
+    eventKind: params.eventKind,
+    tenantId: params.tenantId,
+    ticket: ticketSummary,
+    ...(params.comment ? { comment: params.comment } : {}),
+    acknowledgmentHint,
+    destination,
+    dedupeKey: params.dedupeKeyFor(destination),
+  }));
+
+  const dispatchFn = () => {
+    void dispatchChatTicketCardPayloads(payloads);
+  };
+
+  if ((db as { isTransaction?: boolean }).isTransaction) {
+    registerAfterCommit(db as Knex.Transaction, dispatchFn, params.label);
+  } else {
+    dispatchFn();
+  }
+}
+
 /**
  * Handle ticket created events
  */
@@ -139,6 +427,10 @@ async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNot
         't.board_id',
         't.contact_name_id',
         't.client_id',
+        't.priority_id',
+        't.category_id',
+        't.ticket_origin',
+        't.source',
         't.email_metadata',
         'c.client_name',
         'b.board_name',
@@ -250,14 +542,17 @@ async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNot
     }
 
     // Board notification rules (trigger: created). One-shot queue alert to the
-    // rule's users and teams; never assigns and never touches the watch list.
-    if (ticket.board_id && shouldCreateStaffTicketNotification(resolveTicketNotificationSuppression(payload))) {
-      // Users only: plain-address recipients are email-only (no in-app).
-      const { users: ruleRecipients } = await resolveBoardNotificationAudience(
+    // rule's users, teams, and chat channels; never assigns and never touches the watch list.
+    if (ticket.board_id && notifyStaff) {
+      // In-app principals only (`inAppUsers`): plain-address recipients are email-only.
+      const { inAppUsers: ruleRecipients, chatChannels } = await resolveBoardNotificationAudience(
         db,
         tenantId,
         { kind: 'created', boardId: ticket.board_id },
-        { excludeUserIds: [...notifiedUserIds, userId] }
+        {
+          excludeUserIds: [...notifiedUserIds, userId],
+          ticketContext: buildBoardNotificationTicketContext(ticket),
+        }
       );
       if (ruleRecipients.length > 0) {
         const visibleRecipients = await filterRecipientsWhoCanReadTicket(db, tenantId, ticketId, ruleRecipients);
@@ -278,6 +573,18 @@ async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNot
           boardId: ticket.board_id,
           recipientCount: visibleRecipients.length,
           tenantId
+        });
+      }
+      if (chatChannels.length > 0) {
+        await scheduleBoardChatChannelDeliveries(db, {
+          eventKind: 'ticket_created',
+          tenantId,
+          ticketId,
+          destinations: chatChannels,
+          internalUrl,
+          dedupeKeyFor: (destination) =>
+            `board-chat:ticket_created:${tenantId}:${ticketId}:${destination.provider}:${destination.channelId}`,
+          label: `board-chat:ticket_created ticket=${ticketId}`,
         });
       }
     }
@@ -331,7 +638,7 @@ async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNot
  * at creation, never assigns, never touches the watch list.
  */
 async function handleTicketStatusChanged(
-  event: { payload: any },
+  event: { id?: string; payload: any },
   opts?: InternalNotificationHandlerOptions
 ): Promise<void> {
   const { payload } = event;
@@ -350,6 +657,12 @@ async function handleTicketStatusChanged(
         't.title',
         't.board_id',
         't.status_id',
+        't.assigned_to',
+        't.priority_id',
+        't.category_id',
+        't.ticket_origin',
+        't.source',
+        't.email_metadata',
         'c.client_name',
         'b.board_name',
         's.name as status_name'
@@ -366,16 +679,21 @@ async function handleTicketStatusChanged(
       : (await tenantScopedTable(db, 'statuses', tenantId).select('name').where({ status_id: statusId }).first())?.name;
 
     const assignees = await getAllTicketAssignees(db, tenantId, ticketId);
-    // Users only: plain-address recipients are email-only (no in-app).
-    const { users: recipients } = await resolveBoardNotificationAudience(
+    // In-app principals only (`inAppUsers`): plain-address recipients are email-only.
+    const { inAppUsers: recipients, chatChannels } = await resolveBoardNotificationAudience(
       db,
       tenantId,
       { kind: 'status_entered', statusId },
-      { excludeUserIds: [...assignees, payload.actorUserId, payload.userId] }
+      {
+        excludeUserIds: [...assignees, payload.actorUserId, payload.userId],
+        ticketContext: buildBoardNotificationTicketContext(ticket),
+      }
     );
-    if (recipients.length === 0) return;
-    const visibleRecipients = await filterRecipientsWhoCanReadTicket(db, tenantId, ticketId, recipients);
-    if (visibleRecipients.length === 0) return;
+    if (recipients.length === 0 && chatChannels.length === 0) return;
+    const visibleRecipients = recipients.length > 0
+      ? await filterRecipientsWhoCanReadTicket(db, tenantId, ticketId, recipients)
+      : [];
+    if (visibleRecipients.length === 0 && chatChannels.length === 0) return;
 
     const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
       type: 'ticket',
@@ -400,13 +718,29 @@ async function handleTicketStatusChanged(
         }
       });
     }
-    logger.info('[InternalNotificationSubscriber] Created board notification rule notifications for status entered', {
-      ticketId,
-      boardId: ticket.board_id,
-      statusId,
-      recipientCount: visibleRecipients.length,
-      tenantId
-    });
+    if (visibleRecipients.length > 0) {
+      logger.info('[InternalNotificationSubscriber] Created board notification rule notifications for status entered', {
+        ticketId,
+        boardId: ticket.board_id,
+        statusId,
+        recipientCount: visibleRecipients.length,
+        tenantId
+      });
+    }
+    if (chatChannels.length > 0) {
+      const transitionKey = event.id || 'transition';
+      await scheduleBoardChatChannelDeliveries(db, {
+        eventKind: 'status_entered',
+        tenantId,
+        ticketId,
+        destinations: chatChannels,
+        internalUrl,
+        statusOverride: { statusId, statusName: enteredStatusName || ticket.status_name || null },
+        dedupeKeyFor: (destination) =>
+          `board-chat:status_entered:${tenantId}:${ticketId}:${statusId}:${transitionKey}:${destination.provider}:${destination.channelId}`,
+        label: `board-chat:status_entered ticket=${ticketId} status=${statusId}`,
+      });
+    }
   } catch (error) {
     logger.error('[InternalNotificationSubscriber] Error handling ticket status changed', {
       error,
@@ -1824,7 +2158,12 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         'tenant',
         'board_id',
         'is_closed',
-        'client_id'
+        'client_id',
+        'priority_id',
+        'category_id',
+        'ticket_origin',
+        'source',
+        'email_metadata'
       )
       .where('ticket_id', ticketId)
       .first();
@@ -2136,16 +2475,20 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
     // Customer reply on an unassigned open ticket: fall back to active internal members of the
     // ticket's assigned team (or, when unset, the board's default assigned team) who can read the
     // ticket. Runs before board notification rules and records notifiedUserIds to prevent duplicates.
-    const mayBeUnassignedOpenReply = Boolean(
+    const mayBeCustomerReply = Boolean(
       !comment?.isInternal &&
-      !ticket.assigned_to &&
-      !ticket.is_closed &&
-      (ticket.assigned_team_id || ticket.board_id) &&
-      shouldCreateTicketCommentNotification(suppression, 'internal')
+      shouldCreateTicketCommentNotification(suppression, 'internal') &&
+      (ticket.board_id || (!ticket.assigned_to && !ticket.is_closed && ticket.assigned_team_id))
     );
-    const isUnassignedOpenClientReply = mayBeUnassignedOpenReply
+    const isCustomerReply = mayBeCustomerReply
       ? (await resolveCommentAuthorType()) === 'client'
       : false;
+    const isUnassignedOpenClientReply = Boolean(
+      isCustomerReply &&
+      !ticket.assigned_to &&
+      !ticket.is_closed &&
+      (ticket.assigned_team_id || ticket.board_id)
+    );
 
     if (isUnassignedOpenClientReply) {
       let fallbackTeamId: string | null = ticket.assigned_team_id || null;
@@ -2239,62 +2582,80 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
       }
     }
 
-    // Board notification rules (trigger: client replied on an unassigned ticket). A client reply
-    // flips the response state to "waiting on internal" but reaches nobody when the ticket has no
-    // assignee, so the rule's users and teams get the queue alert. Fires on every qualifying
-    // reply — there is no per-ticket state — and never assigns or touches the watch list.
+    // Board notification rules on customer replies:
+    // 1. Legacy `client_reply_unassigned` fires on unassigned open tickets.
+    // 2. `customer_reply` fires on both assigned and unassigned tickets (rules can opt into
+    //    `only_when_unassigned` via ticketContext filters).
+    // Recipients are deduped across assignees, mentions, S4 team fallback, legacy rules, and
+    // `customer_reply` rules; chat channels are merged and deduped once per comment.
+    const ticketContext = buildBoardNotificationTicketContext(ticket);
+    const matchedReplyChatChannels: ChatChannelDestination[] = [];
+    let boardAndClientNamesPromise: Promise<{ boardName: string; clientName: string }> | null = null;
+    const getBoardAndClientNames = () => {
+      if (!boardAndClientNamesPromise) {
+        boardAndClientNamesPromise = Promise.all([
+          tenantScopedTable(db, 'boards', tenantId).select('board_name').where({ board_id: ticket.board_id }).first(),
+          ticket.client_id
+            ? tenantScopedTable(db, 'clients', tenantId).select('client_name').where({ client_id: ticket.client_id }).first()
+            : null,
+        ]).then(([board, client]) => ({
+          boardName: board?.board_name || '',
+          clientName: client?.client_name || 'Unknown',
+        }));
+      }
+      return boardAndClientNamesPromise;
+    };
+
     if (isUnassignedOpenClientReply && comment?.id && ticket.board_id) {
-      // Users only: plain-address recipients are email-only (no in-app).
-      const { users: ruleRecipients } = await resolveBoardNotificationAudience(
+      // In-app principals only (`inAppUsers`): plain-address recipients are email-only.
+      const { inAppUsers: ruleRecipients, chatChannels } = await resolveBoardNotificationAudience(
         db,
         tenantId,
         { kind: 'client_reply_unassigned', boardId: ticket.board_id },
-        { excludeUserIds: [...notifiedUserIds, userId] }
+        {
+          excludeUserIds: [...notifiedUserIds, userId],
+          ticketContext,
+        }
       );
+      matchedReplyChatChannels.push(...chatChannels);
       const visibleRecipients = ruleRecipients.length > 0
         ? await filterRecipientsWhoCanReadTicket(db, tenantId, ticketId, ruleRecipients)
         : [];
-      // Names for the alert, read only once the rule has someone to tell.
-      const [board, client] = visibleRecipients.length > 0
-        ? await Promise.all([
-            tenantScopedTable(db, 'boards', tenantId).select('board_name').where({ board_id: ticket.board_id }).first(),
-            ticket.client_id
-              ? tenantScopedTable(db, 'clients', tenantId).select('client_name').where({ client_id: ticket.client_id }).first()
-              : null,
-          ])
-        : [null, null];
-      for (const recipient of visibleRecipients) {
-        await createNotificationFromTemplateInternal(db, {
-          tenant: tenantId,
-          user_id: recipient.userId,
-          template_name: 'ticket-board-client-reply-unassigned',
-          ticketAudience: { ticketId, audience: commentAudience },
-          type: 'info',
-          category: 'tickets',
-          link: ticketUrl,
-          data: {
-            ticketId: ticket.ticket_number || 'Ticket',
-            ticketTitle: ticket.title,
-            clientName: client?.client_name || 'Unknown',
-            // The contact who replied, which is the fact the queue needs.
-            contactName: authorName,
-            boardName: board?.board_name || '',
-            commentPreview
-          },
-          metadata: {
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number || 'Ticket',
-            comment: {
-              id: comment?.id,
-              text: commentPreview,
-              author: authorName,
-              ...(userId ? { authorId: userId } : {}),
-              isInternal: false
-            }
-          }
-        });
-      }
       if (visibleRecipients.length > 0) {
+        const { boardName, clientName } = await getBoardAndClientNames();
+        for (const recipient of visibleRecipients) {
+          await createNotificationFromTemplateInternal(db, {
+            tenant: tenantId,
+            user_id: recipient.userId,
+            template_name: 'ticket-board-client-reply-unassigned',
+            ticketAudience: { ticketId, audience: commentAudience },
+            type: 'info',
+            category: 'tickets',
+            link: ticketUrl,
+            data: {
+              ticketId: ticket.ticket_number || 'Ticket',
+              ticketTitle: ticket.title,
+              clientName,
+              // The contact who replied, which is the fact the queue needs.
+              contactName: authorName,
+              boardName,
+              commentPreview
+            },
+            metadata: {
+              ticketId: ticket.ticket_id,
+              ticketNumber: ticket.ticket_number || 'Ticket',
+              authorType: 'client',
+              comment: {
+                id: comment?.id,
+                text: commentPreview,
+                author: authorName,
+                ...(userId ? { authorId: userId } : {}),
+                isInternal: false
+              }
+            }
+          });
+          notifiedUserIds.add(recipient.userId);
+        }
         logger.info('[InternalNotificationSubscriber] Created board notification rule notifications for client reply on unassigned ticket', {
           ticketId,
           boardId: ticket.board_id,
@@ -2302,6 +2663,87 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
           tenantId
         });
       }
+    }
+
+    if (isCustomerReply && ticket.board_id) {
+      const { inAppUsers: ruleRecipients, chatChannels } = await resolveBoardNotificationAudience(
+        db,
+        tenantId,
+        { kind: 'customer_reply', boardId: ticket.board_id },
+        {
+          excludeUserIds: [...notifiedUserIds, userId],
+          ticketContext,
+        }
+      );
+      matchedReplyChatChannels.push(...chatChannels);
+      const visibleRecipients = ruleRecipients.length > 0
+        ? await filterRecipientsWhoCanReadTicket(db, tenantId, ticketId, ruleRecipients)
+        : [];
+      if (visibleRecipients.length > 0) {
+        const { boardName, clientName } = await getBoardAndClientNames();
+        for (const recipient of visibleRecipients) {
+          await createNotificationFromTemplateInternal(db, {
+            tenant: tenantId,
+            user_id: recipient.userId,
+            template_name: 'ticket-board-customer-reply',
+            ticketAudience: { ticketId, audience: commentAudience },
+            type: 'info',
+            category: 'tickets',
+            link: ticketUrl,
+            data: {
+              ticketId: ticket.ticket_number || 'Ticket',
+              ticketTitle: ticket.title,
+              clientName,
+              contactName: authorName,
+              boardName,
+              commentPreview
+            },
+            metadata: {
+              ticketId: ticket.ticket_id,
+              ticketNumber: ticket.ticket_number || 'Ticket',
+              authorType: 'client',
+              comment: {
+                id: comment?.id,
+                text: commentPreview,
+                author: authorName,
+                ...(userId ? { authorId: userId } : {}),
+                isInternal: false
+              }
+            }
+          });
+          notifiedUserIds.add(recipient.userId);
+        }
+        logger.info('[InternalNotificationSubscriber] Created board notification rule notifications for customer reply', {
+          ticketId,
+          boardId: ticket.board_id,
+          recipientCount: visibleRecipients.length,
+          tenantId
+        });
+      }
+    }
+
+    if (matchedReplyChatChannels.length > 0) {
+      const commentKey = comment?.id || event.id || 'comment';
+      const commentCreatedAt = (comment as { createdAt?: string | Date | null } | undefined)?.createdAt;
+      await scheduleBoardChatChannelDeliveries(db, {
+        eventKind: 'customer_reply',
+        tenantId,
+        ticketId,
+        destinations: matchedReplyChatChannels,
+        internalUrl: ticketUrl,
+        comment: {
+          commentId: comment?.id ?? null,
+          authorDisplayName: authorName,
+          authorType: 'client',
+          body: commentText,
+          excerpt: commentPreview || null,
+          isInternal: false,
+          createdAt: toIsoTimestamp(commentCreatedAt),
+        },
+        dedupeKeyFor: (destination) =>
+          `board-chat:customer_reply:${tenantId}:${ticketId}:${commentKey}:${destination.provider}:${destination.channelId}`,
+        label: `board-chat:customer_reply ticket=${ticketId} comment=${commentKey}`,
+      });
     }
   } catch (error) {
     logger.error('[InternalNotificationSubscriber] Error handling ticket comment added', {

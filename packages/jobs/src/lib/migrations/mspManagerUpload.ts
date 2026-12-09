@@ -9,6 +9,16 @@ export function mspManagerImportNamespace(tenant: string, account = 'default'): 
   return `upload:${tenant}:account:${key}`;
 }
 
+/** Stored name of a single-workbook upload; the uploaded name never becomes a path. */
+export const MSP_MANAGER_WORKBOOK_FILE = 'workbook.xlsx';
+
+/** An .xlsx not named after a feed. */
+function isWorkbookName(name: unknown): name is string {
+  if (typeof name !== 'string' || !/\.xlsx$/i.test(name)) return false;
+  const base = name.slice(0, -'.xlsx'.length).toLowerCase();
+  return !MSP_MANAGER_FEEDS.some((feed) => feed.toLowerCase() === base);
+}
+
 export interface FeedUpload { name: string; size: number }
 
 /**
@@ -18,6 +28,13 @@ export interface FeedUpload { name: string; size: number }
  * caller with a smaller budget of its own is a reasonable thing to be.
  */
 export interface FileSetBounds { maxTotalBytes?: number | null }
+
+/** True when the selection's total passes a bound the caller actually set. */
+function exceeds(bounds: FileSetBounds, totalBytes: number): boolean {
+  const maxTotalBytes = bounds.maxTotalBytes ?? null;
+  return maxTotalBytes !== null && totalBytes > maxTotalBytes;
+}
+
 export class MspManagerUploadError extends Error {
   constructor(public readonly code: MigrationUploadErrorCode, public readonly files: string[] = []) { super(code); }
 }
@@ -25,6 +42,13 @@ export class MspManagerUploadError extends Error {
 /** Names are an allowlist, never user-controlled paths. Validate before reading any bytes. */
 export function validateMspManagerFiles(input: unknown, bounds: FileSetBounds = {}): FeedUpload[] {
   if (!Array.isArray(input) || input.length > 16) throw new MspManagerUploadError('AMP_MSP_FILES_INVALID');
+  // One workbook holding the feeds as worksheets: stored under a fixed name; the connector matches its sheets.
+  if (input.length === 1 && isWorkbookName(input[0]?.name)) {
+    const size = input[0].size;
+    if (!Number.isSafeInteger(size) || size <= 0) throw new MspManagerUploadError('AMP_MSP_FILES_INVALID');
+    if (exceeds(bounds, size)) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
+    return [{ name: MSP_MANAGER_WORKBOOK_FILE, size }];
+  }
   const seen = new Set<string>();
   const files = input.map((file) => {
     const match = typeof file?.name === 'string' && /^([a-z]+)\.(csv|xlsx|json)$/i.exec(file.name);
@@ -38,7 +62,6 @@ export function validateMspManagerFiles(input: unknown, bounds: FileSetBounds = 
   });
   const missing = MSP_MANAGER_FEEDS.filter((feed) => !seen.has(feed));
   if (missing.length) throw new MspManagerUploadError('AMP_MSP_FEED_MISSING', missing);
-  const maxTotalBytes = bounds.maxTotalBytes ?? null;
-  if (maxTotalBytes !== null && files.reduce((sum, file) => sum + file.size, 0) > maxTotalBytes) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
+  if (exceeds(bounds, files.reduce((sum, file) => sum + file.size, 0))) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;
 }
