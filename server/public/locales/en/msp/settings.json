@@ -2614,7 +2614,8 @@
         "invalidSpreadsheet": "That spreadsheet could not be read. Check that it is a valid CSV or XLSX file and try again.",
         "notAmpPackage": "That file is not an AMP package. Upload a .amp file.",
         "unsupportedAmpFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
-        "tooLarge": "This upload is larger than the maximum allowed size.",
+        "tooLarge": "Migration packages must be {{megabytes}} MB or smaller.",
+        "packageRejected": "The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:",
         "sizeMismatch": "The upload did not complete. Please try again.",
         "noRecognizedHeaders": "None of the columns in that spreadsheet were recognized. Check the header row and try again.",
         "storageRejected": "The server rejected this upload. Ask your administrator to check the storage file-type configuration.",
@@ -2880,6 +2881,7 @@
         "source": "Import source",
         "generic": "AMP package or generic CSV/XLSX",
         "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved.",
+        "workbook": "You can also select a single Excel workbook that holds them as separate worksheets. Worksheets are matched by name, or by their columns when they have generic names.",
         "omissions": "Users supplies author names only; no Alga users are created. Time entries, attachments, knowledge base items (including credentials), service items, bills, invoices, projects, queues and technician assignments are not imported.",
         "accountLabel": "Source account key",
         "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."

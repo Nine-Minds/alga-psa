@@ -49,7 +49,7 @@ export const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 export const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto', 'action1'];
+const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto', 'xcitium', 'action1'];
 
 /**
  * Which providers get a recurring device sync. Deliberately NOT the alert
@@ -118,6 +118,14 @@ async function ensureFetchersRegistered(): Promise<void> {
     }
   } catch {
     // CE build without the alias target — Datto polling simply unavailable.
+  }
+  try {
+    const mod = await import('@enterprise/lib/integrations/xcitium/alerts/reconciliationFetcher');
+    if (mod.xcitiumAlertFetcher) {
+      registerRmmAlertFetcher('xcitium', mod.xcitiumAlertFetcher);
+    }
+  } catch {
+    // CE build without the alias target — Xcitium monitor alerts unavailable.
   }
   // LEVERAGE: pattern rmm-provider-registration — hand-written dynamic-import registration block per provider
   try {

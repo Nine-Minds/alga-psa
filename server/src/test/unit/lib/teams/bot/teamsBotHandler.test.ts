@@ -28,6 +28,7 @@ const {
   sendBotActivityMock,
   updateBotActivityMock,
   isBotConnectorConfiguredMock,
+  isTrustedServiceUrlMock,
 } = vi.hoisted(() => ({
   resolveTeamsTenantContextMock: vi.fn(),
   resolveTeamsLinkedUserMock: vi.fn(),
@@ -50,6 +51,7 @@ const {
   sendBotActivityMock: vi.fn(),
   updateBotActivityMock: vi.fn(),
   isBotConnectorConfiguredMock: vi.fn(),
+  isTrustedServiceUrlMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotJwtVerifier', () => ({
@@ -121,7 +123,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => {
   }
   return {
     BotConnectorRequestError,
-    isTrustedServiceUrl: () => true,
+    isTrustedServiceUrl: (...args: unknown[]) => isTrustedServiceUrlMock(...args),
     sendBotActivity: sendBotActivityMock,
     updateBotActivity: updateBotActivityMock,
   };
@@ -293,6 +295,7 @@ describe('teamsBotHandler', () => {
     sendBotActivityMock.mockResolvedValue({ status: 'sent' });
     updateBotActivityMock.mockResolvedValue({ status: 'sent' });
     isBotConnectorConfiguredMock.mockResolvedValue(false);
+    isTrustedServiceUrlMock.mockReturnValue(true);
     createTenantKnexMock.mockResolvedValue({
       knex: Object.assign(
         vi.fn(() => ({
@@ -2084,5 +2087,156 @@ describe('teamsBotHandler', () => {
     expect(helpText).not.toContain('my approvals');
     expect(helpText).not.toContain('approve approval');
     expect(helpText).not.toContain('request changes approval');
+  });
+
+  describe('channel install and lifecycle capture (F014 / T007)', () => {
+    it('persists channel reference on channel conversationUpdate without requiring personal_bot, channel_bot, or linked user', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: [],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+
+      const activity: TeamsBotActivity = {
+        type: 'conversationUpdate',
+        serviceUrl: 'https://smba.trafficmanager.net/amer/',
+        recipient: { id: '28:bot-app-1', name: 'AlgaPSA' },
+        membersAdded: [{ id: '28:bot-app-1', name: 'AlgaPSA' }],
+        conversation: {
+          id: '19:chan-triage@thread.tacv2',
+          conversationType: 'channel',
+        },
+        channelData: {
+          tenant: { id: 'entra-tenant-1' },
+          team: { id: '19:team-sd@thread.tacv2', aadGroupId: 'group-sd', name: 'Service Desk' },
+          channel: { id: '19:chan-triage@thread.tacv2', name: 'Customer Triage' },
+          eventType: 'teamMemberAdded',
+        },
+      };
+
+      const response = await handleTeamsBotActivity(activity, { tenantIdHint: 'tenant-1' });
+
+      expect(resolveTeamsTenantContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requiredCapability: undefined,
+          verifiedSenderMicrosoftTenantId: undefined,
+        })
+      );
+      expect(upsertTeamsConversationReferenceMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        activity,
+        channelInstall: true,
+      });
+      expect(resolveTeamsLinkedUserMock).not.toHaveBeenCalled();
+      expect(response.metadata?.commandId).toBe('channel_install');
+      expect(response.metadata?.suppressOutboundReply).toBe(true);
+      expect(response.text).not.toContain('Sign in');
+      expect(response.text).not.toContain('not enabled');
+    });
+
+    it('persists channel reference on installationUpdate (add / add-upgrade) and suppresses noisy outbound connector replies', async () => {
+      isBotConnectorConfiguredMock.mockResolvedValue(true);
+
+      for (const action of ['add', 'add-upgrade', undefined]) {
+        upsertTeamsConversationReferenceMock.mockClear();
+        sendBotActivityMock.mockClear();
+
+        const request = buildConnectorRequest({
+          type: 'installationUpdate',
+          ...(action ? { action } : {}),
+          id: 'install-activity-1',
+          recipient: { id: '28:bot-app-1', name: 'AlgaPSA' },
+          conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+          channelData: {
+            tenant: { id: 'entra-tenant-1' },
+            team: { id: '19:team-sd@thread.tacv2', name: 'Service Desk' },
+          },
+        });
+
+        const httpResponse = await handleTeamsBotActivityRequest(request);
+        expect(httpResponse.status).toBe(200);
+        expect(await httpResponse.json()).toEqual({ status: 'ok' });
+        expect(upsertTeamsConversationReferenceMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tenantId: 'tenant-1',
+            channelInstall: true,
+          })
+        );
+        expect(sendBotActivityMock).not.toHaveBeenCalled();
+        expect(resolveTeamsLinkedUserMock).not.toHaveBeenCalled();
+      }
+    });
+
+    it('ignores installationUpdate remove/remove-upgrade and pure member-removal conversationUpdate without upserting', async () => {
+      const removalActivities: TeamsBotActivity[] = [
+        {
+          type: 'installationUpdate',
+          action: 'remove',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' }, team: { id: '19:team-sd@thread.tacv2' } },
+        },
+        {
+          type: 'installationUpdate',
+          action: 'remove-upgrade',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' }, team: { id: '19:team-sd@thread.tacv2' } },
+        },
+        {
+          type: 'conversationUpdate',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          recipient: { id: '28:bot-app-1' },
+          membersRemoved: [{ id: '29:member-1' }],
+          conversation: { id: '19:chan-triage@thread.tacv2', conversationType: 'channel' },
+          channelData: {
+            tenant: { id: 'entra-tenant-1' },
+            team: { id: '19:team-sd@thread.tacv2' },
+            eventType: 'teamMemberRemoved',
+          },
+        },
+      ];
+
+      for (const activity of removalActivities) {
+        const response = await handleTeamsBotActivity(activity, { tenantIdHint: 'tenant-1' });
+        expect(response.metadata?.commandId).toBe('channel_lifecycle_ignored');
+        expect(response.metadata?.suppressOutboundReply).toBe(true);
+      }
+
+      expect(upsertTeamsConversationReferenceMock).not.toHaveBeenCalled();
+      expect(resolveTeamsLinkedUserMock).not.toHaveBeenCalled();
+    });
+
+    it('fails closed on untrusted serviceUrl during channel install without writing a reference', async () => {
+      isTrustedServiceUrlMock.mockReturnValue(false);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        const response = await handleTeamsBotActivity(
+          {
+            type: 'installationUpdate',
+            action: 'add',
+            serviceUrl: 'https://attacker.example.com',
+            conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+            channelData: {
+              tenant: { id: 'entra-tenant-1' },
+              team: { id: '19:team-sd@thread.tacv2', name: 'Service Desk' },
+            },
+          },
+          { tenantIdHint: 'tenant-1' }
+        );
+
+        expect(response.metadata?.commandId).toBe('channel_install_rejected');
+        expect(response.metadata?.suppressOutboundReply).toBe(true);
+        expect(upsertTeamsConversationReferenceMock).not.toHaveBeenCalled();
+        expect(warnSpy).toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 });

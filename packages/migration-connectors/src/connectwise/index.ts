@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
+import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
   parseSpreadsheet,
@@ -238,10 +239,11 @@ export const connectwisePsaCsvConnector: AmpConnector = {
     });
 
     if (!result.valid) {
-      throw new Error(
+      throw new AmpConnectorValidationError(
         `connectwise-psa-csv produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
-          `Inspect ${outputPath} with "alga-migrate validate".`
+          `Inspect ${outputPath} with "alga-migrate validate".`,
+        result.validation.diagnostics
       );
     }
 

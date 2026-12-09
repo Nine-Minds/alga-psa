@@ -1130,12 +1130,13 @@
             "description": "Alga kommunicerar med Microsoft Graph via din partnerrelation.",
             "label": "Direkt Microsoft-partneranslutning",
             "prerequisites": {
-              "appRegistration": "En Microsoft-appregistrering som väljs nedan – direktanslutning använder alltid organisationens egen app.",
+              "appRegistration": "En Microsoft-appregistrering som väljs ovan – direktanslutning använder alltid organisationens egen app.",
               "globalAdmin": "En global administratör som kan godkänna behörigheterna.",
               "partnerRelationship": "En partnerrelation (GDAP) med de klientorganisationer du hanterar.",
               "lighthouse": "Microsoft 365 Lighthouse anslutet i partnerns klientorganisation."
             }
           },
+          "directNeedsAppRegistration": "Lägg till eller välj en Microsoft-appregistrering ovan för att fortsätta.",
           "directReassurance": "Du får granska behörighetsbegäran innan något beviljas.",
           "prerequisitesTitle": "Du behöver",
           "recommendation": "De flesta MSP:er bör välja direktanslutning. Välj CIPP bara om du redan kör en instans.",
@@ -3611,6 +3612,7 @@
         "emptyCompanies": "Inga företag hittades. Klicka på ”Synkronisera företag” för att läsa in dem från Xcitium.",
         "noMatches": "Inga företag matchar din sökning eller ditt filter.",
         "capabilitiesHelp": "Bläddra bland varje företags enheter och importera de markerade enheterna. Integrationens schema för enhetssynkronisering uppdaterar endast importerade enheter för alla mappade företag. Fjärrskrivbord öppnar den installerade Xcitium-klienten.",
+        "monitorAlertsHelp": "Monitorlarm: aktivera Larmavfrågning nedan för att kontrollera Xcitium-monitorerna för importerade enheter. En utlöst monitor blir ett larm, dina larmregler avgör om ett ärende skapas och larmet löses när Xcitium rapporterar att monitorn har återhämtat sig. Varje kontroll gör ett anrop till Xcitium per importerad enhet. Antivirus- och EDR-detekteringar ingår inte.",
         "selectedClient": "den valda kunden",
         "viewDevices": "Visa enheter",
         "devices": {

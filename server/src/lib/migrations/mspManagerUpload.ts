@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MigrationUploadErrorCode } from './migrationUploadErrors';
-import { MAX_MIGRATION_PACKAGE_BYTES } from './types';
+import { MAX_MIGRATION_UPLOAD_BYTES } from './types';
 
 export const MSP_MANAGER_FEEDS = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'] as const;
 /** Stable across re-exports and independent of the package checksum. GUID source
@@ -13,6 +13,16 @@ export function mspManagerImportNamespace(tenant: string, account = 'default'): 
   return `upload:${tenant}:account:${key}`;
 }
 
+/** Stored name of a single-workbook upload; the uploaded name never becomes a path. */
+export const MSP_MANAGER_WORKBOOK_FILE = 'workbook.xlsx';
+
+/** An .xlsx not named after a feed. */
+function isWorkbookName(name: unknown): name is string {
+  if (typeof name !== 'string' || !/\.xlsx$/i.test(name)) return false;
+  const base = name.slice(0, -'.xlsx'.length).toLowerCase();
+  return !MSP_MANAGER_FEEDS.some((feed) => feed.toLowerCase() === base);
+}
+
 export interface FeedUpload { name: string; size: number }
 export class MspManagerUploadError extends Error {
   constructor(public readonly code: MigrationUploadErrorCode, public readonly files: string[] = []) { super(code); }
@@ -21,6 +31,13 @@ export class MspManagerUploadError extends Error {
 /** Names are an allowlist, never user-controlled paths. Validate before reading any bytes. */
 export function validateMspManagerFiles(input: unknown): FeedUpload[] {
   if (!Array.isArray(input) || input.length > 16) throw new MspManagerUploadError('AMP_MSP_FILES_INVALID');
+  // One workbook holding the feeds as worksheets: stored under a fixed name; the connector matches its sheets.
+  if (input.length === 1 && isWorkbookName(input[0]?.name)) {
+    const size = input[0].size;
+    if (!Number.isSafeInteger(size) || size <= 0) throw new MspManagerUploadError('AMP_MSP_FILES_INVALID');
+    if (size > MAX_MIGRATION_UPLOAD_BYTES) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
+    return [{ name: MSP_MANAGER_WORKBOOK_FILE, size }];
+  }
   const seen = new Set<string>();
   const files = input.map((file) => {
     const match = typeof file?.name === 'string' && /^([a-z]+)\.(csv|xlsx|json)$/i.exec(file.name);
@@ -34,7 +51,7 @@ export function validateMspManagerFiles(input: unknown): FeedUpload[] {
   });
   const missing = MSP_MANAGER_FEEDS.filter((feed) => !seen.has(feed));
   if (missing.length) throw new MspManagerUploadError('AMP_MSP_FEED_MISSING', missing);
-  if (files.reduce((sum, file) => sum + file.size, 0) > MAX_MIGRATION_PACKAGE_BYTES) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
+  if (files.reduce((sum, file) => sum + file.size, 0) > MAX_MIGRATION_UPLOAD_BYTES) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;
 }
 

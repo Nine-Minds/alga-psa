@@ -1130,12 +1130,13 @@
             "description": "Alga talks to Microsoft Graph through your partner relationship.",
             "label": "Direct Microsoft partner",
             "prerequisites": {
-              "appRegistration": "A Microsoft app registration chosen below — Direct always connects with your organization's own app.",
+              "appRegistration": "A Microsoft app registration chosen above — Direct always connects with your organization's own app.",
               "globalAdmin": "A Global Administrator who can approve the permissions.",
               "partnerRelationship": "A partner relationship (GDAP) with the tenants you manage.",
               "lighthouse": "Microsoft 365 Lighthouse onboarded in your partner tenant."
             }
           },
+          "directNeedsAppRegistration": "Add or select a Microsoft app registration above to continue.",
           "directReassurance": "You will review the permission prompt before anything is granted.",
           "prerequisitesTitle": "You will need",
           "recommendation": "Most MSPs should choose Direct. Choose CIPP only if you already run an instance.",
@@ -3611,6 +3612,7 @@
         "emptyCompanies": "No companies found. Click Sync Companies to load them from Xcitium.",
         "noMatches": "No companies match your search or filter.",
         "capabilitiesHelp": "Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.",
+        "monitorAlertsHelp": "Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.",
         "selectedClient": "the selected client",
         "viewDevices": "View devices",
         "devices": {

@@ -1130,12 +1130,13 @@
             "description": "Alga habla con Microsoft Graph mediante su relación de partner.",
             "label": "Partner directo de Microsoft",
             "prerequisites": {
-              "appRegistration": "Un registro de aplicación de Microsoft elegido abajo: la conexión directa siempre usa la aplicación de su propia organización.",
+              "appRegistration": "Un registro de aplicación de Microsoft elegido arriba: la conexión directa siempre usa la aplicación de su propia organización.",
               "globalAdmin": "Un administrador global que pueda aprobar los permisos.",
               "partnerRelationship": "Una relación de partner (GDAP) con los inquilinos que gestiona.",
               "lighthouse": "Microsoft 365 Lighthouse incorporado en su inquilino de partner."
             }
           },
+          "directNeedsAppRegistration": "Agregue o seleccione arriba un registro de aplicación de Microsoft para continuar.",
           "directReassurance": "Revisará la solicitud de permisos antes de conceder nada.",
           "prerequisitesTitle": "Necesitará",
           "recommendation": "La mayoría de los MSP deberían elegir Directo. Elija CIPP solo si ya tiene una instancia.",
@@ -3588,6 +3589,7 @@
         "emptyCompanies": "No se encontraron empresas. Haga clic en Sincronizar empresas para cargarlas desde Xcitium.",
         "noMatches": "Ninguna empresa coincide con su búsqueda o filtro.",
         "capabilitiesHelp": "Explore los dispositivos de cada empresa e importe su selección. La programación de sincronización de dispositivos de la integración actualiza únicamente los dispositivos importados de todas las empresas asignadas. Escritorio remoto abre el cliente de Xcitium instalado.",
+        "monitorAlertsHelp": "Alertas de monitores: active el Sondeo de alertas a continuación para comprobar los monitores de Xcitium de los dispositivos importados. Un monitor activado se convierte en una alerta, sus reglas de alerta deciden si se abre un ticket y la alerta se resuelve cuando Xcitium informa de que el monitor se ha recuperado. Cada comprobación realiza una llamada a Xcitium por dispositivo importado. Las detecciones de antivirus y EDR no están incluidas.",
         "selectedClient": "ese cliente",
         "viewDevices": "Ver dispositivos",
         "devices": {

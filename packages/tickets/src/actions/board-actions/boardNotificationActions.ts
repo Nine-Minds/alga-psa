@@ -3,12 +3,15 @@
 import { auditLog, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isEnterprise } from '@alga-psa/core/features';
+import logger from '@alga-psa/core/logger';
 import { TICKET_ORIGINS } from '@alga-psa/types';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import {
   getChatChannelProvider,
+  listChatChannelProviders,
   type ChatChannelDestination,
+  type ChatChannelProviderListResult,
 } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import {
   listCategoriesForBoard,
@@ -213,19 +216,35 @@ function normalizeChatChannels(
   return normalized;
 }
 
-async function ensureEnterpriseChatChannelProvidersRegistered(): Promise<void> {
+interface ChatChannelProvidersSeamModule {
+  ensureChatChannelProvidersRegistered?: () => Promise<void> | void;
+  listChatChannelProvidersImpl?: (tenantId: string) => Promise<ChatChannelProviderListResult[]>;
+}
+
+async function loadEnterpriseChatChannelProvidersSeam(): Promise<ChatChannelProvidersSeamModule | null> {
   if (!isEnterprise) {
-    return;
+    return null;
   }
   try {
-    const seam = (await import(
+    return (await import(
       '@alga-psa/ee-stubs/lib/notifications/chatChannelProviders'
-    )) as { ensureChatChannelProvidersRegistered?: () => Promise<void> | void };
-    if (typeof seam.ensureChatChannelProvidersRegistered === 'function') {
+    )) as ChatChannelProvidersSeamModule;
+  } catch (error) {
+    logger.warn('[BoardNotificationActions] Failed to load chat channel provider seam', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+async function ensureEnterpriseChatChannelProvidersRegistered(): Promise<void> {
+  const seam = await loadEnterpriseChatChannelProvidersSeam();
+  if (typeof seam?.ensureChatChannelProvidersRegistered === 'function') {
+    try {
       await seam.ensureChatChannelProvidersRegistered();
+    } catch {
+      // Inert/unavailable seam must not crash validation; provider registry lookup handles availability.
     }
-  } catch {
-    // Inert/unavailable seam must not crash validation; provider registry lookup handles availability.
   }
 }
 
@@ -446,6 +465,73 @@ export const getBoardNotificationSettings = withAuth(
         loadBoardDefaultWatcherUserIds(db, tenant, boardId),
       ]);
       return { rules: rules.map(toSettingsRule), default_watcher_user_ids: defaultWatcherUserIds };
+    } catch (error) {
+      const expected = boardActionErrorFrom(error);
+      if (expected) {
+        return expected;
+      }
+      throw error;
+    }
+  }
+);
+
+export const listAvailableChatNotificationChannelsAction = withAuth(
+  async (user, { tenant }): Promise<ChatChannelProviderListResult[] | BoardActionError> => {
+    try {
+      const { knex: db } = await createTenantKnex();
+      if (!(await hasPermission(user, 'ticket_settings', 'read', db))) {
+        throw new Error('Permission denied: Cannot read ticket settings');
+      }
+
+      if (!isEnterprise) {
+        return [];
+      }
+
+      const seam = await loadEnterpriseChatChannelProvidersSeam();
+      if (!seam) {
+        return [];
+      }
+
+      if (typeof seam.listChatChannelProvidersImpl === 'function') {
+        return await seam.listChatChannelProvidersImpl(tenant);
+      }
+
+      if (typeof seam.ensureChatChannelProvidersRegistered !== 'function') {
+        return [];
+      }
+
+      await seam.ensureChatChannelProvidersRegistered();
+
+      const providers = listChatChannelProviders();
+      if (providers.length === 0) {
+        return [];
+      }
+
+      return await Promise.all(
+        providers.map(async (provider): Promise<ChatChannelProviderListResult> => {
+          try {
+            return await provider.listChannels(tenant);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn('[BoardNotificationActions] Chat channel provider failed to list channels', {
+              provider: provider.id,
+              tenant,
+              error: message,
+            });
+            return {
+              provider: provider.id,
+              displayName: provider.displayName,
+              configured: false,
+              available: false,
+              channels: [],
+              remediationHint: {
+                code: 'provider_error',
+                message,
+              },
+            };
+          }
+        })
+      );
     } catch (error) {
       const expected = boardActionErrorFrom(error);
       if (expected) {

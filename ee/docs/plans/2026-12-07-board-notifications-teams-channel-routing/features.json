@@ -80,7 +80,7 @@
   {
     "id": "F014",
     "description": "Teams bot handler captures conversationUpdate and installationUpdate activities when the bot is added to a team or channel and persists trusted channel conversation references (conversation_id, service_url, team_id, channel name metadata) into teams_conversation_references.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {
@@ -116,13 +116,13 @@
   {
     "id": "F020",
     "description": "Server action listAvailableChatNotificationChannelsAction (guarded by ticket_settings:read) queries registered ChatChannelProviders via the CE-to-EE seam and returns provider availability, channel options, and remediation hints (empty in CE).",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
   },
   {
     "id": "F021",
     "description": "internalNotificationSubscriber.ts and ticketEmailSubscriber.ts pass ticket filter context to board notification rules for ticket creation, status changes, and customer replies, honor deliver_in_app and deliver_email toggles, and dispatch chat_channel recipients after commit with deterministic dedupe keys.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S4"]
   },
   {
@@ -158,19 +158,19 @@
   {
     "id": "F027",
     "description": "Unassigned escalation sweep (boardUnassignedEscalationSweep.ts) evaluates open unassigned tickets on boards with enabled escalation rules, applies rule filters, and enforces unassigned_escalation_minutes, optional escalation_repeat_minutes, and escalation_max_reminders via atomic idempotent upserts in board_notification_rule_escalations.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {
     "id": "F028",
     "description": "Unassigned escalation sweep dispatches reminders across each rule's configured channels: in-app/mobile push (ticket-board-unassigned-escalation), email (Board Ticket Unassigned Escalation), and chat_channel providers (eventKind = 'unassigned_escalation' with elapsed minutes and reminder count).",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {
     "id": "F029",
     "description": "Assigning or closing a ticket immediately stops future unassigned escalation reminders, and TICKET_UNASSIGNED resets the ticket's board_notification_rule_escalations rows so newly unassigned tickets re-enter escalation tracking.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {

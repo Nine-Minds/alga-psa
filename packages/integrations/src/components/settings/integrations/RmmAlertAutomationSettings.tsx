@@ -1101,16 +1101,17 @@ function WindowEditorDialog({
 // ---------------------------------------------------------------------------
 
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const POLLING_PROVIDERS = new Set(["ninjaone", "tacticalrmm", "unifi", "datto"]);
+const POLLING_PROVIDERS = new Set(["ninjaone", "tacticalrmm", "unifi", "datto", "xcitium"]);
 
 /**
  * Providers whose alerts are derived from an observed condition rather than
- * fetched from a provider-side alert record: there is no outbound adapter to
- * reset (see resolveAdapter in rmmAlertTicketClosedSubscriber), the condition
- * clears itself, and the switch is hidden instead of stored dead.
+ * fetched from a provider-side alert record (UniFi device state, Xcitium
+ * monitor state, Action1 condition evaluation): there is no outbound adapter
+ * to reset (see resolveAdapter in rmmAlertTicketClosedSubscriber), the
+ * condition clears itself, and the switch is hidden instead of stored dead.
  */
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const PROVIDERS_WITHOUT_ALERT_RESET = new Set(["unifi", "action1"]);
+const PROVIDERS_WITHOUT_ALERT_RESET = new Set(["unifi", "xcitium", "action1"]);
 
 export function RmmAlertAutomationSettings({
   integrationId,

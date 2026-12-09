@@ -2614,7 +2614,8 @@
         "invalidSpreadsheet": "Não foi possível ler essa planilha. Verifique se é um arquivo CSV ou XLSX válido e tente novamente.",
         "notAmpPackage": "Esse arquivo não é um pacote AMP. Envie um arquivo .amp.",
         "unsupportedAmpFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
-        "tooLarge": "Este upload é maior que o tamanho máximo permitido.",
+        "tooLarge": "Os pacotes de migração devem ter no máximo {{megabytes}} MB.",
+        "packageRejected": "O pacote foi rejeitado e nenhum registro foi preparado. Corrija estes problemas no pacote de origem e envie-o novamente:",
         "sizeMismatch": "O upload não foi concluído. Tente novamente.",
         "noRecognizedHeaders": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e tente novamente.",
         "storageRejected": "O servidor rejeitou este upload. Peça ao administrador para verificar a configuração de tipos de arquivo do armazenamento.",
@@ -2880,6 +2881,7 @@
         "source": "Origem da importação",
         "generic": "Pacote AMP ou CSV/XLSX genérico",
         "instructions": "Selecione juntos os oito arquivos do MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantenha os nomes originais com .csv, .xlsx ou .json. Datas, números dos tickets, autores e visibilidade dos comentários são preservados.",
+        "workbook": "Você também pode selecionar uma única pasta de trabalho do Excel que os contenha em planilhas separadas. As planilhas são identificadas pelo nome ou, se tiverem nomes genéricos, pelas colunas.",
         "omissions": "Users fornece apenas nomes de autores; nenhum usuário Alga é criado. Registros de tempo, anexos, itens da base de conhecimento (incluindo credenciais), serviços, faturas, projetos, filas e atribuições de técnicos não são importados.",
         "accountLabel": "Chave da conta de origem",
         "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do MSP Manager, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."

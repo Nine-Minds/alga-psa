@@ -1047,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausa eller återuppta underhåll",
         "description": "Pausa eller återuppta en underhållsplan."
+      },
+      "assets.find": {
+        "label": "Sök tillgångar",
+        "description": "Välj de enheter som uppfyller ett villkor: väntande patchar, misslyckade patchar, agentstatus, för gammal senaste anslutning, tid sedan senaste omstart, garanti, diskanvändning eller antivirusstatus."
       }
     },
     "validation": {
@@ -1166,6 +1170,10 @@
           "label": "Ärende",
           "description": "Ärendeåtgärder"
         },
+        "asset": {
+          "label": "Tillgång",
+          "description": "Välj de enheter som uppfyller ett villkor, till exempel väntande patchar eller en för gammal senaste anslutning."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontaktåtgärder"
@@ -1193,6 +1201,10 @@
         "crm": {
           "label": "CRM",
           "description": "CRM-åtgärder"
+        },
+        "activities": {
+          "label": "Aktiviteter",
+          "description": "Lös upp användarnas aktivitetsgrupper och sortera in aktiviteter som ärenden i dem."
         },
         "transform": {
           "label": "Transformering",

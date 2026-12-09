@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {
@@ -1288,6 +1292,10 @@
           "label": "Ticket",
           "description": "Azioni ticket"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Seleziona i dispositivi che soddisfano una condizione, ad esempio patch in sospeso o un ultimo collegamento non recente."
+        },
         "contact": {
           "label": "Contatto",
           "description": "Azioni contatto"
@@ -1315,6 +1323,10 @@
         "crm": {
           "label": "CRM",
           "description": "Azioni CRM"
+        },
+        "activities": {
+          "label": "Attività",
+          "description": "Risolvi i gruppi di attività degli utenti e archivia al loro interno attività come i ticket."
         },
         "transform": {
           "label": "Trasforma",

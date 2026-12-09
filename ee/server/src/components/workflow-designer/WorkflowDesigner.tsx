@@ -16,7 +16,7 @@ import {
   MessageSquare, Edit, UserPlus, CheckCircle, Paperclip, Building, Users, Bot,
   Bell, Calendar, SquareCheck, StickyNote, ClipboardList, Ticket,
   FolderKanban, Handshake, Contact, Wand2, AppWindow, Hourglass, ShieldAlert,
-  CalendarPlus, Timer, BellRing, Gauge, ShieldCheck, MessagesSquare, Wifi
+  CalendarPlus, Timer, BellRing, Gauge, ShieldCheck, MessagesSquare, Wifi, Laptop
 } from 'lucide-react';
 import {
   getStepTypeColor,
@@ -3958,6 +3958,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     if (itemWithAction.groupKey || itemWithAction.iconToken) {
       switch (itemWithAction.iconToken ?? itemWithAction.groupKey) {
         case 'ticket': return <Ticket className={iconClass} />;
+        case 'asset': return <Laptop className={iconClass} />;
         case 'maintenance': return <Cog className={iconClass} />;
         case 'contact': return <Contact className={iconClass} />;
         case 'client': return <Building className={iconClass} />;

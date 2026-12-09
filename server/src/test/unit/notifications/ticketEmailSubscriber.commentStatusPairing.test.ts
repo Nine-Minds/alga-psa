@@ -119,12 +119,20 @@ vi.mock('@alga-psa/notifications/actions', () => ({
     state.alerts.push(params);
   }),
 }));
-vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => ({
-  resolveBoardNotificationAudience: vi.fn(async () => ({
-    users: [{ userId: 'board-agent', email: 'board-agent@example.com', displayName: 'Board Agent' }],
-    addresses: [{ email: 'board-list@example.com' }],
-  })),
-}));
+vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => {
+  const boardAgent = { userId: 'board-agent', email: 'board-agent@example.com', displayName: 'Board Agent' };
+  const boardAddress = { email: 'board-list@example.com' };
+  return {
+    resolveBoardNotificationAudience: vi.fn(async () => ({
+      users: [boardAgent],
+      addresses: [boardAddress],
+      emailUsers: [boardAgent],
+      inAppUsers: [boardAgent],
+      emailAddresses: [boardAddress],
+      chatChannels: [],
+    })),
+  };
+});
 vi.mock('@alga-psa/shared/lib/tickets/ticketAssignees', () => ({
   getAllTicketAssignees: vi.fn(async () => ['user-agent']),
 }));
