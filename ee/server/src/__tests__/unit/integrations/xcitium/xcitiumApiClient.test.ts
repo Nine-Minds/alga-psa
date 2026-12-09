@@ -60,13 +60,22 @@ describe('Xcitium inventory client', () => {
       cpu: null, ram: { total: 8192, usage_mb: 'bad' }, disks: [null, { name: 'C:', size: 1024, free: 512 }],
       net: { internal_ip_addresses: [null, '10.0.1.2'], external_ip_addresses: null },
       logged_in_user: 'HOST\\user', last_logged_at: 1700000000, os_type: 3, os_version: null,
+      patches_available_count: 'many', third_party_upgradable_count: 4, patches_status: '2', third_party_patch_status: 1,
+      securityClientStatus: [], formfactor: 'desktop', added_at: 1700000000, ccs_version: '12.6.0',
+      is_ces_installed: 'yes', is_edr_installed: true, active_components: { AG: 1, AV: 'bad' },
     }]));
     const [result] = await makeClient().listDevices(1);
     expect(result).toMatchObject({ id: 10, hardware: { serial_number: 'SYNTHETIC-SERIAL', system_model: 'Synthetic model' },
       ram: { total: 8192 }, disks: [{ name: 'C:', size: 1024, free: 512 }],
-      net: { internal_ip_addresses: ['10.0.1.2'] }, logged_in_user: 'HOST\\user', last_logged_at: 1700000000, os_type: 3 });
+      net: { internal_ip_addresses: ['10.0.1.2'] }, logged_in_user: 'HOST\\user', last_logged_at: 1700000000, os_type: 3,
+      third_party_upgradable_count: 4, third_party_patch_status: 1, added_at: 1700000000, ccs_version: '12.6.0',
+      is_edr_installed: true, active_components: { AG: 1 } });
     expect(result.cpu).toBeUndefined(); expect(result.os_version).toBeUndefined();
     expect(result.ram?.usage_mb).toBeUndefined(); expect(result.hardware?.processor).toBeUndefined();
+    // Garbage in the newer optional fields is dropped, never fatal for the device.
+    expect(result.patches_available_count).toBeUndefined(); expect(result.patches_status).toBeUndefined();
+    expect(result.securityClientStatus).toBeUndefined(); expect(result.formfactor).toBeUndefined();
+    expect(result.is_ces_installed).toBeUndefined();
     expect(JSON.stringify(result)).not.toMatch(/must-not-be-stored|active_components_html/);
   });
   it.each([{ currentPage: 1 }, { pageCount: 2 }, { pageCount: 0 }, { offset: 1 }, { itemCount: 100 }])('rejects incomplete device inventory %s', async pagination => {

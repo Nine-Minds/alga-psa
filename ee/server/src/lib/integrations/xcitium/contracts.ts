@@ -36,7 +36,20 @@ export const deviceSchema = z.object({
   is_online: z.boolean().optional(),
   is_deleted: z.boolean().optional(),
   was_active_at: timestampField,
-  patches_available_count: z.number().int().nonnegative().optional(),
+  added_at: timestampField,
+  patches_available_count: optionalField(z.number().int().nonnegative()),
+  third_party_upgradable_count: optionalField(z.number().int().nonnegative()),
+  // Vendor documentation publishes no value tables for these codes, so they are
+  // kept raw for diagnostics and never translated into a health status.
+  patches_status: optionalField(z.number().int()),
+  third_party_patch_status: optionalField(z.number().int()),
+  securityClientStatus: optionalField(z.number().int()),
+  formfactor: optionalField(z.number().int()),
+  active_components: optionalField(z.record(z.string().regex(/^[A-Za-z0-9_-]{1,32}$/), optionalField(z.number().int()))),
+  ccs_version: textField,
+  is_ces_installed: optionalField(z.boolean()),
+  is_edr_installed: optionalField(z.boolean()),
+  is_edr_available: optionalField(z.boolean()),
 });
 export type XcitiumCompany = z.infer<typeof companySchema>;
 export type XcitiumDevice = z.infer<typeof deviceSchema>;
