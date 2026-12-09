@@ -159,7 +159,8 @@
           "_default": "Service-Anfrage: {{name}}",
           "pending": "Service-Anfrage eingereicht: {{name}}",
           "succeeded": "Service-Anfrage erfüllt: {{name}}",
-          "failed": "Service-Anfrage fehlgeschlagen: {{name}}"
+          "failed": "Service-Anfrage fehlgeschlagen: {{name}}",
+          "cancelled": "Service-Anfrage abgebrochen: {{name}}"
         },
         "appointment": {
           "_default": "Termin: {{name}}",

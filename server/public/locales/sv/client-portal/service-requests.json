@@ -47,7 +47,8 @@
     "statuses": {
       "pending": "Väntande",
       "succeeded": "Lyckades",
-      "failed": "Misslyckades"
+      "failed": "Misslyckades",
+      "cancelled": "Avbruten"
     },
     "noTicket": "Inget ärende"
   },
@@ -66,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "Förfrågan har skickats in",
       "service_request_submission_execution_succeeded": "Behandlingen av förfrågan har slutförts",
-      "service_request_submission_execution_failed": "Behandlingen av förfrågan misslyckades"
+      "service_request_submission_execution_failed": "Behandlingen av förfrågan misslyckades",
+      "service_request_submission_cancelled": "Förfrågan har avbrutits"
     },
     "unnamedAttachment": "Bilaga"
   },
