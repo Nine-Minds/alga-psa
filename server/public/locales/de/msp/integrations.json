@@ -3588,6 +3588,7 @@
         "emptyCompanies": "Keine Unternehmen gefunden. Klicken Sie auf „Unternehmen synchronisieren“, um sie aus Xcitium zu laden.",
         "noMatches": "Keine Unternehmen entsprechen Ihrer Suche oder Ihrem Filter.",
         "capabilitiesHelp": "Sehen Sie sich die Geräte jedes Unternehmens an und importieren Sie Ihre Auswahl. Die geplante Gerätesynchronisierung der Integration aktualisiert nur importierte Geräte aller zugeordneten Unternehmen. „Remote-Desktop“ öffnet den installierten Xcitium-Client.",
+        "monitorAlertsHelp": "Monitor-Alarme: Aktivieren Sie unten die Alarmabfrage, um die Xcitium-Monitore der importierten Geräte zu prüfen. Ein ausgelöster Monitor wird zu einem Alarm, Ihre Alarmregeln entscheiden, ob daraus ein Ticket entsteht, und der Alarm wird aufgelöst, sobald Xcitium meldet, dass sich der Monitor erholt hat. Jede Prüfung sendet pro importiertem Gerät eine Abfrage an Xcitium. Antivirus- und EDR-Erkennungen sind nicht enthalten.",
         "selectedClient": "dem ausgewählten Kunden",
         "viewDevices": "Geräte anzeigen",
         "devices": {

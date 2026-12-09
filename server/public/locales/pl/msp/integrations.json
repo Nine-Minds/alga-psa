@@ -3604,6 +3604,7 @@
         "emptyCompanies": "Nie znaleziono firm. Kliknij „Synchronizuj firmy”, aby wczytać je z Xcitium.",
         "noMatches": "Żadna firma nie pasuje do wyszukiwania ani filtra.",
         "capabilitiesHelp": "Przeglądaj urządzenia każdej firmy i importuj wybrane. Harmonogram synchronizacji urządzeń w integracji odświeża tylko zaimportowane urządzenia dla wszystkich powiązanych firm. Pulpit zdalny otwiera zainstalowanego klienta Xcitium.",
+        "monitorAlertsHelp": "Alerty monitorów: włącz poniżej Odpytywanie o alerty, aby sprawdzać monitory Xcitium zaimportowanych urządzeń. Wyzwolony monitor staje się alertem, reguły alertów decydują, czy zostanie utworzone zgłoszenie, a alert zostaje rozwiązany, gdy Xcitium zgłosi, że monitor wrócił do normy. Każde sprawdzenie wykonuje jedno wywołanie do Xcitium na każde zaimportowane urządzenie. Wykrycia antywirusa i EDR nie są uwzględniane.",
         "selectedClient": "wybranego klienta",
         "viewDevices": "Zobacz urządzenia",
         "devices": {

@@ -3588,6 +3588,7 @@
         "emptyCompanies": "Nessuna azienda trovata. Fai clic su Sincronizza aziende per caricarle da Xcitium.",
         "noMatches": "Nessuna azienda corrisponde alla ricerca o al filtro.",
         "capabilitiesHelp": "Esplora i dispositivi di ogni azienda e importa quelli selezionati. La sincronizzazione pianificata dei dispositivi dell’integrazione aggiorna solo i dispositivi importati per tutte le aziende associate. Desktop remoto apre il client Xcitium installato.",
+        "monitorAlertsHelp": "Avvisi dei monitor: attiva il Polling degli avvisi qui sotto per controllare i monitor Xcitium dei dispositivi importati. Un monitor attivato diventa un avviso, le regole per gli avvisi decidono se aprire un ticket e l’avviso viene risolto quando Xcitium segnala che il monitor è tornato alla normalità. Ogni controllo effettua una chiamata a Xcitium per ogni dispositivo importato. I rilevamenti antivirus ed EDR non sono inclusi.",
         "selectedClient": "il cliente selezionato",
         "viewDevices": "Visualizza dispositivi",
         "devices": {
