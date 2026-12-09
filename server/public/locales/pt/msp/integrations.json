@@ -1130,12 +1130,13 @@
             "description": "O Alga comunica com o Microsoft Graph através da sua relação de parceiro.",
             "label": "Parceiro Microsoft direto",
             "prerequisites": {
-              "appRegistration": "Um registro de aplicativo Microsoft escolhido abaixo — a conexão direta sempre usa o aplicativo da sua própria organização.",
+              "appRegistration": "Um registro de aplicativo Microsoft escolhido acima — a conexão direta sempre usa o aplicativo da sua própria organização.",
               "globalAdmin": "Um administrador global que possa aprovar as permissões.",
               "partnerRelationship": "Uma relação de parceiro (GDAP) com os tenants que você gerencia.",
               "lighthouse": "Microsoft 365 Lighthouse integrado no seu tenant de parceiro."
             }
           },
+          "directNeedsAppRegistration": "Adicione ou selecione um registro de aplicativo Microsoft acima para continuar.",
           "directReassurance": "Você poderá revisar as permissões solicitadas antes de concedê-las.",
           "prerequisitesTitle": "Vai precisar de",
           "recommendation": "A maioria dos MSP deve escolher Direto. Escolha CIPP apenas se já tiver uma instância.",
@@ -1840,7 +1841,9 @@
           "displayName": "Nome de exibição do perfil",
           "microsoftTenant": "ID do tenant da Microsoft ou domínio verificado",
           "tenantId": "ID do tenant da Microsoft",
-          "redirectUri": "URI de redirecionamento a ser adicionada no Entra"
+          "redirectUri": "URI de redirecionamento da caixa de correio",
+          "setupRedirectUri": "URI de redirecionamento de consentimento do administrador / configuração",
+          "redirectUrisHelp": "Registre ambos os URIs de redirecionamento Web no seu aplicativo do Microsoft Entra antes de continuar."
         },
         "manual": {
           "description": "Use um aplicativo Entra existente gerenciado pela sua organização.",
@@ -3611,6 +3614,7 @@
         "emptyCompanies": "Nenhuma empresa encontrada. Clique em Sincronizar empresas para carregá-las do Xcitium.",
         "noMatches": "Nenhuma empresa corresponde à sua busca ou ao filtro.",
         "capabilitiesHelp": "Explore os dispositivos de cada empresa e importe os selecionados. A sincronização agendada de dispositivos da integração atualiza apenas os dispositivos importados de todas as empresas mapeadas. A Área de Trabalho Remota abre o aplicativo cliente do Xcitium instalado.",
+        "monitorAlertsHelp": "Alertas de monitores: ative a Consulta de alertas abaixo para verificar os monitores do Xcitium dos dispositivos importados. Um monitor acionado se torna um alerta, suas regras de alerta decidem se um ticket é aberto e o alerta é resolvido quando o Xcitium informa que o monitor se recuperou. Cada verificação faz uma chamada ao Xcitium por dispositivo importado. As detecções de antivírus e EDR não estão incluídas.",
         "selectedClient": "o cliente selecionado",
         "viewDevices": "Ver dispositivos",
         "devices": {
@@ -3654,6 +3658,94 @@
           "total_one": "{{count}} dispositivo",
           "total_other": "{{count}} dispositivos"
         }
+      },
+      "action1": {
+        "loadError": "Não foi possível carregar as configurações do Action1.",
+        "operationError": "A operação falhou. Tente novamente.",
+        "mappingSaved": "Mapeamento da organização salvo.",
+        "title": "Action1",
+        "description": "Conecte o Action1 e mapeie suas organizações para clientes do Alga a fim de sincronizar os endpoints delas.",
+        "configured": "Credenciais salvas",
+        "notConfigured": "Não configurado",
+        "regionSaved": "Região: {{region}}",
+        "regionNotSet": "Região não definida",
+        "mappingCount": "{{mapped}} de {{total}} organizações mapeadas",
+        "region": "Região",
+        "regions": {
+          "na": "América do Norte",
+          "na-2": "América do Norte 2",
+          "eu": "Europa",
+          "uk": "Reino Unido",
+          "au": "Austrália"
+        },
+        "regionLocked": "A região não pode ser alterada depois que organizações forem mapeadas.",
+        "clientId": "ID do cliente",
+        "keepClientId": "Há um ID do cliente salvo. Deixe em branco para mantê-lo.",
+        "clientSecret": "Segredo do cliente",
+        "keepSecret": "Há um segredo do cliente salvo. Deixe em branco para mantê-lo.",
+        "showSecret": "Mostrar o segredo do cliente",
+        "hideSecret": "Ocultar o segredo do cliente",
+        "save": "Salvar configuração",
+        "saved": "Configuração salva. Nenhuma conexão foi realizada.",
+        "test": "Testar conexão",
+        "tested": "O Action1 está acessível. A integração está ativa.",
+        "disconnect": "Remover credenciais salvas",
+        "disconnected": "Credenciais salvas removidas. Os ativos sincronizados foram mantidos.",
+        "organizations": "Mapeamento de organizações",
+        "mappingDescription": "Mapeie cada organização do Action1 para um cliente existente ou novo no Alga. Todos os endpoints de uma organização mapeada são sincronizados.",
+        "discover": "Sincronizar organizações",
+        "discovered": "{{count}} organizações encontradas. Mapeie um cliente antes de sincronizar os endpoints.",
+        "discovered_one": "{{count}} organização encontrada. Mapeie um cliente antes de sincronizar os endpoints.",
+        "discovered_other": "{{count}} organizações encontradas. Mapeie um cliente antes de sincronizar os endpoints.",
+        "syncDevices": "Sincronizar endpoints agora",
+        "synced": "{{created}} criados, {{updated}} atualizados, {{failed}} com falha.",
+        "softwareRotation": "O software instalado é atualizado apenas para alguns endpoints em cada execução; os restantes seguem o agendamento de sincronização de endpoints.",
+        "searchOrganizations": "Buscar organizações",
+        "mappingStatus": "Status do mapeamento",
+        "allOrganizations": "Todas as organizações",
+        "mapped": "Mapeadas",
+        "unmapped": "Não mapeadas",
+        "loading": "Carregando organizações…",
+        "emptyOrganizations": "Nenhuma organização encontrada. Clique em “Sincronizar organizações” para carregá-las do Action1.",
+        "noMatches": "Nenhuma organização corresponde à sua busca ou ao filtro.",
+        "organizationColumn": "Organização do Action1",
+        "organizationId": "ID do Action1: {{id}}",
+        "clientColumn": "Cliente Alga",
+        "selectClient": "Selecione o cliente",
+        "userColumn": "Associar usuário ao contato",
+        "userForOrganization": "Associar os usuários conectados a contatos de {{organization}}",
+        "lastSync": "Última sincronização",
+        "never": "Nunca",
+        "userHelp": "Associe o usuário conectado do endpoint a um contato existente no Alga. As atribuições manuais são preservadas.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "A Action1 não oferece uma API de alertas, por isso o Alga deriva estes estados da listagem de endpoints de acordo com o agendamento de sondagem de alertas. Cada um está desativado por predefinição; é aberto um ticket através das regras de alerta quando o estado se mantém durante o período de tolerância, e volta a fechar quando o endpoint recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint desconectado",
+            "help": "O endpoint está desligado da Action1 há mais tempo do que o período de tolerância."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinício necessário",
+            "help": "A Action1 comunica um reinício pendente há mais tempo do que o período de tolerância."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Atualizações críticas em falta",
+            "help": "Falta pelo menos uma atualização crítica no endpoint. Requer a recolha das contagens de atualizações."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "A Action1 comunica pelo menos uma vulnerabilidade crítica. Requer a recolha das contagens de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Período de tolerância (minutos)",
+        "saveAlerts": "Guardar sinais de alerta",
+        "checkAlerts": "Verificar estados agora",
+        "alertsChecked": "Verificação de estados concluída: {{opened}} tickets abertos, {{resolved}} resolvidos.",
+        "alertsCheckedRecorded": "{{recorded}} estados foram registrados sem ticket porque nenhuma regra de alerta correspondeu. Adicione uma regra de alerta abaixo e execute esta verificação novamente.",
+        "alertsSaved": "Sinais de alerta guardados.",
+        "alertsHelp": "Os sinais de atualizações e vulnerabilidades precisam das contagens comunicadas pela Action1, que a listagem de endpoints só recolhe quando as contagens de patches estão ativadas.",
+        "capabilitiesHelp": "Os endpoints das organizações mapeadas são sincronizados com o software instalado, um lote de endpoints por execução. O Ambiente de trabalho remoto abre uma sessão Action1 no navegador para endpoints Windows.",
+        "selectedClient": "o cliente selecionado"
       }
     },
     "sso": {

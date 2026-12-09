@@ -13,3 +13,7 @@ const eeUnavailable = () => NextResponse.json(
 export async function GET(_request: NextRequest): Promise<NextResponse> {
   return eeUnavailable();
 }
+
+export async function POST(_request: NextRequest): Promise<NextResponse> {
+  return eeUnavailable();
+}

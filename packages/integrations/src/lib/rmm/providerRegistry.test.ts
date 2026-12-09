@@ -2,13 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { getAvailableRmmProviderRegistry, getRmmProviderMetadata } from './providerRegistry';
 
 describe('RMM provider registry', () => {
-  it('exposes Xcitium only in EE without advertising unverified alert support', () => {
+  it('exposes Xcitium only in EE, with monitor alert support', () => {
     expect(getRmmProviderMetadata('xcitium')).toMatchObject({
       badge: { label: 'Enterprise', variant: 'secondary' },
-      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: true, remoteActions: true },
     });
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('xcitium');
     expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('xcitium');
+  });
+  // Action1 has no alerts API; `events` is true because the four conditions
+  // are derived by polling the endpoint listing, not pushed by the vendor.
+  it('exposes Action1 only in EE, with remote desktop and derived condition alerts', () => {
+    expect(getRmmProviderMetadata('action1')).toMatchObject({
+      title: 'Action1', icon: 'action1', badge: { label: 'Enterprise', variant: 'secondary' },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: true, remoteActions: true },
+    });
+    expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('action1');
+    expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('action1');
   });
   it('T001: exposes Tanium metadata and capability flags', () => {
     const tanium = getRmmProviderMetadata('tanium');

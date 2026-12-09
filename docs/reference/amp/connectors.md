@@ -119,14 +119,23 @@ entries, agreements, invoices, and attachments are declared omissions.
 ### `mspmanager-odata`
 
 In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**
-and select all eight native feed files together. The browser accepts CSV, XLSX,
-and OData JSON using the feed names below, including `Users` for author lookup.
-It converts the set server-side through this connector, preserving cross-feed
-references, then opens the ordinary Configure → Preflight → Apply flow. No
-terminal, header renaming, or prebuilt AMP package is required. Missing,
-duplicate (including different formats of the same feed), and unknown files
-are rejected before staging. The combined upload uses the AMP size limit;
-temporary source files are removed after conversion, including failed uploads.
+and select either all eight native feed files together, or a single Excel
+workbook that holds the feeds as separate worksheets (the shape N-able's Excel
+route produces). Feed files may be CSV, XLSX, or OData JSON using the feed
+names below, including `Users` for author lookup. A workbook may have any file
+name: worksheets named after a feed are read as that feed, generically named
+worksheets are recognized by their columns, and worksheets that match no feed
+are ignored. The upload is converted server-side through this connector,
+preserving cross-feed references, then opens the ordinary Configure →
+Preflight → Apply flow. No terminal, header renaming, or prebuilt AMP package
+is required. Missing feeds (named in the error), duplicate feeds (including
+different formats of the same feed, or a feed sent both as a file and as a
+worksheet), worksheets that could match more than one feed, and unknown files
+are rejected before staging. The combined upload must fit the 100 MB migration
+upload limit, which the dialog checks before sending; if the converted package
+fails AMP validation, the dialog lists the validator's findings (up to 200)
+instead of a generic error. Temporary source files are removed after
+conversion, including failed uploads.
 The **Source account key** defaults to `default`. Reuse it for every export from
 that MSP Manager account; choose a different key only for a different source
 account. Identity is the destination tenant, source account key, entity type,

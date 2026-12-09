@@ -37,6 +37,7 @@ describe('tenant table manifest golden order', () => {
     expect(new Set(order).size).toBe(645);
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
   });
 
   it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {

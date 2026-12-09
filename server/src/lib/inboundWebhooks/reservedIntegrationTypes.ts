@@ -3,6 +3,7 @@ export const RESERVED_INBOUND_WEBHOOK_INTEGRATION_TYPES = [
   'tacticalrmm',
   'tactical_rmm',
   'xcitium',
+  'action1',
   'datto',
   'datto_rmm',
   'tanium',

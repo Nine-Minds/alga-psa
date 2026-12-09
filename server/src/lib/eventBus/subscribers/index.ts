@@ -42,6 +42,10 @@ import {
 } from './projectBillingPaymentStatusSubscriber';
 import { registerCoManagedRoutingSubscriber, unregisterCoManagedRoutingSubscriber } from './coManagedRoutingSubscriber';
 import { registerCoManagedSeatHandoffNotifications, unregisterCoManagedSeatHandoffNotifications } from '../../notifications/coManagedSeatNotifications';
+import {
+  registerBoardUnassignedEscalationSubscriber,
+  unregisterBoardUnassignedEscalationSubscriber,
+} from '../../notifications/boardUnassignedEscalationSweep';
 import { ENTITY_WEBHOOK_SUBSCRIBERS } from './entityWebhookSubscribers';
 import { registerThreecxPhonebookSubscriber, unregisterThreecxPhonebookSubscriber } from './threecxPhonebookSubscriber';
 
@@ -79,6 +83,7 @@ const REGISTRATIONS: SubscriberRegistration[] = [
   { name: 'coManagedRouting', register: registerCoManagedRoutingSubscriber },
   // Not a bus subscription: listens for seat handoffs the command announces after commit.
   { name: 'coManagedSeatHandoff', register: registerCoManagedSeatHandoffNotifications },
+  { name: 'boardUnassignedEscalation', register: registerBoardUnassignedEscalationSubscriber },
   // client / contact / client_location webhooks: one registry-driven subscriber per entity.
   ...ENTITY_WEBHOOK_SUBSCRIBERS.map((s) => ({ name: `webhook:${s.entity}`, register: () => s.register() })),
 ];
@@ -111,6 +116,7 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'threecxPhonebook', register: unregisterThreecxPhonebookSubscriber },
   { name: 'coManagedRouting', register: unregisterCoManagedRoutingSubscriber },
   { name: 'coManagedSeatHandoff', register: unregisterCoManagedSeatHandoffNotifications },
+  { name: 'boardUnassignedEscalation', register: unregisterBoardUnassignedEscalationSubscriber },
   ...ENTITY_WEBHOOK_SUBSCRIBERS.map((s) => ({ name: `webhook:${s.entity}`, register: () => s.unregister() })),
 ];
 

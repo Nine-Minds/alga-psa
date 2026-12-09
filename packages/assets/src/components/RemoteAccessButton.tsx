@@ -28,6 +28,7 @@ const providerTypes: Record<string, AssetRemoteConnectionType[]> = {
   tacticalrmm: ['splashtop', 'shell'], // Tactical's `control` URL is its desktop session.
   xcitium: ['splashtop'], // Opens the installed Xcitium desktop client.
   datto: ['splashtop'], // Datto Web Remote (device webRemoteUrl), shown as Remote Desktop.
+  action1: ['splashtop'], // Action1 browser remote desktop, Windows endpoints only.
 };
 
 function connectionLabel(type: AssetRemoteConnectionType, t: (key: string) => string): string {

@@ -215,15 +215,22 @@ A ticket can have a watch list — users and external email addresses that recei
 
 #### Ticket → Project Links
 
-A support ticket is often blocked on, or related to, a project task — an upgrade scheduled for next week, a hardware procurement in flight. `GET /api/v1/tickets/{id}/project-links` returns all the project tasks the ticket is linked to, so an automation watching a ticket no longer has to scan every project to find its dependencies.
+A support ticket is often blocked on, or related to, a project task — an upgrade scheduled for next week, a hardware procurement in flight. Ticket → project-task links are a full REST resource (and therefore available through the MCP integration): an automation can list a ticket's linked tasks without scanning every project, and can create, change and remove links that were previously only editable in the web app. Because a link decides where the ticket's time bills, every write changes billing as well as the relationship.
 
 | Method | Path | Purpose |
 |--------|------|-------|
 | `GET` | `/tickets/{id}/project-links` | List the project tasks linked to this ticket |
+| `POST` | `/tickets/{id}/project-links` | Link the ticket to a project task. `task_id` is required; the phase and project are resolved from the task. Optional `phase_id` must be the task's own phase (otherwise `400`). Optional `bill_under_project` defaults to `true`. Returns `201` with the link, or `409` when the ticket is already linked to that task |
+| `PATCH` | `/tickets/{id}/project-links/{linkId}` | Change `bill_under_project`, the only mutable field |
+| `DELETE` | `/tickets/{id}/project-links/{linkId}` | Remove the link. The ticket and task are untouched; the ticket's time is no longer attributed to the project |
 
-Each row includes the project, phase, and task the link points to, the task's resolved status (custom mapping name, then project status, then standard status), an `is_closed` flag, and the last time the task changed. Links to projects the caller does not have `project:read` access to are silently omitted from the response.
+**Linking at ticket create:** `POST /tickets` accepts an optional `project_task: { task_id, bill_under_project }`. The link is written in the same transaction as the ticket, so a task that does not exist, or that the caller cannot read or update, refuses the whole create and writes no ticket. `project_task` is create-only; later changes go through the routes above.
 
-**Permissions:** requires `ticket:read` and `project:read`.
+**Billing is resolved, not requested:** `bill_under_project` asks for the ticket's uninvoiced time to bill as project work. The billing resolver adds two conditions: the project must belong to the ticket's own client, and the ticket must have exactly one such link (a ticket linked into two projects attributes its time to neither). Every link in the response carries `bills_as_project_time`, the effective outcome — the same answer the ticket page's billing badge shows. Read it rather than assuming `bill_under_project` settles the question.
+
+Each row includes the project, phase, and task the link points to, the task's resolved status (custom mapping name, then project status, then standard status), an `is_closed` flag, and the last time the task changed. Links to projects the caller does not have `project:read` access to are silently omitted from the response, and a `linkId` that belongs to another ticket returns `404`.
+
+**Permissions:** reading requires `ticket:read` and `project:read`. Creating, updating and deleting require `project:update` and `ticket:read`, and the project must be readable by the caller — the read decision is taken before anything is written, so a caller cannot end up with a link written and a `404` response. The inline `project_task` on ticket create also requires `project:update`; for act-as requests the permission must be held by both the effective user and the principal.
 
 #### Ticket Templates
 
@@ -449,15 +456,19 @@ Size errors name the limit that applied and point to the `url` source or the upl
 ### Enterprise Edition APIs
 - **Tenant Provisioning API:** Enables partner-driven tenant management. See [tenant_provisioning_api.md](tenant_provisioning_api.md) for details.
 - **Hudu Integration Status:** `GET /api/integrations/hudu` returns connection health for the tenant's Hudu integration: `status`, `baseUrl`, `connectedAt`, `lastSyncedAt`, and `passwordAccess` (whether the Hudu API key can reach the password endpoints). Connection setup, company mapping, and asset layout mapping are configured through the AlgaPSA UI at **Settings → Integrations → Hudu**, not via REST. Requires the `system_settings` read permission; available on EE deployments with the Hudu feature enabled. See [hudu.md](../integrations/hudu.md) for the full admin guide.
-- **Appliance Console API (EE only):** Manages on-premise appliance installations for Enterprise Edition deployments. Three endpoints are available under `/api/v1/appliance-installs/`:
+- **Appliance Console API (EE only):** Manages on-premise appliance installations. Nine Minds operators only: the `x-api-key` must belong to the master billing tenant, and the key's owner must hold the `system_settings` update permission. Anything else gets `403`. Endpoints under `/api/v1/appliance-installs`:
 
   | Method | Path | Purpose |
   |--------|------|--------|
-  | `GET` | `/api/v1/appliance-installs` | List appliance installs visible to the authenticated tenant |
-  | `GET` | `/api/v1/appliance-installs/{tenantId}` | Retrieve details for a specific appliance install by tenant ID |
-  | `POST` | `/api/v1/appliance-installs/access` | Log an access event for an appliance install |
+  | `GET`, `POST` | `/` | List appliance installs; create an appliance tenant |
+  | `GET`, `POST` | `/{tenantId}` | Retrieve one install; update it (`{ "__method": "PATCH", ... }`) |
+  | `GET` | `/{tenantId}/billing`, `/{tenantId}/audit` | Subscription state; operator action history |
+  | `POST` | `/{tenantId}/{action}` | `extend-pro`, `entitlement`, `status`, `revoke`, `pause-billing`, `resume-billing`, `airgap-key`, `reissue-install-code`, `reissue-activation-code` |
+  | `POST` | `/{tenantId}/appliances/{applianceId}/revoke` | Revoke one appliance's credential |
+  | `GET` | `/workflows/{workflowId}` | Poll an action started by one of the `POST`s above (they return `202`) |
+  | `POST` | `/access` | Log that an operator opened the console |
 
-  Community Edition deployments respond to all three endpoints with `501 Not Implemented` and the message `"Appliance console is only available in Enterprise Edition."` CORS preflight (`OPTIONS`) requests return `204 No Content` in both editions.
+  Community Edition deployments respond with `403` and the edition-gate body.
 
 ## 7. Development Guidelines
 

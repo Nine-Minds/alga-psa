@@ -756,7 +756,9 @@
       "Auto", "Normal (400)", "auto | 50% | 120px", "In",
       "Presentation",
       "Xcitium",
-      "{{devices}}; {{contacts}}."
+      "{{devices}}; {{contacts}}.",
+      "Action1",
+      "Region: {{region}}"
     ],
     "caseInsensitive": [
       "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"

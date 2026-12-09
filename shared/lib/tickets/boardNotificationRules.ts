@@ -356,6 +356,25 @@ export async function loadBoardNotificationRules(
 }
 
 /**
+ * All enabled rules for a tenant that configure an unassigned escalation threshold,
+ * hydrated in a single batched pass.
+ */
+export async function loadEnabledUnassignedEscalationRules(
+  conn: Conn,
+  tenant: string
+): Promise<BoardNotificationRule[]> {
+  const rows = await tenantDb(conn, tenant)
+    .table('board_notification_rules')
+    .select(...RULE_COLUMNS)
+    .where({ is_enabled: true })
+    .whereNotNull('unassigned_escalation_minutes')
+    .orderBy('board_id', 'asc')
+    .orderBy('created_at', 'asc')
+    .orderBy('rule_id', 'asc');
+  return hydrateRules(conn, tenant, rows);
+}
+
+/**
  * Enabled rules that fire for the trigger and pass the optional ticket context filters.
  * - created: rules on the board with `notify_on_create`.
  * - status_entered: rules naming the status, whose board is the status's board
@@ -576,26 +595,22 @@ async function filterSafeNonPrincipalAddresses(
 }
 
 /**
- * Resolve the audience of every rule matching the trigger (and optional ticket
- * context filters), partitioned by delivery channel and deduped across rules,
+ * Resolve the audience for a specific set of hydrated board notification rules,
+ * partitioned by delivery channel and deduped across the supplied rules,
  * minus `excludeUserIds`.
  *
- * - `emailUsers` / `emailAddresses`: resolved from rules with `deliver_email = true`.
- * - `inAppUsers`: resolved from rules with `deliver_in_app = true`.
- * - `chatChannels`: collected from all matching rules regardless of email/in-app toggles.
- * - `users`: backward-compatible deduped union of `emailUsers` and `inAppUsers`.
- * - `addresses`: backward-compatible alias of `emailAddresses`.
+ * Callers that evaluate rules individually (such as the unassigned escalation
+ * sweep, where each rule has its own threshold and repeat schedule) pass `[rule]`
+ * so recipients are never leaked across rules that are not due.
  */
-export async function resolveBoardNotificationAudience(
+export async function resolveBoardNotificationAudienceForRules(
   conn: Conn,
   tenant: string,
-  trigger: BoardNotificationTrigger,
+  rules: BoardNotificationRule[],
   options: {
     excludeUserIds?: Iterable<string | null | undefined>;
-    ticketContext?: BoardNotificationTicketContext;
   } = {}
 ): Promise<BoardNotificationAudience> {
-  const rules = await loadMatchingRules(conn, tenant, trigger, options.ticketContext);
   if (rules.length === 0) {
     return {
       users: [],
@@ -780,4 +795,30 @@ export async function resolveBoardNotificationAudience(
     emailAddresses,
     chatChannels,
   };
+}
+
+/**
+ * Resolve the audience of every rule matching the trigger (and optional ticket
+ * context filters), partitioned by delivery channel and deduped across rules,
+ * minus `excludeUserIds`.
+ *
+ * - `emailUsers` / `emailAddresses`: resolved from rules with `deliver_email = true`.
+ * - `inAppUsers`: resolved from rules with `deliver_in_app = true`.
+ * - `chatChannels`: collected from all matching rules regardless of email/in-app toggles.
+ * - `users`: backward-compatible deduped union of `emailUsers` and `inAppUsers`.
+ * - `addresses`: backward-compatible alias of `emailAddresses`.
+ */
+export async function resolveBoardNotificationAudience(
+  conn: Conn,
+  tenant: string,
+  trigger: BoardNotificationTrigger,
+  options: {
+    excludeUserIds?: Iterable<string | null | undefined>;
+    ticketContext?: BoardNotificationTicketContext;
+  } = {}
+): Promise<BoardNotificationAudience> {
+  const rules = await loadMatchingRules(conn, tenant, trigger, options.ticketContext);
+  return resolveBoardNotificationAudienceForRules(conn, tenant, rules, {
+    excludeUserIds: options.excludeUserIds,
+  });
 }

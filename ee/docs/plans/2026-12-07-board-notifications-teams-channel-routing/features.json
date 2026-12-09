@@ -80,7 +80,7 @@
   {
     "id": "F014",
     "description": "Teams bot handler captures conversationUpdate and installationUpdate activities when the bot is added to a team or channel and persists trusted channel conversation references (conversation_id, service_url, team_id, channel name metadata) into teams_conversation_references.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {
@@ -158,25 +158,25 @@
   {
     "id": "F027",
     "description": "Unassigned escalation sweep (boardUnassignedEscalationSweep.ts) evaluates open unassigned tickets on boards with enabled escalation rules, applies rule filters, and enforces unassigned_escalation_minutes, optional escalation_repeat_minutes, and escalation_max_reminders via atomic idempotent upserts in board_notification_rule_escalations.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {
     "id": "F028",
     "description": "Unassigned escalation sweep dispatches reminders across each rule's configured channels: in-app/mobile push (ticket-board-unassigned-escalation), email (Board Ticket Unassigned Escalation), and chat_channel providers (eventKind = 'unassigned_escalation' with elapsed minutes and reminder count).",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {
     "id": "F029",
     "description": "Assigning or closing a ticket immediately stops future unassigned escalation reminders, and TICKET_UNASSIGNED resets the ticket's board_notification_rule_escalations rows so newly unassigned tickets re-enter escalation tracking.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {
     "id": "F030",
     "description": "Maintenance job board-unassigned-escalation-sweep runs every 5 minutes across SERVER_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES, registerServerMaintenanceJobs.ts (with a TenantSelector filtering to tenants with active escalation rules), and CE pg-boss schedule parity.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {

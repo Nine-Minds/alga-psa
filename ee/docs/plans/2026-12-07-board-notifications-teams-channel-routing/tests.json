@@ -38,7 +38,7 @@
   {
     "id": "T007",
     "description": "DB integration (S3): Teams bot conversationUpdate/installationUpdate handler persists channel conversation_id, trusted service_url, team_id, and channel display metadata in teams_conversation_references and rejects untrusted service URLs.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F014"]
   },
   {
@@ -80,13 +80,13 @@
   {
     "id": "T014",
     "description": "DB integration (S5): boardUnassignedEscalationSweep dispatches reminders across configured channels once unassigned_escalation_minutes elapses, honors repeat interval and escalation_max_reminders, skips automated/filtered-out tickets, halts immediately on assignment or closure, and resets cleanly on TICKET_UNASSIGNED.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F027", "F028", "F029"]
   },
   {
     "id": "T015",
     "description": "Unit/parity (S5): board-unassigned-escalation-sweep is registered in SERVER_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES, and CE maintenance schedules, and its TenantSelector skips tenants without active escalation rules.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F030"]
   },
   {
