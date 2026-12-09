@@ -517,6 +517,25 @@ describe('MicrosoftGraphAdapter subscription hygiene', () => {
     }
   });
 
+  it('T001b: allows private-network HTTPS callback hosts when MICROSOFT_GRAPH_BASE_URL points at a custom emulator', () => {
+    vi.stubEnv('MICROSOFT_GRAPH_BASE_URL', 'http://algasim:4010/v1.0');
+
+    expect(getNonPublicWebhookUrlReason('https://calendar-callback:3443/api/email/webhooks/microsoft')).toBeNull();
+    expect(getNonPublicWebhookUrlReason('https://192.168.1.50/api/email/webhooks/microsoft')).toBeNull();
+    expect(getNonPublicWebhookUrlReason('https://alga.internal/api/email/webhooks/microsoft')).toBeNull();
+
+    // Non-HTTPS and localhost/loopback remain rejected even under a custom Graph base URL
+    expect(getNonPublicWebhookUrlReason('http://calendar-callback:3443/api/email/webhooks/microsoft')).toEqual(expect.any(String));
+    expect(getNonPublicWebhookUrlReason('https://localhost:3443/api/email/webhooks/microsoft')).toEqual(expect.any(String));
+    expect(getNonPublicWebhookUrlReason('https://127.0.0.1:3443/api/email/webhooks/microsoft')).toEqual(expect.any(String));
+    expect(getNonPublicWebhookUrlReason('https://[::1]:3443/api/email/webhooks/microsoft')).toEqual(expect.any(String));
+
+    // Microsoft cloud Graph endpoints still reject single-label and private-network callback hosts
+    vi.stubEnv('MICROSOFT_GRAPH_BASE_URL', 'https://graph.microsoft.com/v1.0');
+    expect(getNonPublicWebhookUrlReason('https://calendar-callback:3443/api/email/webhooks/microsoft')).toEqual(expect.any(String));
+    expect(getNonPublicWebhookUrlReason('https://192.168.1.50/api/email/webhooks/microsoft')).toEqual(expect.any(String));
+  });
+
   it('detects shared/delegated mailboxes only after /me is loaded and differs from config.mailbox', async () => {
     const sharedAdapter = new MicrosoftGraphAdapter({
       ...config(),

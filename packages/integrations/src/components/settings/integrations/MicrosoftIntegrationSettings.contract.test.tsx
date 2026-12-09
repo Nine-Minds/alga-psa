@@ -568,10 +568,9 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(mailboxInput.value).toBe('https://psa.example.com/api/auth/microsoft/callback');
     expect(setupInput.value).toBe('https://psa.example.com/api/auth/microsoft/email-setup/callback');
 
-    const copyMailboxBtn = document.getElementById('microsoft-email-copy-redirect-uri-button') as HTMLButtonElement;
-    const copySetupBtn = document.getElementById('microsoft-email-copy-setup-redirect-uri-button') as HTMLButtonElement;
-    expect(copyMailboxBtn).not.toBeNull();
-    expect(copySetupBtn).not.toBeNull();
+    const copyButtons = within(dialog).getAllByRole('button', { name: 'Copy' });
+    expect(copyButtons).toHaveLength(2);
+    const [copyMailboxBtn, copySetupBtn] = copyButtons;
 
     await user.click(copyMailboxBtn);
     expect(writeText).toHaveBeenCalledWith('https://psa.example.com/api/auth/microsoft/callback');

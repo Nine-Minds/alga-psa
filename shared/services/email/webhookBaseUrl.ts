@@ -1,3 +1,5 @@
+import { getMicrosoftGraphBaseUrl } from './microsoftGraphEndpoints';
+
 /**
  * Resolve the public base URL for inbound email webhook endpoints.
  *
@@ -30,6 +32,26 @@ export function getEmailWebhookBaseUrl(): string {
     .replace(/^(https:\/\/)www\.algapsa\.com\b/i, '$1algapsa.com');
 }
 
+const MICROSOFT_CLOUD_GRAPH_HOSTS = new Set([
+  'graph.microsoft.com',
+  'graph.microsoft.us',
+  'dod-graph.microsoft.us',
+  'microsoftgraph.chinacloudapi.cn',
+]);
+
+function isUsingCustomMicrosoftGraphEndpoint(): boolean {
+  const configured = (process.env.MICROSOFT_GRAPH_BASE_URL || '').trim();
+  if (!configured) {
+    return false;
+  }
+  try {
+    const host = new URL(getMicrosoftGraphBaseUrl()).hostname.toLowerCase().replace(/\.+$/, '');
+    return !MICROSOFT_CLOUD_GRAPH_HOSTS.has(host);
+  } catch {
+    return false;
+  }
+}
+
 const NON_PUBLIC_HOST_SUFFIXES = [
   '.local',
   '.internal',
@@ -49,13 +71,19 @@ function parseIpv4Octets(host: string): [number, number, number, number] | null 
   return [octets[0], octets[1], octets[2], octets[3]];
 }
 
-function getNonPublicIpv4Reason(octets: [number, number, number, number]): string | null {
+function getNonPublicIpv4Reason(
+  octets: [number, number, number, number],
+  allowPrivateNetwork: boolean
+): string | null {
   const [a, b] = octets;
   if (a === 127) {
     return 'Webhook notification URL targets a loopback IP address';
   }
   if (a === 0) {
     return 'Webhook notification URL targets an unspecified IP address';
+  }
+  if (allowPrivateNetwork) {
+    return null;
   }
   if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) {
     return 'Webhook notification URL targets a private IP address';
@@ -105,7 +133,7 @@ function parseIpv6Groups(raw: string): number[] | null {
   return [...left, ...Array<number>(missing).fill(0), ...right];
 }
 
-function getNonPublicIpv6Reason(host: string): string | null {
+function getNonPublicIpv6Reason(host: string, allowPrivateNetwork: boolean): string | null {
   const groups = parseIpv6Groups(host);
   if (!groups) {
     return 'Webhook notification URL has an invalid IPv6 host';
@@ -124,7 +152,10 @@ function getNonPublicIpv6Reason(host: string): string | null {
       (groups[7] >> 8) & 0xff,
       groups[7] & 0xff,
     ];
-    return getNonPublicIpv4Reason(octets);
+    return getNonPublicIpv4Reason(octets, allowPrivateNetwork);
+  }
+  if (allowPrivateNetwork) {
+    return null;
   }
   if ((groups[0] & 0xfe00) === 0xfc00) {
     return 'Webhook notification URL targets a private IPv6 ULA address';
@@ -140,6 +171,11 @@ function getNonPublicIpv6Reason(host: string): string | null {
  * not eligible for Microsoft Graph push delivery (missing, malformed,
  * non-HTTPS, localhost/loopback, private/link-local/ULA IP, or non-public
  * hostname). Returns null for valid public HTTPS URLs.
+ *
+ * When MICROSOFT_GRAPH_BASE_URL points at a custom/local Graph emulator instead
+ * of Microsoft's public Graph cloud, private-network and single-label HTTPS
+ * callback hosts (e.g., https://calendar-callback:3443) remain eligible while
+ * missing, malformed, non-HTTPS, and localhost/loopback URLs are still rejected.
  */
 export function getNonPublicWebhookUrlReason(url: string | undefined): string | null {
   const trimmed = typeof url === 'string' ? url.trim() : '';
@@ -164,17 +200,23 @@ export function getNonPublicWebhookUrlReason(url: string | undefined): string | 
     return 'Webhook notification URL is missing a host';
   }
 
-  if (host === 'localhost') {
+  if (host === 'localhost' || host.endsWith('.localhost')) {
     return 'Webhook notification URL targets localhost';
   }
 
+  const allowPrivateNetwork = isUsingCustomMicrosoftGraphEndpoint();
+
   if (host.includes(':')) {
-    return getNonPublicIpv6Reason(host);
+    return getNonPublicIpv6Reason(host, allowPrivateNetwork);
   }
 
   const ipv4Octets = parseIpv4Octets(host);
   if (ipv4Octets) {
-    return getNonPublicIpv4Reason(ipv4Octets);
+    return getNonPublicIpv4Reason(ipv4Octets, allowPrivateNetwork);
+  }
+
+  if (allowPrivateNetwork) {
+    return null;
   }
 
   if (!host.includes('.')) {
