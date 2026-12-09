@@ -20,6 +20,7 @@ import { initializeJobRunner } from './initializeJobRunner';
 import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanupHandler';
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
+import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
 // (packages/types/src/constants/maintenanceFanoutSchedules.ts). They are
@@ -32,6 +33,16 @@ const tenantsWithHuduAutoSync: TenantSelector = async (db) => {
   const mod = await import('@enterprise/lib/integrations/hudu/tenantSync');
   return typeof mod.listHuduAutoSyncTenants === 'function' ? mod.listHuduAutoSyncTenants(db) : [];
 };
+
+/** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
+export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) => db
+  .unscoped<{ tenant: string; is_enabled: boolean; unassigned_escalation_minutes: number | null }>(
+    'board_notification_rules',
+    'maintenance fanout narrows board unassigned escalation sweep to tenants with an enabled escalation rule',
+  )
+  .where({ is_enabled: true })
+  .whereNotNull('unassigned_escalation_minutes')
+  .distinct('tenant');
 
 let registered = false;
 
@@ -113,6 +124,13 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: (tenantId) => generateRecurringTicketsHandler({ tenantId }),
     tenants: tenantsWithActiveRecurringTickets,
+    concurrency: 5,
+  });
+  // Narrow to tenants with an enabled unassigned escalation rule: most tenants have none, and the sweep runs every 5 minutes.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.boardUnassignedEscalationSweep, {
+    scope: 'tenant',
+    run: (tenantId) => runBoardUnassignedEscalationSweep({ tenantId }),
+    tenants: tenantsWithBoardUnassignedEscalationRules,
     concurrency: 5,
   });
   // Converges per-integration RMM polling schedules with rmm_integrations.

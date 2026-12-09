@@ -176,7 +176,7 @@
   {
     "id": "F030",
     "description": "Maintenance job board-unassigned-escalation-sweep runs every 5 minutes across SERVER_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES, registerServerMaintenanceJobs.ts (with a TenantSelector filtering to tenants with active escalation rules), and CE pg-boss schedule parity.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 2. Board Notification Rules Schema, Filtering, Delivery Toggles & Escalations (CE)", "Implementation Stages & Slice Dependency Architecture > S5"]
   },
   {
