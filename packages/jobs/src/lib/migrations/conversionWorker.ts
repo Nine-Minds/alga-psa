@@ -20,10 +20,31 @@ import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
-import { Worker } from 'node:worker_threads';
+import type { Worker } from 'node:worker_threads';
 import type { AmpDiagnostic, AmpValidationResult } from '@alga-psa/migration-sdk';
 import { CONVERSION_WORKER_MEMORY_LIMIT_MB } from './conversionThresholds';
 import type { MigrationFailureCode } from './migrationFailure';
+
+/**
+ * `Worker` comes from the runtime, not from an import, and that is load-bearing.
+ *
+ * A bundler that can see `new Worker(entry)` with `entry` computed at runtime
+ * has to assume any module in its graph could be that entry. Turbopack — what
+ * `next dev` compiles with — answers by requiring every file in the repo to be
+ * an evaluatable worker entry, and gives up on the first `CHANGELOG.md`,
+ * `.woff2` or `.module.css` it reaches ("Unknown module type"). Because this
+ * module is reachable from `server/src/instrumentation.ts` through the job
+ * handler registry, that failure landed on the instrumentation compile and the
+ * dev server answered 500 on every route, `/api/health` included.
+ *
+ * The thread entry is a file located on disk at runtime (see the module
+ * comment), so the spawn has no business inside a bundle either:
+ * `process.getBuiltinModule` hands over `node:worker_threads` with no import
+ * for a bundler to follow. Node has it from 22.3; this repo requires >= 22.
+ */
+const workerThreads = process.getBuiltinModule('node:worker_threads') as
+  | typeof import('node:worker_threads')
+  | undefined;
 
 /**
  * Backstop for a thread that is making no progress. Deliberately far above any
@@ -268,6 +289,11 @@ export async function runConversionTask(
   task: ConversionTask,
   options: RunConversionTaskOptions = {},
 ): Promise<ConversionSuccess> {
+  const WorkerThread = workerThreads?.Worker;
+  if (!WorkerThread) {
+    throw new ConversionWorkerError('conversion_worker_unavailable',
+      'This runtime does not expose node:worker_threads, so a conversion has no thread to run in');
+  }
   const entry = conversionWorkerEntry();
   const loader = sourceLoader();
   const memoryLimitMb = options.memoryLimitMb ?? CONVERSION_WORKER_MEMORY_LIMIT_MB;
@@ -278,7 +304,7 @@ export async function runConversionTask(
     const releaseHeapFlag = suspendHostHeapFlag(options.hostHeapFlagMb ?? startupHeapFlagMb);
     let worker: Worker;
     try {
-      worker = new Worker(entry, {
+      worker = new WorkerThread(entry, {
         workerData: { task, heapCeilingMb },
         // The thread resolves the connector sources itself: module customization
         // hooks are not inherited across the boundary.

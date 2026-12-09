@@ -2,8 +2,10 @@
  * The conversion worker thread, for real: no mocks, a generated ConnectWise
  * export on disk, and the same entry `migration_prepare` starts.
  *
- * Five claims are checked here because they are the reason the thread exists
+ * Six claims are checked here because they are the reason the thread exists
  * (F019, F020, NFR1, NFR3):
+ *   - the spawn stays out of a bundler's module graph, so compiling the host
+ *     does not treat every file in the repository as a candidate entry,
  *   - the host's event loop keeps answering a timer while conversion runs,
  *   - a conversion that needs more heap than its ceiling fails that job with
  *     the memory reason and leaves the host process running,
@@ -12,7 +14,7 @@
  *   - a thread that finds no ceiling in effect refuses the work,
  *   - the entry is findable from the working directory a host actually has.
  */
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
@@ -55,6 +57,22 @@ describe('migration conversion in a worker thread', () => {
 
   afterAll(async () => {
     await rm(directory, { recursive: true, force: true });
+  });
+
+  it('takes its Worker from the runtime, so no bundler adopts the repo as worker entries', async () => {
+    // Turbopack (`next dev`) answers `new Worker(<runtime path>)` by requiring
+    // every module in its graph to be an evaluatable worker entry, and gives up
+    // on the first CHANGELOG.md or .woff2 it reaches. This module is reachable
+    // from server/src/instrumentation.ts through the handler registry, so that
+    // failure landed on the instrumentation compile and the dev server answered
+    // 500 on every route, /api/health included.
+    const source = await readFile(
+      join(import.meta.dirname, '../../../../../packages/jobs/src/lib/migrations/conversionWorker.ts'),
+      'utf8',
+    );
+    expect(source).toMatch(/import type \{ Worker \} from 'node:worker_threads'/);
+    expect(source).not.toMatch(/^import \{[^}]*\bWorker\b[^}]*\} from 'node:worker_threads'/m);
+    expect(source).toContain("process.getBuiltinModule('node:worker_threads')");
   });
 
   it('finds its entry from this working directory and can load the connectors there', async () => {
