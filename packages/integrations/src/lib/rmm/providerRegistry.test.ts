@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { getAvailableRmmProviderRegistry, getRmmProviderMetadata } from './providerRegistry';
 
 describe('RMM provider registry', () => {
-  it('exposes Xcitium only in EE without advertising unverified alert support', () => {
+  it('exposes Xcitium only in EE, with monitor alert support', () => {
     expect(getRmmProviderMetadata('xcitium')).toMatchObject({
       badge: { label: 'Enterprise', variant: 'secondary' },
-      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: true, remoteActions: true },
     });
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('xcitium');
     expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('xcitium');

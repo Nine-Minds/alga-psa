@@ -1,6 +1,6 @@
 import type { NormalizedRmmExternalDeviceSnapshot } from '@alga-psa/shared/rmm/contracts';
 import type { RmmStorageInfo } from '@alga-psa/types';
-import type { XcitiumDevice } from './contracts';
+import type { XcitiumDevice, XcitiumDeviceSummary, XcitiumSecurityStatus } from './contracts';
 
 /** Current inventory separates the readable OS name from its numeric build version. */
 export function getXcitiumOsName(device: XcitiumDevice): string | undefined {
@@ -22,7 +22,31 @@ const isoFromUnixSeconds = (seconds: number | undefined): string | undefined => 
   return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
 };
 
-export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string): NormalizedRmmExternalDeviceSnapshot {
+/** Derived like the Level mapper: only an online device has a running uptime. */
+const uptimeSince = (lastRebootAt: string | undefined, online: boolean, now: number): number | undefined => {
+  const since = lastRebootAt ? Date.parse(lastRebootAt) : NaN;
+  return online && Number.isFinite(since) ? Math.max(0, Math.floor((now - since) / 1000)) : undefined;
+};
+
+/** In the vocabulary the asset screens read: 'active' is healthy, 'at_risk' is
+ * flagged. Not installed, sandbox and conflicting reports stay 'unknown'.
+ */
+export function xcitiumAntivirusStatus(security: XcitiumSecurityStatus | undefined): string | undefined {
+  if (!security) return undefined;
+  if (security.antivirusInstalled === false) return 'unknown';
+  if (security.antivirus === 'active') return 'active';
+  if (security.antivirus === 'error' || security.antivirus === 'not_active') return 'at_risk';
+  return 'unknown';
+}
+
+const REBOOT_INFO_KEYS = ['rebootRequired', 'lastRebootReason'] as const;
+const SECURITY_INFO_KEYS = ['antivirusState', 'firewallStatus', 'containmentStatus', 'malwareStatus',
+  'virusDbState', 'lastScanState', 'lastScanAt'] as const;
+
+export interface XcitiumDeviceHealth { summary?: XcitiumDeviceSummary; security?: XcitiumSecurityStatus }
+
+export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string, health: XcitiumDeviceHealth = {}, now = Date.now()): NormalizedRmmExternalDeviceSnapshot {
+  const { summary, security } = health;
   const os = getXcitiumOsName(device) ?? '';
   const timestamp = device.was_active_at ?? device.last_logged_at;
   const memoryUsedMb = nonNegativeNumber(device.ram?.usage_mb);
@@ -47,6 +71,17 @@ export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string): 
   retain('enrolledAt', isoFromUnixSeconds(device.added_at));
   retain('edrInstalled', device.is_edr_installed);
   retain('edrAvailable', device.is_edr_available);
+  retain('rebootRequired', summary?.rebootRequired);
+  retain('lastRebootReason', summary?.lastRebootReason);
+  if (security) {
+    retain('antivirusState', security.antivirus);
+    retain('firewallStatus', security.firewall);
+    retain('containmentStatus', security.containment);
+    retain('malwareStatus', security.malware);
+    retain('virusDbState', security.virusDb);
+    retain('lastScanState', security.lastScanState);
+    retain('lastScanAt', security.lastScanAt);
+  }
   const diskUsage = device.disks?.flatMap((disk, index): RmmStorageInfo[] => {
     if (!disk.size || !Number.isFinite(disk.size) || disk.size < 0) return [];
     const entry: RmmStorageInfo = { name: disk.name ?? `Disk ${index + 1}`, total_gb: Math.round(disk.size / 1024 * 100) / 100 };
@@ -75,12 +110,47 @@ export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string): 
       currentUser: device.logged_in_user?.trim() || undefined,
       osType: os || undefined, osVersion: device.os_version, agentVersion: device.agent_version,
       pendingPatches, pendingOsPatches, pendingSoftwarePatches,
-      // The security client is documented, its status codes are not: name the
-      // product only and leave antivirusStatus unset rather than guess health.
+      lastRebootAt: summary?.lastRebootAt,
+      uptimeSeconds: uptimeSince(summary?.lastRebootAt, device.is_online === true, now),
+      // Health comes from the v2 code tables only; the v1 securityClientStatus
+      // and active_components codes stay undocumented and uninterpreted.
+      antivirusStatus: xcitiumAntivirusStatus(security),
       antivirusProduct: device.is_ces_installed === true ? 'Xcitium Client Security' : undefined,
       systemInfo: Object.keys(systemInfo).length > 0 ? systemInfo : undefined },
     // The owner is an enrollment identity, not the current signed-in user.
     // Preserve only selected fields, never raw payloads containing mdm_token.
     metadata: { owner: device.owner ?? null, uuid: device.uuid ?? null },
   };
+}
+
+export interface XcitiumStoredHealth {
+  last_reboot_at?: Date | string | null;
+  antivirus_status?: string | null;
+  system_info?: unknown;
+}
+
+/** Shared ingestion writes these columns unconditionally, so a failed v2 read
+ * carries the stored values forward instead of clearing them.
+ */
+export function carryForwardXcitiumHealth(snapshot: NormalizedRmmExternalDeviceSnapshot, stored: XcitiumStoredHealth,
+  failed: { summary: boolean; security: boolean }, online: boolean, now = Date.now()): void {
+  const extension = snapshot.extension ??= {};
+  let info: unknown = stored.system_info;
+  if (typeof info === 'string') { try { info = JSON.parse(info); } catch { info = undefined; } }
+  const storedInfo = info && typeof info === 'object' && !Array.isArray(info) ? info as Record<string, unknown> : {};
+  const systemInfo: Record<string, unknown> = { ...extension.systemInfo };
+  const keep = (keys: readonly string[]) => keys.forEach(key => {
+    if (storedInfo[key] !== undefined) systemInfo[key] = storedInfo[key];
+  });
+  if (failed.summary) {
+    const lastReboot = stored.last_reboot_at ? new Date(stored.last_reboot_at) : undefined;
+    extension.lastRebootAt = lastReboot && Number.isFinite(lastReboot.getTime()) ? lastReboot.toISOString() : undefined;
+    extension.uptimeSeconds = uptimeSince(extension.lastRebootAt ?? undefined, online, now);
+    keep(REBOOT_INFO_KEYS);
+  }
+  if (failed.security) {
+    extension.antivirusStatus = stored.antivirus_status ?? undefined;
+    keep(SECURITY_INFO_KEYS);
+  }
+  extension.systemInfo = Object.keys(systemInfo).length > 0 ? systemInfo : undefined;
 }

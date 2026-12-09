@@ -3589,6 +3589,7 @@
         "emptyCompanies": "Geen bedrijven gevonden. Klik op Bedrijven synchroniseren om ze uit Xcitium te laden.",
         "noMatches": "Geen bedrijven komen overeen met uw zoekopdracht of filter.",
         "capabilitiesHelp": "Bekijk de apparaten van elk bedrijf en importeer uw selectie. De geplande apparaatsynchronisatie van de integratie vernieuwt alleen geïmporteerde apparaten voor alle toegewezen bedrijven. Extern bureaublad opent de geïnstalleerde Xcitium-client.",
+        "monitorAlertsHelp": "Monitorwaarschuwingen: schakel hieronder Waarschuwingspolling in om de Xcitium-monitors van geïmporteerde apparaten te controleren. Een geactiveerde monitor wordt een waarschuwing, uw waarschuwingsregels bepalen of er een ticket wordt geopend, en de waarschuwing wordt opgelost zodra Xcitium meldt dat de monitor is hersteld. Elke controle doet één aanroep naar Xcitium per geïmporteerd apparaat. Antivirus- en EDR-detecties zijn niet inbegrepen.",
         "selectedClient": "de geselecteerde klant",
         "viewDevices": "Apparaten bekijken",
         "devices": {

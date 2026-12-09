@@ -54,6 +54,36 @@ export const deviceSchema = z.object({
 export type XcitiumCompany = z.infer<typeof companySchema>;
 export type XcitiumDevice = z.infer<typeof deviceSchema>;
 
+/** Identity-verified v2 device summary (`GET /devices/{id}/summary`). */
+export interface XcitiumDeviceSummary {
+  id: number;
+  uuid: string;
+  osType: number;
+  rebootRequired?: boolean;
+  lastRebootAt?: string;
+  lastRebootReason?: string;
+}
+
+// v2 specification code tables, decoded to readable names. Codes outside the
+// tables decode to 'unknown' and are never guessed.
+export const XCITIUM_COMPONENT_STATES = { [-1]: 'error', 1: 'active', 2: 'not_active', 3: 'not_installed', 4: 'sandbox_with_baseline' } as const;
+export const XCITIUM_MALWARE_STATUSES = { 1: 'unknown', 2: 'requires_attention', 3: 'none_detected' } as const;
+export const XCITIUM_VIRUS_DB_STATES = { 0: 'unknown', 1: 'complete', 2: 'updating', 3: 'sent', 4: 'aborted', 5: 'failed', 6: 'empty_db' } as const;
+export const XCITIUM_SCAN_STATES = { 0: 'unknown', 1: 'complete', 2: 'in_progress', 3: 'failed', 5: 'canceled', 7: 'starting' } as const;
+type Decoded<T> = T[keyof T] | 'unknown';
+
+/** One device's Client Security state (`POST /devices/load-with-ccs-details`). */
+export interface XcitiumSecurityStatus {
+  antivirusInstalled?: boolean;
+  antivirus: Decoded<typeof XCITIUM_COMPONENT_STATES>;
+  firewall: Decoded<typeof XCITIUM_COMPONENT_STATES>;
+  containment: Decoded<typeof XCITIUM_COMPONENT_STATES>;
+  malware: Decoded<typeof XCITIUM_MALWARE_STATUSES>;
+  virusDb: Decoded<typeof XCITIUM_VIRUS_DB_STATES>;
+  lastScanState: Decoded<typeof XCITIUM_SCAN_STATES>;
+  lastScanAt?: string;
+}
+
 export class XcitiumError extends Error {
   constructor(message: string) { super(message); this.name = 'XcitiumError'; }
 }

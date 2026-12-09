@@ -19,6 +19,7 @@ import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
+import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
 import { getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies,
   updateXcitiumMapping, disconnectXcitium } from '../../../lib/actions/integrations/xcitiumActions';
 
@@ -203,6 +204,10 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
       </CardContent>
     </Card>
     {settings?.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}
+    {settings?.hasToken && settings.isActive && settings.integrationId && <>
+      <Alert><AlertDescription>{t('integrations.rmm.xcitium.monitorAlertsHelp', { defaultValue: 'Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.' })}</AlertDescription></Alert>
+      <RmmAlertAutomationSettings integrationId={settings.integrationId} provider="xcitium" />
+    </>}
     {importMapping && <XcitiumDeviceBrowser key={importMapping.mapping_id} mapping={importMapping}
       onClose={() => setImportMapping(null)} onImported={load} />}
     {renderQuickAddClient({

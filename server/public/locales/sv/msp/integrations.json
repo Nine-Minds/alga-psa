@@ -3612,6 +3612,7 @@
         "emptyCompanies": "Inga företag hittades. Klicka på ”Synkronisera företag” för att läsa in dem från Xcitium.",
         "noMatches": "Inga företag matchar din sökning eller ditt filter.",
         "capabilitiesHelp": "Bläddra bland varje företags enheter och importera de markerade enheterna. Integrationens schema för enhetssynkronisering uppdaterar endast importerade enheter för alla mappade företag. Fjärrskrivbord öppnar den installerade Xcitium-klienten.",
+        "monitorAlertsHelp": "Monitorlarm: aktivera Larmavfrågning nedan för att kontrollera Xcitium-monitorerna för importerade enheter. En utlöst monitor blir ett larm, dina larmregler avgör om ett ärende skapas och larmet löses när Xcitium rapporterar att monitorn har återhämtat sig. Varje kontroll gör ett anrop till Xcitium per importerad enhet. Antivirus- och EDR-detekteringar ingår inte.",
         "selectedClient": "den valda kunden",
         "viewDevices": "Visa enheter",
         "devices": {

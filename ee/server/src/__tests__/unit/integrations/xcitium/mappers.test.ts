@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mapXcitiumDevice, getXcitiumOsName } from '../../../../lib/integrations/xcitium/mappers';
+import { mapXcitiumDevice, getXcitiumOsName, xcitiumAntivirusStatus, carryForwardXcitiumHealth } from '../../../../lib/integrations/xcitium/mappers';
+import type { XcitiumSecurityStatus } from '../../../../lib/integrations/xcitium/contracts';
 import { mapXcitiumAlertBatch, mapXcitiumAlertObservation } from '../../../../lib/integrations/xcitium/alertAdapter';
 import { deviceSchema } from '../../../../lib/integrations/xcitium/contracts';
 
@@ -214,4 +215,70 @@ describe('Xcitium OS labels', () => {
     expect(getXcitiumOsName({ ...base, os_version: '10.0.19045' })).toBeUndefined();
     expect(getXcitiumOsName({ ...base, os_version: 'Windows 10' })).toBe('Windows 10');
   });
+});
+
+describe('Xcitium reboot and security status mapping', () => {
+  const device = deviceSchema.parse({ id: 1, name: 'SYNTHETIC-PC', company: { id: 2 }, is_online: true, is_ces_installed: true });
+  const now = Date.parse('2026-12-08T00:00:00Z');
+  const summary = { id: 1, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456', osType: 3, rebootRequired: true,
+    lastRebootAt: '2026-12-07T00:00:00.000Z', lastRebootReason: 'Synthetic restart' };
+  const security: XcitiumSecurityStatus = { antivirusInstalled: true, antivirus: 'active', firewall: 'not_installed', containment: 'active',
+    malware: 'none_detected', virusDb: 'complete', lastScanState: 'complete', lastScanAt: '2026-12-06T00:00:00.000Z' };
+
+  it('maps last reboot, derived uptime and every security field', () => {
+    expect(mapXcitiumDevice(device, 'integration', { summary, security }, now).extension).toMatchObject({
+      lastRebootAt: '2026-12-07T00:00:00.000Z', uptimeSeconds: 86400, antivirusStatus: 'active', antivirusProduct: 'Xcitium Client Security',
+      systemInfo: { rebootRequired: true, lastRebootReason: 'Synthetic restart', antivirusState: 'active', firewallStatus: 'not_installed',
+        containmentStatus: 'active', malwareStatus: 'none_detected', virusDbState: 'complete', lastScanState: 'complete',
+        lastScanAt: '2026-12-06T00:00:00.000Z' },
+    });
+  });
+  it('keeps the last reboot but reports no uptime for an offline or unknown device', () => {
+    for (const is_online of [false, undefined]) {
+      const extension = mapXcitiumDevice({ ...device, is_online }, 'integration', { summary }, now).extension;
+      expect(extension).toMatchObject({ lastRebootAt: '2026-12-07T00:00:00.000Z' });
+      expect(extension?.uptimeSeconds).toBeUndefined();
+    }
+  });
+  it('never reports negative uptime for a reboot timestamp ahead of the clock', () => {
+    expect(mapXcitiumDevice(device, 'integration', { summary: { ...summary, lastRebootAt: '2026-12-09T00:00:00.000Z' } }, now).extension?.uptimeSeconds).toBe(0);
+  });
+  it('leaves every health field unset when nothing was read', () => {
+    const extension = mapXcitiumDevice(device, 'integration', {}, now).extension;
+    expect(extension).toMatchObject({ lastRebootAt: undefined, uptimeSeconds: undefined, antivirusStatus: undefined });
+    expect(extension?.systemInfo).toBeUndefined();
+    expect(mapXcitiumDevice(device, 'integration', { summary: { id: 1, uuid: summary.uuid, osType: 3 } }, now).extension)
+      .toMatchObject({ lastRebootAt: undefined, uptimeSeconds: undefined, systemInfo: undefined });
+  });
+  it.each([
+    [{ antivirus: 'active' }, 'active'],
+    [{ antivirus: 'error' }, 'at_risk'],
+    [{ antivirus: 'not_active' }, 'at_risk'],
+    [{ antivirus: 'not_installed' }, 'unknown'],
+    [{ antivirus: 'sandbox_with_baseline' }, 'unknown'],
+    [{ antivirus: 'unknown' }, 'unknown'],
+    [{ antivirus: 'active', antivirusInstalled: false }, 'unknown'],
+    [{ antivirus: 'not_active', antivirusInstalled: undefined }, 'at_risk'],
+  ] as const)('maps antivirus %s to %s', (fields, expected) => {
+    expect(xcitiumAntivirusStatus({ ...security, ...fields })).toBe(expected);
+  });
+  it('carries stored values forward only for the reads that failed', () => {
+    const stored = { last_reboot_at: '2026-12-01T00:00:00Z', antivirus_status: 'at_risk',
+      system_info: { rebootRequired: false, lastRebootReason: 'Old', malwareStatus: 'requires_attention', firewallStatus: 'error', unrelated: 1 } };
+    const rebootFailed = mapXcitiumDevice(device, 'integration', { security }, now);
+    carryForwardXcitiumHealth(rebootFailed, stored, { summary: true, security: false }, true, now);
+    expect(rebootFailed.extension).toMatchObject({ lastRebootAt: '2026-12-01T00:00:00.000Z', uptimeSeconds: 7 * 86400, antivirusStatus: 'active',
+      systemInfo: { rebootRequired: false, lastRebootReason: 'Old', malwareStatus: 'none_detected', firewallStatus: 'not_installed' } });
+    const securityFailed = mapXcitiumDevice(device, 'integration', { summary }, now);
+    carryForwardXcitiumHealth(securityFailed, stored, { summary: false, security: true }, true, now);
+    expect(securityFailed.extension).toMatchObject({ lastRebootAt: '2026-12-07T00:00:00.000Z', antivirusStatus: 'at_risk',
+      systemInfo: { rebootRequired: true, malwareStatus: 'requires_attention', firewallStatus: 'error' } });
+    expect(securityFailed.extension?.systemInfo).not.toHaveProperty('unrelated');
+  });
+  it.each([{}, { last_reboot_at: null, antivirus_status: null, system_info: 'not json' }, { system_info: [1] }])
+    ('carries an empty stored row forward as unset: %s', stored => {
+      const snapshot = mapXcitiumDevice(device, 'integration', {}, now);
+      carryForwardXcitiumHealth(snapshot, stored, { summary: true, security: true }, true, now);
+      expect(snapshot.extension).toMatchObject({ lastRebootAt: undefined, uptimeSeconds: undefined, antivirusStatus: undefined, systemInfo: undefined });
+    });
 });
