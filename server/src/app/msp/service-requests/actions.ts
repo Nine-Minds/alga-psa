@@ -41,6 +41,7 @@ import {
   serviceRequestSubmissionBelongsToDefinition,
   cancelServiceRequestSubmission,
   deleteServiceRequestSubmission,
+  ServiceRequestSubmissionDeleteBlockedError,
   validateServiceRequestDefinitionForPublish,
   type LinkableServiceOption,
   type ServiceRequestAdminDefinitionSubmissionDetail,
@@ -690,25 +691,44 @@ export const cancelServiceRequestDefinitionSubmissionAction = withAuth(async (
   });
 });
 
+export interface ServiceRequestSubmissionDeleteActionResult {
+  deleted: boolean;
+  /**
+   * Why the submission stayed: the provider that executed it refuses to lose the row (a
+   * payment still to be matched, an issued license). Absent when the row was simply gone.
+   */
+  blockedReason?: string;
+}
+
 export const deleteServiceRequestDefinitionSubmissionAction = withAuth(async (
   user,
   { tenant },
   definitionId: string,
   submissionId: string
-): Promise<boolean> => {
+): Promise<ServiceRequestSubmissionDeleteActionResult> => {
   const { knex } = await createTenantKnex();
   await requireServiceRequestPermission(user, 'delete', knex);
   await requireSubmissionOfDefinition(knex, tenant, definitionId, submissionId);
-  const deleted = await deleteServiceRequestSubmission({
-    knex,
-    tenant,
-    submissionId,
-    deletedBy: getActorId(user) ?? undefined,
-  });
+  let deleted: boolean;
+  try {
+    deleted = await deleteServiceRequestSubmission({
+      knex,
+      tenant,
+      submissionId,
+      deletedBy: getActorId(user) ?? undefined,
+    });
+  } catch (error) {
+    if (error instanceof ServiceRequestSubmissionDeleteBlockedError) {
+      // An expected refusal, not a failure: the reason travels in the result so the editor
+      // can tell the user why (a thrown message is redacted in production).
+      return { deleted: false, blockedReason: error.reason };
+    }
+    throw error;
+  }
   if (deleted) {
     revalidatePath('/msp/service-requests');
   }
-  return deleted;
+  return { deleted };
 });
 
 export const archiveServiceRequestDefinitionAction = withAuth(async (

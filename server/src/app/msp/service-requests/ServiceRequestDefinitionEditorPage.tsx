@@ -543,7 +543,14 @@ export default function ServiceRequestDefinitionEditorPage() {
   const handleDeleteSubmission = async (submissionId: string) => {
     setSubmissionActionId(submissionId);
     try {
-      await deleteServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
+      const result = await deleteServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
+      if (!result.deleted) {
+        // The provider that executed it refuses to lose the row, or it is already gone.
+        toast.error(result.blockedReason ?? t('messages.error.submissionDeleteFailed'));
+        setSubmissionPendingDelete(null);
+        await refreshSubmissionsList();
+        return;
+      }
       toast.success(t('messages.success.submissionDeleted'));
       setSubmissionPendingDelete(null);
       // The detail panel describes a row that no longer exists; drop it before reloading.

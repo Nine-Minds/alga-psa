@@ -369,6 +369,30 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
       };
     }
   },
+  /**
+   * A license order is the only in-app record of money and of the license it bought: the
+   * `checkout.session.completed` webhook correlates on this submission, and once issuance
+   * ran the claim code (or the air-gapped expiry) is stamped here and nowhere else. So an
+   * order that reached Stripe is never destroyed — it can be cancelled instead. An order
+   * whose checkout never got created carries no stamp and may be removed.
+   */
+  getSubmissionDeleteBlocker({ workflowExecutionId }) {
+    const stamp = workflowExecutionId ?? '';
+    if (stamp.startsWith('stripe_session_')) {
+      return {
+        reason:
+          'This request has a Stripe checkout in flight and must stay so the payment can be '
+          + 'matched to it. Cancel the request instead.',
+      };
+    }
+    if (stamp.startsWith('license-issued-')) {
+      return {
+        reason:
+          'This request holds the issued license details and must stay. Cancel the request instead.',
+      };
+    }
+    return null;
+  },
 };
 
 export async function getServiceRequestEnterpriseProviderRegistrations(): Promise<ServiceRequestProviderRegistrations> {

@@ -6,7 +6,13 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   cancelServiceRequestSubmission,
   deleteServiceRequestSubmission,
+  ServiceRequestSubmissionDeleteBlockedError,
 } from '../../lib/service-requests/submissionService';
+import { SERVICE_REQUEST_EXECUTION_MODES } from '../../lib/service-requests/domain';
+import {
+  registerServiceRequestProviders,
+  resetServiceRequestProviderRegistry,
+} from '../../lib/service-requests/providers/registry';
 import {
   getClientServiceRequestSubmissionDetail,
   listClientServiceRequestSubmissions,
@@ -68,7 +74,10 @@ describe('service request submission lifecycle (cancel + delete)', () => {
     return clientId;
   }
 
-  async function createDefinition(tenant: string): Promise<{ definitionId: string; versionId: string }> {
+  async function createDefinition(
+    tenant: string,
+    executionProvider: string = 'store-only'
+  ): Promise<{ definitionId: string; versionId: string }> {
     const definitionId = uuidv4();
     const versionId = uuidv4();
     await table(tenant, 'service_request_definitions').insert({
@@ -76,7 +85,7 @@ describe('service request submission lifecycle (cancel + delete)', () => {
       definition_id: definitionId,
       name: 'New Hire Onboarding',
       form_schema: { fields: [] },
-      execution_provider: 'store-only',
+      execution_provider: executionProvider,
       execution_config: {},
       form_behavior_provider: 'basic',
       form_behavior_config: {},
@@ -91,7 +100,7 @@ describe('service request submission lifecycle (cancel + delete)', () => {
       version_number: 1,
       name: 'New Hire Onboarding',
       form_schema_snapshot: { fields: [{ key: 'employee_name', label: 'Employee Name', type: 'short-text' }] },
-      execution_provider: 'store-only',
+      execution_provider: executionProvider,
       execution_config: {},
       form_behavior_provider: 'basic',
       form_behavior_config: {},
@@ -391,6 +400,80 @@ describe('service request submission lifecycle (cancel + delete)', () => {
     await expect(
       table(tenant, 'service_request_definitions').where({ definition_id: definitionId }).delete()
     ).resolves.toBe(1);
+  });
+
+  it('keeps a submission its execution provider refuses to lose, and still cancels it', async () => {
+    const tenant = await createTenant();
+    const actorUserId = await createUser(tenant);
+    const clientId = await createClient(tenant);
+    const providerKey = `protective-${uuidv4()}`;
+
+    // Stands in for the enterprise license-order provider: a submission that carries a
+    // payment stamp is the only in-app record of that payment, so it must not be destroyed.
+    registerServiceRequestProviders({
+      executionProviders: [
+        {
+          key: providerKey,
+          displayName: 'Protective execution',
+          executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
+          validateConfig: () => ({ isValid: true }),
+          execute: async () => ({ status: 'succeeded' }),
+          getSubmissionDeleteBlocker: ({ workflowExecutionId }) =>
+            workflowExecutionId ? { reason: `Checkout ${workflowExecutionId} is still in flight.` } : null,
+        },
+      ],
+      formBehaviorProviders: [],
+      visibilityProviders: [],
+      templateProviders: [],
+      adminExtensionProviders: [],
+    });
+
+    try {
+      const { definitionId, versionId } = await createDefinition(tenant, providerKey);
+      const stampedSubmissionId = await createSubmission({
+        tenant,
+        definitionId,
+        versionId,
+        clientId,
+        requesterUserId: actorUserId,
+        executionStatus: 'succeeded',
+      });
+      await table(tenant, 'service_request_submissions')
+        .where({ submission_id: stampedSubmissionId })
+        .update({ workflow_execution_id: 'stripe_session_cs_test_1' });
+
+      await expect(
+        deleteServiceRequestSubmission({ knex: db, tenant, submissionId: stampedSubmissionId })
+      ).rejects.toThrow(ServiceRequestSubmissionDeleteBlockedError);
+
+      // Nothing was removed, and the retiring control is still available.
+      expect(
+        await table(tenant, 'service_request_submissions').where({ submission_id: stampedSubmissionId }).first()
+      ).toBeDefined();
+      await expect(
+        cancelServiceRequestSubmission({
+          knex: db,
+          tenant,
+          submissionId: stampedSubmissionId,
+          cancelledBy: actorUserId,
+        })
+      ).resolves.toBe(true);
+
+      // A submission of the same provider that never got a stamp is removable.
+      const unstampedSubmissionId = await createSubmission({
+        tenant,
+        definitionId,
+        versionId,
+        clientId,
+        requesterUserId: actorUserId,
+        executionStatus: 'failed',
+      });
+      await expect(
+        deleteServiceRequestSubmission({ knex: db, tenant, submissionId: unstampedSubmissionId })
+      ).resolves.toBe(true);
+    } finally {
+      resetServiceRequestProviderRegistry();
+    }
   });
 
   it('refuses a submission id that belongs to another definition or another tenant', async () => {

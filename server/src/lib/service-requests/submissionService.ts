@@ -760,6 +760,10 @@ interface SubmissionLifecycleRow {
   client_id: string | null;
   requester_user_id: string | null;
   execution_status: string;
+  workflow_execution_id: string | null;
+  /** From the version the submission was filed against, not the current draft. */
+  execution_provider: string;
+  execution_config: Record<string, unknown> | null;
 }
 
 async function findSubmissionLifecycleRow(
@@ -767,12 +771,67 @@ async function findSubmissionLifecycleRow(
   tenant: string,
   submissionId: string
 ): Promise<SubmissionLifecycleRow | null> {
-  const row = await tenantDb(knex, tenant).table('service_request_submissions')
-    .where({ submission_id: submissionId })
-    .select('definition_id', 'client_id', 'requester_user_id', 'execution_status')
-    .first<SubmissionLifecycleRow | undefined>();
+  const db = tenantDb(knex, tenant);
+  const query = db.table('service_request_submissions as submission');
+  db.tenantJoin(
+    query,
+    'service_request_definition_versions as version',
+    'version.version_id',
+    'submission.definition_version_id',
+    { rootTenantColumn: 'submission.tenant' }
+  );
+  const row = await query
+    .where({ 'submission.submission_id': submissionId })
+    .first<SubmissionLifecycleRow | undefined>(
+      'submission.definition_id',
+      'submission.client_id',
+      'submission.requester_user_id',
+      'submission.execution_status',
+      'submission.workflow_execution_id',
+      'version.execution_provider',
+      'version.execution_config'
+    );
 
   return row ?? null;
+}
+
+/**
+ * Raised when the submission's execution provider refuses to let the row be destroyed. The
+ * caller surfaces `reason` to the MSP user; cancel stays available.
+ */
+export class ServiceRequestSubmissionDeleteBlockedError extends Error {
+  constructor(readonly reason: string, readonly providerKey: string) {
+    super(reason);
+    this.name = 'ServiceRequestSubmissionDeleteBlockedError';
+  }
+}
+
+/**
+ * Asks the provider that executed the submission whether the row may go. A provider that
+ * left state elsewhere — a Stripe checkout still to be correlated, an issued license whose
+ * claim code lives on the submission — refuses here, before anything is deleted.
+ */
+async function assertSubmissionIsDeletable(
+  tenant: string,
+  submissionId: string,
+  existing: SubmissionLifecycleRow
+): Promise<void> {
+  const provider = getServiceRequestExecutionProvider(existing.execution_provider);
+  if (!provider?.getSubmissionDeleteBlocker) {
+    return;
+  }
+
+  const blocker = await provider.getSubmissionDeleteBlocker({
+    tenant,
+    submissionId,
+    executionStatus: existing.execution_status,
+    workflowExecutionId: existing.workflow_execution_id,
+    config: existing.execution_config ?? {},
+  });
+
+  if (blocker) {
+    throw new ServiceRequestSubmissionDeleteBlockedError(blocker.reason, existing.execution_provider);
+  }
 }
 
 /**
@@ -967,6 +1026,8 @@ export async function deleteServiceRequestSubmission(input: {
   if (!existing) {
     return false;
   }
+
+  await assertSubmissionIsDeletable(tenant, submissionId, existing);
 
   let deleted = 0;
   let attachedFileIds: string[] = [];

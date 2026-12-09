@@ -19,4 +19,41 @@ describe('enterprise service request provider registrations', () => {
       'appliance-license',
     ]);
   });
+
+  describe('license order delete blocker', () => {
+    async function blockerFor(workflowExecutionId: string | null) {
+      const registrations = await getServiceRequestEnterpriseProviderRegistrations();
+      const provider = registrations.executionProviders.find(
+        (candidate) => candidate.key === 'license-order-stripe'
+      );
+      expect(provider?.getSubmissionDeleteBlocker).toBeTypeOf('function');
+      return provider!.getSubmissionDeleteBlocker!({
+        tenant: '11111111-1111-1111-1111-111111111111',
+        submissionId: '22222222-2222-2222-2222-222222222222',
+        executionStatus: 'succeeded',
+        workflowExecutionId,
+        config: {},
+      });
+    }
+
+    it('keeps an order whose Stripe checkout is still to be matched', async () => {
+      await expect(blockerFor('stripe_session_cs_test_123')).resolves.toMatchObject({
+        reason: expect.stringContaining('Stripe checkout'),
+      });
+    });
+
+    it('keeps an order whose license was issued', async () => {
+      await expect(blockerFor('license-issued-connected:CLAIM-123')).resolves.toMatchObject({
+        reason: expect.stringContaining('issued license'),
+      });
+      await expect(blockerFor('license-issued-airgap:2027-01-01')).resolves.toMatchObject({
+        reason: expect.stringContaining('issued license'),
+      });
+    });
+
+    it('releases an order that never reached Stripe', async () => {
+      await expect(blockerFor(null)).resolves.toBeNull();
+      await expect(blockerFor('')).resolves.toBeNull();
+    });
+  });
 });
