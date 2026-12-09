@@ -1130,12 +1130,13 @@
             "description": "O Alga comunica com o Microsoft Graph através da sua relação de parceiro.",
             "label": "Parceiro Microsoft direto",
             "prerequisites": {
-              "appRegistration": "Um registro de aplicativo Microsoft escolhido abaixo — a conexão direta sempre usa o aplicativo da sua própria organização.",
+              "appRegistration": "Um registro de aplicativo Microsoft escolhido acima — a conexão direta sempre usa o aplicativo da sua própria organização.",
               "globalAdmin": "Um administrador global que possa aprovar as permissões.",
               "partnerRelationship": "Uma relação de parceiro (GDAP) com os tenants que você gerencia.",
               "lighthouse": "Microsoft 365 Lighthouse integrado no seu tenant de parceiro."
             }
           },
+          "directNeedsAppRegistration": "Adicione ou selecione um registro de aplicativo Microsoft acima para continuar.",
           "directReassurance": "Você poderá revisar as permissões solicitadas antes de concedê-las.",
           "prerequisitesTitle": "Vai precisar de",
           "recommendation": "A maioria dos MSP deve escolher Direto. Escolha CIPP apenas se já tiver uma instância.",
