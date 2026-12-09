@@ -743,6 +743,82 @@ export async function submitPortalServiceRequest(
   };
 }
 
+interface SubmissionLifecycleRow {
+  definition_id: string;
+  client_id: string | null;
+  requester_user_id: string | null;
+  execution_status: string;
+}
+
+async function findSubmissionLifecycleRow(
+  knex: Knex,
+  tenant: string,
+  submissionId: string
+): Promise<SubmissionLifecycleRow | null> {
+  const row = await tenantDb(knex, tenant).table('service_request_submissions')
+    .where({ submission_id: submissionId })
+    .select('definition_id', 'client_id', 'requester_user_id', 'execution_status')
+    .first<SubmissionLifecycleRow | undefined>();
+
+  return row ?? null;
+}
+
+/**
+ * Retires a submission without destroying it: the answers, the attachments and the
+ * history all stay, the execution status becomes terminal. The status update and its
+ * client-visible audit event share one transaction, so a cancelled submission can never
+ * exist without the history row that explains it. Returns false when the submission is
+ * gone; a submission that is already cancelled is a no-op (true, nothing rewritten).
+ */
+export async function cancelServiceRequestSubmission(input: {
+  knex: Knex;
+  tenant: string;
+  submissionId: string;
+  cancelledBy?: string | null;
+}): Promise<boolean> {
+  const { knex, tenant, submissionId, cancelledBy = null } = input;
+
+  const existing = await findSubmissionLifecycleRow(knex, tenant, submissionId);
+  if (!existing) {
+    return false;
+  }
+  if (existing.execution_status === 'cancelled') {
+    return true;
+  }
+
+  await knex.transaction(async (trx) => {
+    const db = tenantDb(trx, tenant);
+    await db.table('service_request_submissions')
+      .where({ submission_id: submissionId })
+      .update({
+        execution_status: 'cancelled',
+        updated_at: trx.fn.now(),
+      });
+
+    await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_cancelled', {
+      submissionId,
+      userId: cancelledBy,
+      changedData: { execution_status: 'cancelled' },
+      details: { previous_execution_status: existing.execution_status },
+    });
+  });
+
+  await publishServiceRequestSubmissionSearchEvent(
+    'SERVICE_REQUEST_SUBMISSION_UPDATED',
+    tenant,
+    submissionId,
+    {
+      definitionId: existing.definition_id,
+      clientId: existing.client_id,
+      requesterUserId: cancelledBy ?? existing.requester_user_id ?? undefined,
+      executionStatus: 'cancelled',
+      changedFields: ['execution_status'],
+    },
+  );
+
+  return true;
+}
+
 export async function deleteServiceRequestSubmission(input: {
   knex: Knex;
   tenant: string;
@@ -751,15 +827,7 @@ export async function deleteServiceRequestSubmission(input: {
 }): Promise<boolean> {
   const { knex, tenant, submissionId, deletedBy } = input;
 
-  const existing = await tenantDb(knex, tenant).table('service_request_submissions')
-    .where({ submission_id: submissionId })
-    .select('definition_id', 'client_id', 'requester_user_id', 'execution_status')
-    .first<{
-      definition_id: string;
-      client_id: string | null;
-      requester_user_id: string | null;
-      execution_status: string;
-    }>();
+  const existing = await findSubmissionLifecycleRow(knex, tenant, submissionId);
 
   if (!existing) {
     return false;
@@ -768,6 +836,21 @@ export async function deleteServiceRequestSubmission(input: {
   let deleted = 0;
   await knex.transaction(async (trx) => {
     const db = tenantDb(trx, tenant);
+
+    // Citus has no ON DELETE CASCADE, so every child row is removed explicitly, deepest
+    // first: the per-rule results hang off the apply run, not off the submission.
+    const applicationIds = await db.table('service_request_submission_applications')
+      .where({ submission_id: submissionId })
+      .pluck('application_id');
+    if (applicationIds.length > 0) {
+      await db.table('service_request_submission_application_results')
+        .whereIn('application_id', applicationIds)
+        .delete();
+      await db.table('service_request_submission_applications')
+        .where({ submission_id: submissionId })
+        .delete();
+    }
+
     await db.table('service_request_submission_attachments')
       .where({ submission_id: submissionId })
       .delete();
@@ -777,6 +860,21 @@ export async function deleteServiceRequestSubmission(input: {
       .delete();
 
     deleted = Number(deletedRows ?? 0);
+
+    if (deleted > 0) {
+      // audit_logs is append-only forensics: the submission's existing history rows stay,
+      // and this internal event records who removed the row they describe.
+      await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_deleted', {
+        submissionId,
+        userId: deletedBy ?? null,
+        changedData: { execution_status: existing.execution_status },
+        details: {
+          definition_id: existing.definition_id,
+          client_id: existing.client_id,
+          requester_user_id: existing.requester_user_id,
+        },
+      });
+    }
   });
 
   if (deleted > 0) {
