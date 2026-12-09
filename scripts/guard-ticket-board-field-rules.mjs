@@ -128,6 +128,7 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/slaNotificationSubscriber.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts', DISPLAY_JOIN],
+  ['server/src/lib/notifications/boardUnassignedEscalationSweep.ts', DISPLAY_JOIN],
 ]);
 
 /** Files that may write a ticket's board-owned fields directly. */
