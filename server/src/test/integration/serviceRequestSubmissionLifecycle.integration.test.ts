@@ -262,27 +262,51 @@ describe('service request submission lifecycle (cancel + delete)', () => {
       requestName: 'Kept Request',
     });
 
-    const fileId = uuidv4();
-    await table(tenant, 'external_files').insert({
-      tenant,
-      file_id: fileId,
-      file_name: 'id-badge.png',
-      original_name: 'id-badge.png',
-      mime_type: 'image/png',
-      file_size: 2048,
-      storage_path: `service-requests/${fileId}`,
-      uploaded_by_id: actorUserId,
-    });
-    await table(tenant, 'service_request_submission_attachments').insert({
-      tenant,
-      submission_attachment_id: uuidv4(),
-      submission_id: submissionId,
-      field_key: 'badge_photo',
-      file_id: fileId,
-      file_name: 'id-badge.png',
-      mime_type: 'image/png',
-      file_size: 2048,
-    });
+    async function createFile(name: string): Promise<string> {
+      const fileId = uuidv4();
+      await table(tenant, 'external_files').insert({
+        tenant,
+        file_id: fileId,
+        file_name: name,
+        original_name: name,
+        mime_type: 'image/png',
+        file_size: 2048,
+        storage_path: `service-requests/${fileId}`,
+        uploaded_by_id: actorUserId,
+      });
+      return fileId;
+    }
+
+    async function attachFile(attachedTo: string, fileId: string, fieldKey: string): Promise<void> {
+      await table(tenant, 'service_request_submission_attachments').insert({
+        tenant,
+        submission_attachment_id: uuidv4(),
+        submission_id: attachedTo,
+        field_key: fieldKey,
+        file_id: fileId,
+        file_name: 'id-badge.png',
+        mime_type: 'image/png',
+        file_size: 2048,
+      });
+    }
+
+    const fileId = await createFile('id-badge.png');
+    await attachFile(submissionId, fileId, 'badge_photo');
+
+    // The same upload is also attached to the submission that stays; it must survive.
+    const sharedFileId = await createFile('handbook.png');
+    await attachFile(submissionId, sharedFileId, 'handbook');
+    await attachFile(keptSubmissionId, sharedFileId, 'handbook');
+
+    // Stands in for StorageService.deleteFile: deletes the object (nothing to do here) and
+    // soft-deletes the row.
+    const removedFiles: Array<{ tenant: string; fileId: string; removedBy: string }> = [];
+    const removeFile = async (fileTenant: string, removedFileId: string, removedBy: string) => {
+      removedFiles.push({ tenant: fileTenant, fileId: removedFileId, removedBy });
+      await table(fileTenant, 'external_files')
+        .where({ file_id: removedFileId })
+        .update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by_id: removedBy });
+    };
 
     const mappingId = uuidv4();
     const mappingVersionId = uuidv4();
@@ -318,7 +342,7 @@ describe('service request submission lifecycle (cancel + delete)', () => {
     });
 
     await expect(
-      deleteServiceRequestSubmission({ knex: db, tenant, submissionId, deletedBy: actorUserId })
+      deleteServiceRequestSubmission({ knex: db, tenant, submissionId, deletedBy: actorUserId, removeFile })
     ).resolves.toBe(true);
 
     expect(
@@ -333,6 +357,19 @@ describe('service request submission lifecycle (cancel + delete)', () => {
     expect(
       await table(tenant, 'service_request_submission_application_results').where({ application_id: applicationId }).first()
     ).toBeUndefined();
+
+    // The upload only this submission carried is reclaimed; the one the kept submission also
+    // carries is not, because a file_id is not structurally unique to one submission.
+    expect(removedFiles).toEqual([{ tenant, fileId, removedBy: actorUserId }]);
+    expect(
+      (await table(tenant, 'external_files').where({ file_id: fileId }).first('is_deleted')).is_deleted
+    ).toBe(true);
+    expect(
+      (await table(tenant, 'external_files').where({ file_id: sharedFileId }).first('is_deleted')).is_deleted
+    ).toBe(false);
+    expect(
+      await table(tenant, 'service_request_submission_attachments').where({ file_id: sharedFileId }).first()
+    ).toBeDefined();
 
     // audit_logs is append-only: the created event survives and the delete is recorded beside it.
     const auditOps = await table(tenant, 'audit_logs')
