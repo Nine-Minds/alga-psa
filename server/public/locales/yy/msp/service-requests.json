@@ -292,8 +292,17 @@
       "title": "〖Şŭƀḿīşşīȯƞş ·····〗",
       "empty": "〖Ƞȯ şŭƀḿīşşīȯƞş ẏḗŧ ƒȯř ŧħīş ḓḗƒīƞīŧīȯƞ. ················〗",
       "viewDetail": "〖Ṽīḗẇ Ḓḗŧȧīŀ ·····〗",
+      "cancel": "〖Ƈȧƞƈḗŀ řḗʠŭḗşŧ ······〗",
+      "delete": "〖Ḓḗŀḗŧḗ ···〗",
       "detailTitle": "〖Şŭƀḿīşşīȯƞ Ḓḗŧȧīŀ ·······〗",
       "submissionId": "〖Şŭƀḿīşşīȯƞ ĪḒ ······〗",
+      "status": "〖Şŧȧŧŭş ···〗",
+      "statuses": {
+        "pending": "〖Ƥḗƞḓīƞɠ ···〗",
+        "succeeded": "〖Şŭƈƈḗḗḓḗḓ ····〗",
+        "failed": "〖Ƒȧīŀḗḓ ···〗",
+        "cancelled": "〖Ƈȧƞƈḗŀŀḗḓ ····〗"
+      },
       "requesterUser": "〖Řḗʠŭḗşŧḗř Ŭşḗř ······〗",
       "client": "〖Ƈŀīḗƞŧ ···〗",
       "contact": "〖Ƈȯƞŧȧƈŧ ···〗",
@@ -308,10 +317,16 @@
       "historyTitle": "〖Ħīşŧȯřẏ ···〗",
       "historyEmpty": "〖Ƞȯ ħīşŧȯřẏ řḗƈȯřḓḗḓ ƒȯř ŧħīş şŭƀḿīşşīȯƞ. ················〗",
       "historyActor": "〖ƀẏ {{actor}} ·····〗",
+      "deleteDialog": {
+        "title": "〖Ḓḗŀḗŧḗ şŭƀḿīşşīȯƞ ·······〗",
+        "message": "〖\"{{name}}\" ẇīŀŀ ƀḗ ƥḗřḿȧƞḗƞŧŀẏ řḗḿȯṽḗḓ, ȧŀȯƞɠ ẇīŧħ īŧş ȧŧŧȧƈħḿḗƞŧş ȧƞḓ ḿȧƥƥīƞɠ řŭƞş. Ŧħḗ řḗʠŭḗşŧḗř ẇīŀŀ ƞȯ ŀȯƞɠḗř şḗḗ īŧ. Ŧħīş ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ. ··························································〗",
+        "confirm": "〖Ḓḗŀḗŧḗ şŭƀḿīşşīȯƞ ·······〗"
+      },
       "historyOperations": {
         "service_request_submission_created": "〖Şŭƀḿīşşīȯƞ ƈřḗȧŧḗḓ ········〗",
         "service_request_submission_execution_succeeded": "〖Ḗẋḗƈŭŧīȯƞ şŭƈƈḗḗḓḗḓ ········〗",
         "service_request_submission_execution_failed": "〖Ḗẋḗƈŭŧīȯƞ ƒȧīŀḗḓ ·······〗",
+        "service_request_submission_cancelled": "〖Şŭƀḿīşşīȯƞ ƈȧƞƈḗŀŀḗḓ ········〗",
         "service_request_submission_mapping_applied": "〖Ȧƞşẇḗř ḿȧƥƥīƞɠ ȧƥƥŀīḗḓ ·········〗",
         "service_request_submission_mapping_field_applied": "〖Ḿȧƥƥḗḓ ƒīḗŀḓ ŭƥḓȧŧḗḓ ········〗",
         "service_request_submission_mapping_field_failed": "〖Ḿȧƥƥḗḓ ƒīḗŀḓ ƒȧīŀḗḓ ········〗"
@@ -489,7 +504,9 @@
       "formBehaviorConfigUpdated": "〖Ƒȯřḿ ƀḗħȧṽīȯř ƈȯƞƒīɠ ŭƥḓȧŧḗḓ ············〗",
       "visibilityConfigUpdated": "〖Ṽīşīƀīŀīŧẏ ƈȯƞƒīɠ ŭƥḓȧŧḗḓ ··········〗",
       "audienceUpdated": "〖Ȧŭḓīḗƞƈḗ ŭƥḓȧŧḗḓ ·······〗",
-      "definitionDeleted": "〖Şḗřṽīƈḗ řḗʠŭḗşŧ ƒȯřḿ ḓḗŀḗŧḗḓ ············〗"
+      "definitionDeleted": "〖Şḗřṽīƈḗ řḗʠŭḗşŧ ƒȯřḿ ḓḗŀḗŧḗḓ ············〗",
+      "submissionCancelled": "〖Şŭƀḿīşşīȯƞ ƈȧƞƈḗŀŀḗḓ ········〗",
+      "submissionDeleted": "〖Şŭƀḿīşşīȯƞ ḓḗŀḗŧḗḓ ········〗"
     },
     "error": {
       "loadFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ şḗřṽīƈḗ řḗʠŭḗşŧş ·············〗",
@@ -514,7 +531,9 @@
       "visibilityInvalid": "〖Īƞṽȧŀīḓ ṽīşīƀīŀīŧẏ ĴŞȮȠ ··········〗",
       "saveAllPartial": "〖Şȯḿḗ şḗƈŧīȯƞş ƈȯŭŀḓƞ'ŧ ƀḗ şȧṽḗḓ: {{sections}} ··················〗",
       "audienceSaveFailed": "〖Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ȧŭḓīḗƞƈḗ ··········〗",
-      "deleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ şḗřṽīƈḗ řḗʠŭḗşŧ ƒȯřḿ ···············〗"
+      "deleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ şḗřṽīƈḗ řḗʠŭḗşŧ ƒȯřḿ ···············〗",
+      "submissionCancelFailed": "〖Ƒȧīŀḗḓ ŧȯ ƈȧƞƈḗŀ şŭƀḿīşşīȯƞ ···········〗",
+      "submissionDeleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ şŭƀḿīşşīȯƞ ···········〗"
     }
   },
   "designer": {

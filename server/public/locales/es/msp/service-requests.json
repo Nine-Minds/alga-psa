@@ -292,8 +292,17 @@
       "title": "Envíos",
       "empty": "Aún no hay envíos para esta definición.",
       "viewDetail": "Ver detalle",
+      "cancel": "Cancelar solicitud",
+      "delete": "Eliminar",
       "detailTitle": "Detalle del envío",
       "submissionId": "ID del envío",
+      "status": "Estado",
+      "statuses": {
+        "pending": "Pendiente",
+        "succeeded": "Completado",
+        "failed": "Fallido",
+        "cancelled": "Cancelado"
+      },
       "requesterUser": "Usuario solicitante",
       "client": "Cliente",
       "contact": "Contacto",
@@ -308,10 +317,16 @@
       "historyTitle": "Historial",
       "historyEmpty": "No se ha registrado historial para este envío.",
       "historyActor": "por {{actor}}",
+      "deleteDialog": {
+        "title": "Eliminar envío",
+        "message": "«{{name}}» se eliminará de forma permanente, junto con sus archivos adjuntos y sus ejecuciones de asignación. La persona solicitante dejará de verlo. Esta acción no se puede deshacer.",
+        "confirm": "Eliminar envío"
+      },
       "historyOperations": {
         "service_request_submission_created": "Envío creado",
         "service_request_submission_execution_succeeded": "Ejecución correcta",
         "service_request_submission_execution_failed": "Error de ejecución",
+        "service_request_submission_cancelled": "Envío cancelado",
         "service_request_submission_mapping_applied": "Asignación de respuestas aplicada",
         "service_request_submission_mapping_field_applied": "Campo asignado actualizado",
         "service_request_submission_mapping_field_failed": "Campo asignado con error"
@@ -489,7 +504,9 @@
       "formBehaviorConfigUpdated": "Configuración del comportamiento del formulario actualizada",
       "visibilityConfigUpdated": "Configuración de visibilidad actualizada",
       "audienceUpdated": "Audiencia actualizada",
-      "definitionDeleted": "Formulario de solicitud de servicio eliminado"
+      "definitionDeleted": "Formulario de solicitud de servicio eliminado",
+      "submissionCancelled": "Envío cancelado",
+      "submissionDeleted": "Envío eliminado"
     },
     "error": {
       "loadFailed": "No se pudieron cargar las solicitudes de servicio",
@@ -514,7 +531,9 @@
       "visibilityInvalid": "JSON de visibilidad no válido",
       "saveAllPartial": "Algunas secciones no se pudieron guardar: {{sections}}",
       "audienceSaveFailed": "No se pudo actualizar la audiencia",
-      "deleteFailed": "No se pudo eliminar el formulario de solicitud de servicio"
+      "deleteFailed": "No se pudo eliminar el formulario de solicitud de servicio",
+      "submissionCancelFailed": "No se pudo cancelar el envío",
+      "submissionDeleteFailed": "No se pudo eliminar el envío"
     }
   },
   "designer": {

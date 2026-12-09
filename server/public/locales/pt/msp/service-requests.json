@@ -292,8 +292,17 @@
       "title": "Envios",
       "empty": "Ainda não há envios para esta definição.",
       "viewDetail": "Ver detalhes",
+      "cancel": "Cancelar solicitação",
+      "delete": "Excluir",
       "detailTitle": "Detalhes do envio",
       "submissionId": "ID de envio",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pendente",
+        "succeeded": "Concluído",
+        "failed": "Com falha",
+        "cancelled": "Cancelado"
+      },
       "requesterUser": "Usuário solicitante",
       "client": "Cliente",
       "contact": "Contato",
@@ -308,10 +317,16 @@
       "historyTitle": "Histórico",
       "historyEmpty": "Nenhum histórico registrado para este envio.",
       "historyActor": "por {{actor}}",
+      "deleteDialog": {
+        "title": "Excluir envio",
+        "message": "“{{name}}” será removido permanentemente, junto com seus anexos e suas execuções de mapeamento. A pessoa solicitante deixará de vê-lo. Esta ação não pode ser desfeita.",
+        "confirm": "Excluir envio"
+      },
       "historyOperations": {
         "service_request_submission_created": "Envio criado",
         "service_request_submission_execution_succeeded": "Execução bem-sucedida",
         "service_request_submission_execution_failed": "Falha na execução",
+        "service_request_submission_cancelled": "Envio cancelado",
         "service_request_submission_mapping_applied": "Mapeamento de respostas aplicado",
         "service_request_submission_mapping_field_applied": "Campo mapeado atualizado",
         "service_request_submission_mapping_field_failed": "Falha no campo mapeado"
@@ -489,7 +504,9 @@
       "formBehaviorConfigUpdated": "Configuração de comportamento do formulário atualizada",
       "visibilityConfigUpdated": "Configuração de visibilidade atualizada",
       "audienceUpdated": "Público-alvo atualizado",
-      "definitionDeleted": "Formulário de solicitação de serviço excluído"
+      "definitionDeleted": "Formulário de solicitação de serviço excluído",
+      "submissionCancelled": "Envio cancelado",
+      "submissionDeleted": "Envio excluído"
     },
     "error": {
       "loadFailed": "Falha ao carregar solicitações de serviço",
@@ -514,7 +531,9 @@
       "visibilityInvalid": "Visibilidade JSON inválida",
       "saveAllPartial": "Algumas seções não puderam ser salvas: {{sections}}",
       "audienceSaveFailed": "Falha ao atualizar o público-alvo",
-      "deleteFailed": "Falha ao excluir o formulário de solicitação de serviço"
+      "deleteFailed": "Falha ao excluir o formulário de solicitação de serviço",
+      "submissionCancelFailed": "Falha ao cancelar o envio",
+      "submissionDeleteFailed": "Falha ao excluir o envio"
     }
   },
   "designer": {

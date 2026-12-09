@@ -292,8 +292,17 @@
       "title": "Inskickade förfrågningar",
       "empty": "Inga förfrågningar har skickats in för den här definitionen ännu.",
       "viewDetail": "Visa detaljer",
+      "cancel": "Avbryt förfrågan",
+      "delete": "Ta bort",
       "detailTitle": "Detaljer om inskickad förfrågan",
       "submissionId": "ID för inskickad förfrågan",
+      "status": "Status",
+      "statuses": {
+        "pending": "Väntande",
+        "succeeded": "Lyckades",
+        "failed": "Misslyckades",
+        "cancelled": "Avbruten"
+      },
       "requesterUser": "Användare som skickade förfrågan",
       "client": "Kund",
       "contact": "Kontakt",
@@ -308,10 +317,16 @@
       "historyTitle": "Historik",
       "historyEmpty": "Ingen historik har registrerats för den här förfrågan.",
       "historyActor": "av {{actor}}",
+      "deleteDialog": {
+        "title": "Ta bort inskickad förfrågan",
+        "message": "”{{name}}” tas bort permanent, tillsammans med sina bilagor och mappningskörningar. Beställaren ser den inte längre. Det går inte att ångra.",
+        "confirm": "Ta bort inskickad förfrågan"
+      },
       "historyOperations": {
         "service_request_submission_created": "Inskickad förfrågan skapad",
         "service_request_submission_execution_succeeded": "Utförandet lyckades",
         "service_request_submission_execution_failed": "Utförandet misslyckades",
+        "service_request_submission_cancelled": "Inskickad förfrågan avbruten",
         "service_request_submission_mapping_applied": "Svarsmappning tillämpad",
         "service_request_submission_mapping_field_applied": "Mappat fält uppdaterat",
         "service_request_submission_mapping_field_failed": "Uppdatering av mappat fält misslyckades"
@@ -489,7 +504,9 @@
       "formBehaviorConfigUpdated": "Inställningarna för formulärbeteende har uppdaterats",
       "visibilityConfigUpdated": "Synlighetsinställningarna har uppdaterats",
       "audienceUpdated": "Målgrupp uppdaterad",
-      "definitionDeleted": "Tjänstebegäran-formuläret har tagits bort"
+      "definitionDeleted": "Tjänstebegäran-formuläret har tagits bort",
+      "submissionCancelled": "Den inskickade förfrågan har avbrutits",
+      "submissionDeleted": "Den inskickade förfrågan har tagits bort"
     },
     "error": {
       "loadFailed": "Det gick inte att läsa in tjänsteförfrågningar",
@@ -514,7 +531,9 @@
       "visibilityInvalid": "Ogiltig JSON för synlighet",
       "saveAllPartial": "Det gick inte att spara vissa avsnitt: {{sections}}",
       "audienceSaveFailed": "Det gick inte att uppdatera målgruppen",
-      "deleteFailed": "Det gick inte att ta bort tjänstebegäran-formuläret"
+      "deleteFailed": "Det gick inte att ta bort tjänstebegäran-formuläret",
+      "submissionCancelFailed": "Det gick inte att avbryta den inskickade förfrågan",
+      "submissionDeleteFailed": "Det gick inte att ta bort den inskickade förfrågan"
     }
   },
   "designer": {
