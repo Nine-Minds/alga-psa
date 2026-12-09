@@ -16,6 +16,7 @@ const hoisted = vi.hoisted(() => ({
   updates: [] as Array<{ where: Record<string, unknown>; whereIn?: [string, string[]]; update: Record<string, unknown> }>,
   reports: [] as Record<string, unknown>[],
   scheduled: [] as Array<[string, Record<string, unknown>]>,
+  deferred: [] as Array<[string, Record<string, unknown>, Date]>,
   runConversionTask: vi.fn(),
   uploadStream: vi.fn(async () => ({ file_id: 'package-file-1' })),
   workDirectories: [] as string[],
@@ -79,6 +80,10 @@ vi.mock('@alga-psa/jobs/runner', () => ({
     scheduleJob: vi.fn(async (name: string, data: Record<string, unknown>) => {
       hoisted.scheduled.push([name, data]);
       return { jobId: 'stage-job-1' };
+    }),
+    scheduleJobAt: vi.fn(async (name: string, data: Record<string, unknown>, runAt: Date) => {
+      hoisted.deferred.push([name, data, runAt]);
+      return { jobId: 'prepare-job-2' };
     }),
   })),
 }));
@@ -155,6 +160,7 @@ describe('migration_prepare', () => {
     hoisted.updates.length = 0;
     hoisted.reports.length = 0;
     hoisted.scheduled.length = 0;
+    hoisted.deferred.length = 0;
     hoisted.workDirectories.length = 0;
     hoisted.uploadStream.mockClear();
     hoisted.runConversionTask.mockReset();
@@ -409,6 +415,40 @@ describe('migration_prepare', () => {
     expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records' });
     expect(hoisted.scheduled).toEqual([]);
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
+  it('hands the job back to the runner while this host is already converting', async () => {
+    const {
+      CONVERSION_DEFER_MS,
+      tryAcquireConversionSlot,
+    } = await import('@alga-psa/jobs/lib/migrations/conversionSlots');
+    hoisted.job = connectWiseJob('uploaded');
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    // Another conversion holds this host's only slot. Two memory ceilings do
+    // not fit in the worker's 2 GiB, and waiting here would hold an activity
+    // slot that every other job needs.
+    const held = tryAcquireConversionSlot()!;
+    expect(held).toBeTypeOf('function');
+
+    const before = Date.now();
+    await runPrepare();
+
+    // Nothing was claimed, nothing converted, and the job is scheduled again
+    // rather than failed: it is still `uploaded`, which both screens poll.
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.job.state).toBe('uploaded');
+    expect(hoisted.runConversionTask).not.toHaveBeenCalled();
+    expect(hoisted.deferred).toHaveLength(1);
+    const [name, payload, runAt] = hoisted.deferred[0];
+    expect(name).toBe('migration_prepare');
+    expect(payload).toMatchObject({ tenantId: 'tenant-1', userId: 'user-1', migrationJobId: 'job-1' });
+    expect(runAt.getTime()).toBeGreaterThanOrEqual(before + CONVERSION_DEFER_MS);
+
+    // Once the slot is free the same delivery converts.
+    held();
+    await runPrepare();
+    expect(hoisted.updates.map((entry) => entry.update.state)).toEqual(['converting', 'inspecting']);
+    expect(hoisted.deferred).toHaveLength(1);
   });
 
   it('namespaces a spreadsheet conversion by the uploaded bytes, so a retry keeps its identities', async () => {

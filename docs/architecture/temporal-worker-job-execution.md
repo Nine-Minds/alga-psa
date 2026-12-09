@@ -136,6 +136,22 @@ build does not carry them:
 | Self-hosted compose | nothing — `docker-compose.ee.yaml` sets `EDITION`, `STORAGE_DEFAULT_PROVIDER`, `STORAGE_LOCAL_BASE_PATH` and mounts the shared `files_data` volume on `temporal-worker` |
 | Self-hosted Kubernetes | the same storage env and (for `local`) the same `ReadWriteMany` files volume the server mounts |
 
+## A native job with a memory ceiling needs a concurrency bound
+
+`maxConcurrentActivityTaskExecutions` (`MAX_CONCURRENT_ACTIVITIES`, 10 by
+default) is a worker-wide limit, not a per-activity one, so a job that holds
+hundreds of megabytes multiplies by ten on a pod limited to 2 CPU and 2 GiB.
+`migration_prepare` is the first such job: its conversion thread may hold
+`CONVERSION_WORKER_MEMORY_LIMIT_MB` (768 MB), and three concurrent imports would
+OOM-kill the worker and every unrelated job on it.
+
+The bound lives with the job, not in the worker config, so Community Edition's
+pg-boss host gets it too: `@alga-psa/jobs/lib/migrations/conversionSlots` allows
+one conversion per process (`MIGRATION_CONVERSION_CONCURRENCY` raises it on a
+host with the memory for it) and a busy host reschedules the job for five
+minutes later instead of waiting — waiting inside the activity would occupy one
+of those ten slots for as long as the conversion takes.
+
 ## Build gotchas seen here
 
 - **`cron-parser@4` is CJS with no statically-detectable named exports.** A

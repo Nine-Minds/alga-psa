@@ -9,6 +9,10 @@
  * with a memory ceiling, so neither the Temporal worker nor the CE server misses
  * a heartbeat and a too-large input fails one job instead of a process.
  *
+ * One conversion runs per host, because one memory ceiling is what the host's
+ * own limit has room for; a host that is already converting hands the job back
+ * for later rather than queueing inside its activity slot.
+ *
  * The job owns one transition at a time: `uploaded` → `converting` →
  * `inspecting` (then `migration_stage` finishes into `needs_configuration`), or
  * `rejected` with the validator's findings, or `failed` with a reason code.
@@ -41,7 +45,12 @@ import {
   type ConversionValidation,
 } from '../migrations/conversionWorker';
 import { validateConnectWiseFiles } from '../migrations/connectWiseUpload';
-import { MIGRATION_STAGE_JOB } from '../migrations/migrationJobNames';
+import {
+  CONVERSION_DEFER_MS,
+  maxConcurrentConversions,
+  tryAcquireConversionSlot,
+} from '../migrations/conversionSlots';
+import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '../migrations/migrationJobNames';
 import {
   MAX_PERSISTED_FAILURE_DIAGNOSTICS,
   type MigrationFailureCode,
@@ -94,6 +103,39 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
   if (!migrationJobId) throw new Error('migrationJobId is required in job payload');
   if (!userId) throw new Error('userId is required in job payload');
 
+  // One conversion per host (see conversionSlots): a second thread's memory
+  // ceiling does not fit beside the first in the worker's 2 GiB. A host that is
+  // busy hands the job back for later instead of waiting inside its activity,
+  // where it would hold one of ten slots and starve every other job.
+  const slot = tryAcquireConversionSlot();
+  if (!slot) {
+    await deferPreparation(tenantId, userId, migrationJobId);
+    return;
+  }
+  try {
+    await runPreparation(tenantId, userId, migrationJobId);
+  } finally {
+    slot();
+  }
+}
+
+/** Hand the job back to the runner, unclaimed, for a host with a free slot. */
+async function deferPreparation(tenantId: string, userId: string, migrationJobId: string): Promise<void> {
+  const runner = await getJobRunner();
+  // The row is untouched, so it is still `uploaded` (or a stale `converting`
+  // this attempt never claimed) and both screens keep polling it.
+  await runner.scheduleJobAt(MIGRATION_PREPARE_JOB, {
+    tenantId,
+    userId,
+    migrationJobId,
+    metadata: { user_id: userId, migrationJobId },
+  }, new Date(Date.now() + CONVERSION_DEFER_MS));
+  logger.info('[migration_prepare] host already converting; deferred', {
+    tenant: tenantId, migrationJobId, slots: maxConcurrentConversions(), deferredMs: CONVERSION_DEFER_MS,
+  });
+}
+
+async function runPreparation(tenantId: string, userId: string, migrationJobId: string): Promise<void> {
   await runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex(tenantId);
     const db = () => tenantDb(knex, tenantId);
