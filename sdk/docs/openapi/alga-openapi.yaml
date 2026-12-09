@@ -13647,6 +13647,7 @@ components:
                 - pending
                 - succeeded
                 - failed
+                - cancelled
             ticketId:
               type:
                 - string
