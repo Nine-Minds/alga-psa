@@ -714,7 +714,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
           />
           <p
             id={`board-notification-rule-${index}-emails-warning`}
-            className="mt-1 flex items-start gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
+            className="mt-1 flex items-start gap-1 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-1 text-xs text-[rgb(var(--badge-warning-text))]"
           >
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{t('ticketing.boards.editor.sections.notificationsEmailsHelp', 'These addresses receive the full ticket details for every matching ticket on this board, even though they are not Alga users and no permission check applies. Use for distribution lists you control. To notify a person who has an Alga account, choose them above instead.')}</span>
