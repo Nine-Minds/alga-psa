@@ -215,15 +215,22 @@ A ticket can have a watch list — users and external email addresses that recei
 
 #### Ticket → Project Links
 
-A support ticket is often blocked on, or related to, a project task — an upgrade scheduled for next week, a hardware procurement in flight. `GET /api/v1/tickets/{id}/project-links` returns all the project tasks the ticket is linked to, so an automation watching a ticket no longer has to scan every project to find its dependencies.
+A support ticket is often blocked on, or related to, a project task — an upgrade scheduled for next week, a hardware procurement in flight. Ticket → project-task links are a full REST resource (and therefore available through the MCP integration): an automation can list a ticket's linked tasks without scanning every project, and can create, change and remove links that were previously only editable in the web app. Because a link decides where the ticket's time bills, every write changes billing as well as the relationship.
 
 | Method | Path | Purpose |
 |--------|------|-------|
 | `GET` | `/tickets/{id}/project-links` | List the project tasks linked to this ticket |
+| `POST` | `/tickets/{id}/project-links` | Link the ticket to a project task. `task_id` is required; the phase and project are resolved from the task. Optional `phase_id` must be the task's own phase (otherwise `400`). Optional `bill_under_project` defaults to `true`. Returns `201` with the link, or `409` when the ticket is already linked to that task |
+| `PATCH` | `/tickets/{id}/project-links/{linkId}` | Change `bill_under_project`, the only mutable field |
+| `DELETE` | `/tickets/{id}/project-links/{linkId}` | Remove the link. The ticket and task are untouched; the ticket's time is no longer attributed to the project |
 
-Each row includes the project, phase, and task the link points to, the task's resolved status (custom mapping name, then project status, then standard status), an `is_closed` flag, and the last time the task changed. Links to projects the caller does not have `project:read` access to are silently omitted from the response.
+**Linking at ticket create:** `POST /tickets` accepts an optional `project_task: { task_id, bill_under_project }`. The link is written in the same transaction as the ticket, so a task that does not exist, or that the caller cannot read or update, refuses the whole create and writes no ticket. `project_task` is create-only; later changes go through the routes above.
 
-**Permissions:** requires `ticket:read` and `project:read`.
+**Billing is resolved, not requested:** `bill_under_project` asks for the ticket's uninvoiced time to bill as project work. The billing resolver adds two conditions: the project must belong to the ticket's own client, and the ticket must have exactly one such link (a ticket linked into two projects attributes its time to neither). Every link in the response carries `bills_as_project_time`, the effective outcome — the same answer the ticket page's billing badge shows. Read it rather than assuming `bill_under_project` settles the question.
+
+Each row includes the project, phase, and task the link points to, the task's resolved status (custom mapping name, then project status, then standard status), an `is_closed` flag, and the last time the task changed. Links to projects the caller does not have `project:read` access to are silently omitted from the response, and a `linkId` that belongs to another ticket returns `404`.
+
+**Permissions:** reading requires `ticket:read` and `project:read`. Creating, updating and deleting require `project:update` and `ticket:read`, and the project must be readable by the caller — the read decision is taken before anything is written, so a caller cannot end up with a link written and a `404` response. The inline `project_task` on ticket create also requires `project:update`; for act-as requests the permission must be held by both the effective user and the principal.
 
 #### Ticket Templates
 
