@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * Customer-owned Google / Microsoft provider setup.
  *
  * Gated by the co-managed capability in `serves` mode: a workspace that already
- * participates keeps this page when the rollout flag flips, and a tenant that
+ * participates keeps this page even once its entitlement ends, and a tenant that
  * does not participate gets `notFound` before anything is rendered. The page
  * adds no persistence and relaxes no guard; RBAC (`system_settings:update`),
  * tenant ownership and secret redaction stay inside the provider actions.

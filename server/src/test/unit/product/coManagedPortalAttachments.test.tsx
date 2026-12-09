@@ -23,7 +23,7 @@ it('renders literal requester filenames with owner-local URLs through the actual
   expect(Object.fromEntries(url.searchParams)).toEqual({ ticketId: 'ticket', threadId: 'thread', commentId: 'comment' }); expect(document.querySelector('report')).toBeNull();
   expect(mocks.load).toHaveBeenCalledWith({ ticketId: 'ticket', threadId: 'thread', commentId: 'comment' });
 });
-it.each(['disabled', 'loading', 'error'])('does not load feature attachments when the release flag is %s', kind => {
+it.each(['disabled', 'loading', 'error'])('does not load feature attachments when the capability is %s', kind => {
   mocks.flag.mockReturnValue({ enabled: kind !== 'disabled', loading: kind === 'loading', error: kind === 'error' }); render(view()); expect(mocks.load).not.toHaveBeenCalled();
 });
 it('skips deleted or unqualified comments', () => {

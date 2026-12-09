@@ -513,9 +513,10 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.unsupportedAmpFormat',
     defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
   },
+  // The caller supplies {{megabytes}}.
   AMP_LIMIT_EXCEEDED: {
     key: 'importExport.migration.errors.tooLarge',
-    defaultValue: 'This upload is larger than the maximum allowed size.',
+    defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
   },
   AMP_UPLOAD_SIZE_MISMATCH: {
     key: 'importExport.migration.errors.sizeMismatch',
@@ -524,6 +525,11 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS: {
     key: 'importExport.migration.errors.noRecognizedHeaders',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and try again.',
+  },
+  // Shown as the heading above the returned diagnostics.
+  AMP_PACKAGE_REJECTED: {
+    key: 'importExport.migration.errors.packageRejected',
+    defaultValue: 'The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:',
   },
   AMP_PACKAGE_NO_IMPORTABLE_RECORDS: {
     key: 'importExport.migration.errors.noImportableRecords',
