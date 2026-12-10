@@ -5,6 +5,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UsageMetricsTab from './UsageMetricsTab';
+import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -17,8 +18,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => <input /> }));
-vi.mock('@alga-psa/ui/lib/dateInput', () => ({ dateFromString: () => undefined, dateToString: () => '' }));
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ label, onChange }: { label: string; onChange: (date: undefined) => void }) => (
+    <button onClick={() => onChange(undefined)}>Clear {label}</button>
+  ),
+}));
 vi.mock('@alga-psa/ui/components/Card', () => ({
   Card: ({ children }: any) => <div>{children}</div>,
   CardHeader: ({ children }: any) => <div>{children}</div>,
@@ -34,7 +38,7 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
-  DataTable: ({ data }: any) => <table><tbody>{data.map((record: any) => <tr key={record.service_id} />)}</tbody></table>,
+  DataTable: ({ data }: any) => <table><tbody>{(Array.isArray(data) ? data : []).map((record: any) => <tr key={record.service_id} />)}</tbody></table>,
 }));
 vi.mock('./BucketUsageHistoryChart', () => ({ default: () => <div>chart</div> }));
 
@@ -104,6 +108,64 @@ afterEach(() => {
 });
 
 describe('UsageMetricsTab export', () => {
+  describe.each([
+    { actionError: 'Unable to load usage' },
+    { permissionError: 'Unauthorized to access billing data', messageKey: 'client-portal:errors.access.billingData' },
+  ])('action error %j', (result) => {
+    it('renders empty screen and print rows when both sections fail', () => {
+      const { container } = renderTab({ usageMetrics: result, bucketUsageHistory: result });
+
+      expect(screen.getAllByText('No usage metrics available')).toHaveLength(2);
+      expect(container.querySelector('.app-print-root')).toHaveTextContent('No usage metrics available');
+      expect(screen.queryByText('chart')).not.toBeInTheDocument();
+      expect(screen.getByText('Print')).toBeEnabled();
+      expect(screen.getByText('Export CSV')).toBeDisabled();
+      fireEvent.click(screen.getByText('Export CSV'));
+      expect(downloads).toHaveLength(0);
+    });
+
+    it.each(['usageMetrics', 'bucketUsageHistory'])('exports the surviving section when %s fails', (failedSection) => {
+      const { container } = renderTab({ [failedSection]: result });
+      fireEvent.click(screen.getByText('Export CSV'));
+
+      const survivingName = failedSection === 'usageMetrics' ? 'Support block' : 'Backup storage';
+      const missingName = failedSection === 'usageMetrics' ? 'Backup storage' : 'Support block';
+      expect(downloads).toHaveLength(1);
+      expect(downloads[0].body).toContain(survivingName);
+      expect(downloads[0].body).not.toContain(missingName);
+      expect(container.querySelector('.app-print-root')).toHaveTextContent(survivingName);
+      expect(container.querySelector('.app-print-root')).not.toHaveTextContent(missingName);
+    });
+  });
+
+  it.each(['Start Date', 'End Date'])('keeps unfiltered history exportable after clearing %s', (label) => {
+    function FilteredTab() {
+      const [dateRange, setDateRange] = React.useState({ startDate: '2026-03-01', endDate: '2026-03-31' });
+      return (
+        <UsageMetricsTab
+          usageMetrics={dateRange.startDate && dateRange.endDate ? usageMetrics : { actionError: 'Validation Error: Invalid date format' } as unknown as typeof usageMetrics}
+          bucketUsageHistory={bucketUsageHistory}
+          isUsageMetricsLoading={false}
+          dateRange={dateRange}
+          handleDateRangeChange={(event, field) => setDateRange((range) => ({ ...range, [field]: event.target.value }))}
+          formatDate={formatPortalCalendarDate}
+        />
+      );
+    }
+
+    const { container } = render(<FilteredTab />);
+    fireEvent.click(screen.getByText(`Clear ${label}`));
+    fireEvent.click(screen.getByText('Export CSV'));
+
+    expect(downloads[0].filename).toBe('usage-metrics.csv');
+    expect(downloads[0].body).not.toContain('Backup storage');
+    expect(downloads[0].body).toContain('Support block,2026-01-01,2026-01-31,8.00,10.00,80');
+    expect(container.querySelector('.app-print-root')).toHaveTextContent('No usage metrics available');
+    expect(container.querySelector('.app-print-root')).toHaveTextContent('Support block');
+    expect(container.querySelector('.app-print-root')).not.toHaveTextContent('Backup storage');
+    expect(screen.getByText('Print')).toBeEnabled();
+  });
+
   it('exports the shown range, the usage rows and the history oldest-first', () => {
     renderTab();
 

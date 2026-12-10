@@ -30,7 +30,7 @@ interface HoursByServiceTabProps {
 }
 
 const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
-  hoursByService,
+  hoursByService: hoursByServiceResult,
   isHoursLoading,
   dateRange,
   handleDateRangeChange,
@@ -38,6 +38,8 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   formatDate
 }) => {
   const { t } = useTranslation('client-portal');
+  // Actions can return error objects, including when a date filter is cleared.
+  const hoursByService = useMemo(() => Array.isArray(hoursByServiceResult) ? hoursByServiceResult : [], [hoursByServiceResult]);
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;

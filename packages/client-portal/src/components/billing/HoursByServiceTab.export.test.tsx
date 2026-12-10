@@ -18,8 +18,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => <input /> }));
-vi.mock('@alga-psa/ui/lib/dateInput', () => ({ dateFromString: () => undefined, dateToString: () => '' }));
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ label, onChange }: { label: string; onChange: (date: undefined) => void }) => (
+    <button onClick={() => onChange(undefined)}>Clear {label}</button>
+  ),
+}));
 vi.mock('@alga-psa/ui/components/Card', () => ({
   Card: ({ children }: any) => <div>{children}</div>,
   CardHeader: ({ children }: any) => <div>{children}</div>,
@@ -38,7 +41,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => (
     <table>
       <tbody>
-        {data.map((record: any) => (
+        {(Array.isArray(data) ? data : []).map((record: any) => (
           <tr key={record.service_id}>
             {columns.map((column: any) => (
               <td key={column.dataIndex}>
@@ -95,6 +98,58 @@ afterEach(() => {
 });
 
 describe('HoursByServiceTab export', () => {
+  it.each([
+    { actionError: 'Unable to load hours' },
+    { permissionError: 'Unauthorized to access billing data', messageKey: 'client-portal:errors.access.billingData' },
+  ])('renders empty screen and print rows for an action error: %j', (result) => {
+    const { container } = render(
+      <HoursByServiceTab
+        hoursByService={result as unknown as typeof rows}
+        isHoursLoading={false}
+        dateRange={{ startDate: '2026-03-01', endDate: '2026-03-31' }}
+        handleDateRangeChange={() => undefined}
+      />,
+    );
+
+    expect(screen.getAllByText('No hours data available')).toHaveLength(2);
+    expect(container.querySelector('.app-print-root')).toHaveTextContent('No hours data available');
+    expect(screen.getByText('Print')).toBeEnabled();
+    expect(screen.getByText('Export CSV')).toBeDisabled();
+    fireEvent.click(screen.getByText('Export CSV'));
+    expect(downloads).toHaveLength(0);
+  });
+
+  it.each(['Start Date', 'End Date'])('survives clearing %s and recovering with valid rows', (label) => {
+    function FilteredTab() {
+      const [dateRange, setDateRange] = React.useState({ startDate: '2026-03-01', endDate: '2026-03-31' });
+      const validRange = dateRange.startDate && dateRange.endDate;
+      return (
+        <>
+          <button onClick={() => setDateRange({ startDate: '2026-03-01', endDate: '2026-03-31' })}>Restore range</button>
+          <HoursByServiceTab
+            hoursByService={validRange ? rows : { actionError: 'Validation Error: Invalid date format' } as unknown as typeof rows}
+            isHoursLoading={false}
+            dateRange={dateRange}
+            handleDateRangeChange={(event, field) => setDateRange((range) => ({ ...range, [field]: event.target.value }))}
+            formatDate={formatPortalCalendarDate}
+          />
+        </>
+      );
+    }
+
+    const { container } = render(<FilteredTab />);
+    fireEvent.click(screen.getByText(`Clear ${label}`));
+    expect(screen.getByText('Export CSV')).toBeDisabled();
+    expect(container.querySelector('.app-print-root')).toHaveTextContent('No hours data available');
+    expect(container.querySelector('.app-print-root')).not.toHaveTextContent('Managed Backup');
+
+    fireEvent.click(screen.getByText('Restore range'));
+    fireEvent.click(screen.getByText('Export CSV'));
+    expect(downloads[0].filename).toBe('hours-by-service-2026-03-01-to-2026-03-31.csv');
+    expect(downloads[0].body).toContain('Managed Backup,Recurring,2.50');
+    expect(container.querySelector('.app-print-root')).toHaveTextContent('March 1, 2026 to March 31, 2026');
+  });
+
   it('exports the selected date range and exactly the rows on screen', () => {
     render(
       <HoursByServiceTab

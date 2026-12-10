@@ -50,9 +50,9 @@ interface BucketHistoryPrintRow {
 }
 
 const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
-  usageMetrics,
+  usageMetrics: usageMetricsResult,
   isUsageMetricsLoading,
-  bucketUsageHistory = [],
+  bucketUsageHistory: bucketUsageHistoryResult,
   isBucketHistoryLoading = false,
   dateRange,
   handleDateRangeChange,
@@ -60,6 +60,9 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   formatDate
 }) => {
   const { t } = useTranslation('client-portal');
+  // Keep action/permission errors out of screen, CSV and print row consumers.
+  const usageMetrics = useMemo(() => Array.isArray(usageMetricsResult) ? usageMetricsResult : [], [usageMetricsResult]);
+  const bucketUsageHistory = useMemo(() => Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : [], [bucketUsageHistoryResult]);
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
