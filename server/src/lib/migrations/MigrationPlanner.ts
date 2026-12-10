@@ -60,7 +60,6 @@ export class MigrationPlanner {
     if ((stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
     }
-    let productSkuMatched = 0;
     if ((stagedCounts.products ?? 0) > 0 || (stagedCounts.vendor_products ?? 0) > 0) {
       const productChecks = await this.checkProductConfiguration(
         migrationJobId,
@@ -69,32 +68,56 @@ export class MigrationPlanner {
         reconciliation
       );
       issues.push(...productChecks.issues);
-      productSkuMatched = productChecks.skuMatchedCount;
     }
     issues.push(...(await this.checkLocationRequirements(migrationJobId)));
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
+    issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
 
     const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
     issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
 
-    const blockedCounts = await this.blockedCounts(migrationJobId);
+    const blockedIds = await this.blockedRecordIds(migrationJobId);
 
     const plan: PreflightEntityPlan[] = MIGRATION_PHASE_ORDER.filter(
       (entityType) => (stagedCounts[entityType] ?? 0) > 0
     ).map((entityType) => {
       const staged = stagedCounts[entityType] ?? 0;
-      // SKU-matched products are mapped to the existing product and left
-      // unchanged (a skip), so they are not creates. Already identity-mapped
-      // rows are planned as `skipped` (not `matched`), so nothing is counted twice.
-      const identitySkipped = reconciliation.counts.byEntity[entityType]?.skipped ?? 0;
-      const skipped = identitySkipped + (entityType === 'products' ? productSkuMatched : 0);
-      const blocked = blockedCounts[entityType] ?? 0;
+      const entityDecisions = reconciliation.decisionsByEntity.get(entityType) ?? [];
+      let toCreate = 0;
+      let matched = 0;
+      let toSkipIdentityMapped = 0;
+      let conflicts = 0;
+      let blocked = 0;
+
+      for (const decision of entityDecisions) {
+        if (decision.outcome === 'conflict') {
+          conflicts += 1;
+        }
+        if (blockedIds.has(decision.migrationStagedRecordId)) {
+          blocked += 1;
+          continue;
+        }
+        if (entityType === 'products' && decision.outcome === 'matched' && decision.matchKey === 'sku') {
+          // SKU-matched products are mapped to the existing product and left
+          // unchanged (a skip), so they are counted once as skips, not matched.
+          toSkipIdentityMapped += 1;
+        } else if (decision.outcome === 'skipped') {
+          toSkipIdentityMapped += 1;
+        } else if (decision.outcome === 'matched') {
+          matched += 1;
+        } else {
+          toCreate += 1;
+        }
+      }
+
       return {
         entityType,
         stagedCount: staged,
-        toSkipIdentityMapped: skipped,
+        toCreate,
+        matched,
+        toSkipIdentityMapped,
+        conflicts,
         blocked,
-        toCreate: Math.max(0, staged - skipped - blocked),
       };
     });
 
@@ -723,17 +746,79 @@ export class MigrationPlanner {
     }];
   }
 
-  private async blockedCounts(
-    migrationJobId: string
-  ): Promise<Partial<Record<AmpEntityType, number>>> {
+  private async blockReconciliationConflicts(
+    migrationJobId: string,
+    reconciliation: ReconciliationPlanResult
+  ): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    const entityTypes = MIGRATION_PHASE_ORDER.filter((entityType) =>
+      reconciliation.decisionsByEntity.has(entityType)
+    );
+
+    for (const entityType of entityTypes) {
+      const conflicts = (reconciliation.decisionsByEntity.get(entityType) ?? []).filter(
+        (decision) => decision.outcome === 'conflict'
+      );
+      if (conflicts.length === 0) continue;
+
+      const assetTagConflictIds = conflicts
+        .filter((decision) => decision.matchKey === 'asset_tag')
+        .map((decision) => decision.migrationStagedRecordId);
+      const otherConflictIds = conflicts
+        .filter((decision) => decision.matchKey !== 'asset_tag')
+        .map((decision) => decision.migrationStagedRecordId);
+
+      if (assetTagConflictIds.length > 0) {
+        const blocked = await this.blockRecords(
+          migrationJobId,
+          entityType,
+          (query) => query.whereIn('migration_staged_record_id', assetTagConflictIds),
+          {
+            code: 'ASSET_TAG_CONFLICT',
+            message: 'Asset tag conflicts with an existing asset, tag claim, or another staged record.',
+          }
+        );
+        issues.push({
+          severity: 'blocking',
+          code: 'ASSET_TAG_CONFLICT',
+          message: `${blocked.count} ${entityType} record(s) have a conflicting asset tag; fix the source data before applying.`,
+          entityType,
+          recordCount: blocked.count,
+          sampleRecordIds: blocked.sample,
+        });
+      }
+
+      if (otherConflictIds.length > 0) {
+        const blocked = await this.blockRecords(
+          migrationJobId,
+          entityType,
+          (query) => query.whereIn('migration_staged_record_id', otherConflictIds),
+          {
+            code: 'RECONCILIATION_CONFLICT',
+            message: 'Record matches multiple existing records and must be resolved before applying.',
+          }
+        );
+        issues.push({
+          severity: 'blocking',
+          code: 'RECONCILIATION_CONFLICT',
+          message: `${blocked.count} ${entityType} record(s) have reconciliation conflicts; fix the source data before applying.`,
+          entityType,
+          recordCount: blocked.count,
+          sampleRecordIds: blocked.sample,
+        });
+      }
+    }
+
+    return issues;
+  }
+
+  private async blockedRecordIds(migrationJobId: string): Promise<Set<string>> {
     const db = tenantDb(this.knex, this.tenant);
     const rows = await db
       .table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, validation_state: 'blocked' })
-      .groupBy('entity_type')
-      .select('entity_type')
-      .count({ count: '*' });
-    return Object.fromEntries(rows.map((row) => [row.entity_type, Number(row.count)]));
+      .select('migration_staged_record_id');
+    return new Set(rows.map((row: { migration_staged_record_id: string }) => row.migration_staged_record_id));
   }
 }
 

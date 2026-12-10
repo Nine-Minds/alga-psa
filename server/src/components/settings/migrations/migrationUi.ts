@@ -842,6 +842,8 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Location records missing required address fields: {{count}}.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
+  RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Fix the source data before applying.',
+  ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Fix the source data before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
 };
 const COUNTED_DIAGNOSTICS = new Set([
@@ -849,7 +851,9 @@ const COUNTED_DIAGNOSTICS = new Set([
   'VENDOR_PRODUCT_UNRESOLVED',
   'ORPHAN_NO_DEFAULT_CLIENT',
   'LOCATION_REQUIRED_ADDRESS_MISSING',
-  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING'
+  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING',
+  'RECONCILIATION_CONFLICT',
+  'ASSET_TAG_CONFLICT',
 ]);
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
@@ -859,7 +863,7 @@ export function migrationDiagnosticMessage(
 ): string {
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
       (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
-      (diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' && !diagnostic.entityType) ||
+      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
       (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and

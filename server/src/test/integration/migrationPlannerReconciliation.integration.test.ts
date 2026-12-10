@@ -646,15 +646,26 @@ describe('MigrationPlanner reconciliation (S7 / T046)', () => {
 
     const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
 
-    // Dark-release posture: conflicts do NOT block preflight and PreflightEntityPlan numbers stay unchanged.
-    expect(preflight.state).toBe('ready');
+    // S8 complete posture: conflicts block preflight and PreflightEntityPlan reports matched & conflicts.
+    expect(preflight.state).toBe('blocked');
+    expect(preflight.issues).toContainEqual(
+      expect.objectContaining({
+        severity: 'blocking',
+        code: 'RECONCILIATION_CONFLICT',
+        entityType: 'assets',
+        recordCount: 1,
+        sampleRecordIds: ['a-conflict-serial'],
+      })
+    );
     const assetPlan = preflight.plan.find((p) => p.entityType === 'assets');
     expect(assetPlan).toEqual({
       entityType: 'assets',
       stagedCount: 14,
+      toCreate: 3,
+      matched: 9,
       toSkipIdentityMapped: 1,
-      blocked: 0,
-      toCreate: 13,
+      conflicts: 1,
+      blocked: 1,
     });
 
     const { byKey } = await stagedMap(fixture.tenantId, migrationJobId);
@@ -751,10 +762,10 @@ describe('MigrationPlanner reconciliation (S7 / T046)', () => {
       planned_target_entity_id: null,
     });
 
-    // 6. Multi-row conflict on serial -> no fallthrough to unique asset_tag; validation_state stays 'valid'
+    // 6. Multi-row conflict on serial -> no fallthrough to unique asset_tag; validation_state is 'blocked'
     const conflictRow = byKey.get('assets:a-conflict-serial');
     expect(conflictRow).toMatchObject({
-      validation_state: 'valid',
+      validation_state: 'blocked',
       planned_outcome: 'conflict',
       planned_match_key: 'serial',
       planned_target_entity_type: null,
@@ -1064,7 +1075,8 @@ describe('MigrationPlanner reconciliation (S7 / T046)', () => {
     });
 
     const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
-    expect(preflight.state).toBe('ready');
+    expect(preflight.state).toBe('blocked');
+    expect(preflight.issues.filter((issue) => issue.code === 'RECONCILIATION_CONFLICT')).toHaveLength(3);
 
     const { byKey } = await stagedMap(fixture.tenantId, migrationJobId);
 
@@ -1205,8 +1217,10 @@ describe('MigrationPlanner reconciliation (S7 / T046)', () => {
       {
         entityType: 'products',
         stagedCount: 2,
-        toSkipIdentityMapped: 1,
         toCreate: 1,
+        matched: 0,
+        toSkipIdentityMapped: 1,
+        conflicts: 0,
         blocked: 0,
       },
     ]);
@@ -1238,8 +1252,10 @@ describe('MigrationPlanner reconciliation (S7 / T046)', () => {
       {
         entityType: 'products',
         stagedCount: 2,
-        toSkipIdentityMapped: 2,
         toCreate: 0,
+        matched: 0,
+        toSkipIdentityMapped: 2,
+        conflicts: 0,
         blocked: 0,
       },
     ]);

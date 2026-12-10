@@ -2703,7 +2703,9 @@
           "entity": "Entität",
           "staged": "Bereitgestellt",
           "toCreate": "Zu erstellen",
+          "matched": "Zugeordnet",
           "toSkip": "Zu überspringen (bereits migriert)",
+          "conflicts": "Konflikte",
           "blocked": "Blockiert"
         },
         "noStagedRecords": "Das Paket hat keine Datensätze bereitgestellt.",
@@ -3136,7 +3138,9 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Standortdatensätze mit fehlenden Pflichtadressfeldern: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
-        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Korrigieren Sie die Quelldaten vor dem Anwenden.",
+        "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Korrigieren Sie die Quelldaten vor dem Anwenden."
       },
       "failures": {
         "memoryLimit": "Dieser Import benötigte mehr Speicher, als eine Konvertierung verwenden darf. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",

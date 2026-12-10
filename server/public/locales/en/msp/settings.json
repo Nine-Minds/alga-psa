@@ -2703,7 +2703,9 @@
           "entity": "Entity",
           "staged": "Staged",
           "toCreate": "To create",
+          "matched": "Matched",
           "toSkip": "To skip (already migrated)",
+          "conflicts": "Conflicts",
           "blocked": "Blocked"
         },
         "noStagedRecords": "The package staged no records.",
@@ -3136,7 +3138,9 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records without an organization ({{entity}}): {{count}}. Configure a default client for them.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Location records missing required address fields: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
-        "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Fix the source data before applying.",
+        "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Fix the source data before applying."
       },
       "failures": {
         "memoryLimit": "This import needed more memory than one conversion may use. Split the export into smaller files and try again.",

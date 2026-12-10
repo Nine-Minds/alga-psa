@@ -2703,7 +2703,9 @@
           "entity": "Entité",
           "staged": "Préparés",
           "toCreate": "À créer",
+          "matched": "Correspondances",
           "toSkip": "À ignorer (déjà migrés)",
+          "conflicts": "Conflits",
           "blocked": "Bloqués"
         },
         "noStagedRecords": "Aucun enregistrement n’a été préparé à partir du paquet.",
@@ -3136,7 +3138,9 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Enregistrements sans organisation ({{entity}}) : {{count}}. Configurez un client par défaut pour ces enregistrements.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Enregistrements de sites sans les champs d’adresse requis : {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Enregistrements d’actifs sans les champs personnalisés requis : {{count}}. Complétez ces champs lors de la modification des actifs.",
-        "AMP_UNKNOWN_TABLE": "La table « {{table}} » ne fait pas partie d’AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "La table « {{table}} » ne fait pas partie d’AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Enregistrements présentant des conflits de rapprochement ({{entity}}) : {{count}}. Corrigez les données source avant d’appliquer.",
+        "ASSET_TAG_CONFLICT": "Enregistrements présentant des étiquettes d’actif en conflit ({{entity}}) : {{count}}. Corrigez les données source avant d’appliquer."
       },
       "failures": {
         "memoryLimit": "Cet import a demandé plus de mémoire qu’une conversion ne peut en utiliser. Découpez l’export en fichiers plus petits et réessayez.",

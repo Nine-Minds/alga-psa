@@ -173,12 +173,29 @@ export interface PreflightEntityPlan {
   entityType: AmpEntityType;
   stagedCount: number;
   toCreate: number;
+  matched: number;
   toSkipIdentityMapped: number;
+  conflicts: number;
   blocked: number;
 }
 
 /** Planned reconciliation outcome persisted per staged record during preflight. */
 export type MigrationPlannedOutcome = 'matched' | 'new' | 'skipped' | 'conflict';
+
+/** Field ownership category used when computing reconciliation differences for matched records. */
+export type MigrationFieldOwnership = 'rmm_owned' | 'importer_owned' | 'fill_empty';
+
+/** Whether apply keeps the existing target value or applies the incoming staged value. */
+export type MigrationFieldResolution = 'keep_existing' | 'apply_incoming';
+
+/** One field-level difference between an existing matched row and a staged incoming record. */
+export interface MigrationPlannedFieldDifference {
+  field: string;
+  existingValue: unknown;
+  incomingValue: unknown;
+  ownership: MigrationFieldOwnership;
+  resolution: MigrationFieldResolution;
+}
 
 /** Ordered match keys evaluated by the migration planner's reconciliation engine. */
 export type MigrationMatchKey =

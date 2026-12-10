@@ -8,14 +8,33 @@ import {
   loadAssetMatchIndex,
   matchAssetFromIndex,
   type AssetMatchCandidate,
+  type AssetMatchIndex,
 } from '@alga-psa/assets/lib/assetMatchResolver';
+import type { AssetTypeField } from '@alga-psa/types';
+import { normalizeAssetTag } from '@alga-psa/shared/services/assetNumbering';
 import { normalizeProductSku } from '@alga-psa/billing/lib/catalog/productCatalogCore';
+import {
+  asNonEmptyString,
+  computeAssetEnrichment,
+  computeContactEnrichment,
+  computeLocationEnrichment,
+  computeOrganizationEnrichment,
+  extractAssetAssigneeRef,
+  extractSuppliedAssetTag,
+  parseImporterWinsFields,
+  parseJsonObject,
+  type ExistingAssetEnrichmentRow,
+  type ExistingClientEnrichmentRow,
+  type ExistingContactEnrichmentRow,
+  type ExistingLocationEnrichmentRow,
+} from './reconciliationEnrichment';
 import {
   MIGRATION_PHASE_ORDER,
   type MigrationConflictCandidate,
   type MigrationJobConfiguration,
   type MigrationMatchKey,
   type MigrationOutcomeCountTotals,
+  type MigrationPlannedFieldDifference,
   type MigrationPlannedOutcome,
   type MigrationPlannedOutcomeCounts,
 } from './types';
@@ -34,6 +53,7 @@ export interface StagedReconciliationDecision {
   targetEntityType: string | null;
   targetEntityId: string | null;
   conflictCandidates: MigrationConflictCandidate[];
+  fieldDifferences: MigrationPlannedFieldDifference[];
 }
 
 export interface ReconciliationPlanResult {
@@ -50,6 +70,7 @@ interface StagedRecordRow {
   namespace: string;
   payload: unknown;
   custom_field_values: unknown;
+  importer_wins_fields?: unknown;
 }
 
 interface IdentityMappingHit {
@@ -73,28 +94,11 @@ interface LocationIndexEntry {
   normPostalCode: string | null;
 }
 
-function parseJsonRecord(raw: unknown): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : {};
-    } catch {
-      return {};
-    }
-  }
-  if (typeof raw === 'object' && !Array.isArray(raw)) {
-    return raw as Record<string, unknown>;
-  }
-  return {};
-}
-
-function asNonEmptyString(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
+interface AssetTagClaimEntry {
+  normalizedTag: string;
+  assetTag: string;
+  ownerKind: string;
+  ownerId: string;
 }
 
 function normalizeText(value: unknown): string | null {
@@ -112,7 +116,14 @@ function normalizeCustomFieldKey(key: string): string {
 }
 
 function sortCandidates(candidates: Iterable<TargetCandidate>): MigrationConflictCandidate[] {
-  return [...candidates]
+  const deduped = new Map<string, TargetCandidate>();
+  for (const candidate of candidates) {
+    const key = `${candidate.entityType}:${candidate.entityId}`;
+    if (!deduped.has(key)) {
+      deduped.set(key, candidate);
+    }
+  }
+  return [...deduped.values()]
     .map((candidate) => ({
       entityType: candidate.entityType,
       entityId: candidate.entityId,
@@ -133,13 +144,7 @@ function resolveUniqueOrConflict(
   'outcome' | 'matchKey' | 'targetEntityType' | 'targetEntityId' | 'conflictCandidates'
 > | null {
   if (matches.length === 0) return null;
-  const deduped = new Map<string, TargetCandidate>();
-  for (const match of matches) {
-    if (!deduped.has(match.entityId)) {
-      deduped.set(match.entityId, match);
-    }
-  }
-  const sorted = sortCandidates(deduped.values());
+  const sorted = sortCandidates(matches);
   if (sorted.length === 1) {
     return {
       outcome: 'matched',
@@ -172,7 +177,7 @@ function newDecisionBase(): Pick<
 }
 
 function readCarriedClientName(payload: Record<string, unknown>): string | null {
-  const ext = parseJsonRecord(payload.extension_json);
+  const ext = parseJsonObject(payload.extension_json);
   return asNonEmptyString(ext[AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY]);
 }
 
@@ -181,7 +186,7 @@ function extractStagedAssetCandidate(
   customFieldValues: Record<string, unknown>,
   clientId: string | null
 ): AssetMatchCandidate {
-  const ext = parseJsonRecord(payload.extension_json);
+  const ext = parseJsonObject(payload.extension_json);
 
   const macSources: unknown[] = [];
   if (payload.mac_address !== undefined && payload.mac_address !== null) {
@@ -212,7 +217,7 @@ function extractStagedAssetCandidate(
     clientId,
     serialNumber: asNonEmptyString(payload.serial_number),
     macAddresses: macSources,
-    assetTag: asNonEmptyString(payload.asset_tag) ?? asNonEmptyString(payload.tag),
+    assetTag: extractSuppliedAssetTag(payload),
     hostname: asNonEmptyString(payload.hostname) ?? asNonEmptyString(ext.hostname) ?? customHostname,
     name: asNonEmptyString(payload.name),
   };
@@ -425,6 +430,425 @@ async function loadProductsBySku(
   return map;
 }
 
+async function loadAssetTagClaims(
+  knex: Knex,
+  tenant: string
+): Promise<Map<string, AssetTagClaimEntry>> {
+  const db = tenantDb(knex, tenant);
+  const rows = await db
+    .table<{
+      normalized_tag: string;
+      asset_tag: string;
+      owner_kind: string;
+      owner_id: string;
+    }>('asset_tag_claims')
+    .select('normalized_tag', 'asset_tag', 'owner_kind', 'owner_id');
+
+  const map = new Map<string, AssetTagClaimEntry>();
+  for (const row of rows) {
+    if (!row.normalized_tag) continue;
+    map.set(row.normalized_tag, {
+      normalizedTag: row.normalized_tag,
+      assetTag: row.asset_tag,
+      ownerKind: row.owner_kind,
+      ownerId: row.owner_id,
+    });
+  }
+  return map;
+}
+
+function detectExternalAssetTagCollision(
+  suppliedTag: string | null,
+  plannedOutcome: MigrationPlannedOutcome,
+  plannedTargetId: string | null,
+  assetIndex: AssetMatchIndex | null,
+  tagClaims: ReadonlyMap<string, AssetTagClaimEntry>
+): MigrationConflictCandidate[] | null {
+  if (!suppliedTag) return null;
+  if (plannedOutcome !== 'matched' && plannedOutcome !== 'new') return null;
+
+  const normalizedTag = normalizeAssetTag(suppliedTag);
+  if (!normalizedTag) return null;
+
+  const collidingCandidates: TargetCandidate[] = [];
+  const owningAssetIds = assetIndex?.byAssetTag.get(normalizedTag);
+  if (owningAssetIds) {
+    for (const otherId of owningAssetIds) {
+      if (otherId !== plannedTargetId) {
+        const info = assetIndex?.assetsById.get(otherId);
+        collidingCandidates.push({
+          entityType: 'asset',
+          entityId: otherId,
+          ...(info?.displayName ? { displayName: info.displayName } : {}),
+        });
+      }
+    }
+  }
+
+  const claim = tagClaims.get(normalizedTag);
+  if (claim && !(claim.ownerKind === 'asset' && claim.ownerId === plannedTargetId)) {
+    if (claim.ownerKind === 'asset') {
+      const info = assetIndex?.assetsById.get(claim.ownerId);
+      collidingCandidates.push({
+        entityType: 'asset',
+        entityId: claim.ownerId,
+        ...(info?.displayName ? { displayName: info.displayName } : {}),
+      });
+    } else {
+      collidingCandidates.push({
+        entityType: claim.ownerKind,
+        entityId: claim.ownerId,
+        displayName: claim.assetTag,
+      });
+    }
+  }
+
+  if (collidingCandidates.length === 0) return null;
+
+  if (plannedOutcome === 'matched' && plannedTargetId) {
+    const matchedInfo = assetIndex?.assetsById.get(plannedTargetId);
+    collidingCandidates.push({
+      entityType: 'asset',
+      entityId: plannedTargetId,
+      ...(matchedInfo?.displayName ? { displayName: matchedInfo.displayName } : {}),
+    });
+  }
+
+  return sortCandidates(collidingCandidates);
+}
+
+function applyIntraBatchAssetTagCollisions(
+  assetDecisions: StagedReconciliationDecision[],
+  assetIndex: AssetMatchIndex | null
+): void {
+  const byTag = new Map<string, StagedReconciliationDecision[]>();
+  for (const decision of assetDecisions) {
+    if (decision.outcome === 'skipped') continue;
+    const rawTag = extractSuppliedAssetTag(decision.payload);
+    if (!rawTag) continue;
+    const normalized = normalizeAssetTag(rawTag);
+    if (!normalized) continue;
+    const list = byTag.get(normalized) ?? [];
+    list.push(decision);
+    byTag.set(normalized, list);
+  }
+
+  for (const group of byTag.values()) {
+    if (group.length < 2) continue;
+
+    // If every staged row in the group resolved to the exact same existing asset,
+    // there is no cross-target tag collision.
+    const uniqueMatchedTargets = new Set(
+      group.map((item) => (item.outcome === 'matched' && item.targetEntityId ? item.targetEntityId : null))
+    );
+    const allSameMatchedTarget =
+      uniqueMatchedTargets.size === 1 && !uniqueMatchedTargets.has(null);
+    if (allSameMatchedTarget) continue;
+
+    for (const decision of group) {
+      const candidates: TargetCandidate[] = [...decision.conflictCandidates];
+      if (decision.outcome === 'matched' && decision.targetEntityId) {
+        const info = assetIndex?.assetsById.get(decision.targetEntityId);
+        candidates.push({
+          entityType: 'asset',
+          entityId: decision.targetEntityId,
+          ...(info?.displayName ? { displayName: info.displayName } : {}),
+        });
+      }
+      for (const peer of group) {
+        if (peer.migrationStagedRecordId === decision.migrationStagedRecordId) continue;
+        if (peer.outcome === 'matched' && peer.targetEntityId) {
+          const peerInfo = assetIndex?.assetsById.get(peer.targetEntityId);
+          candidates.push({
+            entityType: 'asset',
+            entityId: peer.targetEntityId,
+            ...(peerInfo?.displayName ? { displayName: peerInfo.displayName } : {}),
+          });
+        } else {
+          candidates.push({
+            entityType: 'staged_asset',
+            entityId: peer.migrationStagedRecordId,
+            displayName: asNonEmptyString(peer.payload.name) ?? peer.packageRecordId,
+          });
+        }
+      }
+
+      decision.outcome = 'conflict';
+      decision.matchKey = 'asset_tag';
+      decision.targetEntityType = null;
+      decision.targetEntityId = null;
+      decision.conflictCandidates = sortCandidates(candidates);
+      decision.fieldDifferences = [];
+    }
+  }
+}
+
+async function populateMatchedFieldDifferences(
+  knex: Knex,
+  tenant: string,
+  decisionsByEntity: ReadonlyMap<string, StagedReconciliationDecision[]>,
+  stagedMetaById: ReadonlyMap<
+    string,
+    { customFieldValues: Record<string, unknown>; importerWinsFields: ReadonlySet<string> }
+  >,
+  configuration: MigrationJobConfiguration,
+  plannedIds: {
+    locations: ReadonlyMap<string, string>;
+    contacts: ReadonlyMap<string, string>;
+    documents: ReadonlyMap<string, string>;
+  }
+): Promise<void> {
+  const db = tenantDb(knex, tenant);
+
+  // 1. Matched assets
+  const matchedAssets = (decisionsByEntity.get('assets') ?? []).filter(
+    (d) => d.outcome === 'matched' && d.targetEntityId
+  );
+  if (matchedAssets.length > 0) {
+    const assetIds = [...new Set(matchedAssets.map((d) => d.targetEntityId!))];
+    const [assetRows, typeRows, statusRows] = await Promise.all([
+      db
+        .table<ExistingAssetEnrichmentRow>('assets')
+        .whereIn('asset_id', assetIds)
+        .select(
+          'asset_id',
+          'client_id',
+          'asset_type',
+          'name',
+          'asset_tag',
+          'asset_tag_normalized',
+          'asset_tag_managed',
+          'serial_number',
+          'manufacturer',
+          'model',
+          'status',
+          'location_id',
+          'location',
+          'contact_name_id',
+          'purchase_date',
+          'warranty_end_date',
+          'purchase_cost',
+          'purchase_cost_currency',
+          'order_number',
+          'vendor_id',
+          'notes_document_id',
+          'attributes',
+          'rmm_provider',
+          'rmm_device_id'
+        ),
+      db
+        .table<{ slug: string; fields_schema: unknown }>('asset_type_registry')
+        .select('slug', 'fields_schema'),
+      db
+        .table<{ slug: string; label: string; is_active: boolean }>('asset_statuses')
+        .where({ is_active: true })
+        .select('slug', 'label'),
+    ]);
+
+    const assetsById = new Map(assetRows.map((row) => [row.asset_id, row]));
+    const typeFieldsBySlug = new Map<string, AssetTypeField[]>();
+    for (const row of typeRows) {
+      const parsed =
+        typeof row.fields_schema === 'string'
+          ? (JSON.parse(row.fields_schema) as AssetTypeField[])
+          : ((row.fields_schema ?? []) as AssetTypeField[]);
+      typeFieldsBySlug.set(row.slug, Array.isArray(parsed) ? parsed : []);
+    }
+
+    const resolveStatus = (rawStatus: unknown): string | null => {
+      const raw = asNonEmptyString(rawStatus);
+      if (!raw) return null;
+      const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const rawLower = raw.toLowerCase();
+      const match = statusRows.find(
+        (s) => s.slug.toLowerCase() === slugCandidate || s.label.toLowerCase() === rawLower
+      );
+      return match?.slug ?? 'active';
+    };
+
+    const assetConfig = configuration.assets;
+    for (const decision of matchedAssets) {
+      const existing = assetsById.get(decision.targetEntityId!);
+      if (!existing) continue;
+      const meta = stagedMetaById.get(decision.migrationStagedRecordId);
+      const customFieldValues = meta?.customFieldValues ?? {};
+      const importerWinsFields = meta?.importerWinsFields ?? new Set<string>();
+
+      const sourceTypeName = asNonEmptyString(decision.payload.asset_type_name);
+      const mappedSlug =
+        sourceTypeName &&
+        assetConfig?.assetTypeMapping &&
+        Object.prototype.hasOwnProperty.call(assetConfig.assetTypeMapping, sourceTypeName)
+          ? assetConfig.assetTypeMapping[sourceTypeName]
+          : undefined;
+      const customMapping = assetConfig?.customFieldMapping ?? {};
+      const sourceMapping =
+        (Object.prototype.hasOwnProperty.call(customMapping, existing.asset_type)
+          ? customMapping[existing.asset_type]
+          : undefined) ??
+        (mappedSlug && Object.prototype.hasOwnProperty.call(customMapping, mappedSlug)
+          ? customMapping[mappedSlug]
+          : undefined) ??
+        {};
+
+      const locRef = asNonEmptyString(decision.payload.location_package_record_id);
+      const assigneeRef = extractAssetAssigneeRef(decision.payload);
+      const notesRef = asNonEmptyString(decision.payload.notes_document_package_record_id);
+
+      const plan = computeAssetEnrichment({
+        existing,
+        payload: decision.payload,
+        customFieldValues,
+        importerWinsFields,
+        customFieldMapping: sourceMapping,
+        targetTypeFields: typeFieldsBySlug.get(existing.asset_type) ?? [],
+        resolvedLocationId: locRef ? plannedIds.locations.get(locRef) ?? null : null,
+        fallbackLocationRef: locRef,
+        resolvedAssigneeContactId: assigneeRef ? plannedIds.contacts.get(assigneeRef) ?? null : null,
+        fallbackAssigneeRef: assigneeRef,
+        resolvedStatusSlug: resolveStatus(decision.payload.status),
+        resolvedNotesDocumentId: notesRef ? plannedIds.documents.get(notesRef) ?? null : null,
+        fallbackNotesRef: notesRef,
+      });
+      decision.fieldDifferences = plan.differences;
+    }
+  }
+
+  // 2. Matched organizations
+  const matchedOrgs = (decisionsByEntity.get('organizations') ?? []).filter(
+    (d) => d.outcome === 'matched' && d.targetEntityId
+  );
+  if (matchedOrgs.length > 0) {
+    const clientIds = [...new Set(matchedOrgs.map((d) => d.targetEntityId!))];
+    const clientRows = await db
+      .table<ExistingClientEnrichmentRow>('clients')
+      .whereIn('client_id', clientIds)
+      .select('client_id', 'client_name', 'url', 'client_since', 'properties');
+    const clientsById = new Map(clientRows.map((row) => [row.client_id, row]));
+
+    for (const decision of matchedOrgs) {
+      const existing = clientsById.get(decision.targetEntityId!);
+      if (!existing) continue;
+      const meta = stagedMetaById.get(decision.migrationStagedRecordId);
+      const plan = computeOrganizationEnrichment(
+        existing,
+        decision.payload,
+        meta?.importerWinsFields ?? new Set<string>()
+      );
+      decision.fieldDifferences = plan.differences;
+    }
+  }
+
+  // 3. Matched locations
+  const matchedLocations = (decisionsByEntity.get('locations') ?? []).filter(
+    (d) => d.outcome === 'matched' && d.targetEntityId
+  );
+  if (matchedLocations.length > 0) {
+    const locationIds = [...new Set(matchedLocations.map((d) => d.targetEntityId!))];
+    const locationRows = await db
+      .table<ExistingLocationEnrichmentRow>('client_locations')
+      .whereIn('location_id', locationIds)
+      .select(
+        'location_id',
+        'client_id',
+        'location_name',
+        'address_line2',
+        'state_province',
+        'postal_code',
+        'phone'
+      );
+    const locationsById = new Map(locationRows.map((row) => [row.location_id, row]));
+
+    for (const decision of matchedLocations) {
+      const existing = locationsById.get(decision.targetEntityId!);
+      if (!existing) continue;
+      const meta = stagedMetaById.get(decision.migrationStagedRecordId);
+      const plan = computeLocationEnrichment(
+        existing,
+        decision.payload,
+        meta?.importerWinsFields ?? new Set<string>()
+      );
+      decision.fieldDifferences = plan.differences;
+    }
+  }
+
+  // 4. Matched contacts
+  const matchedContacts = (decisionsByEntity.get('contacts') ?? []).filter(
+    (d) => d.outcome === 'matched' && d.targetEntityId
+  );
+  if (matchedContacts.length > 0) {
+    const contactIds = [...new Set(matchedContacts.map((d) => d.targetEntityId!))];
+    const [contactRows, phoneRows, contactLocRows] = await Promise.all([
+      db
+        .table<{ contact_name_id: string; client_id: string | null; role: string | null }>('contacts')
+        .whereIn('contact_name_id', contactIds)
+        .select('contact_name_id', 'client_id', 'role'),
+      db
+        .table<{ contact_name_id: string; canonical_type: string | null; phone_number: string }>(
+          'contact_phone_numbers'
+        )
+        .whereIn('contact_name_id', contactIds)
+        .select('contact_name_id', 'canonical_type', 'phone_number'),
+      db
+        .table<{ contact_name_id: string; location_id: string; is_primary: boolean }>(
+          'contact_locations'
+        )
+        .whereIn('contact_name_id', contactIds)
+        .select('contact_name_id', 'location_id', 'is_primary'),
+    ]);
+
+    const existingByContactId = new Map<string, ExistingContactEnrichmentRow>();
+    for (const row of contactRows) {
+      existingByContactId.set(row.contact_name_id, {
+        contact_name_id: row.contact_name_id,
+        client_id: row.client_id,
+        role: row.role,
+        hasWorkPhone: false,
+        workPhone: null,
+        hasMobilePhone: false,
+        mobilePhone: null,
+        hasLocation: false,
+        primaryLocationId: null,
+      });
+    }
+    for (const phone of phoneRows) {
+      const entry = existingByContactId.get(phone.contact_name_id);
+      if (!entry) continue;
+      if (phone.canonical_type === 'work' && !entry.hasWorkPhone) {
+        entry.hasWorkPhone = true;
+        entry.workPhone = phone.phone_number;
+      } else if (phone.canonical_type === 'mobile' && !entry.hasMobilePhone) {
+        entry.hasMobilePhone = true;
+        entry.mobilePhone = phone.phone_number;
+      }
+    }
+    for (const loc of contactLocRows) {
+      const entry = existingByContactId.get(loc.contact_name_id);
+      if (!entry) continue;
+      entry.hasLocation = true;
+      if (loc.is_primary || !entry.primaryLocationId) {
+        entry.primaryLocationId = loc.location_id;
+      }
+    }
+
+    for (const decision of matchedContacts) {
+      const existing = existingByContactId.get(decision.targetEntityId!);
+      if (!existing) continue;
+      const meta = stagedMetaById.get(decision.migrationStagedRecordId);
+      const locRef = asNonEmptyString(decision.payload.location_package_record_id);
+      const plan = computeContactEnrichment({
+        existing,
+        payload: decision.payload,
+        customFieldValues: meta?.customFieldValues ?? {},
+        importerWinsFields: meta?.importerWinsFields ?? new Set<string>(),
+        resolvedLocationId: locRef ? plannedIds.locations.get(locRef) ?? null : null,
+        fallbackLocationRef: locRef,
+      });
+      decision.fieldDifferences = plan.differences;
+    }
+  }
+}
+
 /**
  * Evaluate ordered reconciliation match keys for every staged record in a
  * migration job, planning in `MIGRATION_PHASE_ORDER` so resolved organizations
@@ -451,16 +875,25 @@ export async function computeReconciliationPlan(
         'source_record_id',
         'namespace',
         'payload',
-        'custom_field_values'
+        'custom_field_values',
+        'importer_wins_fields'
       ),
     loadIdentityMappingsForJob(knex, tenant, migrationJobId),
   ]);
 
   const stagedByEntity = new Map<string, StagedRecordRow[]>();
+  const stagedMetaById = new Map<
+    string,
+    { customFieldValues: Record<string, unknown>; importerWinsFields: ReadonlySet<string> }
+  >();
   for (const row of stagedRows) {
     const list = stagedByEntity.get(row.entity_type) ?? [];
     list.push(row);
     stagedByEntity.set(row.entity_type, list);
+    stagedMetaById.set(row.migration_staged_record_id, {
+      customFieldValues: parseJsonObject(row.custom_field_values),
+      importerWinsFields: parseImporterWinsFields(row.importer_wins_fields),
+    });
   }
 
   const hasOrganizations = (stagedByEntity.get('organizations')?.length ?? 0) > 0;
@@ -469,34 +902,40 @@ export async function computeReconciliationPlan(
   const hasAssets = (stagedByEntity.get('assets')?.length ?? 0) > 0;
   const hasProducts = (stagedByEntity.get('products')?.length ?? 0) > 0;
 
-  const [clientsByName, locationsByClient, contactsByClientEmail, assetIndex, productsBySku] =
-    await Promise.all([
-      hasOrganizations || hasContacts
-        ? loadClientsByNormalizedName(knex, tenant)
-        : Promise.resolve(new Map<string, TargetCandidate[]>()),
-      hasLocations
-        ? loadLocationsByClientId(knex, tenant)
-        : Promise.resolve(new Map<string, LocationIndexEntry[]>()),
-      hasContacts
-        ? loadContactsByClientAndEmail(knex, tenant)
-        : Promise.resolve(new Map<string, Map<string, TargetCandidate>>()),
-      hasAssets ? loadAssetMatchIndex(knex, tenant) : Promise.resolve(null),
-      hasProducts
-        ? loadProductsBySku(knex, tenant)
-        : Promise.resolve(new Map<string, TargetCandidate[]>()),
-    ]);
+  const [
+    clientsByName,
+    locationsByClient,
+    contactsByClientEmail,
+    assetIndex,
+    assetTagClaims,
+    productsBySku,
+  ] = await Promise.all([
+    hasOrganizations || hasContacts
+      ? loadClientsByNormalizedName(knex, tenant)
+      : Promise.resolve(new Map<string, TargetCandidate[]>()),
+    hasLocations
+      ? loadLocationsByClientId(knex, tenant)
+      : Promise.resolve(new Map<string, LocationIndexEntry[]>()),
+    hasContacts
+      ? loadContactsByClientAndEmail(knex, tenant)
+      : Promise.resolve(new Map<string, Map<string, TargetCandidate>>()),
+    hasAssets ? loadAssetMatchIndex(knex, tenant) : Promise.resolve(null),
+    hasAssets
+      ? loadAssetTagClaims(knex, tenant)
+      : Promise.resolve(new Map<string, AssetTagClaimEntry>()),
+    hasProducts
+      ? loadProductsBySku(knex, tenant)
+      : Promise.resolve(new Map<string, TargetCandidate[]>()),
+  ]);
 
-  // Propagates resolved org package_record_id -> existing client_id to downstream entities.
+  // Propagates resolved package_record_id -> existing target id to downstream entities.
   const plannedOrgClientIdByPackageRecordId = new Map<string, string>();
+  const plannedLocationIdByPackageRecordId = new Map<string, string>();
+  const plannedContactIdByPackageRecordId = new Map<string, string>();
+  const plannedDocumentIdByPackageRecordId = new Map<string, string>();
+
   const decisions: StagedReconciliationDecision[] = [];
   const decisionsByEntity = new Map<string, StagedReconciliationDecision[]>();
-  const counts: MigrationPlannedOutcomeCounts = {
-    matched: 0,
-    new: 0,
-    skipped: 0,
-    conflict: 0,
-    byEntity: {},
-  };
 
   const phaseOrderedTypes: string[] = [
     ...MIGRATION_PHASE_ORDER.filter((entityType) => stagedByEntity.has(entityType)),
@@ -510,11 +949,11 @@ export async function computeReconciliationPlan(
   for (const entityType of phaseOrderedTypes) {
     const rows = stagedByEntity.get(entityType) ?? [];
     const entityDecisions: StagedReconciliationDecision[] = [];
-    const entityTotals = emptyCounts();
 
     for (const row of rows) {
-      const payload = parseJsonRecord(row.payload);
-      const customFieldValues = parseJsonRecord(row.custom_field_values);
+      const payload = parseJsonObject(row.payload);
+      const meta = stagedMetaById.get(row.migration_staged_record_id);
+      const customFieldValues = meta?.customFieldValues ?? {};
       const identityHit = identityMappings.get(row.migration_staged_record_id);
 
       let result: Pick<
@@ -532,6 +971,12 @@ export async function computeReconciliationPlan(
         };
         if (entityType === 'organizations' && identityHit.targetEntityId) {
           plannedOrgClientIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
+        } else if (entityType === 'locations' && identityHit.targetEntityId) {
+          plannedLocationIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
+        } else if (entityType === 'contacts' && identityHit.targetEntityId) {
+          plannedContactIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
+        } else if (entityType === 'documents' && identityHit.targetEntityId) {
+          plannedDocumentIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
         }
       } else if (entityType === 'organizations') {
         const normName = normalizeText(payload.name);
@@ -565,6 +1010,9 @@ export async function computeReconciliationPlan(
               ...(loc.displayName ? { displayName: loc.displayName } : {}),
             }));
           result = resolveUniqueOrConflict('name_and_address', candidates) ?? newDecisionBase();
+          if (result.outcome === 'matched' && result.targetEntityId) {
+            plannedLocationIdByPackageRecordId.set(row.package_record_id, result.targetEntityId);
+          }
         } else {
           result = newDecisionBase();
         }
@@ -589,6 +1037,9 @@ export async function computeReconciliationPlan(
           const matchedMap = contactsByClientEmail.get(`${clientId}\0${normEmail}`);
           const candidates = matchedMap ? [...matchedMap.values()] : [];
           result = resolveUniqueOrConflict('email', candidates) ?? newDecisionBase();
+          if (result.outcome === 'matched' && result.targetEntityId) {
+            plannedContactIdByPackageRecordId.set(row.package_record_id, result.targetEntityId);
+          }
         } else {
           result = newDecisionBase();
         }
@@ -618,6 +1069,24 @@ export async function computeReconciliationPlan(
         } else {
           result = newDecisionBase();
         }
+
+        // Check supplied asset_tag against existing assets and durable tag claims.
+        const tagConflictCandidates = detectExternalAssetTagCollision(
+          candidate.assetTag ?? null,
+          result.outcome,
+          result.targetEntityId,
+          assetIndex,
+          assetTagClaims
+        );
+        if (tagConflictCandidates) {
+          result = {
+            outcome: 'conflict',
+            matchKey: 'asset_tag',
+            targetEntityType: null,
+            targetEntityId: null,
+            conflictCandidates: tagConflictCandidates,
+          };
+        }
       } else if (entityType === 'products') {
         const normalizedSku = normalizeProductSku(
           typeof payload.sku === 'string' ? payload.sku : null
@@ -634,14 +1103,46 @@ export async function computeReconciliationPlan(
         packageRecordId: row.package_record_id,
         payload,
         ...result,
+        fieldDifferences: [],
       };
       decisions.push(decision);
       entityDecisions.push(decision);
-      entityTotals[decision.outcome] += 1;
-      counts[decision.outcome] += 1;
+    }
+
+    if (entityType === 'assets') {
+      applyIntraBatchAssetTagCollisions(entityDecisions, assetIndex);
     }
 
     decisionsByEntity.set(entityType, entityDecisions);
+  }
+
+  await populateMatchedFieldDifferences(
+    knex,
+    tenant,
+    decisionsByEntity,
+    stagedMetaById,
+    configuration,
+    {
+      locations: plannedLocationIdByPackageRecordId,
+      contacts: plannedContactIdByPackageRecordId,
+      documents: plannedDocumentIdByPackageRecordId,
+    }
+  );
+
+  // Compute job-level and per-entity totals after all collision reclassifications settle.
+  const counts: MigrationPlannedOutcomeCounts = {
+    matched: 0,
+    new: 0,
+    skipped: 0,
+    conflict: 0,
+    byEntity: {},
+  };
+  for (const [entityType, entityDecisions] of decisionsByEntity.entries()) {
+    const entityTotals = emptyCounts();
+    for (const decision of entityDecisions) {
+      entityTotals[decision.outcome] += 1;
+      counts[decision.outcome] += 1;
+    }
     counts.byEntity[entityType as AmpEntityType] = entityTotals;
   }
 
@@ -649,9 +1150,9 @@ export async function computeReconciliationPlan(
 }
 
 /**
- * Batch-persist planned reconciliation outcomes onto `migration_staged_records`
- * inside the caller's preflight transaction using Citus-compatible tenant-pinned
- * VALUES updates.
+ * Batch-persist planned reconciliation outcomes and structured field
+ * differences onto `migration_staged_records` inside the caller's preflight
+ * transaction using Citus-compatible tenant-pinned VALUES updates.
  */
 export async function persistReconciliationDecisions(
   trx: Knex.Transaction,
@@ -662,7 +1163,7 @@ export async function persistReconciliationDecisions(
   for (let offset = 0; offset < decisions.length; offset += PERSIST_BATCH_SIZE) {
     const batch = decisions.slice(offset, offset + PERSIST_BATCH_SIZE);
     const tuples = batch
-      .map(() => '(?::uuid, ?::text, ?::text, ?::text, ?::uuid, ?::jsonb)')
+      .map(() => '(?::uuid, ?::text, ?::text, ?::text, ?::uuid, ?::jsonb, ?::jsonb)')
       .join(', ');
     const bindings = batch.flatMap((item) => [
       item.migrationStagedRecordId,
@@ -671,6 +1172,7 @@ export async function persistReconciliationDecisions(
       item.targetEntityType,
       item.targetEntityId,
       JSON.stringify(item.outcome === 'conflict' ? item.conflictCandidates : []),
+      JSON.stringify(item.outcome === 'matched' ? item.fieldDifferences : []),
     ]);
 
     await trx.raw(
@@ -679,14 +1181,16 @@ export async function persistReconciliationDecisions(
            planned_match_key = v.planned_match_key,
            planned_target_entity_type = v.planned_target_entity_type,
            planned_target_entity_id = v.planned_target_entity_id,
-           planned_conflict_candidates = v.planned_conflict_candidates
+           planned_conflict_candidates = v.planned_conflict_candidates,
+           planned_field_differences = v.planned_field_differences
        FROM (VALUES ${tuples}) AS v(
          migration_staged_record_id,
          planned_outcome,
          planned_match_key,
          planned_target_entity_type,
          planned_target_entity_id,
-         planned_conflict_candidates
+         planned_conflict_candidates,
+         planned_field_differences
        )
        WHERE s.tenant = ?
          AND s.migration_job_id = ?
