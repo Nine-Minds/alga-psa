@@ -8654,6 +8654,130 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "put-_api_v1_assets_id_software",
+    "method": "put",
+    "path": "/api/v1/assets/{id}/software",
+    "displayName": "Replace asset software inventory",
+    "summary": "Replace asset software inventory",
+    "description": "Replaces the complete software list of the asset. Titles absent from the body are marked uninstalled — never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything. Within one title, an OMITTED field keeps the stored value while an explicit null clears it. Two items that resolve to the same catalog identity (same normalized name and publisher) collapse into one row, and the LAST such item in the list wins. At most 5000 items per request. On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device, so software added, edited, or removed through this endpoint may be overwritten at the next sync.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "software": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, \".\", \"+\" or \"-\") is rejected."
+              },
+              "publisher": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255,
+                "description": "Publisher; part of the catalog identity. Omitted or null means no publisher."
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100,
+                "description": "Installed version. Omitted keeps the stored value, null clears it."
+              },
+              "install_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Calendar date (YYYY-MM-DD). Omitted keeps the stored value, null clears it."
+              },
+              "size_bytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Size on disk. Omitted keeps the stored value, null clears it."
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "maxItems": 5000,
+          "description": "The complete list of software currently installed. An empty array is valid and marks everything uninstalled."
+        }
+      },
+      "required": [
+        "software"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "installed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Titles newly installed or reinstalled by this request (null when the reader may not see install state)."
+            },
+            "uninstalled": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Titles marked uninstalled by this request."
+            },
+            "total_current": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Titles currently installed on the asset after the request."
+            }
+          },
+          "required": [
+            "installed",
+            "uninstalled",
+            "total_current"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_assets_id_summary",
     "method": "get",
     "path": "/api/v1/assets/{id}/summary",
