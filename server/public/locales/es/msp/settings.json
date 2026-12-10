@@ -3094,6 +3094,7 @@
         "unresolved": "La referencia {{column}} no coincide con ningún registro exportado. Resuélvala antes de importar.",
         "referenceCleared": "La referencia {{column}} apunta a un registro que se omitió. Se eliminó la referencia.",
         "referencedRowSkipped": "La referencia {{column}} apunta a un registro que se omitió. Se omitió la fila.",
+        "textTruncated": "El texto de {{column}} superaba el tamaño permitido para la importación y se acortó.",
         "rowIds": "Faltaban los ID de origen de {{count}} filas. Se usaron números de fila; mantenga la exportación sin cambios.",
         "tooLarge": "Un valor superó el tamaño permitido y se omitió."
       },

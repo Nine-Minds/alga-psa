@@ -3094,6 +3094,7 @@
         "unresolved": "A referência {{column}} não corresponde a um registro exportado. Corrija-a antes de importar.",
         "referenceCleared": "A referência {{column}} aponta para um registro que foi ignorado. A referência foi removida.",
         "referencedRowSkipped": "A referência {{column}} aponta para um registro que foi ignorado. A linha foi ignorada.",
+        "textTruncated": "O texto em {{column}} excedia o tamanho permitido para a importação e foi encurtado.",
         "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
         "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido."
       },

@@ -3094,6 +3094,7 @@
         "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
         "referenceCleared": "Reference {{column}} points to a record that was skipped. The reference was cleared.",
         "referencedRowSkipped": "Reference {{column}} points to a record that was skipped. The row was skipped.",
+        "textTruncated": "The text in {{column}} was longer than the import allows and was shortened.",
         "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
         "tooLarge": "A value exceeded the allowed size and was omitted."
       },

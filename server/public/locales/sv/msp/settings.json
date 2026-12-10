@@ -3094,6 +3094,7 @@
         "unresolved": "Referensen {{column}} matchar ingen exporterad post. Åtgärda den före importen.",
         "referenceCleared": "Referensen {{column}} pekar på en post som hoppades över. Referensen togs bort.",
         "referencedRowSkipped": "Referensen {{column}} pekar på en post som hoppades över. Raden hoppades över.",
+        "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",
         "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
         "tooLarge": "Ett värde överskred tillåten storlek och utelämnades."
       },

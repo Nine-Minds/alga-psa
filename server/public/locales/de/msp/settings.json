@@ -3094,6 +3094,7 @@
         "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
         "referenceCleared": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Der Verweis wurde entfernt.",
         "referencedRowSkipped": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Die Zeile wurde übersprungen.",
+        "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
         "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
       },

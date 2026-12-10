@@ -161,6 +161,16 @@ function requiredColumns(entityType: AmpEntityType): string[] {
   return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? []), ...references];
 }
 
+/** Cut a string to at most `maxBytes` of UTF-8 without splitting a character. */
+function truncateUtf8(value: string, maxBytes: number): string {
+  const bytes = Buffer.from(value, 'utf8');
+  if (bytes.length <= maxBytes) return value;
+  let end = maxBytes;
+  // Step back off continuation bytes so the cut lands on a character boundary.
+  while (end > 0 && (bytes[end] & 0xc0) === 0x80) end -= 1;
+  return bytes.subarray(0, end).toString('utf8');
+}
+
 function isEmptyValue(value: unknown): boolean {
   return value === undefined || value === null || value === '';
 }
@@ -415,6 +425,21 @@ export function buildEntityRows(
 
       if (carriedClientName !== undefined) {
         leftover.set(AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, carriedClientName);
+      }
+
+      // The validator refuses the whole package over one oversized text; shorten it and say so.
+      for (const [column, value] of Object.entries(record)) {
+        if (typeof value !== 'string' || column.endsWith('_id')) continue;
+        const shortened = truncateUtf8(value, AMP_LIMITS.textBytes);
+        if (shortened !== value) {
+          record[column] = shortened;
+          diagnosticColumn = column;
+          warn(
+            'CSV_TEXT_TRUNCATED',
+            `"${column}" is ${Buffer.byteLength(value, 'utf8')} bytes, over the ${AMP_LIMITS.textBytes}-byte text limit; it was shortened.`,
+            { bytes: Buffer.byteLength(value, 'utf8'), limit: AMP_LIMITS.textBytes }
+          );
+        }
       }
 
       let sourceRecordId = record.source_record_id;
