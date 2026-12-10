@@ -220,7 +220,7 @@
       "F060"
     ],
     "implemented": true,
-    "verificationNote": "Harness fixes applied for sparse counts and soft-deleted external_files user FKs. NOT VERIFIED - missing provisioned isolated DB for corrected-suite rerun. Prior independent native staging matched baseline rows and manifest."
+    "verificationNote": "Prior .verification-mc3/current/evidence.log and pipeline.log confirm corrected T021 passed. Review follow-up: asset provenance contracts 3 passed, handler portability 4 passed, relocation audit 8 passed; worker build/alias rewrite and plain Node handler imports passed. NOT VERIFIED - missing provisioned database for a runtime rerun."
   },
   {
     "id": "T022",

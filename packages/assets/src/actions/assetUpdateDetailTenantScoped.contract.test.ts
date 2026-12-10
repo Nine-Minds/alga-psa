@@ -21,17 +21,19 @@ describe('asset update/detail tenant-scoped query contract', () => {
             'export async function updateAssetRecord',
             'export const updateAsset',
         );
-        const detailSection = core + sourceBetween(
+        const detailSection = sourceBetween(
             'export const getAssetRelationships',
             'export const createAssetRelationship',
         );
 
         expect(updateSection).toContain("tenantScopedTable(trx, 'assets', tenant)");
         expect(updateSection).not.toContain('.where({ tenant, asset_id })');
-        expect(detailSection).toContain("tenantScopedTable(knex, 'assets', tenant)");
-        expect(detailSection).toContain("tenantScopedTable(knex, 'asset_relationships as ar', tenant)");
+        const coreDetail = core.slice(core.indexOf('export async function getAssetWithExtensions('));
+        expect(coreDetail).toContain("tenantScopedTable(knex, 'assets', tenant)");
+        expect(coreDetail).toContain("tenantScopedTable(knex, 'asset_relationships as ar', tenant)");
         expect(detailSection).toContain("tenantScopedTable(trx, 'asset_relationships as ar', tenant)");
-        expect(detailSection).not.toContain(".where({ 'assets.tenant': tenant, 'assets.asset_id': asset_id })");
+        expect(coreDetail).not.toContain(".where({ 'assets.tenant': tenant, 'assets.asset_id': asset_id })");
+        expect(coreDetail).not.toContain(".where('ar.tenant', tenant)");
         expect(detailSection).not.toContain(".where('ar.tenant', tenant)");
     });
 });

@@ -1090,3 +1090,28 @@ package above 250 MiB with 500,001 organizations, the storage-policy bound
 organization-only run does not measure the newly fixed ticket/comment path.
 **NOT VERIFIED - missing provisioned Postgres/Temporal slot for full-scale
 preflight/apply memory, T018 rerun, and reconfirming FR31 at the raised ceilings.**
+
+## Review F5 — C10 follow-up (2026-12-10, mc3)
+
+Asset tenant-scope contracts now inspect only the extracted getAssetWithExtensions
+function for detail queries and the actual relationship action section for its
+queries. They no longer concatenate the entire library to manufacture provenance.
+Negative authorization-table and raw-query-root assertions cover the extracted
+library as well. No asset creation or staging behavior changed.
+
+Asset contracts: 3 passed. Handler portability: 4 passed. Relocation audit:
+8 passed. Worker TypeScript build/alias rewriting and plain Node imports of
+handleMigrationPrepareJob/handleMigrationApplyJob passed. A root-directory
+invocation of the server audit found no tests; rerunning from server/ passed.
+
+The newer card ledger and `.verification-mc3/current/evidence.log` supersede the
+older T021-not-rerun note: corrected T021 passed before this revision. Its native
+staging log names handleMigrationPrepareJob through executeJobHandler and
+Activity.execute, namespace amp-verify-mc3, taskQueue alga-jobs, worker PID 53361.
+**NOT VERIFIED - missing provisioned Postgres/Temporal slot for a current rerun.**
+The forwarded registrations remain unchanged and exclude migration_stage/apply.
+
+Added the requested deployment caveat to the architecture guide: an old
+inspecting job with only a migration_stage delivery cannot be serviced after
+that handler is removed; without a prepare retry it is swept as abandoned and
+requires re-upload. Drain those in-flight preparations before deployment.

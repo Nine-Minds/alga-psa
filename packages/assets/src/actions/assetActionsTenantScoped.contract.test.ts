@@ -35,12 +35,15 @@ describe('asset action helper tenant-scoped query contract', () => {
         // The authorization helper tables no longer live in assetActions.ts; they must not creep back.
         for (const table of ['user_roles', 'team_members', 'users', 'asset_associations']) {
             expect(helperSection).not.toContain(`'${table}'`);
+            expect(core).not.toContain(`'${table}'`);
         }
         expect(helperSection).toContain('resolveSharedAuthorizationSubject(trx, tenant, user, undefined, requestCache)');
         expect(helperSection).toContain('resolveSharedAssetAuthorizationRecords(trx, tenant, assets)');
         expect(helperSection).toContain("tenantScopedTable(trx, 'assets', tenant)");
         expect(core).toContain("tenantScopedTable(knex, 'workstation_assets', tenant)");
         expect(core).toContain("tenantScopedTable(knex, table, tenant)");
+        expect(core).not.toMatch(/\b(trx|knex)\(\s*['"`a-z_]/);
+        expect(core).not.toContain('createTenantScopedQuery');
         expect(helperSection).not.toContain('await knex(table).insert');
         expect(helperSection).not.toContain('.where({ tenant, user_id: user.user_id');
         expect(helperSection).not.toContain('.where({ tenant, reports_to: user.user_id');

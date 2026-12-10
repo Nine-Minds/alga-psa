@@ -415,7 +415,8 @@
     "prdRefs": [
       "FR20"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F5: extracted asset library remains unchanged; tenant-scope contracts now inspect getAssetWithExtensions separately from relationship actions and cover forbidden helper tables in the library."
   },
   {
     "id": "F042",

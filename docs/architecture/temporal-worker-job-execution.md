@@ -201,6 +201,12 @@ There is no `migration_stage` job or forwarded validation payload. Prepare uses
 the validated local file and stamps both converting and inspecting states;
 retries may reclaim stale inspection and restage under the staging lock.
 
+Deployment caveat: drain phase 1 preparations before removing the old staging
+handler. An existing `inspecting` job with only a queued `migration_stage`
+delivery has no handler after upgrade. If no prepare retry exists, the retention
+sweep marks it `failed` / `preparation_abandoned` after the stale window; the
+operator must re-upload it because there is no prepare requeue action.
+
 For a worktree worker started at the repository root, set
 `STORAGE_LOCAL_BASE_PATH=<worktree>/server/tmp/storage` so it uses the store the
 server writes. Hosted storage values remain an operator deployment action.
