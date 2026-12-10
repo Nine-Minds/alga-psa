@@ -1,0 +1,174 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "C01",
+    "description": "Unit: a fake paged HTTP source pulls to a directory sink complete across pages, follows only in-origin paging links, and refuses a redirect once credentials are attached",
+    "featureIds": [
+      "F003",
+      "F006",
+      "F007",
+      "F009"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "commitGroup": "C01",
+    "description": "Unit: 401 and 403 map to distinct failures; 429 is retried per Retry-After and gives up after the bound",
+    "featureIds": [
+      "F008",
+      "F011"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "commitGroup": "C01",
+    "description": "Unit: the MSP Manager puller's output directory converts through the unmodified mspmanager connector to the fixture row counts",
+    "featureIds": [
+      "F009",
+      "F010"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "commitGroup": "C01",
+    "description": "Unit: the redacting logger and the error scrubber never emit a value of a field marked secret",
+    "featureIds": [
+      "F004",
+      "F032"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "commitGroup": "C02",
+    "description": "DB integration: creating a pull job stores origin pull, a summary without secrets and state pulling; a request with both a connection and file ids is refused; an invalid connection is refused",
+    "featureIds": [
+      "F013",
+      "F014",
+      "F016",
+      "F017",
+      "F019"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "commitGroup": "C02",
+    "description": "Unit with a fake secret provider: secrets are written before scheduling, deleted on each terminal state, and removed by the sweep when stranded",
+    "featureIds": [
+      "F018",
+      "F020",
+      "F021"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "commitGroup": "C03",
+    "description": "DB integration: a pull job against a fake puller stores each feed as a tenant source file, records progress, hands off to migration_prepare in state uploaded, and the stored set converts",
+    "featureIds": [
+      "F022",
+      "F024",
+      "F025",
+      "F026",
+      "F031"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "commitGroup": "C03",
+    "description": "DB integration: a pull interrupted after two feeds resumes without re-pulling them and discards the partial third",
+    "featureIds": [
+      "F023",
+      "F027"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T009",
+    "commitGroup": "C03",
+    "description": "DB integration: a failed check, a cancelled pull, a timeout and a row-limit breach each end in the right state and failure code with no source files left attached",
+    "featureIds": [
+      "F024",
+      "F028",
+      "F029",
+      "F030"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T010",
+    "commitGroup": "C03",
+    "description": "DB integration: a second pull for the same tenant is not run concurrently",
+    "featureIds": [
+      "F033"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T011",
+    "commitGroup": "C04",
+    "description": "Component: the dialog shows the Connect tab only for sources with a puller, renders the form from descriptors, and never prefills a secret; the job page renders the feed table and a failure with Try again",
+    "featureIds": [
+      "F034",
+      "F035",
+      "F037",
+      "F038"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T012",
+    "commitGroup": "C04",
+    "description": "i18n: translation validation and locale quality gates pass with the new pull strings",
+    "featureIds": [
+      "F040"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T013",
+    "commitGroup": "C05",
+    "description": "Unit: the address guard refuses loopback, private, link-local and metadata targets, including a public name that resolves to a private address, and allows them only with the deployment setting",
+    "featureIds": [
+      "F042",
+      "F043"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T014",
+    "commitGroup": "C05",
+    "description": "Integration against a SQL Server container seeded with the ConnectWise tables: the six statements stream to CSV, the corrections hold, and the output converts through the unmodified connectwise connector",
+    "featureIds": [
+      "F041",
+      "F045",
+      "F046",
+      "F047"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T015",
+    "commitGroup": "C05",
+    "description": "Integration: check names a table the login cannot read; an unverified certificate is refused unless the connection opts in",
+    "featureIds": [
+      "F044",
+      "F048"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T016",
+    "commitGroup": "C06",
+    "description": "Unit: the client-credentials grant fetches a token under the outbound policy and attaches it to paged requests",
+    "featureIds": [
+      "F050"
+    ],
+    "implemented": false
+  }
+]
