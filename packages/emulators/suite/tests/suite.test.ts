@@ -37,6 +37,7 @@ describe('emulator suite', () => {
       'threecx',
       'webhook-sink',
       'xero',
+      'yeastar',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);
@@ -49,6 +50,13 @@ describe('emulator suite', () => {
     const threecx = SUITE_EMULATORS.find((emulator) => emulator.id === 'threecx')!;
     expect(typeof threecx.serve).toBe('function');
     expect(threecx.wire).toBeUndefined();
+  });
+
+  it('T010: yeastar is a plain HTTP surface, so it rides the shared transport faults', () => {
+    const yeastar = SUITE_EMULATORS.find((emulator) => emulator.id === 'yeastar')!;
+    expect(typeof yeastar.wire).toBe('function');
+    expect(yeastar.serve).toBeUndefined();
+    expect(yeastar.defaultPort).toBe(4110);
   });
 
   it('runs the bundled scenarios end to end', async () => {

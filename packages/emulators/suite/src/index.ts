@@ -6,6 +6,7 @@ import webhookSink from '@alga-psa/emulator-webhook-sink';
 import stripe from '@alga-psa/emulator-stripe';
 import xero from '@alga-psa/emulator-xero';
 import threecx from '@alga-psa/emulator-threecx';
+import yeastar from '@alga-psa/emulator-yeastar';
 import levelio from '@alga-psa/emulator-levelio';
 import huntress from '@alga-psa/emulator-huntress';
 import type { EmulatorPackage } from '@alga-psa/emulator-host';
@@ -20,6 +21,7 @@ export const SUITE_EMULATORS: EmulatorPackage[] = [
   stripe as EmulatorPackage,
   xero as EmulatorPackage,
   threecx as EmulatorPackage,
+  yeastar as EmulatorPackage,
   levelio as EmulatorPackage,
   huntress as EmulatorPackage,
 ];

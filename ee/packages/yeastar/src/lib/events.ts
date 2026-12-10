@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { normalizeToE164 } from '@alga-psa/telephony';
 import type { CallDirection, CanonicalCallRecord } from '@alga-psa/telephony/types';
 import {
@@ -6,30 +5,13 @@ import {
   YEASTAR_PROVIDER,
   type YeastarExtensionMapHolder,
 } from './extensionMap';
+import { verifyYeastarSignature, yeastarSignature } from './signature';
+
+export { verifyYeastarSignature, yeastarSignature };
 
 /** The two Webhook Event Push events we consume; everything else is ignored. */
 export const YEASTAR_EVENT_CALL_STATUS = 30011;
 export const YEASTAR_EVENT_CALL_END = 30012;
-
-/**
- * `X-Signature` is Base64(HMAC-SHA256(raw body, signing secret)). The raw body
- * must be the bytes as delivered — re-serialized JSON hashes differently.
- */
-export function yeastarSignature(rawBody: string, secret: string): string {
-  return crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('base64');
-}
-
-export function verifyYeastarSignature(
-  rawBody: string,
-  signature: string | null | undefined,
-  secret: string | null | undefined,
-): boolean {
-  if (!signature || !secret) return false;
-  const expected = Buffer.from(yeastarSignature(rawBody, secret));
-  const received = Buffer.from(signature.trim());
-  if (expected.length !== received.length) return false;
-  return crypto.timingSafeEqual(expected, received);
-}
 
 export interface YeastarEnvelope {
   /** Numeric event id (30011, 30012, …), or null for the test ping. */
