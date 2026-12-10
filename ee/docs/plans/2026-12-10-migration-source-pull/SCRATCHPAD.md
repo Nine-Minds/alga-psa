@@ -224,3 +224,58 @@ tickets, never their own date.
   (enforced by `migrationUploadErrors.test.ts`).
 - The migration UI must receive failure codes from the API, not parse error
   messages: production builds replace thrown server error text.
+
+## C01 as built (2026-12-10)
+
+**Operator decision, mid-run:** the run stops after C01 until the AMP streaming
+card (`feature/migration-import-background-conversion`) is merged into main,
+because C02 onward edits files that card moves. Nothing under `server/`,
+`packages/jobs/` or `ee/temporal-workflows/` was touched by this commit.
+
+- `packages/migration-sources` is the new package: `src/framework.ts` (field
+  descriptors, feed descriptors, sink contract with ordered bounded parts,
+  checkpoints, context, redacting logger, the eleven pull failure codes),
+  `src/transport.ts`, `src/http.ts`, `src/sinks/`, `src/mspmanager/`.
+- **Source-type vocabulary.** The registry keys off a plain string and validates
+  it against `listConnectors()` from `@alga-psa/migration-connectors`, not
+  against `@alga-psa/jobs/lib/migrations/sourceTypes` as this scratchpad first
+  suggested: importing the job package would make the job runner a dependency of
+  the puller package, which FR7 forbids. The rule FR1 actually states — never a
+  puller without a connector — is enforced the same way, and
+  `tests/packageBoundary.test.ts` keeps the graph honest (no `@alga-psa/jobs`,
+  `@alga-psa/db`, `@alga-psa/storage`, `knex`, `pg-boss`, `next/`, `@/`).
+- **The transport is shared on purpose.** `resolvePullAddress` /
+  `resolvePullTarget` wrap `isPublicAddress` from `@alga-psa/core` (the
+  classifier, not a fourth copy of the ranges) and carry the
+  allow-private-addresses and `CONNECT`-proxy policy, so the SQL client in C05
+  plugs into the same decision. `openProxyTunnel` is already here for FR34e; the
+  deployment settings that populate the policy are C05's.
+- **Parts and the checkpoint.** A writer buffers batches and flushes a part at
+  `PULL_PART_BYTES` (64 MiB); only a *flushed* part moves the checkpoint, since
+  a position past buffered records would lose them to a restart. The storage
+  implementation of the same sink contract (F003's second half) is C03's
+  `pullStorageSink.ts`, as the plan schedules it; C01 ships the contract, the
+  directory sink for the CLI and a parts-in-memory sink the tests and the job
+  package can both reuse.
+- **`since` and referential closure.** The ticket feed is filtered with an OData
+  `$filter` on `CreatedDate`/`UpdatedDate`; the comment feeds are filtered
+  against the set of ticket ids actually pulled, never their own dates. A pull
+  resumed after the ticket feed was already stored rebuilds that set with a
+  `$select=TicketId` pass, because the sink cannot be read back.
+- **Counting.** `check` asks for `$top=1&$count=true` and falls back to the
+  `/$count` endpoint; a feed that cannot be counted is reported unreadable
+  rather than failing the check, and 401/403 still fail immediately.
+- **CLI.** `alga-migrate pull <source> <out-dir> [--since] [--exclude-board]`
+  runs any registered puller; `mspmanager pull` is an alias. The connection is
+  read from `ALGA_PULL_<FIELD>` (the old `MSPMANAGER_<FIELD>` names still work)
+  and prompted for only on a TTY — without one, missing fields are reported by
+  the puller's own descriptors instead of "no terminal is attached".
+  `--page-size` is gone: a pull asks for the largest documented page (30).
+- `packages/migration-cli/src/mspmanagerPull.ts` and its test are deleted; the
+  pull they held now lives in the puller package and runs in both hosts.
+- Commands: `cd packages/migration-sources && npx -y node@22
+  ../../node_modules/vitest/vitest.mjs run` (19 tests) and the same in
+  `packages/migration-cli` (4 tests); `npx tsc --noEmit` clean in both.
+- `node_modules/@alga-psa/migration-sources` was symlinked by hand rather than
+  running a workspace install, so `package-lock.json` has no entry for the new
+  package yet; the next install (or C02's) will add it.

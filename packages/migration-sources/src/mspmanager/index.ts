@@ -1,0 +1,361 @@
+/**
+ * The N-able MSP Manager puller (FR36–FR40).
+ *
+ * Moved here from `packages/migration-cli/src/mspmanagerPull.ts`, which could
+ * only be run from a developer's terminal. The rules it was written to keep are
+ * the same ones the framework now keeps for every source: `GET` only, paging
+ * followed to the end, credentials only ever a request header, paging links
+ * held inside the service root.
+ *
+ * What is new: `since`, counts without downloading, parts instead of one buffer
+ * per feed, and a checkpoint after each stored part so a four-hour pull of a
+ * large account survives a worker restart.
+ */
+import {
+  PullError,
+  type MigrationPuller,
+  type PullCheckFeed,
+  type PullCheckResult,
+  type PullContext,
+  type PullFeedDescriptor,
+  type PullFeedProgress,
+  type PullFeedStored,
+  type PullOptions,
+  type PullResult,
+  type PullSink,
+  type ValidatedPullConnection,
+} from '../framework';
+import { PullHttpClient, type PullHttpAuth } from '../http';
+import type { PullOutboundPolicy, PullRequestFn } from '../transport';
+import type { LookupFn } from '@alga-psa/core/net/safeFetch';
+import {
+  MSPMANAGER_DEFAULT_BASE_URL,
+  MSPMANAGER_MAX_PAGES_PER_FEED,
+  MSPMANAGER_PAGE_SIZE,
+  MSPMANAGER_PULL_FEEDS,
+  MSPMANAGER_TICKET_DATE_COLUMNS,
+  MSPMANAGER_TICKET_REFERENCE,
+} from './feeds';
+
+const SOURCE_TYPE = 'mspmanager-odata';
+
+/** What the dialog asks for. An API key, or a user name and password. */
+export const MSPMANAGER_FIELDS = [
+  {
+    name: 'baseUrl',
+    kind: 'text' as const,
+    labelKey: 'importExport.migration.pull.fields.mspmanager.baseUrl',
+    helpKey: 'importExport.migration.pull.fields.mspmanager.baseUrlHelp',
+    required: false,
+    defaultValue: MSPMANAGER_DEFAULT_BASE_URL,
+    maxLength: 200,
+  },
+  {
+    name: 'apiKey',
+    kind: 'secret' as const,
+    labelKey: 'importExport.migration.pull.fields.mspmanager.apiKey',
+    helpKey: 'importExport.migration.pull.fields.mspmanager.apiKeyHelp',
+    required: true,
+    requiredUnless: ['username', 'password'],
+    maxLength: 400,
+  },
+  {
+    name: 'username',
+    kind: 'text' as const,
+    labelKey: 'importExport.migration.pull.fields.mspmanager.username',
+    required: false,
+    maxLength: 200,
+  },
+  {
+    name: 'password',
+    kind: 'secret' as const,
+    labelKey: 'importExport.migration.pull.fields.mspmanager.password',
+    required: false,
+    maxLength: 400,
+  },
+] as const;
+
+export interface MspManagerPullerDeps {
+  request?: PullRequestFn;
+  lookup?: LookupFn;
+  outbound?: PullOutboundPolicy;
+  sleep?: (ms: number) => Promise<void>;
+  pageSize?: number;
+}
+
+interface ODataPage {
+  value?: unknown;
+  '@odata.nextLink'?: unknown;
+  '@odata.count'?: unknown;
+}
+
+/** An OData literal date-time, which is what `$filter ge` needs. */
+function odataTimestamp(since: string): string {
+  const parsed = new Date(since);
+  if (Number.isNaN(parsed.getTime())) throw new PullError('source_pull_failed', `"${since}" is not a date`);
+  return parsed.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/** `CreatedDate ge … or UpdatedDate ge …`, the filter `since` means (FR38). */
+function ticketSinceFilter(since: string): string {
+  const stamp = odataTimestamp(since);
+  return MSPMANAGER_TICKET_DATE_COLUMNS.map((column) => `${column} ge ${stamp}`).join(' or ');
+}
+
+function firstPageUrl(client: PullHttpClient, feed: PullFeedDescriptor, pageSize: number, skip: number, filter: string | null): string {
+  const query = [`$top=${pageSize}`, `$skip=${skip}`];
+  if (filter) query.push(`$filter=${encodeURIComponent(filter)}`);
+  return `${client.baseUrl}/${feed.feed}?${query.join('&')}`;
+}
+
+function records(page: ODataPage, feed: string): Record<string, unknown>[] {
+  if (!Array.isArray(page?.value)) {
+    throw new PullError('source_feed_missing', `MSP Manager feed ${feed} did not return an OData "value" array`);
+  }
+  return page.value as Record<string, unknown>[];
+}
+
+export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): MigrationPuller {
+  const pageSize = deps.pageSize ?? MSPMANAGER_PAGE_SIZE;
+
+  const client = (connection: ValidatedPullConnection): PullHttpClient => new PullHttpClient({
+    baseUrl: String(connection.values.baseUrl ?? MSPMANAGER_DEFAULT_BASE_URL),
+    auth: authOf(connection),
+    request: deps.request,
+    lookup: deps.lookup,
+    outbound: deps.outbound,
+    sleep: deps.sleep,
+  });
+
+  /**
+   * `$count` per feed, with the option filter applied, so the review step can
+   * show what the source holds and what the options select without downloading
+   * a record (FR3/FR37).
+   */
+  const countFeed = async (
+    http: PullHttpClient,
+    feed: PullFeedDescriptor,
+    filter: string | null,
+    signal: AbortSignal,
+  ): Promise<number | null> => {
+    const query = [`$top=1`, '$count=true'];
+    if (filter) query.push(`$filter=${encodeURIComponent(filter)}`);
+    const page = await http.getJson<ODataPage>(`${http.baseUrl}/${feed.feed}?${query.join('&')}`, signal);
+    const inline = Number(page['@odata.count']);
+    if (Number.isFinite(inline)) return inline;
+    // A service that ignores `$count=true` may still answer the dedicated
+    // endpoint, which returns a bare number as text.
+    try {
+      const text = await http.getText(
+        `${http.baseUrl}/${feed.feed}/$count${filter ? `?$filter=${encodeURIComponent(filter)}` : ''}`,
+        signal,
+      );
+      const parsed = Number(text.trim());
+      return Number.isFinite(parsed) ? parsed : null;
+    } catch {
+      // Counting is a courtesy; a feed that cannot be counted still pulls.
+      return null;
+    }
+  };
+
+  /**
+   * The ids `since` selects, without storing anything. Only used when a resumed
+   * pull has to rebuild the ticket set the comment feeds filter on: the ticket
+   * feed itself is already stored, and the sink cannot be read back.
+   */
+  const selectedTicketIds = async (
+    http: PullHttpClient,
+    since: string,
+    context: PullContext,
+  ): Promise<Set<string>> => {
+    const ids = new Set<string>();
+    const filter = ticketSinceFilter(since);
+    const page = (skip: number): string =>
+      `${http.baseUrl}/TicketsView?$top=${pageSize}&$skip=${skip}&$select=TicketId&$filter=${encodeURIComponent(filter)}`;
+    let url: string | null = page(0);
+    let seen = 0;
+    while (url) {
+      const body = await http.getJson<ODataPage>(url, context.signal);
+      const batch = records(body, 'TicketsView');
+      for (const record of batch) {
+        const id = record.TicketId;
+        if (typeof id === 'string' || typeof id === 'number') ids.add(String(id));
+      }
+      seen += batch.length;
+      const nextLink = typeof body['@odata.nextLink'] === 'string' ? body['@odata.nextLink'] : null;
+      if (nextLink) url = http.resolve(nextLink);
+      else if (batch.length === pageSize) url = page(seen);
+      else url = null;
+    }
+    context.logger.info('[pull:mspmanager] rebuilt the selected ticket set after a resume', { tickets: ids.size });
+    return ids;
+  };
+
+  const puller: MigrationPuller = {
+    sourceType: SOURCE_TYPE,
+    fields: MSPMANAGER_FIELDS,
+    feeds: MSPMANAGER_PULL_FEEDS,
+    // The API has no board concept, so there is nothing to exclude.
+    options: { since: true, excludeBoards: false },
+
+    async check(connection, options, context): Promise<PullCheckResult> {
+      const http = client(connection);
+      const feeds: PullCheckFeed[] = [];
+      const unreadable: string[] = [];
+      for (const feed of MSPMANAGER_PULL_FEEDS) {
+        const filter = options.since && feed.feed === 'TicketsView' ? ticketSinceFilter(options.since) : null;
+        try {
+          const total = await countFeed(http, feed, null, context.signal);
+          const selected = filter === null ? total : await countFeed(http, feed, filter, context.signal);
+          feeds.push({
+            feed: feed.feed,
+            fileName: feed.fileName,
+            reachable: true,
+            atSource: total,
+            // A comment feed's selection follows the tickets, so its own count
+            // is not knowable before the tickets are pulled.
+            selected: feed.feed === 'TicketsNotes' || feed.feed === 'TicketsResponses'
+              ? (options.since ? null : total)
+              : selected,
+          });
+        } catch (error) {
+          if (error instanceof PullError && (error.code === 'source_auth_failed' || error.code === 'source_permission_missing')) {
+            throw error;
+          }
+          const message = error instanceof Error ? error.message : String(error);
+          context.logger.warn('[pull:mspmanager] feed could not be counted', { feed: feed.feed, message });
+          unreadable.push(feed.feed);
+          feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: false, atSource: null, selected: null, message });
+        }
+      }
+      if (unreadable.length === MSPMANAGER_PULL_FEEDS.length) {
+        throw new PullError('source_unreachable', 'None of the MSP Manager feeds could be read with this connection');
+      }
+      return { feeds, unreadable };
+    },
+
+    async pull(connection, options, sink, context): Promise<PullResult> {
+      const http = client(connection);
+      const checkpoint = (await context.checkpoints.load()) ?? { completedFeeds: [] };
+      const completed = new Set(checkpoint.completedFeeds);
+      const stored: PullFeedStored[] = [];
+      /**
+       * The tickets `since` selected. The comment feeds are filtered against
+       * this set rather than their own dates (FR11). Ids only — a GUID per
+       * selected ticket — so memory stays flat in the size of the comments,
+       * which is the feed that is actually large.
+       */
+      let selectedTickets: Set<string> | null = null;
+
+      for (const feed of MSPMANAGER_PULL_FEEDS) {
+        if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
+        if (completed.has(feed.feed)) continue;
+
+        const commentFeed = feed.feed === 'TicketsNotes' || feed.feed === 'TicketsResponses';
+        if (options.since && commentFeed && selectedTickets === null) {
+          // Resuming after the ticket feed was already stored: the set has to be
+          // rebuilt, and ids alone are a fraction of the ticket rows.
+          selectedTickets = await selectedTicketIds(http, options.since, context);
+        }
+
+        const filter = options.since && feed.feed === 'TicketsView' ? ticketSinceFilter(options.since) : null;
+        const resuming = checkpoint.feed === feed.feed;
+        const firstPart = resuming ? (checkpoint.nextPart ?? 1) : 1;
+        const receivedBefore = resuming ? (checkpoint.records ?? 0) : 0;
+        let skip = resuming ? Number(checkpoint.position ?? 0) : 0;
+        const writer = await sink.openFeed(feed, firstPart);
+        let pages = 0;
+        let received = receivedBefore;
+        let parts = firstPart - 1;
+        let url: string | null = firstPageUrl(http, feed, pageSize, skip, filter);
+        let pendingSkip = skip;
+
+        context.logger.info('[pull:mspmanager] feed started', { feed: feed.feed, resumeFrom: skip, part: firstPart });
+        while (url) {
+          if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
+          if (++pages > MSPMANAGER_MAX_PAGES_PER_FEED) {
+            throw new PullError('source_pull_failed', `Feed ${feed.feed} did not finish paging after ${MSPMANAGER_MAX_PAGES_PER_FEED} pages`);
+          }
+          const page = await http.getJson<ODataPage>(url, context.signal);
+          const batch = records(page, feed.feed);
+          pendingSkip += batch.length;
+          if (feed.feed === 'TicketsView' && options.since) {
+            selectedTickets ??= new Set<string>();
+            for (const record of batch) {
+              const id = record.TicketId;
+              if (typeof id === 'string' || typeof id === 'number') selectedTickets.add(String(id));
+            }
+          }
+          const keep = commentFeed && selectedTickets
+            ? batch.filter((record) => {
+              const id = record[MSPMANAGER_TICKET_REFERENCE];
+              return (typeof id === 'string' || typeof id === 'number') && selectedTickets!.has(String(id));
+            })
+            : batch;
+          const result = await writer.write(keep);
+          received = receivedBefore + result.storedRecords;
+          if (result.flushedPart !== null) {
+            parts = result.flushedPart;
+            // Only a flushed part may move the checkpoint: a position past
+            // buffered records would lose them to a restart (FR24).
+            skip = pendingSkip;
+            await context.checkpoints.save({
+              completedFeeds: [...completed],
+              feed: feed.feed,
+              nextPart: parts + 1,
+              position: String(skip),
+              records: received,
+            });
+          }
+          await context.onProgress(progressOf(feed, received, parts, 'pulling'));
+
+          const nextLink = typeof page['@odata.nextLink'] === 'string' ? page['@odata.nextLink'] : null;
+          if (nextLink) url = http.resolve(nextLink);
+          else if (batch.length === pageSize) url = firstPageUrl(http, feed, pageSize, pendingSkip, filter);
+          else url = null;
+        }
+
+        const feedStored = await writer.close();
+        // The writer's own count is the authority: the last part is flushed by
+        // `close`, so records only buffered a moment ago are stored by now.
+        const total = receivedBefore + feedStored.records;
+        const storedParts = Math.max(feedStored.parts + (firstPart - 1), parts);
+        stored.push({ ...feedStored, records: total, parts: storedParts });
+        completed.add(feed.feed);
+        await context.checkpoints.save({ completedFeeds: [...completed] });
+        await context.onProgress(progressOf(feed, total, storedParts, 'stored'));
+        context.logger.info('[pull:mspmanager] feed stored', {
+          feed: feed.feed, records: total, parts: storedParts, pages,
+        });
+      }
+
+      return { feeds: stored };
+    },
+  };
+  return puller;
+}
+
+function progressOf(
+  feed: PullFeedDescriptor,
+  received: number,
+  parts: number,
+  state: PullFeedProgress['state'],
+): PullFeedProgress {
+  return { feed: feed.feed, fileName: feed.fileName, atSource: null, selected: null, received, parts, state };
+}
+
+/** The credential, as the API accepts it. API key first, Basic as N-able documents. */
+function authOf(connection: ValidatedPullConnection): PullHttpAuth {
+  const apiKey = connection.values.apiKey;
+  if (typeof apiKey === 'string' && apiKey.length > 0) {
+    return { kind: 'apiKey', header: 'X-API-Key', apiKey };
+  }
+  const username = connection.values.username;
+  const password = connection.values.password;
+  if (typeof username === 'string' && typeof password === 'string' && username && password) {
+    return { kind: 'basic', username, password };
+  }
+  throw new PullError('source_auth_failed', 'This connection has neither an API key nor a user name and password');
+}
+
+export const mspManagerPuller = createMspManagerPuller();

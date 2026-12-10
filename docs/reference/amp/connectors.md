@@ -168,12 +168,12 @@ file names and spreadsheet headers are matched case-insensitively. The feeds
 may also arrive as one Excel workbook with a worksheet per feed, matched by
 worksheet name or, for generically named worksheets, by their columns; the
 upload dialog accepts such a workbook as a single file under any name. Downloading
-is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
+is a separate step — `alga-migrate pull mspmanager-odata` (see [cli.md](cli.md)) —
 because a connector is pure and never holds credentials or touches the network.
 
 The public OpenAPI confirms API-key authentication through `X-API-Key` or
 HTTP Basic and page sizes of 10, 20 or 30 for all eight feeds. See the
-[pull command documentation](cli.md#mspmanager-pull) for
+[pull command documentation](cli.md#pull) for
 authentication and paging details. No real-account run has been performed.
 
 Notable mapping decisions:

@@ -1,7 +1,7 @@
 # alga-migrate CLI
 
-`alga-migrate` validates and converts local package files. The MSP Manager
-pull command also downloads source feeds through read-only API requests.
+`alga-migrate` validates and converts local package files. The `pull` command
+also downloads a source system's feeds through read-only API requests.
 It never connects to a database and cannot mutate an Alga tenant.
 
 ```text
@@ -10,7 +10,8 @@ alga-migrate inspect <package.amp>         Print manifest, tables, row counts
 alga-migrate csv <convert-config.json>     Convert CSV/XLSX files into a package
 alga-migrate package check <package.amp>   Validate and summarize
 alga-migrate package sample <out.amp>      Write the canonical sample package
-alga-migrate mspmanager pull <out-dir>     Download N-able MSP Manager feeds
+alga-migrate pull <source> <out-dir>       Download a source system's feeds
+alga-migrate mspmanager pull <out-dir>     Alias for "pull mspmanager-odata"
 ```
 
 ## Exit codes
@@ -70,52 +71,64 @@ Writes the canonical dependency-complete sample package (one record per
 entity group plus auxiliary rows). Useful for exercising pipelines and as a
 producer reference.
 
-## mspmanager pull
+## pull
 
-Downloads the eight N-able MSP Manager feeds the `mspmanager-odata` connector
-reads (`Customers`, `Locations`, `Contacts`, `AssetsView`, `TicketsView`,
-`TicketsNotes`, `TicketsResponses`, `Users`) into `<out-dir>` as one
-`<Feed>.json` per feed, then prints per-feed record and page counts as JSON.
-Hand the directory to the connector to produce a package.
+Downloads a source system's feeds into `<out-dir>`, in exactly the shape an
+operator's own export would have had, then prints per-feed record counts as
+JSON. Hand the directory to the connector of the same name to produce a
+package. The same pull runs inside the product as the `migration_pull` job, from
+the same puller module in `@alga-psa/migration-sources`: this command is the
+terminal's way into it.
 
-This is the only part of the migration tooling that makes a network request,
+| Source | What it downloads |
+| --- | --- |
+| `mspmanager-odata` | The eight N-able MSP Manager OData feeds the `mspmanager-odata` connector reads (`Customers`, `Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`, `TicketsResponses`, `Users`), one `<Feed>.json` each |
+
+| Option | Meaning |
+| --- | --- |
+| `--since <date>` | Only tickets created or updated on or after this date, with their comments. Organizations, locations, contacts and assets are always complete |
+| `--exclude-board <id>` | Leave out a board's tickets and their comments; repeatable. Refused for a source without boards |
+
+A pull is the only part of the migration tooling that makes a network request,
 and it is deliberately not in the connector: a connector is pure and must
-never hold a credential. Three properties it keeps:
+never hold a credential. Four properties it keeps:
 
 - **Read-only.** Every request is a `GET`. There is no code path that can
-  issue `PUT`, `POST`, `PATCH` or `DELETE`, even though the API has write
+  issue `PUT`, `POST`, `PATCH` or `DELETE`, even though the APIs have write
   endpoints.
 - **Complete.** Paging follows `@odata.nextLink`, and `$skip` when the service
   sends none, until a short page ends the feed — a dump is never a silent
   first page.
+- **Referentially closed.** A `--since` pull keeps a comment only when its
+  ticket was selected, so no pulled row references a record that is not in the
+  files.
 - **Credentials stay in memory.** They are sent as a request header only, and
   never written to the dump directory, to any file, or to any output line.
 
-| Option | Meaning |
-| --- | --- |
-| `--base-url <url>` | OData service root (default `https://api.mspmanager.com/odata`) |
-| `--page-size <n>` | Records per request: 10, 20 or 30 (default 30) |
-
-Credentials come from `MSPMANAGER_API_KEY`, or `MSPMANAGER_USERNAME` with
-`MSPMANAGER_PASSWORD` (the Basic route N-able documents for Excel and Power
-BI), and are prompted for with echo suppressed when neither is set. The
-account's role needs the **Read data via Public API** permission; a 401 or 403
-says so rather than failing silently.
+The connection is read field by field from `ALGA_PULL_<FIELD>` environment
+variables — `ALGA_PULL_API_KEY`, `ALGA_PULL_USERNAME`, `ALGA_PULL_PASSWORD`,
+`ALGA_PULL_BASE_URL` for MSP Manager, and the older `MSPMANAGER_<FIELD>` names
+still work — and prompted for with echo suppressed on a terminal when they are
+unset. For MSP Manager the account's role needs the **Read data via Public
+API** permission; a 401 reports refused credentials and a 403 reports the
+missing permission, rather than failing alike.
 
 ```bash
-MSPMANAGER_API_KEY=… npx alga-migrate mspmanager pull ./mspm-dump
+ALGA_PULL_API_KEY=… npx alga-migrate pull mspmanager-odata ./mspm-dump
+ALGA_PULL_API_KEY=… npx alga-migrate pull mspmanager-odata ./mspm-delta --since 2026-06-01
 ```
 
 Authenticated pagination is restricted to the configured API origin and base
 path. Redirects are refused before credentials can be forwarded; configure the
 canonical endpoint explicitly if the service has moved. API-key mode sends
 `X-API-Key` only; Basic mode sends the Basic authorization header. Credentials
-are never added to dump metadata.
+are never added to dump metadata. 429 and 503 are retried for as long as the
+service's `Retry-After` asks, within a bound; the rest of the status vocabulary
+maps to a named failure rather than an opaque error.
 
 The [public OpenAPI](https://api.mspmanager.com/odata/swagger/v1/swagger.json),
 checked on 2026-12-03, declares the `X-API-Key` header and HTTP Basic as
 alternative security schemes. All eight feed GETs declare `$top` values of
-10, 20 and 30; other page sizes are rejected locally before any request or
-directory creation. The schema publishes no request-rate limit or retry
-policy. Requests run sequentially, and a non-success response (including 429)
-stops the pull without saving a partial feed. A real-account run is still owed.
+10, 20 and 30; a pull asks for the largest, 30. The schema publishes no
+request-rate limit or retry policy. Requests run sequentially, one feed at a
+time.
