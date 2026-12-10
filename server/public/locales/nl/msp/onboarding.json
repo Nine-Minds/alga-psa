@@ -515,7 +515,8 @@
         "defaultRequired": "Er moet minstens één bord als standaard zijn ingesteld",
         "defaultUpdate": "Standaardbord instellen mislukt",
         "duplicate": "Bord bestaat al",
-        "create": "Bord aanmaken mislukt. Probeer het opnieuw."
+        "create": "Bord aanmaken mislukt. Probeer het opnieuw.",
+        "createItil": "Aanmaken als ITIL-bord mislukt"
       },
       "delete": {
         "fallbackEntity": "dit bord"
@@ -556,7 +557,11 @@
           "one": "1 bord succesvol geïmporteerd.",
           "other": "{{count}} borden succesvol geïmporteerd."
         },
-        "empty": "Alle standaardborden zijn al geïmporteerd."
+        "empty": "Alle standaardborden zijn al geïmporteerd.",
+        "skipped": {
+          "one": "1 bord kon niet worden geïmporteerd:",
+          "other": "{{count}} borden konden niet worden geïmporteerd:"
+        }
       },
       "table": {
         "headers": {

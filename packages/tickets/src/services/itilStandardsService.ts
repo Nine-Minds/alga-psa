@@ -1,4 +1,3 @@
-import { BoardLifecycleError } from '@alga-psa/shared/lib/tickets/boardCreateCore';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -28,11 +27,11 @@ export class ItilStandardsService {
   /**
    * Copy ITIL standard priorities to the tenant's priorities table.
    *
-   * An existing row is recognised by its family and `itil_priority_level`, never by its name: a
-   * tenant's own priority that happens to be called like an ITIL one is the tenant's, and flagging
-   * it would silently move it between the two families. Such a name is a collision against
-   * `UNIQUE (tenant, priority_name, item_type)`, so it is reported with the priority's name instead
-   * of being worked around.
+   * First checks for an existing ITIL priority by `(is_from_itil_standard = true, item_type,
+   * itil_priority_level)`. If none exists yet but the tenant already has a row matching
+   * `(priority_name, item_type)` (for example from importing standard priorities before ITIL
+   * metadata propagation), adopt that row in place so ITIL board setup succeeds idempotently
+   * without violating `UNIQUE (tenant, priority_name, item_type)`.
    */
   static async copyItilPrioritiesToTenant(trx: Knex.Transaction, tenant: string, createdBy: string): Promise<void> {
     const db = tenantDb(trx, tenant);
@@ -61,17 +60,21 @@ export class ItilStandardsService {
         continue;
       }
 
-      const nameCollision = await db.table('priorities')
+      const existingByName = await db.table('priorities')
         .where('priority_name', stdPriority.priority_name)
         .where('item_type', stdPriority.item_type)
         .first('priority_id', 'priority_name');
 
-      if (nameCollision) {
-        throw new BoardLifecycleError(
-          `Cannot add the ITIL priority ‘${stdPriority.priority_name}’: a priority of this tenant already uses that name. Rename ‘${nameCollision.priority_name}’ and try again.`,
-          'features/tickets:errors.board.itilPriorityNameCollision',
-          { priority: nameCollision.priority_name }
-        );
+      if (existingByName) {
+        console.log(`[ItilStandardsService] Adopting existing priority "${existingByName.priority_name}" (${existingByName.priority_id}) as ITIL level ${stdPriority.itil_priority_level} for tenant ${tenant}`);
+        await db.table('priorities')
+          .where('priority_id', existingByName.priority_id)
+          .update({
+            is_from_itil_standard: true,
+            itil_priority_level: stdPriority.itil_priority_level,
+            updated_at: trx.fn.now()
+          });
+        continue;
       }
 
       const newPriorityId = uuidv4();

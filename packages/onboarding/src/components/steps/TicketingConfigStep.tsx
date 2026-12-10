@@ -98,6 +98,24 @@ interface PriorityFormData {
   displayOrder: number;
 }
 
+interface ImportSkippedItem {
+  name: string;
+  reason: string;
+}
+
+interface ImportResultSummary {
+  imported: number;
+  skipped: ImportSkippedItem[];
+}
+
+const normalizeSkippedItems = (items: unknown): ImportSkippedItem[] => {
+  if (!Array.isArray(items)) return [];
+  return items.map((item: any) => ({
+    name: String(item?.name ?? ''),
+    reason: String(item?.reason ?? ''),
+  }));
+};
+
 export function TicketingConfigStep({ data, updateData }: StepProps) {
   const { data: session } = useSession();
   const { t } = useTranslation('msp/onboarding');
@@ -169,7 +187,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   const [selectedStatusBoardId, setSelectedStatusBoardId] = useState<string>('');
 
   // Import results
-  const [importResults, setImportResults] = useState<Record<string, { imported: number; skipped: number }>>({});
+  const [importResults, setImportResults] = useState<Record<string, ImportResultSummary>>({});
 
   // Loading states
   const [isImporting, setIsImporting] = useState<Record<string, boolean>>({
@@ -470,6 +488,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
     if (selectedBoards.length === 0) return;
 
     setIsImporting(prev => ({ ...prev, boards: true }));
+    setImportResults(({ boards: _previous, ...rest }) => rest);
     try {
       // Get the reference boards data first
       const referenceBoards = availableBoards.filter(board =>
@@ -484,18 +503,18 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
         !importBoardItilSettings[board.id]
       );
 
-      const allResults: any = { imported: [], skipped: [] };
+      const allResults: { imported: any[]; skipped: ImportSkippedItem[] } = { imported: [], skipped: [] };
 
       // Import regular boards using the existing process
       if (regularBoards.length > 0) {
         const regularBoardIds = regularBoards.map(c => c.id);
         const regularResult = await importReferenceData('boards', regularBoardIds);
         if (isReturnedActionError(regularResult)) {
-          throw new Error(getErrorMessage(regularResult));
+          throw regularResult;
         }
 
         if (regularResult?.imported) allResults.imported.push(...regularResult.imported);
-        if (regularResult?.skipped) allResults.skipped.push(...regularResult.skipped);
+        if (regularResult?.skipped) allResults.skipped.push(...normalizeSkippedItems(regularResult.skipped));
       }
 
       // Create ITIL boards manually using the createBoard API
@@ -520,20 +539,29 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           allResults.imported.push(createdBoard);
         } catch (createError) {
           console.error(`Failed to create ITIL board ${board.board_name}:`, createError);
+          const errorMessage = getErrorMessage(createError);
+          const fallbackMessage = t('ticketingConfigStep.boards.errors.createItil', {
+            defaultValue: 'Failed to create as ITIL board'
+          });
           allResults.skipped.push({
             name: board.board_name,
-            reason: 'Failed to create as ITIL board'
+            reason: errorMessage && errorMessage !== 'An unexpected error occurred'
+              ? errorMessage
+              : fallbackMessage
           });
         }
       }
 
+      const importedCount = allResults.imported.length;
+      const skippedItems = allResults.skipped;
+
       setImportResults(prev => ({ ...prev, boards: {
-        imported: allResults.imported?.length || 0,
-        skipped: allResults.skipped?.length || 0
+        imported: importedCount,
+        skipped: skippedItems
       }}));
 
       // Track imported boards
-      if (allResults.imported?.length > 0) {
+      if (importedCount > 0) {
         // Check if any imported board is marked as default
         const hasDefaultBoard = allResults.imported.some((ch: any) => ch.is_default);
 
@@ -574,14 +602,35 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
         }
       }
 
-      setSelectedBoards([]);
-      setImportBoardItilSettings({});
-      setShowImportDialogs(prev => ({ ...prev, boards: false }));
-      // Importing a board auto-seeds its default statuses server-side; refresh
-      // the real (DB-backed) statuses/priorities alongside the available-boards
-      // list so the wizard doesn't show a stale "no default status" alert or an
-      // empty "Import Standard Statuses" table for a board that already has them.
-      await Promise.all([loadAvailableBoards(), loadExistingData()]);
+      if (skippedItems.length > 0) {
+        const importedNames = new Set(
+          allResults.imported.map((board: any) => board?.board_name).filter(Boolean)
+        );
+        const remainingSelectedIds = selectedBoards.filter((id) => {
+          const refBoard = referenceBoards.find((board) => board.id === id);
+          return refBoard ? !importedNames.has(refBoard.board_name) : false;
+        });
+        setSelectedBoards(remainingSelectedIds);
+        setImportBoardItilSettings(prev => {
+          const next: Record<string, boolean> = {};
+          for (const id of remainingSelectedIds) {
+            if (prev[id]) next[id] = true;
+          }
+          return next;
+        });
+      } else {
+        setSelectedBoards([]);
+        setImportBoardItilSettings({});
+        setShowImportDialogs(prev => ({ ...prev, boards: false }));
+      }
+
+      if (importedCount > 0) {
+        // Importing a board auto-seeds its default statuses server-side; refresh
+        // the real (DB-backed) statuses/priorities alongside the available-boards
+        // list so the wizard doesn't show a stale "no default status" alert or an
+        // empty "Import Standard Statuses" table for a board that already has them.
+        await Promise.all([loadAvailableBoards(), loadExistingData()]);
+      }
     } catch (error) {
       handleError(error, t('ticketingConfigStep.boards.errors.import', {
         defaultValue: 'Failed to import boards'
@@ -625,7 +674,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       if (isReturnedActionError(result)) throw result;
       setImportResults(prev => ({ ...prev, categories: { 
         imported: result.imported?.length || 0, 
-        skipped: result.skipped?.length || 0 
+        skipped: normalizeSkippedItems(result.skipped)
       }}));
       
       // Track imported categories
@@ -677,7 +726,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       });
       setImportResults(prev => ({ ...prev, statuses: { 
         imported: result.imported?.length || 0, 
-        skipped: result.skipped?.length || 0 
+        skipped: normalizeSkippedItems(result.skipped)
       }}));
       
       // Track imported statuses
@@ -739,7 +788,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       const result = await importReferenceData('priorities', selectedPriorities, { item_type: 'ticket' });
       setImportResults(prev => ({ ...prev, priorities: { 
         imported: result.imported?.length || 0, 
-        skipped: result.skipped?.length || 0 
+        skipped: normalizeSkippedItems(result.skipped)
       }}));
       
       // Track imported priorities
@@ -1784,8 +1833,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   })}
                 </h4>
                 
-                {importResults.boards && (
-                  <div className="rounded-md bg-success/10 border border-success/30 p-3 flex items-center gap-2">
+                {importResults.boards && importResults.boards.imported > 0 && (
+                  <div
+                    id="import-boards-success-banner"
+                    className="rounded-md bg-success/10 border border-success/30 p-3 flex items-center gap-2"
+                  >
                     <CheckCircle className="w-4 h-4 text-success flex-shrink-0" />
                     <p className="text-sm text-success">
                       {importResults.boards.imported === 1
@@ -1798,6 +1850,34 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           })}
                     </p>
                   </div>
+                )}
+
+                {importResults.boards && importResults.boards.skipped.length > 0 && (
+                  <Alert
+                    id="import-boards-skipped-alert"
+                    variant={importResults.boards.imported === 0 ? 'destructive' : 'warning'}
+                  >
+                    <AlertDescription className="space-y-1">
+                      <p className="font-medium">
+                        {importResults.boards.skipped.length === 1
+                          ? t('ticketingConfigStep.boards.import.skipped.one', {
+                              defaultValue: '1 board could not be imported:'
+                            })
+                          : t('ticketingConfigStep.boards.import.skipped.other', {
+                              defaultValue: '{{count}} boards could not be imported:',
+                              count: importResults.boards.skipped.length
+                            })}
+                      </p>
+                      <ul className="list-disc pl-5 space-y-0.5 text-sm">
+                        {importResults.boards.skipped.map((item, index) => (
+                          <li key={`${item.name}-${index}`}>
+                            <span className="font-medium">{item.name}</span>
+                            {item.reason ? `: ${item.reason}` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
                 )}
 
                 {isLoadingAvailable.boards ? (
@@ -1886,6 +1966,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                             <td className="px-3 py-2 text-sm text-gray-600">{board.display_order || 0}</td>
                             <td className="px-3 py-2 text-center">
                               <Switch
+                                id={`itil-board-${board.id}-switch`}
                                 checked={importBoardItilSettings[board.id] || false}
                                 onCheckedChange={(checked) => {
                                   setImportBoardItilSettings(prev => ({
@@ -2277,7 +2358,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   })}
                 </h4>
                 
-                {importResults.categories && (
+                {importResults.categories && importResults.categories.imported > 0 && (
                   <div className="rounded-md bg-success/10 border border-success/30 p-3 flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-success flex-shrink-0" />
                     <p className="text-sm text-success">
@@ -2978,7 +3059,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   </p>
                 )}
                 
-                {importResults.statuses && (
+                {importResults.statuses && importResults.statuses.imported > 0 && (
                   <div className="rounded-md bg-success/10 border border-success/30 p-3 flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-success flex-shrink-0" />
                     <p className="text-sm text-success">
@@ -3429,7 +3510,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   })}
                 </h4>
                 
-                {importResults.priorities && (
+                {importResults.priorities && importResults.priorities.imported > 0 && (
                   <div className="rounded-md bg-success/10 border border-success/30 p-3 flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-success flex-shrink-0" />
                     <p className="text-sm text-success">

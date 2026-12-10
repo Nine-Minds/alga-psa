@@ -237,6 +237,8 @@ export interface IStandardPriority {
   item_type: 'ticket' | 'project_task';
   created_at: Date;
   updated_at: Date;
+  is_itil_standard?: boolean;
+  itil_priority_level?: number | null;
 }
 
 export interface ITicketStatus {
