@@ -177,6 +177,40 @@ export interface PreflightEntityPlan {
   blocked: number;
 }
 
+/** Planned reconciliation outcome persisted per staged record during preflight. */
+export type MigrationPlannedOutcome = 'matched' | 'new' | 'skipped' | 'conflict';
+
+/** Ordered match keys evaluated by the migration planner's reconciliation engine. */
+export type MigrationMatchKey =
+  | 'identity_mapping'
+  | 'serial'
+  | 'mac'
+  | 'asset_tag'
+  | 'hostname_or_name'
+  | 'email'
+  | 'name'
+  | 'name_and_address'
+  | 'sku';
+
+/** One competing target row recorded when a staged record plans as `conflict`. */
+export interface MigrationConflictCandidate {
+  entityType: string;
+  entityId: string;
+  displayName?: string;
+}
+
+export interface MigrationOutcomeCountTotals {
+  matched: number;
+  new: number;
+  skipped: number;
+  conflict: number;
+}
+
+/** Job-level reconciliation summary persisted in `migration_jobs.planned_outcome_counts`. */
+export interface MigrationPlannedOutcomeCounts extends MigrationOutcomeCountTotals {
+  byEntity: Partial<Record<AmpEntityType, MigrationOutcomeCountTotals>>;
+}
+
 /**
  * What the package carries over besides the records themselves, counted before
  * anything is applied. These are source-package counts, not retention claims.
