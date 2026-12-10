@@ -58,46 +58,55 @@ export function joinEffectiveServicePrice(
 }
 
 /**
- * Join the effective primary price in any currency other than the contract
- * currency. A catalog `default_rate` mirror is untagged, so billing must know
- * whether the latest published row for another currency owns the primary
- * display position as of this service period.
+ * Return the subset of `serviceIds` whose latest published `service_prices` row
+ * as of `asOf` in any currency other than `currency` owns the primary display
+ * position (`display_order = 0`). Queries `service_prices` directly with
+ * colocated `onlyPublishedPriceBookRows` rather than nesting a correlated
+ * `NOT EXISTS` subquery inside a multi-table join, keeping distributed Citus
+ * execution pushdown-safe.
  */
-export function joinEffectiveForeignPrimaryServicePrice(
-  options: JoinEffectiveServicePriceOptions,
-): Knex.QueryBuilder {
-  const alias = `${options.alias ?? "esp"}_foreign_primary`;
-  const catalogAlias = aliasOf(options.catalogExpression);
-  return options.db.tenantJoinFirstMatching(
-    options.query,
-    "service_prices",
-    alias,
-    options.catalogServiceColumn,
-    "service_id",
-    {
-      type: "left",
-      rootTenantColumn: `${catalogAlias}.tenant`,
-      where: (query, sourceAlias) => {
-        onlyPublishedPriceBookRows(query, sourceAlias);
-        query
-          .where(`${sourceAlias}.currency_code`, "<>", options.currency)
-          .where(`${sourceAlias}.display_order`, 0)
-          .where(`${sourceAlias}.effective_date`, "<=", options.asOf);
+export async function findServicesWithForeignPrimaryPrice(options: {
+  db: TenantDb;
+  serviceIds: string[];
+  asOf: string;
+  currency: string;
+}): Promise<Set<string>> {
+  const uniqueIds = [...new Set(options.serviceIds.filter(Boolean))];
+  if (uniqueIds.length === 0) {
+    return new Set();
+  }
+  const rows = await onlyPublishedPriceBookRows(
+    options.db.table("service_prices as sp"),
+    "sp",
+  )
+    .whereIn("sp.service_id", uniqueIds)
+    .where("sp.currency_code", "<>", options.currency)
+    .where("sp.effective_date", "<=", options.asOf)
+    .select(
+      "sp.service_id",
+      "sp.currency_code",
+      "sp.effective_date",
+      "sp.display_order",
+      "sp.created_at",
+    )
+    .orderBy("sp.effective_date", "desc")
+    .orderBy("sp.created_at", "desc");
 
-        const newerRows = options.db
-          .table("service_prices as newer_price")
-          .whereRaw("?? = ??", ["newer_price.tenant", `${sourceAlias}.tenant`])
-          .whereRaw("?? = ??", ["newer_price.service_id", `${sourceAlias}.service_id`])
-          .whereRaw("?? = ??", ["newer_price.currency_code", `${sourceAlias}.currency_code`])
-          .where("newer_price.effective_date", "<=", options.asOf)
-          .whereRaw("?? > ??", ["newer_price.effective_date", `${sourceAlias}.effective_date`]);
-        onlyPublishedPriceBookRows(newerRows, "newer_price");
-        query.whereNotExists(newerRows.select("newer_price.price_id"));
-      },
-      orderBy: [
-        { column: "effective_date", order: "desc" },
-        { column: "created_at", order: "desc" },
-      ],
-    },
-  );
+  const latestByServiceCurrency = new Set<string>();
+  const foreignPrimary = new Set<string>();
+  for (const row of rows as Array<{
+    service_id: string;
+    currency_code: string;
+    display_order: number | null;
+  }>) {
+    const key = `${row.service_id}|${row.currency_code}`;
+    if (latestByServiceCurrency.has(key)) {
+      continue;
+    }
+    latestByServiceCurrency.add(key);
+    if (Number(row.display_order) === 0) {
+      foreignPrimary.add(String(row.service_id));
+    }
+  }
+  return foreignPrimary;
 }

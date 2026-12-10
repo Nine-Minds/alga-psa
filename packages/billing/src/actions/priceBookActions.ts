@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createHash } from 'node:crypto';
+import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -159,7 +160,48 @@ async function reactivationRates(trx: Knex.Transaction, tenant: string, sourceId
   return { source, asOf };
 }
 
-async function reactivationPreviewSnapshot(trx: Knex.Transaction, tenant: string, sourceId: string, effectiveDate: string) {
+async function filterImpactByClientScope(
+  impact: MakeActiveAgainPreview['impact'] | null,
+  clientScope: ClientScopeContext,
+): Promise<MakeActiveAgainPreview['impact'] | null> {
+  if (!impact) return null;
+  const permittedByClient = new Map<string, boolean>();
+  const permitsClient = async (clientId: string | null): Promise<boolean> => {
+    if (!clientId) return true;
+    const cached = permittedByClient.get(clientId);
+    if (cached !== undefined) return cached;
+    const allowed = await clientScope.permits('client', clientId);
+    permittedByClient.set(clientId, allowed);
+    return allowed;
+  };
+  const filterRows = async <T extends { clientId: string | null }>(rows: T[]): Promise<T[]> => {
+    const allowedRows: T[] = [];
+    for (const row of rows) {
+      if (await permitsClient(row.clientId)) allowedRows.push(row);
+    }
+    return allowedRows;
+  };
+  const [willChange, custom, unreviewed, excluded] = await Promise.all([
+    filterRows(impact.willChange),
+    filterRows(impact.custom),
+    filterRows(impact.unreviewed),
+    filterRows(impact.excluded),
+  ]);
+  // Preserve precomputed normalized monthly deltas when no row was filtered out;
+  // omit global delta totals when a caller is narrowed to a client subset.
+  const totalMonthlyDeltaByCurrency = willChange.length === impact.willChange.length
+    ? impact.totalMonthlyDeltaByCurrency
+    : {};
+  return { willChange, custom, unreviewed, excluded, totalMonthlyDeltaByCurrency };
+}
+
+async function reactivationPreviewSnapshot(
+  trx: Knex.Transaction,
+  tenant: string,
+  sourceId: string,
+  effectiveDate: string,
+  clientScope: ClientScopeContext,
+) {
   const found = await reactivationRates(trx, tenant, sourceId);
   if (!found) return null;
   if (found.asOf.length === 0) return { empty: true as const, found };
@@ -170,11 +212,12 @@ async function reactivationPreviewSnapshot(trx: Knex.Transaction, tenant: string
   const rates = found.asOf.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
     .sort((a, b) => `${a.serviceId}|${a.currency}`.localeCompare(`${b.serviceId}|${b.currency}`));
   const affected = rates.filter((row) => currentByKey.get(`${row.serviceId}|${row.currency}`) !== row.rateMinor);
-  const impact = affected.length > 0
+  const rawImpact = affected.length > 0
     ? await previewCatalogPriceChanges(trx, tenant, affected.map((row) => ({
         serviceId: row.serviceId, currency: row.currency, newRateCents: row.rateMinor,
       })), effectiveDate)
     : null;
+  const impact = await filterImpactByClientScope(rawImpact, clientScope);
   const impactIdentity = impact ? {
     willChange: [...impact.willChange].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
     custom: [...impact.custom].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
@@ -245,7 +288,8 @@ export const previewMakePriceBookActiveAgainAction = withAuth(async (
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
     await lockTenantBilling(trx, tenant);
-    const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, effectiveDate);
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, effectiveDate, clientScope);
     if (!snapshot) return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
     if ('empty' in snapshot) return actionError('This price book contains no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');
     const { found, impact, conflicts, items, previewToken } = snapshot;
@@ -280,7 +324,8 @@ export const makePriceBookActiveAgainAction = withAuth(async (
       // The billing lock must precede all source and baseline reads. This makes
       // the token, displayed proposal, and published rows one consistent read.
       await lockTenantBilling(trx, tenant);
-      const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, input.effectiveDate);
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, input.effectiveDate, clientScope);
       if (!snapshot) throw new Error('NOT_APPLIED');
       if ('empty' in snapshot) throw new Error('EMPTY_RESTORATION');
       const { found, previewToken } = snapshot;

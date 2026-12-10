@@ -633,6 +633,9 @@ export const getServices = withAuth(async (
 export const getServicesRecoverable = withSerializableAuth(getServices);
 
 export const getServiceById = withAuth(async (user, { tenant }, serviceId: string): Promise<IService | null | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1180,6 +1183,9 @@ export const deleteProductPermanently = withAuth(async (
 });
 
 export const getServicesByCategory = withAuth(async (user, { tenant }, categoryId: string): Promise<IService[] | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {

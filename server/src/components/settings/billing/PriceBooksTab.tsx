@@ -194,7 +194,7 @@ export default function PriceBooksTab(): React.JSX.Element {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600">{t('priceBooks.description', { defaultValue: 'A price book is a named, dated set of catalog prices. The active one is the latest whose date has arrived.' })}</p>
+        <p className="text-sm text-muted-foreground">{t('priceBooks.description', { defaultValue: 'A price book is a named, dated set of catalog prices. The active one is the latest whose date has arrived.' })}</p>
         <Button id="price-book-new-from-csv" onClick={() => setImportOpen(true)}>{t('priceBooks.actions.newFromCsv', { defaultValue: 'New price book from CSV' })}</Button>
       </div>
       <DataTable id="price-books-table" data={books} columns={columns} pagination pageSize={10} />
@@ -216,7 +216,7 @@ export default function PriceBooksTab(): React.JSX.Element {
       <Dialog id="price-book-reactivate-dialog" isOpen={reactivate !== null} onClose={() => { reactivateRequestId.current += 1; setReactivatePending(false); setReactivatePreviewKey(null); setReactivate(null); }} title={t('priceBooks.reactivate.title', { defaultValue: 'Make price book active again' })}>
         {reactivate && (
           <div className="space-y-4">
-            <p className="text-sm text-gray-600">{t('priceBooks.reactivate.help', { defaultValue: 'This creates a new price book with the rates of "{{name}}". The original is not changed.', name: reactivate.book.name })}</p>
+            <p className="text-sm text-muted-foreground">{t('priceBooks.reactivate.help', { defaultValue: 'This creates a new price book with the rates of "{{name}}". The original is not changed.', name: reactivate.book.name })}</p>
             <div>
               <Label htmlFor="price-book-reactivate-name">{t('priceBooks.reactivate.name', { defaultValue: 'New price book name' })}</Label>
               <Input id="price-book-reactivate-name" value={reactivate.name} onChange={(event) => setReactivate({ ...reactivate, name: event.target.value })} />
@@ -225,7 +225,7 @@ export default function PriceBooksTab(): React.JSX.Element {
               <Label htmlFor="price-book-reactivate-date">{t('priceBooks.reactivate.date', { defaultValue: 'Effective date' })}</Label>
               <DatePicker id="price-book-reactivate-date" value={reactivate.date} onChange={(date) => void refreshReactivatePreview(date)} minDate={new Date()} />
             </div>
-            {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-gray-600">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
+            {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-muted-foreground">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
             {!reactivatePending && !reactivate.preview && <p id="price-book-reactivate-preview-failed" className="text-sm text-destructive">{t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}</p>}
             {reactivate.preview && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}` && (
               <div id="price-book-reactivate-impact" className="space-y-3 text-sm">

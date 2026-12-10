@@ -5,6 +5,7 @@ import { setupCommonMocks } from '../../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { BillingEngine, createFixedChargePreviewSession } from '@alga-psa/billing/lib/billing/billingEngine';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
@@ -751,7 +752,7 @@ describe('Catalog price resolution – fixed path', () => {
       }
 
       const prices = await context.db('service_prices').where({ tenant, service_id: memberServiceId }).orderBy('effective_date');
-      expect(prices.map((price: any) => ({ date: String(price.effective_date).slice(0, 10), rate: Number(price.rate) })))
+      expect(prices.map((price: any) => ({ date: calendarDateFromSqlDate(price.effective_date), rate: Number(price.rate) })))
         .toEqual([{ date: '2023-02-01', rate: 1700 }]);
       await expect(invoiceCycle('2023-01-01', '2023-02-01'))
         .rejects.toThrow(/no.*CAD.*unit price|unresolved|missing pricing/i);

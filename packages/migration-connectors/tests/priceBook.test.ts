@@ -184,10 +184,11 @@ describe('price book conversion', () => {
   });
 
   it('flags an unsupported currency cell and a negative amount', async () => {
-    const { prices } = await convert('SKU,Name,Price,Currency\nA1,W,10.00,XXX\nA2,G,-5.00,USD\n');
+    const { prices, result } = await convert('SKU,Name,Price,Currency\nA1,W,10.00,XXX\nA2,G,-5.00,USD\n');
     const byId = Object.fromEntries(prices.map((r) => [r.sku as string, r]));
     expect(ext(byId.A1).__price_error).toBe('currency_unsupported');
     expect(ext(byId.A2).__price_error).toBe('negative');
+    expect(result.diagnostics.some((diagnostic) => diagnostic.code === 'CSV_INVALID_PRICE' && diagnostic.message.includes('(negative)'))).toBe(true);
   });
 
   it('keeps an item-only row visible without reporting an invalid price', async () => {

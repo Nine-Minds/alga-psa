@@ -471,7 +471,7 @@ describe('ServiceCatalogManager currency retirement confirmation', () => {
 
   it('renders the same persisted removal counts in French', async () => {
     const resources = JSON.parse(readFileSync(
-      path.resolve(process.cwd(), '../../server/public/locales/fr/msp/billing-settings.json'),
+      path.resolve(__dirname, '../../../../../../server/public/locales/fr/msp/billing-settings.json'),
       'utf8',
     ));
     removalLocaleState.values = resources.serviceCatalog.removePrices;
@@ -502,7 +502,7 @@ describe('ServiceCatalogManager currency retirement confirmation', () => {
     expect(document.body.textContent).toContain('préserve 1 ligne(s)');
   });
 
-  const localesDir = path.resolve(process.cwd(), '../../server/public/locales');
+  const localesDir = path.resolve(__dirname, '../../../../../../server/public/locales');
   const removalLocales = readdirSync(localesDir).filter((locale) =>
     existsSync(path.join(localesDir, locale, 'msp/billing-settings.json')));
 

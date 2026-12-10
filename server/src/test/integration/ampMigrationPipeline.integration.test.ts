@@ -17,6 +17,7 @@ import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogC
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { activateDuePriceBookItems, discardDraftPriceBook, findOrCreateDraftPriceBook, loadCatalogAsOf, withdrawScheduledPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { downloadPriceBookCsvAction, makePriceBookActiveAgainAction, previewMakePriceBookActiveAgainAction } from '@alga-psa/billing/actions/priceBookActions';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { runSearchPage } from '@alga-psa/search/query';
@@ -1947,7 +1948,8 @@ describe('AMP migration pipeline integration', () => {
         { name: 'Interrupted atomic book', date: today, serviceTypeId: typeId });
       await preflight(fixture, migrationJobId);
 
-      const priceApplier = ENTITY_APPLIERS.catalog_prices;
+      const { ENTITY_APPLIERS: currentAppliers } = await import('../../lib/migrations/appliers/entityAppliers');
+      const priceApplier = currentAppliers.catalog_prices;
       const applyOne = priceApplier.apply.bind(priceApplier);
       let processed = 0;
       const spy = vi.spyOn(priceApplier, 'apply').mockImplementation(async (...args) => {
@@ -1989,7 +1991,8 @@ describe('AMP migration pipeline integration', () => {
         { name: 'Resumable two price revision', date: FUTURE_DATE, serviceTypeId: typeId },
       );
       await preflight(fixture, migrationJobId);
-      const priceApplier = ENTITY_APPLIERS.catalog_prices;
+      const { ENTITY_APPLIERS: currentAppliers } = await import('../../lib/migrations/appliers/entityAppliers');
+      const priceApplier = currentAppliers.catalog_prices;
       const applyOne = priceApplier.apply.bind(priceApplier);
       let processed = 0;
       const stopAfterFirst = vi.spyOn(priceApplier, 'apply').mockImplementation(async (...args) => {
@@ -2038,7 +2041,8 @@ describe('AMP migration pipeline integration', () => {
         'Type,SKU,Name,Price\nproduct,INTERRUPT-P,Interrupted product,11.00\nservice,,Interrupted service,12.00\n',
         { name: 'Interrupted new items', date: today, serviceTypeId: typeId });
       await preflight(fixture, migrationJobId);
-      const priceApplier = ENTITY_APPLIERS.catalog_prices;
+      const { ENTITY_APPLIERS: currentAppliers } = await import('../../lib/migrations/appliers/entityAppliers');
+      const priceApplier = currentAppliers.catalog_prices;
       const applyOne = priceApplier.apply.bind(priceApplier);
       let processed = false;
       const spy = vi.spyOn(priceApplier, 'apply').mockImplementation(async (...args) => {
@@ -2886,7 +2890,7 @@ describe('AMP migration pipeline integration', () => {
       expect(service.billing_method).toBe('fixed');
       expect(product.is_active).toBe(false);
       expect(service.is_active).toBe(false);
-      expect(product.available_from).toBe(FUTURE_DATE);
+      expect(calendarDateFromSqlDate(product.available_from)).toBe(FUTURE_DATE);
       expect(service.available_from_price_book_id).toBe(priceBookId);
       for (const [id, rate] of [[product.service_id, 9900], [service.service_id, 3000]] as const) {
         const rows = await pricesOf(fixture, id);
@@ -3017,7 +3021,7 @@ describe('AMP migration pipeline integration', () => {
         current: [{ currency_code: 'CAD', rate: 2500 }], actorUserId: fixture.ownerUserId, today,
       }));
       const serviceRowsAfterEdit = await pricesOf(fixture, createdService.service_id);
-      expect(serviceRowsAfterEdit.map((row: any) => [String(row.effective_date).slice(0, 10), Number(row.rate)])).toEqual([
+      expect(serviceRowsAfterEdit.map((row: any) => [calendarDateFromSqlDate(row.effective_date), Number(row.rate)])).toEqual([
         [today, 2500],
       ]);
 
@@ -3027,7 +3031,7 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, laterBook.migrationJobId);
       await apply(fixture, laterBook.migrationJobId);
       const productRowsAfterBook = await pricesOf(fixture, createdProduct.service_id);
-      expect(productRowsAfterBook.map((row: any) => [String(row.effective_date).slice(0, 10), Number(row.rate)])).toEqual([
+      expect(productRowsAfterBook.map((row: any) => [calendarDateFromSqlDate(row.effective_date), Number(row.rate)])).toEqual([
         [FUTURE_DATE, 1900],
       ]);
     }, HOOK_TIMEOUT);
@@ -3255,7 +3259,8 @@ describe('AMP migration pipeline integration', () => {
       expect((await planOf(fixture, replacement.migrationJobId)).rows[0]).toMatchObject({ outcome: 'create', itemAction: 'match', matchedItemId: product.service_id });
       await apply(fixture, replacement.migrationJobId);
       const republished = await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: product.service_id }).first();
-      expect(republished).toMatchObject({ is_active: false, available_from_price_book_id: replacement.priceBookId, available_from: FUTURE_DATE, available_requested_active: true });
+      expect(republished).toMatchObject({ is_active: false, available_from_price_book_id: replacement.priceBookId, available_requested_active: true });
+      expect(calendarDateFromSqlDate(republished.available_from)).toBe(FUTURE_DATE);
       await db.transaction((trx) => activateDuePriceBookItems(trx, fixture.tenantId, FUTURE_DATE));
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: product.service_id }).first()).toMatchObject({ is_active: true, available_from_price_book_id: null });
     }, HOOK_TIMEOUT);
@@ -4341,7 +4346,8 @@ describe('AMP migration pipeline integration', () => {
       const entered = new Promise<void>((resolve) => { enteredResolve = resolve; });
       let releaseFirst!: () => void;
       const release = new Promise<void>((resolve) => { releaseFirst = resolve; });
-      const plannerPrototype = MigrationPlanner.prototype as any;
+      const { MigrationPlanner: CurrentMigrationPlanner } = await import('../../lib/migrations/MigrationPlanner');
+      const plannerPrototype = CurrentMigrationPlanner.prototype as any;
       const originalResetBlocks = plannerPrototype.resetRecordBlocks;
       let firstPlannerPaused = false;
       const resetBlocks = vi.spyOn(plannerPrototype, 'resetRecordBlocks').mockImplementation(async function (this: unknown, jobId: string) {

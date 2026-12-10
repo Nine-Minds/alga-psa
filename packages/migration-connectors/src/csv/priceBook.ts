@@ -253,7 +253,7 @@ export function expandPriceBookSheet(
       if (priceCell.currency) {
         const parsed = parseMoneyToMinorUnits(priceCell.text, priceCell.currency);
         if (parsed.ok) amount = priceCell.text;
-        else if (!error) error = parsed.reason;
+        else if (!error && 'reason' in parsed) error = parsed.reason;
       }
       if (error && error !== 'price_missing' && error !== 'price_columns_conflict') {
         warn(n, 'CSV_INVALID_PRICE', `price "${priceCell.text}" could not be read (${error}); the row will be reported as invalid.`);

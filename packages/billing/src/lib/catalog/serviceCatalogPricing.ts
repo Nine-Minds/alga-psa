@@ -393,6 +393,7 @@ export async function writeServiceCatalogPricing(
         await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
         await db.table('audit_logs').insert({
           audit_id: uuidv4(),
+          tenant,
           user_id: actor,
           operation: 'service_price.price_book_row_detached',
           table_name: 'service_prices',
@@ -466,7 +467,7 @@ export async function writeServiceCatalogPricing(
         if (latest.price_book_id) {
           await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
           await db.table('audit_logs').insert({
-            audit_id: uuidv4(), user_id: actor,
+            audit_id: uuidv4(), tenant, user_id: actor,
             operation: 'service_price.price_book_row_retired',
             table_name: 'service_prices', record_id: latest.price_id,
             changed_data: {

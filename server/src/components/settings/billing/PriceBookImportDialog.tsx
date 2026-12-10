@@ -330,9 +330,9 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       render: (_: string, row: PriceBookPreviewRow) => (
         <div className="space-y-1">
           <Badge variant={OUTCOME_VARIANT[row.outcome]}>{t(`priceBooks.import.outcome.${row.outcome}`, { defaultValue: row.outcome })}</Badge>
-          {row.message && <div className="text-xs text-gray-500">{row.message}</div>}
+          {row.message && <div className="text-xs text-muted-foreground">{row.message}</div>}
           {row.candidates.length > 0 && (
-            <ul className="list-disc pl-4 text-xs text-gray-500">{row.candidates.map((candidate) => <li key={candidate}>{candidate}</li>)}</ul>
+            <ul className="list-disc pl-4 text-xs text-muted-foreground">{row.candidates.map((candidate) => <li key={candidate}>{candidate}</li>)}</ul>
           )}
         </div>
       ),
@@ -348,13 +348,13 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => (
       <div className="space-y-1">{row.rateImpacts?.length ? row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
         <div>{impact.serviceName}: {money(impact.currentRateMinor, row.currency)} → {money(impact.newRateMinor, row.currency)} / {impact.rateUnit === 'hour' ? 'hour' : 'unit'}{impact.rateSource ? ` (${impact.rateSource})` : ''}</div>
-        {impact.userTypeRates?.map((rate) => <div className="pl-2 text-xs text-gray-500" key={`${impact.serviceName}:${rate.userType}`}>{rate.userType}: {money(rate.rateMinor, row.currency)} / hour (user-type rate)</div>)}
-        {impact.tierRates?.map((tier) => <div className="pl-2 text-xs text-gray-500" key={`${impact.serviceName}:${tier.minQuantity}`}>
+        {impact.userTypeRates?.map((rate) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${rate.userType}`}>{rate.userType}: {money(rate.rateMinor, row.currency)} / hour (user-type rate)</div>)}
+        {impact.tierRates?.map((tier) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${tier.minQuantity}`}>
           {tier.minQuantity}–{tier.maxQuantity ?? '∞'} units: {money(tier.rateMinor, row.currency)} / unit (configured tier)
         </div>)}
       </div>) : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}`}
-        {row.reason && <div className="text-xs text-gray-500">{row.reason}</div>}
-        {row.skippedInvoicedPeriods?.map((period) => <div className="text-xs text-gray-500" key={`${period.start}/${period.end}`}>Already invoiced: {period.start} – {period.end}</div>)}
+        {row.reason && <div className="text-xs text-muted-foreground">{row.reason}</div>}
+        {row.skippedInvoicedPeriods?.map((period) => <div className="text-xs text-muted-foreground" key={`${period.start}/${period.end}`}>Already invoiced: {period.start} – {period.end}</div>)}
       </div>
     ) },
   ];
@@ -411,7 +411,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
 
         {step === 'map' && (
           <div className="space-y-4">
-            <p className="text-sm text-gray-600">{t('priceBooks.import.map.help', { defaultValue: 'Check which column holds what. Columns set to "Ignore" are not imported.' })}</p>
+            <p className="text-sm text-muted-foreground">{t('priceBooks.import.map.help', { defaultValue: 'Check which column holds what. Columns set to "Ignore" are not imported.' })}</p>
             <SpreadsheetColumnMappingStep
               id="price-book-import-mapping"
               headers={headers} sampleRows={sampleRows} targets={targets} mapping={mapping} onMappingChange={setMapping}
