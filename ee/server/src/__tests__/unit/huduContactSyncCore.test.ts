@@ -667,6 +667,45 @@ describe('pull', () => {
     );
   });
 
+  it('never adopts a SHARED MAILBOX as a Hudu person: the link is parked', async () => {
+    // The push refuses to create a person from support@; the pull must refuse
+    // to hand a person's name, role and phone to that mailbox row. Neither
+    // direction may link one on its own, and creating a second contact for the
+    // address is not an option either (tenant-wide email uniqueness).
+    getAssetsMock.mockResolvedValue([
+      huduPerson({ id: 41, name: 'Support Team', fields: [{ label: 'Email Address', value: 'support@example.com' }] }),
+    ]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-mbx',
+        client_id: CLIENT,
+        full_name: 'Support Mailbox',
+        email: 'support@example.com',
+        role: null,
+        notes: null,
+        is_inactive: false,
+        contact_kind: 'shared_mailbox',
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', needsReview: 1, created: 0, updated: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(setHuduContactMappingRowMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({ contactId: 'contact-mbx', huduAssetId: 41, pending: true })
+    );
+    // And the admin is told which mailbox, in words.
+    expect((result as { issues: string[] }).issues.join(' ')).toMatch(
+      /shared mailbox "Support Mailbox"/
+    );
+  });
+
   it('a parked link stays inert on the next run', async () => {
     getAssetsMock.mockResolvedValue([huduPerson()]);
     getHuduContactMappingRowsMock.mockResolvedValue([

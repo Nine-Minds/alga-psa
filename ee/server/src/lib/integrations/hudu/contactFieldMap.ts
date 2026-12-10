@@ -9,7 +9,7 @@
  * Deliberately free of knex / `./huduIntegrationRepository` (and therefore
  * `@alga-psa/db`) so the settings UI can import the constants and types without
  * dragging the server db chain into the browser bundle. The knex-level get/set
- * live in `./contactSyncSettings`.
+ * live in `./syncSettings`.
  *
  * FIELD-MAP WIRE FORMAT: values are Hudu field LABELS verbatim, not derived
  * keys. Hudu's `custom_fields=` setter matches `label.tr('_',' ').downcase`

@@ -124,12 +124,21 @@ no way to delete a Hudu person again. When the adopting link cannot be written
 waits for the next run; creating the person anyway is the duplicate the link
 exists to prevent.
 
-**A shared mailbox is not a person.** `contact_kind = 'shared_mailbox'`
-(support@, billing@) is a routing address that ClientContactsList, the portal
-tab and the bulk invitation dialog all treat as not-a-person; the push agrees
-and never creates or links one. Shared mailboxes are still READ, so a Hudu
-person sharing the address links to the mailbox contact instead of failing the
-tenant-wide email uniqueness, and a link made by hand keeps being maintained.
+**A shared mailbox is not a person — in either direction.**
+`contact_kind = 'shared_mailbox'` (support@, billing@) is a routing address
+that ClientContactsList, the portal tab and the bulk invitation dialog all
+treat as not-a-person; the push agrees and never creates or links one.
+
+Shared mailboxes are still READ, because the address is taken: a tenant-wide
+unique email means the pull cannot create a second contact for a Hudu person
+who shares it. But it must not adopt the mailbox either — writing that person's
+name, role, phone and notes onto `Support Mailbox` is the same mistake as the
+push planting a "Support Mailbox" person in the customer's People layout, only
+backwards. So an exact address match to a shared mailbox is **parked** exactly
+like a fuzzy name: `pending`, inert in both directions, counted as
+`needsReview`, badged "Needs review" with the per-record line naming the
+mailbox. A human can confirm the link (and both directions then maintain it, as
+they do for any hand-made link) or unlink it; nothing is written on its own.
 
 Two more rules in the same spirit:
 

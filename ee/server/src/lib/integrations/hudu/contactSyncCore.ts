@@ -517,6 +517,41 @@ export async function syncHuduClientContactsCore(
       });
     }
 
+    /**
+     * Park a candidate link for a human: the row is written `pending`, which
+     * both directions treat as inert until an admin confirms it. Two things
+     * take this path — a fuzzy NAME match, and an address that belongs to a
+     * shared mailbox.
+     */
+    const parkCandidate = async (
+      person: HuduAsset,
+      projection: HuduContactProjection,
+      suggestion: { contact_id: string; source: HuduContactSuggestionSource; confidence: number }
+    ): Promise<void> => {
+      const parked = await setHuduContactMappingRow(knex, tenant, {
+        contactId: suggestion.contact_id,
+        huduAssetId: person.id,
+        huduCompanyId,
+        pending: true,
+        metadata: {
+          hudu_name: person.name,
+          hudu_email: projection.email,
+          asset_layout_id: person.asset_layout_id ?? null,
+          url: buildHuduRecordUrl(person, config.baseUrl),
+          hudu_updated_at: isoOrNull(person.updated_at),
+          match_source: suggestion.source,
+          match_confidence: suggestion.confidence,
+        },
+      });
+      if (parked.ok) {
+        mappingByPersonId.set(String(person.id), parked.mapping);
+        mappingByContactId.set(suggestion.contact_id, parked.mapping);
+        countReview(parked.mapping.id);
+      } else {
+        countReview(`person-${person.id}`);
+      }
+    };
+
     // ---- Pull: Hudu person → contact (create/link, then fields) ----
     if (directionPulls(direction)) {
       for (const person of people) {
@@ -564,28 +599,25 @@ export async function syncHuduClientContactsCore(
             // second contact for a near-identical name is just as wrong as
             // overwriting the wrong one, so neither happens here.
             if (suggestion?.source === 'fuzzy_name') {
-              const parked = await setHuduContactMappingRow(knex, tenant, {
-                contactId: suggestion.contact_id,
-                huduAssetId: person.id,
-                huduCompanyId,
-                pending: true,
-                metadata: {
-                  hudu_name: person.name,
-                  hudu_email: projection.email,
-                  asset_layout_id: person.asset_layout_id ?? null,
-                  url: buildHuduRecordUrl(person, config.baseUrl),
-                  hudu_updated_at: isoOrNull(person.updated_at),
-                  match_source: suggestion.source,
-                  match_confidence: suggestion.confidence,
-                },
-              });
-              if (parked.ok) {
-                mappingByPersonId.set(String(person.id), parked.mapping);
-                mappingByContactId.set(suggestion.contact_id, parked.mapping);
-                countReview(parked.mapping.id);
-              } else {
-                countReview(`person-${person.id}`);
-              }
+              await parkCandidate(person, projection, suggestion);
+              continue;
+            }
+            /**
+             * A SHARED MAILBOX IS NOT A PERSON, in either direction. The push
+             * refuses to create one in Hudu (isSharedMailboxContact); adopting
+             * one here would be the same mistake backwards — an exact match on
+             * support@ would write the Hudu person's name, role and phone over
+             * the mailbox row the app itself treats as not-a-person. Park it
+             * for a human instead, and never create a second contact for an
+             * address a mailbox already holds (tenant-wide email uniqueness
+             * would refuse it anyway).
+             */
+            const matchedContact = suggestion ? contactById.get(suggestion.contact_id) : undefined;
+            if (suggestion && matchedContact && isSharedMailboxContact(matchedContact)) {
+              await parkCandidate(person, projection, suggestion);
+              noteIssue(
+                `Hudu person "${person.name}" shares an address with the shared mailbox "${matchedContact.full_name}". The link is waiting for your review; a mailbox is never synced as a person on its own.`
+              );
               continue;
             }
             if (suggestion) {
@@ -869,7 +901,10 @@ export async function syncHuduClientContactsCore(
           );
           if (!mapping) {
             // A shared mailbox is not a person: never linked, never created.
-            // An existing link (made by hand) is still maintained below.
+            // Nothing is written here, so there is nothing to park either —
+            // the pull, which WOULD otherwise adopt one, parks the candidate
+            // for review. An existing link (confirmed, or made by hand) is
+            // still maintained below.
             if (isSharedMailboxContact(contact)) {
               counts.skipped += 1;
               continue;
