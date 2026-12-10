@@ -6,21 +6,11 @@
  * target display names (never raw UUIDs), and field differences, persists per-field
  * importer-wins toggles, and keeps `#amp-run-migration-button` disabled until every
  * conflict is resolved (choose target, create new, skip).
- *
- * Written and typechecked in the draft step; NOT executed live because the app
- * server is not running during the draft step.
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import { buildSamplePackage } from '@alga-psa/migration-sdk';
-import type { AmpPackageRows } from '@alga-psa/migration-spec';
-import { MigrationStager } from '../../lib/migrations/MigrationStager';
-import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
 import {
   applyTestEnvDefaults,
   createTenantAndLogin,
@@ -210,93 +200,93 @@ async function seedReconciliationJob(
     owner_user_id: ownerUserId,
     source_file_name: 'snipeit-reconcile.amp',
     package_sha256: 'e2e-sha',
-    state: 'inspecting',
+    package_id: `pkg-e2e-${uuidv4()}`,
+    source_system: 'snipeit',
+    state: 'needs_configuration',
+    configuration: JSON.stringify({
+      defaultClientId: clientId,
+      assets: { assetTypeMapping: { Workstation: 'workstation' } },
+    }),
   });
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'amp-e2e-t048-'));
-  try {
-    const pkgPath = path.join(tempDir, 'snipeit-reconcile.amp');
-    const rows: AmpPackageRows = {
-      assets: [
-        {
-          package_record_id: 'a-matched',
-          source_record_id: 'src-matched-1',
-          external_identifier_namespace: NS,
-          name: 'Snipe-IT Workstation Name',
-          asset_type_name: 'Workstation',
-          asset_tag: 'SNIPE-1001',
-          serial_number: 'SN-E2E-MATCH',
-          manufacturer: 'Dell',
-        },
-        {
-          package_record_id: 'a-new',
-          source_record_id: 'src-new-1',
-          external_identifier_namespace: NS,
-          name: 'Brand New ThinkPad',
-          asset_type_name: 'Workstation',
-          asset_tag: 'SNIPE-NEW-1',
-          serial_number: 'SN-E2E-NEW',
-        },
-        {
-          package_record_id: 'a-skip',
-          source_record_id: 'src-skip-1',
-          external_identifier_namespace: NS,
-          name: 'Already Migrated Monitor',
-          asset_type_name: 'Workstation',
-          serial_number: 'SN-E2E-SKIP',
-        },
-        {
-          package_record_id: 'a-conflict-match',
-          source_record_id: 'src-conflict-match',
-          external_identifier_namespace: NS,
-          name: 'Conflict Pick Target Laptop',
-          asset_type_name: 'Workstation',
-          serial_number: 'SN-E2E-DUP',
-        },
-        {
-          package_record_id: 'a-conflict-create-new',
-          source_record_id: 'src-conflict-new',
-          external_identifier_namespace: NS,
-          name: 'Conflict Create New Laptop',
-          asset_type_name: 'Workstation',
-          asset_tag: 'E2E-COLLIDE-TAG',
-          serial_number: 'SN-E2E-UNIQUE',
-        },
-        {
-          package_record_id: 'a-conflict-skip',
-          source_record_id: 'src-conflict-skip',
-          external_identifier_namespace: NS,
-          name: 'Conflict Skip Laptop',
-          asset_type_name: 'Workstation',
-          serial_number: 'SN-E2E-DUP',
-        },
-      ],
-    };
+  const stagedAssetPayloads = [
+    {
+      package_record_id: 'a-matched',
+      source_record_id: 'src-matched-1',
+      external_identifier_namespace: NS,
+      name: 'Snipe-IT Workstation Name',
+      asset_type_name: 'Workstation',
+      asset_tag: 'SNIPE-1001',
+      serial_number: 'SN-E2E-MATCH',
+      manufacturer: 'Dell',
+    },
+    {
+      package_record_id: 'a-new',
+      source_record_id: 'src-new-1',
+      external_identifier_namespace: NS,
+      name: 'Brand New ThinkPad',
+      asset_type_name: 'Workstation',
+      asset_tag: 'SNIPE-NEW-1',
+      serial_number: 'SN-E2E-NEW',
+    },
+    {
+      package_record_id: 'a-skip',
+      source_record_id: 'src-skip-1',
+      external_identifier_namespace: NS,
+      name: 'Already Migrated Monitor',
+      asset_type_name: 'Workstation',
+      serial_number: 'SN-E2E-SKIP',
+    },
+    {
+      package_record_id: 'a-conflict-match',
+      source_record_id: 'src-conflict-match',
+      external_identifier_namespace: NS,
+      name: 'Conflict Pick Target Laptop',
+      asset_type_name: 'Workstation',
+      serial_number: 'SN-E2E-DUP',
+    },
+    {
+      package_record_id: 'a-conflict-create-new',
+      source_record_id: 'src-conflict-new',
+      external_identifier_namespace: NS,
+      name: 'Conflict Create New Laptop',
+      asset_type_name: 'Workstation',
+      asset_tag: 'E2E-COLLIDE-TAG',
+      serial_number: 'SN-E2E-UNIQUE',
+    },
+    {
+      package_record_id: 'a-conflict-skip',
+      source_record_id: 'src-conflict-skip',
+      external_identifier_namespace: NS,
+      name: 'Conflict Skip Laptop',
+      asset_type_name: 'Workstation',
+      serial_number: 'SN-E2E-DUP',
+    },
+  ];
 
-    buildSamplePackage(
-      pkgPath,
-      { package_id: `pkg-e2e-${uuidv4()}`, source_system: 'snipeit' },
-      rows
-    );
+  await table(db, tenantId, 'migration_staged_records').insert(
+    stagedAssetPayloads.map((row) => ({
+      tenant: tenantId,
+      migration_job_id: migrationJobId,
+      entity_type: 'assets',
+      package_record_id: row.package_record_id,
+      source_record_id: row.source_record_id,
+      namespace: row.external_identifier_namespace,
+      payload: JSON.stringify(row),
+      custom_field_values: JSON.stringify({}),
+      validation_state: 'valid',
+      validation_errors: JSON.stringify([]),
+    }))
+  );
 
-    const stager = new MigrationStager(db, tenantId);
-    const staged = await stager.stage(migrationJobId, pkgPath);
-    expect(staged.rejected).toBe(false);
-
-    await table(db, tenantId, 'migration_jobs')
-      .where({ migration_job_id: migrationJobId })
-      .update({
-        configuration: JSON.stringify({
-          defaultClientId: clientId,
-          assets: { assetTypeMapping: { Workstation: 'workstation' } },
-        }),
-      });
-
-    const preflight = await new MigrationPlanner(db, tenantId).preflight(migrationJobId);
-    expect(preflight.state).toBe('blocked');
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-  }
+  await table(db, tenantId, 'migration_job_entities').insert({
+    tenant: tenantId,
+    migration_job_id: migrationJobId,
+    entity_type: 'assets',
+    phase: 4,
+    state: 'pending',
+    planned_count: stagedAssetPayloads.length,
+  });
 
   const stagedRows = await table(db, tenantId, 'migration_staged_records')
     .where({ migration_job_id: migrationJobId })
@@ -351,6 +341,10 @@ test.describe('Migration dry-run preview & conflict resolution (T048)', () => {
         `${getBaseUrl()}/msp/settings/import-export?migrationJobId=${seeded.migrationJobId}`,
         { waitUntil: 'domcontentloaded', timeout: 60_000 }
       );
+
+      // Run preflight through the live server so MigrationPlanner computes outcomes end-to-end.
+      await page.locator('#amp-step-preflight-button').click();
+      await page.locator('#amp-run-preflight-button').click();
 
       const preview = page.getByTestId('amp-preflight-reconciliation-preview');
       await expect(preview).toBeVisible({ timeout: 30_000 });

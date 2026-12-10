@@ -2790,7 +2790,7 @@
           "noConflicts": "Nessun conflitto irrisolto.",
           "emptyGroup": "Nessun record preparato in questo gruppo.",
           "columns": {
-            "record": "Record",
+            "record": "Elemento",
             "matchKey": "Chiave di corrispondenza",
             "target": "Record di destinazione",
             "competingTargets": "Record in conflitto",
