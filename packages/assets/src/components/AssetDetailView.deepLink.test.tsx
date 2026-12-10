@@ -28,6 +28,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (k: string, o?: any) => String(o?.defaultValue ?? k) }),
+  // The software tab formats install dates through useFormatYmd.
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
 }));
 vi.mock('@alga-psa/assets/hooks/useAssetDetail', () => ({
   useAssetDetail: () => ({

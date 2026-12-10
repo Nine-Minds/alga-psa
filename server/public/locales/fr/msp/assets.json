@@ -1762,7 +1762,8 @@
       "name": "Nom",
       "version": "Version",
       "publisher": "Éditeur",
-      "installDate": "Date d'installation"
+      "installDate": "Date d'installation",
+      "actions": "Actions"
     },
     "empty": "Aucun logiciel trouvé correspondant à votre recherche.",
     "noInventory": "Aucun inventaire logiciel n'a encore été collecté pour cet appareil.",
@@ -1770,6 +1771,46 @@
     "totalItems": "Total des articles : {{count}}",
     "values": {
       "unknown": "Inconnu"
+    },
+    "actions": {
+      "add": "Ajouter un logiciel",
+      "edit": "Modifier",
+      "remove": "Retirer"
+    },
+    "rmmNotice": "La liste des logiciels de cet appareil est synchronisée depuis son RMM. Les modifications manuelles peuvent être remplacées lors de la prochaine synchronisation.",
+    "dialog": {
+      "addTitle": "Ajouter un logiciel",
+      "editTitle": "Modifier le logiciel",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "clear": "Effacer",
+      "clearHint": "Un champ vide efface la valeur enregistrée pour cet appareil.",
+      "identityLocked": "Le nom et l'éditeur identifient le logiciel lui-même. Pour les modifier, retirez cette entrée et ajoutez le titre correct.",
+      "categoryLabel": "Catégorie",
+      "categoryTenantWide": "La catégorie appartient au logiciel lui-même : la modifier vaut pour tous les appareils dotés de ce logiciel.",
+      "categories": {
+        "none": "Sans catégorie",
+        "communication": "Communication",
+        "creative": "Création",
+        "runtime": "Environnement d'exécution",
+        "driver": "Pilote"
+      },
+      "errors": {
+        "nameRequired": "Un nom de logiciel est requis.",
+        "saveFailed": "Impossible d'enregistrer cette entrée de logiciel."
+      }
+    },
+    "remove": {
+      "title": "Retirer le logiciel",
+      "message": "{{name}} sera marqué comme désinstallé sur cet appareil. Son historique d'installation est conservé."
+    },
+    "success": {
+      "added": "Logiciel ajouté",
+      "updated": "Logiciel mis à jour",
+      "removed": "Logiciel marqué comme désinstallé"
+    },
+    "errors": {
+      "removeFailed": "Impossible de marquer ce logiciel comme désinstallé."
     }
   },
   "alerts": {

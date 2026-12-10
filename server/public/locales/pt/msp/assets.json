@@ -1762,7 +1762,8 @@
       "name": "Nome",
       "version": "Versão",
       "publisher": "Editor",
-      "installDate": "Data de instalação"
+      "installDate": "Data de instalação",
+      "actions": "Ações"
     },
     "empty": "Nenhum software encontrado que corresponda à sua pesquisa.",
     "noInventory": "Ainda não foi coletado inventário de software para este dispositivo.",
@@ -1770,6 +1771,46 @@
     "totalItems": "Total de itens: {{count}}",
     "values": {
       "unknown": "Desconhecido"
+    },
+    "actions": {
+      "add": "Adicionar software",
+      "edit": "Editar",
+      "remove": "Remover"
+    },
+    "rmmNotice": "A lista de software deste dispositivo é sincronizada pelo RMM dele. Alterações manuais podem ser substituídas na próxima sincronização.",
+    "dialog": {
+      "addTitle": "Adicionar software",
+      "editTitle": "Editar software",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "clear": "Limpar",
+      "clearHint": "Um campo vazio limpa o valor armazenado para este dispositivo.",
+      "identityLocked": "Nome e editor identificam o próprio software. Para alterá-los, remova esta entrada e adicione o título correto.",
+      "categoryLabel": "Categoria",
+      "categoryTenantWide": "A categoria pertence ao próprio software: alterá-la se aplica a todos os dispositivos com este software.",
+      "categories": {
+        "none": "Sem categoria",
+        "communication": "Comunicação",
+        "creative": "Criação",
+        "runtime": "Ambiente de execução",
+        "driver": "Driver de dispositivo"
+      },
+      "errors": {
+        "nameRequired": "É necessário informar um nome de software.",
+        "saveFailed": "Não foi possível salvar esta entrada de software."
+      }
+    },
+    "remove": {
+      "title": "Remover software",
+      "message": "{{name}} será marcado como desinstalado neste dispositivo. O histórico de instalação é mantido."
+    },
+    "success": {
+      "added": "Software adicionado",
+      "updated": "Software atualizado",
+      "removed": "Software marcado como desinstalado"
+    },
+    "errors": {
+      "removeFailed": "Não foi possível marcar este software como desinstalado."
     }
   },
   "alerts": {

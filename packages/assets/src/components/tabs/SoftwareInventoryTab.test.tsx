@@ -14,11 +14,38 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (k: string, o?: any) => String(o?.defaultValue ?? k).replace(/\{\{(\w+)\}\}/g, (_m: string, n: string) => String(o?.[n] ?? '')),
   }),
+  // The tab renders install dates through useFormatYmd, which formats the
+  // parsed local calendar day — never an instant.
+  useFormatters: () => ({
+    formatDate: (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+  }),
 }));
-const getAssetSoftware = vi.fn();
-vi.mock('../../actions/softwareActions', () => ({ getAssetSoftware: (p: any) => getAssetSoftware(p) }));
+const swrMutate = vi.fn(async () => undefined);
+vi.mock('swr', () => ({
+  __esModule: true,
+  default: () => ({ data: undefined }),
+  useSWRConfig: () => ({ mutate: swrMutate }),
+}));
+vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@alga-psa/ui/lib/errorHandling', async (original) => ({
+  ...await original<typeof import('@alga-psa/ui/lib/errorHandling')>(),
+  handleError: vi.fn(),
+}));
 
+const getAssetSoftware = vi.fn();
+const upsertAssetSoftwareEntry = vi.fn(async () => ({ software_id: 's1', installed: false }));
+const markAssetSoftwareUninstalled = vi.fn(async () => ({ uninstalled: true }));
+const updateSoftwareCatalogEntry = vi.fn(async () => undefined);
+vi.mock('../../actions/softwareActions', () => ({
+  getAssetSoftware: (p: any) => getAssetSoftware(p),
+  upsertAssetSoftwareEntry: (...args: any[]) => upsertAssetSoftwareEntry(...(args as [])),
+  markAssetSoftwareUninstalled: (...args: any[]) => markAssetSoftwareUninstalled(...(args as [])),
+  updateSoftwareCatalogEntry: (...args: any[]) => updateSoftwareCatalogEntry(...(args as [])),
+}));
+
+import { AssetSurfaceAccessProvider } from '../../context/AssetSurfaceAccessContext';
 import { SoftwareInventoryTab } from './SoftwareInventoryTab';
+import { softwareInstallDateValue } from './EditAssetSoftwareDialog';
 
 const chrome = {
   software_id: 's1', name: 'Google Chrome', publisher: 'Google', category: 'Browser', software_type: 'application',
@@ -29,12 +56,23 @@ const list = (software: any[], total = software.length) => ({ software, total, p
 
 // A Tactical-only device: nothing in the legacy JSON, inventory only in asset_software.
 const asset: any = { asset_id: 'a1', name: 'TAC-PC', asset_type: 'workstation', workstation: { installed_software: [] } };
+const rmmAsset: any = { ...asset, rmm_provider: 'ninjaone' };
+
+const readOnly = (ui: React.ReactElement) => (
+  <AssetSurfaceAccessProvider access={{ closedActions: ['update'], closedOperations: [], closedFields: [] }}>
+    {ui}
+  </AssetSurfaceAccessProvider>
+);
 
 describe('SoftwareInventoryTab', () => {
   beforeEach(() => {
     query = '';
     getAssetSoftware.mockReset();
     getAssetSoftware.mockResolvedValue(list([chrome]));
+    upsertAssetSoftwareEntry.mockClear();
+    markAssetSoftwareUninstalled.mockClear();
+    updateSoftwareCatalogEntry.mockClear();
+    swrMutate.mockClear();
   });
   afterEach(cleanup);
 
@@ -94,5 +132,164 @@ describe('SoftwareInventoryTab', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<SoftwareInventoryTab asset={asset} />);
     expect(await screen.findByText('Could not load software inventory.')).toBeInTheDocument();
+  });
+
+  it('renders an install date as the written calendar day, whichever shape it arrives in', async () => {
+    getAssetSoftware.mockResolvedValue(list([
+      { ...chrome, install_date: '2026-10-15' },
+      { ...chrome, software_id: 's2', name: 'Slack', install_date: new Date('2026-10-15T00:00:00.000Z') },
+    ]));
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    expect(screen.getAllByText('2026-10-15')).toHaveLength(2);
+  });
+
+  it('keeps the calendar day of a date-only value and a UTC-midnight Date', () => {
+    expect(softwareInstallDateValue('2026-10-15')).toBe('2026-10-15');
+    expect(softwareInstallDateValue(new Date('2026-10-15T00:00:00.000Z'))).toBe('2026-10-15');
+    expect(softwareInstallDateValue(null)).toBe('');
+  });
+});
+
+describe('SoftwareInventoryTab write controls', () => {
+  beforeEach(() => {
+    query = '';
+    getAssetSoftware.mockReset();
+    getAssetSoftware.mockResolvedValue(list([chrome]));
+    upsertAssetSoftwareEntry.mockClear();
+    markAssetSoftwareUninstalled.mockClear();
+    updateSoftwareCatalogEntry.mockClear();
+    swrMutate.mockClear();
+  });
+  afterEach(cleanup);
+
+  it('hides add, edit and remove from a reader without asset:update', async () => {
+    render(readOnly(<SoftwareInventoryTab asset={asset} />));
+    await screen.findByText('Google Chrome');
+    expect(screen.queryByText('Add software')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit')).not.toBeInTheDocument();
+    expect(screen.queryByText('Remove')).not.toBeInTheDocument();
+  });
+
+  it('offers add, edit and remove to an asset manager', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    expect(screen.getByText('Add software')).toBeInTheDocument();
+    expect(screen.getByText('Edit')).toBeInTheDocument();
+    expect(screen.getByText('Remove')).toBeInTheDocument();
+  });
+
+  it('shows the RMM overwrite notice only for a device linked to an RMM', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Add software'));
+    expect(await screen.findByText('Add software', { selector: 'h2, h3, [role="heading"]' })).toBeInTheDocument();
+    expect(screen.queryByText(/synced from its RMM/)).not.toBeInTheDocument();
+
+    cleanup();
+    render(<SoftwareInventoryTab asset={rmmAsset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Add software'));
+    expect(await screen.findByText(/synced from its RMM/)).toBeInTheDocument();
+  });
+
+  it('keeps name and publisher read-only when editing an existing title', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+    expect(document.querySelector('input#asset-software-dialog-name')).toBeNull();
+    expect(document.getElementById('asset-software-dialog-name')?.textContent).toBe('Google Chrome');
+    expect(screen.getByText(/remove this entry and add the correct title/)).toBeInTheDocument();
+  });
+
+  it('clears the version through the explicit clear control', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+    expect((document.getElementById('asset-software-dialog-version') as HTMLInputElement).value).toBe('125.0');
+
+    fireEvent.click(document.getElementById('asset-software-dialog-clear-version')!);
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
+      name: 'Google Chrome', publisher: 'Google', version: null, install_date: null,
+    });
+    expect(swrMutate).toHaveBeenCalledWith(['asset', 'a1', 'software-summary']);
+  });
+
+  it('clears the install date through the explicit clear control', async () => {
+    getAssetSoftware.mockResolvedValue(list([{ ...chrome, install_date: '2026-10-15' }]));
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+    expect((document.getElementById('asset-software-dialog-install-date') as HTMLInputElement).value).toBe('2026-10-15');
+
+    fireEvent.click(document.getElementById('asset-software-dialog-clear-install-date')!);
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', expect.objectContaining({ install_date: null }));
+  });
+
+  it('adds a title with the name and version the form collected', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Add software'));
+    await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
+
+    fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: ' Slack ' } });
+    fireEvent.change(document.getElementById('asset-software-dialog-publisher')!, { target: { value: 'Slack Technologies' } });
+    fireEvent.change(document.getElementById('asset-software-dialog-version')!, { target: { value: '4.2' } });
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
+      name: 'Slack', publisher: 'Slack Technologies', version: '4.2', install_date: null,
+    });
+    // The catalog category is tenant-wide and is not offered while adding.
+    expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
+  });
+
+  it('marks a title uninstalled only after the confirmation, and refreshes the summary', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Remove'));
+    expect(await screen.findByText(/will be marked uninstalled on this device/)).toBeInTheDocument();
+    expect(markAssetSoftwareUninstalled).not.toHaveBeenCalled();
+
+    const confirm = screen.getAllByRole('button', { name: 'Remove' }).at(-1)!;
+    await act(async () => { fireEvent.click(confirm); });
+
+    expect(markAssetSoftwareUninstalled).toHaveBeenCalledWith('a1', 's1');
+    expect(swrMutate).toHaveBeenCalledWith(['asset', 'a1', 'software-summary']);
+  });
+
+  it('steps back a page when the removal empties the last page', async () => {
+    getAssetSoftware.mockResolvedValue(list([chrome], 51));
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+
+    // Page 2 of a 51-row list, holding the single trailing row.
+    fireEvent.click(document.getElementById('asset-software-table-pagination-next-btn')!);
+    await waitFor(() => expect(getAssetSoftware).toHaveBeenCalledWith(expect.objectContaining({ page: 2 })));
+    getAssetSoftware.mockClear();
+
+    fireEvent.click(screen.getByText('Remove'));
+    const confirm = screen.getAllByRole('button', { name: 'Remove' }).at(-1)!;
+    await act(async () => { fireEvent.click(confirm); });
+
+    await waitFor(() => expect(getAssetSoftware).toHaveBeenCalledWith(expect.objectContaining({ page: 1 })));
+  });
+
+  it('applies a changed catalog category alongside the per-device edit', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(screen.getByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+    expect(screen.getByText(/applies to every device with this software/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+    // Unchanged category: no tenant-wide catalog write.
+    expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
   });
 });

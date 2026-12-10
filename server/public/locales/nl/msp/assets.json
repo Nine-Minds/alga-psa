@@ -1762,7 +1762,8 @@
       "name": "Naam",
       "version": "Versie",
       "publisher": "Uitgever",
-      "installDate": "Installatiedatum"
+      "installDate": "Installatiedatum",
+      "actions": "Acties"
     },
     "empty": "Er is geen software gevonden die voldoet aan uw zoekopdracht.",
     "noInventory": "Voor dit apparaat is nog geen software-inventaris verzameld.",
@@ -1770,6 +1771,46 @@
     "totalItems": "Totaal aantal artikelen: {{count}}",
     "values": {
       "unknown": "Onbekend"
+    },
+    "actions": {
+      "add": "Software toevoegen",
+      "edit": "Bewerken",
+      "remove": "Verwijderen"
+    },
+    "rmmNotice": "De softwarelijst van dit apparaat wordt vanuit de RMM gesynchroniseerd. Handmatige wijzigingen kunnen bij de volgende synchronisatie worden vervangen.",
+    "dialog": {
+      "addTitle": "Software toevoegen",
+      "editTitle": "Software bewerken",
+      "cancel": "Annuleren",
+      "save": "Opslaan",
+      "clear": "Wissen",
+      "clearHint": "Een leeg veld wist de opgeslagen waarde voor dit apparaat.",
+      "identityLocked": "Naam en uitgever identificeren de software zelf. Verwijder deze vermelding en voeg de juiste titel toe om ze te wijzigen.",
+      "categoryLabel": "Categorie",
+      "categoryTenantWide": "De categorie hoort bij de software zelf: een wijziging geldt voor elk apparaat met deze software.",
+      "categories": {
+        "none": "Zonder categorie",
+        "communication": "Communicatie",
+        "creative": "Creatief",
+        "runtime": "Runtime-omgeving",
+        "driver": "Stuurprogramma"
+      },
+      "errors": {
+        "nameRequired": "Een softwarenaam is verplicht.",
+        "saveFailed": "Deze softwarevermelding kon niet worden opgeslagen."
+      }
+    },
+    "remove": {
+      "title": "Software verwijderen",
+      "message": "{{name}} wordt op dit apparaat als verwijderd gemarkeerd. De installatiegeschiedenis blijft bewaard."
+    },
+    "success": {
+      "added": "Software toegevoegd",
+      "updated": "Software bijgewerkt",
+      "removed": "Software als verwijderd gemarkeerd"
+    },
+    "errors": {
+      "removeFailed": "Deze software kon niet als verwijderd worden gemarkeerd."
     }
   },
   "alerts": {

@@ -1762,7 +1762,8 @@
       "name": "Name",
       "version": "Version",
       "publisher": "Publisher",
-      "installDate": "Install Date"
+      "installDate": "Install Date",
+      "actions": "Actions"
     },
     "empty": "No software found matching your search.",
     "noInventory": "No software inventory has been collected for this device yet.",
@@ -1770,6 +1771,46 @@
     "totalItems": "Total Items: {{count}}",
     "values": {
       "unknown": "Unknown"
+    },
+    "actions": {
+      "add": "Add software",
+      "edit": "Edit",
+      "remove": "Remove"
+    },
+    "rmmNotice": "This device's software list is synced from its RMM. Manual changes may be replaced at the next sync.",
+    "dialog": {
+      "addTitle": "Add software",
+      "editTitle": "Edit software",
+      "cancel": "Cancel",
+      "save": "Save",
+      "clear": "Clear",
+      "clearHint": "An empty field clears the stored value for this device.",
+      "identityLocked": "Name and publisher identify the software itself. To change them, remove this entry and add the correct title.",
+      "categoryLabel": "Category",
+      "categoryTenantWide": "Category belongs to the software itself: changing it applies to every device with this software.",
+      "categories": {
+        "none": "Uncategorized",
+        "communication": "Communication",
+        "creative": "Creative",
+        "runtime": "Runtime",
+        "driver": "Driver"
+      },
+      "errors": {
+        "nameRequired": "A software name is required.",
+        "saveFailed": "Could not save this software entry."
+      }
+    },
+    "remove": {
+      "title": "Remove software",
+      "message": "{{name}} will be marked uninstalled on this device. Its install history is kept."
+    },
+    "success": {
+      "added": "Software added",
+      "updated": "Software updated",
+      "removed": "Software marked uninstalled"
+    },
+    "errors": {
+      "removeFailed": "Could not mark this software uninstalled."
     }
   },
   "alerts": {
