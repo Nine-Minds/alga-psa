@@ -906,32 +906,85 @@ function parseTeamsAllowedActions(value: unknown): TeamsAllowedAction[] {
 }
 
 function extractTicketIdFromNotification(notification: TeamsNotificationInput): string | null {
+  const candidates: string[] = [];
+
   if (notification.metadata && typeof notification.metadata === 'object') {
     const fromCamel = normalizeString(notification.metadata.ticketId);
     if (fromCamel) {
-      return fromCamel;
+      candidates.push(fromCamel);
     }
     const fromSnake = normalizeString(notification.metadata.ticket_id);
     if (fromSnake) {
-      return fromSnake;
+      candidates.push(fromSnake);
     }
   }
 
   const link = normalizeString(notification.link);
-  if (!link) {
-    return null;
+  if (link) {
+    const match = link.match(/\/msp\/tickets\/([^/?#]+)/i);
+    if (match?.[1]) {
+      let decoded = '';
+      try {
+        decoded = normalizeString(decodeURIComponent(match[1]));
+      } catch {
+        decoded = normalizeString(match[1]);
+      }
+      if (decoded) {
+        candidates.push(decoded);
+      }
+    }
   }
 
-  const match = link.match(/\/msp\/tickets\/([^/?#]+)/i);
-  if (!match?.[1]) {
-    return null;
+  for (const candidate of candidates) {
+    if (UUID_PATTERN.test(candidate)) {
+      return candidate;
+    }
   }
 
-  try {
-    return normalizeString(decodeURIComponent(match[1])) || null;
-  } catch {
-    return normalizeString(match[1]) || null;
+  return null;
+}
+
+function parseFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
   }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+function extractEscalationContextFromNotification(
+  notification: TeamsNotificationInput
+): ChatTicketCardPayload['escalation'] {
+  const metadata = notification.metadata;
+  if (!metadata || typeof metadata !== 'object') {
+    return undefined;
+  }
+
+  const elapsedMinutes = parseFiniteNumber(metadata.elapsedMinutes);
+  const thresholdMinutes = parseFiniteNumber(metadata.thresholdMinutes);
+  const reminderCount = parseFiniteNumber(metadata.reminderCount);
+  const maxReminders = parseFiniteNumber(metadata.maxReminders);
+
+  if (
+    elapsedMinutes === null ||
+    thresholdMinutes === null ||
+    reminderCount === null ||
+    maxReminders === null
+  ) {
+    return undefined;
+  }
+
+  return {
+    elapsedMinutes,
+    thresholdMinutes,
+    reminderCount,
+    maxReminders,
+  };
 }
 
 function mapNotificationToChatEventKind(
@@ -968,7 +1021,7 @@ async function buildActionableTicketBotDmActivity(params: {
 }): Promise<TeamsBotDmActivity | null> {
   const { notification, category } = params;
   const ticketId = extractTicketIdFromNotification(notification);
-  if (!ticketId || !UUID_PATTERN.test(ticketId)) {
+  if (!ticketId) {
     return null;
   }
 
@@ -1026,6 +1079,11 @@ async function buildActionableTicketBotDmActivity(params: {
     normalizeString(ctxTicket.contactName) ||
     'Customer';
 
+  const escalation =
+    eventKind === 'unassigned_escalation'
+      ? extractEscalationContextFromNotification(notification)
+      : undefined;
+
   const payload: ChatTicketCardPayload = {
     eventKind,
     tenantId: notification.tenant,
@@ -1052,6 +1110,7 @@ async function buildActionableTicketBotDmActivity(params: {
       createdAt: ctxTicket.enteredAt,
       updatedAt: ctxTicket.updatedAt,
     },
+    ...(escalation ? { escalation } : {}),
     ...(eventKind === 'customer_reply' && messageText
       ? {
           comment: {

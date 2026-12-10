@@ -667,5 +667,92 @@ describe('deliverTeamsNotificationImpl per-category channel routing (F044/F045)'
         'Open in browser',
       ]);
     });
+
+    it('falls through to UUID in notification.link when metadata.ticketId holds a non-UUID ticket number', async () => {
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(buildTicketContext());
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['assignment'],
+        notification_channels: { assignment: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'ticket-assigned',
+          title: 'Ticket T-777 assigned',
+          message: 'Outlook failing to sync was assigned to you.',
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: { attempt_number: 1, ticketId: 'T-777' },
+        })
+      );
+
+      expect(result).toEqual({
+        status: 'delivered',
+        category: 'assignment',
+        providerMessageId: null,
+      });
+      expect(hoisted.loadChatTicketCardContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: '22222222-2222-2222-2222-222222222222',
+          ticketId: TICKET_UUID,
+        })
+      );
+
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      expect((card.actions as Array<{ title: string }>).map((a) => a.title)).toEqual([
+        'Claim & Acknowledge',
+        'Assign',
+        'Change Status',
+        'Add Note / Reply',
+        'Open in AlgaPSA',
+      ]);
+    });
+
+    it('renders the escalation warning banner on unassigned escalation Bot DM cards when escalation metadata is present', async () => {
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(buildTicketContext());
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['escalation'],
+        notification_channels: { escalation: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'ticket-board-unassigned-escalation',
+          title: 'Unassigned escalation: T-777',
+          message: 'Ticket T-777 has been unassigned for 30 minutes.',
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: {
+            ticketId: TICKET_UUID,
+            ticketNumber: 'T-777',
+            elapsedMinutes: 30,
+            thresholdMinutes: 15,
+            reminderCount: 2,
+            maxReminders: 3,
+          },
+        })
+      );
+
+      expect(result).toEqual({
+        status: 'delivered',
+        category: 'escalation',
+        providerMessageId: null,
+      });
+
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      const cardJson = JSON.stringify(card);
+      expect(cardJson).toContain('Unassigned Escalation');
+      expect(cardJson).toContain('Unassigned for 30 min (threshold: 15 min) • Reminder 2 of 3');
+      const warningContainer = (card.body as Array<Record<string, unknown>>).find(
+        (block) => block.type === 'Container' && block.style === 'warning'
+      );
+      expect(warningContainer).toBeDefined();
+    });
   });
 });
