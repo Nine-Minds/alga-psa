@@ -42,7 +42,7 @@
   {
     "id": "T005",
     "description": "Unit: holder validation rejects wrong-client contact/location/client for client-owned items, accepts any client's contact/location/client for MSP-owned items, rejects shared mailbox, inactive user, self holder and asset cycles",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F008",
       "F087"
@@ -51,7 +51,7 @@
   {
     "id": "T006",
     "description": "DB integration: dock out to laptop out to contact resolves contact_name_id on both; checking the laptop in to a location clears the dock's effective contact; portal visibility follows",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F009",
       "F062"

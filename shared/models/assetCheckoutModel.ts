@@ -1,17 +1,18 @@
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import type {
-  Checkout,
-  CheckoutAcceptanceState,
-  CheckoutHolderKind,
-  CheckoutItemKind,
-  CheckoutSource,
-  CheckoutState,
+import {
+  isLicensedUserType,
+  type Checkout,
+  type CheckoutAcceptanceState,
+  type CheckoutHolderKind,
+  type CheckoutItemKind,
+  type CheckoutSource,
+  type CheckoutState,
 } from '@alga-psa/types';
 
 /**
  * Single transactional checkout engine for assets (plan 2026-11-09-asset-checkout-parity,
- * FR-A A2 / A3 / A6 / A9).
+ * FR-A A2 / A3 / A4 / A5 / A6 / A9).
  *
  * Every asset checkout and check-in flows through `checkOut` and `checkIn` so the
  * `checkouts` ledger, `assets` denormalised holder/location/status columns, and
@@ -72,6 +73,13 @@ export type AssetCheckoutErrorCode =
   | 'invalid_holder_kind'
   | 'asset_not_found'
   | 'holder_not_found'
+  | 'holder_client_mismatch'
+  | 'shared_mailbox_contact'
+  | 'inactive_user'
+  | 'non_msp_user'
+  | 'inactive_location'
+  | 'self_holder'
+  | 'asset_holder_cycle'
   | 'already_checked_out'
   | 'checkout_not_found'
   | 'checkout_not_open'
@@ -143,9 +151,19 @@ export interface CheckInResult {
   previousLocationId: string | null;
 }
 
+export type CheckoutItemOwnership = 'client' | 'msp';
+
+export interface CheckoutItemHolderContext {
+  ownership: CheckoutItemOwnership;
+  clientId: string;
+  itemKind: CheckoutItemKind;
+  itemId: string;
+}
+
 type AssetLockRow = {
   asset_id: string;
   client_id: string;
+  ownership: CheckoutItemOwnership;
   status: string;
   location_id: string | null;
   holder_kind: CheckoutHolderKind | null;
@@ -153,7 +171,18 @@ type AssetLockRow = {
   contact_name_id: string | null;
 };
 
-interface ResolvedHolder {
+const ASSET_LOCK_COLUMNS = [
+  'asset_id',
+  'client_id',
+  'ownership',
+  'status',
+  'location_id',
+  'holder_kind',
+  'holder_id',
+  'contact_name_id',
+] as const;
+
+export interface ResolvedHolder {
   kind: CheckoutHolderKind;
   id: string;
   displayName: string | null;
@@ -257,29 +286,49 @@ function resolveCheckoutId(checkout: CheckoutRef): string {
 }
 
 /**
- * Validates that the holder exists in `tenant` and resolves its display metadata.
- *
- * Dedicated seam for S3's ownership, active-state, shared-mailbox, and asset-cycle
- * validation rules (FR-A A4).
+ * Validates that `holder` satisfies FR-A A4 ownership, active-state, user-type,
+ * shared-mailbox, and asset-cycle invariants in `tenant`, and resolves its display
+ * metadata. Structured around `CheckoutItemHolderContext` so asset, license, and
+ * accessory checkouts share one invariant set.
  */
-async function validateAndResolveHolder(
+export async function validateAndResolveHolder(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  _asset: AssetLockRow,
+  item: CheckoutItemHolderContext,
   holder: CheckoutHolderRef,
 ): Promise<ResolvedHolder> {
+  const isMspOwned = item.ownership === 'msp';
+
   switch (holder.kind) {
     case 'contact': {
       const row = await table(trx, tenant, 'contacts')
         .where({ contact_name_id: holder.id })
-        .first<{ contact_name_id: string; full_name?: string | null }>('contact_name_id', 'full_name');
+        .first<{
+          contact_name_id: string;
+          full_name?: string | null;
+          client_id?: string | null;
+          contact_kind?: string | null;
+        }>('contact_name_id', 'full_name', 'client_id', 'contact_kind');
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `Contact holder "${holder.id}" not found`);
+      }
+      if (row.contact_kind === 'shared_mailbox') {
+        throw new AssetCheckoutError(
+          'shared_mailbox_contact',
+          `Contact holder "${holder.id}" is a shared mailbox and cannot hold an item`,
+        );
+      }
+      if (!isMspOwned && row.client_id !== item.clientId) {
+        throw new AssetCheckoutError(
+          'holder_client_mismatch',
+          `Contact holder "${holder.id}" does not belong to the item's client`,
+        );
       }
       return {
         kind: 'contact',
         id: row.contact_name_id,
         displayName: typeof row.full_name === 'string' && row.full_name.trim() ? row.full_name.trim() : null,
+        clientId: row.client_id ?? null,
       };
     }
     case 'user': {
@@ -290,9 +339,23 @@ async function validateAndResolveHolder(
           first_name?: string | null;
           last_name?: string | null;
           username?: string | null;
-        }>('user_id', 'first_name', 'last_name', 'username');
+          user_type?: string | null;
+          is_inactive?: boolean | null;
+        }>('user_id', 'first_name', 'last_name', 'username', 'user_type', 'is_inactive');
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `User holder "${holder.id}" not found`);
+      }
+      if (row.is_inactive !== false) {
+        throw new AssetCheckoutError(
+          'inactive_user',
+          `User holder "${holder.id}" is inactive and cannot hold an item`,
+        );
+      }
+      if (!isLicensedUserType(row.user_type)) {
+        throw new AssetCheckoutError(
+          'non_msp_user',
+          `User holder "${holder.id}" is not an MSP staff user`,
+        );
       }
       return {
         kind: 'user',
@@ -303,13 +366,26 @@ async function validateAndResolveHolder(
     case 'location': {
       const row = await table(trx, tenant, 'client_locations')
         .where({ location_id: holder.id })
-        .first<{ location_id: string; location_name?: string | null; client_id: string }>(
-          'location_id',
-          'location_name',
-          'client_id',
-        );
+        .first<{
+          location_id: string;
+          location_name?: string | null;
+          client_id: string;
+          is_active?: boolean | null;
+        }>('location_id', 'location_name', 'client_id', 'is_active');
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `Location holder "${holder.id}" not found`);
+      }
+      if (row.is_active !== true) {
+        throw new AssetCheckoutError(
+          'inactive_location',
+          `Location holder "${holder.id}" is not active`,
+        );
+      }
+      if (!isMspOwned && row.client_id !== item.clientId) {
+        throw new AssetCheckoutError(
+          'holder_client_mismatch',
+          `Location holder "${holder.id}" does not belong to the item's client`,
+        );
       }
       return {
         kind: 'location',
@@ -319,15 +395,57 @@ async function validateAndResolveHolder(
       };
     }
     case 'asset': {
+      if (item.itemKind === 'asset' && holder.id === item.itemId) {
+        throw new AssetCheckoutError(
+          'self_holder',
+          `Asset "${item.itemId}" cannot be checked out to itself`,
+        );
+      }
       const row = await table(trx, tenant, 'assets')
         .where({ asset_id: holder.id })
-        .first<{ asset_id: string; name?: string | null; asset_tag?: string | null }>(
-          'asset_id',
-          'name',
-          'asset_tag',
-        );
+        .first<{
+          asset_id: string;
+          client_id: string;
+          name?: string | null;
+          asset_tag?: string | null;
+          holder_kind?: CheckoutHolderKind | null;
+          holder_id?: string | null;
+        }>('asset_id', 'client_id', 'name', 'asset_tag', 'holder_kind', 'holder_id');
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `Asset holder "${holder.id}" not found`);
+      }
+      if (row.client_id !== item.clientId) {
+        throw new AssetCheckoutError(
+          'holder_client_mismatch',
+          `Asset holder "${holder.id}" does not belong to the item's client`,
+        );
+      }
+      if (item.itemKind === 'asset') {
+        const visited = new Set<string>([row.asset_id]);
+        let nextAssetId: string | null =
+          row.holder_kind === 'asset' && row.holder_id ? row.holder_id : null;
+
+        while (nextAssetId) {
+          if (nextAssetId === item.itemId) {
+            throw new AssetCheckoutError(
+              'asset_holder_cycle',
+              `Checking out asset "${item.itemId}" to asset "${holder.id}" would form an asset-holder cycle`,
+            );
+          }
+          if (visited.has(nextAssetId)) {
+            break;
+          }
+          visited.add(nextAssetId);
+
+          const ancestor = await table(trx, tenant, 'assets')
+            .where({ asset_id: nextAssetId })
+            .first<{ holder_kind: CheckoutHolderKind | null; holder_id: string | null }>(
+              'holder_kind',
+              'holder_id',
+            );
+          nextAssetId =
+            ancestor?.holder_kind === 'asset' && ancestor.holder_id ? ancestor.holder_id : null;
+        }
       }
       const name = typeof row.name === 'string' && row.name.trim() ? row.name.trim() : null;
       const tag = typeof row.asset_tag === 'string' && row.asset_tag.trim() ? row.asset_tag.trim() : null;
@@ -335,6 +453,7 @@ async function validateAndResolveHolder(
         kind: 'asset',
         id: row.asset_id,
         displayName: name ?? tag,
+        clientId: row.client_id,
       };
     }
     case 'client': {
@@ -344,10 +463,17 @@ async function validateAndResolveHolder(
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `Client holder "${holder.id}" not found`);
       }
+      if (!isMspOwned && row.client_id !== item.clientId) {
+        throw new AssetCheckoutError(
+          'holder_client_mismatch',
+          `Client holder "${holder.id}" does not match the item's client`,
+        );
+      }
       return {
         kind: 'client',
         id: row.client_id,
         displayName: typeof row.client_name === 'string' && row.client_name.trim() ? row.client_name.trim() : null,
+        clientId: row.client_id,
       };
     }
     default: {
@@ -357,6 +483,192 @@ async function validateAndResolveHolder(
       );
     }
   }
+}
+
+/**
+ * Walks upward from `startAssetId` along `holder_kind === 'asset'` links (guarded by a
+ * `visited` set) to collect all asset IDs currently in the holder chain for locking.
+ */
+async function collectAncestorAssetIds(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  startAssetId: string,
+): Promise<string[]> {
+  const visited = new Set<string>();
+  const ids: string[] = [];
+  let currentId: string | null = startAssetId;
+
+  while (currentId) {
+    if (visited.has(currentId)) break;
+    visited.add(currentId);
+    ids.push(currentId);
+
+    const row = await table(trx, tenant, 'assets')
+      .where({ asset_id: currentId })
+      .first<{ holder_kind: CheckoutHolderKind | null; holder_id: string | null }>(
+        'holder_kind',
+        'holder_id',
+      );
+    currentId = row?.holder_kind === 'asset' && row.holder_id ? row.holder_id : null;
+  }
+
+  return ids;
+}
+
+/**
+ * Acquires `FOR UPDATE` row locks on the asset(s) involved in `checkOut`.
+ * When `holder.kind === 'asset'`, locks the target asset, the holder asset, and any
+ * ancestor assets along the holder chain in deterministic `asset_id ASC` order to
+ * prevent A<->B deadlocks and concurrent cycle races.
+ */
+async function lockAssetForCheckOut(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  itemId: string,
+  holder: CheckoutHolderRef,
+): Promise<AssetLockRow | undefined> {
+  if (holder.kind === 'asset' && holder.id !== itemId) {
+    const ancestorIds = await collectAncestorAssetIds(trx, tenant, holder.id);
+    const lockIds = Array.from(new Set([itemId, holder.id, ...ancestorIds])).sort();
+    const lockedRows = await table(trx, tenant, 'assets')
+      .whereIn('asset_id', lockIds)
+      .orderBy('asset_id', 'asc')
+      .forUpdate()
+      .select<AssetLockRow[]>(...ASSET_LOCK_COLUMNS);
+
+    return lockedRows.find((row) => row.asset_id === itemId);
+  }
+
+  return table(trx, tenant, 'assets')
+    .where({ asset_id: itemId })
+    .forUpdate()
+    .first<AssetLockRow>(...ASSET_LOCK_COLUMNS);
+}
+
+/**
+ * Resolves an asset's effective contact by walking upward through `holder_kind === 'asset'`
+ * links until reaching a non-asset holder (FR-A A5). Returns the contact ID when the chain
+ * terminates at a `contact` holder, or `null` otherwise (including on missing rows or loops).
+ */
+export async function resolveEffectiveContact(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  assetId: string,
+): Promise<string | null> {
+  const startId = typeof assetId === 'string' ? assetId.trim() : '';
+  if (!startId) return null;
+
+  const visited = new Set<string>();
+  let currentAssetId: string | null = startId;
+
+  while (currentAssetId) {
+    if (visited.has(currentAssetId)) {
+      return null;
+    }
+    visited.add(currentAssetId);
+
+    const row = await table(conn, tenant, 'assets')
+      .where({ asset_id: currentAssetId })
+      .first<{ holder_kind: CheckoutHolderKind | null; holder_id: string | null }>(
+        'holder_kind',
+        'holder_id',
+      );
+
+    if (!row || !row.holder_kind || !row.holder_id) {
+      return null;
+    }
+
+    if (row.holder_kind === 'contact') {
+      return row.holder_id;
+    }
+
+    if (row.holder_kind === 'asset') {
+      currentAssetId = row.holder_id;
+      continue;
+    }
+
+    return null;
+  }
+
+  return null;
+}
+
+async function resolveEffectiveContactForHolder(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  holder: Pick<ResolvedHolder, 'kind' | 'id'>,
+): Promise<string | null> {
+  if (holder.kind === 'contact') {
+    return holder.id;
+  }
+  if (holder.kind === 'asset') {
+    return resolveEffectiveContact(trx, tenant, holder.id);
+  }
+  return null;
+}
+
+/**
+ * Finds every descendant asset transitively held by `rootAssetId` via open asset checkouts
+ * (`idx_checkouts_holder`), guarded by a `visited` set against pre-existing loops.
+ */
+async function findDescendantAssetIds(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  rootAssetId: string,
+): Promise<string[]> {
+  const visited = new Set<string>([rootAssetId]);
+  const descendants: string[] = [];
+  let frontier: string[] = [rootAssetId];
+
+  while (frontier.length > 0) {
+    const childRows = await table(trx, tenant, 'checkouts')
+      .where({
+        item_kind: 'asset',
+        holder_kind: 'asset',
+        state: 'open',
+      })
+      .whereNull('checked_in_at')
+      .whereIn('holder_id', frontier)
+      .select<{ item_id: string }[]>('item_id');
+
+    const nextFrontier: string[] = [];
+    for (const row of childRows) {
+      const childId = row.item_id;
+      if (typeof childId === 'string' && childId && !visited.has(childId)) {
+        visited.add(childId);
+        descendants.push(childId);
+        nextFrontier.push(childId);
+      }
+    }
+    frontier = nextFrontier;
+  }
+
+  return descendants;
+}
+
+/**
+ * Propagates `effectiveContactId` onto `assets.contact_name_id` for every descendant asset
+ * transitively held by `rootAssetId`, without modifying their open checkouts or direct holders.
+ */
+async function propagateEffectiveContactToDescendants(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  rootAssetId: string,
+  effectiveContactId: string | null,
+  now: string,
+): Promise<void> {
+  const descendantIds = await findDescendantAssetIds(trx, tenant, rootAssetId);
+  if (descendantIds.length === 0) {
+    return;
+  }
+
+  const sortedDescendantIds = [...descendantIds].sort();
+  await table(trx, tenant, 'assets')
+    .whereIn('asset_id', sortedDescendantIds)
+    .update({
+      contact_name_id: effectiveContactId,
+      updated_at: now,
+    });
 }
 
 /**
@@ -531,27 +843,29 @@ export async function checkOut(
   const transferNote = options?.transferNote ?? null;
 
   return withTransaction(conn, async (trx) => {
-    const asset = await table(trx, tenant, 'assets')
-      .where({ asset_id: itemId })
-      .forUpdate()
-      .first<AssetLockRow>(
-        'asset_id',
-        'client_id',
-        'status',
-        'location_id',
-        'holder_kind',
-        'holder_id',
-        'contact_name_id',
-      );
+    const asset = await lockAssetForCheckOut(trx, tenant, itemId, {
+      kind: holder.kind,
+      id: holderId,
+    });
 
     if (!asset) {
       throw new AssetCheckoutError('asset_not_found', `Asset "${itemId}" not found`);
     }
 
-    const resolvedHolder = await validateAndResolveHolder(trx, tenant, asset, {
-      kind: holder.kind,
-      id: holderId,
-    });
+    const resolvedHolder = await validateAndResolveHolder(
+      trx,
+      tenant,
+      {
+        ownership: asset.ownership,
+        clientId: asset.client_id,
+        itemKind: 'asset',
+        itemId: asset.asset_id,
+      },
+      {
+        kind: holder.kind,
+        id: holderId,
+      },
+    );
 
     const existingOpen = await table(trx, tenant, 'checkouts')
       .where({ item_kind: 'asset', item_id: asset.asset_id })
@@ -641,11 +955,12 @@ export async function checkOut(
     const shouldUpdateLocation =
       resolvedHolder.kind === 'location' && resolvedHolder.clientId === asset.client_id;
 
+    const effectiveContactId = await resolveEffectiveContactForHolder(trx, tenant, resolvedHolder);
+
     const assetPatch: Record<string, unknown> = {
       holder_kind: resolvedHolder.kind,
       holder_id: resolvedHolder.id,
-      // S3 replaces this with effective-contact chain resolution across asset holders.
-      contact_name_id: resolvedHolder.kind === 'contact' ? resolvedHolder.id : null,
+      contact_name_id: effectiveContactId,
       updated_at: now,
     };
 
@@ -656,6 +971,8 @@ export async function checkOut(
     await table(trx, tenant, 'assets')
       .where({ asset_id: asset.asset_id })
       .update(assetPatch);
+
+    await propagateEffectiveContactToDescendants(trx, tenant, asset.asset_id, effectiveContactId, now);
 
     await table(trx, tenant, 'asset_history').insert({
       tenant,
@@ -730,15 +1047,7 @@ export async function checkIn(
     const asset = await table(trx, tenant, 'assets')
       .where({ asset_id: initialRow.item_id })
       .forUpdate()
-      .first<AssetLockRow>(
-        'asset_id',
-        'client_id',
-        'status',
-        'location_id',
-        'holder_kind',
-        'holder_id',
-        'contact_name_id',
-      );
+      .first<AssetLockRow>(...ASSET_LOCK_COLUMNS);
 
     if (!asset) {
       throw new AssetCheckoutError('asset_not_found', `Asset "${initialRow.item_id}" not found`);
@@ -824,6 +1133,8 @@ export async function checkIn(
     await table(trx, tenant, 'assets')
       .where({ asset_id: asset.asset_id })
       .update(assetPatch);
+
+    await propagateEffectiveContactToDescendants(trx, tenant, asset.asset_id, null, now);
 
     const holderName = await resolveHolderDisplayName(
       trx,

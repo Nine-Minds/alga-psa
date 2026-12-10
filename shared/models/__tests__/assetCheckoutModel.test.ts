@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * against an in-memory query builder:
  * - input validation (`unsupported_item_kind`, `invalid_holder_kind`, `invalid_source`,
  *   missing asset/holder, `checkout_not_open`, `invalid_status`, `invalid_location`)
+ * - T005 / F008 holder validation rules (ownership client vs msp, shared mailbox, inactive
+ *   user, non-MSP user types, inactive location, self-holder, 2-node/3-node asset cycles,
+ *   deterministic lock ordering, reusable `validateAndResolveHolder` seam)
+ * - F009 effective-contact chain resolution (`resolveEffectiveContact`) and propagation
+ *   across checkout orders, transfers, and check-ins
  * - holder resolution across all 5 holder kinds (including display names and location sync)
  * - transfer and unique-index conflict (`23505`) mapping to `already_checked_out`
  * - check-in status resolution (first active `deployable` by `display_order`/`label`,
@@ -18,6 +23,7 @@ type Row = Record<string, any>;
 const h = vi.hoisted(() => {
   const TENANT = 'a0000000-0000-4000-8000-00000000000a';
   const dbState: Record<string, Row[]> = {};
+  const assetLockBatches: string[][] = [];
   let uuid = 0;
   let insertHook: ((table: string, rows: Row[]) => void) | null = null;
 
@@ -31,6 +37,7 @@ const h = vi.hoisted(() => {
     dbState.checkouts = [];
     dbState.asset_statuses = [];
     dbState.asset_history = [];
+    assetLockBatches.length = 0;
     uuid = 0;
     insertHook = null;
   };
@@ -45,8 +52,10 @@ const h = vi.hoisted(() => {
     private readonly table: string;
     private objWheres: Array<Record<string, any>> = [];
     private notWheres: Array<Record<string, any>> = [];
+    private inWheres: Array<{ col: string; values: unknown[] }> = [];
     private nullWheres: Array<{ col: string; isNull: boolean }> = [];
     private orderings: Array<{ col: string; dir: 'asc' | 'desc' }> = [];
+    private locking = false;
 
     constructor(spec: string) {
       this.table = spec.split(' as ')[0];
@@ -76,12 +85,18 @@ const h = vi.hoisted(() => {
       return this;
     }
 
+    whereIn(col: string, values: unknown[]) {
+      this.inWheres.push({ col: strip(col), values: [...values] });
+      return this;
+    }
+
     whereNull(col: string) {
       this.nullWheres.push({ col: strip(col), isNull: true });
       return this;
     }
 
     forUpdate() {
+      this.locking = true;
       return this;
     }
 
@@ -102,6 +117,9 @@ const h = vi.hoisted(() => {
       for (const where of this.notWheres) {
         rows = rows.filter((row) => !Object.entries(where).every(([k, v]) => row[k] === v));
       }
+      for (const { col, values } of this.inWheres) {
+        rows = rows.filter((row) => values.includes(row[col]));
+      }
       for (const { col, isNull } of this.nullWheres) {
         rows = rows.filter((row) => (isNull ? row[col] == null : row[col] != null));
       }
@@ -120,8 +138,16 @@ const h = vi.hoisted(() => {
       return rows;
     }
 
+    private recordLocks(rows: Row[]) {
+      if (this.locking && this.table === 'assets') {
+        assetLockBatches.push(rows.map((r) => String(r.asset_id)));
+      }
+    }
+
     first() {
-      return Promise.resolve(this.filtered().map((row) => ({ ...row }))[0]);
+      const rows = this.filtered();
+      this.recordLocks(rows.slice(0, 1));
+      return Promise.resolve(rows.map((row) => ({ ...row }))[0]);
     }
 
     insert(data: Row | Row[]) {
@@ -188,7 +214,9 @@ const h = vi.hoisted(() => {
     }
 
     then(resolve: (value: any) => void, reject?: (reason: unknown) => void) {
-      return Promise.resolve(this.filtered()).then(resolve, reject);
+      const rows = this.filtered();
+      this.recordLocks(rows);
+      return Promise.resolve(rows.map((row) => ({ ...row }))).then(resolve, reject);
     }
   }
 
@@ -196,7 +224,7 @@ const h = vi.hoisted(() => {
   knexMock.raw = (sql: string, bindings: unknown) => ({ __raw: true, sql, bindings });
   knexMock.fn = { now: () => '2026-12-10T12:00:00.000Z' };
 
-  return { TENANT, dbState, knexMock, resetDb, setInsertHook };
+  return { TENANT, dbState, assetLockBatches, knexMock, resetDb, setInsertHook };
 });
 
 vi.mock('@alga-psa/db', () => ({
@@ -222,6 +250,8 @@ const {
   checkOut,
   getOpenAssetCheckout,
   isAssetCheckoutError,
+  resolveEffectiveContact,
+  validateAndResolveHolder,
 } = await import('../assetCheckoutModel');
 
 const TENANT = h.TENANT;
@@ -229,13 +259,30 @@ const CLIENT_A = 'b0000000-0000-4000-8000-000000000001';
 const CLIENT_B = 'b0000000-0000-4000-8000-000000000002';
 const ASSET_1 = 'f0000000-0000-4000-8000-000000000001';
 const ASSET_2 = 'f0000000-0000-4000-8000-000000000002';
+const ASSET_3 = 'f0000000-0000-4000-8000-000000000003';
+const ASSET_B1 = 'f0000000-0000-4000-8000-000000000004';
+const ASSET_MSP = 'f0000000-0000-4000-8000-000000000005';
 const CONTACT_1 = '11000000-0000-4000-8000-000000000001';
+const CONTACT_2 = '11000000-0000-4000-8000-000000000002';
+const CONTACT_B1 = '11000000-0000-4000-8000-000000000003';
+const CONTACT_SHARED_A = '11000000-0000-4000-8000-000000000004';
+const CONTACT_SHARED_B = '11000000-0000-4000-8000-000000000005';
 const USER_1 = '22000000-0000-4000-8000-000000000001';
 const USER_NO_NAME = '22000000-0000-4000-8000-000000000002';
+const USER_INACTIVE = '22000000-0000-4000-8000-000000000003';
+const USER_PORTAL = '22000000-0000-4000-8000-000000000004';
+const USER_SERVICE = '22000000-0000-4000-8000-000000000005';
 const LOCATION_A1 = '33000000-0000-4000-8000-000000000001';
 const LOCATION_A2 = '33000000-0000-4000-8000-000000000002';
 const LOCATION_B1 = '33000000-0000-4000-8000-000000000003';
+const LOCATION_INACTIVE = '33000000-0000-4000-8000-000000000004';
 const ACTOR = 'd0000000-0000-4000-8000-00000000000d';
+
+function assetRow(assetId: string): Row {
+  const row = h.dbState.assets.find((a) => a.asset_id === assetId);
+  if (!row) throw new Error(`Asset ${assetId} not found in fixture`);
+  return row;
+}
 
 async function expectCheckoutError(
   promise: Promise<unknown>,
@@ -253,12 +300,43 @@ beforeEach(() => {
     { tenant: TENANT, client_id: CLIENT_A, client_name: 'Acme Corp' },
     { tenant: TENANT, client_id: CLIENT_B, client_name: 'Beta LLC' },
   );
-  h.dbState.contacts.push({
-    tenant: TENANT,
-    contact_name_id: CONTACT_1,
-    client_id: CLIENT_A,
-    full_name: 'Jane Doe',
-  });
+  h.dbState.contacts.push(
+    {
+      tenant: TENANT,
+      contact_name_id: CONTACT_1,
+      client_id: CLIENT_A,
+      contact_kind: 'person',
+      full_name: 'Jane Doe',
+    },
+    {
+      tenant: TENANT,
+      contact_name_id: CONTACT_2,
+      client_id: CLIENT_A,
+      contact_kind: 'person',
+      full_name: 'John Smith',
+    },
+    {
+      tenant: TENANT,
+      contact_name_id: CONTACT_B1,
+      client_id: CLIENT_B,
+      contact_kind: 'person',
+      full_name: 'Beta Contact',
+    },
+    {
+      tenant: TENANT,
+      contact_name_id: CONTACT_SHARED_A,
+      client_id: CLIENT_A,
+      contact_kind: 'shared_mailbox',
+      full_name: 'Acme Support Inbox',
+    },
+    {
+      tenant: TENANT,
+      contact_name_id: CONTACT_SHARED_B,
+      client_id: CLIENT_B,
+      contact_kind: 'shared_mailbox',
+      full_name: 'Beta Shared Inbox',
+    },
+  );
   h.dbState.users.push(
     {
       tenant: TENANT,
@@ -266,6 +344,8 @@ beforeEach(() => {
       first_name: 'Alex',
       last_name: 'Tech',
       username: 'atech',
+      user_type: 'internal',
+      is_inactive: false,
     },
     {
       tenant: TENANT,
@@ -273,18 +353,73 @@ beforeEach(() => {
       first_name: '',
       last_name: null,
       username: 'fallback_user',
+      user_type: 'internal',
+      is_inactive: false,
+    },
+    {
+      tenant: TENANT,
+      user_id: USER_INACTIVE,
+      first_name: 'Former',
+      last_name: 'Staff',
+      username: 'fstaff',
+      user_type: 'internal',
+      is_inactive: true,
+    },
+    {
+      tenant: TENANT,
+      user_id: USER_PORTAL,
+      first_name: 'Portal',
+      last_name: 'User',
+      username: 'puser',
+      user_type: 'client',
+      is_inactive: false,
+    },
+    {
+      tenant: TENANT,
+      user_id: USER_SERVICE,
+      first_name: 'Sync',
+      last_name: 'Bot',
+      username: 'syncbot',
+      user_type: 'service',
+      is_inactive: false,
     },
   );
   h.dbState.client_locations.push(
-    { tenant: TENANT, location_id: LOCATION_A1, client_id: CLIENT_A, location_name: 'HQ Lobby' },
-    { tenant: TENANT, location_id: LOCATION_A2, client_id: CLIENT_A, location_name: 'Bench Room' },
-    { tenant: TENANT, location_id: LOCATION_B1, client_id: CLIENT_B, location_name: 'Beta Annex' },
+    {
+      tenant: TENANT,
+      location_id: LOCATION_A1,
+      client_id: CLIENT_A,
+      location_name: 'HQ Lobby',
+      is_active: true,
+    },
+    {
+      tenant: TENANT,
+      location_id: LOCATION_A2,
+      client_id: CLIENT_A,
+      location_name: 'Bench Room',
+      is_active: true,
+    },
+    {
+      tenant: TENANT,
+      location_id: LOCATION_B1,
+      client_id: CLIENT_B,
+      location_name: 'Beta Annex',
+      is_active: true,
+    },
+    {
+      tenant: TENANT,
+      location_id: LOCATION_INACTIVE,
+      client_id: CLIENT_A,
+      location_name: 'Closed Office',
+      is_active: false,
+    },
   );
   h.dbState.assets.push(
     {
       tenant: TENANT,
       asset_id: ASSET_1,
       client_id: CLIENT_A,
+      ownership: 'client',
       name: 'ThinkPad X1',
       asset_tag: 'AST-001',
       status: 'maintenance',
@@ -297,10 +432,50 @@ beforeEach(() => {
       tenant: TENANT,
       asset_id: ASSET_2,
       client_id: CLIENT_A,
+      ownership: 'client',
       name: '',
       asset_tag: 'AST-002',
       status: 'active',
       location_id: null,
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+    },
+    {
+      tenant: TENANT,
+      asset_id: ASSET_3,
+      client_id: CLIENT_A,
+      ownership: 'client',
+      name: 'USB-C Cable',
+      asset_tag: 'AST-003',
+      status: 'active',
+      location_id: null,
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+    },
+    {
+      tenant: TENANT,
+      asset_id: ASSET_B1,
+      client_id: CLIENT_B,
+      ownership: 'client',
+      name: 'Beta Workstation',
+      asset_tag: 'AST-B01',
+      status: 'active',
+      location_id: null,
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+    },
+    {
+      tenant: TENANT,
+      asset_id: ASSET_MSP,
+      client_id: CLIENT_A,
+      ownership: 'msp',
+      name: 'MSP Loaner Laptop',
+      asset_tag: 'AST-MSP-01',
+      status: 'active',
+      location_id: LOCATION_A1,
       holder_kind: null,
       holder_id: null,
       contact_name_id: null,
@@ -488,17 +663,6 @@ describe('checkOut holder resolution & behavior', () => {
       location_id: LOCATION_A1,
     });
 
-    // different-client location does NOT overwrite assets.location_id
-    await checkOut(
-      h.knexMock,
-      TENANT,
-      { kind: 'asset', id: ASSET_1 },
-      { kind: 'location', id: LOCATION_B1 },
-      { transfer: true },
-    );
-    expect(h.dbState.assets[0].location_id).toBe(LOCATION_A1);
-    expect(h.dbState.asset_history.at(-1)?.changes.location_id).toBeUndefined();
-
     // asset holder falls back to asset_tag when name is empty
     await checkOut(
       h.knexMock,
@@ -512,14 +676,39 @@ describe('checkOut holder resolution & behavior', () => {
       holder_name: 'AST-002',
     });
 
-    // client holder
+    // same-client client holder on a client-owned asset
     await checkOut(
       h.knexMock,
       TENANT,
       { kind: 'asset', id: ASSET_1 },
+      { kind: 'client', id: CLIENT_A },
+      { transfer: true },
+    );
+    expect(h.dbState.asset_history.at(-1)?.changes).toMatchObject({
+      holder_kind: 'client',
+      holder_name: 'Acme Corp',
+    });
+
+    // MSP-owned loaner checked out to a different client's location does NOT overwrite assets.location_id
+    await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'location', id: LOCATION_B1 },
+    );
+    expect(assetRow(ASSET_MSP).location_id).toBe(LOCATION_A1);
+    expect(assetRow(ASSET_MSP).client_id).toBe(CLIENT_A);
+    expect(h.dbState.asset_history.at(-1)?.changes.location_id).toBeUndefined();
+
+    // MSP-owned loaner checked out to a different client
+    await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
       { kind: 'client', id: CLIENT_B },
       { transfer: true },
     );
+    expect(assetRow(ASSET_MSP).client_id).toBe(CLIENT_A);
     expect(h.dbState.asset_history.at(-1)?.changes).toMatchObject({
       holder_kind: 'client',
       holder_name: 'Beta LLC',
@@ -785,5 +974,323 @@ describe('checkIn validation and status/location resolution', () => {
       status: 'retired',
       location_id: null,
     });
+  });
+});
+
+describe('T005: F008 holder validation rules', () => {
+  it('enforces same-client contact, location, and client holders for client-owned assets', async () => {
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'contact', id: CONTACT_B1 }),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'location', id: LOCATION_B1 }),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'client', id: CLIENT_B }),
+      'holder_client_mismatch',
+    );
+
+    // Same-client holders succeed
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 });
+    await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'location', id: LOCATION_A1 },
+      { transfer: true },
+    );
+    await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'client', id: CLIENT_A },
+      { transfer: true },
+    );
+    expect(assetRow(ASSET_1)).toMatchObject({
+      holder_kind: 'client',
+      holder_id: CLIENT_A,
+      contact_name_id: null,
+    });
+  });
+
+  it('allows any client contact, active location, and client for MSP-owned assets without mutating client_id or location_id', async () => {
+    // Cross-client contact: keeps client_id = CLIENT_A, sets contact_name_id = CONTACT_B1
+    const rContact = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'contact', id: CONTACT_B1 },
+    );
+    expect(rContact.checkout.client_id).toBe(CLIENT_A);
+    expect(assetRow(ASSET_MSP)).toMatchObject({
+      client_id: CLIENT_A,
+      holder_kind: 'contact',
+      holder_id: CONTACT_B1,
+      contact_name_id: CONTACT_B1,
+      location_id: LOCATION_A1,
+    });
+
+    // Cross-client active location: preserves assets.client_id and assets.location_id
+    await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'location', id: LOCATION_B1 },
+      { transfer: true },
+    );
+    expect(assetRow(ASSET_MSP)).toMatchObject({
+      client_id: CLIENT_A,
+      holder_kind: 'location',
+      holder_id: LOCATION_B1,
+      contact_name_id: null,
+      location_id: LOCATION_A1,
+    });
+
+    // Cross-client client holder: preserves assets.client_id
+    await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'client', id: CLIENT_B },
+      { transfer: true },
+    );
+    expect(assetRow(ASSET_MSP)).toMatchObject({
+      client_id: CLIENT_A,
+      holder_kind: 'client',
+      holder_id: CLIENT_B,
+      contact_name_id: null,
+    });
+  });
+
+  it('rejects shared-mailbox contacts for both client-owned and MSP-owned assets', async () => {
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'contact', id: CONTACT_SHARED_A }),
+      'shared_mailbox_contact',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_MSP }, { kind: 'contact', id: CONTACT_SHARED_A }),
+      'shared_mailbox_contact',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_MSP }, { kind: 'contact', id: CONTACT_SHARED_B }),
+      'shared_mailbox_contact',
+    );
+  });
+
+  it('rejects inactive, client-portal, and service users; accepts active internal users', async () => {
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'user', id: USER_INACTIVE }),
+      'inactive_user',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'user', id: USER_PORTAL }),
+      'non_msp_user',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'user', id: USER_SERVICE }),
+      'non_msp_user',
+    );
+
+    const ok = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'user', id: USER_1 },
+    );
+    expect(ok.checkout.holder_kind).toBe('user');
+    expect(ok.checkout.holder_id).toBe(USER_1);
+  });
+
+  it('rejects inactive locations for both client-owned and MSP-owned assets', async () => {
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'location', id: LOCATION_INACTIVE }),
+      'inactive_location',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_MSP }, { kind: 'location', id: LOCATION_INACTIVE }),
+      'inactive_location',
+    );
+  });
+
+  it('rejects self-holder, cross-client asset holders (regardless of ownership), and 2-node/3-node cycles', async () => {
+    // Self-holder
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'asset', id: ASSET_1 }),
+      'self_holder',
+    );
+
+    // Cross-client asset holder rejected for both client-owned and MSP-owned assets
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'asset', id: ASSET_B1 }),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_MSP }, { kind: 'asset', id: ASSET_B1 }),
+      'holder_client_mismatch',
+    );
+
+    // 2-node cycle: ASSET_1 -> ASSET_2, then ASSET_2 -> ASSET_1
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'asset', id: ASSET_2 });
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_2 }, { kind: 'asset', id: ASSET_1 }),
+      'asset_holder_cycle',
+    );
+
+    // 3-node cycle: ASSET_1 -> ASSET_2 -> ASSET_3, then ASSET_3 -> ASSET_1
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_2 }, { kind: 'asset', id: ASSET_3 });
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_3 }, { kind: 'asset', id: ASSET_1 }),
+      'asset_holder_cycle',
+    );
+    // Also refused on transfer without disturbing existing checkouts
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_3 },
+        { kind: 'asset', id: ASSET_1 },
+        { transfer: true },
+      ),
+      'asset_holder_cycle',
+    );
+    expect(assetRow(ASSET_3).holder_kind).toBeNull();
+  });
+
+  it('acquires asset row locks in deterministic ascending asset_id order for asset holders and defends against pre-existing loops', async () => {
+    h.assetLockBatches.length = 0;
+    // Target has higher asset_id than holder; locks must still be acquired in ascending order.
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_3 }, { kind: 'asset', id: ASSET_1 });
+    expect(h.assetLockBatches[0]).toEqual([ASSET_1, ASSET_3]);
+
+    // Pre-existing corrupt loop (ASSET_1 <-> ASSET_2) must not infinite-loop cycle check or resolution
+    assetRow(ASSET_1).holder_kind = 'asset';
+    assetRow(ASSET_1).holder_id = ASSET_2;
+    assetRow(ASSET_2).holder_kind = 'asset';
+    assetRow(ASSET_2).holder_id = ASSET_1;
+
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_1)).toBeNull();
+    const resolved = await validateAndResolveHolder(
+      h.knexMock,
+      TENANT,
+      { ownership: 'client', clientId: CLIENT_A, itemKind: 'asset', itemId: ASSET_3 },
+      { kind: 'asset', id: ASSET_1 },
+    );
+    expect(resolved.id).toBe(ASSET_1);
+  });
+
+  it('exposes reusable validateAndResolveHolder for license and product item kinds', async () => {
+    await expectCheckoutError(
+      validateAndResolveHolder(
+        h.knexMock,
+        TENANT,
+        { ownership: 'client', clientId: CLIENT_A, itemKind: 'license', itemId: 'lic-1' },
+        { kind: 'contact', id: CONTACT_B1 },
+      ),
+      'holder_client_mismatch',
+    );
+
+    const mspResolved = await validateAndResolveHolder(
+      h.knexMock,
+      TENANT,
+      { ownership: 'msp', clientId: CLIENT_A, itemKind: 'product', itemId: 'prod-1' },
+      { kind: 'contact', id: CONTACT_B1 },
+    );
+    expect(mspResolved).toMatchObject({
+      kind: 'contact',
+      id: CONTACT_B1,
+      displayName: 'Beta Contact',
+      clientId: CLIENT_B,
+    });
+  });
+});
+
+describe('F009: effective contact resolution and propagation', () => {
+  it('resolves effective contact across direct and chained asset holders', async () => {
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, '')).toBeNull();
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, 'missing-asset')).toBeNull();
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_1)).toBeNull();
+
+    // Order A: dock (ASSET_2) -> laptop (ASSET_1) first, then laptop -> contact
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_2 }, { kind: 'asset', id: ASSET_1 });
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_3 }, { kind: 'asset', id: ASSET_2 });
+    expect(assetRow(ASSET_1).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_2).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_3).contact_name_id).toBeNull();
+
+    const laptopOut = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+    );
+    expect(assetRow(ASSET_1).contact_name_id).toBe(CONTACT_1);
+    expect(assetRow(ASSET_2).contact_name_id).toBe(CONTACT_1);
+    expect(assetRow(ASSET_3).contact_name_id).toBe(CONTACT_1);
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_3)).toBe(CONTACT_1);
+
+    // Transfer laptop to CONTACT_2 -> propagates to all descendants
+    const transferToSecond = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_2 },
+      { transfer: true },
+    );
+    expect(transferToSecond.previousCheckout?.checkout_id).toBe(laptopOut.checkout.checkout_id);
+    expect(assetRow(ASSET_1).contact_name_id).toBe(CONTACT_2);
+    expect(assetRow(ASSET_2).contact_name_id).toBe(CONTACT_2);
+    expect(assetRow(ASSET_3).contact_name_id).toBe(CONTACT_2);
+
+    // Transfer laptop to location -> clears contact_name_id across chain, preserves child checkouts
+    const transferToLocation = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'location', id: LOCATION_A1 },
+      { transfer: true },
+    );
+    expect(assetRow(ASSET_1).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_2).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_3).contact_name_id).toBeNull();
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_3)).toBeNull();
+    expect((await getOpenAssetCheckout(h.knexMock, TENANT, ASSET_2))?.holder_id).toBe(ASSET_1);
+    expect((await getOpenAssetCheckout(h.knexMock, TENANT, ASSET_3))?.holder_id).toBe(ASSET_2);
+
+    // Transfer back to CONTACT_1 then checkIn laptop -> clears all descendants without closing child checkouts
+    const backToContact = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { transfer: true },
+    );
+    expect(backToContact.previousCheckout?.checkout_id).toBe(transferToLocation.checkout.checkout_id);
+    expect(assetRow(ASSET_3).contact_name_id).toBe(CONTACT_1);
+
+    await checkIn(h.knexMock, TENANT, backToContact.checkout.checkout_id);
+    expect(assetRow(ASSET_1).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_2).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_3).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_2)).toMatchObject({ holder_kind: 'asset', holder_id: ASSET_1 });
+    expect(assetRow(ASSET_3)).toMatchObject({ holder_kind: 'asset', holder_id: ASSET_2 });
+    expect((await getOpenAssetCheckout(h.knexMock, TENANT, ASSET_2))?.state).toBe('open');
+    expect((await getOpenAssetCheckout(h.knexMock, TENANT, ASSET_3))?.state).toBe('open');
+  });
+
+  it('resolves and propagates effective contact when attaching a sub-tree to an already contact-held asset', async () => {
+    // Order B: laptop -> contact first, and cable -> dock independently, then dock -> laptop
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 });
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_3 }, { kind: 'asset', id: ASSET_2 });
+    expect(assetRow(ASSET_2).contact_name_id).toBeNull();
+    expect(assetRow(ASSET_3).contact_name_id).toBeNull();
+
+    // Attaching dock (ASSET_2) to laptop (ASSET_1) resolves CONTACT_1 on dock AND propagates to cable (ASSET_3)
+    await checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_2 }, { kind: 'asset', id: ASSET_1 });
+    expect(assetRow(ASSET_2).contact_name_id).toBe(CONTACT_1);
+    expect(assetRow(ASSET_3).contact_name_id).toBe(CONTACT_1);
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_2)).toBe(CONTACT_1);
+    expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_3)).toBe(CONTACT_1);
   });
 });
