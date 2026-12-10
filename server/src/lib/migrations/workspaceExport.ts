@@ -3,7 +3,7 @@ export { DOCUMENT_TARGET_TYPES } from '@alga-psa/jobs/lib/migrations/apply/docum
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 
 // Export materializes each entity on the web process; import limits must not

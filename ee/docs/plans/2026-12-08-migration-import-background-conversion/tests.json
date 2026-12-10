@@ -175,7 +175,8 @@
     "featureIds": [
       "F048"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review follow-up: SDK suite passes 58 tests including the 500001-row acceptance and new boundary probes."
   },
   {
     "id": "T018",
@@ -186,7 +187,8 @@
       "F050",
       "F051"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Prior slot evidence: 359043192-byte package with 500001 organizations reached needs_configuration; storage bound 524288000 bytes; oversize session HTTP 413. See SCRATCHPAD and .verification-mc3/retry/. Not rerun this round."
   },
   {
     "id": "T019",

@@ -533,7 +533,8 @@
     "prdRefs": [
       "FR25"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review follow-up: amp-decision-record.md now agrees with security.md: 5M/entity, 20M/package, unchanged 1 GiB format limit and storage policy gate."
   },
   {
     "id": "F054",

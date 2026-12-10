@@ -931,3 +931,29 @@ parity: ConnectWise, MSP Manager and CSV records/identities/diagnostics
 Sampling can miss transient peaks; successful completion within the enforced
 thread/container ceilings is the stronger evidence. This follow-up started no
 services or browser, touched no shared infrastructure and did not poll CI.
+
+
+## Review follow-up C09 — consistent limits (2026-12-10, mc3)
+
+Corrected the stale AMP decision record to match limits.ts and security.md:
+5,000,000 rows/entity, 20,000,000/package; unchanged 1 GiB format ceiling;
+stored artifacts remain limited by storage policy (default 500 MiB). The
+workspace export still has its independent 500,000-row bound. Removed its
+unused AMP_LINK_TARGETS import. T017 passed in this round's 58-test SDK run.
+
+Existing slot evidence, inspected from .verification-mc3/retry/evidence.log,
+large-package.log and upload-limits.log (not rerun):
+
+```
+package_bytes: 359043192
+organization_rows: 500001
+state: needs_configuration
+storage_limit_bytes: 524288000
+over_limit_artifact_rejected: true
+over_limit_source_session_http: 413
+```
+
+This and the C08 constrained-image evidence support retaining the approved
+ceilings; they do not establish staging throughput at 20 million rows or
+production disk headroom. validateSystemArtifact remains the stored-artifact
+policy check; the deleted body-carrying routes stay deleted.

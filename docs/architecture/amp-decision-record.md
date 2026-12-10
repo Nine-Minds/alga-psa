@@ -4,7 +4,7 @@
 
 AMP v1 reads SQLite with Node's built-in `node:sqlite` `DatabaseSync` API. The reader opens the uploaded file from a sandboxed temporary location with `readOnly: true` and `allowExtension: false`. It uses parameterized `SELECT` queries against an allowlisted table and column set after checking the exact schema and supported format version. The file is never attached to Postgres, executed, or modified.
 
-This keeps untrusted package content inside a narrow reader boundary. Uploaded SQL, triggers, views, indexes, functions, and `PRAGMA`s are not executed. `sqlite_master` is read only to verify the schema. The reader also enforces the plan's package limits: 250 MB, 500,000 rows per entity, 2,000,000 rows total, 64 KiB text values, and bounded extension JSON.
+This keeps untrusted package content inside a narrow reader boundary. Uploaded SQL, triggers, views, indexes, functions, and `PRAGMA`s are not executed. `sqlite_master` is read only to verify the schema. The reader also enforces the format's package limits: 1 GiB, 5,000,000 rows per entity, 20,000,000 rows total, 64 KiB text values, and bounded extension JSON. Stored imports are additionally bounded by the storage upload policy (500 MiB by default); workspace export retains its independent 500,000-row per-entity memory bound.
 
 `better-sqlite3` was rejected because it adds a native module build to every container without adding a needed AMP capability. `sql.js` and other JavaScript/WASM readers were rejected because Node already provides the required local, read-only SQLite interface. `node:sqlite` still produces an experimental warning, so AMP keeps it behind an `AmpSqliteReader` seam. The test image uses Node 22, and the root runtime range is `>=22 <27`.
 
