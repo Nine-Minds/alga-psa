@@ -320,11 +320,11 @@
         "title": "Answer mapping",
         "description": "Apply the published answer mapping to update the account and its assets from this submission. The original response is never changed.",
         "noPublishedMapping": "No published answer mapping for this definition. Publish one in the Answer Mapping section above.",
-        "preview": "Preview",
-        "previewing": "Previewing…",
+        "preview": "Dry run",
+        "previewing": "Running dry run…",
         "apply": "Apply mapping",
         "applying": "Applying…",
-        "previewTitle": "Preview (no changes written) · mapping v{{version}}",
+        "previewTitle": "Dry run (no changes written) · mapping v{{version}}",
         "resultsTitle": "Applied runs",
         "noRuns": "This submission has not had a mapping applied yet.",
         "runLabel": "Run {{date}} · {{status}}",
@@ -440,7 +440,7 @@
         "saveFailed": "Failed to save mapping rule",
         "removeFailed": "Failed to remove mapping rule",
         "publishFailed": "Failed to publish answer mapping",
-        "previewFailed": "Failed to preview answer mapping",
+        "previewFailed": "Answer mapping dry run failed",
         "applyFailed": "Failed to apply answer mapping",
         "applied": "Answer mapping applied"
       }

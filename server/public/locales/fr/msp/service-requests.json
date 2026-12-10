@@ -320,11 +320,11 @@
         "title": "Correspondance des réponses",
         "description": "Appliquez la correspondance publiée pour mettre à jour le compte et ses actifs à partir de cette soumission. La réponse d’origine n’est jamais modifiée.",
         "noPublishedMapping": "Aucune correspondance publiée pour cette définition. Publiez-en une dans la section « Correspondance des réponses » ci-dessus.",
-        "preview": "Aperçu",
-        "previewing": "Aperçu en cours…",
+        "preview": "Simulation",
+        "previewing": "Simulation en cours…",
         "apply": "Appliquer la correspondance",
         "applying": "Application…",
-        "previewTitle": "Aperçu (aucune modification écrite) · correspondance v{{version}}",
+        "previewTitle": "Simulation (aucune modification écrite) · correspondance v{{version}}",
         "resultsTitle": "Exécutions appliquées",
         "noRuns": "Aucune correspondance n’a encore été appliquée à cette soumission.",
         "runLabel": "Exécution {{date}} · {{status}}",
@@ -440,7 +440,7 @@
         "saveFailed": "Impossible d’enregistrer la règle",
         "removeFailed": "Impossible de supprimer la règle",
         "publishFailed": "Impossible de publier la correspondance",
-        "previewFailed": "Impossible de générer l’aperçu",
+        "previewFailed": "Impossible d’exécuter la simulation",
         "applyFailed": "Impossible d’appliquer la correspondance",
         "applied": "Correspondance des réponses appliquée"
       }

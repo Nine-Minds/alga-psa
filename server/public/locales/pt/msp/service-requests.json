@@ -320,11 +320,11 @@
         "title": "Mapeamento de respostas",
         "description": "Aplique o mapeamento de respostas publicado para atualizar a conta e os seus ativos a partir desta submissão. A resposta original nunca é alterada.",
         "noPublishedMapping": "Não há mapeamento de respostas publicado para esta definição. Publique um na secção «Mapeamento de respostas» acima.",
-        "preview": "Pré-visualizar",
-        "previewing": "A pré-visualizar…",
+        "preview": "Simulação",
+        "previewing": "Simulando…",
         "apply": "Aplicar mapeamento",
         "applying": "A aplicar…",
-        "previewTitle": "Pré-visualização (sem alterações gravadas) · mapeamento v{{version}}",
+        "previewTitle": "Simulação (sem alterações gravadas) · mapeamento v{{version}}",
         "resultsTitle": "Execuções aplicadas",
         "noRuns": "Ainda não foi aplicado nenhum mapeamento a esta submissão.",
         "runLabel": "Execução {{date}} · {{status}}",
@@ -440,7 +440,7 @@
         "saveFailed": "Não foi possível guardar a regra",
         "removeFailed": "Não foi possível remover a regra",
         "publishFailed": "Não foi possível publicar o mapeamento",
-        "previewFailed": "Não foi possível pré-visualizar o mapeamento",
+        "previewFailed": "Não foi possível simular o mapeamento",
         "applyFailed": "Não foi possível aplicar o mapeamento",
         "applied": "Mapeamento de respostas aplicado"
       }
