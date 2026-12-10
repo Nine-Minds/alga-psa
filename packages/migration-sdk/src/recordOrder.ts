@@ -4,7 +4,10 @@ import type { SqliteDatabase } from './sqlite';
 /** Disk-backed Kahn queue. Only a requested batch of IDs crosses into JS.
  * The caller owns the database and must close/drop this scratch state. */
 export class SqliteRecordOrder {
-  constructor(private readonly db: SqliteDatabase) {
+  private readonly db: SqliteDatabase;
+
+  constructor(db: SqliteDatabase) {
+    this.db = db;
     db.exec(`
       CREATE TEMP TABLE amp_order_nodes (ordinal INTEGER PRIMARY KEY, id TEXT UNIQUE);
       CREATE TEMP TABLE amp_order_edges (child TEXT, parent TEXT, PRIMARY KEY(parent, child)) WITHOUT ROWID;

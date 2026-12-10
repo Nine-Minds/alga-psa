@@ -183,6 +183,12 @@ including blank records. Validation uses indexed attachment-owner counts and a
 batched disk dependency queue, so workspace files and reply graphs do not add
 full-table scans per record.
 
+The conversion thread loads the migration packages as TypeScript sources using
+Node's strip-only loader, even when the host uses compiled handlers. Keep this
+source graph free of syntax requiring transformation, such as constructor
+parameter properties. The SDK record-ordering test exercises the production
+source loader in plain Node; a worker build alone cannot check this path.
+
 AMP imports allow 5,000,000 rows per entity and 20,000,000 per package; workspace
 export remains capped at 500,000 per entity. Storage policy bounds uploaded
 sources and stored packages (500 MiB by default), inside the unchanged 1 GiB

@@ -1,8 +1,30 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
 import { orderAmpRecords } from '@alga-psa/migration-spec';
 import { openWritableDatabase, SqliteRecordOrder } from '../src/index';
 
 describe('bounded disk record ordering', () => {
+  it('loads and orders records through the conversion worker source loader', async () => {
+    // Vitest transpiles parameter properties; the production loader only strips
+    // types. Exercise the SDK source graph in plain Node to catch that mismatch.
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      '--import', new URL('../../migration-connectors/worker/registerSourceLoader.mjs', import.meta.url).href,
+      '--input-type=module', '-e', `
+        import { openWritableDatabase, SqliteRecordOrder } from '@alga-psa/migration-sdk';
+        const db = openWritableDatabase(':memory:');
+        try {
+          const order = new SqliteRecordOrder(db);
+          order.append([{ id: 'child', parents: ['parent'] }, { id: 'parent', parents: [] }]);
+          order.begin();
+          console.log(JSON.stringify([order.take(1), order.take(1), order.take(1)]));
+          order.close();
+        } finally { db.close(); }
+      `,
+    ], { cwd: new URL('..', import.meta.url), env: { ...process.env, NODE_OPTIONS: '' } });
+    expect(JSON.parse(stdout.trim())).toEqual([['parent'], ['child'], []]);
+  });
+
   it('matches FIFO parent-before-child ordering for multi-parent graphs at every batch size', () => {
     const rows = Array.from({ length: 1200 }, (_, i) => ({
       package_record_id: `id-${String(i).padStart(4, '0')}`,

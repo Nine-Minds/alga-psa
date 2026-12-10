@@ -1197,3 +1197,96 @@ edition/direct-DB values, ephemeral disk review and Mission Control storage-path
 fix) remain unexecuted as requested. Full provisioned verification remains the
 explicit outstanding step; the existing organization-only benchmark cannot be
 represented as a measured full-scale ticket/comment preflight/apply result.
+
+## Conversion source-loader regression (2026-12-10, mc3)
+
+The latest operator evidence, `.verification-mc3/revision-d00e80/evidence.log`,
+supersedes earlier runtime passes: the constructor parameter property in
+`SqliteRecordOrder` broke conversion's strip-only source loader. Reproduced
+`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` on Node 25.8.1 with:
+
+```sh
+node --import ./packages/migration-connectors/worker/registerSourceLoader.mjs \
+  --input-type=module -e 'await import("@alga-psa/migration-sdk")'
+```
+
+Replaced that parameter property with an explicit readonly field and constructor
+assignment. The new SDK regression test starts plain Node with the production
+source loader, imports the SDK source graph, constructs the disk queue and
+checks parent-before-child output. It failed with the reported syntax error
+before the fix and passes afterwards. This protects the source-loading path
+that a TypeScript build or Vitest's own transpilation does not exercise.
+
+Focused checks (logs in `.verification-mc3/loader-fix/`):
+
+- SDK `recordOrder.test.ts`: 4 passed, including the new loader regression.
+- Connector `diagnosticCounts`, `benchmarkConversion`, `streamingParity`:
+  8 passed. All three fixtures retain byte-identical records/identities/
+  diagnostics and equal content hashes; benchmark convert-stream succeeds.
+- Server `conversionWorkerThread`, `mspManagerWorkbookJob`: 9 passed, including
+  real conversion, validation, memory-limit failure/recovery and workbook input.
+- SDK `npm run typecheck -w @alga-psa/migration-sdk`: passed.
+
+Test commands, from the worktree root unless noted, with TMPDIR pointing to
+`<worktree>/.verification-mc3/loader-fix/tmp`:
+
+```sh
+npm test -w @alga-psa/migration-sdk -- tests/recordOrder.test.ts
+npm test -w @alga-psa/migration-connectors -- tests/diagnosticCounts.test.ts tests/benchmarkConversion.test.ts tests/streamingParity.test.ts
+# From server/:
+SKIP_DB_TESTS=1 VITEST_RECYCLE_FORKS=1 ../node_modules/.bin/vitest run src/test/unit/migrations/conversionWorkerThread.test.ts src/test/unit/migrations/mspManagerWorkbookJob.test.ts --coverage.enabled=false --maxWorkers=1
+```
+
+Plan audit: existing C08 builder/validator/CSV streaming, stopgap removal and
+benchmark remain in place; this fixes the SDK they load. C09's 5,000,000/entity,
+20,000,000/package, unchanged 1 GiB format ceiling, 500,000 export bound and
+storage-policy check remain in place. C10's asset library, dependencies,
+stager relocation, inspecting retry claims and native prepare remain in place.
+C11's apply relocation, native activity, heartbeat/retry budgets, Docker guards,
+ledger and lock/cancellation behavior remain in place. No forwarding registration
+names migration_prepare, migration_stage or migration_apply. Body-carrying
+upload/spreadsheet routes remain removed. No schema changes were needed.
+
+Latest prior slot evidence (read, not rerun): C09 T018 stored/staged >250 MiB
+and 500001 organizations; storage bound 524288000 bytes and oversized session
+HTTP 413. C10 reached handleMigrationPrepareJob -> executeJobHandler ->
+Activity.execute on amp-verify-mc3 / alga-jobs but failed conversion before
+staging. C11 directly staged a fixture, killed PID 74862 after one identity,
+and resumed PID 74899 on attempt 2 after TIMEOUT_TYPE_HEARTBEAT: six identities,
+clients=2, contacts=1, tickets=1, comments=1, assets=1, no duplicates. These are
+prior revision results, not current-revision runtime passes.
+
+**NOT VERIFIED - missing provisioned Postgres/Temporal/storage slot** for the
+current real import, T018/T021, EE/CE prepare completion, native worker stacks,
+SIGKILL recovery and cancellation. **NOT VERIFIED - missing 2 CPU/2 GiB worker
+image run** for current FR31 confirmation. Node 22 was not rerun locally; the
+installed runtime is Node 25.8.1. UI verification is left to browser_check as
+directed. No browser, localhost:3000, external service, shared infrastructure,
+operator proposal or CI polling was used. The hosted storage/edition/admin DB
+settings, disk-headroom review and Mission Control worker-spec fix remain
+operator actions and were not performed. No containers or databases were created.
+
+T014 local conversion-thread run also passed (102.42 seconds total):
+
+```sh
+AMP_STREAM_MEMORY_TEST=1 npm test -w @alga-psa/migration-connectors -- tests/streamingMemory.test.ts --silent=false --reporter=verbose
+```
+
+Evidence from `.verification-mc3/loader-fix/memory.log`:
+
+```
+scale=1 sourceBytes=49576338 peakSampledHeapBytes=102915760 heapLimitMb=960
+scale=4 sourceBytes=198833519 peakSampledHeapBytes=142020464 heapLimitMb=960
+Test Files 1 passed; Tests 1 passed
+```
+
+Both inputs convert and validate below the same fixed 256 MiB sampled-heap
+assertion. The real worker uses maxOldGenerationSizeMb=768; V8 reports 960 MiB
+for its total heap allowance on this runtime. Samples do not capture every
+transient allocation. This local run is not a 2 CPU/2 GiB container measurement
+or a provisioned-slot import, and does not replace those missing checks above.
+The prior pipeline already demonstrated legacy OOM on this 198833519-byte
+source; no legacy OOM was repeated this round. Total focused tests: 22 passed.
+All generated CSV/package/scratch/cache data under loader-fix/tmp was removed;
+only the small verification logs remain. No files were intentionally created
+outside the worktree. Nothing was pushed.

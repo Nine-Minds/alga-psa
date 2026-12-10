@@ -131,7 +131,7 @@
       "F039"
     ],
     "implemented": true,
-    "verificationNote": "Review F3/F4/F5: streamingParity, csv, csvErrorPositions: 18 passing tests. SDK attachment indexing and disk ordering regressions pass, including query-plan assertions and diagnostic totals."
+    "verificationNote": "Loader regression follow-up: all three streamingParity fixtures pass with byte-identical records, identities, content hashes and diagnostics. SDK ordering/source-loader tests: 4 passed; connector parity/diagnostic/benchmark tests: 8 passed; conversion-thread/workbook tests: 9 passed. Logs: .verification-mc3/loader-fix/."
   },
   {
     "id": "T014",
@@ -142,7 +142,7 @@
       "F037"
     ],
     "implemented": true,
-    "verificationNote": "Prior runtime evidence is .verification-mc3/current/evidence.log: 198833519-byte source, legacy OOM at 768 MiB, streaming sampled heap 42136648 bytes, RSS 297033728 bytes. NOT VERIFIED - missing provisioned slot for a runtime rerun of this revision."
+    "verificationNote": "Loader regression follow-up: local T014 passed on Node 25.8.1 with the real 768 MiB old-generation worker ceiling. 49576338-byte source: sampled heap 102915760 bytes; 198833519-byte source: sampled heap 142020464 bytes. Both below the fixed 256 MiB assertion; log .verification-mc3/loader-fix/memory.log. NOT VERIFIED - missing provisioned slot and 2 CPU/2 GiB worker-image run for full runtime evidence."
   },
   {
     "id": "T015",
@@ -220,7 +220,7 @@
       "F060"
     ],
     "implemented": true,
-    "verificationNote": "Prior .verification-mc3/current/evidence.log and pipeline.log confirm corrected T021 passed. Review follow-up: asset provenance contracts 3 passed, handler portability 4 passed, relocation audit 8 passed; worker build/alias rewrite and plain Node handler imports passed. NOT VERIFIED - missing provisioned database for a runtime rerun."
+    "verificationNote": "Latest pipeline evidence .verification-mc3/revision-d00e80/evidence.log supersedes the older pass: native and Community prepare failed with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX. Loader regression now fixed; real conversion-thread and workbook tests pass. T021 completion NOT VERIFIED - missing provisioned Postgres/Temporal slot for a rerun."
   },
   {
     "id": "T022",

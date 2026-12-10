@@ -384,7 +384,7 @@
       "FR18"
     ],
     "implemented": true,
-    "verificationNote": "Review F4: attachment owner counts use a primary-keyed temporary index; cycle detection uses a batched disk queue with indexed parent probes."
+    "verificationNote": "Review F4: attachment owner counts use a primary-keyed temporary index; cycle detection uses a batched disk queue with indexed parent probes. Loader regression follow-up: SqliteRecordOrder uses an explicit field assignment compatible with Node strip-only loading; plain-Node source-loader ordering regression passes."
   },
   {
     "id": "F039",
