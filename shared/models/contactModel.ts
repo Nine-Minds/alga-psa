@@ -70,20 +70,24 @@ export async function clearContactLinksBeforeDelete(
   await scoped.table('contacts')
     .where({ manager_contact_id: contactId })
     .update({ manager_contact_id: null });
-  await scoped.table('assets')
-    .where({ contact_name_id: contactId })
-    .update({ contact_name_id: null });
   // quote_decisions.contact_id is a NO ACTION composite FK on Citus; the signer name
   // and email stay on the row, so the acceptance audit trail survives the contact.
   await scoped.table('quote_decisions')
     .where({ contact_id: contactId })
     .update({ contact_id: null });
-  // FR-C5: the assignments the contact held are closed, not deleted — "who had
-  // this laptop in March" must survive the person leaving.
-  await closeOpenAssignmentsForContact(db, tenant, contactId);
   // FR-E6: the contact stops being a workspace user; a deleted bundle owner
-  // leaves its members unassigned.
+  // leaves its members unassigned through the checkout engine.
   await clearGroupContactLinksForContact(db, tenant, contactId);
+  // FR-C5 / F011: the checkouts and assignments the contact held are closed
+  // through the engine (preserving asset status and clearing descendant effective
+  // contacts), not deleted — "who had this laptop in March" must survive the
+  // person leaving.
+  await closeOpenAssignmentsForContact(db, tenant, contactId);
+  // Clear any legacy drifted assets rows that still reference the deleted
+  // contact without an open checkout so the NO ACTION composite FK never blocks deletion.
+  await scoped.table('assets')
+    .where({ contact_name_id: contactId })
+    .update({ contact_name_id: null });
 }
 
 export interface DeleteContactCascadeOptions {

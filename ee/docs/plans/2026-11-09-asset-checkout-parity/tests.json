@@ -60,7 +60,7 @@
   {
     "id": "T007",
     "description": "DB integration: legacy callers (form update, bulk update, REST PUT contact_name_id, RMM auto-assign, bundle owner change, import applier) produce ledger rows with the right source and keep asset_assignments in step",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F011",
       "F026"
@@ -88,7 +88,7 @@
   {
     "id": "T010",
     "description": "Permissions: check out/in is refused without asset:update and for an asset outside the user's record-level update scope",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F072"
     ]

@@ -84,7 +84,7 @@
   {
     "id": "F011",
     "description": "setAssetAssignee and all existing callers (form, bulk, REST, RMM auto-assign and mappings, bundles, client move, merge, import applier) route through the checkout engine, still writing asset_assignments for compatibility",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A7",
       "FR-A A8"
@@ -209,7 +209,7 @@
   {
     "id": "F026",
     "description": "Accepting an RMM signed-in-user suggestion checks the asset out to the contact with source rmm",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B9"
     ]
@@ -585,7 +585,7 @@
   {
     "id": "F072",
     "description": "Asset check-out and check-in require asset:update plus record-level update authorization",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]

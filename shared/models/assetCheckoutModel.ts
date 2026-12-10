@@ -503,7 +503,7 @@ async function collectAncestorAssetIds(
     visited.add(currentId);
     ids.push(currentId);
 
-    const row = await table(trx, tenant, 'assets')
+    const row: { holder_kind: CheckoutHolderKind | null; holder_id: string | null } | undefined = await table(trx, tenant, 'assets')
       .where({ asset_id: currentId })
       .first<{ holder_kind: CheckoutHolderKind | null; holder_id: string | null }>(
         'holder_kind',
@@ -567,7 +567,7 @@ export async function resolveEffectiveContact(
     }
     visited.add(currentAssetId);
 
-    const row = await table(conn, tenant, 'assets')
+    const row: { holder_kind: CheckoutHolderKind | null; holder_id: string | null } | undefined = await table(conn, tenant, 'assets')
       .where({ asset_id: currentAssetId })
       .first<{ holder_kind: CheckoutHolderKind | null; holder_id: string | null }>(
         'holder_kind',
