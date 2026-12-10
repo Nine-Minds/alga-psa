@@ -109,6 +109,13 @@ vi.mock('../../actions/board-actions/boardNotificationActions', () => ({
   saveBoardNotificationSettings: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('../../actions/ticketCategoryActions', () => ({
+  getTicketCategoriesByBoard: vi.fn().mockResolvedValue({
+    categories: [],
+    boardConfig: { category_type: 'custom', priority_type: 'custom' },
+  }),
+}));
+
 vi.mock('@alga-psa/reference-data/actions', () => ({
   getAvailableReferenceData: vi.fn().mockResolvedValue([]),
   importReferenceData: vi.fn(),

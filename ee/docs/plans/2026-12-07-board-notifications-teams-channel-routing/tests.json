@@ -104,7 +104,7 @@
   {
     "id": "T018",
     "description": "UI component (S9): BoardsSettingsNotifications renders and saves customer-reply trigger, unassigned escalation inputs with acknowledgment copy, filter controls, Email and In-App & Mobile Push toggles, and provider-agnostic Chat Channel picker with human-readable labels (no raw IDs; hidden in CE when providers list is empty).",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F035", "F036"]
   },
   {
