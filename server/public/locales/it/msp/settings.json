@@ -3092,6 +3092,7 @@
         "unresolved": "Il riferimento {{column}} non corrisponde a un record esportato. Correggerlo prima dell’importazione.",
         "referenceCleared": "Il riferimento {{column}} punta a un record saltato. Il riferimento è stato rimosso.",
         "referencedRowSkipped": "Il riferimento {{column}} punta a un record saltato. La riga è stata saltata.",
+        "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
         "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso."
       },

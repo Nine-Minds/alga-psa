@@ -3108,6 +3108,7 @@
         "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
         "referenceCleared": "Odwołanie {{column}} wskazuje na pominięty rekord. Odwołanie zostało usunięte.",
         "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
+        "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
         "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
       },
