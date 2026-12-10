@@ -134,7 +134,7 @@
   {
     "id": "F023",
     "description": "buildProactiveTicketChannelCard in teamsAdaptiveCards.ts renders Adaptive Card v1.5 for ticket_created, status_entered, customer_reply, and unassigned_escalation events with explicit unassigned-acknowledgment copy and inline actions: Claim & Acknowledge, Assign technician picker (Action.ShowCard), Change Status picker (Action.ShowCard), Add Note / Reply form (Action.ShowCard), and Open in AlgaPSA.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
@@ -146,7 +146,7 @@
   {
     "id": "F025",
     "description": "MicrosoftTeamsChatChannelProvider implements ChatChannelProvider and registers into the EE chat channel seam, posting proactive Adaptive Cards to Teams channels via Bot Framework, recording attempts in teams_notification_deliveries (destination_type = 'channel'), and returning actionable remediation when the bot is not installed in the target team.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
