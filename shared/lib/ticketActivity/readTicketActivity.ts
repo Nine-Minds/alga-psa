@@ -112,7 +112,9 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
-// Return text so pg's timestamp parser cannot truncate PostgreSQL microseconds.
+// Return text under a distinct alias so pg's Date parser cannot truncate
+// PostgreSQL microseconds AND Citus single-table query deparsing does not hit
+// `ORDER BY "<col>" is ambiguous` against `table.*`.
 function timelineTimestamp(conn: Knex | Knex.Transaction, column: string, alias: string): Knex.Raw {
   return conn.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, [column, alias]);
 }
@@ -128,7 +130,7 @@ export async function readTicketActivity(
 
   let q = tenantScopedTable(knex, 'ticket_audit_logs', tenant)
     .where({ ticket_id: ticketId })
-    .select('ticket_audit_logs.*', timelineTimestamp(knex, 'ticket_audit_logs.occurred_at', 'occurred_at'))
+    .select('ticket_audit_logs.*', timelineTimestamp(knex, 'ticket_audit_logs.occurred_at', 'occurred_at_iso'))
     .orderBy([
       { column: 'ticket_audit_logs.occurred_at', order: 'desc' },
       { column: 'audit_id', order: 'desc' },
@@ -171,10 +173,12 @@ function normalizeActivityRow(row: Record<string, unknown>): TicketActivityRow {
     actor_reference_id: (row.actor_reference_id as string | null) ?? null,
     actor_organization_name: (row.actor_organization_name as string | null) ?? null,
     source: row.source as string,
-    occurred_at:
-      row.occurred_at instanceof Date
-        ? row.occurred_at.toISOString()
-        : (row.occurred_at as string),
+    occurred_at: (() => {
+      const rawOccurredAt = row.occurred_at_iso ?? row.occurred_at;
+      return rawOccurredAt instanceof Date
+        ? rawOccurredAt.toISOString()
+        : (rawOccurredAt as string);
+    })(),
     changes:
       typeof changes === 'string' ? (JSON.parse(changes) as TicketActivityChanges) : (changes ?? {}),
     details:
@@ -309,7 +313,7 @@ export async function buildUnifiedTicketTimeline(
 
   let commentQuery = tenantScopedTable(knex, 'comments', tenant)
     .where({ ticket_id: ticketId })
-    .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at'));
+    .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at_iso'));
   if (!includeInternal) {
     commentQuery = commentQuery.where((qb) =>
       qb.where('is_internal', false).orWhereNull('is_internal'),
@@ -327,15 +331,18 @@ export async function buildUnifiedTicketTimeline(
   }));
 
   const commentEntries: TicketTimelineEntry[] = commentRows.map((row) => {
+    const { created_at_iso: createdAtIso, ...rest } = row;
+    const rawCreatedAt = createdAtIso ?? rest.created_at;
     const createdAt =
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : (row.created_at as string);
+      rawCreatedAt instanceof Date
+        ? rawCreatedAt.toISOString()
+        : (rawCreatedAt as string);
+    const comment = createdAtIso !== undefined ? { ...rest, created_at: createdAt } : rest;
     return {
       type: 'comment',
       occurredAt: createdAt,
       sortId: (row.comment_id as string) ?? '',
-      comment: row,
+      comment,
     };
   });
 

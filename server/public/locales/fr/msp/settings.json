@@ -923,7 +923,7 @@
           "notificationsDefaultWatchers": "Observateurs par défaut",
           "notificationsDefaultWatchersPlaceholder": "Sélectionner des utilisateurs...",
           "notificationsDefaultWatchersHelp": "Ajoutés à la liste de suivi de chaque nouveau ticket de ce tableau et notifiés de chaque mise à jour ultérieure.",
-          "notificationsTriggerRequired": "Chaque règle de notification nécessite au moins un déclencheur : la création d'un ticket, la réponse d'un client sur un ticket non assigné ou un statut.",
+          "notificationsTriggerRequired": "Chaque règle de notification nécessite au moins un déclencheur : création d'un ticket, réponse du client, réponse d'un client sur un ticket non assigné, statut ou escalade de ticket non assigné.",
           "notificationsRecipientRequired": "Chaque règle de notification doit avoir au moins un utilisateur, une équipe ou une adresse e-mail à notifier.",
           "notificationsFetchFailed": "Échec du chargement des paramètres de notification",
           "notificationsStatusRemapFailed": "Le tableau a été créé, mais le statut d'une règle de notification n'a pas pu être associé au nouveau tableau. Ajoutez à nouveau les règles de notification.",
@@ -936,7 +936,35 @@
           "statuses": "Priorités et statuts",
           "statusesHelp": "Priorité par défaut et statuts de ticket pour ce tableau",
           "display": "Affichage et comportement",
-          "displayHelp": "Chronomètre et type de tableau"
+          "displayHelp": "Chronomètre et type de tableau",
+          "notificationsTriggersLabel": "Déclencheurs",
+          "notificationsOnCustomerReply": "Le client répond à un ticket",
+          "notificationsEscalationLabel": "Escalade des tickets non assignés",
+          "notificationsEscalationHelp": "Assigner un ticket en accuse réception et arrête les rappels pour tickets non assignés.",
+          "notificationsEscalationThresholdLabel": "Seuil (minutes)",
+          "notificationsEscalationRepeatLabel": "Répéter toutes les (minutes)",
+          "notificationsEscalationRepeatPlaceholder": "Envoyer une fois",
+          "notificationsEscalationMaxRemindersLabel": "Nombre maximal de rappels",
+          "notificationsFiltersLabel": "Filtres",
+          "notificationsFilterOnlyUnassigned": "Uniquement si non assigné",
+          "notificationsFilterOnlyUnassignedPill": "Non assigné uniquement",
+          "notificationsFilterExcludeAutomated": "Exclure les alertes automatisées / RMM",
+          "notificationsFilterExcludeAutomatedHelp": "Ignorer les tickets issus d'outils RMM, d'alertes de surveillance, de planifications récurrentes ou d'e-mails automatisés.",
+          "notificationsFilterExcludeAutomatedPill": "Exclure les alertes automatisées",
+          "notificationsFilterPrioritiesLabel": "Priorités",
+          "notificationsFilterNoPriorities": "Aucune priorité de ticket n'est disponible pour ce tableau.",
+          "notificationsFilterCategoriesLabel": "Catégories",
+          "notificationsFilterNoCategoriesUnsaved": "Les catégories peuvent être sélectionnées une fois le tableau enregistré.",
+          "notificationsFilterNoCategories": "Aucune catégorie configurée pour ce tableau.",
+          "notificationsFilterOriginsLabel": "Origines du ticket",
+          "notificationsDeliveryChannelsLabel": "Canaux de diffusion",
+          "notificationsDeliverEmail": "Envoyer un e-mail",
+          "notificationsDeliverInApp": "Envoyer dans l'application et par notification push mobile",
+          "notificationsDeliveryChannelsHelp": "Décocher E-mail tout en gardant les notifications dans l'application et push mobiles activées envoie des notifications push natives Alga Mobile sans encombrer la boîte de réception.",
+          "notificationsEscalationThresholdInvalid": "Le seuil d'escalade des tickets non assignés doit être un nombre entier compris entre 5 et 10080 minutes.",
+          "notificationsEscalationRepeatInvalid": "L'intervalle de répétition de l'escalade doit être vide ou un nombre entier compris entre 5 et 10080 minutes.",
+          "notificationsEscalationMaxRemindersInvalid": "Le nombre maximal de rappels d'escalade doit être un nombre entier compris entre 1 et 20.",
+          "notificationsDeliveryPathRequired": "Chaque règle de notification nécessite un canal de diffusion actif pour ses destinataires (activez E-mail ou Dans l'application et push mobile)."
         },
         "saveChanges": "Enregistrer les modifications",
         "unsaved": "Non enregistré",
@@ -2614,7 +2642,9 @@
         "invalidSpreadsheet": "Cette feuille de calcul n'a pas pu être lue. Vérifiez qu'il s'agit d'un fichier CSV ou XLSX valide et réessayez.",
         "notAmpPackage": "Ce fichier n'est pas un paquet AMP. Téléversez un fichier .amp.",
         "unsupportedAmpFormat": "Ce paquet utilise un ancien format AMP (un simple fichier SQLite, AMP 1.x) qui n'est plus pris en charge. Exportez-le à nouveau au format AMP 2.",
-        "tooLarge": "Ce téléversement dépasse la taille maximale autorisée.",
+        "tooLarge": "La taille des paquets de migration ne doit pas dépasser {{megabytes}} Mo.",
+        "conversionTooLarge": "Les fichiers à convertir ne doivent pas dépasser {{megabytes}} Mo au total. Découpez cet export en imports plus petits et téléversez-les l’un après l’autre.",
+        "packageRejected": "Le paquet a été rejeté et aucun enregistrement n’a été préparé. Corrigez ces problèmes dans le paquet source et téléversez-le à nouveau :",
         "sizeMismatch": "Le téléversement ne s'est pas terminé. Veuillez réessayer.",
         "noRecognizedHeaders": "Aucune des colonnes de cette feuille de calcul n'a été reconnue. Vérifiez la ligne d'en-tête et réessayez.",
         "storageRejected": "Le serveur a rejeté ce téléversement. Demandez à votre administrateur de vérifier la configuration des types de fichiers du stockage.",
@@ -2630,6 +2660,7 @@
         "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
         "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
         "mspFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les huit flux indiqués avec leurs noms d’origine.",
+        "sourceFilesUnknown": "Certains fichiers téléversés ne sont plus disponibles : {{files}}. Sélectionnez-les à nouveau et relancez le téléversement.",
         "mspAccountInvalid": "Utilisez 1 à 80 lettres, chiffres, points, tirets bas ou tirets, en commençant par une lettre ou un chiffre.",
         "notAuthenticated": "Aucun utilisateur authentifié trouvé.",
         "noTenant": "Aucun locataire trouvé.",
@@ -2637,7 +2668,9 @@
         "preflightState": "La vérification préalable est impossible pour une tâche en arrière-plan à l’état « {{state}} ».",
         "cancelState": "Une tâche en arrière-plan à l’état « {{state}} » ne peut pas être annulée.",
         "cleanPreflightRequired": "Seule une tâche en arrière-plan ayant réussi la vérification préalable peut être exécutée. Lancez d’abord cette vérification.",
-        "schedulingFailed": "La planification de la tâche en arrière-plan de migration s’est terminée sans renvoyer son identifiant."
+        "schedulingFailed": "La planification de la tâche en arrière-plan de migration s’est terminée sans renvoyer son identifiant.",
+        "sourceTypeNotAllowed": "Ce type de fichier ne peut pas servir de source de migration. Envoyez des fichiers CSV, XLSX, JSON OData ou .amp.",
+        "uploadInterrupted": "L’envoi a été interrompu avant la fin. Sélectionnez à nouveau les fichiers et réessayez."
       },
       "carried": {
         "title": "Historique conservé",
@@ -2670,7 +2703,9 @@
           "entity": "Entité",
           "staged": "Préparés",
           "toCreate": "À créer",
+          "matched": "Correspondances",
           "toSkip": "À ignorer (déjà migrés)",
+          "conflicts": "Conflits",
           "blocked": "Bloqués"
         },
         "noStagedRecords": "Aucun enregistrement n’a été préparé à partir du paquet.",
@@ -2847,17 +2882,16 @@
       },
       "upload": {
         "title": "Téléverser un paquet de migration",
-        "tooLarge": "La taille des paquets de migration ne doit pas dépasser {{megabytes}} Mo.",
         "fileLabel": "Paquet ou feuille de calcul",
-        "fileHint": "AMP (.amp) ou CSV/XLSX, jusqu’à {{megabytes}} Mo. Les feuilles de calcul sont converties en paquet AMP avant la préparation ; rien n’est importé tant que vous n’exécutez pas la migration.",
+        "fileHint": "AMP (.amp) ou CSV/XLSX, jusqu’à {{megabytes}} Mo par fichier. Les feuilles de calcul et les exports source sont convertis en arrière-plan ; rien n’est importé avant que vous n’exécutiez la migration.",
+        "convertHint": "Les fichiers à convertir — feuilles de calcul et exports ConnectWise ou MSP Manager — ne doivent pas dépasser {{megabytes}} Mo au total. Un paquet .amp déjà constitué n’est pas soumis à cette limite.",
         "entityLabel": "Type d’enregistrements de la feuille de calcul",
-        "rejected": "Le paquet a été rejeté et aucun enregistrement n’a été préparé. Corrigez ces problèmes dans le paquet source et téléversez-le à nouveau :",
-        "stagedWithDiagnostics": "Le paquet a été préparé, mais certaines données sources nécessitent votre attention avant l’exécution de l’import :",
-        "continueToConfigure": "Passer à la configuration",
         "uploading": "Téléversement…",
         "submit": "Téléverser",
         "tableCaption": "(table : {{table}})",
-        "recordCaption": "(enregistrement : {{recordId}})"
+        "recordCaption": "(enregistrement : {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) ou CSV/XLSX. Les feuilles de calcul et les exports source sont convertis en arrière-plan ; rien n’est importé avant que vous n’exécutiez la migration.",
+        "progressOverall": "{{uploaded}} Mo sur {{total}} Mo envoyés"
       },
       "detail": {
         "source": "Source : {{system}}",
@@ -2869,7 +2903,12 @@
         "packageSuffix": "(paquet {{packageId}})",
         "inspectingRefresh": ". Cette vue s’actualise automatiquement.",
         "rejectedBody": "Ce paquet a été rejeté lors de l’inspection ; aucun enregistrement n’a été préparé et aucune donnée n’en sera importée. Corrigez le paquet dans le système source et téléversez-en un nouveau.",
-        "rejectionDetails": "Détails du rejet"
+        "rejectionDetails": "Détails du rejet",
+        "converting": "Les fichiers envoyés sont convertis et validés en arrière-plan",
+        "findings": "Ce que la validation a trouvé",
+        "failureDetails": "Détails de l’échec",
+        "conversionNotes": "Ce que la conversion a ignoré ou modifié",
+        "conversionNotesMore": "{{notes}} autres ne sont pas affichés."
       },
       "connectWise": {
         "instructions": "Sélectionnez ensemble les six exports CSV ConnectWise : companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Utilisez les en-têtes de colonnes documentés. Les dates et numéros d’origine des tickets, les dates des commentaires, les références aux contacts et la visibilité sont conservés.",
@@ -2880,6 +2919,7 @@
         "source": "Source de l’import",
         "generic": "Paquet AMP ou CSV/XLSX générique",
         "instructions": "Sélectionnez ensemble les huit fichiers MSP Manager : Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses et Users. Conservez leurs noms et les extensions .csv, .xlsx ou .json. Les dates, numéros de tickets, auteurs et visibilités des commentaires sont conservés.",
+        "workbook": "Vous pouvez aussi sélectionner un seul classeur Excel qui les contient dans des feuilles distinctes. Les feuilles sont identifiées par leur nom ou, si elles portent des noms génériques, par leurs colonnes.",
         "omissions": "Users fournit uniquement les noms des auteurs ; aucun utilisateur Alga n’est créé. Les temps saisis, pièces jointes, éléments de base de connaissances (dont les identifiants), services, factures, projets, files et affectations de techniciens ne sont pas importés.",
         "accountLabel": "Clé du compte source",
         "accountHelp": "Réutilisez cette clé pour chaque export du même compte MSP Manager, y compris les corrections. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
@@ -3050,6 +3090,7 @@
       },
       "states": {
         "uploaded": "Téléversée",
+        "converting": "Conversion en cours",
         "inspecting": "Inspection en cours",
         "needs_configuration": "Configuration requise",
         "rejected": "Rejetée",
@@ -3097,7 +3138,27 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Enregistrements sans organisation ({{entity}}) : {{count}}. Configurez un client par défaut pour ces enregistrements.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Enregistrements de sites sans les champs d’adresse requis : {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Enregistrements d’actifs sans les champs personnalisés requis : {{count}}. Complétez ces champs lors de la modification des actifs.",
-        "AMP_UNKNOWN_TABLE": "La table « {{table}} » ne fait pas partie d’AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "La table « {{table}} » ne fait pas partie d’AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Enregistrements présentant des conflits de rapprochement ({{entity}}) : {{count}}. Corrigez les données source avant d’appliquer.",
+        "ASSET_TAG_CONFLICT": "Enregistrements présentant des étiquettes d’actif en conflit ({{entity}}) : {{count}}. Corrigez les données source avant d’appliquer."
+      },
+      "failures": {
+        "memoryLimit": "Cet import a demandé plus de mémoire qu’une conversion ne peut en utiliser. Découpez l’export en fichiers plus petits et réessayez.",
+        "conversionTimeout": "La conversion de cet import a pris trop de temps et a été arrêtée. Découpez l’export en fichiers plus petits et réessayez.",
+        "conversionFailed": "Cet import n’a pas pu être converti. Vérifiez les fichiers d’export et réessayez.",
+        "workerUnavailable": "Cette installation ne peut pas exécuter la conversion de migration. Demandez à votre administration de vérifier le worker d’arrière-plan.",
+        "schedulingFailed": "La préparation n’a pas pu démarrer. Renvoyez les fichiers et demandez à votre administration de vérifier le worker d’arrière-plan.",
+        "preparationAbandoned": "La préparation de cet import s’est arrêtée avant la fin, généralement parce que le worker d’arrière-plan a redémarré. Renvoyez les fichiers.",
+        "packageRejected": "Le paquet converti n’a pas passé la validation. Rien n’a été préparé.",
+        "packageTooLarge": "Le paquet converti est plus volumineux que ce que cette installation accepte. Découpez l’export en imports plus petits.",
+        "sourceUnreadable": "L’un des fichiers envoyés n’a pas pu être lu. Exportez-le à nouveau et réessayez.",
+        "sourceMissing": "Les fichiers envoyés ne sont plus disponibles. Renvoyez-les.",
+        "spreadsheetUnrecognized": "Aucune colonne de cette feuille de calcul n’a été reconnue. Vérifiez la ligne d’en-tête et renvoyez le fichier.",
+        "unsupportedFormat": "Ce paquet utilise un ancien format AMP (un simple fichier SQLite, AMP 1.x) qui n’est plus pris en charge. Exportez-le à nouveau au format AMP 2.",
+        "noImportableRecords": "Cet import ne contenait aucun enregistrement exploitable.",
+        "checksumMismatch": "Le paquet stocké a changé après sa validation ; rien n’a été préparé. Renvoyez-le.",
+        "stagingFailed": "Le paquet validé n’a pas pu être préparé. Veuillez réessayer.",
+        "unknown": "Cet import n’a pas pu être préparé."
       }
     },
     "jobDetails": {
@@ -3222,7 +3283,6 @@
       "entityFallback": "ce rôle"
     },
     "adminDeleteDisabled": "Les rôles d’administrateur ne peuvent pas être supprimés, car ce sont des rôles système",
-    "seatRoleLocked": "Le rôle Seat Technician est géré par les sièges cogérés et ne peut pas être modifié.",
     "errors": {
       "createFailed": "Impossible de créer le rôle",
       "updateFailed": "Impossible de mettre à jour le rôle",
@@ -3674,7 +3734,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "Les autorisations du rôle administrateur ne peuvent pas être modifiées",
-      "seatRoleLocked": "Le rôle Seat Technician est géré par les sièges cogérés et ne peut pas être modifié.",
       "permissionsUpdated": "Autorisations mises à jour avec succès"
     },
     "title": "Gérer les autorisations",
@@ -4495,10 +4554,10 @@
       "missingFieldNamed": "Un champ obligatoire du rôle utilisateur est manquant : {{field}}.",
       "nameRequired": "Le nom du rôle est obligatoire.",
       "builtInRename": "Les rôles intégrés ne peuvent pas être renommés.",
-      "seatRoleLocked": "Le rôle Seat Technician est géré par les sièges cogérés et ne peut pas être modifié.",
       "duplicateName": "Un rôle nommé « {{name}} » existe déjà pour ce portail.",
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
-      "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci."
+      "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci.",
+      "managedRole": "Ce rôle est géré par Co-managed IT et ne peut pas être modifié ici."
     },
     "secrets": {
       "tenantContextMissing": "Le contexte du locataire est absent. Veuillez actualiser la page et réessayer.",
@@ -4997,5 +5056,15 @@
       "openMenu": "Ouvrir le menu",
       "inactive": "Inactif"
     }
+  },
+  "managedRole": {
+    "badge": "Géré par Co-managed IT",
+    "readOnlyNotice": "Alga gère ce rôle. Son nom, ses autorisations et ses membres ne peuvent pas être modifiés ici.",
+    "scopeHint": "Pour modifier les tableaux et projets auxquels un technicien a accès, modifiez l'accord de cogestion du client.",
+    "openArrangement": "Ouvrir Co-managed IT",
+    "permissionsLocked": "Les autorisations de {{role}} sont gérées par Co-managed IT et ne peuvent pas être modifiées ici.",
+    "viewDetails": "Voir les autorisations",
+    "detailsTitle": "{{role}} (lecture seule)",
+    "assignedHint": "Attribué via un poste de cogestion. Les changements d'accès se font sur l'accord du client."
   }
 }

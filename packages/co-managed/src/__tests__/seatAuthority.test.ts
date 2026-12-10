@@ -11,7 +11,8 @@ import {
 import { BUNDLE_RULE_ACTIONS, BUNDLE_RULE_RESOURCE_TYPES } from '@alga-psa/authorization/bundles/catalog';
 import {
   CO_MANAGED_SEAT_RESOLVER_ID, SEAT_AUTHORITY_ACTIONS, SEAT_AUTHORITY_POLICY, coManagedSeatAuthority, coManagedSeatResolver,
-  coManagedSeatRules, isCoManagedSeatSubject, unclassifiedSeatResourceTypes, type CoManagedSeatCondition,
+  coManagedSeatRules, coManagedSeatSubjectsPresent, isCoManagedSeatSubject, unclassifiedSeatResourceTypes,
+  type CoManagedSeatCondition,
 } from '../seatAuthority';
 
 // Slice S11 of the co-managed seat plan: T015 (F026, F027) and T016 (F028, F026).
@@ -237,6 +238,11 @@ describe('T015: a seat subject against every resource type and action in the ker
       expect(isCoManagedSeatSubject(subject)).toBe(false);
       expect(builtinResolversRestrict({ subject, resource: { type: 'billing', action: 'read' } })).toBe(false);
     }
+    // ...but the two are told apart by whether seat facts were loaded at all: the tenant probe loads
+    // them only where a seat subject exists, so a reader of a tenant without one costs no statement.
+    expect(coManagedSeatSubjectsPresent(noSeatRows)).toBe(true);
+    expect(coManagedSeatSubjectsPresent(mspStaff)).toBe(false);
+    expect(coManagedSeatSubjectsPresent(seat)).toBe(true);
   });
 
   it('list reads are narrowed the same way in SQL', () => {

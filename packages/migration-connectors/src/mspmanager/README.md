@@ -32,6 +32,14 @@ bare array. Spreadsheet headers may use any casing or separator
 (`Customer Id`, `customer_id`, `CustomerId` all resolve). All eight feeds must
 be present.
 
+Alternatively, one Excel workbook holding the feeds as separate worksheets: the
+single `.xlsx` in the directory that is not named after a feed. A worksheet
+named after a feed (any casing or separator) is that feed. Other worksheets are
+recognized by their columns: each must carry the feed's own id column and at
+least half of its mapped columns, and feeds are settled one at a time because a
+feed's id also appears in the feeds that reference it. Worksheets that match no
+feed are ignored. A feed present both as a file and as a worksheet is refused.
+
 Unmapped columns are not discarded: they are preserved as AMP
 `custom_field_values`, which an operator maps onto asset-type fields during
 configuration. Ids are GUIDs, so reference columns resolve directly against the

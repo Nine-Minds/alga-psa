@@ -146,6 +146,10 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'manufacturer',
     'model',
     'purchase_date',
+    // Additive in 2.1: canonical physical asset tag preserved verbatim on import
+    // instead of allocating a fresh sequence tag. Legacy `tag` remains accepted
+    // and resolves as `asset_tag ?? tag`.
+    'asset_tag',
   ],
   products: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,

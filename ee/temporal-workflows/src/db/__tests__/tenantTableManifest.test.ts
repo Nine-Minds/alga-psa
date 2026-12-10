@@ -38,10 +38,12 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 644 unique ordered names', () => {
+  it('has 647 unique ordered names, including board notification rule escalations before rules', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(644);
-    expect(new Set(order).size).toBe(644);
+    expect(order).toHaveLength(647);
+    expect(new Set(order).size).toBe(647);
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
   });
 
   it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {

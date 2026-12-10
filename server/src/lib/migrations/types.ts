@@ -1,10 +1,13 @@
-import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES } from '@alga-psa/migration-spec';
+import type { MigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
+import { type MigrationSourceType } from '@alga-psa/jobs/lib/migrations/sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
   | 'uploaded'
+  | 'converting'
   | 'inspecting'
   | 'needs_configuration'
   | 'rejected'
@@ -17,6 +20,42 @@ export type MigrationJobState =
   | 'completed_with_errors'
   | 'failed'
   | 'cancelled';
+
+/** What a generic spreadsheet's rows may represent. */
+export const MIGRATION_SPREADSHEET_ENTITY_TYPES = [
+  'organizations', 'locations', 'contacts', 'tickets', 'ticket_comments',
+  'assets', 'products', 'vendor_products',
+] as const;
+
+/**
+ * Where a migration job's records come from, and therefore what prepares them.
+ * Defined in `@alga-psa/jobs` because `migration_prepare` branches on it in the
+ * Temporal worker; re-exported here so the browser keeps one types barrel.
+ */
+export {
+  MIGRATION_SOURCE_TYPES,
+  isMigrationSourceType,
+  type MigrationSourceType,
+} from '@alga-psa/jobs/lib/migrations/sourceTypes';
+
+/**
+ * The source type behind a selection in the upload dialog.
+ *
+ * The dialog's first option covers two of these at once — "AMP package or
+ * generic CSV/XLSX" — because an operator who has a package and an operator who
+ * has a spreadsheet both start there. The file's own extension is what separates
+ * them: a `.amp` package is already an AMP 2 container and converts nothing,
+ * while a spreadsheet has to be converted and needs an entity type. Derived
+ * here, in the one place both the dialog and the endpoint's tests read, so the
+ * dialog cannot offer `.amp` and then ask the endpoint for a spreadsheet.
+ */
+export function migrationSourceTypeForSelection(
+  selected: MigrationSourceType,
+  fileNames: readonly string[],
+): MigrationSourceType {
+  if (selected !== 'generic') return selected;
+  return fileNames.length === 1 && /\.amp$/i.test(fileNames[0]) ? 'amp' : 'generic';
+}
 
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
 export interface TicketMigrationConfiguration {
@@ -68,6 +107,8 @@ export interface MigrationJobConfiguration {
 export interface MigrationJobSummary {
   migrationJobId: string;
   state: MigrationJobState;
+  /** Why preparation failed, when it did; the browser turns it into copy. */
+  failureCode: MigrationFailureCode | null;
   sourceFileName: string;
   packageId: string | null;
   sourceSystem: string | null;
@@ -88,7 +129,27 @@ export interface MigrationEntityProgress {
   failedCount: number;
 }
 
+/**
+ * One thing the converter noticed about the source: a row it skipped, a
+ * reference it could not resolve, a column it carried as a custom field. The
+ * package is valid — these are facts the operator has to read before applying.
+ */
+export interface MigrationConversionNote {
+  code: string;
+  message: string;
+  severity?: string;
+  entityType?: string;
+  sourceRow?: number;
+  params?: Record<string, string | number>;
+}
+
 export interface MigrationJobDetails extends MigrationJobSummary {
+  /** The converter's notes about this job's source, as persisted (bounded). */
+  conversionNotes: MigrationConversionNote[];
+  /** Notes before bounding, so a truncated list can say how many it left out. */
+  conversionNoteCount: number;
+  /** Validator findings behind a refusal, as persisted on the job (bounded). */
+  failureDiagnostics: AmpDiagnostic[];
   manifest: AmpManifest | null;
   configuration: MigrationJobConfiguration;
   error: string | null;
@@ -112,8 +173,59 @@ export interface PreflightEntityPlan {
   entityType: AmpEntityType;
   stagedCount: number;
   toCreate: number;
+  matched: number;
   toSkipIdentityMapped: number;
+  conflicts: number;
   blocked: number;
+}
+
+/** Planned reconciliation outcome persisted per staged record during preflight. */
+export type MigrationPlannedOutcome = 'matched' | 'new' | 'skipped' | 'conflict';
+
+/** Field ownership category used when computing reconciliation differences for matched records. */
+export type MigrationFieldOwnership = 'rmm_owned' | 'importer_owned' | 'fill_empty';
+
+/** Whether apply keeps the existing target value or applies the incoming staged value. */
+export type MigrationFieldResolution = 'keep_existing' | 'apply_incoming';
+
+/** One field-level difference between an existing matched row and a staged incoming record. */
+export interface MigrationPlannedFieldDifference {
+  field: string;
+  existingValue: unknown;
+  incomingValue: unknown;
+  ownership: MigrationFieldOwnership;
+  resolution: MigrationFieldResolution;
+}
+
+/** Ordered match keys evaluated by the migration planner's reconciliation engine. */
+export type MigrationMatchKey =
+  | 'identity_mapping'
+  | 'serial'
+  | 'mac'
+  | 'asset_tag'
+  | 'hostname_or_name'
+  | 'email'
+  | 'name'
+  | 'name_and_address'
+  | 'sku';
+
+/** One competing target row recorded when a staged record plans as `conflict`. */
+export interface MigrationConflictCandidate {
+  entityType: string;
+  entityId: string;
+  displayName?: string;
+}
+
+export interface MigrationOutcomeCountTotals {
+  matched: number;
+  new: number;
+  skipped: number;
+  conflict: number;
+}
+
+/** Job-level reconciliation summary persisted in `migration_jobs.planned_outcome_counts`. */
+export interface MigrationPlannedOutcomeCounts extends MigrationOutcomeCountTotals {
+  byEntity: Partial<Record<AmpEntityType, MigrationOutcomeCountTotals>>;
 }
 
 /**
@@ -259,9 +371,6 @@ export const MIGRATION_PHASE_ORDER: readonly AmpEntityType[] = orderedEntities()
 export function migrationPhaseFor(entityType: AmpEntityType): number {
   return MIGRATION_PHASE_ORDER.indexOf(entityType) + 1;
 }
-
-/** AMP packages get their own cap — deliberately not the legacy asset-CSV cap. */
-export const MAX_MIGRATION_PACKAGE_BYTES = AMP_LIMITS.packageBytes;
 
 export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
   if (raw === null || raw === undefined) {

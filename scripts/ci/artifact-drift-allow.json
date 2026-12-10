@@ -1273,5 +1273,25 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1tickets~1{id}~1materials/post/responses/201/content/application~1json/schema/$ref",
     "reason": "Ticket materials REST (S6, plan pl-ceb990d9): POST /api/v1/tickets/{id}/materials now documents its real 201 body, a {data: TicketMaterial} envelope with billing_mode, contract_id, contract_name and asset_ownership, instead of the generic WorkV1ApiSuccess. The wire response is unchanged apart from the added fields; only the schema went from untyped to typed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1migrations~1spreadsheet",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1migrations~1upload",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1migrations~1spreadsheet",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1migrations~1upload",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
   }
 ]

@@ -139,7 +139,8 @@
     "more": "Mais",
     "closeDialog": "Fechar caixa de diálogo",
     "insertField": "Inserir campo",
-    "clearSearch": "Limpar busca"
+    "clearSearch": "Limpar busca",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1795,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificações ({{unread}} não lidas)",
+    "unreadDot": "Notificações não lidas",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificação não lida",
+    "unreadCount_other": "{{count}} notificações não lidas",
+    "unreadCount_few": "{{count}} notificações não lidas",
+    "unreadCount_many": "{{count}} notificações não lidas",
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "detail": {

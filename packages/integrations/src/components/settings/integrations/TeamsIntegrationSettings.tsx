@@ -14,15 +14,22 @@ import {
   getMicrosoftIntegrationStatus,
   getTeamsAppPackageStatus,
   getTeamsIntegrationStatus,
+  listTeamsDiagnosticChannels,
   runTeamsDiagnostics,
   saveTeamsIntegrationSettings,
+  sendTeamsTestChannelCardAction,
   sendTeamsTestMessage,
   validateTeamsGraphCredentials,
   probeTeamsGraphPermissions,
   validateTeamsBotConnector,
+  validateTeamsChannelBotReadiness,
+  type TeamsChannelBotReadinessResult,
+  type TeamsDiagnosticChannel,
+  type TeamsDiagnosticChannelsResult,
   type TeamsGraphCredentialValidationResult,
   type TeamsGraphPermissionsProbeResult,
   type TeamsBotConnectorValidationResult,
+  type TeamsTestChannelCardResult,
 } from '../../../actions';
 import {
   AlertTriangle,
@@ -71,8 +78,13 @@ type TeamsFormState = {
 type TeamsCheckboxGroupField = 'enabledCapabilities' | 'notificationCategories' | 'allowedActions';
 
 const TEAMS_CAPABILITY_VALUES = ['personal_tab', 'personal_bot', 'group_chat_bot', 'channel_bot', 'message_extension', 'activity_notifications', 'guest_ticket_submission'] as const;
-const TEAMS_NOTIFICATION_VALUES = ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk'] as const;
-const TEAMS_ALLOWED_ACTION_VALUES = ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'] as const;
+const TEAMS_NOTIFICATION_VALUES = ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk', 'new_ticket'] as const;
+const TEAMS_ALLOWED_ACTION_VALUES = ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response', 'change_status'] as const;
+
+const TEAMS_OPT_IN_CAPABILITY_VALUES = new Set<string>(['group_chat_bot', 'channel_bot', 'guest_ticket_submission']);
+const TEAMS_OPT_IN_NOTIFICATION_VALUES = new Set<string>(['new_ticket']);
+const RAW_TEAMS_THREAD_ID_PATTERN = /(?:^|[\s/])19:[^/\s]+@thread\.(tacv2|skype)(?:;[^\s/]*)?(?:$|[\s/])/i;
+const RAW_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -81,7 +93,7 @@ function getTeamsCapabilityOptions(t: TranslateFn) {
     { value: 'personal_tab', label: t('integrations.teams.settings.capabilities.personalTab.label', { defaultValue: 'Personal tab' }), description: t('integrations.teams.settings.capabilities.personalTab.description', { defaultValue: 'Launch the PSA personal tab entry point.' }) },
     { value: 'personal_bot', label: t('integrations.teams.settings.capabilities.personalBot.label', { defaultValue: 'Personal bot' }), description: t('integrations.teams.settings.capabilities.personalBot.description', { defaultValue: 'Enable personal-scope bot commands for technicians.' }) },
     { value: 'group_chat_bot', label: t('integrations.teams.settings.capabilities.groupChatBot.label', { defaultValue: 'Group chat bot' }), description: t('integrations.teams.settings.capabilities.groupChatBot.description', { defaultValue: 'Allow the bot to respond in Teams group chats. Bot replies (including ticket details) are visible to every member of the chat.' }) },
-    { value: 'channel_bot', label: t('integrations.teams.settings.capabilities.channelBot.label', { defaultValue: 'Channel bot' }), description: t('integrations.teams.settings.capabilities.channelBot.description', { defaultValue: 'Allow the bot to respond when @mentioned in team channels. Bot replies (including ticket details) are visible to every channel member.' }) },
+    { value: 'channel_bot', label: t('integrations.teams.settings.capabilities.channelBot.label', { defaultValue: 'Channel bot' }), description: t('integrations.teams.settings.capabilities.channelBot.description', { defaultValue: 'Allow the bot to respond when @mentioned and post proactive interactive ticket cards in team channels. Channel messages and ticket details are visible to every channel member.' }) },
     { value: 'message_extension', label: t('integrations.teams.settings.capabilities.messageExtension.label', { defaultValue: 'Message extension' }), description: t('integrations.teams.settings.capabilities.messageExtension.description', { defaultValue: 'Enable lookup and message-driven PSA actions.' }) },
     { value: 'activity_notifications', label: t('integrations.teams.settings.capabilities.activityNotifications.label', { defaultValue: 'Activity notifications' }), description: t('integrations.teams.settings.capabilities.activityNotifications.description', { defaultValue: 'Deliver personal Teams activity-feed notifications.' }) },
     { value: 'guest_ticket_submission', label: t('integrations.teams.settings.capabilities.guestTicketSubmission.label', { defaultValue: 'Guest ticket submission' }), description: t('integrations.teams.settings.capabilities.guestTicketSubmission.description', { defaultValue: 'Let client contacts who message the bot submit tickets without signing in. Senders are matched to contacts by their verified Microsoft identity; unmatched senders are declined.' }) },
@@ -95,6 +107,7 @@ function getTeamsNotificationOptions(t: TranslateFn) {
     { value: 'approval_request', label: t('integrations.teams.settings.notifications.approvalRequest.label', { defaultValue: 'Approval requests' }), description: t('integrations.teams.settings.notifications.approvalRequest.description', { defaultValue: 'Notify approvers about pending decisions.' }) },
     { value: 'escalation', label: t('integrations.teams.settings.notifications.escalation.label', { defaultValue: 'Escalations' }), description: t('integrations.teams.settings.notifications.escalation.description', { defaultValue: 'Notify owners when work escalates.' }) },
     { value: 'sla_risk', label: t('integrations.teams.settings.notifications.slaRisk.label', { defaultValue: 'SLA risk' }), description: t('integrations.teams.settings.notifications.slaRisk.description', { defaultValue: 'Notify technicians when SLA risk thresholds are reached.' }) },
+    { value: 'new_ticket', label: t('integrations.teams.settings.notifications.newTicket.label', { defaultValue: 'New tickets' }), description: t('integrations.teams.settings.notifications.newTicket.description', { defaultValue: 'Notify technicians when new tickets are created.' }) },
   ];
 }
 
@@ -113,6 +126,7 @@ function getTeamsAllowedActionOptions(t: TranslateFn) {
     { value: 'reply_to_contact', label: t('integrations.teams.settings.actions.replyToContact.label', { defaultValue: 'Reply to contact' }), description: t('integrations.teams.settings.actions.replyToContact.description', { defaultValue: 'Allow customer-visible reply quick actions.' }) },
     { value: 'log_time', label: t('integrations.teams.settings.actions.logTime.label', { defaultValue: 'Log time' }), description: t('integrations.teams.settings.actions.logTime.description', { defaultValue: 'Allow time-entry quick actions.' }) },
     { value: 'approval_response', label: t('integrations.teams.settings.actions.approvalResponse.label', { defaultValue: 'Approval response' }), description: t('integrations.teams.settings.actions.approvalResponse.description', { defaultValue: 'Allow approve and reject quick actions.' }) },
+    { value: 'change_status', label: t('integrations.teams.settings.actions.changeStatus.label', { defaultValue: 'Change status' }), description: t('integrations.teams.settings.actions.changeStatus.description', { defaultValue: 'Allow ticket status change quick actions.' }) },
   ];
 }
 
@@ -312,11 +326,77 @@ function getDiagnosticsRecommendationText(recommendation: string, t: TranslateFn
   }
 }
 
+function getSafeChannelDisplayName(displayName: string | null | undefined, t: TranslateFn): string {
+  const trimmed = typeof displayName === 'string' ? displayName.trim() : '';
+  if (!trimmed || RAW_TEAMS_THREAD_ID_PATTERN.test(trimmed) || RAW_UUID_PATTERN.test(trimmed)) {
+    return t('integrations.teams.settings.diagnostics.channelTest.unnamedChannel', { defaultValue: 'Teams channel' });
+  }
+  return trimmed;
+}
+
+function getTestChannelCardResultText(
+  result: TeamsTestChannelCardResult,
+  channelName: string | null,
+  t: TranslateFn
+): string {
+  if (result.status === 'sent') {
+    return channelName
+      ? t('integrations.teams.settings.diagnostics.channelTest.result.sentToChannel', {
+          defaultValue: 'Teams test ticket card sent to {{channel}}.',
+          channel: channelName,
+        })
+      : t('integrations.teams.settings.diagnostics.channelTest.result.sent', {
+          defaultValue: 'Teams test ticket card sent.',
+        });
+  }
+
+  if (result.status === 'failed') {
+    return (
+      result.errorMessage
+      || result.detail
+      || t('integrations.teams.settings.diagnostics.channelTest.result.failed', {
+        defaultValue: 'Teams test ticket card failed.',
+      })
+    );
+  }
+
+  switch (result.reason) {
+    case 'integration_inactive':
+      return t('integrations.teams.settings.diagnostics.channelTest.result.integrationInactive', {
+        defaultValue: 'Activate the Teams integration before sending a test ticket card.',
+      });
+    case 'capability_disabled':
+      return t('integrations.teams.settings.diagnostics.channelTest.result.capabilityDisabled', {
+        defaultValue: 'Enable the Channel bot capability before sending a test ticket card.',
+      });
+    case 'missing_channel_id':
+      return t('integrations.teams.settings.diagnostics.channelTest.result.missingChannelId', {
+        defaultValue: 'Select a Teams channel before sending a test ticket card.',
+      });
+    case 'duplicate_delivery':
+      return t('integrations.teams.settings.diagnostics.channelTest.result.duplicateDelivery', {
+        defaultValue: 'The test ticket card was skipped as a duplicate delivery.',
+      });
+    case 'ee_unavailable':
+      return t('integrations.teams.settings.diagnostics.channelTest.result.eeUnavailable', {
+        defaultValue: 'Microsoft Teams integration is only available in Enterprise Edition.',
+      });
+    default:
+      return result.detail || t('integrations.teams.settings.diagnostics.channelTest.result.skipped', {
+        defaultValue: 'Teams test ticket card was skipped.',
+      });
+  }
+}
+
 function mapIntegrationToForm(integration?: TeamsIntegration | null): TeamsFormState {
   return {
     selectedProfileId: integration?.selectedProfileId ?? '',
-    enabledCapabilities: integration?.enabledCapabilities ?? [...TEAMS_CAPABILITY_VALUES],
-    notificationCategories: integration?.notificationCategories ?? [...TEAMS_NOTIFICATION_VALUES],
+    enabledCapabilities:
+      integration?.enabledCapabilities
+      ?? TEAMS_CAPABILITY_VALUES.filter((capability) => !TEAMS_OPT_IN_CAPABILITY_VALUES.has(capability)),
+    notificationCategories:
+      integration?.notificationCategories
+      ?? TEAMS_NOTIFICATION_VALUES.filter((category) => !TEAMS_OPT_IN_NOTIFICATION_VALUES.has(category)),
     notificationChannels: (integration?.notificationChannels ?? {}) as Record<string, TeamsNotificationChannelValue>,
     allowedActions: integration?.allowedActions ?? [...TEAMS_ALLOWED_ACTION_VALUES],
     defaultMeetingOrganizerUpn: integration?.defaultMeetingOrganizerUpn ?? '',
@@ -425,6 +505,19 @@ export function TeamsIntegrationSettings() {
   const [permissionsProbing, setPermissionsProbing] = React.useState(false);
   const [botValidation, setBotValidation] = React.useState<TeamsBotConnectorValidationResult | null>(null);
   const [botValidating, setBotValidating] = React.useState(false);
+  const [channelReadiness, setChannelReadiness] = React.useState<TeamsChannelBotReadinessResult | null>(null);
+  const [channelReadinessLoading, setChannelReadinessLoading] = React.useState(false);
+  const [channelReadinessError, setChannelReadinessError] = React.useState<string | null>(null);
+  const [channelDiscoveryResult, setChannelDiscoveryResult] = React.useState<TeamsDiagnosticChannelsResult | null>(null);
+  const [channelsLoading, setChannelsLoading] = React.useState(false);
+  const [channelDiscoveryError, setChannelDiscoveryError] = React.useState<string | null>(null);
+  const [selectedTestChannelId, setSelectedTestChannelId] = React.useState<string>('');
+  const [testChannelCardLoading, setTestChannelCardLoading] = React.useState(false);
+  const [testChannelCardResult, setTestChannelCardResult] = React.useState<{
+    result: TeamsTestChannelCardResult;
+    channelName: string | null;
+  } | null>(null);
+  const [testChannelCardError, setTestChannelCardError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -634,6 +727,79 @@ export function TeamsIntegrationSettings() {
     }
   }, [packageStatus, t]);
 
+  const handleCheckChannelReadiness = React.useCallback(async () => {
+    setChannelReadinessLoading(true);
+    setChannelReadinessError(null);
+
+    try {
+      const result = await validateTeamsChannelBotReadiness();
+      setChannelReadiness(result);
+    } catch (err: any) {
+      setChannelReadinessError(
+        err?.message || t('integrations.teams.settings.diagnostics.channelReadiness.error', {
+          defaultValue: 'Failed to check Teams channel readiness',
+        })
+      );
+    } finally {
+      setChannelReadinessLoading(false);
+    }
+  }, [t]);
+
+  const handleLoadDiagnosticChannels = React.useCallback(async () => {
+    setChannelsLoading(true);
+    setChannelDiscoveryError(null);
+    setTestChannelCardResult(null);
+    setTestChannelCardError(null);
+
+    try {
+      const result = await listTeamsDiagnosticChannels();
+      setChannelDiscoveryResult(result);
+      setSelectedTestChannelId((current) => {
+        if (current && result.channels.some((channel) => channel.channelId === current)) {
+          return current;
+        }
+        const preferred = result.channels.find((channel) => channel.botInstalled) ?? result.channels[0];
+        return preferred ? preferred.channelId : '';
+      });
+    } catch (err: any) {
+      setChannelDiscoveryError(
+        err?.message || t('integrations.teams.settings.diagnostics.channelTest.errors.loadChannels', {
+          defaultValue: 'Failed to load Microsoft Teams channels',
+        })
+      );
+    } finally {
+      setChannelsLoading(false);
+    }
+  }, [t]);
+
+  const handleSendTestChannelCard = React.useCallback(async (channel: TeamsDiagnosticChannel | null) => {
+    if (!channel) {
+      return;
+    }
+
+    setTestChannelCardLoading(true);
+    setTestChannelCardError(null);
+    setTestChannelCardResult(null);
+
+    const safeLabel = getSafeChannelDisplayName(channel.displayName, t);
+    try {
+      const result = await sendTeamsTestChannelCardAction({
+        channelId: channel.channelId,
+        containerId: channel.teamId,
+        displayName: safeLabel,
+      });
+      setTestChannelCardResult({ result, channelName: safeLabel });
+    } catch (err: any) {
+      setTestChannelCardError(
+        err?.message || t('integrations.teams.settings.diagnostics.channelTest.errors.sendCard', {
+          defaultValue: 'Failed to send Teams test ticket card',
+        })
+      );
+    } finally {
+      setTestChannelCardLoading(false);
+    }
+  }, [t]);
+
   const handleRunDiagnostics = React.useCallback(async () => {
     setDiagnosticsLoading(true);
     setDiagnosticsError(null);
@@ -699,6 +865,26 @@ export function TeamsIntegrationSettings() {
       setBotValidating(false);
     }
   }, [t]);
+
+  const discoveredChannels = channelDiscoveryResult?.channels ?? [];
+  const selectedTestChannel = discoveredChannels.find((channel) => channel.channelId === selectedTestChannelId) ?? null;
+  const testChannelSelectOptions = React.useMemo(
+    () =>
+      discoveredChannels.map((channel) => {
+        const label = getSafeChannelDisplayName(channel.displayName, t);
+        return {
+          value: channel.channelId,
+          label,
+          textValue: label,
+          dropdownHint: channel.botInstalled
+            ? undefined
+            : t('integrations.teams.settings.diagnostics.channelTest.notInstalledBadge', {
+                defaultValue: 'App not installed',
+              }),
+        };
+      }),
+    [discoveredChannels, t]
+  );
 
   const recentDeliveryStep = diagnosticsReport?.steps.find((step) => step.id === 'recent_delivery_health');
   const recentDeliveryData = recentDeliveryStep?.data as {
@@ -825,6 +1011,31 @@ export function TeamsIntegrationSettings() {
                     </li>
                   ))}
                 </ul>
+                {permissionsProbe.channelDiscoveryPermissions && permissionsProbe.channelDiscoveryPermissions.length > 0 ? (
+                  <div id="teams-wizard-channel-discovery-permissions" className="space-y-1.5 pt-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      {t('integrations.teams.settings.wizard.validate.channelDiscoveryTitle', {
+                        defaultValue: 'Channel discovery permissions (for Teams channel notifications)',
+                      })}
+                    </div>
+                    <ul className="space-y-1">
+                      {permissionsProbe.channelDiscoveryPermissions.map((entry) => (
+                        <li
+                          key={entry.permission}
+                          id={`teams-permission-${permissionSlug(entry.permission)}`}
+                          className="flex items-center justify-between gap-3 rounded-md border bg-muted/10 px-3 py-1.5"
+                        >
+                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <Badge variant={entry.granted ? 'success' : 'error'}>
+                            {entry.granted
+                              ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
+                              : t('integrations.teams.settings.wizard.validate.permissionMissing', { defaultValue: 'Missing' })}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1497,6 +1708,266 @@ export function TeamsIntegrationSettings() {
               ) : null}
             </div>
           ) : null}
+
+          <div id="teams-channel-diagnostics" className="space-y-4 border-t pt-4">
+            <div className="space-y-1">
+              <div className="text-sm font-medium">
+                {t('integrations.teams.settings.diagnostics.channelReadiness.title', {
+                  defaultValue: 'Channel readiness & test ticket card',
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t('integrations.teams.settings.diagnostics.channelReadiness.description', {
+                  defaultValue: 'Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.',
+                })}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Button
+                id="teams-check-channel-readiness"
+                variant="secondary"
+                onClick={() => void handleCheckChannelReadiness()}
+                disabled={channelReadinessLoading || diagnosticsDisabled}
+              >
+                <ShieldCheck className="mr-2 h-4 w-4" />
+                {channelReadinessLoading
+                  ? t('integrations.teams.settings.diagnostics.channelReadiness.checking', { defaultValue: 'Checking...' })
+                  : t('integrations.teams.settings.diagnostics.channelReadiness.check', { defaultValue: 'Check channel readiness' })}
+              </Button>
+              <Button
+                id="teams-load-channels"
+                variant="outline"
+                onClick={() => void handleLoadDiagnosticChannels()}
+                disabled={channelsLoading || diagnosticsDisabled}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {channelsLoading
+                  ? t('integrations.teams.settings.diagnostics.channelTest.loadingChannels', { defaultValue: 'Loading channels...' })
+                  : channelDiscoveryResult
+                    ? t('integrations.teams.settings.diagnostics.channelTest.refreshChannels', { defaultValue: 'Refresh channels' })
+                    : t('integrations.teams.settings.diagnostics.channelTest.loadChannels', { defaultValue: 'Load channels' })}
+              </Button>
+            </div>
+
+            {channelReadinessError ? (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>{channelReadinessError}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {channelReadiness ? (
+              <div id="teams-channel-readiness-result" className="space-y-3 rounded-md border bg-muted/10 p-3">
+                <Alert
+                  variant={
+                    channelReadiness.status === 'ok'
+                      ? 'default'
+                      : channelReadiness.status === 'setup_required'
+                        ? 'warning'
+                        : 'destructive'
+                  }
+                >
+                  {channelReadiness.status === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+                  <AlertDescription>{channelReadiness.message}</AlertDescription>
+                </Alert>
+
+                <div id="teams-channel-readiness-summary" className="flex flex-wrap gap-2">
+                  <Badge variant={channelReadiness.checks.channelBotEnabled ? 'success' : 'warning'}>
+                    {channelReadiness.checks.channelBotEnabled
+                      ? t('integrations.teams.settings.diagnostics.channelReadiness.channelBotEnabled', {
+                          defaultValue: 'Channel bot enabled',
+                        })
+                      : t('integrations.teams.settings.diagnostics.channelReadiness.channelBotDisabled', {
+                          defaultValue: 'Channel bot disabled',
+                        })}
+                  </Badge>
+                  <Badge variant={channelReadiness.checks.hasInstalledChannels ? 'success' : 'warning'}>
+                    {channelReadiness.installedChannelCount > 0
+                      ? t('integrations.teams.settings.diagnostics.channelReadiness.installedChannels', {
+                          defaultValue: '{{count}} installed channels',
+                          count: channelReadiness.installedChannelCount,
+                        })
+                      : t('integrations.teams.settings.diagnostics.channelReadiness.noInstalledChannels', {
+                          defaultValue: 'No installed channels yet',
+                        })}
+                  </Badge>
+                </div>
+
+                {channelReadiness.permissions.length > 0 ? (
+                  <div id="teams-channel-discovery-permissions" className="space-y-1.5">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      {t('integrations.teams.settings.diagnostics.channelReadiness.permissionsTitle', {
+                        defaultValue: 'Graph channel-discovery permissions',
+                      })}
+                    </div>
+                    <ul className="space-y-1">
+                      {channelReadiness.permissions.map((entry) => (
+                        <li
+                          key={entry.permission}
+                          id={`teams-channel-permission-${permissionSlug(entry.permission)}`}
+                          className="flex items-center justify-between gap-3 rounded-md border bg-background px-3 py-1.5"
+                        >
+                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <Badge variant={entry.granted ? 'success' : 'error'}>
+                            {entry.granted
+                              ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
+                              : t('integrations.teams.settings.wizard.validate.permissionMissing', { defaultValue: 'Missing' })}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {channelReadiness.remediationMessages.length > 0 ? (
+                  <div id="teams-channel-readiness-remediation" className="space-y-1">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      {t('integrations.teams.settings.diagnostics.channelReadiness.remediationTitle', {
+                        defaultValue: 'Next steps',
+                      })}
+                    </div>
+                    <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                      {channelReadiness.remediationMessages.map((message) => (
+                        <li key={message}>{message}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div id="teams-test-channel-card-section" className="space-y-3 rounded-md border p-3">
+              {channelDiscoveryError ? (
+                <Alert id="teams-channel-discovery-error" variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>{channelDiscoveryError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {channelDiscoveryResult?.status === 'missing_permissions' && channelDiscoveryResult.remediation ? (
+                <Alert id="teams-channel-discovery-remediation" variant="warning">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription className="space-y-2">
+                    <div>{channelDiscoveryResult.remediation.message}</div>
+                    {channelDiscoveryResult.remediation.missingPermissions.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {channelDiscoveryResult.remediation.missingPermissions.map((permission) => (
+                          <Badge key={permission} variant="warning">
+                            {permission}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              {channelDiscoveryResult && (channelDiscoveryResult.status === 'graph_error' || channelDiscoveryResult.status === 'profile_not_ready') && channelDiscoveryResult.errorMessage ? (
+                <Alert id="teams-channel-discovery-error" variant="warning">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>{channelDiscoveryResult.errorMessage}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {channelDiscoveryResult && discoveredChannels.length === 0 ? (
+                <p id="teams-test-channel-empty" className="text-xs text-muted-foreground">
+                  {t('integrations.teams.settings.diagnostics.channelTest.empty', {
+                    defaultValue: 'No Teams channels found yet. Install the AlgaPSA app in a team or grant Team.ReadBasic.All and Channel.ReadBasic.All permissions, then refresh channels.',
+                  })}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-[14rem] flex-1 space-y-1.5">
+                  <Label htmlFor="teams-test-channel-select">
+                    {t('integrations.teams.settings.diagnostics.channelTest.channelLabel', {
+                      defaultValue: 'Target Teams channel',
+                    })}
+                  </Label>
+                  <CustomSelect
+                    id="teams-test-channel-select"
+                    options={testChannelSelectOptions}
+                    value={selectedTestChannelId || undefined}
+                    onValueChange={(value) => {
+                      setSelectedTestChannelId(value);
+                      setTestChannelCardResult(null);
+                      setTestChannelCardError(null);
+                    }}
+                    placeholder={t('integrations.teams.settings.diagnostics.channelTest.channelPlaceholder', {
+                      defaultValue: 'Select a Teams channel',
+                    })}
+                    disabled={diagnosticsDisabled || channelsLoading || discoveredChannels.length === 0}
+                  />
+                </div>
+                <Button
+                  id="teams-send-test-channel-card"
+                  className="shrink-0 whitespace-nowrap"
+                  onClick={() => void handleSendTestChannelCard(selectedTestChannel)}
+                  disabled={diagnosticsDisabled || testChannelCardLoading || !selectedTestChannel}
+                >
+                  <Send className="mr-2 h-4 w-4 shrink-0" />
+                  {testChannelCardLoading
+                    ? t('integrations.teams.settings.diagnostics.channelTest.sending', { defaultValue: 'Sending...' })
+                    : t('integrations.teams.settings.diagnostics.channelTest.sendButton', { defaultValue: 'Send test ticket card' })}
+                </Button>
+              </div>
+
+              {selectedTestChannel ? (
+                <div id="teams-test-channel-bot-status" className="flex flex-wrap items-center gap-2 text-xs">
+                  {selectedTestChannel.botInstalled ? (
+                    <Badge variant="success">
+                      {t('integrations.teams.settings.diagnostics.channelTest.botInstalledBadge', {
+                        defaultValue: 'Bot installed',
+                      })}
+                    </Badge>
+                  ) : (
+                    <div id="teams-test-channel-bot-not-installed" className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                      <Badge variant="warning">
+                        {t('integrations.teams.settings.diagnostics.channelTest.notInstalledBadge', {
+                          defaultValue: 'App not installed',
+                        })}
+                      </Badge>
+                      <span>
+                        {t('integrations.teams.settings.diagnostics.channelTest.notInstalledHint', {
+                          defaultValue: 'Install the AlgaPSA Teams app in this team before posting proactive ticket cards to this channel.',
+                        })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {testChannelCardError ? (
+                <Alert id="teams-test-channel-card-result" variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>{testChannelCardError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {testChannelCardResult ? (
+                <Alert
+                  id="teams-test-channel-card-result"
+                  variant={
+                    testChannelCardResult.result.status === 'failed'
+                      ? 'destructive'
+                      : testChannelCardResult.result.status === 'skipped'
+                        ? 'warning'
+                        : 'default'
+                  }
+                >
+                  {testChannelCardResult.result.status === 'sent' ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4" />
+                  )}
+                  <AlertDescription>
+                    {getTestChannelCardResultText(testChannelCardResult.result, testChannelCardResult.channelName, t)}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+            </div>
+          </div>
         </CardContent>
       </Card>
 

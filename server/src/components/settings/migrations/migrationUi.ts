@@ -4,7 +4,11 @@ import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
-} from '@/lib/migrations/migrationUploadErrors';
+} from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
+import {
+  MIGRATION_FAILURE_CODES,
+  type MigrationFailureCode,
+} from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import type {
   MigrationEntityProgress,
   MigrationJobState,
@@ -20,6 +24,7 @@ export interface MigrationStateBadge {
 
 export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBadge> = {
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
+  converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
   needs_configuration: { label: 'Needs configuration', variant: 'warning' },
   rejected: { label: 'Rejected', variant: 'error' },
@@ -298,6 +303,7 @@ export const MIGRATION_STEP_LABELS: Record<MigrationStep, string> = {
 export function migrationStepForState(state: MigrationJobState): MigrationStep | null {
   switch (state) {
     case 'uploaded':
+    case 'converting':
     case 'inspecting':
       return 'inspect';
     case 'needs_configuration':
@@ -323,6 +329,7 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
 export function migrationStepsAvailable(state: MigrationJobState): MigrationStep[] {
   switch (state) {
     case 'uploaded':
+    case 'converting':
     case 'inspecting':
       return ['inspect'];
     case 'needs_configuration':
@@ -346,7 +353,7 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
 
 /** States that change on their own and therefore warrant polling. */
 export function isMigrationStateTransient(state: MigrationJobState): boolean {
-  return ['uploaded', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
+  return ['uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
 }
 
 /** Trigger a browser download of in-memory text (CSV/JSON report exports). */
@@ -513,9 +520,20 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.unsupportedAmpFormat',
     defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
   },
+  // The caller supplies {{megabytes}}.
   AMP_LIMIT_EXCEEDED: {
     key: 'importExport.migration.errors.tooLarge',
-    defaultValue: 'This upload is larger than the maximum allowed size.',
+    defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
+  },
+  // The conversion ceiling, not the storage one; the caller supplies {{megabytes}}.
+  AMP_CONVERSION_SIZE_EXCEEDED: {
+    key: 'importExport.migration.errors.conversionTooLarge',
+    defaultValue: 'Files that have to be converted must total {{megabytes}} MB or less. Split this export into smaller imports and upload them one after another.',
+  },
+  // The caller supplies {{files}}.
+  AMP_SOURCE_FILES_UNKNOWN: {
+    key: 'importExport.migration.errors.sourceFilesUnknown',
+    defaultValue: 'Some uploaded files are no longer available: {{files}}. Select the files again and retry the upload.',
   },
   AMP_UPLOAD_SIZE_MISMATCH: {
     key: 'importExport.migration.errors.sizeMismatch',
@@ -524,6 +542,11 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS: {
     key: 'importExport.migration.errors.noRecognizedHeaders',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and try again.',
+  },
+  // Shown as the heading above the returned diagnostics.
+  AMP_PACKAGE_REJECTED: {
+    key: 'importExport.migration.errors.packageRejected',
+    defaultValue: 'The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:',
   },
   AMP_PACKAGE_NO_IMPORTABLE_RECORDS: {
     key: 'importExport.migration.errors.noImportableRecords',
@@ -540,6 +563,14 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_UPLOAD_FAILED: {
     key: 'importExport.migration.errors.uploadFailed',
     defaultValue: 'The package could not be uploaded. Please try again.',
+  },
+  AMP_SOURCE_TYPE_NOT_ALLOWED: {
+    key: 'importExport.migration.errors.sourceTypeNotAllowed',
+    defaultValue: 'That file type cannot be used as a migration source. Upload CSV, XLSX, OData JSON or .amp files.',
+  },
+  AMP_UPLOAD_INTERRUPTED: {
+    key: 'importExport.migration.errors.uploadInterrupted',
+    defaultValue: 'The upload was interrupted before it finished. Select the files again and retry.',
   },
 };
 
@@ -559,6 +590,86 @@ export function migrationUploadErrorCopy(code: string): MigrationUploadErrorCopy
 
 /** Every code the routes emit, exposed so a test can assert copy coverage. */
 export const MIGRATION_UPLOAD_CODES: readonly MigrationUploadErrorCode[] = MIGRATION_UPLOAD_ERROR_CODES;
+
+/**
+ * Why preparing a job failed, in the operator's language (F032). The job row
+ * carries a code; this is the only place it becomes a sentence.
+ */
+const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorCopy> = {
+  memory_limit: {
+    key: 'importExport.migration.failures.memoryLimit',
+    defaultValue: 'This import needed more memory than one conversion may use. Split the export into smaller files and try again.',
+  },
+  conversion_timeout: {
+    key: 'importExport.migration.failures.conversionTimeout',
+    defaultValue: 'Converting this import took too long and was stopped. Split the export into smaller files and try again.',
+  },
+  conversion_failed: {
+    key: 'importExport.migration.failures.conversionFailed',
+    defaultValue: 'This import could not be converted. Check the export files and try again.',
+  },
+  conversion_worker_unavailable: {
+    key: 'importExport.migration.failures.workerUnavailable',
+    defaultValue: 'This deployment cannot run migration conversion. Ask your administrator to check the background worker.',
+  },
+  scheduling_failed: {
+    key: 'importExport.migration.failures.schedulingFailed',
+    defaultValue: 'Preparation could not be started. Upload the files again, and ask your administrator to check the background worker.',
+  },
+  preparation_abandoned: {
+    key: 'importExport.migration.failures.preparationAbandoned',
+    defaultValue: 'Preparing this import stopped before it finished, usually because the background worker restarted. Upload the files again.',
+  },
+  package_rejected: {
+    key: 'importExport.migration.failures.packageRejected',
+    defaultValue: 'The converted package did not pass validation. Nothing was staged.',
+  },
+  package_too_large: {
+    key: 'importExport.migration.failures.packageTooLarge',
+    defaultValue: 'The converted package is larger than this deployment accepts. Split the export into smaller imports.',
+  },
+  source_unreadable: {
+    key: 'importExport.migration.failures.sourceUnreadable',
+    defaultValue: 'One of the uploaded files could not be read. Export it again and retry.',
+  },
+  source_missing: {
+    key: 'importExport.migration.failures.sourceMissing',
+    defaultValue: 'The uploaded files are no longer available. Upload them again.',
+  },
+  spreadsheet_unrecognized: {
+    key: 'importExport.migration.failures.spreadsheetUnrecognized',
+    defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
+  },
+  unsupported_format: {
+    key: 'importExport.migration.failures.unsupportedFormat',
+    defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
+  },
+  no_importable_records: {
+    key: 'importExport.migration.failures.noImportableRecords',
+    defaultValue: 'This import contained no records that could be staged.',
+  },
+  checksum_mismatch: {
+    key: 'importExport.migration.failures.checksumMismatch',
+    defaultValue: 'The stored package changed after it was validated, so nothing was staged. Upload it again.',
+  },
+  staging_failed: {
+    key: 'importExport.migration.failures.stagingFailed',
+    defaultValue: 'The validated package could not be staged. Please try again.',
+  },
+};
+
+/** The translated reason a job failed, or null when it carries no code. */
+export function migrationFailureMessage(
+  code: string | null | undefined,
+  translate: MigrationTranslate,
+): string | null {
+  if (!code || !Object.hasOwn(MIGRATION_FAILURE_COPY, code)) return null;
+  const copy = MIGRATION_FAILURE_COPY[code as MigrationFailureCode];
+  return translate(copy.key, { defaultValue: copy.defaultValue });
+}
+
+/** Every failure code, exposed so a test can assert copy coverage. */
+export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {
@@ -731,6 +842,8 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Location records missing required address fields: {{count}}.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
+  RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Fix the source data before applying.',
+  ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Fix the source data before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
 };
 const COUNTED_DIAGNOSTICS = new Set([
@@ -738,7 +851,9 @@ const COUNTED_DIAGNOSTICS = new Set([
   'VENDOR_PRODUCT_UNRESOLVED',
   'ORPHAN_NO_DEFAULT_CLIENT',
   'LOCATION_REQUIRED_ADDRESS_MISSING',
-  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING'
+  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING',
+  'RECONCILIATION_CONFLICT',
+  'ASSET_TAG_CONFLICT',
 ]);
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
@@ -748,7 +863,7 @@ export function migrationDiagnosticMessage(
 ): string {
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
       (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
-      (diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' && !diagnostic.entityType) ||
+      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
       (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and

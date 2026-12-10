@@ -99,6 +99,13 @@
         "validationFailed": "Det gick inte att validera raderingen. Försök igen.",
         "error": "Det gick inte att radera mallen",
         "entityFallback": "den här enkätmallen"
+      },
+      "form": {
+        "title": "Svarsformulär",
+        "description": "Betygsfrågan, eventuella följdfrågor och sidans färger finns i formulärdesignern.",
+        "design": "Utforma formulär",
+        "designDenied": "Endast en administratör kan ändra det här formuläret. Be en administratör att öppna formulärdesignern.",
+        "afterCreate": "Spara mallen först och utforma sedan dess formulär."
       }
     },
     "triggerList": {
@@ -174,8 +181,20 @@
       },
       "noTemplates": "Skapa en enkätmall innan du lägger till utlösare.",
       "prioritiesMixed": "De valda tavlorna använder olika prioritetstyper. Alla prioriteter visas.",
+      "statusesScoped": "Endast statusar från de valda tavlorna visas.",
       "errors": {
         "reference": "Det gick inte att läsa in utlösaralternativen. Försök igen."
+      }
+    },
+    "form": {
+      "loading": "Laddar svarsformuläret…",
+      "loadFailedTitle": "Det gick inte att öppna formuläret",
+      "notFound": "Den här enkätmallen finns inte längre.",
+      "publishBlocked": "Åtgärda frågorna nedan och publicera sedan.",
+      "defaults": {
+        "promptText": "Hur skulle du bedöma din supportupplevelse?",
+        "commentPrompt": "Ytterligare kommentarer (valfritt)",
+        "thankYouText": "Tack för din återkoppling!"
       }
     }
   },
@@ -194,7 +213,14 @@
     "retryButton": "Försök igen",
     "selectRatingError": "Välj ett betyg innan du skickar in.",
     "errorMessage": "Det gick inte att registrera din återkoppling. Försök igen.",
-    "supportMessage": "Kontakta din tekniker om du har frågor."
+    "supportMessage": "Kontakta din tekniker om du har frågor.",
+    "prefillNotice": "Du valde {{mark}} {{label}}. Det är inte skickat än: tryck på {{submit}} för att skicka.",
+    "validation": {
+      "required": "Den här frågan behöver ett svar.",
+      "invalid": "Se över svaret."
+    },
+    "selectPlaceholder": "Välj ett alternativ",
+    "datePlaceholder": "Välj ett datum"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -266,7 +292,8 @@
         "ticket": "Ärende",
         "rating": "Betyg",
         "comment": "Kommentar",
-        "project": "Projekt"
+        "project": "Projekt",
+        "answers": "Svar"
       },
       "fallbacks": {
         "unknown": "Okänd",
@@ -286,7 +313,7 @@
         "responseRate": "Svarsfrekvens",
         "averageRating": "Genomsnittligt betyg",
         "outstanding": "Obesvarade inbjudningar",
-        "negative": "Negativa svar (högst 2 stjärnor)"
+        "negative": "Negativa svar (nedersta 40 % av skalan)"
       },
       "badges": {
         "awaitingResponses": "Väntar på svar",
@@ -347,7 +374,16 @@
         "assignedTo": "Tilldelat till: {{name}}",
         "project": "Projekt {{project}}"
       }
-    }
+    },
+    "questionDistributions": {
+      "title": "Svar per fråga",
+      "empty": "Inga svar ännu på en fråga med en lista av alternativ. Lägg till en i formulärdesignern, så räknas de här.",
+      "answerCount_one": "{{count}} svar",
+      "answerCount_other": "{{count}} svar",
+      "answerCount_few": "{{count}} svar",
+      "answerCount_many": "{{count}} svar"
+    },
+    "loadFailed": "Kunde inte läsa in enkätdata."
   },
   "analytics": {
     "filters": {
@@ -443,7 +479,8 @@
       "technician": "Tekniker",
       "submitted": "Inskickat",
       "comment": "Kommentar",
-      "subject": "Ärende / projekt"
+      "subject": "Ärende / projekt",
+      "answers": "Svar"
     },
     "metrics": {
       "invitations": "Inbjudningar",
@@ -497,7 +534,18 @@
       "alreadyCompleted": "Den här enkäten har redan besvarats.",
       "missingField": "Ett obligatoriskt återkopplingsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt återkopplingsfält saknas: {{field}}.",
-      "invalidData": "Enkätsvarets data är ogiltiga. Granska din återkoppling och försök igen."
+      "invalidData": "Enkätsvarets data är ogiltiga. Granska din återkoppling och försök igen.",
+      "answerInvalid": "Se över ditt svar på ”{{field}}” och försök igen."
+    },
+    "form": {
+      "ratingMissing": "Ett enkätformulär måste innehålla en betygsfråga.",
+      "ratingDuplicated": "Ett enkätformulär kan bara innehålla en betygsfråga.",
+      "ratingOptional": "Betygsfrågan ställs alltid och kan inte vara frivillig.",
+      "ratingConditional": "Betygsfrågan kan inte visas villkorligt.",
+      "unsupportedType": "Ett enkätformulär kan inte använda en fråga av typen ”{{type}}”: svarssidan är offentlig.",
+      "unsupportedOptionSource": "Ett enkätformulär kan inte hämta sina alternativ från din organisations data: svarssidan är offentlig.",
+      "permission": "Du har inte behörighet att hantera enkätformulär.",
+      "invalid": "Det här enkätformuläret är inte giltigt. Se över frågorna och försök igen."
     }
   }
 }

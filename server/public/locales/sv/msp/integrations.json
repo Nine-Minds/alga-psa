@@ -1130,12 +1130,13 @@
             "description": "Alga kommunicerar med Microsoft Graph via din partnerrelation.",
             "label": "Direkt Microsoft-partneranslutning",
             "prerequisites": {
-              "appRegistration": "En Microsoft-appregistrering som väljs nedan – direktanslutning använder alltid organisationens egen app.",
+              "appRegistration": "En Microsoft-appregistrering som väljs ovan – direktanslutning använder alltid organisationens egen app.",
               "globalAdmin": "En global administratör som kan godkänna behörigheterna.",
               "partnerRelationship": "En partnerrelation (GDAP) med de klientorganisationer du hanterar.",
               "lighthouse": "Microsoft 365 Lighthouse anslutet i partnerns klientorganisation."
             }
           },
+          "directNeedsAppRegistration": "Lägg till eller välj en Microsoft-appregistrering ovan för att fortsätta.",
           "directReassurance": "Du får granska behörighetsbegäran innan något beviljas.",
           "prerequisitesTitle": "Du behöver",
           "recommendation": "De flesta MSP:er bör välja direktanslutning. Välj CIPP bara om du redan kör en instans.",
@@ -1840,7 +1841,9 @@
           "displayName": "Profilens visningsnamn",
           "microsoftTenant": "Microsoft-klientorganisations-ID eller verifierad domän",
           "tenantId": "Microsoft-klientorganisations-ID",
-          "redirectUri": "Omdirigerings-URI att lägga till i Entra"
+          "redirectUri": "Omdirigerings-URI för postlåda",
+          "setupRedirectUri": "Omdirigerings-URI för administratörsmedgivande / konfiguration",
+          "redirectUrisHelp": "Registrera båda webbomdirigerings-URI:erna i din Microsoft Entra-app innan du fortsätter."
         },
         "manual": {
           "description": "Använd en befintlig Entra-app som underhålls av din organisation.",
@@ -3611,6 +3614,7 @@
         "emptyCompanies": "Inga företag hittades. Klicka på ”Synkronisera företag” för att läsa in dem från Xcitium.",
         "noMatches": "Inga företag matchar din sökning eller ditt filter.",
         "capabilitiesHelp": "Bläddra bland varje företags enheter och importera de markerade enheterna. Integrationens schema för enhetssynkronisering uppdaterar endast importerade enheter för alla mappade företag. Fjärrskrivbord öppnar den installerade Xcitium-klienten.",
+        "monitorAlertsHelp": "Monitorlarm: aktivera Larmavfrågning nedan för att kontrollera Xcitium-monitorerna för importerade enheter. En utlöst monitor blir ett larm, dina larmregler avgör om ett ärende skapas och larmet löses när Xcitium rapporterar att monitorn har återhämtat sig. Varje kontroll gör ett anrop till Xcitium per importerad enhet. Antivirus- och EDR-detekteringar ingår inte.",
         "selectedClient": "den valda kunden",
         "viewDevices": "Visa enheter",
         "devices": {
@@ -3654,6 +3658,94 @@
           "total_one": "{{count}} enhet",
           "total_other": "{{count}} enheter"
         }
+      },
+      "action1": {
+        "loadError": "Det gick inte att läsa in Action1-inställningarna.",
+        "operationError": "Det gick inte att utföra åtgärden. Försök igen.",
+        "mappingSaved": "Organisationsmappningen har sparats.",
+        "title": "Action1",
+        "description": "Anslut Action1 och mappa dess organisationer till Alga-kunder för att synkronisera deras slutpunkter.",
+        "configured": "Autentiseringsuppgifterna har sparats",
+        "notConfigured": "Inte konfigurerad",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Ingen region angiven",
+        "mappingCount": "{{mapped}} av {{total}} organisationer mappade",
+        "region": "Region",
+        "regions": {
+          "na": "Nordamerika",
+          "na-2": "Nordamerika 2",
+          "eu": "Europa",
+          "uk": "Storbritannien",
+          "au": "Australien"
+        },
+        "regionLocked": "Regionen kan inte ändras när organisationer har mappats.",
+        "clientId": "Klient-ID",
+        "keepClientId": "Ett klient-ID är sparat. Lämna tomt för att behålla det.",
+        "clientSecret": "Klienthemlighet",
+        "keepSecret": "En klienthemlighet är sparad. Lämna tomt för att behålla den.",
+        "showSecret": "Visa klienthemligheten",
+        "hideSecret": "Dölj klienthemligheten",
+        "save": "Spara konfiguration",
+        "saved": "Konfigurationen har sparats. Ingen anslutning upprättades.",
+        "test": "Testa anslutning",
+        "tested": "Action1 går att nå. Integrationen är aktiv.",
+        "disconnect": "Ta bort sparade autentiseringsuppgifter",
+        "disconnected": "De sparade autentiseringsuppgifterna har tagits bort. Synkroniserade tillgångar behålls.",
+        "organizations": "Organisationsmappning",
+        "mappingDescription": "Mappa varje Action1-organisation till en befintlig eller ny Alga-kund. Alla slutpunkter i en mappad organisation synkroniseras.",
+        "discover": "Synkronisera organisationer",
+        "discovered": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "discovered_one": "{{count}} organisation hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "discovered_other": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "syncDevices": "Synkronisera slutpunkter nu",
+        "synced": "{{created}} skapade, {{updated}} uppdaterade, {{failed}} misslyckade.",
+        "softwareRotation": "Installerad programvara uppdateras bara för några slutpunkter per körning; resten följer schemat för slutpunktssynkronisering.",
+        "searchOrganizations": "Sök organisationer",
+        "mappingStatus": "Mappningsstatus",
+        "allOrganizations": "Alla organisationer",
+        "mapped": "Mappade",
+        "unmapped": "Inte mappade",
+        "loading": "Läser in organisationer…",
+        "emptyOrganizations": "Inga organisationer hittades. Klicka på ”Synkronisera organisationer” för att läsa in dem från Action1.",
+        "noMatches": "Inga organisationer matchar din sökning eller ditt filter.",
+        "organizationColumn": "Action1-organisation",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-kund",
+        "selectClient": "Välj kund",
+        "userColumn": "Matcha användare mot kontakt",
+        "userForOrganization": "Matcha inloggade användare mot kontakter för {{organization}}",
+        "lastSync": "Senaste synkronisering",
+        "never": "Aldrig",
+        "userHelp": "Matcha slutpunktens inloggade användare mot en befintlig Alga-kontakt. Manuella tilldelningar behålls.",
+        "alerts": "Tillståndslarm",
+        "alertsDescription": "Action1 har inget API för larm, så Alga härleder dessa tillstånd från slutpunktslistan enligt schemat för larmhämtning. Varje tillstånd är avstängt som standard; ett ärende öppnas via larmreglerna när tillståndet har varat längre än respitperioden och stängs igen när slutpunkten återhämtar sig.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Slutpunkt offline",
+            "help": "Slutpunkten har varit frånkopplad från Action1 längre än respitperioden."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Omstart krävs",
+            "help": "Action1 rapporterar en väntande omstart sedan längre än respitperioden."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Saknade kritiska uppdateringar",
+            "help": "Slutpunkten saknar minst en kritisk uppdatering. Kräver insamlade antal uppdateringar."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritiska sårbarheter",
+            "help": "Action1 rapporterar minst en kritisk sårbarhet. Kräver insamlade antal sårbarheter."
+          }
+        },
+        "graceMinutes": "Respitperiod (minuter)",
+        "saveAlerts": "Spara larmsignaler",
+        "checkAlerts": "Kontrollera tillstånd nu",
+        "alertsChecked": "Tillståndskontroll klar: {{opened}} ärenden öppnade, {{resolved}} lösta.",
+        "alertsCheckedRecorded": "{{recorded}} tillstånd registrerades utan ärende eftersom ingen larmregel matchade dem. Lägg till en larmregel nedan och kör kontrollen igen.",
+        "alertsSaved": "Larmsignalerna har sparats.",
+        "alertsHelp": "Signalerna för uppdateringar och sårbarheter kräver de antal som Action1 rapporterar, vilka slutpunktslistan bara samlar in när antal för korrigeringar är aktiverat.",
+        "capabilitiesHelp": "Slutpunkter i mappade organisationer synkroniseras med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-webbsession för Windows-slutpunkter.",
+        "selectedClient": "den valda kunden"
       }
     },
     "sso": {
@@ -3802,7 +3894,11 @@
           "saveChanges": "Spara ändringar",
           "saveDraft": "Spara utkast",
           "saving": "Sparar…",
-          "teamsActive": "Teams är aktivt"
+          "teamsActive": "Teams är aktivt",
+          "changeStatus": {
+            "label": "Ändra status",
+            "description": "Tillåt snabbåtgärder för att ändra ärendestatus."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3810,7 +3906,7 @@
             "label": "Aktivitetsaviseringar"
           },
           "channelBot": {
-            "description": "Tillåt att roboten svarar när den @omnämns i teamkanaler. Robotsvar (inklusive ärendedetaljer) är synliga för alla kanalmedlemmar.",
+            "description": "Tillåt boten att svara vid @omnämnanden och skicka proaktiva interaktiva ärendekort i teamkanaler. Kanalmeddelanden och ärendedetaljer är synliga för alla kanalmedlemmar.",
             "label": "Kanalrobot"
           },
           "groupChatBot": {
@@ -3905,6 +4001,10 @@
           "slaRisk": {
             "description": "Avisera tekniker när SLA-risktrösklar nås.",
             "label": "SLA-risk"
+          },
+          "newTicket": {
+            "label": "Nya ärenden",
+            "description": "Meddela tekniker när nya ärenden skapas."
           }
         },
         "package": {
@@ -4010,6 +4110,48 @@
             "userLinkage": "Länka ditt Microsoft-konto i dina profilinställningar.",
             "conversationReference": "Öppna AlgaPSA-roboten i Teams och skicka ett meddelande först. Försök sedan igen.",
             "deliveryFailure": "Granska det senaste Teams-leveransfelet och försök igen när orsaken har åtgärdats."
+          },
+          "channelReadiness": {
+            "title": "Kanalberedskap och testärendekort",
+            "description": "Verifiera kanalbotens konfiguration och Graph-behörigheter för kanalidentifiering och skicka ett interaktivt testärendekort till en Teams-kanal.",
+            "check": "Kontrollera kanalberedskap",
+            "checking": "Kontrollerar...",
+            "error": "Det gick inte att kontrollera Teams-kanalberedskapen",
+            "channelBotEnabled": "Kanalbot aktiverad",
+            "channelBotDisabled": "Kanalbot inaktiverad",
+            "installedChannels": "{{count}} installerade kanaler",
+            "noInstalledChannels": "Inga installerade kanaler ännu",
+            "permissionsTitle": "Graph-behörigheter för kanalidentifiering",
+            "remediationTitle": "Nästa steg"
+          },
+          "channelTest": {
+            "loadChannels": "Läs in kanaler",
+            "refreshChannels": "Uppdatera kanaler",
+            "loadingChannels": "Läser in kanaler...",
+            "channelLabel": "Målkanal i Teams",
+            "channelPlaceholder": "Välj en Teams-kanal",
+            "unnamedChannel": "Teams-kanal",
+            "sendButton": "Skicka testärendekort",
+            "sending": "Skickar...",
+            "botInstalledBadge": "Bot installerad",
+            "notInstalledBadge": "App inte installerad",
+            "notInstalledHint": "Installera AlgaPSA Teams-appen i detta team innan du skickar proaktiva ärendekort till kanalen.",
+            "empty": "Inga Teams-kanaler hittades ännu. Installera AlgaPSA-appen i ett team eller bevilja Team.ReadBasic.All och Channel.ReadBasic.All och uppdatera kanalerna.",
+            "errors": {
+              "loadChannels": "Det gick inte att läsa in Microsoft Teams-kanaler",
+              "sendCard": "Det gick inte att skicka Teams testärendekort"
+            },
+            "result": {
+              "sent": "Teams testärendekort skickat.",
+              "sentToChannel": "Teams testärendekort skickat till {{channel}}.",
+              "failed": "Teams testärendekort misslyckades.",
+              "integrationInactive": "Aktivera Teams-integrationen innan du skickar ett testärendekort.",
+              "capabilityDisabled": "Aktivera kanalbotfunktionen innan du skickar ett testärendekort.",
+              "missingChannelId": "Välj en Teams-kanal innan du skickar ett testärendekort.",
+              "duplicateDelivery": "Testärendekortet hoppades över som en dubblettleverans.",
+              "eeUnavailable": "Microsoft Teams-integrationen är endast tillgänglig i Enterprise Edition.",
+              "skipped": "Teams testärendekort hoppades över."
+            }
           }
         },
         "meetings": {
@@ -4057,7 +4199,8 @@
             "permissionGranted": "Beviljad",
             "permissionMissing": "Saknas",
             "bot": "Validera Bot Framework-anslutning",
-            "botOk": "Bot Framework-autentiseringsuppgifterna är giltiga ({{appId}})."
+            "botOk": "Bot Framework-autentiseringsuppgifterna är giltiga ({{appId}}).",
+            "channelDiscoveryTitle": "Behörigheter för kanalidentifiering (för Teams-kanalaviseringar)"
           },
           "activationBlocked": "Validera Microsoft-profilen ovan innan du aktiverar Teams.",
           "step": {
@@ -4131,7 +4274,8 @@
             "customer_reply": "Kundsvar",
             "approval_request": "Begäran om godkännande",
             "escalation": "Eskalering",
-            "sla_risk": "SLA-risk"
+            "sla_risk": "SLA-risk",
+            "new_ticket": "Nytt ärende"
           }
         },
         "auditLog": {
@@ -4888,23 +5032,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Användaren har inte behörighet att visa integrationsinställningar",
       "manageIntegrationsPermission": "Användaren har inte behörighet att hantera integrationsinställningar"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Inkommande samtal",
-      "unknownCaller": "Okänd uppringare",
-      "noNumber": "Dolt nummer",
-      "extension": "Ringer anknytning {{dn}}",
-      "openTickets": "Öppna ärenden",
-      "recentInteractions": "Senaste interaktioner",
-      "openContact": "Öppna kontakt",
-      "openClient": "Öppna kund",
-      "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
-      "dismiss": "Avfärda",
-      "answer": "Svara",
-      "answerFailed": "PBX kunde inte besvara samtalet"
     }
   }
 }

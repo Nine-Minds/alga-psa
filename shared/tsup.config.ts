@@ -41,9 +41,12 @@ export default defineConfig({
     'services/tickets/ticketResourceCore': 'services/tickets/ticketResourceCore.ts',
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
+    'lib/assets/assetConditions': 'lib/assets/assetConditions.ts',
     'lib/itil/priorityMatrix': 'lib/itil/priorityMatrix.ts',
+    'lib/notifications/chatChannelProvider': 'lib/notifications/chatChannelProvider.ts',
     'lib/tickets/ticketEmailAudience': 'lib/tickets/ticketEmailAudience.ts',
     'lib/tickets/ticketEmailNotificationGate': 'lib/tickets/ticketEmailNotificationGate.ts',
+    'lib/tickets/ticketSourceClassification': 'lib/tickets/ticketSourceClassification.ts',
     'lib/tickets/boardCreateCore': 'lib/tickets/boardCreateCore.ts',
     'lib/tickets/boardFieldFallbackTrace': 'lib/tickets/boardFieldFallbackTrace.ts',
     'lib/tickets/boardFieldRules': 'lib/tickets/boardFieldRules.ts',
@@ -129,6 +132,7 @@ export default defineConfig({
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/quoteToContractLines': 'billingClients/quoteToContractLines.ts',
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
+    'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
     'billingClients/index': 'billingClients/index.ts',
     // packages/jobs runs vitest from its own root, so this resolves through the
     // exports map into dist/ rather than being transpiled from source the way

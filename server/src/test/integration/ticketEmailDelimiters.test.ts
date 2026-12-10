@@ -1340,9 +1340,10 @@ describe('ticket email subscriber reply markers', () => {
     expect(processed.html).toContain(`data-alga-ticket-id="${ticketId}`);
   });
 
-  it('processes ticket comment events with comment markers', async () => {
-    seedTemplate('ticket-comment-added', 'New Comment {{ticket.title}}', '<p>{{comment.content}}</p>');
-    seedTemplate('ticket-comment-added-client', 'New Comment {{ticket.title}}', '<p>{{comment.content}}</p>');
+  it('preserves multiline API comments in both email parts alongside the reply markers', async () => {
+    seedTemplate('ticket-comment-added', 'New Comment {{ticket.title}}', '<div>{{{comment.content}}}</div>');
+    seedTemplate('ticket-comment-added-client', 'New Comment {{ticket.title}}', '<div>{{{comment.content}}}</div>');
+    const comment = 'Hi,\n\n1. First & second\n2. Open <Settings>';
 
     const tenantId = randomUUID();
     const ticketId = randomUUID();
@@ -1375,7 +1376,7 @@ describe('ticket email subscriber reply markers', () => {
         userId: authorId,
         comment: {
           id: commentId,
-          content: 'Follow up',
+          content: comment,
           // The comment author is excluded from the fanout, so the author must
           // differ from the contact recipient for the email to be sent.
           author: 'agent@example.com',
@@ -1388,6 +1389,8 @@ describe('ticket email subscriber reply markers', () => {
     const processed = await processedCall(0);
     expect(processed.html).toContain('--- Please reply above this line ---');
     expect(processed.html).toContain(`data-alga-comment-id="${commentId}`);
+    expect(processed.html).toContain('Hi,<br><br>1. First &amp; second<br>2. Open &lt;Settings&gt;');
+    expect(processed.text).toContain(comment);
   });
 });
 

@@ -104,7 +104,8 @@
         "section": "Avsnitt",
         "text": "Instruktioner",
         "callout": "Framhävd notis",
-        "divider": "Avdelare"
+        "divider": "Avdelare",
+        "rating": "Betyg"
       },
       "visibility": {
         "title": "Visa när…",
@@ -131,7 +132,9 @@
           "is-true": "är markerad / sant",
           "is-false": "är avmarkerad / falskt",
           "has-value": "har ett värde",
-          "is-empty": "är tomt"
+          "is-empty": "är tomt",
+          "at-most": "är högst",
+          "at-least": "är minst"
         },
         "advancedJson": "Avancerat (JSON)",
         "advancedJsonHelp": "Hela den sparade konfigurationen, inklusive kontextstandarder. Synlighetsregler ändras enklast med ”Visa när…” på varje fält. Osparade ändringar här förkastas om en regel ändras där."
@@ -648,6 +651,9 @@
       },
       "divider": {
         "description": "En linje mellan element"
+      },
+      "rating": {
+        "description": "Ett betyg på en skala, som emoji, stjärnor eller siffror"
       }
     },
     "inspector": {
@@ -714,7 +720,9 @@
         "is-true": "ikryssad",
         "is-false": "inte ikryssad",
         "has-value": "besvarad",
-        "is-empty": "lämnad tom"
+        "is-empty": "lämnad tom",
+        "at-most": "högst",
+        "at-least": "minst"
       },
       "addVisibilityRule": "Lägg till ett villkor",
       "formSettings": {
@@ -728,7 +736,17 @@
         "submitLabel": "Text på skicka-knappen",
         "submitLabelPlaceholder": "Skicka förfrågan",
         "successMessage": "Vad som visas efter att det skickats",
-        "successMessagePlaceholder": "Tack — förfrågan har kommit fram och vi hör av oss."
+        "successMessagePlaceholder": "Tack — förfrågan har kommit fram och vi hör av oss.",
+        "appearance": "Färger",
+        "appearanceHelp": "Lämna en färg oinställd för att behålla färgerna på sidan där formuläret visas.",
+        "appearanceClear": "Rensa",
+        "appearanceContrastWarning": "{{first}} på {{second}} har kontrasten {{ratio}}:1, vilket är svårt att läsa.",
+        "appearanceColors": {
+          "accent": "Knappar",
+          "pageBackground": "Sidbakgrund",
+          "cardBackground": "Formulärbakgrund",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Börja med det här svaret",
       "startWithThisAnswerHelp": "Formuläret öppnas med detta ifyllt. Det går att ändra.",
@@ -739,7 +757,45 @@
       "legacyRuleOutsideBuilder": "Elementet har även en regel som satts utanför byggaren och fortsätter att gälla.",
       "renameBreaksTemplates": "Ärendets rubrik eller beskrivning hänvisar fortfarande till ”{{key}}”. Uppdatera det på begärandesidan.",
       "renameKeyEmpty": "En svarsnyckel kan inte vara tom. Den tidigare nyckeln gäller fortfarande.",
-      "renameKeyTaken": "En annan fråga använder redan svarsnyckeln ”{{key}}”. Den tidigare nyckeln gäller fortfarande."
+      "renameKeyTaken": "En annan fråga använder redan svarsnyckeln ”{{key}}”. Den tidigare nyckeln gäller fortfarande.",
+      "rating": {
+        "title": "Betyg",
+        "description": "Skalan som den här frågan besvaras på. Dess tecken och texter är också de som visas i inbjudningsmejlet.",
+        "marks": "Tecken",
+        "marksOptions": {
+          "stars": "Stjärnor",
+          "numbers": "Siffror",
+          "emojis": "Emojier"
+        },
+        "scale": "Skala",
+        "scaleOption": "1 till {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Dåligt",
+            "2": "Bra",
+            "3": "Utmärkt"
+          },
+          "5": {
+            "1": "Mycket dåligt",
+            "2": "Dåligt",
+            "3": "Genomsnittligt",
+            "4": "Bra",
+            "5": "Utmärkt"
+          },
+          "10": {
+            "1": "Uselt",
+            "2": "Mycket dåligt",
+            "3": "Dåligt",
+            "4": "Under genomsnittet",
+            "5": "Genomsnittligt",
+            "6": "Över genomsnittet",
+            "7": "Bra",
+            "8": "Mycket bra",
+            "9": "Utmärkt",
+            "10": "Perfekt"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Svaren på den här skärmen sparas ingenstans. Regler och kontroller fungerar precis som för en kund.",

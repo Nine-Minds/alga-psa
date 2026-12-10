@@ -28,7 +28,7 @@ import { TicketService } from '../../lib/api/services/TicketService';
 import { recordSourceTicketNumber } from '../../lib/migrations/appliers/carriedHistory';
 import { ApplierContext } from '../../lib/migrations/appliers/context';
 import { MigrationReportService } from '../../lib/migrations/MigrationReportService';
-import { spreadsheetImportNamespace } from '../../lib/migrations/spreadsheetNamespace';
+import { spreadsheetImportNamespace } from '@alga-psa/jobs/lib/migrations/spreadsheetNamespace';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
 
 vi.unmock('redis');

@@ -38,7 +38,11 @@ export function canonicalAttachmentsSha256(rows: readonly { sha256: string; size
  * from the spec allowlists — caller data supplies values, never identifiers.
  */
 export class AmpPackageBuilder {
-  constructor(private readonly path: string) {}
+  private readonly path: string;
+
+  constructor(path: string) {
+    this.path = path;
+  }
 
   write(manifest: AmpManifestInput, rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[] = []): AmpManifest {
     for (const table of Object.keys(rows)) {
@@ -61,6 +65,10 @@ export class AmpPackageBuilder {
     const databasePath = join(staging, 'data.sqlite');
     const db = openWritableDatabase(databasePath);
     try {
+      // Ephemeral staging file discarded once packed into the ZIP: batch DDL and
+      // inserts into a single transaction without disk journal/sync barriers.
+      db.exec('PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF;');
+      db.exec('BEGIN;');
       db.exec(AMP_SCHEMA_SQL);
       this.insertRow(db, 'amp_manifest', completedManifest as unknown as Record<string, unknown>);
       for (const [table, tableRows] of Object.entries(rows)) {
@@ -68,6 +76,7 @@ export class AmpPackageBuilder {
           this.insertRow(db, table as AmpTable, row as Record<string, unknown>);
         }
       }
+      db.exec('COMMIT;');
       db.close();
       rmSync(this.path, { force: true });
       const writer = new ZipFileWriter(this.path);

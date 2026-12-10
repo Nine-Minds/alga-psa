@@ -203,6 +203,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => ({
+  isTrustedServiceUrl: () => true,
   sendBotActivity: hoisted.sendBotActivityMock,
 }));
 

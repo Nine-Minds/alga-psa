@@ -139,7 +139,8 @@
     "more": "Więcej",
     "closeDialog": "Zamknij okno dialogowe",
     "insertField": "Wstaw pole",
-    "clearSearch": "Wyczyść wyszukiwanie"
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "exportCsv": "Eksportuj CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1813,6 +1814,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
+    "unreadDot": "Nieprzeczytane powiadomienia",
+    "reconnecting": "Ponowne łączenie...",
+    "unreadCount_one": "{{count}} nieprzeczytane powiadomienie",
+    "unreadCount_other": "{{count}} nieprzeczytanych powiadomień",
+    "unreadCount_few": "{{count}} nieprzeczytane powiadomienia",
+    "unreadCount_many": "{{count}} nieprzeczytanych powiadomień",
     "needsAttention": "Wymaga uwagi ({{count}})",
     "lowPriority": "Niski priorytet ({{count}})",
     "detail": {

@@ -166,6 +166,59 @@ describe('ServiceRequestFormRenderer layout', () => {
     expect(container.firstElementChild!.className).toContain('max-w-4xl');
   });
 
+  it('renders a rating element as its own marks and records the score', async () => {
+    const { onValueChange } = renderForm([
+      {
+        key: 'score',
+        type: 'rating',
+        label: 'How did we do?',
+        required: true,
+        rating: { type: 'emojis', scale: 3, labels: { '1': 'Poor', '2': 'Good', '3': 'Excellent' } },
+      },
+    ]);
+
+    const group = document.getElementById('request-service-field-score')!;
+    expect(group).toHaveAttribute('role', 'radiogroup');
+    expect(group.querySelectorAll('[role="radio"]')).toHaveLength(3);
+    expect(group).toHaveTextContent('😞');
+    expect(group).toHaveTextContent('Excellent');
+
+    await userEvent.click(screen.getByRole('radio', { name: '2 Good' }));
+    expect(onValueChange).toHaveBeenCalledWith('score', 2);
+  });
+
+  it('leaves the host theming alone when the author set no colors', () => {
+    // A6: an unstyled form must emit no inline color at all, or a dark-mode
+    // host would end up with a light card it never asked for.
+    const { container } = renderForm([{ key: 'a', type: 'short-text', label: 'A' }], {
+      settings: { layout: { width: 'boxed' } },
+    });
+    const form = container.firstElementChild as HTMLElement;
+    expect(form.getAttribute('style')).toBeNull();
+  });
+
+  it('paints the form and its sections in the authored colors', () => {
+    const { container } = renderForm(
+      [
+        { key: 'details', type: 'section', label: 'Details' },
+        { key: 'a', type: 'short-text', label: 'A' },
+      ],
+      { settings: { appearance: { cardBackground: '#102030', text: '#f0f0f0', accent: '#ff8800' } } }
+    );
+    const form = container.firstElementChild as HTMLElement;
+    expect(form.style.backgroundColor).toBe('rgb(16, 32, 48)');
+    expect(form.style.color).toBe('rgb(240, 240, 240)');
+    const section = document.getElementById('request-service-field-section-details')!;
+    expect((section as HTMLElement).style.backgroundColor).toBe('rgb(16, 32, 48)');
+  });
+
+  it('ignores a page background: the host owns the page, not the form', () => {
+    const { container } = renderForm([{ key: 'a', type: 'short-text', label: 'A' }], {
+      settings: { appearance: { pageBackground: '#abcdef' } },
+    });
+    expect((container.firstElementChild as HTMLElement).getAttribute('style')).toBeNull();
+  });
+
   it('shows an inline error and points the control at it', () => {
     renderForm([{ key: 'full_name', type: 'short-text', label: 'Full name', required: true }], {
       errors: { full_name: 'This question needs an answer.' },

@@ -98,6 +98,8 @@ export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
 
 export interface AmpAssetRecord extends AmpEntityRecordBase {
   tag?: string | null;
+  /** Physical asset tag preserved verbatim on import (FR-K K6); supersedes legacy `tag`. */
+  asset_tag?: string | null;
   warranty_ends_on?: string | null;
   assignee_package_record_id?: string | null;
   notes_document_package_record_id?: string | null;

@@ -1696,22 +1696,11 @@
   },
   {
     "edition": "CE",
-    "route_path": "/api/migrations/spreadsheet",
+    "route_path": "/api/migrations/jobs",
     "methods": [
       "POST"
     ],
-    "route_file": "server/src/app/api/migrations/spreadsheet/route.ts",
-    "controller": "",
-    "controller_import": "",
-    "controller_file": ""
-  },
-  {
-    "edition": "CE",
-    "route_path": "/api/migrations/upload",
-    "methods": [
-      "POST"
-    ],
-    "route_file": "server/src/app/api/migrations/upload/route.ts",
+    "route_file": "server/src/app/api/migrations/jobs/route.ts",
     "controller": "",
     "controller_import": "",
     "controller_file": ""

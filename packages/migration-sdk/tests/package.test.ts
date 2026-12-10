@@ -87,6 +87,48 @@ describe('AMP package round trip', () => {
       expect(readFileSync(reader.attachmentPath(sha256)!)).toEqual(blob);
     } finally { reader.close(); }
   });
+  it('writes a multi-row package cleanly inside a single non-WAL SQLite transaction without sidecars', () => {
+    const path = nextPath();
+    const assets = Array.from({ length: 200 }, (_, i) => {
+      const id = String(i).padStart(3, '0');
+      return {
+        package_record_id: `ast-${id}`,
+        source_record_id: `src-ast-${id}`,
+        external_identifier_namespace: 'fixture:batch-1',
+        organization_package_record_id: 'org-acme',
+        name: `Workstation-${id}`,
+        asset_type_name: 'Workstation',
+        serial_number: `SN-BATCH-${id}`,
+        asset_tag: `TAG-BATCH-${id}`,
+      };
+    });
+    const base = sampleEntityRows();
+    new AmpPackageBuilder(path).write(sampleManifest({ package_id: 'amp-batch-tx' }), {
+      organizations: base.organizations,
+      assets,
+    });
+
+    const validation = validateAmpPackage(path);
+    expect(validation.valid).toBe(true);
+    expect(validation.rowCounts.assets).toBe(200);
+
+    const zip = new AdmZip(path);
+    const entryNames = zip.getEntries().map((entry) => entry.entryName);
+    expect(entryNames).toEqual(['data.sqlite']);
+    const sqliteBytes = zip.readFile('data.sqlite');
+    if (!sqliteBytes) throw new Error('Expected data.sqlite entry in ZIP');
+    // Legacy journal format (1, 1) — not WAL (2, 2) so read-only readers need no sidecars.
+    expect([sqliteBytes[18], sqliteBytes[19]]).toEqual([1, 1]);
+
+    const reader = new AmpSqliteReader(path);
+    try {
+      const readAssets = reader.allRows('assets');
+      expect(readAssets).toHaveLength(200);
+      expect(readAssets[199].asset_tag).toBe('TAG-BATCH-199');
+    } finally {
+      reader.close();
+    }
+  });
 });
 
 describe('AMP builder allowlisting', () => {
@@ -282,6 +324,40 @@ describe('AMP validator attacks', () => {
     rows.exclusions = [{ package_record_id: 'private-comment-1', entity_type: null, entity_package_record_id: null, reason: 'msp_private', detail: 'One private comment omitted without identifying it.' }];
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     expect(validateAmpPackage(path).valid).toBe(true);
+  });
+
+  it('accepts AMP 2.0/2.1 packages whose assets table omits the additive asset_tag column', () => {
+    const path = nextPath();
+    buildSamplePackage(path);
+    const db = rawDb(path);
+    db.exec('ALTER TABLE assets DROP COLUMN asset_tag');
+    db.close();
+    const result = validateAmpPackage(path);
+    expect(result.diagnostics.some((d) => d.code === 'AMP_SCHEMA_MISMATCH')).toBe(false);
+
+    const reader = new AmpSqliteReader(path);
+    try {
+      const assets = reader.allRows('assets');
+      expect(assets).toHaveLength(1);
+      expect(assets[0].name).toBe('Edge Firewall');
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('round-trips assets carrying asset_tag through builder, validator, and reader', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.assets = [{ ...rows.assets![0], asset_tag: 'SNIPE-0042' }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    const result = validateAmpPackage(path);
+    expect(result.valid).toBe(true);
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('assets')[0].asset_tag).toBe('SNIPE-0042');
+    } finally {
+      reader.close();
+    }
   });
 
   it('rejects a table whose columns deviate from the spec', () => {

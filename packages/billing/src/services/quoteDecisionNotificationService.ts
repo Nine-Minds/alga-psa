@@ -37,6 +37,7 @@ interface QuoteRow {
   total_amount: number | string | null;
   currency_code: string | null;
   created_by: string | null;
+  opportunity_id: string | null;
 }
 
 interface Recipient {
@@ -127,6 +128,7 @@ async function loadFacts(
     .where({ quote_id: quoteId })
     .first<QuoteRow | undefined>(
       'quote_id', 'quote_number', 'version', 'client_id', 'total_amount', 'currency_code', 'created_by',
+      'opportunity_id',
     );
   if (!quote) return null;
 
@@ -170,6 +172,28 @@ async function resolveRecipients(
 
   const candidateIds = [facts.quote.created_by, lastSender?.performed_by]
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+  // Accepted quotes linked to an opportunity also notify the opportunity owner.
+  // The lookup is non-fatal: it must never suppress the creator/sender notifications.
+  if (facts.decision.decision === 'accepted' && facts.quote.opportunity_id) {
+    try {
+      const opportunity = await tenantDb(db, tenant)
+        .table('opportunities')
+        .where({ opportunity_id: facts.quote.opportunity_id })
+        .first<{ owner_id: string | null } | undefined>('owner_id');
+      const ownerId = opportunity?.owner_id;
+      if (typeof ownerId === 'string' && ownerId.length > 0) {
+        candidateIds.push(ownerId);
+      }
+    } catch (error) {
+      logger.warn('[quoteDecisionNotification] Could not resolve the opportunity owner', {
+        tenant,
+        quoteId,
+        opportunityId: facts.quote.opportunity_id,
+        error: errorMessage(error),
+      });
+    }
+  }
 
   let uniqueIds = [...new Set(candidateIds)];
   if (facts.decision.method === 'msp_marked' && facts.decision.actor_user_id) {

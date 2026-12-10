@@ -50,19 +50,34 @@ through the same writer and are consumed by the same import pipeline.
 
 ## Settings > Migrations (all tenants)
 
-The Settings > Migrations routes (`/api/migrations/upload`, `/api/migrations/export`) apply to **all tenants
+The Settings > Migrations surfaces (`/api/documents/uploads` with purpose
+`migration-source`, `/api/migrations/jobs`, `/api/migrations/export`) apply to **all tenants
 regardless of co-managed capability**. They require only a signed-in user with `import_export:manage` and never
-consult the co-managed capability, so `FORCE_CAPABILITIES=co-managed:off` does not change them. Their behaviour:
+consult the co-managed capability, so `FORCE_CAPABILITIES=co-managed:off` does not change them.
+
+Source files are uploaded in chunks and a `migration_prepare` job converts, validates and stages
+them in the background, so a refusal that used to be an upload response is now a state on the job:
 
 | Action | Result |
 | --- | --- |
-| Upload a file not ending in `.amp` (for example a `.sqlite` file) | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". Nothing is stored and no job is created. |
-| Upload an AMP 1 bare SQLite file renamed `.amp` | `400 {"error":"AMP_UNSUPPORTED_FORMAT"}`. The route recognises the SQLite header and refuses it before storage or a job exists; the dialog says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | `201` with state `rejected` and an `AMP_UNSUPPORTED_VERSION` diagnostic; only AMP `2.0.x` is accepted. |
-| Upload without `import_export:manage` | `403 {"error":"IMPORT_EXPORT_PERMISSION_DENIED"}` |
+| Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
+| Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; only AMP `2.0.x` is accepted. |
+| Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
+| A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
-The behaviours are pinned by `server/src/test/unit/migrations/migrationsRoutesBehavior.test.ts`.
+**Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
+worker, which reads the uploaded sources and writes the converted package with *its own*
+storage configuration. A worker without `STORAGE_DEFAULT_PROVIDER` (plus `EDITION=enterprise`
+and the `STORAGE_S3_*` values for s3) looks in an empty local directory and every import ends
+`failed` / `source_missing`, with the store it looked in named in the failure details. See
+[temporal-worker-job-execution.md](../../architecture/temporal-worker-job-execution.md#a-native-job-that-touches-tenant-files-needs-storage-env).
+
+The upload and job-creation behaviours are pinned by
+`server/src/test/integration/documentUploadSessions.integration.test.ts` and
+`server/src/test/unit/migrations/migrationJobCreationRoute.test.ts`; the job's own states by
+`server/src/test/unit/migrations/migrationPrepareHandler.test.ts`.
 
 ## Developer validation
 

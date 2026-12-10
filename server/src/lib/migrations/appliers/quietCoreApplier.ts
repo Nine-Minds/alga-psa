@@ -45,7 +45,12 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
       contact_id: await ref('author_package_record_id', 'contacts'), note: row.body, is_internal: row.is_internal === 1, is_resolution: false,
       publish_state: row.publication_state && row.publication_state !== 'published' ? 'canceled' : 'published', published_at: row.publication_state && row.publication_state !== 'published' ? null : row.published_at ?? row.created_at ?? trx.fn.now(), created_at: row.created_at ?? trx.fn.now() };
   } else if (entity === 'assets') {
-    table = 'assets'; key = 'asset_id'; values = { ...base, name: row.name, asset_tag: row.tag ?? `AMP-${id}`, status: row.status ?? 'active', asset_type: row.asset_type_name ?? 'workstation',
+    const suppliedTag = typeof row.asset_tag === 'string' && row.asset_tag.trim().length > 0
+      ? row.asset_tag.trim()
+      : typeof row.tag === 'string' && row.tag.trim().length > 0
+        ? row.tag.trim()
+        : null;
+    table = 'assets'; key = 'asset_id'; values = { ...base, name: row.name, asset_tag: suppliedTag ?? `AMP-${id}`, status: row.status ?? 'active', asset_type: row.asset_type_name ?? 'workstation',
       client_id: await ref('organization_package_record_id', 'organizations') ?? context.configuration.defaultClientId,
       location_id: await ref('location_package_record_id', 'locations'), contact_name_id: await ref('assignee_package_record_id', 'contacts') ?? (row.assignee_external_identifier ? await context.resolveReference(trx, 'contacts', String(row.assignee_external_identifier)) : null), notes_document_id: await ref('notes_document_package_record_id', 'documents'), warranty_end_date: row.warranty_ends_on, attributes: customFieldValues, serial_number: row.serial_number, manufacturer: row.manufacturer, model: row.model, purchase_date: row.purchase_date };
   } else throw new Error(`No quiet core projection for ${entity}`);
