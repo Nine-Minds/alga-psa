@@ -29,5 +29,6 @@ export const TEAMS_ALLOWED_ACTIONS = [
   'reply_to_contact',
   'log_time',
   'approval_response',
+  'change_status',
 ] as const;
 export type TeamsAllowedAction = typeof TEAMS_ALLOWED_ACTIONS[number];

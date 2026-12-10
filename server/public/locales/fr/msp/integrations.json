@@ -1130,12 +1130,13 @@
             "description": "Alga dialogue avec Microsoft Graph via votre relation de partenaire.",
             "label": "Partenaire Microsoft direct",
             "prerequisites": {
-              "appRegistration": "Une inscription d'application Microsoft choisie ci-dessous — la connexion directe utilise toujours l'application de votre propre organisation.",
+              "appRegistration": "Une inscription d'application Microsoft choisie ci-dessus — la connexion directe utilise toujours l'application de votre propre organisation.",
               "globalAdmin": "Un administrateur général capable d'approuver les autorisations.",
               "partnerRelationship": "Une relation de partenaire (GDAP) avec les locataires que vous gérez.",
               "lighthouse": "Microsoft 365 Lighthouse intégré dans votre locataire partenaire."
             }
           },
+          "directNeedsAppRegistration": "Ajoutez ou sélectionnez une inscription d'application Microsoft ci-dessus pour continuer.",
           "directReassurance": "Vous verrez la demande d'autorisations avant que quoi que ce soit ne soit accordé.",
           "prerequisitesTitle": "Il vous faudra",
           "recommendation": "La plupart des MSP devraient choisir Direct. Choisissez CIPP uniquement si vous exploitez déjà une instance.",
@@ -1840,7 +1841,9 @@
           "tenantId": "Tenant ID Microsoft",
           "clientSecret": "Secret client",
           "microsoftTenant": "Tenant ID Microsoft ou domaine vérifié",
-          "redirectUri": "URI de redirection à ajouter dans Entra"
+          "redirectUri": "URI de redirection de la boîte aux lettres",
+          "setupRedirectUri": "URI de redirection de consentement administrateur / configuration",
+          "redirectUrisHelp": "Enregistrez les deux URI de redirection Web dans votre application Microsoft Entra avant de continuer."
         },
         "manual": {
           "description": "Utilisez une application Entra existante gérée par votre organisation.",
@@ -3588,6 +3591,7 @@
         "emptyCompanies": "Aucune entreprise trouvée. Cliquez sur « Synchroniser les entreprises » pour les charger depuis Xcitium.",
         "noMatches": "Aucune entreprise ne correspond à votre recherche ou à votre filtre.",
         "capabilitiesHelp": "Parcourez les appareils de chaque entreprise et importez votre sélection. La synchronisation planifiée des appareils de l’intégration actualise uniquement les appareils importés de toutes les entreprises associées. L’action « Bureau à distance » ouvre le client Xcitium installé.",
+        "monitorAlertsHelp": "Alertes de moniteurs : activez l’Interrogation des alertes ci-dessous pour vérifier les moniteurs Xcitium des appareils importés. Un moniteur déclenché devient une alerte, vos règles d’alerte déterminent si un ticket est ouvert, et l’alerte est résolue lorsque Xcitium indique que le moniteur est revenu à la normale. Chaque vérification effectue un appel à Xcitium par appareil importé. Les détections antivirus et EDR ne sont pas incluses.",
         "selectedClient": "le client sélectionné",
         "viewDevices": "Voir les appareils",
         "devices": {
@@ -3631,6 +3635,94 @@
           "total_one": "{{count}} appareil",
           "total_other": "{{count}} appareils"
         }
+      },
+      "action1": {
+        "loadError": "Impossible de charger les paramètres Action1.",
+        "operationError": "L’opération a échoué. Veuillez réessayer.",
+        "mappingSaved": "Association de l’organisation enregistrée.",
+        "title": "Action1",
+        "description": "Connectez Action1 et associez ses organisations à des clients Alga pour synchroniser leurs postes.",
+        "configured": "Identifiants enregistrés",
+        "notConfigured": "Non configuré",
+        "regionSaved": "Région : {{region}}",
+        "regionNotSet": "Région non définie",
+        "mappingCount": "{{mapped}} organisations associées sur {{total}}",
+        "region": "Région",
+        "regions": {
+          "na": "Amérique du Nord",
+          "na-2": "Amérique du Nord 2",
+          "eu": "Europe",
+          "uk": "Royaume-Uni",
+          "au": "Australie"
+        },
+        "regionLocked": "La région ne peut plus changer dès que des organisations sont associées.",
+        "clientId": "Identifiant client",
+        "keepClientId": "Un identifiant client est enregistré. Laissez vide pour le conserver.",
+        "clientSecret": "Secret client",
+        "keepSecret": "Un secret client est enregistré. Laissez vide pour le conserver.",
+        "showSecret": "Afficher le secret client",
+        "hideSecret": "Masquer le secret client",
+        "save": "Enregistrer la configuration",
+        "saved": "Configuration enregistrée. Aucune connexion n’a été établie.",
+        "test": "Tester la connexion",
+        "tested": "Action1 est joignable. L’intégration est active.",
+        "disconnect": "Supprimer les identifiants enregistrés",
+        "disconnected": "Identifiants enregistrés supprimés. Les actifs synchronisés sont conservés.",
+        "organizations": "Association des organisations",
+        "mappingDescription": "Associez chaque organisation Action1 à un client Alga existant ou nouveau. Tous les postes d’une organisation associée sont synchronisés.",
+        "discover": "Synchroniser les organisations",
+        "discovered": "{{count}} organisations détectées. Associez un client avant de synchroniser les postes.",
+        "discovered_one": "{{count}} organisation détectée. Associez un client avant de synchroniser les postes.",
+        "discovered_other": "{{count}} organisations détectées. Associez un client avant de synchroniser les postes.",
+        "syncDevices": "Synchroniser les postes maintenant",
+        "synced": "{{created}} créés, {{updated}} mis à jour, {{failed}} en échec.",
+        "softwareRotation": "Le logiciel installé n’est actualisé que pour quelques endpoints à chaque exécution ; le reste suit la planification de synchronisation des endpoints.",
+        "searchOrganizations": "Rechercher des organisations",
+        "mappingStatus": "Statut de l’association",
+        "allOrganizations": "Toutes les organisations",
+        "mapped": "Associées",
+        "unmapped": "Non associées",
+        "loading": "Chargement des organisations…",
+        "emptyOrganizations": "Aucune organisation trouvée. Cliquez sur « Synchroniser les organisations » pour les charger depuis Action1.",
+        "noMatches": "Aucune organisation ne correspond à votre recherche ou à votre filtre.",
+        "organizationColumn": "Organisation Action1",
+        "organizationId": "Identifiant Action1 : {{id}}",
+        "clientColumn": "Client Alga",
+        "selectClient": "Sélectionner un client",
+        "userColumn": "Associer l’utilisateur à un contact",
+        "userForOrganization": "Associer les utilisateurs connectés à des contacts pour {{organization}}",
+        "lastSync": "Dernière synchronisation",
+        "never": "Jamais",
+        "userHelp": "Associez l’utilisateur connecté du poste à un contact Alga existant. Les affectations manuelles sont conservées.",
+        "alerts": "Alertes d’état",
+        "alertsDescription": "Action1 ne propose pas d’API d’alertes : Alga déduit donc ces états de la liste des endpoints selon la planification d’interrogation des alertes. Chaque état est désactivé par défaut ; un ticket est ouvert via les règles d’alerte dès que l’état persiste au-delà de son délai de grâce, puis refermé lorsque l’endpoint se rétablit.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint hors ligne",
+            "help": "L’endpoint est déconnecté d’Action1 depuis plus longtemps que le délai de grâce."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Redémarrage requis",
+            "help": "Action1 signale un redémarrage en attente depuis plus longtemps que le délai de grâce."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Mises à jour critiques manquantes",
+            "help": "Il manque au moins une mise à jour critique sur l’endpoint. Nécessite la collecte des décomptes de mises à jour."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnérabilités critiques",
+            "help": "Action1 signale au moins une vulnérabilité critique. Nécessite la collecte des décomptes de vulnérabilités."
+          }
+        },
+        "graceMinutes": "Délai de grâce (minutes)",
+        "saveAlerts": "Enregistrer les signaux d’alerte",
+        "checkAlerts": "Vérifier les états maintenant",
+        "alertsChecked": "Vérification des états terminée : {{opened}} tickets ouverts, {{resolved}} résolus.",
+        "alertsCheckedRecorded": "{{recorded}} états ont été enregistrés sans ticket car aucune règle d’alerte ne correspondait. Ajoutez une règle d’alerte ci-dessous, puis relancez cette vérification.",
+        "alertsSaved": "Signaux d’alerte enregistrés.",
+        "alertsHelp": "Les signaux de mises à jour et de vulnérabilités nécessitent les décomptes communiqués par Action1, que la liste des endpoints ne collecte que si les décomptes de correctifs sont activés.",
+        "capabilitiesHelp": "Les endpoints des organisations associées sont synchronisés avec leurs logiciels installés, par lots d’endpoints à chaque exécution. Bureau à distance ouvre une session Action1 dans le navigateur pour les endpoints Windows.",
+        "selectedClient": "le client sélectionné"
       }
     },
     "sso": {

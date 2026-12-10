@@ -310,7 +310,7 @@ describe('Teams integration actions', () => {
         installStatus: 'not_configured',
         enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
         notificationCategories: ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk'],
-        allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+        allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response', 'change_status'],
         appId: null,
 	        botId: null,
 	        packageMetadata: null,

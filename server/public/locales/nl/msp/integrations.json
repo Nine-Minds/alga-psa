@@ -1130,12 +1130,13 @@
             "description": "Alga praat met Microsoft Graph via uw partnerrelatie.",
             "label": "Directe Microsoft-partner",
             "prerequisites": {
-              "appRegistration": "Een hieronder gekozen Microsoft-app-registratie — de directe verbinding gebruikt altijd de app van uw eigen organisatie.",
+              "appRegistration": "Een hierboven gekozen Microsoft-app-registratie — de directe verbinding gebruikt altijd de app van uw eigen organisatie.",
               "globalAdmin": "Een globale beheerder die de machtigingen kan goedkeuren.",
               "partnerRelationship": "Een partnerrelatie (GDAP) met de tenants die u beheert.",
               "lighthouse": "Microsoft 365 Lighthouse ingericht in uw partnertenant."
             }
           },
+          "directNeedsAppRegistration": "Voeg hierboven een Microsoft-app-registratie toe of selecteer er een om door te gaan.",
           "directReassurance": "U ziet de toestemmingsvraag voordat er iets wordt verleend.",
           "prerequisitesTitle": "U heeft nodig",
           "recommendation": "De meeste MSP's kiezen het beste Direct. Kies CIPP alleen als u al een instantie draait.",
@@ -1840,7 +1841,9 @@
           "tenantId": "Microsoft-tenant-id",
           "clientSecret": "Clientgeheim",
           "microsoftTenant": "Microsoft-tenant-id of geverifieerd domein",
-          "redirectUri": "Redirect-URI om toe te voegen in Entra"
+          "redirectUri": "Redirect-URI voor postvak",
+          "setupRedirectUri": "Redirect-URI voor beheerderstoestemming / configuratie",
+          "redirectUrisHelp": "Registreer beide Web-redirect-URI’s in uw Microsoft Entra-app voordat u doorgaat."
         },
         "manual": {
           "description": "Gebruik een bestaande Entra-app die door uw organisatie wordt beheerd.",
@@ -3588,6 +3591,7 @@
         "emptyCompanies": "Geen bedrijven gevonden. Klik op Bedrijven synchroniseren om ze uit Xcitium te laden.",
         "noMatches": "Geen bedrijven komen overeen met uw zoekopdracht of filter.",
         "capabilitiesHelp": "Bekijk de apparaten van elk bedrijf en importeer uw selectie. De geplande apparaatsynchronisatie van de integratie vernieuwt alleen geïmporteerde apparaten voor alle toegewezen bedrijven. Extern bureaublad opent de geïnstalleerde Xcitium-client.",
+        "monitorAlertsHelp": "Monitorwaarschuwingen: schakel hieronder Waarschuwingspolling in om de Xcitium-monitors van geïmporteerde apparaten te controleren. Een geactiveerde monitor wordt een waarschuwing, uw waarschuwingsregels bepalen of er een ticket wordt geopend, en de waarschuwing wordt opgelost zodra Xcitium meldt dat de monitor is hersteld. Elke controle doet één aanroep naar Xcitium per geïmporteerd apparaat. Antivirus- en EDR-detecties zijn niet inbegrepen.",
         "selectedClient": "de geselecteerde klant",
         "viewDevices": "Apparaten bekijken",
         "devices": {
@@ -3631,6 +3635,94 @@
           "total_one": "{{count}} apparaat",
           "total_other": "{{count}} apparaten"
         }
+      },
+      "action1": {
+        "loadError": "Kan de Action1-instellingen niet laden.",
+        "operationError": "De bewerking is mislukt. Probeer het opnieuw.",
+        "mappingSaved": "Organisatietoewijzing opgeslagen.",
+        "title": "Action1",
+        "description": "Verbind Action1 en wijs de organisaties toe aan Alga-klanten om hun endpoints te synchroniseren.",
+        "configured": "Inloggegevens opgeslagen",
+        "notConfigured": "Niet geconfigureerd",
+        "regionSaved": "Regio: {{region}}",
+        "regionNotSet": "Regio niet ingesteld",
+        "mappingCount": "{{mapped}} van {{total}} organisaties toegewezen",
+        "region": "Regio",
+        "regions": {
+          "na": "Noord-Amerika",
+          "na-2": "Noord-Amerika 2",
+          "eu": "Europa",
+          "uk": "Verenigd Koninkrijk",
+          "au": "Australië"
+        },
+        "regionLocked": "De regio kan niet meer worden gewijzigd zodra organisaties zijn toegewezen.",
+        "clientId": "Client-ID",
+        "keepClientId": "Er is een client-ID opgeslagen. Laat leeg om deze te behouden.",
+        "clientSecret": "Clientgeheim",
+        "keepSecret": "Er is een clientgeheim opgeslagen. Laat leeg om dit te behouden.",
+        "showSecret": "Clientgeheim weergeven",
+        "hideSecret": "Clientgeheim verbergen",
+        "save": "Configuratie opslaan",
+        "saved": "Configuratie opgeslagen. Er is geen verbinding gemaakt.",
+        "test": "Verbinding testen",
+        "tested": "Action1 is bereikbaar. De integratie is actief.",
+        "disconnect": "Opgeslagen inloggegevens verwijderen",
+        "disconnected": "Opgeslagen inloggegevens verwijderd. Gesynchroniseerde assets blijven behouden.",
+        "organizations": "Organisatietoewijzing",
+        "mappingDescription": "Wijs elke Action1-organisatie toe aan een bestaande of nieuwe Alga-klant. Alle endpoints van een toegewezen organisatie worden gesynchroniseerd.",
+        "discover": "Organisaties synchroniseren",
+        "discovered": "{{count}} organisaties gevonden. Wijs een klant toe voordat u endpoints synchroniseert.",
+        "discovered_one": "{{count}} organisatie gevonden. Wijs een klant toe voordat u endpoints synchroniseert.",
+        "discovered_other": "{{count}} organisaties gevonden. Wijs een klant toe voordat u endpoints synchroniseert.",
+        "syncDevices": "Endpoints nu synchroniseren",
+        "synced": "{{created}} aangemaakt, {{updated}} bijgewerkt, {{failed}} mislukt.",
+        "softwareRotation": "Geïnstalleerde software wordt per uitvoering voor slechts enkele endpoints bijgewerkt; de rest volgt via het synchronisatieschema voor endpoints.",
+        "searchOrganizations": "Organisaties zoeken",
+        "mappingStatus": "Toewijzingsstatus",
+        "allOrganizations": "Alle organisaties",
+        "mapped": "Toegewezen",
+        "unmapped": "Niet toegewezen",
+        "loading": "Organisaties laden…",
+        "emptyOrganizations": "Geen organisaties gevonden. Klik op ‘Organisaties synchroniseren’ om ze uit Action1 te laden.",
+        "noMatches": "Geen organisaties komen overeen met uw zoekopdracht of filter.",
+        "organizationColumn": "Action1-organisatie",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-klant",
+        "selectClient": "Klant selecteren",
+        "userColumn": "Gebruiker aan contact koppelen",
+        "userForOrganization": "Aangemelde gebruikers koppelen aan contacten voor {{organization}}",
+        "lastSync": "Laatste synchronisatie",
+        "never": "Nooit",
+        "userHelp": "Koppel de aangemelde gebruiker van het endpoint aan een bestaand Alga-contact. Handmatige toewijzingen blijven behouden.",
+        "alerts": "Statuswaarschuwingen",
+        "alertsDescription": "Action1 biedt geen waarschuwings-API, dus leidt Alga deze statussen af uit de endpointlijst volgens het ophaalschema voor waarschuwingen. Elke status staat standaard uit; via de waarschuwingsregels wordt een ticket geopend zodra de status langer dan de respijtperiode aanhoudt, en weer gesloten zodra het endpoint herstelt.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint is offline",
+            "help": "Het endpoint is langer dan de respijtperiode losgekoppeld van Action1."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Herstart vereist",
+            "help": "Action1 meldt al langer dan de respijtperiode een openstaande herstart."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Ontbrekende kritieke updates",
+            "help": "Op het endpoint ontbreekt minstens één kritieke update. Vereist verzamelde update-aantallen."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritieke kwetsbaarheden",
+            "help": "Action1 meldt minstens één kritieke kwetsbaarheid. Vereist verzamelde kwetsbaarheidsaantallen."
+          }
+        },
+        "graceMinutes": "Respijtperiode (minuten)",
+        "saveAlerts": "Waarschuwingssignalen opslaan",
+        "checkAlerts": "Statussen nu controleren",
+        "alertsChecked": "Statuscontrole voltooid: {{opened}} tickets geopend, {{resolved}} opgelost.",
+        "alertsCheckedRecorded": "{{recorded}} statussen zijn zonder ticket vastgelegd omdat geen enkele waarschuwingsregel erop paste. Voeg hieronder een waarschuwingsregel toe en voer deze controle opnieuw uit.",
+        "alertsSaved": "Waarschuwingssignalen opgeslagen.",
+        "alertsHelp": "De signalen voor updates en kwetsbaarheden hebben de door Action1 gemelde aantallen nodig, die de endpointlijst alleen verzamelt als patchaantallen zijn ingeschakeld.",
+        "capabilitiesHelp": "Endpoints van gekoppelde organisaties worden gesynchroniseerd met hun geïnstalleerde software, per uitvoering een deel van de endpoints. Extern bureaublad opent een Action1-browsersessie voor Windows-endpoints.",
+        "selectedClient": "de geselecteerde klant"
       }
     },
     "sso": {

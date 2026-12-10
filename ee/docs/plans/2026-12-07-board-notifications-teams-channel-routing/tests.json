@@ -26,7 +26,7 @@
   {
     "id": "T005",
     "description": "Unit/integration (S2): Workflow tickets.find returns source and assigned_team_id, and outbound ticket webhook serialization includes ticket_origin and source.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F011"]
   },
   {
@@ -38,31 +38,31 @@
   {
     "id": "T007",
     "description": "DB integration (S3): Teams bot conversationUpdate/installationUpdate handler persists channel conversation_id, trusted service_url, team_id, and channel display metadata in teams_conversation_references and rejects untrusted service URLs.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F014"]
   },
   {
     "id": "T008",
     "description": "DB integration (S6): Teams change_status action updates tickets.status_id and records teams_audit_events for valid board statuses, and rejects cross-board status IDs, unauthorized callers, disabled allowed_actions, or unmet ticket close rules without mutating data.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F015"]
   },
   {
     "id": "T009",
     "description": "DB integration (S6): loadChatTicketCardContext returns board-scoped statuses and authorized technicians, and assign_ticket with onlyIfUnassigned: true claims an unassigned ticket (wasUnassigned: true) while refusing to silently overwrite an already-assigned ticket.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F016", "F017"]
   },
   {
     "id": "T010",
     "description": "DB integration (S4): boardNotificationRules and saveBoardNotificationSettings persist and evaluate only_when_unassigned, exclude_automated_alerts, priority, category, origin filters, deliver_email/deliver_in_app partitioning, and chat_channel recipients, rejecting invalid trigger or empty-delivery configurations.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F018", "F019"]
   },
   {
     "id": "T011",
     "description": "DB integration & CE guard (S4): TICKET_CREATED, TICKET_STATUS_CHANGED, and customer TICKET_COMMENT_ADDED honor rule filters, suppress email when deliver_email = false while sending in-app/push, invoke the chat channel seam after commit with deterministic dedupe keys, and listAvailableChatNotificationChannelsAction returns empty cleanly in CE.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F020", "F021"]
   },
   {
@@ -74,19 +74,19 @@
   {
     "id": "T013",
     "description": "DB integration (S7): MicrosoftTeamsChatChannelProvider and buildProactiveTicketChannelCard render Adaptive Card v1.5 with all 5 inline actions and unassigned-acknowledgment copy, post proactively to channels (and Bot DM cards), record destination_type = 'channel' rows in teams_notification_deliveries idempotently, and record actionable errors when the bot is missing from a team.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F023", "F024", "F025"]
   },
   {
     "id": "T014",
     "description": "DB integration (S5): boardUnassignedEscalationSweep dispatches reminders across configured channels once unassigned_escalation_minutes elapses, honors repeat interval and escalation_max_reminders, skips automated/filtered-out tickets, halts immediately on assignment or closure, and resets cleanly on TICKET_UNASSIGNED.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F027", "F028", "F029"]
   },
   {
     "id": "T015",
     "description": "Unit/parity (S5): board-unassigned-escalation-sweep is registered in SERVER_MAINTENANCE_JOBS, MAINTENANCE_FANOUT_SCHEDULES, and CE maintenance schedules, and its TenantSelector skips tenants without active escalation rules.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F030"]
   },
   {
@@ -104,7 +104,7 @@
   {
     "id": "T018",
     "description": "UI component (S9): BoardsSettingsNotifications renders and saves customer-reply trigger, unassigned escalation inputs with acknowledgment copy, filter controls, Email and In-App & Mobile Push toggles, and provider-agnostic Chat Channel picker with human-readable labels (no raw IDs; hidden in CE when providers list is empty).",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F035", "F036"]
   },
   {

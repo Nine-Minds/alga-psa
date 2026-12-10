@@ -89,7 +89,7 @@ const DEFAULT_EXECUTION_STATE: TeamsIntegrationExecutionStateWithChannels = {
   selectedProfileId: null,
   installStatus: 'not_configured',
   enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
-  allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+  allowedActions: [...TEAMS_ALLOWED_ACTIONS],
   appId: null,
   packageMetadata: null,
   defaultMeetingOrganizerUpn: null,

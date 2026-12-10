@@ -17,6 +17,7 @@ interface ConnectionMethodChooserProps {
   onChange: (method: EntraConnectionMethod) => void;
   onContinue: () => void;
   busy?: boolean;
+  /** Undefined while the picker is still resolving the bound app. */
   directProfileBound?: boolean;
   directProfilePicker?: React.ReactNode;
 }
@@ -64,10 +65,11 @@ export function ConnectionMethodChooser({
   onChange,
   onContinue,
   busy = false,
-  directProfileBound = false,
+  directProfileBound,
   directProfilePicker,
 }: ConnectionMethodChooserProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const directNeedsAppRegistration = value === 'direct' && directProfileBound === false;
 
   const options: Array<{
     method: EntraConnectionMethod;
@@ -186,6 +188,7 @@ export function ConnectionMethodChooser({
           type="button"
           onClick={onContinue}
           disabled={busy || !value || (value === 'direct' && !directProfileBound)}
+          aria-describedby={directNeedsAppRegistration ? 'entra-connection-method-blocked' : undefined}
         >
           {busy
             ? t('integrations.entra.setup.chooser.continuing')
@@ -194,7 +197,11 @@ export function ConnectionMethodChooser({
               : t('integrations.entra.setup.chooser.continue')}
           <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
         </Button>
-        {value ? (
+        {directNeedsAppRegistration ? (
+          <span className="text-sm font-medium" id="entra-connection-method-blocked">
+            {t('integrations.entra.setup.chooser.directNeedsAppRegistration')}
+          </span>
+        ) : value ? (
           <span className="text-sm text-muted-foreground" id="entra-connection-method-reassurance">
             {t(REASSURANCE_KEYS[value])}
           </span>

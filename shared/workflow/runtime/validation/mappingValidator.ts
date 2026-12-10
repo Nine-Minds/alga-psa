@@ -215,6 +215,72 @@ function isObjectSchema(schema: JsonSchema): boolean {
   return !!(schema as { properties?: Record<string, JsonSchema> }).properties;
 }
 
+/**
+ * The placeholder the designer leaves in a newly set input, still in place at
+ * publish: an empty text box, or the 0 a cleared number box writes. The
+ * action's schema rejects both, but only when the step runs, so the author met
+ * it as a raw Zod sentence mid-run ("Too small: expected string to have >=1
+ * characters") naming neither field nor action. Said here instead, naming the
+ * field and what to do. Only a value the field's own schema already forbids is
+ * refused, so nothing that would have run is blocked.
+ */
+function placeholderLiteralError(
+  value: unknown,
+  schema: JsonSchema,
+  path: string,
+  options: MappingValidationOptions
+): PublishError | null {
+  const base = { severity: 'error' as const, stepPath: options.stepPath, stepId: options.stepId };
+
+  if (typeof value === 'string' && value.trim() === '') {
+    const minLength = (schema as { minLength?: unknown }).minLength;
+    const choices = (schema as { enum?: unknown[] }).enum;
+    const blankRefused = (typeof minLength === 'number' && minLength > 0)
+      || (Array.isArray(choices) && choices.length > 0 && !choices.includes(value));
+    return blankRefused
+      ? {
+          ...base,
+          code: 'EMPTY_LITERAL_VALUE',
+          message: `"${path}" is set but empty. Enter a value, or remove it to leave the input unset.`
+        }
+      : null;
+  }
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum } = schema as {
+      minimum?: unknown;
+      maximum?: unknown;
+      exclusiveMinimum?: unknown;
+      exclusiveMaximum?: unknown;
+    };
+    const bounds: string[] = [];
+    let refused = false;
+    if (typeof minimum === 'number') {
+      bounds.push(`at least ${minimum}`);
+      refused = refused || value < minimum;
+    } else if (typeof exclusiveMinimum === 'number') {
+      bounds.push(`above ${exclusiveMinimum}`);
+      refused = refused || value <= exclusiveMinimum;
+    }
+    if (typeof maximum === 'number') {
+      bounds.push(`at most ${maximum}`);
+      refused = refused || value > maximum;
+    } else if (typeof exclusiveMaximum === 'number') {
+      bounds.push(`below ${exclusiveMaximum}`);
+      refused = refused || value >= exclusiveMaximum;
+    }
+    return refused
+      ? {
+          ...base,
+          code: 'LITERAL_OUT_OF_RANGE',
+          message: `"${path}" is ${value}, outside this input's allowed range (${bounds.join(', ')}).`
+        }
+      : null;
+  }
+
+  return null;
+}
+
 function shouldRecurseIntoValue(value: unknown): value is Record<string, unknown> {
   if (!isObjectLike(value)) return false;
   if (isExpr(value) || isSecretRef(value)) return false;
@@ -265,8 +331,16 @@ function validateRequiredAgainstSchema(
     for (const [key, propSchema] of Object.entries(properties)) {
       if (!Object.prototype.hasOwnProperty.call(currentMapping, key)) continue;
       const value = currentMapping[key];
+      const valuePath = `${pathPrefix}.${key}`;
+      const placeholder = placeholderLiteralError(
+        value,
+        normalizeSchema(propSchema, rootSchema),
+        valuePath,
+        options
+      );
+      if (placeholder) errors.push(placeholder);
       if (!shouldRecurseIntoValue(value)) continue;
-      validateObject(propSchema, value, `${pathPrefix}.${key}`);
+      validateObject(propSchema, value, valuePath);
     }
   };
 

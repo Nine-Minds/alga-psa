@@ -37,7 +37,16 @@ function projectRelation(trx: Knex.Transaction, tenant: string, projects: Knex.Q
     // The field aliases live in the co-managed descriptors, so queues, editors and search hide the same canonical value.
     const titleColumn = isTask ? 't.task_name' : isPhase ? 'ph.phase_name' : 'p.project_name';
     const title = mask.title ? trx.raw('?::text', [mask.neutralTitle]) : trx.ref(titleColumn);
-    const subtitle = mask.subtitle ? trx.raw('NULL::text') : trx.ref('p.project_name');
+    // A project row carries its own number as the second line AND as the searchable identifier, the two
+    // places the project indexer puts it, so quoting "PROJECT0004" finds the project here too; the number
+    // is masked as one value (`mask.subtitle`), and a project without one keeps a NULL subtitle.
+    // A phase or task row shows its project's name, as before.
+    const projectNumber = "NULLIF(btrim(COALESCE(p.project_number, '')), '')";
+    const subtitle = mask.subtitle ? trx.raw('NULL::text')
+      : kind === 'project' ? trx.raw(projectNumber) : trx.ref('p.project_name');
+    const metadata = kind === 'project' && !mask.subtitle
+      ? trx.raw(`CASE WHEN ${projectNumber} IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('identifier', ${projectNumber}) END as metadata`)
+      : trx.raw("'{}'::jsonb as metadata");
     const body = mask.body ? trx.raw('NULL::text') : trx.ref(isTask ? 't.description' : isPhase ? 'ph.description' : 'p.description');
     // The whole resource (or a hidden identifier / index plumbing value) yields no rows, as the shared task queue does.
     if (mask.dropRow) query.whereRaw('false');
@@ -48,7 +57,7 @@ function projectRelation(trx: Knex.Transaction, tenant: string, projects: Knex.Q
       { title, subtitle, body }, (shared
         // Shared Tasks surface addresses work by customer workspace + relationship (a locator; admission re-checks it).
         ? trx.raw(isTask ? "'/msp/co-management/tasks/' || ?::text || '/' || ?::text || '/' || t.task_id::text as url" : "'/msp/co-management/projects/' || ?::text || '/' || ?::text || '/' || p.project_id::text as url", [tenant, shared.relationshipId])
-        : trx.raw(`'/msp/projects/' || p.project_id::text || ${suffix} as url`)), trx.raw("'{}'::jsonb as metadata"),
+        : trx.raw(`'/msp/projects/' || p.project_id::text || ${suffix} as url`)), metadata,
       ...(neutralAcl
         // Shared mode: the customer's index ACL describes customer principals and must not shape an MSP
         // reader's view. Project admission already decided access, so the ACL columns are projected neutrally.
@@ -125,7 +134,7 @@ export async function withSharedProjectSearchAccess<T>(db: Knex, actor: CoManage
     }
     const branches = [...groups.values()].flatMap(group => {
       const base = tenantDb(trx, customerTenant).table('projects').whereRaw('project_id = ANY(?::uuid[])', [group.ids])
-        .select('tenant', 'project_id', 'client_id', 'project_name', 'description', 'created_at', 'updated_at');
+        .select('tenant', 'project_id', 'client_id', 'project_number', 'project_name', 'description', 'created_at', 'updated_at');
       return projectRelation(trx, customerTenant, trx.from(base.as('q')).select('q.*'), group.redactedFields, true, { relationshipId });
     });
     const relation = trx.unionAll(branches, true).toSQL();

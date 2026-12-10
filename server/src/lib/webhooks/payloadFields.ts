@@ -42,6 +42,8 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'updated_at',
   'closed_at',
   'due_date',
+  'ticket_origin',
+  'source',
   'tags',
   'comment',
   'changes',

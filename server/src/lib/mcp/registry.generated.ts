@@ -40878,6 +40878,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "updated_at",
                   "closed_at",
                   "due_date",
+                  "ticket_origin",
+                  "source",
                   "tags",
                   "comment",
                   "changes",
@@ -41010,7 +41012,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
         },
         "payload_transformation": {
           "type": "object",
@@ -41732,6 +41734,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "updated_at",
                   "closed_at",
                   "due_date",
+                  "ticket_origin",
+                  "source",
                   "tags",
                   "comment",
                   "changes",
@@ -41864,7 +41868,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
         },
         "payload_transformation": {
           "type": "object",
@@ -49365,7 +49369,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets",
     "displayName": "Create Ticket",
     "summary": "Create a new ticket",
-    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
+    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. PROJECT WORK: send project_task {task_id, bill_under_project} to link the new ticket to a project task atomically, asking for the time logged on it to bill as project work unless bill_under_project is false; the billing resolver also requires the project to belong to the ticket's own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links before reporting that it bills under the project. A task that does not exist, or that the caller cannot read or update, refuses the whole create. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
     "tags": [
       "Work Management v1"
     ],
@@ -49511,6 +49515,24 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "type": "string"
           },
           "description": "Optional labels to associate with the ticket. Discover existing tag values via GET /api/v1/tags or GET /api/v1/tags/search before reusing them."
+        },
+        "project_task": {
+          "type": "object",
+          "description": "Links the new ticket to a project task in the same transaction as the insert, so the ticket is tracked as work on that project. A task that does not exist, or whose project the caller cannot update, refuses the create and writes no ticket. To link an existing ticket instead, use POST /api/v1/tickets/{id}/project-links.",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project task identifier, from GET /api/v1/projects/{id}/tasks. Its phase and project are resolved server-side."
+            },
+            "bill_under_project": {
+              "type": "boolean",
+              "description": "Whether the time logged on this ticket is asked to bill as project work. Defaults to true; send false to keep billing it at the ticket's client. The resolver additionally requires the project's client to match the ticket's, so confirm the outcome with bills_as_project_time on GET /api/v1/tickets/{id}/project-links."
+            }
+          },
+          "required": [
+            "task_id"
+          ]
         },
         "entered_at": {
           "type": "string",
@@ -60347,12 +60369,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "id": "get-_api_v1_tickets_id_projectlinks",
     "method": "get",
     "path": "/api/v1/tickets/{id}/project-links",
-    "displayName": "List the project tasks a ticket is linked to",
+    "displayName": "List Ticket Project Links",
     "summary": "List the project tasks a ticket is linked to",
-    "description": "Returns each project task the ticket is linked to, with its project, phase and current status (custom status name, then project status, then standard), is_closed, and when the task last changed. Requires read on the ticket and on project; links to projects the caller cannot read are omitted.",
+    "description": "Returns each project task the ticket is linked to: project, phase, task, the task's current status and is_closed, when the task last changed, and two billing fields. bill_under_project is what was asked for; bills_as_project_time is what the billing resolver actually does, and is false when the project belongs to a different client than the ticket, or when the ticket is linked into more than one project (which attributes its time to none of them). Report bills_as_project_time when asked where a ticket's time bills. Use this endpoint to answer 'is this ticket part of a project?' and to get the link_id the unlink and billing endpoints take. Links to projects the caller cannot read are omitted.",
     "tags": [
       "Work Management v1"
     ],
+    "rbacResource": "project",
     "approvalRequired": false,
     "parameters": [
       {
@@ -60364,6 +60387,226 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "format": "uuid",
           "description": "UUID path identifier from underlying resource tables."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_tickets_id_projectlinks",
+    "method": "post",
+    "path": "/api/v1/tickets/{id}/project-links",
+    "displayName": "Link Ticket To Project Task",
+    "summary": "Link a ticket to a project task",
+    "description": "Links the ticket to a project task, so the work on the ticket is tracked as part of the project. BILLING: this asks for the ticket's uninvoiced time to bill as project work, which it does unless bill_under_project is false; invoiced time is never re-attributed. Two conditions beyond this request decide the outcome — the project must belong to the ticket's own client, and the ticket must have only this one such link, since a ticket linked into two projects attributes its time to neither. Do not tell the user their time now bills under the project on the strength of a 201: read bills_as_project_time on the returned link and report that. Send task_id (from GET /api/v1/projects/{id}/tasks); it is required, because a link with no task is a row the product shows nowhere while billing still counts it. phase_id is optional and, if sent, must be that task's own phase. A ticket may be linked to several tasks, but the same ticket and task pair twice returns 409. Needs project read and update plus ticket:read, and the caller must be able to update the task's project. Returns the created link in the same shape GET /api/v1/tickets/{id}/project-links returns. To link a task while creating the ticket, use the project_task field on POST /api/v1/tickets instead.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "UUID path identifier from underlying resource tables.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID path identifier from underlying resource tables."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Required. Project task to link the ticket to, from GET /api/v1/projects/{id}/tasks or GET /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project are resolved server-side."
+        },
+        "phase_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Optional assertion about the task's own phase, from GET /api/v1/projects/{id}/phases. When sent it must be the phase that task belongs to, or the request is refused with 400; it is never needed, since the task resolves its own phase."
+        },
+        "bill_under_project": {
+          "type": "boolean",
+          "description": "Whether the ticket's uninvoiced time is asked to bill as project work. Defaults to true; send false to keep billing it at the ticket's client."
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "description": "A link always names one project task: a link with no task would be a row the product shows nowhere while still counting for billing, so task_id is required and a body without it is refused with 400."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
+    "playbooks": [
+      "Attach a ticket to a project, or say a ticket is work on a project task: POST the ticket's project-links endpoint with the task_id.",
+      "Stop a linked ticket's time from billing as project work without unlinking it: PATCH the link with bill_under_project false."
+    ]
+  },
+  {
+    "id": "patch-_api_v1_tickets_id_projectlinks_linkid",
+    "method": "patch",
+    "path": "/api/v1/tickets/{id}/project-links/{linkId}",
+    "displayName": "Update Ticket Project Link Billing",
+    "summary": "Change whether a ticket's project link bills as project work",
+    "description": "Flips bill_under_project on a link that belongs to this ticket (404 otherwise); {linkId} is the link_id from GET /api/v1/tickets/{id}/project-links. True asks for the ticket's uninvoiced time to bill as project work; false hands it back to the ticket's own client billing. Setting it true does not settle the matter: the project must also belong to the ticket's client, and the ticket must have only this one billable link — read bills_as_project_time on the returned link and report that rather than the flag you set. Time already invoiced is never re-attributed. The link itself is kept either way — use DELETE to remove it. Returns the updated link.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bill_under_project": {
+          "type": "boolean",
+          "description": "Required. True bills the ticket's uninvoiced time as project work; false bills it at the ticket's client."
+        }
+      },
+      "required": [
+        "bill_under_project"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_tickets_id_projectlinks_linkid",
+    "method": "delete",
+    "path": "/api/v1/tickets/{id}/project-links/{linkId}",
+    "displayName": "Unlink Ticket From Project Task",
+    "summary": "Remove a ticket's link to a project task",
+    "description": "Removes a link that belongs to this ticket (404 otherwise); {linkId} is the link_id from GET /api/v1/tickets/{id}/project-links. Only the link row is deleted: neither the ticket nor the project task is removed, and time already logged stays. The ticket's uninvoiced time stops billing as that project's work; invoiced time is untouched. One case runs the other way: a ticket linked into two projects attributes its time to neither, so removing one of the two links leaves the remaining project carrying it — check bills_as_project_time on the remaining links afterwards. To keep the link but stop billing its time under the project, PATCH bill_under_project to false instead.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links."
         }
       }
     ],

@@ -2607,7 +2607,8 @@
       "Dell Latitude 5450",
       "Lenovo ThinkPad T14",
       "Xcitium",
-      "{{devices}}; {{contacts}}."
+      "{{devices}}; {{contacts}}.",
+      "Action1"
     ],
     "caseInsensitive": [
       "account",

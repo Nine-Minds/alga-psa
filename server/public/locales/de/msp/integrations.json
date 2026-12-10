@@ -1130,12 +1130,13 @@
             "description": "Alga spricht über Ihre Partnerbeziehung mit Microsoft Graph.",
             "label": "Direkter Microsoft-Partner",
             "prerequisites": {
-              "appRegistration": "Eine unten ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
+              "appRegistration": "Eine oben ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
               "globalAdmin": "Einen globalen Administrator, der die Berechtigungen genehmigen kann.",
               "partnerRelationship": "Eine Partnerbeziehung (GDAP) mit den verwalteten Mandanten.",
               "lighthouse": "Microsoft 365 Lighthouse ist in Ihrem Partner-Mandanten eingerichtet."
             }
           },
+          "directNeedsAppRegistration": "Fügen Sie oben eine Microsoft-App-Registrierung hinzu oder wählen Sie eine aus, um fortzufahren.",
           "directReassurance": "Sie sehen die Berechtigungsabfrage, bevor irgendetwas erteilt wird.",
           "prerequisitesTitle": "Sie benötigen",
           "recommendation": "Die meisten MSPs sollten Direkt wählen. Wählen Sie CIPP nur, wenn Sie bereits eine Instanz betreiben.",
@@ -1840,7 +1841,9 @@
           "tenantId": "Microsoft-Mandanten-ID",
           "clientSecret": "Client Secret",
           "microsoftTenant": "Microsoft-Mandanten-ID oder verifizierte Domäne",
-          "redirectUri": "In Entra hinzuzufügende Redirect-URI"
+          "redirectUri": "Postfach-Redirect-URI",
+          "setupRedirectUri": "Admin-Zustimmungs- / Einrichtungs-Redirect-URI",
+          "redirectUrisHelp": "Registrieren Sie beide Web-Redirect-URIs in Ihrer Microsoft-Entra-App, bevor Sie fortfahren."
         },
         "manual": {
           "description": "Verwenden Sie eine vorhandene Entra-App, die von Ihrer Organisation verwaltet wird.",
@@ -3588,6 +3591,7 @@
         "emptyCompanies": "Keine Unternehmen gefunden. Klicken Sie auf „Unternehmen synchronisieren“, um sie aus Xcitium zu laden.",
         "noMatches": "Keine Unternehmen entsprechen Ihrer Suche oder Ihrem Filter.",
         "capabilitiesHelp": "Sehen Sie sich die Geräte jedes Unternehmens an und importieren Sie Ihre Auswahl. Die geplante Gerätesynchronisierung der Integration aktualisiert nur importierte Geräte aller zugeordneten Unternehmen. „Remote-Desktop“ öffnet den installierten Xcitium-Client.",
+        "monitorAlertsHelp": "Monitor-Alarme: Aktivieren Sie unten die Alarmabfrage, um die Xcitium-Monitore der importierten Geräte zu prüfen. Ein ausgelöster Monitor wird zu einem Alarm, Ihre Alarmregeln entscheiden, ob daraus ein Ticket entsteht, und der Alarm wird aufgelöst, sobald Xcitium meldet, dass sich der Monitor erholt hat. Jede Prüfung sendet pro importiertem Gerät eine Abfrage an Xcitium. Antivirus- und EDR-Erkennungen sind nicht enthalten.",
         "selectedClient": "dem ausgewählten Kunden",
         "viewDevices": "Geräte anzeigen",
         "devices": {
@@ -3631,6 +3635,94 @@
           "total_one": "{{count}} Gerät",
           "total_other": "{{count}} Geräte"
         }
+      },
+      "action1": {
+        "loadError": "Die Action1-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Organisationszuordnung gespeichert.",
+        "title": "Action1",
+        "description": "Verbinden Sie Action1 und ordnen Sie seine Organisationen Alga-Kunden zu, um deren Endpunkte zu synchronisieren.",
+        "configured": "Anmeldedaten gespeichert",
+        "notConfigured": "Nicht konfiguriert",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Region nicht festgelegt",
+        "mappingCount": "{{mapped}} von {{total}} Organisationen zugeordnet",
+        "region": "Region",
+        "regions": {
+          "na": "Nordamerika",
+          "na-2": "Nordamerika 2",
+          "eu": "Europa",
+          "uk": "Vereinigtes Königreich",
+          "au": "Australien"
+        },
+        "regionLocked": "Die Region kann nicht mehr geändert werden, sobald Organisationen zugeordnet sind.",
+        "clientId": "Client-ID",
+        "keepClientId": "Eine Client-ID ist gespeichert. Leer lassen, um sie beizubehalten.",
+        "clientSecret": "Client-Geheimnis",
+        "keepSecret": "Ein Client-Geheimnis ist gespeichert. Leer lassen, um es beizubehalten.",
+        "showSecret": "Client-Geheimnis anzeigen",
+        "hideSecret": "Client-Geheimnis verbergen",
+        "save": "Konfiguration speichern",
+        "saved": "Konfiguration gespeichert. Es wurde keine Verbindung hergestellt.",
+        "test": "Verbindung testen",
+        "tested": "Action1 ist erreichbar. Die Integration ist aktiv.",
+        "disconnect": "Gespeicherte Anmeldedaten entfernen",
+        "disconnected": "Gespeicherte Anmeldedaten entfernt. Synchronisierte Assets werden beibehalten.",
+        "organizations": "Organisationszuordnung",
+        "mappingDescription": "Ordnen Sie jede Action1-Organisation einem bestehenden oder neuen Alga-Kunden zu. Jeder Endpunkt einer zugeordneten Organisation wird synchronisiert.",
+        "discover": "Organisationen synchronisieren",
+        "discovered": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "discovered_one": "{{count}} Organisation gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "discovered_other": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "syncDevices": "Endpunkte jetzt synchronisieren",
+        "synced": "{{created}} erstellt, {{updated}} aktualisiert, {{failed}} fehlgeschlagen.",
+        "softwareRotation": "Installierte Software wird pro Durchlauf nur für einige Endpunkte aktualisiert; der Rest folgt im Zeitplan für die Endpunktsynchronisierung.",
+        "searchOrganizations": "Organisationen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allOrganizations": "Alle Organisationen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "loading": "Organisationen werden geladen…",
+        "emptyOrganizations": "Keine Organisationen gefunden. Klicken Sie auf „Organisationen synchronisieren“, um sie aus Action1 zu laden.",
+        "noMatches": "Keine Organisationen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "organizationColumn": "Action1-Organisation",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "userColumn": "Benutzer mit Kontakt abgleichen",
+        "userForOrganization": "Angemeldete Benutzer für {{organization}} mit Kontakten abgleichen",
+        "lastSync": "Letzte Synchronisierung",
+        "never": "Nie",
+        "userHelp": "Gleichen Sie den angemeldeten Benutzer des Endpunkts mit einem bestehenden Alga-Kontakt ab. Manuelle Zuweisungen bleiben erhalten.",
+        "alerts": "Zustandsalarme",
+        "alertsDescription": "Action1 bietet keine Alarm-API, daher leitet Alga diese Zustände im Alarmabfrage-Zeitplan aus der Endpunktliste ab. Jeder Zustand ist standardmäßig deaktiviert; ein Ticket wird über die Alarmregeln geöffnet, sobald der Zustand länger als die Karenzzeit besteht, und wieder geschlossen, sobald sich der Endpunkt erholt.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpunkt offline",
+            "help": "Der Endpunkt ist länger als die Karenzzeit von Action1 getrennt."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Neustart erforderlich",
+            "help": "Action1 meldet länger als die Karenzzeit einen ausstehenden Neustart."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Fehlende kritische Updates",
+            "help": "Dem Endpunkt fehlt mindestens ein kritisches Update. Erfordert erfasste Update-Zählwerte."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritische Schwachstellen",
+            "help": "Action1 meldet mindestens eine kritische Schwachstelle. Erfordert erfasste Schwachstellen-Zählwerte."
+          }
+        },
+        "graceMinutes": "Karenzzeit (Minuten)",
+        "saveAlerts": "Alarmsignale speichern",
+        "checkAlerts": "Zustände jetzt prüfen",
+        "alertsChecked": "Zustandsprüfung abgeschlossen: {{opened}} Tickets geöffnet, {{resolved}} geschlossen.",
+        "alertsCheckedRecorded": "{{recorded}} Zustände wurden ohne Ticket erfasst, weil keine Alarmregel zutraf. Fügen Sie unten eine Alarmregel hinzu und führen Sie diese Prüfung erneut aus.",
+        "alertsSaved": "Alarmsignale gespeichert.",
+        "alertsHelp": "Die Signale für Updates und Schwachstellen benötigen die von Action1 gemeldeten Zählwerte, die die Endpunktliste nur bei aktivierten Patch-Zählwerten erfasst.",
+        "capabilitiesHelp": "Endpunkte zugeordneter Organisationen werden mit ihrer installierten Software synchronisiert, pro Durchlauf eine Teilmenge der Endpunkte. Remote Desktop öffnet eine Action1-Browsersitzung für Windows-Endpunkte.",
+        "selectedClient": "dem ausgewählten Kunden"
       }
     },
     "sso": {
