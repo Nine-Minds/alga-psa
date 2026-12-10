@@ -92,7 +92,7 @@
   {
     "id": "T016",
     "description": "DB integration (S8): Teams bot handler executes Claim & Acknowledge and Assign picker submits from channel and DM cards as the clicking user's linked Alga identity, updates the card in place via updateBotActivity with acknowledged state, blocks unlinked/unauthorized users, and returns a non-destructive conflict message on concurrent double-claim.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F031", "F034"]
   },
   {
