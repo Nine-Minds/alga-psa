@@ -11,7 +11,7 @@
  *
  * Stages:
  *   generate         write the synthetic export
- *   convert-inline   connector conversion on the main thread (what a web request does today)
+ *   convert-inline   current streaming connector on the main thread (legacy stage name)
  *   convert-worker   the same conversion inside a worker_thread with resourceLimits
  *   convert-stream   streaming conversion through the production connector
  *   validate         validateAmpPackage over the produced package
@@ -288,6 +288,8 @@ async function convertInWorker(inputDir: string, outputPath: string, memoryMb: n
 }
 
 async function convertStreaming(inputDir: string, outputPath: string): Promise<string> {
+  // The production connector now streams, so convert-inline is an alias for
+  // this stage. For the whole-file baseline, run the pre-C08 revision separately.
   return convertInline(inputDir, outputPath);
 }
 

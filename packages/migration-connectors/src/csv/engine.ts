@@ -606,7 +606,7 @@ export async function appendEntityRows(
     const references = AMP_ENTITY_REFERENCES[table];
     if (!references.length) continue;
     let after = 0;
-    const select = db.prepare(`SELECT r.*, o.sequence, o.source_row, o.label FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`);
+    const select = db.prepare(`SELECT r.*, o.sequence AS origin_sequence, o.source_row AS origin_source_row, o.label AS origin_label FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`);
     const updates = references.map(ref => db.prepare(`UPDATE ${table} SET "${ref.column}" = ? WHERE package_record_id = ?`));
     for (;;) {
       const batch = select.all(table, after) as Record<string, unknown>[];
@@ -614,7 +614,7 @@ export async function appendEntityRows(
       db.exec('BEGIN');
       try {
         for (const row of batch) {
-          after = Number(row.sequence);
+          after = Number(row.origin_sequence);
           for (const [index, reference] of references.entries()) {
             const value = row[reference.column];
             if (typeof value !== 'string' || !value.length) continue;
@@ -622,9 +622,9 @@ export async function appendEntityRows(
             if (lookup.get(reference.targetTable, rewritten)) updates[index].run(rewritten, row.package_record_id);
             else diagnostics.push({
               severity: 'warning', code: 'CSV_UNRESOLVED_REFERENCE',
-              message: `${row.label} row ${row.source_row}: "${reference.column}" value "${value}" does not match any ${reference.targetTable} source_record_id; the value was left as-is.`,
-              entityType: table, sourceRow: Number(row.source_row),
-              params: { feed: String(row.label), column: reference.column, value, target: reference.targetTable },
+              message: `${row.origin_label} row ${row.origin_source_row}: "${reference.column}" value "${value}" does not match any ${reference.targetTable} source_record_id; the value was left as-is.`,
+              entityType: table, sourceRow: Number(row.origin_source_row),
+              params: { feed: String(row.origin_label), column: reference.column, value, target: reference.targetTable },
             });
           }
         }

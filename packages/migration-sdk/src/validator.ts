@@ -37,6 +37,8 @@ export interface AmpDiagnostic {
 export interface AmpValidationResult {
   valid: boolean;
   diagnostics: AmpDiagnostic[];
+  /** Total findings, including those omitted from the bounded sample. */
+  diagnosticCount: number;
   manifest?: AmpManifest;
   rowCounts: Partial<Record<AmpTable, number>>;
 }
@@ -112,13 +114,19 @@ export function validateAmpPackage(
   const diagnostics: AmpDiagnostic[] = [];
   // Untrusted packages can contain millions of invalid values. Keep a stable
   // prefix of findings without letting diagnostics defeat streaming.
-  Object.defineProperty(diagnostics, 'push', { value: (...items: AmpDiagnostic[]) => Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, 500 - diagnostics.length))) });
+  let diagnosticCount = 0;
+  Object.defineProperty(diagnostics, 'push', { value: (...items: AmpDiagnostic[]) => {
+    diagnosticCount += items.length;
+    Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, 500 - diagnostics.length)));
+    return diagnosticCount;
+  } });
   const rowCounts: Partial<Record<AmpTable, number>> = {};
 
   if (!existsSync(path)) {
     return {
       valid: false,
       diagnostics: [{ code: 'AMP_FILE_NOT_FOUND', message: `No file at ${path}.` }],
+      diagnosticCount: 1,
       rowCounts,
     };
   }
@@ -133,7 +141,7 @@ export function validateAmpPackage(
 
   if (Buffer.from(readHeader(path), 'latin1').subarray(0, 4).toString('hex') !== AMP_ZIP_HEADER) {
     diagnostics.push({ code: 'AMP_NOT_SQLITE', message: 'AMP 2 package is not a ZIP archive.' });
-    return { valid: false, diagnostics, rowCounts };
+    return { valid: false, diagnostics, diagnosticCount, rowCounts };
   }
 
   let reader: AmpSqliteReader;
@@ -146,7 +154,7 @@ export function validateAmpPackage(
         ? (error as Error).message
         : `SQLite could not open data.sqlite read-only: ${(error as Error).message}`,
     });
-    return { valid: false, diagnostics, rowCounts };
+    return { valid: false, diagnostics, diagnosticCount, rowCounts };
   }
 
   try {
@@ -241,7 +249,7 @@ export function validateAmpPackage(
     }
 
     if (schemaBroken) {
-      return { valid: false, diagnostics, manifest, rowCounts };
+      return { valid: false, diagnostics, diagnosticCount, manifest, rowCounts };
     }
 
     let totalEntityRows = 0;
@@ -306,7 +314,12 @@ export function validateAmpPackage(
         FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
         WHERE ${ref.required ? `r."${ref.column}" IS NULL OR r."${ref.column}" = '' OR` : ''}
           (r."${ref.column}" IS NOT NULL AND r."${ref.column}" != '' AND target.id IS NULL)`);
-      for (const row of db.prepare(`SELECT * FROM (${queries.join(' UNION ALL ')}) ORDER BY package_record_id, ref_index LIMIT 500`).iterate()) {
+      const unresolved = queries.join(' UNION ALL ');
+      const total = Number((db.prepare(`SELECT COUNT(*) AS count FROM (${unresolved})`).get() as { count: number }).count);
+      // Count every finding in SQL while materializing only a bounded sample.
+      const sampleLimit = Math.max(0, 500 - diagnostics.length);
+      diagnosticCount += Math.max(0, total - sampleLimit);
+      for (const row of db.prepare(`SELECT * FROM (${unresolved}) ORDER BY package_record_id, ref_index LIMIT ?`).iterate(sampleLimit)) {
         const reference = references[Number(row.ref_index)];
         const missing = row.value === null || row.value === '';
         diagnostics.push({
@@ -400,7 +413,7 @@ export function validateAmpPackage(
       }
     }
 
-    return { valid: diagnostics.length === 0, diagnostics, manifest, rowCounts };
+    return { valid: diagnostics.length === 0, diagnostics, diagnosticCount, manifest, rowCounts };
   } finally {
     reader.close();
   }

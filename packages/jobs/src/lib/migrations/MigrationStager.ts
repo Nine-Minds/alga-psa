@@ -61,7 +61,7 @@ export class MigrationStager {
         const db = tenantDb(trx, this.tenant);
         await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
           state: 'rejected',
-          error: summarizeDiagnostics(validation.diagnostics),
+          error: summarizeDiagnostics(validation.diagnostics, validation.diagnosticCount),
           manifest: validation.manifest ? JSON.stringify(validation.manifest) : null,
           updated_at: trx.fn.now(),
         });
@@ -75,7 +75,7 @@ export class MigrationStager {
           tenant: this.tenant,
           migration_job_id: migrationJobId,
           report_type: 'inspection',
-          summary: JSON.stringify({ diagnostics: validation.diagnostics }),
+          summary: JSON.stringify({ diagnostics: validation.diagnostics, diagnosticCount: validation.diagnosticCount }),
         });
       });
       return { validation, stagedCounts, rejected: true };
@@ -247,8 +247,8 @@ async function flushCustomFields(
   grouped.clear();
 }
 
-function summarizeDiagnostics(diagnostics: AmpDiagnostic[]): string {
+function summarizeDiagnostics(diagnostics: AmpDiagnostic[], diagnosticCount = diagnostics.length): string {
   const head = diagnostics.slice(0, 5).map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`);
-  const remainder = diagnostics.length - head.length;
+  const remainder = diagnosticCount - head.length;
   return remainder > 0 ? `${head.join(' | ')} (+${remainder} more)` : head.join(' | ');
 }

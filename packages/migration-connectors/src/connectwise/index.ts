@@ -243,11 +243,12 @@ export const connectwisePsaCsvConnector: AmpConnector = {
         `connectwise-psa-csv produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
           `Inspect ${outputPath} with "alga-migrate validate".`,
-        result.validation.diagnostics
+        result.validation.diagnostics,
+        result.validationDiagnosticCount
       );
     }
 
-    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics };
+    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics, diagnosticCount: result.diagnosticCount };
   },
 };
 

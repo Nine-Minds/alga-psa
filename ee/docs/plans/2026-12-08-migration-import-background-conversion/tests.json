@@ -130,7 +130,8 @@
       "F038",
       "F039"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review follow-up: streamingParity and diagnosticCounts: 6 passing tests, including true totals across the real worker-thread protocol."
   },
   {
     "id": "T014",
@@ -140,7 +141,8 @@
       "F036",
       "F037"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Prior runtime evidence retained in .verification-mc3/retry/evidence.log: 198833519-byte source, legacy OOM at 768 MiB, streaming peak sampled heap 42225168 bytes under 2 CPU/2 GiB. Not rerun in this review follow-up."
   },
   {
     "id": "T015",

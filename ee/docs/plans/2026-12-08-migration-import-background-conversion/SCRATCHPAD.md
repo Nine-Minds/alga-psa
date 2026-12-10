@@ -885,3 +885,49 @@ Operator proposals were not executed: hosted storage/edition/direct-DB values,
 ephemeral disk review and Mission Control STORAGE_LOCAL_BASE_PATH worker-spec
 fix remain outside this repository card. No container, database, namespace,
 browser, shared infrastructure or CI watcher was started by this session.
+
+
+## Review follow-up C08 — counts and evidence (2026-12-10, mc3)
+
+F1 fixed: SDK validation and CSV conversion now expose the true diagnostic
+count separately from their 500-item samples. SQL reference checks count all
+matches before selecting a bounded prefix. ConnectWise/MSP Manager return the
+count and carry it on validation exceptions; worker messages preserve it while
+sending at most 200 findings. Native prepare and direct staging preserve the
+same total. No diagnostic array grows with source size.
+
+New diagnosticCounts tests exercise 1,200 duplicate notes, 600 invalid values
+plus 1,200 unresolved references, and connector rejection through the real
+conversionWorker.mjs entry. Together with T013: 6 passed. SDK: 58 passed.
+Prepare/runner focused tests: 23 passed; native-stager seam: 1 passed.
+Both migration package typechecks and worker build passed; emitted prepare
+and apply handlers import in plain Node. The formatting package emits its
+existing MODULE_TYPELESS_PACKAGE_JSON warning without a load failure.
+
+Also aliased row-origin fields so an entity label cannot shadow the diagnostic
+source label. Documented Papa's parser-only pause: adding real awaited I/O to
+the row consumer requires source-stream backpressure and a slow-consumer test.
+The benchmark now explicitly describes convert-inline as the current streaming
+connector; a whole-file comparison must run the pre-C08 revision separately.
+No legacy implementation was reintroduced into production.
+
+The newer operator ledger supersedes the earlier missing-runtime notes above.
+Its artifacts remain in .verification-mc3/retry/ and were inspected this round;
+they were not produced again. Excerpt from evidence.log:
+
+```
+range: 2ed5b31612..478441432e
+source_bytes: 198833519
+legacy_result: ERR_WORKER_OUT_OF_MEMORY at 768 MiB thread heap
+worker_image: temporal-worker-dev:latest, Node v22.23.2
+cpu_limit: 2; container_memory_limit_bytes: 2147483648
+stream_peak_sampled_heap_bytes: 42225168
+stream_peak_rss_bytes: 305856512; cgroup_peak_bytes: 1150722048
+oom_kills: 0
+parity: ConnectWise, MSP Manager and CSV records/identities/diagnostics
+        byte-identical to 2ed5b31612
+```
+
+Sampling can miss transient peaks; successful completion within the enforced
+thread/container ceilings is the stronger evidence. This follow-up started no
+services or browser, touched no shared infrastructure and did not poll CI.

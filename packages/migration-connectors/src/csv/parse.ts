@@ -62,7 +62,13 @@ export async function streamSpreadsheet(path: string): Promise<StreamingSheet> {
   } } };
 }
 
-/** Papa's paused chunk API supplies backpressure at a fixed 64 KiB boundary. */
+/**
+ * Consume one 64 KiB chunk at a time. Papa's pause stops its parser, not the
+ * underlying fs stream: its streamer can queue chunks while a consumer awaits
+ * I/O. The production row consumer only does synchronous SQLite work between
+ * yields. If it starts awaiting I/O, also pause/resume the source stream here
+ * and test slow-consumer memory before relying on this bound.
+ */
 async function* csvCells(path: string): AsyncGenerator<string[]> {
   const source = createReadStream(path, { encoding: 'utf8', highWaterMark: 64 * 1024 });
   let parser: Papa.Parser | undefined, pending: string[][] | undefined, failure: Error | undefined;

@@ -402,7 +402,8 @@
     "prdRefs": [
       "FR19"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review follow-up: row-origin metadata uses explicit aliases; fixture parity retained."
   },
   {
     "id": "F041",
@@ -633,7 +634,8 @@
       "FR12",
       "UX"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F1: conversion, validation and connector-error totals survive both the 500-entry SDK sample and 200-entry worker sample."
   },
   {
     "id": "F064",

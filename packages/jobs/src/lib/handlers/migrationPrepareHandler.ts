@@ -208,6 +208,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       const staged = await new MigrationStager(knex, tenantId).stage(migrationJobId, prepared.packagePath, {
         valid: prepared.validation.valid,
         diagnostics: prepared.validation.diagnostics,
+        diagnosticCount: prepared.validation.diagnosticCount,
         rowCounts: prepared.validation.rowCounts,
         ...(prepared.validation.manifest ? { manifest: prepared.validation.manifest } : {}),
       });

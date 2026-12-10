@@ -47,6 +47,8 @@ export interface CsvConversionResult {
   manifest: AmpManifest;
   rowCounts: Record<string, number>;
   diagnostics: CsvConversionDiagnostic[];
+  /** Total findings before the returned sample is bounded. */
+  diagnosticCount: number;
   /** Result of validating the written package. Invalid output is returned, not thrown. */
   valid: boolean;
   validationDiagnosticCount: number;
@@ -155,6 +157,7 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   // Keep the established 500 package findings and a truncation count. Returned
   // diagnostics also stay bounded; small exports retain identical diagnostics.
   let diagnosticCount = diagnostics.length;
+  diagnostics.length = Math.min(diagnostics.length, MAX_DIAGNOSTIC_ROWS);
   Object.defineProperty(diagnostics, 'push', { configurable: true, value: (...items: CsvConversionDiagnostic[]) => {
     diagnosticCount += items.length;
     Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, MAX_DIAGNOSTIC_ROWS - diagnostics.length)));
@@ -180,8 +183,9 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
     manifest,
     rowCounts,
     diagnostics,
+    diagnosticCount,
     valid: validation.valid,
-    validationDiagnosticCount: validation.diagnostics.length,
+    validationDiagnosticCount: validation.diagnosticCount,
     counts: rowCounts,
     validation,
   };
