@@ -4,6 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { contactDesignatedLayoutIds } from '@ee/lib/integrations/hudu/assetLayoutMapShared';
 
 import { HUDU_MAPPING_TABLE } from '../../lib/integrations/hudu/contracts';
 import { setCachedHuduList, clearHuduReferenceCache } from '../../lib/integrations/hudu/referenceData';
@@ -35,6 +36,7 @@ const getHuduAssetMappingRowsMock = vi.fn();
 const setHuduAssetMappingRowMock = vi.fn();
 const clearHuduAssetMappingRowMock = vi.fn();
 const getHuduAssetLayoutTypeMapMock = vi.fn();
+const getHuduLayoutImportScopeMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
@@ -71,10 +73,11 @@ vi.mock('@ee/lib/integrations/hudu/assetMapping', async (importOriginal) => ({
   clearHuduAssetMappingRow: clearHuduAssetMappingRowMock,
 }));
 
-// Keep isLayoutExcluded REAL; fake only the settings read (F259).
+// Keep isLayoutExcluded REAL; fake only the settings reads (F259).
 vi.mock('@ee/lib/integrations/hudu/assetLayoutMap', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   getHuduAssetLayoutTypeMap: getHuduAssetLayoutTypeMapMock,
+  getHuduLayoutImportScope: getHuduLayoutImportScopeMock,
 }));
 
 async function importActions() {
@@ -133,6 +136,12 @@ beforeEach(() => {
   setHuduAssetMappingRowMock.mockResolvedValue({ ok: true, mapping: { id: 'am-9' } });
   clearHuduAssetMappingRowMock.mockResolvedValue(1);
   getHuduAssetLayoutTypeMapMock.mockResolvedValue({});
+  // Phase 3: the import reads the map AND the contact-sync scope together.
+  // Derive the scope from the faked map so the designation logic stays real.
+  getHuduLayoutImportScopeMock.mockImplementation(async () => {
+    const map = await getHuduAssetLayoutTypeMapMock();
+    return { map, contactLayoutIds: contactDesignatedLayoutIds(map) };
+  });
 });
 
 // ============================================================================

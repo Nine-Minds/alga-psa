@@ -22,8 +22,8 @@ import type { HuduCompanyDataResult, HuduLinkedItem } from './huduDataCore';
 import type { HuduErrorKind } from './huduClient';
 import type { HuduAsset } from './contracts';
 import {
-  getHuduAssetLayoutTypeMap,
-  isLayoutContactDesignated,
+  getHuduLayoutImportScope,
+  isContactOwnedLayout,
   isLayoutExcluded,
   resolveAssetTypeForLayout,
 } from './assetLayoutMap';
@@ -193,7 +193,8 @@ export async function importHuduAssetCore(
     };
   }
 
-  const layoutMap = await getHuduAssetLayoutTypeMap(knex, tenant);
+  const layoutScope = await getHuduLayoutImportScope(knex, tenant);
+  const layoutMap = layoutScope.map;
   // F258: excluded layouts fail typed before any serial/tag work (FR8).
   if (huduAsset.asset_layout_id != null && isLayoutExcluded(layoutMap, huduAsset.asset_layout_id)) {
     return {
@@ -202,12 +203,10 @@ export async function importHuduAssetCore(
       code: 'layout_excluded',
     };
   }
-  // Phase 3: a contacts-designated layout holds People, not devices — the
-  // contact sync owns it, so the asset import must never create a device here.
-  if (
-    huduAsset.asset_layout_id != null &&
-    isLayoutContactDesignated(layoutMap, huduAsset.asset_layout_id)
-  ) {
+  // Phase 3: a contact-owned layout holds People, not devices — the contact
+  // sync owns it (by designation, or because an enabled contact sync explicitly
+  // reads it), so the asset import must never create a device here.
+  if (isContactOwnedLayout(layoutScope, huduAsset.asset_layout_id)) {
     return {
       success: false,
       error: `Hudu asset ${huduAsset.id} belongs to a layout imported as contacts.`,
@@ -363,15 +362,15 @@ export async function importUnmatchedHuduAssetsCore(
     (asset) => !mappedHuduAssetIds.has(String(asset.id)) && !suggestions.has(asset.id)
   );
 
-  const layoutMap = await getHuduAssetLayoutTypeMap(knex, tenant);
-  // Excluded AND contacts-designated layouts are both skipped (counted): the
-  // first by the admin's choice, the second because the contact sync owns it.
+  const layoutScope = await getHuduLayoutImportScope(knex, tenant);
+  // Excluded AND contact-owned layouts are both skipped (counted): the first by
+  // the admin's choice, the second because the contact sync reads it as People.
   const importable = unmatched.filter(
     (asset) =>
       asset.asset_layout_id == null ||
       !(
-        isLayoutExcluded(layoutMap, asset.asset_layout_id) ||
-        isLayoutContactDesignated(layoutMap, asset.asset_layout_id)
+        isLayoutExcluded(layoutScope.map, asset.asset_layout_id) ||
+        isContactOwnedLayout(layoutScope, asset.asset_layout_id)
       )
   );
   summary.skipped = unmatched.length - importable.length;

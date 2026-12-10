@@ -26,8 +26,8 @@ import type { HuduErrorKind } from '../../integrations/hudu/huduClient';
 import type { HuduAsset } from '../../integrations/hudu/contracts';
 import { resolveHuduCompanyIdForClient as resolveHuduCompanyIdForClientRow } from '../../integrations/hudu/companyMapping';
 import {
-  getHuduAssetLayoutTypeMap,
-  isLayoutContactDesignated,
+  getHuduLayoutImportScope,
+  isContactOwnedLayout,
   isLayoutExcluded,
 } from '../../integrations/hudu/assetLayoutMap';
 import { getCachedHuduList } from '../../integrations/hudu/referenceData';
@@ -168,7 +168,8 @@ export const getHuduAssetMappings = withHuduAssetAccess(
 
       // F259: exclusion is exposed on the view rows (this action is asset-read
       // gated; the layout-map action's system_settings gate would block techs).
-      const layoutMap = await getHuduAssetLayoutTypeMap(knex, tenant);
+      const layoutScope = await getHuduLayoutImportScope(knex, tenant);
+      const layoutMap = layoutScope.map;
 
       const assets: HuduAssetMappingView[] = huduAssets.map((asset) => {
         const mapping = mappingByHuduAssetId.get(String(asset.id));
@@ -181,8 +182,7 @@ export const getHuduAssetMappings = withHuduAssetAccess(
           url: asset.hudu_url ?? asset.url ?? null,
           archived: asset.archived === true,
           layout_excluded: asset.asset_layout_id != null && isLayoutExcluded(layoutMap, asset.asset_layout_id),
-          layout_contacts:
-            asset.asset_layout_id != null && isLayoutContactDesignated(layoutMap, asset.asset_layout_id),
+          layout_contacts: isContactOwnedLayout(layoutScope, asset.asset_layout_id),
           mapping: mapping
             ? {
                 mapping_id: mapping.id,

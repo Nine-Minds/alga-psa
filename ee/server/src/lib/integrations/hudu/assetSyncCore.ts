@@ -27,6 +27,7 @@ import {
   writeHuduAssetAttributes,
 } from './assetAttributes';
 import { contactDesignatedLayoutIds, parseAssetLayoutTypeMap } from './assetLayoutMapShared';
+import { huduContactOwnedLayoutIds, parseHuduContactSync } from './contactFieldMap';
 import { getHuduIntegration } from './huduIntegrationRepository';
 
 export type HuduAssetSyncResult =
@@ -64,7 +65,7 @@ function huduSyncUserMessage(error: unknown, errorKind?: HuduErrorKind): { error
 }
 
 /**
- * Report assets that were imported from a layout now designated "contacts".
+ * Report assets that were imported from a layout the contact sync now owns.
  *
  * The import path refuses those layouts (`layout_contacts`), but a tenant that
  * imported People assets as devices BEFORE designating the layout still has
@@ -82,12 +83,19 @@ async function warnOnContactLayoutAssets(
 ): Promise<void> {
   try {
     const row = await getHuduIntegration(knex, tenant);
-    const designated = new Set(contactDesignatedLayoutIds(parseAssetLayoutTypeMap(row?.settings)));
-    if (designated.size === 0) return;
+    // The contact sync's own scope, not the designation alone: a layout an
+    // enabled sync explicitly reads holds people too.
+    const owned = new Set(
+      huduContactOwnedLayoutIds(
+        parseHuduContactSync(row?.settings),
+        contactDesignatedLayoutIds(parseAssetLayoutTypeMap(row?.settings))
+      )
+    );
+    if (owned.size === 0) return;
 
     const overlapping = mappingRows.filter((mapping) => {
       const layoutId = huduAssetById.get(mapping.external_entity_id)?.asset_layout_id;
-      return layoutId !== undefined && layoutId !== null && designated.has(Number(layoutId));
+      return layoutId !== undefined && layoutId !== null && owned.has(Number(layoutId));
     });
     if (overlapping.length === 0) return;
 
