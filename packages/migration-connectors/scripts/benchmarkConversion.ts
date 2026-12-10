@@ -296,7 +296,7 @@ async function convertStreaming(inputDir: string, outputPath: string): Promise<s
 function validatePackage(packagePath: string): string {
   const validation = validateAmpPackage(packagePath);
   const rows = Object.values(validation.rowCounts).reduce((sum, count) => sum + (count ?? 0), 0);
-  return `${validation.valid ? 'ok' : 'invalid'} (${rows} rows, ${validation.diagnostics.length} diagnostic(s))`;
+  return `${validation.valid ? 'ok' : 'invalid'} (${rows} rows, ${validation.diagnosticCount} diagnostic(s))`;
 }
 
 /**

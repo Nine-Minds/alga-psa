@@ -142,7 +142,7 @@
       "F037"
     ],
     "implemented": true,
-    "verificationNote": "Loader regression follow-up: local T014 passed on Node 25.8.1 with the real 768 MiB old-generation worker ceiling. 49576338-byte source: sampled heap 102915760 bytes; 198833519-byte source: sampled heap 142020464 bytes. Both below the fixed 256 MiB assertion; log .verification-mc3/loader-fix/memory.log. NOT VERIFIED - missing provisioned slot and 2 CPU/2 GiB worker-image run for full runtime evidence."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: Node 22.23.5, 2 CPU/2 GiB; 198833519-byte CSV converted with peak sampled heap 42232952 bytes, RSS 297246720 bytes, cgroup peak 1243656192 bytes and no OOM kills. Legacy conversion exhausted the 768 MiB ceiling. Scaling: 49576338/198833519-byte inputs used 101799600/101887488-byte sampled heaps, both below 256 MiB. Prior run read during diagnostics reporting follow-up; not rerun."
   },
   {
     "id": "T015",
@@ -155,7 +155,7 @@
       "F046"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: ordered-staging cancellation/replay and reference-cache regressions pass; lock/dispatch/preflight recovery/cache suites pass. 1500000-node graph microbenchmark at 768 MiB: peak sampled heap 137777464 bytes, RSS 447660032 bytes. Graph-only, not domain apply. Prior SIGKILL ledger recovery is in .verification-mc3/current/evidence.log. NOT VERIFIED - missing provisioned Postgres/Temporal/browser slot for this revision."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/: 42 pipeline tests passed, including native apply and cancellation checkpoints. Worker PID 86380 killed after one committed identity; PID 86397 completed attempt 2 after TIMEOUT_TYPE_HEARTBEAT, preserving that identity and creating six total without duplicates (clients 2, contacts/tickets/comments/assets 1 each). alga-jobs / amp-verify-mc3; no server execution. Prior run read, not rerun. UI cancellation NOT VERIFIED - missing provisioned browser slot; deferred to browser_check."
   },
   {
     "id": "T016",
@@ -189,7 +189,7 @@
       "F051"
     ],
     "implemented": true,
-    "verificationNote": "Prior .verification-mc3/current/evidence.log confirms T018 stored/staged >250 MiB and 500001 organizations, storage bound 524288000 bytes and oversized-upload HTTP 413. NOT VERIFIED - missing provisioned slot for this revision."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: T018 stored and staged >250 MiB with 500001 organizations. Storage policy bound 524288000 bytes, oversized artifact rejected, oversized upload-session handler returned HTTP 413. Prior run read during diagnostics reporting follow-up; not rerun."
   },
   {
     "id": "T019",
@@ -220,7 +220,7 @@
       "F060"
     ],
     "implemented": true,
-    "verificationNote": "Latest pipeline evidence .verification-mc3/revision-d00e80/evidence.log supersedes the older pass: native and Community prepare failed with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX. Loader regression now fixed; real conversion-thread and workbook tests pass. T021 completion NOT VERIFIED - missing provisioned Postgres/Temporal slot for a rerun."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/: 42 pipeline tests passed including staging parity. Native prepare completed on alga-jobs / amp-verify-mc3 with worker handler stack; six stored ConnectWise files reached needs_configuration on amp-source-mc3. CE pg-boss prepare/apply completed with six identities. This supersedes revision-d00e80 source-loader failure. Prior run read during diagnostics reporting follow-up; not rerun."
   },
   {
     "id": "T022",

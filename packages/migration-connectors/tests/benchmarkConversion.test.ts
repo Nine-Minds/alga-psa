@@ -2,6 +2,7 @@ import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AmpPackageBuilder, sampleManifest } from '@alga-psa/migration-sdk';
 import {
   INCIDENT_PROFILE,
   generateConnectWiseExport,
@@ -15,6 +16,22 @@ const CONNECTWISE_FILES = [
 ];
 
 describe('conversion benchmark', () => {
+  it('reports the total findings when validation exceeds the diagnostic sample', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'amp-benchmark-diagnostics-mc3-'));
+    try {
+      new AmpPackageBuilder(join(directory, 'converted.amp')).write(sampleManifest(), {
+        organizations: Array.from({ length: 600 }, (_, index) => ({
+          package_record_id: `org-${index}`, source_record_id: String(index),
+          external_identifier_namespace: 'counts', name: '',
+        })),
+      });
+      const measurements = await main(['--dir', directory, '--stages', 'validate', '--json', '--keep']);
+      expect(measurements[0].status).toBe('invalid (600 rows, 600 diagnostic(s))');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it('generates the six documented ConnectWise files at the requested row counts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'amp-benchmark-generate-'));
     try {

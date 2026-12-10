@@ -405,7 +405,7 @@
       "FR19"
     ],
     "implemented": true,
-    "verificationNote": "Review F3/F5: three fixture parity cases pass; four multi-chunk quote-error cases match whole-parser positions; missing ZIP digest again emits the exact-index finding."
+    "verificationNote": "Review F3/F5: three fixture parity cases pass; four multi-chunk quote-error cases match whole-parser positions; missing ZIP digest again emits the exact-index finding. Diagnostics reporting follow-up: CLI package check and benchmark use the true diagnosticCount; CLI reference documents the 500-item sample. Real CLI and benchmark regression packages with 600 findings pass."
   },
   {
     "id": "F041",
@@ -458,7 +458,7 @@
       "FR22"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: bounded ordering replays deterministically after interruption; target writes and identity transactions unchanged. Prior slot SIGKILL recovery remains recorded; current full runtime retry is NOT VERIFIED - missing provisioned slot."
+    "verificationNote": "Pipeline evidence at a870fc4b06 (.verification-mc3/revision-a870fc/native-main.log and apply-history.log): SIGKILL after one identity, heartbeat timeout, attempt 2 completed with six identities and no duplicate target writes on alga-jobs / amp-verify-mc3. Prior run read during diagnostics reporting follow-up; not rerun."
   },
   {
     "id": "F046",

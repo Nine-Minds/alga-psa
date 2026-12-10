@@ -1290,3 +1290,114 @@ source; no legacy OOM was repeated this round. Total focused tests: 22 passed.
 All generated CSV/package/scratch/cache data under loader-fix/tmp was removed;
 only the small verification logs remain. No files were intentionally created
 outside the worktree. Nothing was pushed.
+
+## Diagnostics reporting review follow-up (2026-12-10, mc3)
+
+Addressed the latest review's three findings in one C08 follow-up commit:
+
+- F1: `migration-cli/src/cli.ts` package check now prints the validator's true
+  `diagnosticCount`, not the length of its capped sample.
+- F2: `docs/reference/amp/cli.md` describes the total, the at-most-500 sample,
+  and `diagnosticCount - diagnostics.length` omitted findings for both commands.
+- F3: `benchmarkConversion.ts` uses the same total in validation summaries.
+  The worker architecture reference documents the count/sample contract too.
+
+Focused verification in this round (Node 25.8.1, no services):
+
+```text
+npm test -w @alga-psa/migration-cli -- tests/diagnosticCounts.test.ts
+Test Files 1 passed; Tests 2 passed
+npm test -w @alga-psa/migration-connectors -- tests/benchmarkConversion.test.ts tests/diagnosticCounts.test.ts
+Test Files 2 passed; Tests 6 passed
+npm run typecheck -w @alga-psa/migration-cli
+npm run typecheck -w @alga-psa/migration-connectors
+Both typechecks passed.
+```
+
+Tests use `TMPDIR=<worktree>/.verification-mc3/diagnostic-reporting/tmp`.
+The two real CLI subprocesses validate a package with 600 findings: exit 2,
+`diagnosticCount: 600`, `diagnostics.length: 500`. The benchmark subprocess
+reports `invalid (600 rows, 600 diagnostic(s))`. Existing connector count and
+benchmark smoke checks also pass. No full suite or CI polling was performed.
+
+The first CLI test attempt exposed a separate pre-existing behavior: immediate
+`process.exit()` can truncate large JSON stdout when captured through a pipe
+(observed at 65,536 bytes). The test captures to a regular file, where writes
+are synchronous. This follow-up does not change CLI process-exit behavior.
+
+### Reconcile the final pipeline evidence
+
+Read `.verification-mc3/revision-a870fc/evidence.log` and its supporting logs;
+these are the pipeline's prior run at **a870fc4b06**, not a new runtime run in
+this session. They supersede the missing-slot/source-loader notes above and in
+T014/T015/T018/T021. The pipeline reported 838 tests passed, zero failures,
+both migration-package typechecks, Temporal build/alias checks and handler
+imports passing. Selected evidence:
+
+```text
+C08 Node v22.23.5; memoryMax 2147483648; cpuMax 200000 100000
+sourceBytes 198833519; peakSampledHeapBytes 42232952
+rssMaxBytes 297246720; cgroupPeakBytes 1243656192; oom_kill 0
+legacy: ERR_WORKER_OUT_OF_MEMORY at the 768 MiB worker ceiling
+connectwise/mspmanager/csv: byte-identical records, identities, diagnostics, row counts
+scaling: 49576338 / 198833519 source bytes -> 101799600 / 101887488 heap bytes
+C09 T018: >250 MiB package, 500001 organizations stored and staged
+storage-policy.log: {"maxFileSize":524288000,"oversizedArtifactRejected":true}
+upload-session handler: HTTP 413 above storage policy maximum
+C10 C10_NATIVE_STAGING_OK: namespace amp-verify-mc3, taskQueue alga-jobs, rows 6
+EE_STORED_CSV_PREPARE_OK: namespace amp-source-mc3, files 6, state needs_configuration
+C11 C11_WORKER_KILLED: oldPid 86380, signal SIGKILL, committedIdentities 1
+apply-history.log: TIMEOUT_TYPE_HEARTBEAT
+C11_RESTART_RECOVERY_OK: newPid 86397, attempt 2, identityCount 6
+counts: clients 2, contacts 1, tickets 1, comments 1, assets 1; noServerExecution true
+CE_PGBOSS_OK: prepare needs_configuration, apply completed, identities 6
+ampMigrationPipeline.integration.test.ts: 42 tests passed
+```
+
+`native-worker.log:75,163,269` identifies prepare/apply attempts on
+`alga-jobs` / `amp-verify-mc3`, with stacks through `logNativeMigration` →
+`job-activities` → `invokeHandler` → `executeJobHandler` → `Activity.execute`.
+At line 215 the committed-before-kill stack includes the compiled package
+`MigrationDomainApplier` and `migrationApplyHandler`. `forwarded-set.log`
+contains none of prepare/stage/apply. The pipeline recorded cleanup of its
+services, volumes and generated data.
+
+### Plan accounting and remaining boundaries
+
+- C08 steps 1–6 already satisfied: SDK incremental builder/streaming validator,
+  streaming CSV engine and per-row connector duplication, removed stopgap,
+  convert-stream benchmark, T013/T014. This round fixes the two stale diagnostic
+  count readers and CLI docs. Step 7 is evidenced by the prior run above.
+- C09 steps 1–4 already satisfied: 5M/entity and 20M/package, unchanged 1 GiB
+  format limit, separate 500K export bound, reference tables and T017–T019.
+  Step 5 is evidenced by the prior >250 MiB/500001-row and storage-limit run.
+- C10 steps 1–5 already satisfied: asset library extraction, worker deps/paths,
+  stager/helper relocation with server barrels, native prepare staging and
+  inspecting reclaim, stage-handler removal and T021. Step 6 has prior native
+  stacks and stored-source preparation evidence above.
+- C11 steps 1–5 already satisfied: package apply graph/handler and CE imports,
+  native heartbeating activity, interruption retries, four-hour attempts with
+  two-minute heartbeat and three attempts, Temporal-only 13-hour workflow
+  budget (preserving CE's one-hour expiry), Docker/import guards, T015 and
+  lock/cancellation tests. Step 6 has prior SIGKILL/ledger evidence above;
+  **UI cancellation NOT VERIFIED - missing provisioned browser slot** and
+  remains deferred to browser_check. Cancellation checkpoints were exercised
+  by the pipeline's DB/unit tests, not a browser.
+- Features/tests implemented flags remain true; updated stale verification
+  notes explicitly attribute prior evidence. Architecture docs already list
+  native jobs and remaining forwarding. No schema or phase-1 route changes.
+- Fresh slot reruns are **NOT VERIFIED - missing provisioned runtime slot**;
+  this round changes only reporting, tests and docs and does not repeat the
+  pipeline's runtime work. No browser or localhost:3000 access occurred.
+- Operator proposals remain skipped: hosted storage/edition/admin-DB settings,
+  worker disk-headroom review and Mission Control's storage-path spec fix are
+  outside this worktree and require operator approval. Nothing was pushed.
+
+Non-blocking review observations retained for follow-up: MSP Manager CSV feeds
+are re-read and its customer metadata indexes grow with row count; ConnectWise
+memory measurements do not establish bounded MSP Manager index memory. OData
+JSON/XLSX remain whole-file by scope. Production conversion threads currently
+sample memory every 10 ms; sampled heap may miss transient allocations, so the
+recorded RSS/cgroup measurements are the stronger evidence. No runtime code was
+changed for these observations. No containers, databases or files outside this
+worktree were created by this round; test scratch directories were cleaned up.

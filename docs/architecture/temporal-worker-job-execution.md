@@ -183,6 +183,10 @@ including blank records. Validation uses indexed attachment-owner counts and a
 batched disk dependency queue, so workspace files and reply graphs do not add
 full-table scans per record.
 
+Validation retains at most 500 diagnostic details and reports the full number
+of findings in `diagnosticCount`. CLI summaries and benchmark output use that
+total; the sample length is not the total number of findings.
+
 The conversion thread loads the migration packages as TypeScript sources using
 Node's strip-only loader, even when the host uses compiled handlers. Keep this
 source graph free of syntax requiring transformation, such as constructor
