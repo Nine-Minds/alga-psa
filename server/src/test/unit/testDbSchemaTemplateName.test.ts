@@ -43,6 +43,48 @@ describe('schemaTemplateName', () => {
     expect(schemaTemplateName(migrations, seeds, true)).toBe(before);
   });
 
+  it('hashes symlinked migration files and directories by target content so distinct subsets do not collide', () => {
+    const linkRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tpl-sym-'));
+    try {
+      const targetA = path.join(linkRoot, 'target-a');
+      const targetSub = path.join(targetA, 'nested');
+      const subsetOne = path.join(linkRoot, 'subset-one');
+      const subsetTwo = path.join(linkRoot, 'subset-two');
+      const copiedTwo = path.join(linkRoot, 'copied-two');
+      const linkSeeds = path.join(linkRoot, 'seeds');
+
+      fs.mkdirSync(targetSub, { recursive: true });
+      fs.mkdirSync(subsetOne);
+      fs.mkdirSync(subsetTwo);
+      fs.mkdirSync(copiedTwo);
+      fs.mkdirSync(linkSeeds);
+
+      fs.writeFileSync(path.join(targetA, '001_ce.cjs'), 'ce-migration');
+      fs.writeFileSync(path.join(targetA, '002_ee.cjs'), 'ee-migration');
+      fs.writeFileSync(path.join(targetSub, '003_nested.cjs'), 'nested-migration');
+
+      fs.symlinkSync(path.join(targetA, '001_ce.cjs'), path.join(subsetOne, '001_ce.cjs'), 'file');
+
+      fs.symlinkSync(path.join(targetA, '001_ce.cjs'), path.join(subsetTwo, '001_ce.cjs'), 'file');
+      fs.symlinkSync(path.join(targetA, '002_ee.cjs'), path.join(subsetTwo, '002_ee.cjs'), 'file');
+      fs.symlinkSync(targetSub, path.join(subsetTwo, 'nested'), 'dir');
+
+      fs.writeFileSync(path.join(copiedTwo, '001_ce.cjs'), 'ce-migration');
+      fs.writeFileSync(path.join(copiedTwo, '002_ee.cjs'), 'ee-migration');
+      fs.mkdirSync(path.join(copiedTwo, 'nested'));
+      fs.writeFileSync(path.join(copiedTwo, 'nested', '003_nested.cjs'), 'nested-migration');
+
+      const hashOne = schemaTemplateName(subsetOne, linkSeeds, false);
+      const hashTwo = schemaTemplateName(subsetTwo, linkSeeds, false);
+      const hashCopiedTwo = schemaTemplateName(copiedTwo, linkSeeds, false);
+
+      expect(hashOne).not.toBe(hashTwo);
+      expect(hashTwo).toBe(hashCopiedTwo);
+    } finally {
+      fs.rmSync(linkRoot, { recursive: true, force: true });
+    }
+  });
+
   it('rejects custom migrationsDir without an isolated databaseName so shared test_database stays uncorrupted', async () => {
     await expect(
       createTestDbConnection({ migrationsDir: migrations })
