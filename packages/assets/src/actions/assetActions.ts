@@ -2592,15 +2592,18 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
         // F075: the Group column reads `asset.group`, so the page's summaries
         // are fetched in one batch rather than per row.
-        const pageAssetIds = pageAssets.map((asset) => asset.asset_id);
         const [groupSummaries, importSourcesByAssetId] = await Promise.all([
             getAuthorizedAssetGroupSummariesForAssets(
                 trx,
                 tenant,
                 user as AssetAuthUser,
-                pageAssetIds
+                pageAssets.map((asset) => asset.asset_id)
             ),
-            getAssetImportSourcesForAssets(trx, tenant, pageAssetIds),
+            getAssetImportSourcesForAssets(
+                trx,
+                tenant,
+                pageAssets.map((asset) => asset.asset_id)
+            ),
         ]);
 
         // Logos only for the distinct clients on this page (one batched lookup).
