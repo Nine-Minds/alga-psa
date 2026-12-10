@@ -3,6 +3,7 @@ import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspac
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   CLIENT_OWNED_MOVE_TABLES,
   PROFILE_HISTORY_TABLES,
@@ -1115,6 +1116,56 @@ export async function executeClientMerge(
       movedDefaultProfileId,
       billingStrategy,
     );
+  }
+
+  // F011: Re-key the checkout ledger after contacts, assets, locations, groups,
+  // and stock_units have moved, and transfer open client-held asset checkouts
+  // through the checkout engine so the ledger records source='merge'.
+  if (await tableInstalled(trx, 'checkouts')) {
+    await scoped(trx, tenant, 'checkouts')
+      .where({ client_id: source.clientId })
+      .update({ client_id: target.clientId });
+
+    const openClientAssetCheckouts = (await scoped(trx, tenant, 'checkouts')
+      .where({
+        item_kind: 'asset',
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNull('checked_in_at')
+      .select('checkout_id', 'item_id', 'expected_checkin_at', 'checkout_note')) as Array<{
+        checkout_id: string;
+        item_id: string;
+        expected_checkin_at: string | Date | null;
+        checkout_note: string | null;
+      }>;
+
+    for (const row of openClientAssetCheckouts) {
+      await checkOut(
+        trx,
+        tenant,
+        { kind: 'asset', id: row.item_id },
+        { kind: 'client', id: target.clientId },
+        {
+          actorUserId,
+          source: 'merge',
+          transfer: true,
+          expectedCheckinAt: row.expected_checkin_at ?? null,
+          note: row.checkout_note ?? null,
+        },
+      );
+    }
+
+    await scoped(trx, tenant, 'checkouts')
+      .where({
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNot({ item_kind: 'asset' })
+      .whereNull('checked_in_at')
+      .update({ holder_id: target.clientId });
   }
 
   const eventOptions = actorUserId ? { actorUserId } : {};
