@@ -87,6 +87,48 @@ describe('AMP package round trip', () => {
       expect(readFileSync(reader.attachmentPath(sha256)!)).toEqual(blob);
     } finally { reader.close(); }
   });
+  it('writes a multi-row package cleanly inside a single non-WAL SQLite transaction without sidecars', () => {
+    const path = nextPath();
+    const assets = Array.from({ length: 200 }, (_, i) => {
+      const id = String(i).padStart(3, '0');
+      return {
+        package_record_id: `ast-${id}`,
+        source_record_id: `src-ast-${id}`,
+        external_identifier_namespace: 'fixture:batch-1',
+        organization_package_record_id: 'org-acme',
+        name: `Workstation-${id}`,
+        asset_type_name: 'Workstation',
+        serial_number: `SN-BATCH-${id}`,
+        asset_tag: `TAG-BATCH-${id}`,
+      };
+    });
+    const base = sampleEntityRows();
+    new AmpPackageBuilder(path).write(sampleManifest({ package_id: 'amp-batch-tx' }), {
+      organizations: base.organizations,
+      assets,
+    });
+
+    const validation = validateAmpPackage(path);
+    expect(validation.valid).toBe(true);
+    expect(validation.rowCounts.assets).toBe(200);
+
+    const zip = new AdmZip(path);
+    const entryNames = zip.getEntries().map((entry) => entry.entryName);
+    expect(entryNames).toEqual(['data.sqlite']);
+    const sqliteBytes = zip.readFile('data.sqlite');
+    if (!sqliteBytes) throw new Error('Expected data.sqlite entry in ZIP');
+    // Legacy journal format (1, 1) — not WAL (2, 2) so read-only readers need no sidecars.
+    expect([sqliteBytes[18], sqliteBytes[19]]).toEqual([1, 1]);
+
+    const reader = new AmpSqliteReader(path);
+    try {
+      const readAssets = reader.allRows('assets');
+      expect(readAssets).toHaveLength(200);
+      expect(readAssets[199].asset_tag).toBe('TAG-BATCH-199');
+    } finally {
+      reader.close();
+    }
+  });
 });
 
 describe('AMP builder allowlisting', () => {
