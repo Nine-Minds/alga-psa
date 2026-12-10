@@ -2677,6 +2677,8 @@
         "unknown": "Przesyłanie nie powiodło się. Spróbuj ponownie.",
         "loadJobs": "Nie udało się załadować zadań migracji w tle.",
         "loadJob": "Nie udało się załadować zadania migracji w tle.",
+        "serverNoDetails": "Serwer nie mógł zrealizować żądania i nie zwrócił szczegółów. Spróbuj ponownie za chwilę.",
+        "serverNoDetailsReference": "Serwer nie mógł zrealizować żądania i nie zwrócił szczegółów. Spróbuj ponownie za chwilę. Jeśli problem się powtarza, podaj pomocy technicznej numer referencyjny {{reference}}.",
         "jobNotFound": "Nie znaleziono zadania migracji w tle.",
         "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
         "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko sześciu wymienionych nazw plików CSV ConnectWise.",
@@ -3104,6 +3106,8 @@
         "duplicate": "Powtórzony identyfikator rekordu źródłowego został pominięty.",
         "unmapped": "Kolumnę {{column}} zachowano jako wartość pola niestandardowego.",
         "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
+        "referenceCleared": "Odwołanie {{column}} wskazuje na pominięty rekord. Odwołanie zostało usunięte.",
+        "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
         "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
       },

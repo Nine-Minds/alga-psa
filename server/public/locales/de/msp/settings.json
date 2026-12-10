@@ -2669,6 +2669,8 @@
         "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
         "loadJobs": "Migrationsjobs konnten nicht geladen werden.",
         "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
+        "serverNoDetails": "Der Server konnte die Anfrage nicht abschließen und hat keine Details zurückgegeben. Versuchen Sie es gleich noch einmal.",
+        "serverNoDetailsReference": "Der Server konnte die Anfrage nicht abschließen und hat keine Details zurückgegeben. Versuchen Sie es gleich noch einmal. Wenn das Problem bestehen bleibt, nennen Sie dem Support die Referenz {{reference}}.",
         "jobNotFound": "Migrationsjob nicht gefunden.",
         "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
         "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die sechs aufgeführten ConnectWise-CSV-Dateinamen.",
@@ -3088,6 +3090,8 @@
         "duplicate": "Eine wiederholte Quelldatensatz-ID wurde übersprungen.",
         "unmapped": "Spalte {{column}} wurde als benutzerdefinierter Feldwert beibehalten.",
         "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
+        "referenceCleared": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Der Verweis wurde entfernt.",
+        "referencedRowSkipped": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Die Zeile wurde übersprungen.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
         "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
       },

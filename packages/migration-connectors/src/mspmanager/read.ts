@@ -79,28 +79,41 @@ export interface WorkbookFeedSpec {
   columns: readonly string[];
 }
 
-/** Share of a feed's columns a sheet must carry before its headers can identify it. */
-const WORKBOOK_HEADER_MATCH = 0.5;
+/**
+ * Share of a feed's columns a sheet must carry before its headers can identify
+ * it. High on purpose: a plain entity table shares most columns with its view
+ * (`Tickets` and `TicketsView`) without being a usable substitute.
+ */
+const WORKBOOK_HEADER_MATCH = 0.75;
+
+/** The feeds found in a workbook, and the worksheets that matched none. */
+export interface WorkbookFeeds {
+  /** The workbook's file name; null when the directory holds none. */
+  workbook: string | null;
+  feeds: Map<string, FeedFile>;
+  unmatchedSheets: string[];
+}
 
 /**
  * Read the feeds saved together as one Excel workbook, one worksheet per feed.
  *
  * The workbook is the single `.xlsx` in the directory not named after a feed.
- * A sheet named after a feed is that feed. The rest are identified by headers:
- * a feed's id column also appears in the feeds that reference it, so feeds are
- * settled one at a time, each when exactly one unclaimed sheet could be it.
+ * A sheet named after a feed is that feed; Excel's ` (2)` suffix on a repeated
+ * query name is ignored. The rest are identified by headers: the feed's own id
+ * must be the first column, since the same id also appears further along in
+ * every sheet that references the feed.
  */
 export async function readWorkbookFeeds(
   inputDir: string,
   specs: readonly WorkbookFeedSpec[],
-): Promise<Map<string, FeedFile>> {
+): Promise<WorkbookFeeds> {
   const feedNames = new Set(specs.map((spec) => spec.feed.toLowerCase()));
   const entries = await readdir(inputDir, { withFileTypes: true });
   const workbooks = entries.filter((entry) => entry.isFile()
     && entry.name.toLowerCase().endsWith('.xlsx')
     && !feedNames.has(entry.name.slice(0, -'.xlsx'.length).toLowerCase())).map((entry) => entry.name).sort();
   const found = new Map<string, FeedFile>();
-  if (workbooks.length === 0) return found;
+  if (workbooks.length === 0) return { workbook: null, feeds: found, unmatchedSheets: [] };
   if (workbooks.length > 1) {
     throw new Error(`MSP Manager dump directory ${inputDir} has more than one workbook: ${workbooks.join(', ')}. Keep one.`);
   }
@@ -112,7 +125,7 @@ export async function readWorkbookFeeds(
   };
 
   for (const spec of specs) {
-    const named = unclaimed.filter((sheet) => normalizeKey(sheet.name) === normalizeKey(spec.feed));
+    const named = unclaimed.filter((sheet) => sheetFeedKey(sheet.name) === normalizeKey(spec.feed));
     if (named.length > 1) {
       throw new Error(`MSP Manager workbook ${workbook} has more than one worksheet named ${spec.feed}.`);
     }
@@ -136,12 +149,37 @@ export async function readWorkbookFeeds(
     claim(settled.spec, settled.sheets[0]);
     pending = pending.filter((spec) => spec !== settled.spec);
   }
-  return found;
+  return { workbook, feeds: found, unmatchedSheets: unclaimed.map((sheet) => sheet.name) };
+}
+
+/** A worksheet name as a feed key: `Contacts (2)` and `contacts_2` aside, just `contacts`. */
+function sheetFeedKey(name: string): string {
+  return normalizeKey(name.replace(/\s*\(\d+\)\s*$/, ''));
+}
+
+/**
+ * Explain a workbook's missing feeds in terms of what it does contain. A plain
+ * entity table supplied in place of its view is called out by name.
+ */
+export function describeWorkbookGaps(workbook: WorkbookFeeds, missing: readonly string[]): string {
+  const parts = [`MSP Manager workbook ${workbook.workbook} is missing feed(s): ${missing.join(', ')}.`];
+  for (const feed of missing) {
+    if (!/view$/i.test(feed)) continue;
+    const plain = workbook.unmatchedSheets.find((sheet) => sheetFeedKey(sheet) === normalizeKey(feed.replace(/view$/i, '')));
+    if (plain) {
+      parts.push(`Worksheet "${plain}" is the plain ${feed.replace(/view$/i, '')} table, which lacks the customer and name columns; export ${feed} instead.`);
+    }
+  }
+  if (workbook.unmatchedSheets.length > 0) {
+    parts.push(`Worksheets not used: ${workbook.unmatchedSheets.map((sheet) => `"${sheet}"`).join(', ')}.`);
+  }
+  parts.push('Add one worksheet per missing feed, named after the feed.');
+  return parts.join(' ');
 }
 
 function couldBeFeed(sheet: ParsedSheet, spec: WorkbookFeedSpec): boolean {
+  if (normalizeKey(sheet.headers[0] ?? '') !== normalizeKey(spec.keyColumn)) return false;
   const headers = new Set(sheet.headers.map(normalizeKey));
-  if (!headers.has(normalizeKey(spec.keyColumn))) return false;
   const present = spec.columns.filter((column) => headers.has(normalizeKey(column))).length;
   return present / spec.columns.length >= WORKBOOK_HEADER_MATCH;
 }

@@ -2669,6 +2669,8 @@
         "unknown": "Le téléversement a échoué. Veuillez réessayer.",
         "loadJobs": "Impossible de charger les tâches de migration en arrière-plan.",
         "loadJob": "Impossible de charger la tâche de migration en arrière-plan.",
+        "serverNoDetails": "Le serveur n’a pas pu traiter la demande et n’a renvoyé aucun détail. Réessayez dans un instant.",
+        "serverNoDetailsReference": "Le serveur n’a pas pu traiter la demande et n’a renvoyé aucun détail. Réessayez dans un instant. Si le problème persiste, communiquez la référence {{reference}} au support.",
         "jobNotFound": "Tâche de migration en arrière-plan introuvable.",
         "cwFilesInvalid": "Sélectionnez les six fichiers CSV ConnectWise non vides avec les noms documentés.",
         "cwFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les six noms de fichiers CSV ConnectWise indiqués.",
@@ -3088,6 +3090,8 @@
         "duplicate": "Un identifiant source répété a été ignoré.",
         "unmapped": "La colonne {{column}} a été conservée comme valeur de champ personnalisé.",
         "unresolved": "La référence {{column}} ne correspond à aucun enregistrement exporté. Corrigez-la avant l’importation.",
+        "referenceCleared": "La référence {{column}} renvoie à un enregistrement ignoré. La référence a été supprimée.",
+        "referencedRowSkipped": "La référence {{column}} renvoie à un enregistrement ignoré. La ligne a été ignorée.",
         "rowIds": "Les identifiants source manquaient pour {{count}} lignes. Les numéros de ligne ont été utilisés ; conservez l’export inchangé.",
         "tooLarge": "Une valeur dépassait la taille autorisée et a été omise."
       },

@@ -2669,6 +2669,8 @@
         "unknown": "La carga falló. Inténtelo de nuevo.",
         "loadJobs": "No se pudieron cargar los trabajos de migración.",
         "loadJob": "No se pudo cargar el trabajo de migración.",
+        "serverNoDetails": "El servidor no pudo completar la solicitud y no devolvió detalles. Vuelva a intentarlo en un momento.",
+        "serverNoDetailsReference": "El servidor no pudo completar la solicitud y no devolvió detalles. Vuelva a intentarlo en un momento. Si el problema continúa, indique a soporte la referencia {{reference}}.",
         "jobNotFound": "No se encontró el trabajo de migración.",
         "cwFilesInvalid": "Seleccione los seis archivos CSV de ConnectWise no vacíos con los nombres documentados.",
         "cwFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo los seis nombres de archivo CSV de ConnectWise indicados.",
@@ -3088,6 +3090,8 @@
         "duplicate": "Se omitió un ID de registro de origen repetido.",
         "unmapped": "La columna {{column}} se conservó como valor de campo personalizado.",
         "unresolved": "La referencia {{column}} no coincide con ningún registro exportado. Resuélvala antes de importar.",
+        "referenceCleared": "La referencia {{column}} apunta a un registro que se omitió. Se eliminó la referencia.",
+        "referencedRowSkipped": "La referencia {{column}} apunta a un registro que se omitió. Se omitió la fila.",
         "rowIds": "Faltaban los ID de origen de {{count}} filas. Se usaron números de fila; mantenga la exportación sin cambios.",
         "tooLarge": "Un valor superó el tamaño permitido y se omitió."
       },
