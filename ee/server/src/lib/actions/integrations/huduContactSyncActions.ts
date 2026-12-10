@@ -99,8 +99,11 @@ export interface HuduContactMappingView {
  * rows it is given, so an unbounded list meant a tenant with thousands of
  * links shipped (and rendered) every one of them; the rows that need a human
  * are ordered first, and "Show more" raises this by a page.
+ *
+ * Module-local on purpose: a `'use server'` file may only export async
+ * functions, so exporting this constant broke the whole module's compile.
  */
-export const HUDU_CONTACT_MAPPING_PAGE_SIZE = 50;
+const HUDU_CONTACT_MAPPING_PAGE_SIZE = 50;
 
 type HuduActionPermission = 'read' | 'update';
 

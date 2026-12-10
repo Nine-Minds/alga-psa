@@ -59,8 +59,11 @@ export interface HuduKbMappingView {
   last_synced_at: string | null;
 }
 
-/** How many KB links one settings-table page holds (see the contact actions). */
-export const HUDU_KB_MAPPING_PAGE_SIZE = 50;
+/**
+ * How many KB links one settings-table page holds (see the contact actions).
+ * Module-local: a `'use server'` file may only export async functions.
+ */
+const HUDU_KB_MAPPING_PAGE_SIZE = 50;
 
 type HuduActionPermission = 'read' | 'update';
 
