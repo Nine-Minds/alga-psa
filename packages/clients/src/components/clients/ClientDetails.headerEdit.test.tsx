@@ -201,13 +201,32 @@ vi.mock('@radix-ui/themes', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ id, children, onClick, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button id={id} onClick={onClick} {...rest}>{children}</button>
+  Button: ({
+    id,
+    children,
+    onClick,
+    variant,
+    size,
+    ...rest
+  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
+    <button id={id} onClick={onClick} data-variant={variant} data-size={size} {...rest}>{children}</button>
   ),
 }));
 
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
-  PrintButton: ({ id }: { id: string }) => <button id={id} type="button">Print</button>,
+  PrintButton: ({
+    id,
+    variant,
+    size,
+    className,
+  }: {
+    id: string;
+    variant?: string;
+    size?: string;
+    className?: string;
+  }) => (
+    <button id={id} type="button" data-variant={variant} data-size={size} className={className}>Print</button>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({
@@ -216,7 +235,17 @@ vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => <a href="/msp/clients">{children}</a>,
+  default: ({
+    children,
+    variant,
+    size,
+  }: {
+    children: React.ReactNode;
+    variant?: string;
+    size?: string;
+  }) => (
+    <a href="/msp/clients" data-variant={variant} data-size={size}>{children}</a>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -350,5 +379,87 @@ describe('ClientDetails header edit button and client:update gating', () => {
       expect(screen.getByTestId('custom-tabs')).toHaveAttribute('data-active-tab', 'details');
     });
     expect(pushMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
+  });
+
+  it('renders a two-tier header with compact BackNav, primary Edit details paired with heading, and semantically colored toolbar actions', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+
+    const { container } = render(
+      <ClientDetails
+        id="client-details"
+        client={baseClient}
+        submitServiceRequestHref="/msp/service-requests/new?clientId=client-1"
+      />
+    );
+
+    const backLink = screen.getByRole('link', { name: 'Back to Clients' });
+    expect(backLink).toHaveAttribute('data-variant', 'ghost');
+    expect(backLink).toHaveAttribute('data-size', 'sm');
+    expect(backLink.closest('[data-print-hide]')).not.toBeNull();
+
+    const heading = screen.getByRole('heading', { name: 'Acme Corp' });
+    const editButton = await screen.findByRole('button', { name: 'Edit details' });
+    expect(editButton).toHaveAttribute('data-variant', 'default');
+    expect(editButton).toHaveAttribute('data-size', 'sm');
+    expect(editButton).toHaveAttribute('data-print-hide');
+    expect(editButton.parentElement).toBe(heading.parentElement);
+
+    const toolbar = container.querySelector('[data-client-header-actions]');
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.closest('[data-print-hide]')).not.toBeNull();
+
+    const submitButton = screen.getByRole('button', { name: 'Submit service request' });
+    expect(submitButton).toHaveAttribute('id', 'client-details-submit-service-request-button');
+    expect(submitButton).toHaveAttribute('data-variant', 'soft');
+    expect(submitButton).toHaveAttribute('data-size', 'sm');
+    expect(submitButton.querySelector('svg')).not.toBeNull();
+    expect(toolbar).toContainElement(submitButton);
+
+    const printButton = screen.getByRole('button', { name: 'Print' });
+    expect(printButton).toHaveAttribute('id', 'client-details-print-button');
+    expect(printButton).toHaveAttribute('data-variant', 'outline');
+    expect(printButton).toHaveAttribute('data-size', 'sm');
+    expect(printButton.className).toContain('bg-[rgb(var(--color-card))]');
+    expect(toolbar).toContainElement(printButton);
+
+    const mergeButton = screen.getByRole('button', { name: 'Merge' });
+    expect(mergeButton).toHaveAttribute('id', 'client-details-merge-client-button');
+    expect(mergeButton).toHaveAttribute('data-variant', 'outline');
+    expect(mergeButton).toHaveAttribute('data-size', 'sm');
+    expect(mergeButton.className).toContain('--badge-warning-bg');
+    expect(mergeButton.className).toContain('--badge-warning-text');
+    expect(mergeButton.className).toContain('--badge-warning-border');
+    expect(toolbar).toContainElement(mergeButton);
+
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toHaveAttribute('id', 'client-details-delete-client-button');
+    expect(deleteButton).toHaveAttribute('data-variant', 'destructive');
+    expect(deleteButton).toHaveAttribute('data-size', 'sm');
+    expect(toolbar).toContainElement(deleteButton);
+  });
+
+  it('pairs Open in new tab with compact BackNav in the top strip in drawer mode', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+
+    const { container } = render(
+      <ClientDetails id="client-details" client={baseClient} isInDrawer />
+    );
+
+    const backLink = screen.getByRole('link', { name: 'Back' });
+    expect(backLink).toHaveAttribute('data-variant', 'ghost');
+    expect(backLink).toHaveAttribute('data-size', 'sm');
+
+    const openInNewTabButton = await screen.findByRole('button', { name: 'Open in new tab' });
+    expect(openInNewTabButton).toHaveAttribute('id', 'client-details-open-in-new-tab-button');
+    expect(openInNewTabButton).toHaveAttribute('data-variant', 'soft');
+    expect(openInNewTabButton).toHaveAttribute('data-size', 'sm');
+
+    const topStrip = openInNewTabButton.closest('[data-print-hide]');
+    expect(topStrip).not.toBeNull();
+    expect(topStrip).toContainElement(backLink);
+    expect(topStrip?.className).toContain('mr-8');
+
+    const toolbar = container.querySelector('[data-client-header-actions]');
+    expect(toolbar).not.toContainElement(openInNewTabButton);
   });
 });
