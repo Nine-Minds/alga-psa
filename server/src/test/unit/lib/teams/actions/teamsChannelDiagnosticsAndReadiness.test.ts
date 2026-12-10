@@ -569,6 +569,36 @@ describe('T012: Teams channel_bot readiness validation & test channel card actio
       expect(secondPayload.dedupeKey).not.toBe(firstPayload.dedupeKey);
     });
 
+    it('sanitizes raw Teams thread IDs passed as displayName so they never surface in card metadata or status copy', async () => {
+      hoisted.state.sendTicketCardResult = {
+        status: 'delivered',
+        providerMessageId: 'activity-raw-label',
+      };
+
+      const rawLabelResult = await sendTeamsTestChannelCardImpl(
+        ADMIN_USER,
+        { tenant: TENANT },
+        {
+          channelId: '19:chan-1@thread.tacv2',
+          displayName: '19:chan-1@thread.tacv2',
+        }
+      );
+
+      expect(rawLabelResult).toEqual({
+        status: 'sent',
+        detail: 'Teams test ticket card sent.',
+        providerMessageId: 'activity-raw-label',
+      });
+      expect(hoisted.sendTicketCardMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          destination: expect.objectContaining({
+            channelId: '19:chan-1@thread.tacv2',
+            displayName: null,
+          }),
+        })
+      );
+    });
+
     it('maps skipped and failed (bot_not_installed_in_team) provider outcomes cleanly', async () => {
       hoisted.state.sendTicketCardResult = {
         status: 'skipped',

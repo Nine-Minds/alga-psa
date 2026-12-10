@@ -146,9 +146,9 @@ function isPreferredChannelReference(
   return parseTimestampMs(candidate.lastActivityAt) > parseTimestampMs(existing.lastActivityAt);
 }
 
-const RAW_TEAMS_THREAD_ID_PATTERN = /^19:[^/\s]+@thread\.(tacv2|skype)(?:;.*)?$/i;
+const RAW_TEAMS_THREAD_ID_PATTERN = /(?:^|[\s/])19:[^/\s]+@thread\.(tacv2|skype)(?:;[^\s/]*)?(?:$|[\s/])/i;
 
-function normalizeDisplayLabel(value: string | null | undefined): string | null {
+export function normalizeTeamsDisplayLabel(value: string | null | undefined): string | null {
   const normalized = normalizeOptionalString(value);
   if (!normalized || RAW_TEAMS_THREAD_ID_PATTERN.test(normalized)) {
     return null;
@@ -167,12 +167,12 @@ function mergeChannelReferenceDisplayMetadata(
       normalizeOptionalString(primary.teamAadGroupId) ??
       normalizeOptionalString(secondary.teamAadGroupId),
     teamName:
-      normalizeDisplayLabel(primary.teamName) ?? normalizeDisplayLabel(secondary.teamName),
+      normalizeTeamsDisplayLabel(primary.teamName) ?? normalizeTeamsDisplayLabel(secondary.teamName),
     channelId:
       normalizeOptionalString(primary.channelId) ?? normalizeOptionalString(secondary.channelId),
     channelName:
-      normalizeDisplayLabel(primary.channelName) ??
-      normalizeDisplayLabel(secondary.channelName),
+      normalizeTeamsDisplayLabel(primary.channelName) ??
+      normalizeTeamsDisplayLabel(secondary.channelName),
     tenantIdAad:
       normalizeOptionalString(primary.tenantIdAad) ??
       normalizeOptionalString(secondary.tenantIdAad),
@@ -219,8 +219,8 @@ export function formatTeamsChannelDisplayName(
   teamName: string | null | undefined,
   channelName: string | null | undefined
 ): string {
-  const normalizedTeam = normalizeDisplayLabel(teamName);
-  const normalizedChannel = normalizeDisplayLabel(channelName);
+  const normalizedTeam = normalizeTeamsDisplayLabel(teamName);
+  const normalizedChannel = normalizeTeamsDisplayLabel(channelName);
   if (normalizedTeam && normalizedChannel) {
     return `${normalizedTeam} / ${normalizedChannel}`;
   }
@@ -291,8 +291,8 @@ function buildBotFallbackChannels(
 ): TeamsDiscoveredChannel[] {
   return sortDiscoveredChannels(
     botRefs.map(({ channelId, reference }) => {
-      const teamName = normalizeDisplayLabel(reference.teamName);
-      const channelName = normalizeDisplayLabel(reference.channelName);
+      const teamName = normalizeTeamsDisplayLabel(reference.teamName);
+      const channelName = normalizeTeamsDisplayLabel(reference.channelName);
       return {
         channelId,
         teamId: normalizeOptionalString(reference.teamId) ?? normalizeOptionalString(reference.teamAadGroupId),
@@ -323,9 +323,9 @@ function mergeDiscoveredAndBotChannels(
       continue;
     }
     const botRef = botByChannelId.get(entry.channelId) ?? null;
-    const teamName = normalizeDisplayLabel(entry.teamName) ?? normalizeDisplayLabel(botRef?.teamName);
+    const teamName = normalizeTeamsDisplayLabel(entry.teamName) ?? normalizeTeamsDisplayLabel(botRef?.teamName);
     const channelName =
-      normalizeDisplayLabel(entry.channelName) ?? normalizeDisplayLabel(botRef?.channelName);
+      normalizeTeamsDisplayLabel(entry.channelName) ?? normalizeTeamsDisplayLabel(botRef?.channelName);
     const teamId =
       normalizeOptionalString(entry.teamId) ??
       normalizeOptionalString(botRef?.teamId) ??
@@ -347,8 +347,8 @@ function mergeDiscoveredAndBotChannels(
     if (mergedByChannelId.has(channelId)) {
       continue;
     }
-    const teamName = normalizeDisplayLabel(reference.teamName);
-    const channelName = normalizeDisplayLabel(reference.channelName);
+    const teamName = normalizeTeamsDisplayLabel(reference.teamName);
+    const channelName = normalizeTeamsDisplayLabel(reference.channelName);
     mergedByChannelId.set(channelId, {
       channelId,
       teamId: normalizeOptionalString(reference.teamId) ?? normalizeOptionalString(reference.teamAadGroupId),

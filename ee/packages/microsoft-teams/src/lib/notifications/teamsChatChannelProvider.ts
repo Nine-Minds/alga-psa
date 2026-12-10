@@ -392,6 +392,22 @@ export class MicrosoftTeamsChatChannelProvider implements ChatChannelProvider {
     }
 
     if (channels.length === 0) {
+      if (discovery.status === 'graph_error') {
+        return {
+          provider: this.id,
+          displayName: this.displayName,
+          configured: true,
+          available: true,
+          channels: [],
+          remediationHint: {
+            code: 'graph_error',
+            message:
+              'Unable to discover Microsoft Teams channels from Microsoft Graph right now. Verify Microsoft Teams integration settings or install the AlgaPSA app in a team and retry.',
+            settingsPath: TEAMS_INTEGRATION_SETTINGS_PATH,
+          },
+        };
+      }
+
       return {
         provider: this.id,
         displayName: this.displayName,

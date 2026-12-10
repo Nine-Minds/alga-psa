@@ -31,6 +31,7 @@ import {
 } from '../../teams/bot/teamsBotCredentials';
 import type { TeamsBotResponseActivity } from '../../teams/bot/teamsBotHandler';
 import { getTeamsAvailability } from '../../teams/teamsAvailability';
+import { normalizeTeamsDisplayLabel } from '../../teams/teamsChannelDiscovery';
 import { resolveTeamsRecordingsWebhookUrl } from '../../meetings/artifactSubscriptions';
 
 type TeamsTestMessageSkipReason =
@@ -1037,7 +1038,7 @@ export async function sendTeamsTestChannelCardImpl(
   }
 
   const containerId = normalizeString(input?.containerId) || null;
-  const displayName = normalizeString(input?.displayName) || null;
+  const displayName = normalizeTeamsDisplayLabel(input?.displayName);
 
   const {
     MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,

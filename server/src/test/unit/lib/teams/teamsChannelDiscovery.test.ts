@@ -540,6 +540,82 @@ describe('T012: teamsChannelDiscovery & MicrosoftTeamsChatChannelProvider.listCh
     });
   });
 
+  it('surfaces graph_error remediation in listChannels when Graph fails with zero fallback channels, while keeping bot-installed fallback channels and profile_not_ready behavior intact', async () => {
+    // 1. Graph 503 with zero bot-installed channels -> graph_error remediation
+    hoisted.state.references = [];
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'graph-token' }))
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
+
+    const graphErrorEmpty = await microsoftTeamsChatChannelProvider.listChannels(TENANT);
+    expect(graphErrorEmpty).toEqual({
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      displayName: 'Microsoft Teams',
+      configured: true,
+      available: true,
+      channels: [],
+      remediationHint: {
+        code: 'graph_error',
+        message: expect.stringContaining('Microsoft Graph'),
+        settingsPath: '/msp/settings/integrations',
+      },
+    });
+
+    // 2. Graph 503 with a bot-installed channel -> returns ready fallback channel cleanly
+    const fallbackChannelId = '19:chan-fallback-err@thread.tacv2';
+    hoisted.state.references = [
+      makeBotRef({
+        conversationId: fallbackChannelId,
+        channelId: fallbackChannelId,
+        teamId: 'team-1',
+        teamName: 'Service Desk',
+        channelName: 'Triage',
+      }),
+    ];
+    fetchMock.mockReset();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'graph-token' }))
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
+
+    const graphErrorWithFallback = await microsoftTeamsChatChannelProvider.listChannels(TENANT);
+    expect(graphErrorWithFallback).toMatchObject({
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      configured: true,
+      available: true,
+      remediationHint: null,
+      channels: [
+        {
+          channelId: fallbackChannelId,
+          displayName: 'Service Desk / Triage',
+          ready: true,
+          readinessStatus: 'ready',
+        },
+      ],
+    });
+
+    // 3. profile_not_ready with zero channels -> bot_not_installed_in_team (matches hosted-bot/T013 contract)
+    hoisted.state.references = [];
+    hoisted.state.resolution = {
+      status: 'not_configured',
+      tenantId: TENANT,
+      message: 'Teams is not configured for this tenant',
+    };
+    fetchMock.mockReset();
+
+    const profileNotReadyEmpty = await microsoftTeamsChatChannelProvider.listChannels(TENANT);
+    expect(profileNotReadyEmpty).toMatchObject({
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      configured: true,
+      available: true,
+      channels: [],
+      remediationHint: {
+        code: 'bot_not_installed_in_team',
+        settingsPath: '/msp/settings/integrations',
+      },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('tolerates per-team 404 responses, rejects cross-origin @odata.nextLink URLs, bounds concurrency, and never surfaces raw thread IDs as display labels', async () => {
     const survivingChannelId = '19:chan-live@thread.tacv2';
     const rawIdChannel = '19:chan-rawid@thread.tacv2';
