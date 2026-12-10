@@ -2669,6 +2669,8 @@
         "unknown": "Caricamento non riuscito. Riprova.",
         "loadJobs": "Impossibile caricare i job di migrazione.",
         "loadJob": "Impossibile caricare il job di migrazione.",
+        "serverNoDetails": "Il server non è riuscito a completare la richiesta e non ha restituito dettagli. Riprova tra un momento.",
+        "serverNoDetailsReference": "Il server non è riuscito a completare la richiesta e non ha restituito dettagli. Riprova tra un momento. Se il problema persiste, comunica all’assistenza il riferimento {{reference}}.",
         "jobNotFound": "Job di migrazione non trovato.",
         "priceBookInvalid": "Impossibile creare il listino. Controlla il nome, che la data di entrata in vigore sia oggi o successiva e che il nome non sia già usato con un'altra data.",
         "priceBookPermissionDenied": "Per importare un listino serve l'autorizzazione a visualizzare la fatturazione.",
@@ -3090,6 +3092,8 @@
         "duplicate": "Un ID del record di origine ripetuto è stato saltato.",
         "unmapped": "La colonna {{column}} è stata conservata come valore di campo personalizzato.",
         "unresolved": "Il riferimento {{column}} non corrisponde a un record esportato. Correggerlo prima dell’importazione.",
+        "referenceCleared": "Il riferimento {{column}} punta a un record saltato. Il riferimento è stato rimosso.",
+        "referencedRowSkipped": "Il riferimento {{column}} punta a un record saltato. La riga è stata saltata.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
         "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso."
       },

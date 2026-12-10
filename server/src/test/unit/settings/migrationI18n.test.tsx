@@ -249,6 +249,9 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationDiagnosticMessage({ code: 'PRODUCT_SKU_MATCHES_EXISTING', message: 'retain incomplete diagnostic' }, t)).toBe('retain incomplete diagnostic');
     expect(migrationDiagnosticMessage({ code: 'ASSET_TYPE_UNMAPPED', message: 'Source type: My custom type' }, t)).toBe('Source type: My custom type');
     expect(migrationErrorMessage(new Error('Unstructured server detail'), 'fallback', t)).toBe('Unstructured server detail');
+    const masked = Object.assign(new Error('Minified React error #441; visit https://react.dev/errors/441'), { digest: '1375682503' });
+    expect(migrationErrorMessage(masked, 'fallback', t)).toBe(`fallback ${t('importExport.migration.errors.serverNoDetailsReference', { reference: '1375682503' })}`);
+    expect(migrationErrorMessage(new Error('Minified React error #441; visit https://react.dev/errors/441'), 'fallback', t)).toBe(`fallback ${pack.errors.serverNoDetails}`);
   });
 });
 

@@ -2669,6 +2669,8 @@
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
         "loadJobs": "Migratieachtergrondtaken konden niet worden geladen.",
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
+        "serverNoDetails": "De server kon het verzoek niet voltooien en gaf geen details terug. Probeer het zo meteen opnieuw.",
+        "serverNoDetailsReference": "De server kon het verzoek niet voltooien en gaf geen details terug. Probeer het zo meteen opnieuw. Blijft het probleem bestaan, geef dan referentie {{reference}} door aan support.",
         "jobNotFound": "Migratieachtergrondtaak niet gevonden.",
         "priceBookInvalid": "De prijslijst kon niet worden aangemaakt. Controleer de naam, of de ingangsdatum vandaag of later is, en of de naam niet al met een andere datum wordt gebruikt.",
         "priceBookPermissionDenied": "U hebt toestemming nodig om facturatie te bekijken om een prijslijst te importeren.",
@@ -3090,6 +3092,8 @@
         "duplicate": "Een herhaalde bronrecord-ID is overgeslagen.",
         "unmapped": "Kolom {{column}} is behouden als aangepaste veldwaarde.",
         "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
+        "referenceCleared": "Verwijzing {{column}} wijst naar een overgeslagen record. De verwijzing is verwijderd.",
+        "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
         "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten."
       },

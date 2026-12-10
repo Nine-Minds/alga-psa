@@ -117,7 +117,8 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     );
   }
 
-  if (loadError || !details) {
+  // A failed refresh must not take a loaded job off the screen; the next poll retries.
+  if (!details) {
     return (
       <Card>
         <CardContent className="space-y-4 pt-6">
@@ -136,6 +137,11 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">

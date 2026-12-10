@@ -34,11 +34,14 @@ be present.
 
 Alternatively, one Excel workbook holding the feeds as separate worksheets: the
 single `.xlsx` in the directory that is not named after a feed. A worksheet
-named after a feed (any casing or separator) is that feed. Other worksheets are
-recognized by their columns: each must carry the feed's own id column and at
-least half of its mapped columns, and feeds are settled one at a time because a
-feed's id also appears in the feeds that reference it. Worksheets that match no
-feed are ignored. A feed present both as a file and as a worksheet is refused.
+named after a feed (any casing or separator, with or without the ` (2)` suffix
+Excel adds to a repeated query name) is that feed. Other worksheets are
+recognized by their columns: the feed's own id must be the first column and the
+sheet must carry at least three quarters of the feed's mapped columns. A sheet
+that only references a feed, or a plain table such as `Tickets` in place of
+`TicketsView`, is not taken for the feed. Worksheets that match no feed are
+ignored and listed when a feed is missing. A feed present both as a file and as
+a worksheet is refused.
 
 Unmapped columns are not discarded: they are preserved as AMP
 `custom_field_values`, which an operator maps onto asset-type fields during

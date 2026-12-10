@@ -434,9 +434,33 @@ export function migrationDisplayErrorMessage(error: MigrationDisplayError, trans
   return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
 }
 
+const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
+
+/**
+ * Production builds replace a thrown server error with a placeholder and a
+ * digest. The digest is the only useful part: it finds the server log line.
+ */
+function maskedServerErrorReference(error: Error): string | null | undefined {
+  const digest = (error as { digest?: unknown }).digest;
+  if (typeof digest === 'string' && digest.length > 0) return digest;
+  return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
+}
+
 /** Known action failures are localized; unknown server diagnostics stay intact. */
 export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
   if (!(error instanceof Error) || !error.message) return fallback;
+  const reference = maskedServerErrorReference(error);
+  if (reference !== undefined) {
+    const detail = reference
+      ? translate('importExport.migration.errors.serverNoDetailsReference', {
+          defaultValue: 'The server could not complete the request and returned no details. Try again in a moment. If it keeps happening, give support the reference {{reference}}.',
+          reference,
+        })
+      : translate('importExport.migration.errors.serverNoDetails', {
+          defaultValue: 'The server could not complete the request and returned no details. Try again in a moment.',
+        });
+    return `${fallback} ${detail}`;
+  }
   const copy = Object.hasOwn(MIGRATION_ACTION_ERRORS, error.message) ? MIGRATION_ACTION_ERRORS[error.message] : undefined;
   if (copy) return translate(copy.key, { defaultValue: copy.defaultValue });
   const stateErrors = [

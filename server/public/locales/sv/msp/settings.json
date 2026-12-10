@@ -2669,6 +2669,8 @@
         "unknown": "Uppladdningen misslyckades. Försök igen.",
         "loadJobs": "Det gick inte att läsa in migreringsjobben.",
         "loadJob": "Det gick inte att läsa in migreringsjobbet.",
+        "serverNoDetails": "Servern kunde inte slutföra begäran och returnerade inga detaljer. Försök igen om en stund.",
+        "serverNoDetailsReference": "Servern kunde inte slutföra begäran och returnerade inga detaljer. Försök igen om en stund. Om problemet kvarstår, uppge referensen {{reference}} för supporten.",
         "jobNotFound": "Migreringsjobbet hittades inte.",
         "priceBookInvalid": "Prislistan kunde inte skapas. Kontrollera namnet, att ikraftträdandedatumet är idag eller senare och att namnet inte redan används med ett annat datum.",
         "priceBookPermissionDenied": "Du behöver behörighet att visa fakturering för att importera en prislista.",
@@ -3090,6 +3092,8 @@
         "duplicate": "Ett upprepat källpost-ID hoppades över.",
         "unmapped": "Kolumnen {{column}} behölls som ett anpassat fältvärde.",
         "unresolved": "Referensen {{column}} matchar ingen exporterad post. Åtgärda den före importen.",
+        "referenceCleared": "Referensen {{column}} pekar på en post som hoppades över. Referensen togs bort.",
+        "referencedRowSkipped": "Referensen {{column}} pekar på en post som hoppades över. Raden hoppades över.",
         "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
         "tooLarge": "Ett värde överskred tillåten storlek och utelämnades."
       },
