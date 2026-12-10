@@ -129,6 +129,7 @@ export default defineConfig({
     'billingClients/recurringMemberRate': 'billingClients/recurringMemberRate.ts',
     'billingClients/contractInvoiceAdjustments': 'billingClients/contractInvoiceAdjustments.ts',
     'billingClients/contractMonthlyValue': 'billingClients/contractMonthlyValue.ts',
+    'billingClients/contractCadenceServicePeriods': 'billingClients/contractCadenceServicePeriods.ts',
     'billingClients/quoteDiscountAllocation': 'billingClients/quoteDiscountAllocation.ts',
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/quoteToContractLines': 'billingClients/quoteToContractLines.ts',

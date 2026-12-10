@@ -61781,11 +61781,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -61808,11 +61814,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62001,11 +62013,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62028,11 +62046,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62383,11 +62407,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62410,11 +62440,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62672,11 +62708,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62699,11 +62741,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate

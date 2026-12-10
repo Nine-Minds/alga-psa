@@ -57,6 +57,8 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ticket_comments: ['ticket_package_record_id', 'body'],
   assets: ['name'],
   products: ['name'],
+  services: ['name'],
+  catalog_prices: [],
   vendor_products: ['vendor_name'],
 };
 
@@ -65,12 +67,13 @@ const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
   price_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   unit_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
+  rate_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   lead_time_days: { min: 0, max: 3650 },
   is_active: { min: 0, max: 1 },
   is_preferred: { min: 0, max: 1 },
   is_internal: { min: 0, max: 1 },
 };
-const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency'];
+const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency', 'currency'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 function readHeader(path: string): string {
@@ -520,6 +523,22 @@ function validateEntityRow(
         field,
       });
     }
+  }
+
+  if (table === 'catalog_prices') {
+    const kind = row.item_kind;
+    if (kind !== null && kind !== undefined && kind !== 'product' && kind !== 'service') {
+      diagnostics.push({
+        code: 'AMP_INVALID_VALUE',
+        message: '"item_kind" must be "product" or "service".',
+        table,
+        recordId,
+        field: 'item_kind',
+      });
+    }
+    // An identifier-free catalog price is still useful input: the price-book
+    // planner reports it against its original CSV row while allowing other
+    // rows in the same reviewed import to proceed.
   }
 
   if (table === 'ticket_comments' && row.publication_state != null && !['draft', 'scheduled', 'published', 'cancelled'].includes(String(row.publication_state))) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid comment publication state.', table, recordId, field: 'publication_state' });

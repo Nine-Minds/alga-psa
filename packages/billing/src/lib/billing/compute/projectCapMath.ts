@@ -1,3 +1,5 @@
+import { DEFAULT_BILLING_CURRENCY } from '../../catalog/tenantDefaultCurrency';
+
 /** Shared pure cap and minor-unit arithmetic; the service keeps its public exports. */
 const PERCENTAGE_SCALE = 10_000;
 export const FULL_PERCENTAGE_SCALED = 100 * PERCENTAGE_SCALE;
@@ -81,7 +83,7 @@ export function resolveInvoiceCurrency(
     new Set(contractLineCurrencies.filter((code): code is string => !!code)),
   );
   if (unique.length === 1) return unique[0];
-  return clientDefaultCurrency || 'USD';
+  return clientDefaultCurrency || DEFAULT_BILLING_CURRENCY;
 }
 
 /** First persisted hard-cap overage; used to dedupe workflow and user notifications. */

@@ -6,6 +6,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
+import { planCatalogPrices } from './catalogPricePlan';
 import {
   computeReconciliationPlan,
   persistReconciliationDecisions,
@@ -13,6 +14,7 @@ import {
 } from './reconciliation';
 import {
   MIGRATION_PHASE_ORDER,
+  migrationTargetPolicies,
   parseConfiguration,
   type MigrationJobConfiguration,
   type PreflightCarriedSummary,
@@ -35,7 +37,20 @@ export class MigrationPlanner {
     private readonly tenant: string
   ) {}
 
-  async preflight(migrationJobId: string, options: { applying?: boolean } = {}): Promise<PreflightResult> {
+  async preflight(
+    migrationJobId: string,
+    options: { applying?: boolean; reservationUpdatedAt?: unknown } = {}
+  ): Promise<PreflightResult> {
+    // The catalog report and staging flags belong to the same reservation as
+    // the final job state. Losing that reservation rolls them all back.
+    return withTransaction(this.knex, (trx) =>
+      new MigrationPlanner(trx, this.tenant).runPreflight(migrationJobId, options));
+  }
+
+  private async runPreflight(
+    migrationJobId: string,
+    options: { applying?: boolean; reservationUpdatedAt?: unknown } = {}
+  ): Promise<PreflightResult> {
     const db = tenantDb(this.knex, this.tenant);
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
     if (!job) {
@@ -59,6 +74,12 @@ export class MigrationPlanner {
     }
     if ((stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
+    }
+    let serviceMatched = 0;
+    if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
+      const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
+      issues.push(...priceChecks.issues);
+      serviceMatched = priceChecks.servicesMatched;
     }
     if ((stagedCounts.products ?? 0) > 0 || (stagedCounts.vendor_products ?? 0) > 0) {
       const productChecks = await this.checkProductConfiguration(
@@ -110,6 +131,11 @@ export class MigrationPlanner {
         }
       }
 
+      if (entityType === 'services' && serviceMatched > 0) {
+        const matchedServices = Math.min(toCreate, serviceMatched);
+        toCreate -= matchedServices;
+        toSkipIdentityMapped += matchedServices;
+      }
       return {
         entityType,
         stagedCount: staged,
@@ -123,17 +149,26 @@ export class MigrationPlanner {
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';
-    const preflightedAt = new Date().toISOString();
-
-    await withTransaction(this.knex, async (trx) => {
+    const preflightedAt = await withTransaction(this.knex, async (trx) => {
       const tx = tenantDb(trx, this.tenant);
       await persistReconciliationDecisions(trx, this.tenant, migrationJobId, reconciliation.decisions);
-      await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        ...(options.applying ? {} : { state }),
+      let reservation = tx.table('migration_jobs').where({ migration_job_id: migrationJobId });
+      if (options.reservationUpdatedAt !== undefined) {
+        reservation = reservation.where({ state: 'preflighting', updated_at: options.reservationUpdatedAt });
+      }
+      const nextState = options.applying
+        ? undefined
+        : (options.reservationUpdatedAt === undefined && ['applying', 'queued'].includes(job.state) ? job.state : state);
+      const committed = await reservation.update({
+        ...(nextState !== undefined ? { state: nextState } : {}),
         planned_outcome_counts: JSON.stringify(reconciliation.counts),
         preflighted_at: trx.fn.now(),
         updated_at: trx.fn.now(),
-      });
+      }).returning(trx.raw(`to_char(preflighted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`));
+      if (!committed.length) {
+        throw new Error('This preflight was superseded by a newer request. Reopen the job to see the current preview.');
+      }
+      const version = committed[0].version;
       await tx
         .table('migration_reports')
         .where({ migration_job_id: migrationJobId, report_type: 'preflight' })
@@ -142,8 +177,9 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt }),
+        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt: version }),
       });
+      return version;
     });
 
     return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
@@ -272,6 +308,84 @@ export class MigrationPlanner {
       .whereRaw(`payload ->> ? IS NOT NULL`, [field])
       .distinct(this.knex.raw(`payload ->> ? AS value`, [field]));
     return rows.map((row: { value: string }) => row.value);
+  }
+
+  /**
+   * Dry-run checks for a price book import: new services need a service type
+   * and billing method, and every price row resolves to one outcome with the
+   * same `resolveCatalogItemKey` the applier calls. Rows that cannot be imported
+   * are marked blocked (a warning, since the rest still applies); a missing
+   * currency or price book blocks the whole job. The row-level plan is stored as
+   * its own report so the preview can page it.
+   */
+  async checkCatalogPriceConfiguration(
+    migrationJobId: string,
+    configuration: MigrationJobConfiguration,
+    _stagedCounts: Partial<Record<AmpEntityType, number>>
+  ): Promise<{ issues: PreflightIssue[]; servicesMatched: number }> {
+    const db = tenantDb(this.knex, this.tenant);
+    const result = await planCatalogPrices(this.knex, this.tenant, migrationJobId, configuration);
+    const issues = [...result.issues];
+
+    const grouped = new Map<string, { entityType: AmpEntityType; code: string; message: string; ids: string[] }>();
+    for (const block of result.blocks) {
+      const key = `${block.entityType}|${block.code}|${block.message}`;
+      const entry = grouped.get(key) ?? { entityType: block.entityType, code: block.code, message: block.message, ids: [] };
+      entry.ids.push(block.packageRecordId);
+      grouped.set(key, entry);
+    }
+    for (const { entityType, code, message, ids } of grouped.values()) {
+      for (let offset = 0; offset < ids.length; offset += 1000) {
+        await this.blockRecords(
+          migrationJobId,
+          entityType,
+          (query) => query.whereIn('package_record_id', ids.slice(offset, offset + 1000)),
+          { code, message }
+        );
+      }
+    }
+
+    if (result.servicesToCreate > 0) {
+      const services = configuration.services;
+      if (!services?.serviceTypeId) {
+        issues.push({
+          severity: 'blocking',
+          code: 'CONFIG_SERVICE_TYPE_REQUIRED',
+          message: `${result.servicesToCreate} new service(s) need a service type; choose one in Configure.`,
+          entityType: 'services',
+        });
+      } else {
+        const type = await db.table('service_types').where({ id: services.serviceTypeId, is_active: true }).first();
+        if (!type) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_SERVICE_TYPE_NOT_FOUND',
+            message: 'The configured service type does not exist or is inactive in this tenant.',
+            entityType: 'services',
+          });
+        }
+      }
+      if (!services?.billingMethod || !['fixed', 'hourly', 'usage'].includes(services.billingMethod)) {
+        issues.push({
+          severity: 'blocking',
+          code: 'CONFIG_SERVICE_BILLING_METHOD_REQUIRED',
+          message: `${result.servicesToCreate} new service(s) need a billing method; choose one in Configure.`,
+          entityType: 'services',
+        });
+      }
+    }
+
+    await withTransaction(this.knex, async (trx) => {
+      const tx = tenantDb(trx, this.tenant);
+      await tx.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: 'catalog_price_plan' }).delete();
+      await tx.table('migration_reports').insert({
+        tenant: this.tenant,
+        migration_job_id: migrationJobId,
+        report_type: 'catalog_price_plan',
+        summary: JSON.stringify(result.plan),
+      });
+    });
+    return { issues, servicesMatched: result.servicesMatched };
   }
 
   private async checkTicketConfiguration(
@@ -542,13 +656,20 @@ export class MigrationPlanner {
     let skuMatchedCount = 0;
     const db = tenantDb(this.knex, this.tenant);
     const staged = () => db.table('migration_staged_records').where({ migration_job_id: migrationJobId });
+    const validStaged = () => staged().where({ validation_state: 'valid' });
     // payloadKey is a fixed literal (never user data). The payload side is
     // trimmed like normalizeProductSku (JS String.trim: any whitespace); the
     // catalog side is btrim'd exactly as findProductBySkuCore does.
     const existingSku = (alias: string, payloadKey: 'sku' | 'product_sku') =>
       `EXISTS (SELECT 1 FROM service_catalog sc WHERE sc.tenant = ? AND sc.item_kind = 'product' AND btrim(sc.sku) = regexp_replace(${alias}.payload ->> '${payloadKey}', '^[[:space:]]+|[[:space:]]+$', '', 'g'))`;
 
-    const productDecisions = reconciliation.decisionsByEntity.get('products') ?? [];
+    const blockedProductIds = new Set(
+      (await staged().where({ entity_type: 'products', validation_state: 'blocked' }).select('migration_staged_record_id'))
+        .map((row: { migration_staged_record_id: string }) => row.migration_staged_record_id)
+    );
+    const productDecisions = (reconciliation.decisionsByEntity.get('products') ?? []).filter(
+      (decision) => !blockedProductIds.has(decision.migrationStagedRecordId)
+    );
     const productsToCreate = productDecisions.filter(
       (decision) => decision.outcome !== 'matched' && decision.outcome !== 'skipped'
     );
@@ -571,22 +692,24 @@ export class MigrationPlanner {
 
       const toCreate = productsToCreate.length;
       const serviceTypeId = configuration.products?.serviceTypeId;
-      if (toCreate > 0 && !serviceTypeId) {
-        issues.push({
-          severity: 'blocking',
-          code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
-          message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
-          entityType: 'products',
-        });
-      } else if (serviceTypeId) {
-        const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();
-        if (!type) {
+      if (toCreate > 0) {
+        if (!serviceTypeId) {
           issues.push({
             severity: 'blocking',
-            code: 'CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND',
-            message: 'The configured product service type does not exist or is inactive in this tenant.',
+            code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
+            message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
             entityType: 'products',
           });
+        } else {
+          const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();
+          if (!type) {
+            issues.push({
+              severity: 'blocking',
+              code: 'CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND',
+              message: 'The configured product service type does not exist or is inactive in this tenant.',
+              entityType: 'products',
+            });
+          }
         }
       }
     }
@@ -634,7 +757,7 @@ export class MigrationPlanner {
     const vendorProductNeedsTenantCurrency =
       !productNeedsTenantCurrency && (stagedCounts.vendor_products ?? 0) > 0
         ? Boolean(
-            await staged()
+            await validStaged()
               .where({ entity_type: 'vendor_products' })
               .whereRaw(`payload ->> 'cost_currency' IS NULL`)
               .first()

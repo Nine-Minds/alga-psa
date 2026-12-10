@@ -149,6 +149,29 @@ describe('Quote item tax derivation from the service catalog', () => {
   const storedQuote = async (quoteId: string) =>
     context.db('quotes').where({ tenant: context.tenantId, quote_id: quoteId }).first();
 
+  it('quotes legacy amounts only in the tenant currency and honors a retirement marker', async () => {
+    const quote = await createQuote('Currency ownership');
+    const serviceId = await createService('Catalog quote rates');
+    const settings = context.db('default_billing_settings').where({ tenant: context.tenantId });
+    await settings.update({ default_currency_code: 'CAD' });
+    const rates = context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId });
+    await rates.clone().del();
+    const price = async () => Number((await addItem(quote.quote_id, serviceId, { unit_price: undefined })).unit_price);
+    // The legacy default_rate belongs to the tenant currency. A quote in
+    // another currency has no applicable catalog rate, so the caller must set
+    // an explicit price instead of silently quoting zero.
+    await expect(price()).rejects.toThrow(/Set an explicit price in the quote currency/i);
+    await context.db('quotes').where({ tenant: context.tenantId, quote_id: quote.quote_id }).update({ currency_code: 'CAD' });
+    expect(await price()).toBe(UNIT_PRICE);
+    await context.db('service_prices').insert({
+      tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: UNIT_PRICE,
+      display_order: 0, effective_date: '2020-01-01', is_retired: true,
+    });
+    // A retirement marker is an explicit "no rate" and must not fall back to
+    // the legacy mirror, even in the tenant currency.
+    await expect(price()).rejects.toThrow(/Set an explicit price in the quote currency/i);
+  });
+
   it('a service with no tax rate yields a non-taxable line with zero tax', async () => {
     const quote = await createQuote('No-rate service quote');
     const serviceId = await createService('Project Management');
