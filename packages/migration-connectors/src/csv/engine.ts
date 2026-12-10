@@ -187,8 +187,10 @@ function splitFullName(value: string): { firstName: string; lastName: string } |
  * and rows that are empty, missing a required column, or duplicate an earlier
  * source id are skipped with a warning diagnostic. After all files are
  * processed, mapped reference columns (which carry SOURCE ids of the target
- * entity) are rewritten to the target's `package_record_id`; unresolvable
- * references are left as-is for the validator to flag, plus a warning.
+ * entity) are rewritten to the target's `package_record_id`. A reference to a
+ * row this converter skipped is cleared, or takes its own row with it when the
+ * reference is required; any other unresolvable reference is left as-is for
+ * the validator to flag, plus a warning.
  */
 export function buildEntityRows(
   inputs: EntityRowsInput[],
@@ -197,7 +199,8 @@ export function buildEntityRows(
 ): BuiltEntityRows {
   const built = new Map<AmpEntityType, BuiltRecord[]>();
   const idsByEntity = new Map<AmpEntityType, Set<string>>();
-  const customFieldValues: AmpCustomFieldValueRecord[] = [];
+  const skippedIdsByEntity = new Map<AmpEntityType, Set<string>>();
+  let customFieldValues: AmpCustomFieldValueRecord[] = [];
   let customFieldId = 0;
 
   for (const input of inputs) {
@@ -208,6 +211,8 @@ export function buildEntityRows(
     built.set(entityType, records);
     const ids = idsByEntity.get(entityType) ?? new Set<string>();
     idsByEntity.set(entityType, ids);
+    const skippedIds = skippedIdsByEntity.get(entityType) ?? new Set<string>();
+    skippedIdsByEntity.set(entityType, skippedIds);
 
     // Name every header that did not map, once per file, so the operator can
     // see a dropped client column before apply instead of after.
@@ -246,7 +251,8 @@ export function buildEntityRows(
         if (typeof raw !== 'string') {
           continue;
         }
-        const trimmed = raw.trim();
+        // NUL survives neither SQLite text nor Postgres, so it cannot be part of the hashed content.
+        const trimmed = raw.replace(/\u0000/g, '').trim();
         if (trimmed.length > 0) {
           values.set(header, trimmed);
         }
@@ -412,6 +418,7 @@ export function buildEntityRows(
           `required column(s) ${missingColumns.join(', ')} are missing; the row was skipped.`,
           { columns: missingColumns.join(', ') }
         );
+        skippedIds.add(`${entityType}-${String(sourceRecordId)}`);
         return;
       }
 
@@ -475,7 +482,13 @@ export function buildEntityRows(
     }
   }
 
-  rewriteReferences(built, idsByEntity, diagnostics);
+  const dropped = dropRowsRequiringSkippedRecords(built, idsByEntity, skippedIdsByEntity, diagnostics);
+  if (dropped.size > 0) {
+    customFieldValues = customFieldValues.filter(
+      (value) => !dropped.has(`${value.entity_type}:${value.entity_package_record_id}`)
+    );
+  }
+  rewriteReferences(built, idsByEntity, skippedIdsByEntity, diagnostics);
 
   const entityRows: Partial<Record<AmpEntityType, AmpRecord[]>> = {};
   const rowCounts: Record<string, number> = {};
@@ -517,9 +530,72 @@ function validateMapping(input: EntityRowsInput): void {
   }
 }
 
+/**
+ * A row whose required reference points at a skipped row cannot be written
+ * either. Dropping it can orphan further rows, so this repeats until stable.
+ * Returns the dropped rows as `<entity>:<package_record_id>`.
+ */
+function dropRowsRequiringSkippedRecords(
+  built: Map<AmpEntityType, BuiltRecord[]>,
+  idsByEntity: Map<AmpEntityType, Set<string>>,
+  skippedIdsByEntity: Map<AmpEntityType, Set<string>>,
+  diagnostics: CsvConversionDiagnostic[]
+): Set<string> {
+  const dropped = new Set<string>();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [entityType, records] of built) {
+      const required = AMP_ENTITY_REFERENCES[entityType].filter((reference) => reference.required);
+      if (required.length === 0) {
+        continue;
+      }
+      const kept = records.filter(({ record, sourceRow, label }) => {
+        const broken = required.find((reference) => {
+          const value = record[reference.column];
+          if (typeof value !== 'string' || value.length === 0) {
+            return false;
+          }
+          const target = `${reference.targetTable}-${value}`;
+          return (
+            !idsByEntity.get(reference.targetTable)?.has(target) &&
+            skippedIdsByEntity.get(reference.targetTable)?.has(target) === true
+          );
+        });
+        if (!broken) {
+          return true;
+        }
+        const packageRecordId = String(record.package_record_id);
+        idsByEntity.get(entityType)?.delete(packageRecordId);
+        const skipped = skippedIdsByEntity.get(entityType) ?? new Set<string>();
+        skippedIdsByEntity.set(entityType, skipped);
+        skipped.add(packageRecordId);
+        dropped.add(`${entityType}:${packageRecordId}`);
+        diagnostics.push({
+          severity: 'warning',
+          code: 'CSV_REFERENCED_ROW_SKIPPED',
+          message:
+            `${label} row ${sourceRow}: "${broken.column}" value "${String(record[broken.column])}" points at a ` +
+            `${broken.targetTable} row that was skipped; the row was skipped.`,
+          entityType,
+          sourceRow,
+          params: { feed: label, column: broken.column, value: String(record[broken.column]), target: broken.targetTable },
+        });
+        return false;
+      });
+      if (kept.length !== records.length) {
+        built.set(entityType, kept);
+        changed = true;
+      }
+    }
+  }
+  return dropped;
+}
+
 function rewriteReferences(
   built: Map<AmpEntityType, BuiltRecord[]>,
   idsByEntity: Map<AmpEntityType, Set<string>>,
+  skippedIdsByEntity: Map<AmpEntityType, Set<string>>,
   diagnostics: CsvConversionDiagnostic[]
 ): void {
   for (const [entityType, records] of built) {
@@ -533,6 +609,18 @@ function rewriteReferences(
         const rewritten = `${reference.targetTable}-${value}`;
         if (idsByEntity.get(reference.targetTable)?.has(rewritten)) {
           record[reference.column] = rewritten;
+        } else if (!reference.required && skippedIdsByEntity.get(reference.targetTable)?.has(rewritten)) {
+          delete record[reference.column];
+          diagnostics.push({
+            severity: 'warning',
+            code: 'CSV_REFERENCE_CLEARED',
+            message:
+              `${label} row ${sourceRow}: "${reference.column}" value "${value}" points at a ` +
+              `${reference.targetTable} row that was skipped; the reference was cleared.`,
+            entityType,
+            sourceRow,
+            params: { feed: label, column: reference.column, value, target: reference.targetTable },
+          });
         } else {
           diagnostics.push({
             severity: 'warning',

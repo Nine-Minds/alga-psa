@@ -2669,6 +2669,8 @@
         "unknown": "The upload failed. Please try again.",
         "loadJobs": "Failed to load migration jobs.",
         "loadJob": "Failed to load the migration job.",
+        "serverNoDetails": "The server could not complete the request and returned no details. Try again in a moment.",
+        "serverNoDetailsReference": "The server could not complete the request and returned no details. Try again in a moment. If it keeps happening, give support the reference {{reference}}.",
         "jobNotFound": "Migration job not found.",
         "cwFilesInvalid": "Select all six non-empty ConnectWise CSV files with their documented filenames.",
         "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.",
@@ -3088,6 +3090,8 @@
         "duplicate": "A repeated source record ID was skipped.",
         "unmapped": "Column {{column}} was retained as a custom field value.",
         "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
+        "referenceCleared": "Reference {{column}} points to a record that was skipped. The reference was cleared.",
+        "referencedRowSkipped": "Reference {{column}} points to a record that was skipped. The row was skipped.",
         "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
         "tooLarge": "A value exceeded the allowed size and was omitted."
       },
