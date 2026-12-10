@@ -1,7 +1,7 @@
 'use client'
 
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
@@ -32,8 +32,10 @@ import {
 import type { IBoardAutoCloseRule } from '../../actions/close-rules/closeRuleActions';
 import {
   getBoardNotificationSettings,
+  listAvailableChatNotificationChannelsAction,
   saveBoardNotificationSettings,
 } from '../../actions/board-actions/boardNotificationActions';
+import type { ChatChannelProviderListResult } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import { getTicketCategoriesByBoard } from '../../actions/ticketCategoryActions';
 import type { BoardListStats } from '../../actions/board-actions/boardActions';
 import type { BoardTypeSwitchSummary } from '../../services/boardLifecycle';
@@ -655,6 +657,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   const [invalidNotificationEmails, setInvalidNotificationEmails] = useState<Record<string, string[]>>({});
   const [defaultWatcherUserIds, setDefaultWatcherUserIds] = useState<string[]>([]);
   const [boardCategories, setBoardCategories] = useState<ITicketCategory[]>([]);
+  const [chatChannelProviders, setChatChannelProviders] = useState<ChatChannelProviderListResult[]>([]);
+  const [isLoadingChatChannelProviders, setIsLoadingChatChannelProviders] = useState(false);
+  const chatChannelProvidersRequestRef = useRef(0);
   // Accordion editor: per-section collapse state + dirty tracking against an on-open baseline
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(collapsedExceptFirstSection);
   const [formSnapshot, setFormSnapshot] = useState<Record<string, string> | null>(null);
@@ -904,6 +909,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }
   };
 
+  const loadChatChannelProviders = useCallback(async () => {
+    const requestId = ++chatChannelProvidersRequestRef.current;
+    setIsLoadingChatChannelProviders(true);
+    try {
+      const result = await listAvailableChatNotificationChannelsAction();
+      if (chatChannelProvidersRequestRef.current !== requestId) return;
+      if (Array.isArray(result)) {
+        setChatChannelProviders(result);
+      } else {
+        setChatChannelProviders([]);
+      }
+    } catch (loadError) {
+      if (chatChannelProvidersRequestRef.current !== requestId) return;
+      console.error('Error loading chat notification channels:', loadError);
+      setChatChannelProviders([]);
+    } finally {
+      if (chatChannelProvidersRequestRef.current === requestId) {
+        setIsLoadingChatChannelProviders(false);
+      }
+    }
+  }, []);
+
   // Loads a board's persisted editor data (ticket statuses + close/auto-close rules)
   // and toggles the loading flags. Used on edit-open and again after an in-place save,
   // so the dirty baseline reflects what is actually stored (and re-saving doesn't
@@ -950,6 +977,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       const [notificationResult, categoryResult] = await Promise.allSettled([
         getBoardNotificationSettings(board.board_id!),
         getTicketCategoriesByBoard(board.board_id!),
+        loadChatChannelProviders(),
       ]);
 
       if (notificationResult.status === 'fulfilled') {
@@ -1060,6 +1088,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     setInvalidNotificationEmails({});
     setDefaultWatcherUserIds([]);
     setBoardCategories([]);
+    setChatChannelProviders([]);
 
     await reloadBoardEditorData(board);
   };
@@ -1363,13 +1392,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             case 'notificationsRecipientRequired':
               message = t(
                 'ticketing.boards.editor.sections.notificationsRecipientRequired',
-                'Each notification rule needs at least one user, team or email address to notify.'
+                'Each notification rule needs at least one user, team, email address, or chat channel to notify.'
               );
               break;
             case 'notificationsDeliveryPathRequired':
               message = t(
                 'ticketing.boards.editor.sections.notificationsDeliveryPathRequired',
-                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-App & Mobile Push).'
+                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-App & Mobile Push, or add a chat channel).'
               );
               break;
           }
@@ -1743,6 +1772,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     setInvalidNotificationEmails({});
     setDefaultWatcherUserIds([]);
     setBoardCategories([]);
+    chatChannelProvidersRequestRef.current += 1;
+    setChatChannelProviders([]);
+    setIsLoadingChatChannelProviders(false);
     setCollapsedSections(collapsedExceptFirstSection());
     setFormSnapshot(null);
   };
@@ -2008,9 +2040,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 setInvalidNotificationEmails({});
                 setDefaultWatcherUserIds([]);
                 setBoardCategories([]);
+                setChatChannelProviders([]);
                 setShowAddEditDialog(true);
                 setIsLoadingBoardStatuses(false);
                 setIsLoadingCloseRules(false);
+                void loadChatChannelProviders();
               }}
             >
               <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
@@ -2555,6 +2589,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   boardCategories={boardCategories}
                   users={users}
                   teams={teams}
+                  chatChannelProviders={chatChannelProviders}
+                  isLoadingChatChannelProviders={isLoadingChatChannelProviders}
                   invalidEmails={invalidNotificationEmails[rule.temp_id] ?? []}
                   getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                   getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}

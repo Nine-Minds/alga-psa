@@ -116,7 +116,7 @@
   {
     "id": "T020",
     "description": "E2E smoke (S9): MSP admin configures a filtered Board Notification Rule targeting a Teams channel (Email off, Push on) plus unassigned escalation threshold, triggers an unassigned customer ticket, and verifies settings persistence, clean UI copy with no raw IDs, and docs accuracy.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F035", "F036", "F037", "F038"]
   }
 ]
