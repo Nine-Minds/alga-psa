@@ -43861,6 +43861,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -43891,6 +43897,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -44103,6 +44115,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -44133,6 +44151,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -44614,6 +44638,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -44644,6 +44674,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -44960,6 +44996,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
@@ -44990,6 +45032,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
