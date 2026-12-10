@@ -185,7 +185,9 @@ import {
   getTeamsIntegrationStatus,
   runTeamsDiagnostics,
   saveTeamsIntegrationSettings,
+  sendTeamsTestChannelCardAction,
   sendTeamsTestMessage,
+  validateTeamsChannelBotReadiness,
 } from './teamsActions';
 
 function addMicrosoftProfile({
@@ -281,6 +283,23 @@ describe('Teams integration actions', () => {
       reason: 'ee_unavailable',
       detail: 'Microsoft Teams integration is only available in Enterprise Edition.',
       deliveryId: null,
+    });
+
+    const channelCard = await sendTeamsTestChannelCardAction({
+      channelId: '19:chan-ce@thread.tacv2',
+    });
+    const channelReadiness = await validateTeamsChannelBotReadiness();
+    expect(channelCard).toEqual({
+      status: 'skipped',
+      reason: 'ee_unavailable',
+      detail: 'Microsoft Teams integration is only available in Enterprise Edition.',
+      providerMessageId: null,
+    });
+    expect(channelReadiness).toMatchObject({
+      status: 'failed',
+      reason: 'feature_disabled',
+      message: 'Microsoft Teams integration is only available in Enterprise Edition.',
+      installedChannelCount: 0,
     });
     expect(hasPermissionMock).not.toHaveBeenCalled();
   });
@@ -981,10 +1000,16 @@ describe('Teams integration actions', () => {
 
     expect(typeof runTeamsDiagnostics).toBe('function');
     expect(typeof sendTeamsTestMessage).toBe('function');
+    expect(typeof sendTeamsTestChannelCardAction).toBe('function');
+    expect(typeof validateTeamsChannelBotReadiness).toBe('function');
     expect(integrationsIndex).toContain('runTeamsDiagnostics');
     expect(integrationsIndex).toContain('sendTeamsTestMessage');
+    expect(integrationsIndex).toContain('sendTeamsTestChannelCardAction');
+    expect(integrationsIndex).toContain('validateTeamsChannelBotReadiness');
     expect(rootActionsIndex).toContain('runTeamsDiagnostics');
     expect(rootActionsIndex).toContain('sendTeamsTestMessage');
+    expect(rootActionsIndex).toContain('sendTeamsTestChannelCardAction');
+    expect(rootActionsIndex).toContain('validateTeamsChannelBotReadiness');
     expect(eeActionsIndex).toContain('teamsDiagnosticsActions');
   });
 });

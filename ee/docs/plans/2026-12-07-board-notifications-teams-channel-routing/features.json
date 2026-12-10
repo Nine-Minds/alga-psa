@@ -128,7 +128,7 @@
   {
     "id": "F022",
     "description": "Microsoft Graph team and channel discovery (teamsChannelDiscovery.ts) lists tenant Teams and channels using Team.ReadBasic.All and Channel.ReadBasic.All, merges with bot-installed teams_conversation_references, and returns structured consent remediation on 403.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
@@ -152,7 +152,7 @@
   {
     "id": "F026",
     "description": "Teams setup validation and diagnostics actions (teamsSetupValidationActions.ts and teamsDiagnosticsActions.ts) verify Graph channel-discovery permissions and channel_bot readiness and provide sendTeamsTestChannelCardAction to test posting an interactive card to a channel.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
