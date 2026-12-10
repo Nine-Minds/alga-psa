@@ -169,3 +169,11 @@ of those ten slots for as long as the conversion takes.
 - The smoke script builds **every** workspace package before importing the worker
   (some are empty stubs whose build fails harmlessly and is skipped); the worker
   *import* is the real gate.
+
+### Streaming AMP conversion
+
+`migration_prepare` converts CSV through fixed-size parser chunks and 500-row
+SQLite batches, then validates using disk-backed identity lookups and streaming
+content hashes. The conversion thread retains its 768 MiB resource limit; the
+former 64 MiB source-selection cap is removed. JSON/XLSX remain whole-file.
+The `convert-stream` benchmark measures this production connector path.

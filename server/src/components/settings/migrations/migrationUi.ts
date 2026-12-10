@@ -525,11 +525,6 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.tooLarge',
     defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
   },
-  // The conversion ceiling, not the storage one; the caller supplies {{megabytes}}.
-  AMP_CONVERSION_SIZE_EXCEEDED: {
-    key: 'importExport.migration.errors.conversionTooLarge',
-    defaultValue: 'Files that have to be converted must total {{megabytes}} MB or less. Split this export into smaller imports and upload them one after another.',
-  },
   // The caller supplies {{files}}.
   AMP_SOURCE_FILES_UNKNOWN: {
     key: 'importExport.migration.errors.sourceFilesUnknown',

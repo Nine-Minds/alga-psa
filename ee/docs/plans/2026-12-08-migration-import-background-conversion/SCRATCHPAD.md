@@ -724,3 +724,41 @@ kubectl get events -n msp --field-selector involvedObject.name=<pod> --sort-by=.
 # proxy-side view of the request
 kubectl logs -n msp <pod> -c istio-proxy --since=20m | grep api/migrations
 ```
+
+## C08 — streaming conversion (2026-12-10, mc3)
+
+Implemented incremental builder begin/appendRows/finalize, disk-backed identity
+and origin lookups, bounded CSV chunks and row batches, per-row ConnectWise
+column duplication, streaming validator scans/hash, and SQL reference checks.
+MSP Manager CSV feeds replay streams for metadata lookups; OData JSON and XLSX
+still load whole feeds/workbooks, as scoped by FR17. Removed the 64 MiB conversion
+stopgap, its endpoint/dialog checks and both obsolete locale strings.
+
+Local evidence (Node v25.8.1, macOS arm64; NOT production resource limits):
+`node --import tsx packages/migration-connectors/scripts/benchmarkConversion.ts
+--scale 4 --stages generate,convert-stream,convert-worker --dir <worktree>/.amp-benchmark-mc3
+--memory-mb 768 --json`
+
+```
+generate:       ok (189.6 MB over 6 files), 707 ms
+convert-stream: ok (306800 rows), 52205 ms, peak RSS 639.7 MB, final heap 62.1 MB
+convert-worker: ok (worker, ceiling 768 MB, 306800 rows), 79107 ms,
+                peak RSS 793.6 MB, host loop max 16 ms, utilization 0.002
+```
+
+The benchmark's direct thread does not neutralize host heap flags. T014 uses a
+clean child with NODE_OPTIONS cleared and the production conversion entry:
+`AMP_STREAM_MEMORY_TEST=1 npm test -w @alga-psa/migration-connectors -- streamingMemory`.
+Result: **1 passed**, 96.10 seconds. Both 47 MB and 189 MB source shapes pass the
+same **256 MiB sampled-heap bound**, with a real 768 MiB thread resource limit.
+The initial test correctly refused Vitest's inherited 8192 MB flag; the clean
+child fixes the measurement, rather than loosening the memory assertion.
+
+T013 and connector regressions: **82 passed**, including byte-identical records,
+identities/content hashes and diagnostics against the retained collecting engine
+for ConnectWise/MSP Manager/spreadsheet fixtures. SDK: **57 passed**. Endpoint
+and dialog: **24 passed**. SDK and connector TypeScript checks passed.
+
+**NOT VERIFIED — missing provisioned mc3 application/Temporal namespace/worker
+and Postgres.** No real import, taskQueue/namespace logs or production-image
+2 CPU/2 GiB evidence can be claimed. No browser or operator environment used.

@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseSpreadsheet, parseXlsxSheets, type ParsedSheet, type ParsedWorksheet } from '../csv/index';
+import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
 
 /**
  * Reading one saved MSP Manager feed from a dump directory.
@@ -14,7 +14,7 @@ import { parseSpreadsheet, parseXlsxSheets, type ParsedSheet, type ParsedWorkshe
 /** Extensions tried per feed, in order. */
 const FEED_EXTENSIONS = ['.json', '.csv', '.xlsx'] as const;
 
-export interface FeedFile extends ParsedSheet {
+export interface FeedFile extends StreamingSheet {
   /** File name the rows came from, for diagnostics. */
   label: string;
 }
@@ -42,9 +42,10 @@ export async function readFeedFile(
   for (const candidate of candidates) {
     const path = join(inputDir, candidate);
     if (candidate.toLowerCase().endsWith('.json')) {
-      return { label: candidate, ...parseODataJson(await readFile(path, 'utf8'), path, expectedColumns) };
+      const sheet = parseODataJson(await readFile(path, 'utf8'), path, expectedColumns);
+      return { label: candidate, headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
     }
-    const sheet = await parseSpreadsheet(path);
+    const sheet = await streamSpreadsheet(path);
     return { label: candidate, ...canonicalizeSheet(sheet, expectedColumns) };
   }
   return null;
@@ -204,7 +205,7 @@ export function parseODataJson(
  * from, so `customer id`, `CustomerId` and `CUSTOMERID` all resolve. Unknown
  * headers keep their own spelling and become custom field values.
  */
-function canonicalizeSheet(sheet: ParsedSheet, expectedColumns: readonly string[]): ParsedSheet {
+function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<string, string>> | AsyncIterable<Record<string, string>> }, expectedColumns: readonly string[]): StreamingSheet {
   const canonical = canonicalColumnLookup(expectedColumns);
   const renamed = new Map<string, string>();
   for (const header of sheet.headers) {
@@ -212,13 +213,13 @@ function canonicalizeSheet(sheet: ParsedSheet, expectedColumns: readonly string[
   }
   return {
     headers: sheet.headers.map((header) => renamed.get(header) as string),
-    rows: sheet.rows.map((row) => {
+    rows: { async *[Symbol.asyncIterator]() { for await (const row of sheet.rows) {
       const copy: Record<string, string> = Object.create(null) as Record<string, string>;
       for (const [header, value] of Object.entries(row)) {
         copy[renamed.get(header) ?? header] = value;
       }
-      return copy;
-    }),
+      yield copy;
+    } } },
   };
 }
 

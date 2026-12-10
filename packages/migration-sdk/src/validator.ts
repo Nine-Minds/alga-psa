@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { rewriteAmpContent } from './content';
 import { existsSync, openSync, readSync, closeSync, statSync } from 'node:fs';
 import {
@@ -10,7 +11,6 @@ import {
   AMP_ENTITY_TABLES,
   AMP_CONTENT_COLUMNS,
   parseAmpContentUri,
-  orderAmpRecords,
   AMP_WORKSPACE_TABLES,
   workspaceFields,
   AMP_LIMITS,
@@ -24,8 +24,7 @@ import {
   type AmpTable,
 } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, AmpPackageStructureError } from './reader';
-import { canonicalContentSha256 } from './hash';
-import { canonicalAttachmentsSha256 } from './builder';
+import { streamingContentSha256 } from './hash';
 
 export interface AmpDiagnostic {
   code: AmpErrorCode;
@@ -111,6 +110,9 @@ export function validateAmpPackage(
   limits: AmpLimits = AMP_LIMITS
 ): AmpValidationResult {
   const diagnostics: AmpDiagnostic[] = [];
+  // Untrusted packages can contain millions of invalid values. Keep a stable
+  // prefix of findings without letting diagnostics defeat streaming.
+  Object.defineProperty(diagnostics, 'push', { value: (...items: AmpDiagnostic[]) => Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, 500 - diagnostics.length))) });
   const rowCounts: Partial<Record<AmpTable, number>> = {};
 
   if (!existsSync(path)) {
@@ -243,8 +245,10 @@ export function validateAmpPackage(
     }
 
     let totalEntityRows = 0;
-    const entityRows: Partial<Record<string, Record<string, unknown>[]>> = {};
-    const idsByTable: Partial<Record<AmpEntityType, Set<string>>> = {};
+    const entityRows: Partial<Record<string, Iterable<Record<string, unknown>>>> = {};
+    const db = reader.validationDatabase;
+    db.exec('CREATE TEMP TABLE amp_ids (table_name TEXT, id TEXT, PRIMARY KEY(table_name, id)) WITHOUT ROWID');
+    const idsByTable: Partial<Record<AmpEntityType, { has(id: string): boolean }>> = {};
 
     for (const table of AMP_ENTITY_TABLES) {
       if (!presentTables.includes(table)) {
@@ -261,16 +265,16 @@ export function validateAmpPackage(
         });
         continue;
       }
-      const rows = reader.allRows(table);
-      entityRows[table] = rows;
-
-      const ids = new Set<string>();
-      idsByTable[table] = ids;
-      for (const row of rows) {
+      entityRows[table] = { [Symbol.iterator]: () => reader.readRows(table) };
+      db.prepare(`INSERT OR IGNORE INTO amp_ids SELECT ?, package_record_id FROM ${table} WHERE typeof(package_record_id) = 'text'`).run(table);
+      const lookup = db.prepare('SELECT 1 FROM amp_ids WHERE table_name = ? AND id = ?');
+      idsByTable[table] = { has: id => Boolean(lookup.get(table, id)) };
+      let previousId: string | undefined;
+      for (const row of reader.readRows(table)) {
         validateEntityRow(table, row, limits, diagnostics);
         const id = row.package_record_id;
         if (typeof id === 'string') {
-          if (ids.has(id)) {
+          if (previousId === id) {
             diagnostics.push({
               code: 'AMP_DUPLICATE_RECORD_ID',
               message: `package_record_id "${id}" appears more than once in "${table}".`,
@@ -278,7 +282,7 @@ export function validateAmpPackage(
               recordId: id,
             });
           }
-          ids.add(id);
+          previousId = id;
         }
       }
     }
@@ -291,32 +295,25 @@ export function validateAmpPackage(
     }
 
     for (const table of AMP_ENTITY_TABLES) {
-      try { orderAmpRecords(entityRows[table] ?? [], AMP_ENTITY_REFERENCES[table].filter(edge => edge.targetTable === table).map(edge => edge.column)); } catch { diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table }); }
-      for (const row of entityRows[table] ?? []) {
-        for (const reference of AMP_ENTITY_REFERENCES[table]) {
-          const value = row[reference.column];
-          if (value === null || value === undefined || value === '') {
-            if (reference.required) {
-              diagnostics.push({
-                code: 'AMP_INVALID_VALUE',
-                message: `"${reference.column}" is required on ${table} records.`,
-                table,
-                recordId: String(row.package_record_id ?? ''),
-                field: reference.column,
-              });
-            }
-            continue;
-          }
-          if (!idsByTable[reference.targetTable]?.has(String(value))) {
-            diagnostics.push({
-              code: 'AMP_INVALID_REFERENCE',
-              message: `"${reference.column}" value "${String(value)}" does not resolve in "${reference.targetTable}".`,
-              table,
-              recordId: String(row.package_record_id ?? ''),
-              field: reference.column,
-            });
-          }
-        }
+      if (!entityRows[table]) continue;
+      const selfColumns = AMP_ENTITY_REFERENCES[table].filter(edge => edge.targetTable === table).map(edge => edge.column);
+      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
+      // LEFT JOINs use the disk-backed identity index even for untrusted files
+      // whose producer omitted indexes. Order findings as the old row scan did.
+      const references = AMP_ENTITY_REFERENCES[table];
+      if (!references.length) continue;
+      const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index
+        FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
+        WHERE ${ref.required ? `r."${ref.column}" IS NULL OR r."${ref.column}" = '' OR` : ''}
+          (r."${ref.column}" IS NOT NULL AND r."${ref.column}" != '' AND target.id IS NULL)`);
+      for (const row of db.prepare(`SELECT * FROM (${queries.join(' UNION ALL ')}) ORDER BY package_record_id, ref_index LIMIT 500`).iterate()) {
+        const reference = references[Number(row.ref_index)];
+        const missing = row.value === null || row.value === '';
+        diagnostics.push({
+          code: missing ? 'AMP_INVALID_VALUE' : 'AMP_INVALID_REFERENCE',
+          message: missing ? `"${reference.column}" is required on ${table} records.` : `"${reference.column}" value "${String(row.value)}" does not resolve in "${reference.targetTable}".`,
+          table, recordId: String(row.package_record_id ?? ''), field: reference.column,
+        });
       }
     }
 
@@ -330,11 +327,12 @@ export function validateAmpPackage(
       const ticket = row.ticket_package_record_id != null, work = row.work_item_package_record_id != null;
       if (ticket === work || ticket && (!row.root_ticket_message_package_record_id || row.root_work_message_package_record_id) || work && (!row.root_work_message_package_record_id || row.root_ticket_message_package_record_id)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Conversation thread requires exactly one parent and its corresponding root message.', table: 'conversation_threads', recordId: String(row.package_record_id) });
     }
-    const attachmentRows = presentTables.includes('attachments') ? reader.allRows('attachments') : [];
+    const attachmentRows = { [Symbol.iterator]: () => presentTables.includes('attachments') ? reader.readRows('attachments') : [][Symbol.iterator]() };
     const attachmentIndex = new Map<string, number>();
-    const fileAttachments = new Map<string, { count: number; size: unknown }>();
+    db.exec('CREATE TEMP TABLE amp_attachment_index (sha TEXT PRIMARY KEY, size INTEGER) WITHOUT ROWID');
+    const previousAttachment = db.prepare('SELECT size FROM amp_attachment_index WHERE sha = ?');
+    const saveAttachment = db.prepare('INSERT OR REPLACE INTO amp_attachment_index VALUES (?, ?)');
     for (const row of attachmentRows) {
-      if (row.entity_type === 'files') { const key = String(row.entity_package_record_id), prior = fileAttachments.get(key); fileAttachments.set(key, { count: (prior?.count ?? 0) + 1, size: row.size }); }
       const sha = row.sha256;
       const size = row.size;
       if (typeof sha !== 'string' || !/^[a-f0-9]{64}$/.test(sha) || !Number.isSafeInteger(size) || Number(size) < 0 || Number(size) > limits.attachmentBytes) {
@@ -344,23 +342,27 @@ export function validateAmpPackage(
       if (typeof row.entity_type !== 'string' || !idsByTable[row.entity_type as AmpEntityType]?.has(String(row.entity_package_record_id))) {
         diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Attachment owner does not resolve to an included entity.', table: 'attachments', recordId: String(row.package_record_id ?? '') });
       }
-      const prior = attachmentIndex.get(sha);
+      const prior = (previousAttachment.get(sha) as { size: number } | undefined)?.size;
       if (prior !== undefined && prior !== Number(size)) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'A repeated attachment digest declares conflicting sizes.', table: 'attachments', recordId: String(row.package_record_id ?? '') });
-      attachmentIndex.set(sha, Number(size));
+      saveAttachment.run(sha, Number(size));
+      // Only actual ZIP blobs enter this map, whose size is bounded at open.
+      if (reader.attachmentPath(sha)) attachmentIndex.set(sha, Number(size));
       if (!reader.attachmentPath(sha)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `Attachment ${sha} has no ZIP entry.`, table: 'attachments', recordId: String(row.package_record_id ?? '') });
       else if (reader.attachmentSize(sha) !== Number(size)) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Attachment ${sha} size does not match its ZIP content.`, table: 'attachments', recordId: String(row.package_record_id ?? '') });
     }
     for (const file of entityRows.files ?? []) {
-      const indexed = fileAttachments.get(String(file.package_record_id));
+      const indexed = presentTables.includes('attachments') ? db.prepare("SELECT COUNT(*) AS count, MAX(size) AS size FROM attachments WHERE entity_type = 'files' AND entity_package_record_id = ?").get(file.package_record_id) as { count: number; size: unknown } : undefined;
       if (indexed?.count !== 1 || indexed.size !== file.size) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'A file record must own exactly one attachment of the same size.', table: 'files', recordId: String(file.package_record_id) });
     }
-    const indexedHash = canonicalAttachmentsSha256([...attachmentIndex].map(([sha256, size]) => ({ sha256, size })));
+    const attachmentHash = createHash('sha256');
+    for (const row of db.prepare('SELECT sha, size FROM amp_attachment_index ORDER BY sha').iterate()) attachmentHash.update(`${row.sha}\t${row.size}\n`, 'utf8');
+    const indexedHash = attachmentHash.digest('hex');
     if (manifest?.attachments_sha256 !== indexedHash) diagnostics.push({ code: 'AMP_HASH_MISMATCH', message: 'attachments_sha256 does not match the canonical attachment index.', field: 'attachments_sha256' });
     const contentDigests = reader.attachmentDigests();
     if (contentDigests.length !== attachmentIndex.size || contentDigests.some((digest) => !attachmentIndex.has(digest))) {
       diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'ZIP attachment entries do not exactly match the attachment index.', table: 'attachments' });
     }
-    const exclusions = presentTables.includes('exclusions') ? reader.allRows('exclusions') : [];
+    const exclusions = { [Symbol.iterator]: () => presentTables.includes('exclusions') ? reader.readRows('exclusions') : [][Symbol.iterator]() };
     const exclusionReasons = ['msp_private', 'commercial', 'secret', 'deferred', 'attachment_unreadable'];
     for (const row of exclusions) {
       if (!exclusionReasons.includes(String(row.reason)) || typeof row.detail !== 'string' || row.detail.length === 0) {
@@ -371,7 +373,8 @@ export function validateAmpPackage(
       }
     }
 
-    const attachmentIds = new Set(attachmentRows.map(row => String(row.package_record_id))), exclusionIds = new Set(exclusions.map(row => String(row.package_record_id)));
+    const auxiliaryIds = (table: 'attachments' | 'exclusions') => ({ has: (id: string) => presentTables.includes(table) && Boolean(db.prepare(`SELECT 1 FROM ${table} WHERE package_record_id = ? LIMIT 1`).get(id)) });
+    const attachmentIds = auxiliaryIds('attachments'), exclusionIds = auxiliaryIds('exclusions');
     for (const [table, columns] of Object.entries(AMP_CONTENT_COLUMNS)) for (const row of entityRows[table] ?? []) for (const field of columns) {
       if (row[field] == null) continue;
       try {
@@ -386,11 +389,8 @@ export function validateAmpPackage(
         diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Content contains an invalid or unresolved AMP URI.', table, recordId: String(row.package_record_id), field });
       }
     }
-    for (const table of ['custom_field_values', 'external_identifiers'] as const) entityRows[table] = presentTables.includes(table) ? reader.allRows(table) : [];
-    entityRows.attachments = attachmentRows;
-    entityRows.exclusions = exclusions;
     if (manifest && typeof manifest.content_sha256 === 'string') {
-      const expectedHash = canonicalContentSha256(entityRows);
+      const expectedHash = streamingContentSha256(table => presentTables.includes(table) ? reader.readCanonicalRows(table) : []);
       if (manifest.content_sha256 !== expectedHash) {
         diagnostics.push({
           code: 'AMP_HASH_MISMATCH',
@@ -601,11 +601,13 @@ function validateEntityRow(
 function validateAuxiliaryTables(
   reader: AmpSqliteReader,
   presentTables: string[],
-  idsByTable: Partial<Record<AmpEntityType, Set<string>>>,
+  idsByTable: Partial<Record<AmpEntityType, { has(id: string): boolean }>>,
   limits: AmpLimits,
   diagnostics: AmpDiagnostic[]
 ): void {
-  const customFieldKeys = new Set<string>();
+  const db = reader.validationDatabase;
+  db.exec('CREATE TEMP TABLE amp_custom_keys (key TEXT PRIMARY KEY) WITHOUT ROWID');
+  const seen = db.prepare('INSERT OR IGNORE INTO amp_custom_keys VALUES (?)');
   for (const table of AMP_AUXILIARY_TABLES) {
     if (!presentTables.includes(table)) {
       continue;
@@ -666,10 +668,9 @@ function validateAuxiliaryTables(
       }
       if (table === 'custom_field_values') {
         const key = `${String(entityType)}\0${String(target)}\0${String(row.field_name)}`;
-        if (customFieldKeys.has(key)) {
+        if ((seen.run(key) as { changes: number }).changes === 0) {
           diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Duplicate custom field "${String(row.field_name)}" for ${String(entityType)} record "${String(target)}".`, table, recordId, field: 'field_name' });
         }
-        customFieldKeys.add(key);
         if (typeof valueField !== 'string') {
           diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'value_json must be a JSON string.', table, recordId, field: 'value_json' });
         } else try {
@@ -681,4 +682,29 @@ function validateAuxiliaryTables(
       }
     }
   }
+}
+
+/** Kahn's algorithm on disk: memory is bounded even for a very long chain. */
+function hasReferenceCycle(reader: AmpSqliteReader, table: AmpEntityType, columns: string[]): boolean {
+  const db = reader.validationDatabase;
+  db.exec('DROP TABLE IF EXISTS temp.amp_edges; DROP TABLE IF EXISTS temp.amp_ready; CREATE TEMP TABLE amp_edges (child TEXT, parent TEXT); CREATE INDEX amp_edges_parent ON amp_edges(parent); CREATE INDEX amp_edges_child ON amp_edges(child); CREATE TEMP TABLE amp_ready (id TEXT PRIMARY KEY) WITHOUT ROWID');
+  for (const column of columns) db.exec(`INSERT INTO amp_edges SELECT r.package_record_id, r."${column}" FROM ${table} r JOIN amp_ids target ON target.table_name = '${table}' AND target.id = r."${column}" WHERE r."${column}" IS NOT NULL AND r."${column}" != ''`);
+  db.exec('INSERT OR IGNORE INTO amp_ready SELECT DISTINCT parent FROM amp_edges e WHERE NOT EXISTS (SELECT 1 FROM amp_edges p WHERE p.child = e.parent)');
+  const ready = db.prepare('SELECT id FROM amp_ready LIMIT 1');
+  const removeEdges = db.prepare('DELETE FROM amp_edges WHERE parent = ?');
+  const removeReady = db.prepare('DELETE FROM amp_ready WHERE id = ?');
+  const enqueue = db.prepare('INSERT OR IGNORE INTO amp_ready SELECT ? WHERE NOT EXISTS (SELECT 1 FROM amp_edges WHERE child = ?)');
+  // A disk queue for children avoids retaining a star graph in JS.
+  db.exec('CREATE TEMP TABLE amp_children (id TEXT PRIMARY KEY) WITHOUT ROWID');
+  let row: { id: string } | undefined;
+  while ((row = ready.get() as { id: string } | undefined)) {
+    db.prepare('INSERT OR IGNORE INTO amp_children SELECT child FROM amp_edges WHERE parent = ?').run(row.id);
+    removeEdges.run(row.id);
+    removeReady.run(row.id);
+    for (const child of db.prepare('SELECT id FROM amp_children').iterate()) enqueue.run(child.id, child.id);
+    db.exec('DELETE FROM amp_children');
+  }
+  const cycle = Boolean(db.prepare('SELECT 1 FROM amp_edges LIMIT 1').get());
+  db.exec('DROP TABLE amp_edges; DROP TABLE amp_ready; DROP TABLE amp_children');
+  return cycle;
 }

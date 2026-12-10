@@ -51,8 +51,7 @@ describe('conversion benchmark', () => {
       expect(measurement.peakRssMb).toBeGreaterThan(0);
       expect(measurement.heapUsedMb).toBeGreaterThan(0);
     }
-    // Streaming conversion is the one stage allowed to report itself missing
-    // until it exists; nothing else may fail in a smoke run.
+    expect(measurements.find(item => item.stage === 'convert-stream')?.status).toMatch(/^ok /);
     const failed = measurements.filter((item) => item.status.startsWith('failed'));
     expect(failed.map((item) => `${item.stage}: ${item.status}`)).toEqual([]);
     expect(measurements.find((item) => item.stage === 'convert-inline')?.status).toMatch(/^ok /);

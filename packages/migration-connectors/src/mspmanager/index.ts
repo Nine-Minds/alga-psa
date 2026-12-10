@@ -6,7 +6,7 @@ import {
   normalizeTimestamp,
   type CsvConversionDiagnostic,
   type CsvValueTransform,
-  type EntityRowsInput,
+  type StreamingEntityRowsInput,
 } from '../csv/index';
 import {
   MSPMANAGER_FEEDS,
@@ -145,17 +145,18 @@ export const mspManagerODataConnector: AmpConnector = {
 
     // Contacts are resolved by email so a note written by the customer is
     // attributed to the person, not to a name string.
-    const contactsByEmail = contactEmailIndex(files.get('Contacts'));
-    const contactNames = new Map((files.get('Contacts')?.rows ?? []).map(row => [
+    const contactsByEmail = await contactEmailIndex(files.get('Contacts'));
+    const contactNames = new Map<string, string>();
+    for await (const row of files.get('Contacts')?.rows ?? []) contactNames.set(
       (row.ContactId ?? '').trim().toLowerCase(),
       [row.FirstName, row.LastName].map(part => (part ?? '').trim()).filter(Boolean).join(' '),
-    ]));
-    const customers = customerIndex(files.get('TicketsView'), files.get('Contacts'), files.get('Customers'));
+    );
+    const customers = await customerIndex(files.get('TicketsView'), files.get('Contacts'), files.get('Customers'));
 
-    const inputs: EntityRowsInput[] = [];
+    const inputs: StreamingEntityRowsInput[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
       const file = files.get(feed.feed) as FeedFile;
-      const prepared = prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers });
+      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers });
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
@@ -216,7 +217,7 @@ async function readUsers(
     return new Map();
   }
   const users = new Map<string, UserIdentity>();
-  for (const row of file.rows) {
+  for await (const row of file.rows) {
     const id = (row.UserId ?? '').trim();
     if (!id) continue;
     const name =
@@ -228,9 +229,9 @@ async function readUsers(
 }
 
 /** Null marks an email shared by distinct contacts; it cannot identify an author. */
-function contactEmailIndex(contacts: FeedFile | undefined): Map<string, string | null> {
+async function contactEmailIndex(contacts: FeedFile | undefined): Promise<Map<string, string | null>> {
   const index = new Map<string, string | null>();
-  for (const row of contacts?.rows ?? []) {
+  for await (const row of contacts?.rows ?? []) {
     const email = (row.EmailAddress ?? '').trim().toLowerCase();
     const id = (row.ContactId ?? '').trim();
     if (!email || !id) continue;
@@ -266,11 +267,11 @@ interface CustomerIndex {
  * carries no organization and the import labels it — the connector never
  * guesses an employer from a feed that does not state one.
  */
-function customerIndex(
+async function customerIndex(
   tickets: FeedFile | undefined,
   contacts: FeedFile | undefined,
   customers: FeedFile | undefined,
-): CustomerIndex {
+): Promise<CustomerIndex> {
   const index: CustomerIndex = { names: new Map(), byContact: new Map(), byTicket: new Map(), domains: new Map() };
   const addDomain = (customerId: string, domain: string) => {
     if (!customerId || !domain) return;
@@ -278,7 +279,7 @@ function customerIndex(
     domains.add(domain);
     index.domains.set(customerId, domains);
   };
-  for (const row of customers?.rows ?? []) {
+  for await (const row of customers?.rows ?? []) {
     const id = (row.CustomerId ?? '').trim().toLowerCase();
     if (!id) continue;
     const name = (row.CustomerName ?? '').trim();
@@ -286,14 +287,14 @@ function customerIndex(
     // EmailDomain is the bare domain, sometimes written with the leading "@".
     addDomain(id, (row.EmailDomain ?? '').trim().toLowerCase().replace(/^@/, ''));
   }
-  for (const row of contacts?.rows ?? []) {
+  for await (const row of contacts?.rows ?? []) {
     const contactId = (row.ContactId ?? '').trim().toLowerCase();
     const customerId = (row.CustomerId ?? '').trim().toLowerCase();
     if (!contactId || !customerId) continue;
     index.byContact.set(contactId, customerId);
     addDomain(customerId, emailDomain(row.EmailAddress ?? ''));
   }
-  for (const row of tickets?.rows ?? []) {
+  for await (const row of tickets?.rows ?? []) {
     const ticketId = (row.TicketId ?? '').trim().toLowerCase();
     const customerId = (row.CustomerId ?? '').trim().toLowerCase();
     if (!ticketId || !customerId) continue;
@@ -311,30 +312,31 @@ function customerIndex(
  * columns that would only add noise as custom field values. A dropped column
  * is removed from the row, so the engine never sees it.
  */
-function prepareFeed(
+async function prepareFeed(
   feed: MspManagerFeed,
   file: FeedFile,
   context: FeedContext,
-): Pick<EntityRowsInput, 'headers' | 'rows' | 'mapping'> {
+): Promise<Pick<StreamingEntityRowsInput, 'headers' | 'rows' | 'mapping'>> {
   const derived = derivedColumnsFor(feed);
   const mapping = { ...feed.mapping, ...derived };
   const dropped = new Set(feed.dropColumns ?? []);
 
-  const rows = file.rows.map((row) => {
+  const rows = { async *[Symbol.asyncIterator]() { for await (const row of file.rows) {
     const copy: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [header, value] of Object.entries(row)) {
       if (!dropped.has(header)) copy[header] = value;
     }
     Object.assign(copy, deriveRow(feed, row, context));
-    return copy;
-  });
+    yield copy;
+  } } };
 
   // A JSON dump omits a null property, and a derived column is conditional, so
   // the header list is the union of what the rows actually carry — in file
   // order, with the derived columns last. The engine refuses a mapping whose
   // source column is not a header, so unmapped-in-this-dump columns are
   // dropped from the mapping too.
-  const present = new Set(rows.flatMap((row) => Object.keys(row)));
+  const present = new Set<string>();
+  for await (const row of rows) for (const key of Object.keys(row)) present.add(key);
   const headers = [...file.headers, ...Object.keys(derived)].filter(
     (header, index, all) => present.has(header) && all.indexOf(header) === index
   );

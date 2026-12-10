@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
 
@@ -23,47 +23,86 @@ export async function parseSpreadsheet(path: string): Promise<ParsedSheet> {
   return parseCsv(path);
 }
 
-async function parseCsv(path: string): Promise<ParsedSheet> {
-  const text = await readFile(path, 'utf8');
-  const parsed = Papa.parse<string[]>(text, {
-    header: false,
-    skipEmptyLines: 'greedy',
-  });
-  if (parsed.errors.length > 0) {
-    const first = parsed.errors[0];
-    const location = first.row === undefined ? '' : ` (data row ${first.row + 1})`;
-    throw new Error(`Could not parse CSV file ${path}: ${first.message}${location}`);
+export interface StreamingSheet {
+  headers: string[];
+  /** Replayable: lookup feeds may need a second pass without retaining rows. */
+  rows: AsyncIterable<Record<string, string>>;
+}
+
+/** CSV stays on disk; XLSX keeps its existing workbook parsing behaviour. */
+export async function streamSpreadsheet(path: string): Promise<StreamingSheet> {
+  if (path.toLowerCase().endsWith('.xlsx')) {
+    const sheet = await parseXlsx(path);
+    return { headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
   }
-  const [headerRow = [], ...dataRows] = parsed.data;
+  const first = csvCells(path);
+  const headerRow = (await first.next()).value as string[] | undefined;
+  await first.return(undefined);
   const seenHeaders = new Set<string>();
-  const headersByColumn = headerRow.map((rawField) => {
-    const field = String(rawField ?? '');
-    const normalized = field.replace(/^\uFEFF/, '');
+  const headersByColumn = (headerRow ?? []).map(raw => {
+    const normalized = String(raw ?? '').replace(/^\uFEFF/, '');
     if (!normalized.trim()) return '';
-    let header = normalized;
-    let suffix = 0;
-    while (seenHeaders.has(header)) {
-      suffix += 1;
-      header = `${normalized}_${suffix}`;
-    }
+    let header = normalized, suffix = 0;
+    while (seenHeaders.has(header)) header = `${normalized}_${++suffix}`;
     seenHeaders.add(header);
     return header;
   });
-  const headers = headersByColumn.filter((field) => field.length > 0);
-  if (headers.length === 0) {
-    throw new Error(`CSV file ${path} has no header row.`);
-  }
-  const rows = dataRows.map((cells, index) => {
-    if (cells.length !== headerRow.length) {
-      throw new Error(`CSV file ${path}: row ${index + 2} has ${cells.length} columns; expected ${headerRow.length}. Check for missing or extra delimiters.`);
+  const headers = headersByColumn.filter(Boolean);
+  if (!headers.length) throw new Error(`CSV file ${path} has no header row.`);
+  return { headers, rows: { async *[Symbol.asyncIterator]() {
+    let index = -1;
+    for await (const cells of csvCells(path)) {
+      index += 1;
+      if (index === 0) continue;
+      if (cells.length !== headersByColumn.length) throw new Error(`CSV file ${path}: row ${index + 1} has ${cells.length} columns; expected ${headersByColumn.length}. Check for missing or extra delimiters.`);
+      const record: Record<string, string> = Object.create(null);
+      headersByColumn.forEach((header, column) => { if (header) record[header] = String(cells[column] ?? ''); });
+      yield record;
     }
-    const record: Record<string, string> = Object.create(null) as Record<string, string>;
-    headersByColumn.forEach((header, index) => {
-      if (header) record[header] = String(cells[index] ?? '');
-    });
-    return record;
+  } } };
+}
+
+/** Papa's paused chunk API supplies backpressure at a fixed 64 KiB boundary. */
+async function* csvCells(path: string): AsyncGenerator<string[]> {
+  const source = createReadStream(path, { encoding: 'utf8', highWaterMark: 64 * 1024 });
+  let parser: Papa.Parser | undefined, pending: string[][] | undefined, failure: Error | undefined;
+  let done = false;
+  let wake: (() => void) | undefined;
+  Papa.parse<string[]>(source, {
+    header: false, skipEmptyLines: 'greedy',
+    chunk(result, handle) {
+      parser = handle;
+      handle.pause();
+      if (result.errors.length) {
+        const first = result.errors[0];
+        const location = first.row === undefined ? '' : ` (data row ${first.row + 1})`;
+        failure = new Error(`Could not parse CSV file ${path}: ${first.message}${location}`);
+      }
+      pending = result.data;
+      wake?.();
+    },
+    complete() { done = true; wake?.(); },
+    error(error) { failure = error; done = true; wake?.(); },
   });
-  return { headers, rows };
+  try {
+    for (;;) {
+      if (!pending && !done && !failure) await new Promise<void>(resolve => { wake = resolve; });
+      wake = undefined;
+      if (failure) throw failure;
+      if (pending) {
+        const rows = pending; pending = undefined;
+        yield* rows;
+        parser?.resume();
+      } else if (done) return;
+    }
+  } finally { parser?.abort(); source.destroy(); }
+}
+
+async function parseCsv(path: string): Promise<ParsedSheet> {
+  const sheet = await streamSpreadsheet(path);
+  const rows: Record<string, string>[] = [];
+  for await (const row of sheet.rows) rows.push(row);
+  return { headers: sheet.headers, rows };
 }
 
 async function parseXlsx(path: string): Promise<ParsedSheet> {

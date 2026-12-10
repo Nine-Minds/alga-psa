@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openWritableDatabase } from './sqlite';
-import { canonicalContentSha256 } from './hash';
+import { streamingContentSha256 } from './hash';
 import { createAmpTemporaryDirectory } from './temporary';
 import { ZipFileWriter } from './zip';
 
@@ -44,35 +44,75 @@ export class AmpPackageBuilder {
     this.path = path;
   }
 
-  write(manifest: AmpManifestInput, rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[] = []): AmpManifest {
-    for (const table of Object.keys(rows)) {
-      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table) || table === 'amp_manifest') {
-        throw new Error(`Cannot write non-allowlisted table "${table}" into an AMP package`);
-      }
-    }
+  private staging?: string;
+  private db?: ReturnType<typeof openWritableDatabase>;
+  private manifest?: AmpManifestInput;
 
-    const entityRows: Partial<Record<string, ReadonlyArray<Record<string, unknown>>>> = {};
-    for (const table of AMP_CONTENT_TABLES) {
-      entityRows[table] = (rows[table] ?? []) as unknown as ReadonlyArray<Record<string, unknown>>;
-    }
-    const completedManifest: AmpManifest = {
-      ...manifest,
-      content_sha256: canonicalContentSha256(entityRows),
-      attachments_sha256: canonicalAttachmentsSha256((rows.attachments ?? []).map(({ sha256, size }) => ({ sha256, size }))),
-    };
+  /** Trusted producer scratch database; TEMP tables never enter the package. */
+  get stagingDatabase(): ReturnType<typeof openWritableDatabase> {
+    if (!this.db) throw new Error('Call begin before writing rows');
+    return this.db;
+  }
 
-    const staging = createAmpTemporaryDirectory('package');
-    const databasePath = join(staging, 'data.sqlite');
-    const db = openWritableDatabase(databasePath);
+  begin(manifest: AmpManifestInput): this {
+    if (this.db) throw new Error('Package builder is already open');
+    this.staging = createAmpTemporaryDirectory('package');
+    this.manifest = manifest;
     try {
-      db.exec(AMP_SCHEMA_SQL);
-      this.insertRow(db, 'amp_manifest', completedManifest as unknown as Record<string, unknown>);
-      for (const [table, tableRows] of Object.entries(rows)) {
-        for (const row of tableRows ?? []) {
-          this.insertRow(db, table as AmpTable, row as Record<string, unknown>);
-        }
+      this.db = openWritableDatabase(join(this.staging, 'data.sqlite'));
+      this.db.exec(AMP_SCHEMA_SQL);
+      return this;
+    } catch (error) { this.abort(); throw error; }
+  }
+
+  appendRows(table: AmpTable, rows: readonly Record<string, unknown>[]): void {
+    if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table) || table === 'amp_manifest') {
+      throw new Error(`Cannot write non-allowlisted table "${table}" into an AMP package`);
+    }
+    const db = this.stagingDatabase;
+    db.exec('BEGIN');
+    try {
+      for (const row of rows) this.insertRow(db, table, row);
+      db.exec('COMMIT');
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+  }
+
+  write(manifest: AmpManifestInput, rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[] = []): AmpManifest {
+    this.begin(manifest);
+    try {
+      for (const [table, values] of Object.entries(rows)) this.appendRows(table as AmpTable, values as Record<string, unknown>[] ?? []);
+      return this.finalize(attachments);
+    } finally { this.abort(); }
+  }
+
+  abort(): void {
+    this.db?.close();
+    this.db = undefined;
+    if (this.staging) rmSync(this.staging, { recursive: true, force: true });
+    this.staging = undefined;
+  }
+
+  finalize(attachments: readonly AmpAttachmentInput[] = []): AmpManifest {
+    const db = this.stagingDatabase;
+    const databasePath = join(this.staging!, 'data.sqlite');
+    try {
+      const attachmentRows = db.prepare('SELECT sha256, MIN(size) AS size, MAX(size) AS max_size FROM attachments GROUP BY sha256 ORDER BY sha256');
+      const indexed = new Map<string, number>();
+      // Distinct blobs are bounded by the ZIP entry ceiling, even when many
+      // records share a blob. Do not collect the ownership rows.
+      for (const row of attachmentRows.iterate()) {
+        if (row.size !== row.max_size) throw new Error('AMP attachment index declares conflicting sizes');
+        if (indexed.size >= AMP_LIMITS.zipEntries) throw new Error('AMP package limits exceeded');
+        indexed.set(String(row.sha256), Number(row.size));
       }
+      const completedManifest: AmpManifest = {
+        ...this.manifest!,
+        content_sha256: streamingContentSha256(table => db.prepare(`SELECT * FROM ${table} ORDER BY amp_sort_key(package_record_id)`).iterate()),
+        attachments_sha256: canonicalAttachmentsSha256([...indexed].map(([sha256, size]) => ({ sha256, size }))),
+      };
+      this.insertRow(db, 'amp_manifest', completedManifest as unknown as Record<string, unknown>);
       db.close();
+      this.db = undefined;
       rmSync(this.path, { force: true });
       const writer = new ZipFileWriter(this.path);
       let finished = false;
@@ -96,12 +136,6 @@ export class AmpPackageBuilder {
           expanded += written.size;
           if (expanded > AMP_LIMITS.packageBytes) throw new Error('AMP package limits exceeded');
         }
-        const indexed = new Map<string, number>();
-        for (const row of rows.attachments ?? []) {
-          const previous = indexed.get(row.sha256);
-          if (previous !== undefined && previous !== row.size) throw new Error('AMP attachment index declares conflicting sizes');
-          indexed.set(row.sha256, row.size);
-        }
         if (indexed.size !== byDigest.size || [...indexed].some(([sha, size]) => byDigest.get(sha)?.size !== size)) {
           throw new Error('AMP attachment index and ZIP content do not match');
         }
@@ -115,8 +149,7 @@ export class AmpPackageBuilder {
       }
       return completedManifest;
     } finally {
-      try { db.close(); } catch { /* already closed after serialization */ }
-      rmSync(staging, { recursive: true, force: true });
+      this.abort();
     }
   }
 

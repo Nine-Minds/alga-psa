@@ -2,7 +2,7 @@ import { AMP_TABLE_COLUMNS, type AmpEntityType } from '@alga-psa/migration-spec'
 import { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, MONEY_COLUMN_CURRENCY } from './engine';
 
 const MONEY_COLUMNS: ReadonlySet<string> = new Set(Object.keys(MONEY_COLUMN_CURRENCY));
-import { parseSpreadsheet } from './parse';
+import { streamSpreadsheet } from './parse';
 
 /** Normalized source header -> canonical AMP column (or an engine sentinel). */
 type AliasTable = Record<string, string>;
@@ -197,7 +197,9 @@ function normalizeHeader(header: string): string {
  * `first_name`, and `first-name` all resolve to the same target.
  */
 export async function inferSpreadsheetMapping(path: string, entityType: AmpEntityType): Promise<Record<string, string>> {
-  const { headers } = await parseSpreadsheet(path);
+  const { headers, rows } = await streamSpreadsheet(path);
+  // Validate row widths without retaining the source rows.
+  for await (const _row of rows) { /* parser checks each row */ }
   const allowed = new Set(AMP_TABLE_COLUMNS[entityType]);
   const aliases = ENTITY_ALIASES[entityType] ?? {};
   const specials = entityType === 'contacts' ? new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]) : new Set<string>();

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import {
   AMP_ENTITY_TABLES,
@@ -7,11 +7,10 @@ import {
   type AmpEntityType,
   type AmpManifest,
   type AmpPackageDiagnosticRecord,
-  type AmpPackageRows,
 } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, validateAmpPackage } from '@alga-psa/migration-sdk';
-import { buildEntityRows, type CsvConversionDiagnostic, type EntityRowsInput } from './engine';
-import { parseSpreadsheet } from './parse';
+import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRowsInput } from './engine';
+import { streamSpreadsheet } from './parse';
 import { toRfc3339Seconds } from './values';
 
 /** One source file in a conversion config. */
@@ -64,7 +63,7 @@ export interface RunConversionOptions {
   sourceSystem: string;
   producerName: string;
   producerVersion: string;
-  inputs: EntityRowsInput[];
+  inputs: StreamingEntityRowsInput[];
   /**
    * Diagnostics the caller produced before the mapping engine ran (a missing
    * optional feed, a normalization note). They join the engine's own in the
@@ -114,10 +113,10 @@ export async function convertSpreadsheets(
 ): Promise<CsvConversionResult> {
   validateConfig(config);
 
-  const inputs: EntityRowsInput[] = [];
+  const inputs: StreamingEntityRowsInput[] = [];
   for (const entry of config.files) {
     const filePath = resolve(baseDir, entry.path);
-    const sheet = await parseSpreadsheet(filePath);
+    const sheet = await streamSpreadsheet(filePath);
     inputs.push({
       entityType: entry.entityType,
       label: entry.path,
@@ -153,29 +152,26 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   // The caller's array, not a copy: a connector's value transform runs during
   // buildEntityRows and appends to the array it was given.
   const diagnostics: CsvConversionDiagnostic[] = options.extraDiagnostics ?? [];
-  const { entityRows, customFieldValues, rowCounts } = buildEntityRows(options.inputs, options.namespace, diagnostics);
-
-  const rows = {
-    ...entityRows,
-    custom_field_values: customFieldValues,
-    package_diagnostics: toDiagnosticRows(diagnostics),
-  } as unknown as AmpPackageRows;
-
-  // The output path is this conversion's artifact: replace any previous run's
-  // file rather than failing on the leftover SQLite schema inside it.
-  await rm(options.outputPath, { force: true });
-
-  const manifest = new AmpPackageBuilder(options.outputPath).write(
-    {
-      format_version: AMP_FORMAT_VERSION,
-      package_id: randomUUID(),
-      created_at: toRfc3339Seconds(new Date()),
-      producer_name: options.producerName,
-      producer_version: options.producerVersion,
-      source_system: options.sourceSystem,
-    },
-    rows
-  );
+  // Keep the established 500 package findings and a truncation count. Returned
+  // diagnostics also stay bounded; small exports retain identical diagnostics.
+  let diagnosticCount = diagnostics.length;
+  Object.defineProperty(diagnostics, 'push', { configurable: true, value: (...items: CsvConversionDiagnostic[]) => {
+    diagnosticCount += items.length;
+    Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, MAX_DIAGNOSTIC_ROWS - diagnostics.length)));
+    return diagnosticCount;
+  } });
+  const builder = new AmpPackageBuilder(options.outputPath).begin({
+    format_version: AMP_FORMAT_VERSION, package_id: randomUUID(),
+    created_at: toRfc3339Seconds(new Date()), producer_name: options.producerName,
+    producer_version: options.producerVersion, source_system: options.sourceSystem,
+  });
+  let manifest: AmpManifest;
+  let rowCounts: Record<string, number>;
+  try {
+    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics);
+    builder.appendRows('package_diagnostics', toDiagnosticRows(diagnostics, diagnosticCount) as unknown as Record<string, unknown>[]);
+    manifest = builder.finalize();
+  } finally { builder.abort(); }
 
   const validation = validateAmpPackage(options.outputPath);
 
@@ -241,8 +237,8 @@ function requireNonEmpty(value: string, name: string): void {
  * Conversion diagnostics also land in the package's `package_diagnostics`
  * table, capped at 500 rows; a final info row records any truncation.
  */
-function toDiagnosticRows(diagnostics: CsvConversionDiagnostic[]): AmpPackageDiagnosticRecord[] {
-  const truncated = diagnostics.length > MAX_DIAGNOSTIC_ROWS;
+function toDiagnosticRows(diagnostics: CsvConversionDiagnostic[], total = diagnostics.length): AmpPackageDiagnosticRecord[] {
+  const truncated = total > MAX_DIAGNOSTIC_ROWS;
   const kept = truncated ? diagnostics.slice(0, MAX_DIAGNOSTIC_ROWS - 1) : diagnostics;
   const rows: AmpPackageDiagnosticRecord[] = kept.map((diagnostic, index) => ({
     package_record_id: `diag-${index + 1}`,
@@ -256,7 +252,7 @@ function toDiagnosticRows(diagnostics: CsvConversionDiagnostic[]): AmpPackageDia
       package_record_id: `diag-${MAX_DIAGNOSTIC_ROWS}`,
       severity: 'info',
       code: 'CSV_DIAGNOSTICS_TRUNCATED',
-      message: `${diagnostics.length - kept.length} further diagnostic(s) were truncated from this table.`,
+      message: `${total - kept.length} further diagnostic(s) were truncated from this table.`,
     });
   }
   return rows;

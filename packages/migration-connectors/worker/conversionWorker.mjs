@@ -115,6 +115,10 @@ async function run() {
     });
     return;
   }
+  let peakHeapBytes = 0;
+  const sampleMemory = () => { peakHeapBytes = Math.max(peakHeapBytes, process.memoryUsage().heapUsed); };
+  const memoryTimer = setInterval(sampleMemory, 10);
+  memoryTimer.unref();
   try {
     if (task.kind === 'probe') {
       // Loading the package is the whole point of the probe: it proves this
@@ -144,9 +148,10 @@ async function run() {
     // and is what staging trusts.
     const { validateAmpPackage } = await import('@alga-psa/migration-sdk');
     const validation = validateAmpPackage(packagePath);
+    sampleMemory();
     parentPort?.postMessage({
       ok: true,
-      result: { validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount },
+      result: { processMemory: { peakSampledHeapBytes: peakHeapBytes, heapLimitMb }, validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount },
     });
   } catch (error) {
     parentPort?.postMessage({
@@ -164,7 +169,7 @@ async function run() {
         diagnosticCount: Array.isArray(error?.diagnostics) ? error.diagnostics.length : 0,
       },
     });
-  }
+  } finally { clearInterval(memoryTimer); }
 }
 
 void run();

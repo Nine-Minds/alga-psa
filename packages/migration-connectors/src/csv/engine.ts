@@ -1,3 +1,4 @@
+import { AmpPackageBuilder } from '@alga-psa/migration-sdk';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
@@ -201,14 +202,100 @@ export function buildEntityRows(
   let customFieldId = 0;
 
   for (const input of inputs) {
-    validateMapping(input);
-    const { entityType, label, mapping } = input;
+    const records = built.get(input.entityType) ?? [];
+    built.set(input.entityType, records);
+    const ids = idsByEntity.get(input.entityType) ?? new Set<string>();
+    idsByEntity.set(input.entityType, ids);
+    const consumer = createRowConsumer(input, namespace, diagnostics, ids, records, customFieldValues, () => ++customFieldId);
+    for (const row of input.rows) consumer.consume(row);
+    consumer.finish();
+  }
 
-    const records = built.get(entityType) ?? [];
-    built.set(entityType, records);
-    const ids = idsByEntity.get(entityType) ?? new Set<string>();
-    idsByEntity.set(entityType, ids);
+  rewriteReferences(built, idsByEntity, diagnostics);
 
+  const entityRows: Partial<Record<AmpEntityType, AmpRecord[]>> = {};
+  const rowCounts: Record<string, number> = {};
+  for (const [entityType, records] of built) {
+    entityRows[entityType] = records.map((built) => built.record as AmpRecord);
+    rowCounts[entityType] = records.length;
+  }
+  return { entityRows, customFieldValues, rowCounts };
+}
+
+function validateMapping(input: Omit<EntityRowsInput, 'rows'>): void {
+  const { entityType, label, mapping } = input;
+  const allowedColumns = AMP_TABLE_COLUMNS[entityType];
+  for (const [header, target] of Object.entries(mapping)) {
+    if (!input.headers.includes(header)) {
+      throw new Error(
+        `${label}: mapped source column "${header}" is not present in the file header (${input.headers.join(', ')}).`
+      );
+    }
+    if (DERIVED_COLUMNS.includes(target)) {
+      throw new Error(
+        `${label}: mapping target "${target}" is derived by the converter and cannot be mapped from source column "${header}".`
+      );
+    }
+    if (SPECIAL_MAPPING_TARGETS.has(target)) {
+      if (entityType !== 'contacts') {
+        throw new Error(
+          `${label}: mapping target "${target}" is only valid for contacts.`
+        );
+      }
+      continue;
+    }
+    if (!allowedColumns.includes(target)) {
+      throw new Error(
+        `${label}: mapping target "${target}" is not a column of AMP entity "${entityType}". ` +
+          `Allowed targets: ${allowedColumns.join(', ')}.`
+      );
+    }
+  }
+}
+
+function rewriteReferences(
+  built: Map<AmpEntityType, BuiltRecord[]>,
+  idsByEntity: Map<AmpEntityType, Set<string>>,
+  diagnostics: CsvConversionDiagnostic[]
+): void {
+  for (const [entityType, records] of built) {
+    const references = AMP_ENTITY_REFERENCES[entityType];
+    for (const { record, sourceRow, label } of records) {
+      for (const reference of references) {
+        const value = record[reference.column];
+        if (typeof value !== 'string' || value.length === 0) {
+          continue;
+        }
+        const rewritten = `${reference.targetTable}-${value}`;
+        if (idsByEntity.get(reference.targetTable)?.has(rewritten)) {
+          record[reference.column] = rewritten;
+        } else {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'CSV_UNRESOLVED_REFERENCE',
+            message:
+              `${label} row ${sourceRow}: "${reference.column}" value "${value}" does not match ` +
+              `any ${reference.targetTable} source_record_id; the value was left as-is.`,
+            entityType,
+            sourceRow,
+            params: { feed: label, column: reference.column, value, target: reference.targetTable },
+          });
+        }
+      }
+    }
+  }
+}
+
+/** Shared normalization for the compatibility collector and streaming sink. */
+function createRowConsumer(
+  input: Omit<EntityRowsInput, 'rows'>, namespace: string, diagnostics: CsvConversionDiagnostic[],
+  ids: { has(id: string): boolean; add(id: string): unknown },
+  records: { push(record: BuiltRecord): unknown },
+  customFieldValues: { push(record: AmpCustomFieldValueRecord): unknown },
+  nextCustomFieldId: () => number,
+) {
+  validateMapping(input);
+  const { entityType, label, mapping } = input;
     // Name every header that did not map, once per file, so the operator can
     // see a dropped client column before apply instead of after.
     for (const header of input.headers) {
@@ -226,8 +313,9 @@ export function buildEntityRows(
 
     let derivedRowIds = 0;
 
-    input.rows.forEach((row, index) => {
-      const sourceRow = index + 1;
+    let sourceRow = 0;
+    return { consume(row: Record<string, string>) {
+      sourceRow += 1;
       let diagnosticColumn = '';
       const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
@@ -435,7 +523,7 @@ export function buildEntityRows(
           continue;
         }
         customFieldValues.push({
-          package_record_id: `cfv-${++customFieldId}`,
+          package_record_id: `cfv-${nextCustomFieldId()}`,
           entity_type: entityType,
           entity_package_record_id: packageRecordId,
           field_name: header,
@@ -460,8 +548,7 @@ export function buildEntityRows(
       }
 
       records.push({ record, sourceRow, label });
-    });
-
+    }, finish() {
     if (derivedRowIds > 0) {
       diagnostics.push({
         severity: 'info',
@@ -473,79 +560,77 @@ export function buildEntityRows(
         params: { feed: label, count: derivedRowIds },
       });
     }
-  }
+    } };
+}
 
-  rewriteReferences(built, idsByEntity, diagnostics);
+export type StreamingEntityRowsInput = Omit<EntityRowsInput, 'rows'> & {
+  rows: Iterable<Record<string, string>> | AsyncIterable<Record<string, string>>;
+};
 
-  const entityRows: Partial<Record<AmpEntityType, AmpRecord[]>> = {};
+/** Only the current batch lives in JS; identity/origin lookups live on disk. */
+export async function appendEntityRows(
+  builder: AmpPackageBuilder, inputs: StreamingEntityRowsInput[], namespace: string,
+  diagnostics: CsvConversionDiagnostic[],
+): Promise<Record<string, number>> {
+  const db = builder.stagingDatabase;
+  db.exec('CREATE TEMP TABLE row_origins (sequence INTEGER PRIMARY KEY, entity TEXT, id TEXT, source_row INTEGER, label TEXT, UNIQUE(entity, id))');
+  const lookup = db.prepare('SELECT 1 FROM row_origins WHERE entity = ? AND id = ?');
+  const origin = db.prepare('INSERT INTO row_origins (entity, id, source_row, label) VALUES (?, ?, ?, ?)');
+  let customFieldId = 0;
   const rowCounts: Record<string, number> = {};
-  for (const [entityType, records] of built) {
-    entityRows[entityType] = records.map((built) => built.record as AmpRecord);
-    rowCounts[entityType] = records.length;
+  for (const input of inputs) {
+    const table = input.entityType;
+    rowCounts[table] ??= 0;
+    let batch: Record<string, unknown>[] = [], custom: Record<string, unknown>[] = [];
+    const flush = () => {
+      builder.appendRows(table, batch);
+      builder.appendRows('custom_field_values', custom);
+      batch = []; custom = [];
+    };
+    const consumer = createRowConsumer(input, namespace, diagnostics,
+      { has: id => Boolean(lookup.get(table, id)), add: () => undefined },
+      { push: ({ record, sourceRow, label }) => {
+        origin.run(table, record.package_record_id, sourceRow, label);
+        batch.push(record); rowCounts[table] += 1;
+        if (batch.length >= 500) flush();
+      } },
+      { push: record => { custom.push(record as unknown as Record<string, unknown>); if (custom.length >= 500) { builder.appendRows('custom_field_values', custom); custom = []; } } },
+      () => ++customFieldId);
+    for await (const row of input.rows) consumer.consume(row);
+    consumer.finish();
+    flush();
   }
-  return { entityRows, customFieldValues, rowCounts };
-}
-
-function validateMapping(input: EntityRowsInput): void {
-  const { entityType, label, mapping } = input;
-  const allowedColumns = AMP_TABLE_COLUMNS[entityType];
-  for (const [header, target] of Object.entries(mapping)) {
-    if (!input.headers.includes(header)) {
-      throw new Error(
-        `${label}: mapped source column "${header}" is not present in the file header (${input.headers.join(', ')}).`
-      );
-    }
-    if (DERIVED_COLUMNS.includes(target)) {
-      throw new Error(
-        `${label}: mapping target "${target}" is derived by the converter and cannot be mapped from source column "${header}".`
-      );
-    }
-    if (SPECIAL_MAPPING_TARGETS.has(target)) {
-      if (entityType !== 'contacts') {
-        throw new Error(
-          `${label}: mapping target "${target}" is only valid for contacts.`
-        );
-      }
-      continue;
-    }
-    if (!allowedColumns.includes(target)) {
-      throw new Error(
-        `${label}: mapping target "${target}" is not a column of AMP entity "${entityType}". ` +
-          `Allowed targets: ${allowedColumns.join(', ')}.`
-      );
-    }
-  }
-}
-
-function rewriteReferences(
-  built: Map<AmpEntityType, BuiltRecord[]>,
-  idsByEntity: Map<AmpEntityType, Set<string>>,
-  diagnostics: CsvConversionDiagnostic[]
-): void {
-  for (const [entityType, records] of built) {
-    const references = AMP_ENTITY_REFERENCES[entityType];
-    for (const { record, sourceRow, label } of records) {
-      for (const reference of references) {
-        const value = record[reference.column];
-        if (typeof value !== 'string' || value.length === 0) {
-          continue;
+  // Preserve the old table/row/reference diagnostic ordering while updating
+  // bounded batches. Rewriting only starts after every source file is present.
+  for (const table of Object.keys(rowCounts) as AmpEntityType[]) {
+    const references = AMP_ENTITY_REFERENCES[table];
+    if (!references.length) continue;
+    let after = 0;
+    const select = db.prepare(`SELECT r.*, o.sequence, o.source_row, o.label FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`);
+    const updates = references.map(ref => db.prepare(`UPDATE ${table} SET "${ref.column}" = ? WHERE package_record_id = ?`));
+    for (;;) {
+      const batch = select.all(table, after) as Record<string, unknown>[];
+      if (!batch.length) break;
+      db.exec('BEGIN');
+      try {
+        for (const row of batch) {
+          after = Number(row.sequence);
+          for (const [index, reference] of references.entries()) {
+            const value = row[reference.column];
+            if (typeof value !== 'string' || !value.length) continue;
+            const rewritten = `${reference.targetTable}-${value}`;
+            if (lookup.get(reference.targetTable, rewritten)) updates[index].run(rewritten, row.package_record_id);
+            else diagnostics.push({
+              severity: 'warning', code: 'CSV_UNRESOLVED_REFERENCE',
+              message: `${row.label} row ${row.source_row}: "${reference.column}" value "${value}" does not match any ${reference.targetTable} source_record_id; the value was left as-is.`,
+              entityType: table, sourceRow: Number(row.source_row),
+              params: { feed: String(row.label), column: reference.column, value, target: reference.targetTable },
+            });
+          }
         }
-        const rewritten = `${reference.targetTable}-${value}`;
-        if (idsByEntity.get(reference.targetTable)?.has(rewritten)) {
-          record[reference.column] = rewritten;
-        } else {
-          diagnostics.push({
-            severity: 'warning',
-            code: 'CSV_UNRESOLVED_REFERENCE',
-            message:
-              `${label} row ${sourceRow}: "${reference.column}" value "${value}" does not match ` +
-              `any ${reference.targetTable} source_record_id; the value was left as-is.`,
-            entityType,
-            sourceRow,
-            params: { feed: label, column: reference.column, value, target: reference.targetTable },
-          });
-        }
-      }
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
     }
   }
+  return rowCounts;
 }
