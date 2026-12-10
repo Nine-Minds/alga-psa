@@ -487,7 +487,8 @@
     "prdRefs": [
       "FR25"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F1: preflight carried-date checks now keyset-page 500 tickets/comments and resolve at most 500 parent tickets per page. Limits remain 5000000/20000000; full-scale Postgres preflight/apply memory is NOT VERIFIED - missing provisioned slot."
   },
   {
     "id": "F049",

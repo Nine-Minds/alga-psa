@@ -1,3 +1,4 @@
+import { stagedRecordBatches } from './stagedRecordBatches';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
@@ -150,7 +151,7 @@ export class MigrationPlanner {
   ): Promise<PreflightIssue[]> {
     if (!(stagedCounts.tickets || stagedCounts.ticket_comments)) return [];
     const db = tenantDb(this.knex, this.tenant);
-    const tickets = await db.table('migration_staged_records as s')
+    const tickets = db.table('migration_staged_records as s')
       .leftJoin('migration_identity_mappings as m', function () {
         this.on('m.tenant', 's.tenant').andOn('m.namespace', 's.namespace')
           .andOn('m.entity_type', 's.entity_type').andOn('m.source_record_id', 's.source_record_id');
@@ -160,15 +161,41 @@ export class MigrationPlanner {
       })
       .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'tickets' })
       .select('s.package_record_id', 's.payload', this.knex.raw('t.entered_at::text as "existingEnteredAt"'));
-    const comments = await db.table('migration_staged_records')
+    const comments = db.table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: 'ticket_comments' })
       .select('package_record_id', 'payload');
     const statuses = await db.table('statuses').where({ status_type: 'ticket' }).select('status_id', 'is_closed');
     const boardDefaultStatusId = configuration.tickets?.boardId
       ? await withTransaction(this.knex, (trx) => TicketModel.getDefaultStatusId(this.tenant, trx, configuration.tickets!.boardId))
       : null;
-    return predictHistoryIssues(tickets, comments, configuration.tickets,
-      new Map(statuses.map((status) => [status.status_id, status.is_closed === true])), new Date(), boardDefaultStatusId);
+    const statusMap = new Map(statuses.map((status) => [status.status_id, status.is_closed === true]));
+    const now = new Date();
+    const issues = new Map<string, PreflightIssue>();
+    const merge = (batchIssues: PreflightIssue[]) => {
+      for (const issue of batchIssues) {
+        const prior = issues.get(issue.code);
+        if (!prior) issues.set(issue.code, issue);
+        else {
+          prior.recordCount = (prior.recordCount ?? 0) + (issue.recordCount ?? 0);
+          prior.sampleRecordIds = [...(prior.sampleRecordIds ?? []), ...(issue.sampleRecordIds ?? [])].slice(0, SAMPLE_LIMIT);
+        }
+      }
+    };
+    for await (const batch of stagedRecordBatches(tickets, 500, 's.package_record_id')) {
+      merge(predictHistoryIssues(batch, [], configuration.tickets, statusMap, now, boardDefaultStatusId));
+    }
+    for await (const batch of stagedRecordBatches(comments)) {
+      // Resolve only this page's parent opening dates, including ledger-matched
+      // tickets. Never retain the entire ticket/date map alongside comments.
+      const parentIds = [...new Set(batch.map(row => {
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+        return payload.ticket_package_record_id;
+      }).filter(Boolean))];
+      const parents = parentIds.length ? await tickets.clone().whereIn('s.package_record_id', parentIds).limit(500) : [];
+      merge(predictHistoryIssues(parents, batch, configuration.tickets, statusMap, now, boardDefaultStatusId)
+        .filter(issue => issue.entityType === 'ticket_comments'));
+    }
+    return [...issues.values()];
   }
 
   private async stagedCountsByEntity(

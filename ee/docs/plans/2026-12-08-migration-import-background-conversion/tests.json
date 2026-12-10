@@ -177,7 +177,7 @@
       "F048"
     ],
     "implemented": true,
-    "verificationNote": "Review follow-up: SDK suite passes 58 tests including the 500001-row acceptance and new boundary probes."
+    "verificationNote": "SDK row-limit acceptance/boundary checks passed in the 58-test run. Review F1 adds a 1201-ticket/comment preflight regression asserting bounded queries, tenant isolation, ledger-matched opening dates, exact counts and 20-ID samples."
   },
   {
     "id": "T018",
@@ -189,7 +189,7 @@
       "F051"
     ],
     "implemented": true,
-    "verificationNote": "Prior slot evidence: 359043192-byte package with 500001 organizations reached needs_configuration; storage bound 524288000 bytes; oversize session HTTP 413. See SCRATCHPAD and .verification-mc3/retry/. Not rerun this round."
+    "verificationNote": "Prior .verification-mc3/current/evidence.log confirms T018 stored/staged >250 MiB and 500001 organizations, storage bound 524288000 bytes and oversized-upload HTTP 413. NOT VERIFIED - missing provisioned slot for this revision."
   },
   {
     "id": "T019",

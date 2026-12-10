@@ -1067,3 +1067,26 @@ Prior runtime evidence was read from `.verification-mc3/current/evidence.log`:
 sampled heap 42,136,648 bytes and RSS 297,033,728 bytes under 2 CPU/2 GiB.
 This is prior-revision evidence, not a rerun. **NOT VERIFIED - missing provisioned
 slot for T014 and the full conversion memory run on this revision.**
+
+## Review F1 — C09 follow-up (2026-12-10, mc3)
+
+The raised 5,000,000/entity and 20,000,000/package ceilings remain unchanged.
+Fixed the web-process preflight gap: checkCarriedDates now keyset-pages 500
+records, resolves only each comment page's (at most 500) parent tickets and
+ledger-matched opening dates, and aggregates counts with at most 20 sample IDs.
+The date/status fallback rules and one consistent `now` are unchanged. The
+shared stagedRecordBatches helper is also used by the apply follow-up.
+
+History planning + ordered-staging suites: 21 passed, including 1,201 tickets
+and comments in each of two tenants, a ledger-matched existing opening date,
+exact warning totals/samples and SQL limits on every payload read. These use
+the connectionless SQLite/Knex fixture, not a provisioned Postgres database.
+SDK row-limit tests passed in the C08 run; export's independent 500,000 bound
+and the 1 GiB format ceiling remain intact. No route package cap was added.
+
+Prior `.verification-mc3/current/evidence.log` confirms T018 stored/staged a
+package above 250 MiB with 500,001 organizations, the storage-policy bound
+524,288,000 bytes, and HTTP 413 on oversized upload sessions. That earlier
+organization-only run does not measure the newly fixed ticket/comment path.
+**NOT VERIFIED - missing provisioned Postgres/Temporal slot for full-scale
+preflight/apply memory, T018 rerun, and reconfirming FR31 at the raised ceilings.**

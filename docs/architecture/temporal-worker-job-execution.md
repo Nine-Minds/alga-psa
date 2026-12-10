@@ -187,6 +187,10 @@ AMP imports allow 5,000,000 rows per entity and 20,000,000 per package; workspac
 export remains capped at 500,000 per entity. Storage policy bounds uploaded
 sources and stored packages (500 MiB by default), inside the unchanged 1 GiB
 format ceiling. Larger row limits do not authorize larger storage uploads.
+Preflight's carried-date checks read tickets/comments in 500-row keyset pages,
+resolve only the current comment page's parent tickets, and retain bounded
+warning samples. Raising import limits therefore does not raise the number of
+staged payloads held by a preflight request.
 
 ### Native AMP staging
 
