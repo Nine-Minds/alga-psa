@@ -470,7 +470,7 @@
       "FR22"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing browser-stage execution. The merge-repair self-check could not launch Chromium: macOS sandbox denied MachPort registration before any page loaded."
+    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing browser-stage execution. The merge-repair self-check could not launch Chromium: macOS sandbox denied MachPort registration before any page loaded. Deployment blocker follow-up: optional db.adminHost/db.adminPort render direct worker endpoints with no pooled fallback; appliance matches alga-core and its bootstrap application login/password secret. Standalone compose/Kubernetes and chart example/test values updated. Focused Helm/deployment suites: 17 passed. No appliance/hosted runtime or UI cancellation run in this configuration-only round."
   },
   {
     "id": "F047",

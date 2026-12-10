@@ -1493,3 +1493,136 @@ step 6 is a repair commit because the merge itself already exists. Original
 cluster ordering is preserved. Operator proposals (hosted env/admin DB values,
 disk headroom, Mission Control storage-path spec) remain skipped: outside this
 repository and explicitly reserved for the operator. No new plan was written.
+
+
+## 2026-12-10 — browser-review deployment blocker
+
+Kept the separately reviewed streaming, cancellation, locking and recovery code
+unchanged. Addressed all five deployment feedback items in one follow-up commit:
+
+1. `ee/helm/temporal-worker/values.yaml` declares optional `db.adminHost` and
+   `db.adminPort`; the deployment emits each variable only when configured.
+   No fallback to `db.host`/`db.port`. Missing values preserve
+   `MIGRATION_DIRECT_DATABASE_REQUIRED`. Values and chart README explain the
+   direct endpoint and application-credential requirement.
+2. Appliance worker uses `db.msp.svc.cluster.local:5432`, matching the rendered
+   alga-core admin endpoint, while its normal connection remains PgBouncer:6432.
+   Repository credential trace: `helm/templates/jobs.yaml` supplies
+   `DB_USER_PGBOUNCER=app_user_pgbouncer` and the `DB_PASSWORD_PGBOUNCER` secret;
+   `setup/entrypoint.sh` and `ee/setup/entrypoint.sh` run
+   `server/setup/create_database.js`. Its `ensureLoginRole` creates a PostgreSQL
+   `USER` with that password and `grantServerDatabasePrivileges` grants CONNECT
+   and application privileges. The worker uses the same login/password secret
+   for its direct lock connection. This confirms repository provisioning;
+   live appliance login is NOT VERIFIED - no appliance access in this round.
+3. Audited all repository YAML/shell worker launch sites. `docker-compose.ee.yaml`
+   and `docker-compose.e2e-emulators.yaml` already set both direct variables.
+   The prebuilt EE compose and e2e-ee/e2e-with-worker files define the separate
+   workflow-worker, not a Temporal worker, so require no change. The e2e CI job
+   starts Temporal through the checked emulator overlay. Added both variables
+   to `ee/temporal-workflows/docker-compose.yaml`, the standalone Kubernetes
+   deployment, and the chart development/test values. StackGres uses the same
+   service at port 5433 for direct PostgreSQL (5432 is pooling), per
+   https://stackgres.io/doc/1.4/administration/cluster/connection/dns/ .
+4. Added `temporal-worker-direct-database.helm.test.ts` beside the shared-secret
+   suite: appliance/core endpoint and bootstrap credential parity; unset and
+   partial endpoint omission; example/test values; compose launch sites; and
+   the StackGres direct port. The initial run passed 15 and failed two Compose
+   reads on js-yaml's unsupported !override/!reset tags. The parser now ignores
+   those merge/port tags for these standalone environment checks; rerun passed.
+5. Added repository `PR_BODY.md` with Deploy notes requiring hosted
+   `nm-kube-config/temporal-worker` direct endpoint values BEFORE release;
+   otherwise every hosted import fails at Apply. Retained drain-before-upgrade
+   instructions and the storage/edition, disk and Mission Control handoffs.
+   Updated the architecture guide and F046/T015 verification notes. Existing
+   implemented flags stay true; no new plan or migration was introduced.
+
+Fresh focused validation:
+
+```text
+cd ee/temporal-workflows
+TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npm test -- --run \
+  src/__tests__/temporal-worker-direct-database.helm.test.ts \
+  src/__tests__/temporal-worker-shared-tenant-secrets.helm.test.ts
+Test Files  2 passed (2)
+Tests       17 passed (17)
+Duration    1.22s
+
+git diff --check: passed
+```
+
+No browser walkthrough or large-upload/conversion/preflight rerun: the operator
+reports those browser scenarios already passed and assigns the remaining
+Applying → Cancelled/counts-stop scenario to the pipeline. UI cancellation is
+**NOT VERIFIED - missing browser-stage execution**. No UI change needed an
+optional headless screen load. No CI monitoring, full suite, push, external PR
+edit, hosted/appliance deployment or shared-database change. No disposable
+container/database/volume was created. The initial test bootstrap found existing
+containers and did not start new ones; the passing rerun disabled that bootstrap.
+
+### Approved-plan accounting (existing implementation preserved)
+
+- C08.1 builder incremental API and streaming hash: already satisfied in
+  `packages/migration-sdk/src/builder.ts`.
+- C08.2 streaming validator/SQL identities: already satisfied in SDK validator.
+- C08.3 streaming CSV, bounded batches, disk references and per-row connector
+  transforms: already satisfied in migration-connectors. JSON/XLSX remain
+  whole-file per FR17.
+- C08.4 stopgap removal: already satisfied; no production references to
+  MAX_CONVERTIBLE_SOURCE_BYTES, AMP_CONVERSION_SIZE_EXCEEDED or conversionTooLarge.
+  Removed body-carrying routes remain removed.
+- C08.5 convert-stream benchmark: already satisfied in benchmarkConversion.ts.
+- C08.6 T013/T014: implemented previously; retained fixture/memory evidence below.
+- C08.7 fresh large-source slot rerun: skipped under this configuration-only
+  follow-up; NOT VERIFIED - missing current-round execution.
+- C09.1 5M/20M limits and 1 GiB format ceiling: already satisfied in limits.ts,
+  with retained post-streaming measurement below.
+- C09.2 export bound: already satisfied, local 500,000-row export constant.
+- C09.3 format reference: already satisfied in AMP reference docs.
+- C09.4 T017–T019: implemented previously; no test rerun in this round.
+- C09.5 slot limits evidence: retained from the prior pipeline; skipped rerun
+  per operator instruction, NOT VERIFIED - missing current-round execution.
+- C10.1 asset library extraction: already satisfied in assetCreateCore.ts and
+  delegating asset actions.
+- C10.2 worker dependencies/mappings/portability: already satisfied.
+- C10.3 stager relocation and server compatibility barrels: already satisfied.
+- C10.4 native prepare/staging and stale inspecting reclaim: already satisfied
+  in jobs migrationPrepareHandler; no stage handler/forwarded stage remains.
+- C10.5 T021/native-prepare tests: implemented previously; no rerun this round.
+- C10.6 native staging slot evidence: retained; NOT VERIFIED - missing
+  current-round runtime execution.
+- C11.1 package apply graph and CE imports: already satisfied in jobs migrations
+  and handlers, server registerAllHandlers/index compatibility callers.
+- C11.2 native activity/heartbeat/retry: already satisfied in job-activities.ts.
+- C11.3 workflow timeouts and reconciliation: already satisfied; four-hour
+  attempts/two-minute heartbeat, 13-hour workflow budget, CE expiry unchanged.
+- C11.4 Docker load guards/dispatch/relocation tests: already satisfied.
+- C11.5 T015/lock/cancellation integration: implemented and previously verified;
+  deployment endpoint tests added in this round without altering apply code.
+- C11.6 SIGKILL/native/cancel evidence: retained below. Current-round runtime and
+  UI cancellation NOT VERIFIED - missing pipeline/browser execution.
+- Per-group docs/flags/scratchpad: already satisfied by prior cluster commits;
+  this round updates architecture, F046, T015 and these notes.
+- Operator proposals: skipped, explicitly reserved for operator; no external
+  configuration, disk review or Mission Control worker-spec edit performed.
+
+Retained evidence, read and attributed rather than claimed as fresh tests:
+
+```text
+.verification-mc3/revision-a870fc/evidence.log (a870fc4b06):
+C08 sourceBytes=198833519; peakHeapBytes=42232952; RSS=297246720
+legacy conversion ERR_WORKER_OUT_OF_MEMORY at 768 MiB
+ConnectWise/MSP Manager/spreadsheet records, identities, diagnostics byte-identical
+C09 >250 MiB / 500001 organizations stored and staged
+storage maximum=524288000; oversized artifact rejected; upload session HTTP 413
+C10/C11 handler -> executeJobHandler -> Activity.execute
+namespace=amp-verify-mc3; taskQueue=alga-jobs; no server execution
+SIGKILL after 1 identity; heartbeat timeout; attempt 2 completed, 6 identities
+clients=2; contacts/tickets/comments/assets=1 each; no duplicate writes
+
+.verification-mc3/revision-fe2fc545/ (operator's latest pipeline round):
+144 relevant tests passed per card ledger; jobs typecheck/build/imports passed
+pipeline.log: T018 stores/stages beyond former size and row caps passed
+pipeline-corrected.log: interrupted ledger resume and native apply passed
+native namespace=amp-native-mc3-7e47cb6b; taskQueue=alga-jobs
+```

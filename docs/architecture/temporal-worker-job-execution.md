@@ -261,7 +261,21 @@ persisted match targets, conflict resolutions and importer-wins fields to the
 same domain appliers in both runtimes, while preserving ledger retry checks.
 
 Native apply needs `DB_HOST_ADMIN` and `DB_PORT_ADMIN` for the direct lock
-endpoint, using application credentials. Deploying these values and checking
-worker ephemeral disk headroom are operator actions, not image-build actions.
+endpoint, using application credentials. The worker chart exposes these as
+`db.adminHost` and `db.adminPort`. Both must be explicitly configured; unset
+values omit the variables and apply fails with `MIGRATION_DIRECT_DATABASE_REQUIRED`.
+There is no fallback to the potentially transaction-pooled application endpoint.
+The single-node appliance uses `db.msp.svc.cluster.local:5432`, matching
+alga-core, while its ordinary application connection stays on PgBouncer.
+Its `app_user_pgbouncer` role is a PostgreSQL login created by
+`server/setup/create_database.js` using `DB_PASSWORD_PGBOUNCER`; the worker uses
+that same secret for its application and lock connections.
+
+**Before releasing native apply**, update the hosted worker values in
+`nm-kube-config/temporal-worker` with both direct endpoint variables (or the
+chart's `db.adminHost`/`db.adminPort`). Without them every hosted import fails at
+Apply. These external values, the existing hosted storage/edition settings,
+and worker ephemeral disk headroom remain operator deployment actions.
+Drain in-flight phase 1 preparations before upgrading, as described above.
 Native migration activity logs include handler, stack, task queue, namespace
 and attempt so a provisioned slot can establish where execution happened.

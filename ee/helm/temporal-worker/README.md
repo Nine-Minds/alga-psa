@@ -65,10 +65,18 @@ The following table lists the configurable parameters and their default values.
 |-----------|-------------|---------|
 | `db.host` | PostgreSQL host | `postgresql.default.svc.cluster.local` |
 | `db.port` | PostgreSQL port | `5432` |
+| `db.adminHost` | Direct PostgreSQL host for native migration apply (never transaction-pooled) | `""` |
+| `db.adminPort` | Direct PostgreSQL port for native migration apply | `""` |
 | `db.serverDatabase` | Database name | `msp_server` |
 | `db.user` | Database user | `msp_server` |
 | `db.serverPasswordSecret.name` | Secret name for DB password | `db-secrets` |
 | `db.serverPasswordSecret.key` | Secret key for DB password | `server-password` |
+
+Set both `db.adminHost` and `db.adminPort` before enabling native migration apply.
+The lock session uses `db.user` and `db.serverPasswordSecret`, so that role must
+also be able to log in directly to PostgreSQL. Unset values omit the environment
+variables and apply fails with `MIGRATION_DIRECT_DATABASE_REQUIRED`; there is no
+fallback to the potentially pooled `db.host`/`db.port`.
 
 ### Secret Management
 
