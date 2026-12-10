@@ -44,11 +44,23 @@ exports.up = async function up(knex) {
         ALTER TABLE ${STAGED_TABLE}
         ADD CONSTRAINT ${OUTCOME_CHECK}
         CHECK (planned_outcome IS NULL OR planned_outcome IN ('matched', 'new', 'skipped', 'conflict'))
+        NOT VALID
       `);
     }
 
+    const indexState = await knex.raw(
+      `SELECT i.indisvalid
+       FROM pg_index i
+       JOIN pg_class c ON c.oid = i.indexrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relname = ?`,
+      [OUTCOME_INDEX]
+    );
+    if (indexState.rows.length > 0 && !indexState.rows[0].indisvalid) {
+      await knex.raw(`DROP INDEX CONCURRENTLY IF EXISTS ${OUTCOME_INDEX}`);
+    }
     await knex.raw(`
-      CREATE INDEX IF NOT EXISTS ${OUTCOME_INDEX}
+      CREATE INDEX CONCURRENTLY IF NOT EXISTS ${OUTCOME_INDEX}
       ON ${STAGED_TABLE} (tenant, migration_job_id, entity_type, planned_outcome)
     `);
   }
