@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
 import type { MigrationJobDetails, MigrationJobState } from '../../../lib/migrations/types';
 import {
-  MIGRATION_FIELD_KINDS, MIGRATION_STATE_BADGES, MIGRATION_STEPS, MIGRATION_TARGET_ENTITIES,
-  migrationAssetTypeLabel, migrationDiagnosticMessage, migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
-  migrationOutcomeBadge, migrationProgressStateLabel, migrationStateBadge, migrationStepLabel,
-  migrationTargetEntityLabel,
+  MIGRATION_FIELD_KINDS, MIGRATION_FIELD_OWNERSHIP_LABELS, MIGRATION_FIELD_RESOLUTION_LABELS,
+  MIGRATION_MATCH_KEY_LABELS, MIGRATION_OUTCOME_LABELS,
+  MIGRATION_STATE_BADGES, MIGRATION_STEPS, MIGRATION_TARGET_ENTITIES,
+  migrationAssetTypeLabel, migrationDiagnosticMessage, migrationDiffFieldLabel,
+  migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
+  migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
+  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateLabel,
+  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel,
 } from '../../../components/settings/migrations/migrationUi';
 
 const locale = vi.hoisted(() => ({ language: 'fr' }));
@@ -25,13 +29,16 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
-const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
+const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), preflightRecords: vi.fn(), resolveConflict: vi.fn(), setImporterWins: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
   getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,
   getMigrationRetainedHistory: actions.retained,
   listMigrationJobs: actions.jobs, getMigrationJobDetails: actions.details,
   getMigrationConfigurationOptions: actions.options, getMigrationPreflightReport: actions.preflight,
+  getMigrationPreflightRecords: actions.preflightRecords,
+  resolveMigrationConflict: actions.resolveConflict,
+  setMigrationRecordImporterWinsFields: actions.setImporterWins,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
   getMigrationUploadLimit: actions.limit,
 }));
@@ -86,6 +93,16 @@ beforeEach(() => {
   actions.jobs.mockResolvedValue([details]);
   actions.details.mockResolvedValue(details);
   actions.preflight.mockResolvedValue(null);
+  actions.preflightRecords.mockResolvedValue({
+    records: [],
+    totalCount: 0,
+    outcomeCounts: { matched: 0, new: 0, skipped: 0, conflict: 0 },
+    jobOutcomeCounts: { matched: 0, new: 0, skipped: 0, conflict: 0 },
+    entityTypes: [],
+    hasMore: false,
+  });
+  actions.resolveConflict.mockResolvedValue({ state: 'ready', issues: [], plan: [], preflightedAt: '2026-12-02T08:45:00Z' });
+  actions.setImporterWins.mockResolvedValue({ migrationStagedRecordId: 'rec-1', importerWinsFields: [], fieldDifferences: [] });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
@@ -105,6 +122,22 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     for (const [target, entity] of Object.entries(MIGRATION_TARGET_ENTITIES)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.entities[entity]);
     for (const target of Object.keys(pack.targetEntities)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.targetEntities[target]);
     for (const kind of Object.keys(MIGRATION_FIELD_KINDS) as (keyof typeof MIGRATION_FIELD_KINDS)[]) expect(migrationFieldKindLabel(kind, t)).toBe(pack.customFields.kinds[kind]);
+    for (const outcome of Object.keys(MIGRATION_OUTCOME_LABELS) as (keyof typeof MIGRATION_OUTCOME_LABELS)[]) {
+      expect(migrationOutcomeLabel(outcome, t)).toBe(pack.preflight.outcomes[outcome]);
+    }
+    for (const key of Object.keys(MIGRATION_MATCH_KEY_LABELS) as (keyof typeof MIGRATION_MATCH_KEY_LABELS)[]) {
+      expect(migrationMatchKeyLabel(key, t)).toBe(pack.preflight.matchKeys[key]);
+    }
+    for (const ownership of Object.keys(MIGRATION_FIELD_OWNERSHIP_LABELS) as (keyof typeof MIGRATION_FIELD_OWNERSHIP_LABELS)[]) {
+      expect(migrationFieldOwnershipLabel(ownership, t)).toBe(pack.preflight.fieldOwnership[ownership]);
+    }
+    for (const resolution of Object.keys(MIGRATION_FIELD_RESOLUTION_LABELS) as (keyof typeof MIGRATION_FIELD_RESOLUTION_LABELS)[]) {
+      expect(migrationFieldResolutionLabel(resolution, t)).toBe(pack.preflight.fieldResolution[resolution]);
+    }
+    expect(migrationDiffFieldLabel('serial_number', t)).toBe(pack.preflight.fields.serial_number);
+    expect(migrationDiffFieldLabel('attributes.cost_center', t)).toBe(
+      t('importExport.migration.preflight.fields.customAttribute', { name: 'Cost center' })
+    );
     expect(migrationEntityLabel('future_entity', t)).toBe('future_entity');
     expect(migrationTargetEntityLabel('future_target', t)).toBe('future_target');
   });
@@ -216,6 +249,9 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationDiagnosticMessage({ code: 'PRODUCT_SKU_MATCHES_EXISTING', message: 'retain incomplete diagnostic' }, t)).toBe('retain incomplete diagnostic');
     expect(migrationDiagnosticMessage({ code: 'ASSET_TYPE_UNMAPPED', message: 'Source type: My custom type' }, t)).toBe('Source type: My custom type');
     expect(migrationErrorMessage(new Error('Unstructured server detail'), 'fallback', t)).toBe('Unstructured server detail');
+    const masked = Object.assign(new Error('Minified React error #441; visit https://react.dev/errors/441'), { digest: '1375682503' });
+    expect(migrationErrorMessage(masked, 'fallback', t)).toBe(`fallback ${t('importExport.migration.errors.serverNoDetailsReference', { reference: '1375682503' })}`);
+    expect(migrationErrorMessage(new Error('Minified React error #441; visit https://react.dev/errors/441'), 'fallback', t)).toBe(`fallback ${pack.errors.serverNoDetails}`);
   });
 });
 

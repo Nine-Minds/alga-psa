@@ -3871,7 +3871,11 @@
           "saveChanges": "Änderungen speichern",
           "saveDraft": "Entwurf speichern",
           "saving": "Speichern...",
-          "teamsActive": "Teams aktiv"
+          "teamsActive": "Teams aktiv",
+          "changeStatus": {
+            "label": "Status ändern",
+            "description": "Schnellaktionen zum Ändern des Ticketstatus zulassen."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3879,7 +3883,7 @@
             "label": "Aktivitätsbenachrichtigungen"
           },
           "channelBot": {
-            "description": "Dem Bot erlauben, zu antworten, wenn er in Teamkanälen mit @ erwähnt wird. Bot-Antworten (einschließlich Ticketdetails) sind für alle Kanalmitglieder sichtbar.",
+            "description": "Dem Bot erlauben, bei @Erwähnungen zu antworten und proaktive interaktive Ticketkarten in Teamkanälen zu posten. Kanalnachrichten und Ticketdetails sind für alle Kanalmitglieder sichtbar.",
             "label": "Kanal-Bot"
           },
           "groupChatBot": {
@@ -3974,6 +3978,10 @@
           "slaRisk": {
             "description": "Techniker benachrichtigen, wenn SLA-Risikoschwellen erreicht werden.",
             "label": "SLA-Risiko"
+          },
+          "newTicket": {
+            "label": "Neue Tickets",
+            "description": "Techniker benachrichtigen, wenn neue Tickets erstellt werden."
           }
         },
         "package": {
@@ -4079,6 +4087,48 @@
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
             "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."
+          },
+          "channelReadiness": {
+            "title": "Kanalbereitschaft & Test-Ticketkarte",
+            "description": "Überprüfen Sie die Kanal-Bot-Konfiguration und die Graph-Berechtigungen zur Kanalerkennung und senden Sie eine interaktive Test-Ticketkarte an einen Teams-Kanal.",
+            "check": "Kanalbereitschaft prüfen",
+            "checking": "Wird geprüft...",
+            "error": "Teams-Kanalbereitschaft konnte nicht geprüft werden",
+            "channelBotEnabled": "Kanal-Bot aktiviert",
+            "channelBotDisabled": "Kanal-Bot deaktiviert",
+            "installedChannels": "{{count}} installierte Kanäle",
+            "noInstalledChannels": "Noch keine installierten Kanäle",
+            "permissionsTitle": "Graph-Berechtigungen zur Kanalerkennung",
+            "remediationTitle": "Nächste Schritte"
+          },
+          "channelTest": {
+            "loadChannels": "Kanäle laden",
+            "refreshChannels": "Kanäle aktualisieren",
+            "loadingChannels": "Kanäle werden geladen...",
+            "channelLabel": "Ziel-Teams-Kanal",
+            "channelPlaceholder": "Teams-Kanal auswählen",
+            "unnamedChannel": "Teams-Kanal",
+            "sendButton": "Test-Ticketkarte senden",
+            "sending": "Wird gesendet...",
+            "botInstalledBadge": "Bot installiert",
+            "notInstalledBadge": "App nicht installiert",
+            "notInstalledHint": "Installieren Sie die AlgaPSA-Teams-App in diesem Team, bevor Sie proaktive Ticketkarten in diesem Kanal posten.",
+            "empty": "Noch keine Teams-Kanäle gefunden. Installieren Sie die AlgaPSA-App in einem Team oder gewähren Sie Team.ReadBasic.All und Channel.ReadBasic.All und aktualisieren Sie die Kanäle.",
+            "errors": {
+              "loadChannels": "Microsoft Teams-Kanäle konnten nicht geladen werden",
+              "sendCard": "Teams-Test-Ticketkarte konnte nicht gesendet werden"
+            },
+            "result": {
+              "sent": "Teams-Test-Ticketkarte gesendet.",
+              "sentToChannel": "Teams-Test-Ticketkarte an {{channel}} gesendet.",
+              "failed": "Teams-Test-Ticketkarte fehlgeschlagen.",
+              "integrationInactive": "Aktivieren Sie die Teams-Integration, bevor Sie eine Test-Ticketkarte senden.",
+              "capabilityDisabled": "Aktivieren Sie die Kanal-Bot-Funktion, bevor Sie eine Test-Ticketkarte senden.",
+              "missingChannelId": "Wählen Sie einen Teams-Kanal aus, bevor Sie eine Test-Ticketkarte senden.",
+              "duplicateDelivery": "Die Test-Ticketkarte wurde als doppelte Zustellung übersprungen.",
+              "eeUnavailable": "Die Microsoft Teams-Integration ist nur in der Enterprise Edition verfügbar.",
+              "skipped": "Die Teams-Test-Ticketkarte wurde übersprungen."
+            }
           }
         },
         "meetings": {
@@ -4126,7 +4176,8 @@
             "permissionGranted": "Erteilt",
             "permissionMissing": "Fehlt",
             "bot": "Bot Framework-Connector validieren",
-            "botOk": "Die Bot Framework-Anmeldedaten sind gültig ({{appId}})."
+            "botOk": "Die Bot Framework-Anmeldedaten sind gültig ({{appId}}).",
+            "channelDiscoveryTitle": "Berechtigungen zur Kanalerkennung (für Teams-Kanalbenachrichtigungen)"
           },
           "activationBlocked": "Validieren Sie das obige Microsoft-Profil, bevor Sie Teams aktivieren.",
           "step": {
@@ -4200,7 +4251,8 @@
             "customer_reply": "Kundenantwort",
             "approval_request": "Genehmigungsanfrage",
             "escalation": "Eskalation",
-            "sla_risk": "SLA-Risiko"
+            "sla_risk": "SLA-Risiko",
+            "new_ticket": "Neues Ticket"
           }
         },
         "auditLog": {

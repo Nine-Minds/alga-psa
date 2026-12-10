@@ -68,13 +68,13 @@
   {
     "id": "F012",
     "description": "Teams personal notification delivery (teamsNotificationDelivery.ts) fixes the customer_reply classification bug so MSP-facing ticket-comment-added (when metadata.authorType === 'client') and ticket-board-customer-reply deliver to MSP technicians, while client-portal ticket-comment-added-client is skipped.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {
     "id": "F013",
     "description": "Teams personal notification delivery adds new_ticket category and maps ticket-created and ticket-board-created to new_ticket, ticket-team-assigned and ticket-additional-agent-assigned to assignment, and ticket-board-unassigned-escalation to escalation.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {
@@ -128,31 +128,31 @@
   {
     "id": "F022",
     "description": "Microsoft Graph team and channel discovery (teamsChannelDiscovery.ts) lists tenant Teams and channels using Team.ReadBasic.All and Channel.ReadBasic.All, merges with bot-installed teams_conversation_references, and returns structured consent remediation on 403.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
     "id": "F023",
     "description": "buildProactiveTicketChannelCard in teamsAdaptiveCards.ts renders Adaptive Card v1.5 for ticket_created, status_entered, customer_reply, and unassigned_escalation events with explicit unassigned-acknowledgment copy and inline actions: Claim & Acknowledge, Assign technician picker (Action.ShowCard), Change Status picker (Action.ShowCard), Add Note / Reply form (Action.ShowCard), and Open in AlgaPSA.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
     "id": "F024",
     "description": "Proactive Bot DM ticket notifications in teamsNotificationDelivery.ts use the actionable ticket Adaptive Card builder so 1:1 Teams DMs expose inline ticket triage actions.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
     "id": "F025",
     "description": "MicrosoftTeamsChatChannelProvider implements ChatChannelProvider and registers into the EE chat channel seam, posting proactive Adaptive Cards to Teams channels via Bot Framework, recording attempts in teams_notification_deliveries (destination_type = 'channel'), and returning actionable remediation when the bot is not installed in the target team.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
     "id": "F026",
     "description": "Teams setup validation and diagnostics actions (teamsSetupValidationActions.ts and teamsDiagnosticsActions.ts) verify Graph channel-discovery permissions and channel_bot readiness and provide sendTeamsTestChannelCardAction to test posting an interactive card to a channel.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
@@ -182,49 +182,49 @@
   {
     "id": "F031",
     "description": "teamsBotHandler.ts executes inline Claim & Acknowledge (onlyIfUnassigned = true) and Assign picker card submits as the clicking user's linked Alga identity, refreshes the originating card in place via updateBotActivity with acknowledged state, and returns a clear non-destructive notice if another technician already claimed the ticket.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
     "id": "F032",
     "description": "teamsBotHandler.ts executes inline Change Status card submits via teamsActionRegistry, refreshes the originating card in place with the new status badge, and returns permission or close-rule validation failures as thread replies without breaking the card.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
     "id": "F033",
     "description": "teamsBotHandler.ts executes inline Add Note and Reply to Customer card submits directly without legacy text-command prompts, enforcing reply_to_contact permissions, posting a concise thread confirmation, and refreshing the card's latest activity summary.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
     "id": "F034",
     "description": "All inline Teams card actions operate reliably in both channel (channel_bot) and personal DM scopes on Teams desktop and mobile clients, prompting unlinked users to sign in without executing mutations.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Security / Permissions", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
     "id": "F035",
     "description": "Board Notification Rules settings editor (BoardsSettings.tsx and locale files) exposes customer-reply trigger, unassigned escalation controls with explicit assignment-acknowledgment helper copy, rule filters (unassigned-only, exclude automated/RMM alerts, priorities, categories, ticket origins), and per-rule Email and In-App & Mobile Push toggles.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S9"]
   },
   {
     "id": "F036",
     "description": "Board Notification Rules settings editor renders a provider-agnostic Chat Channel recipient picker (hydrated via listAvailableChatNotificationChannelsAction) showing human-readable Team / Channel labels (never raw IDs), setup guidance when Teams is not configured, and remaining hidden in CE builds.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["UX / UI Notes", "Requirements > Non-functional Requirements", "Implementation Stages & Slice Dependency Architecture > S9"]
   },
   {
     "id": "F037",
     "description": "TeamsIntegrationSettings.tsx surfaces the channel_bot capability toggle, new_ticket notification category, change_status allowed action, Graph channel-discovery permission diagnostics, and a Send test ticket card channel diagnostic button.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S9"]
   },
   {
     "id": "F038",
     "description": "docs/integrations/teams-setup.md removes stale paid-add-on copy and documents Team.ReadBasic.All / Channel.ReadBasic.All Graph permissions, channel app installation, and hosted multi-tenant bot activation steps.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Rollout / Migration", "Implementation Stages & Slice Dependency Architecture > S9"]
   }
 ]

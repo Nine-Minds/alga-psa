@@ -880,6 +880,7 @@ export async function updateTeamsTicketAssignee(params: {
   tenantId: string;
   assigneeId: string;
   actorUserId: string;
+  user?: IUserWithRoles;
   onlyIfUnassigned?: boolean;
 }): Promise<UpdateTeamsTicketAssigneeResult> {
   const { knex } = await createTenantKnex(params.tenantId);
@@ -889,10 +890,68 @@ export async function updateTeamsTicketAssignee(params: {
       .table('tickets')
       .where({ ticket_id: params.ticketId })
       .forUpdate()
-      .first('assigned_to')) as { assigned_to?: string | null } | undefined;
+      .first(
+        'ticket_id',
+        'board_id',
+        'assigned_to',
+        'assigned_team_id',
+        'entered_by',
+        'client_id',
+        'contact_name_id',
+        'billing_profile_id',
+        'attributes'
+      )) as (TicketRecordRow & { assigned_to?: string | null }) | undefined;
 
     if (!ticket) {
-      throw new Error('Ticket not found');
+      throw new NotFoundError('Ticket not found');
+    }
+
+    if (params.user) {
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant: params.tenantId,
+          user: params.user,
+          ticketId: params.ticketId,
+          action: 'update',
+          ticketRow: ticket,
+        });
+      } catch (error) {
+        if (
+          error instanceof TicketRecordAccessDeniedError ||
+          (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+        ) {
+          throw new ForbiddenError('You do not have permission to assign this ticket from Teams.');
+        }
+        throw error;
+      }
+
+      if (!UUID_PATTERN.test(params.assigneeId)) {
+        throw new ValidationError('Select a valid active technician to assign this ticket.', [
+          {
+            path: ['assigneeId'],
+            message: 'Select a valid active technician to assign this ticket.',
+          },
+        ]);
+      }
+
+      const assigneeRow = (await db
+        .table('users')
+        .where({
+          user_id: params.assigneeId,
+          user_type: 'internal',
+          is_inactive: false,
+        })
+        .first('user_id')) as { user_id?: string | null } | undefined;
+
+      if (!assigneeRow?.user_id) {
+        throw new ValidationError('The selected technician is not an active internal user in this tenant.', [
+          {
+            path: ['assigneeId'],
+            message: 'The selected technician is not an active internal user in this tenant.',
+          },
+        ]);
+      }
     }
 
     const previousAssigneeId = normalizeOptionalString(ticket.assigned_to);
@@ -946,6 +1005,7 @@ export async function addTeamsTicketComment(params: {
   ticketId: string;
   tenantId: string;
   actorUserId: string;
+  user?: IUserWithRoles;
   commentText: string;
   isInternal: boolean;
   metadata?: Record<string, unknown>;
@@ -953,12 +1013,47 @@ export async function addTeamsTicketComment(params: {
   const { knex } = await createTenantKnex(params.tenantId);
   await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, params.tenantId);
-    const ticket = await db.table('tickets')
+    const ticket = (await db.table('tickets')
       .where({ ticket_id: params.ticketId })
-      .first('ticket_id');
+      .first(
+        'ticket_id',
+        'board_id',
+        'assigned_to',
+        'assigned_team_id',
+        'entered_by',
+        'client_id',
+        'contact_name_id',
+        'billing_profile_id',
+        'attributes'
+      )) as TicketRecordRow | undefined;
 
     if (!ticket) {
-      throw new Error('Ticket not found');
+      throw new NotFoundError('Ticket not found');
+    }
+
+    if (params.user) {
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant: params.tenantId,
+          user: params.user,
+          ticketId: params.ticketId,
+          action: 'update',
+          ticketRow: ticket,
+        });
+      } catch (error) {
+        if (
+          error instanceof TicketRecordAccessDeniedError ||
+          (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+        ) {
+          throw new ForbiddenError(
+            params.isInternal
+              ? 'You do not have permission to add notes to this ticket from Teams.'
+              : 'You do not have permission to reply to this ticket from Teams.'
+          );
+        }
+        throw error;
+      }
     }
 
     // comments.thread_id is NOT NULL — create the thread row first.

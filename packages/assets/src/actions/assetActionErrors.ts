@@ -125,6 +125,13 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     if (isAuthorizationThrow(error)) {
       return permissionError(message);
     }
+    if (error.name === 'AssetCheckoutError' && typeof (error as { code?: unknown }).code === 'string') {
+      const code = (error as { code?: unknown }).code as string;
+      if (code === 'asset_not_found') {
+        return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
+      }
+      return actionError(message);
+    }
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
     }

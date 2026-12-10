@@ -33,10 +33,24 @@ export * from './telephony/callArtifacts';
 export * from './telephony/callRecords';
 export * from './telephony/callSubscriptions';
 export * from './telephony/teamsPhoneProvider';
+export * from './notifications/teamsChatChannelProvider';
 export * from './notifications/teamsDeliveryRecorder';
 export * from './notifications/teamsNotificationDelivery';
 export * from './teams/actions/teamsActionRegistry';
 export * from './teams/actions/teamsAuditRecorder';
+export {
+  DEFAULT_UNASSIGNED_ACKNOWLEDGMENT_HINT,
+  buildAdaptiveShowCardAction,
+  buildProactiveTicketChannelCard,
+} from './teams/bot/teamsAdaptiveCards';
+export type {
+  BuildProactiveTicketChannelCardParams,
+  TeamsAdaptiveCardAction,
+  TeamsAdaptiveCardAttachment,
+  TeamsAdaptiveCardContent,
+  TeamsAdaptiveCardShowCardAction,
+  TeamsAdaptiveCardShowCardContent,
+} from './teams/bot/teamsAdaptiveCards';
 export * from './teams/bot/teamsBotHandler';
 export * from './teams/bot/teamsConversationReferences';
 export * from './teams/bot/teamsNlIntent';
@@ -52,6 +66,7 @@ export * from './teams/resolveTeamsTabAuthState';
 export * from './teams/resolveTeamsTabDestination';
 export * from './teams/resolveTeamsTenantContext';
 export * from './teams/teamsAvailabilityResponses';
+export * from './teams/teamsChannelDiscovery';
 export * from './teams/teamsDeepLinks';
 
 export { getMicrosoftGraphBaseUrl } from './teams/microsoftEndpoints';

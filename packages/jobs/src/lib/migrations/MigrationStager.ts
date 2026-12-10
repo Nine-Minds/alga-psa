@@ -63,6 +63,7 @@ export class MigrationStager {
           state: 'rejected',
           error: summarizeDiagnostics(validation.diagnostics, validation.diagnosticCount),
           manifest: validation.manifest ? JSON.stringify(validation.manifest) : null,
+          planned_outcome_counts: null,
           updated_at: trx.fn.now(),
         });
         // Keep the full diagnostics retrievable after the upload response is
@@ -214,6 +215,7 @@ export class MigrationStager {
           producer_version: manifest.producer_version,
           source_system: manifest.source_system,
           manifest: JSON.stringify(manifest),
+          planned_outcome_counts: null,
           error: null,
           updated_at: trx.fn.now(),
         });

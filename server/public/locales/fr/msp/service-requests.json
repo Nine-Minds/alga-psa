@@ -292,8 +292,17 @@
       "title": "Soumissions",
       "empty": "Aucune soumission pour cette définition pour le moment.",
       "viewDetail": "Voir le détail",
+      "cancel": "Annuler la demande",
+      "delete": "Supprimer",
       "detailTitle": "Détail de la soumission",
       "submissionId": "ID de soumission",
+      "status": "Statut",
+      "statuses": {
+        "pending": "En attente",
+        "succeeded": "Réussie",
+        "failed": "Échouée",
+        "cancelled": "Annulée"
+      },
       "requesterUser": "Utilisateur demandeur",
       "client": "Client",
       "contact": "Contact",
@@ -308,10 +317,20 @@
       "historyTitle": "Historique",
       "historyEmpty": "Aucun historique enregistré pour cette soumission.",
       "historyActor": "par {{actor}}",
+      "deleteDialog": {
+        "title": "Supprimer la soumission",
+        "message": "« {{name}} » sera supprimée définitivement, avec ses pièces jointes et ses exécutions de correspondance. Le demandeur ne la verra plus. Cette action est irréversible.",
+        "confirm": "Supprimer la soumission"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Cette demande a un paiement Stripe en cours et doit être conservée pour que le paiement puisse lui être rattaché. Annulez plutôt la demande.",
+        "licenseOrderLicenseIssued": "Cette demande contient les informations de la licence émise et doit être conservée. Annulez plutôt la demande."
+      },
       "historyOperations": {
         "service_request_submission_created": "Soumission créée",
         "service_request_submission_execution_succeeded": "Exécution réussie",
         "service_request_submission_execution_failed": "Échec de l'exécution",
+        "service_request_submission_cancelled": "Soumission annulée",
         "service_request_submission_mapping_applied": "Correspondance des réponses appliquée",
         "service_request_submission_mapping_field_applied": "Champ mappé mis à jour",
         "service_request_submission_mapping_field_failed": "Échec du champ mappé"
@@ -320,11 +339,11 @@
         "title": "Correspondance des réponses",
         "description": "Appliquez la correspondance publiée pour mettre à jour le compte et ses actifs à partir de cette soumission. La réponse d’origine n’est jamais modifiée.",
         "noPublishedMapping": "Aucune correspondance publiée pour cette définition. Publiez-en une dans la section « Correspondance des réponses » ci-dessus.",
-        "preview": "Aperçu",
-        "previewing": "Aperçu en cours…",
+        "preview": "Simulation",
+        "previewing": "Simulation en cours…",
         "apply": "Appliquer la correspondance",
         "applying": "Application…",
-        "previewTitle": "Aperçu (aucune modification écrite) · correspondance v{{version}}",
+        "previewTitle": "Simulation (aucune modification écrite) · correspondance v{{version}}",
         "resultsTitle": "Exécutions appliquées",
         "noRuns": "Aucune correspondance n’a encore été appliquée à cette soumission.",
         "runLabel": "Exécution {{date}} · {{status}}",
@@ -440,7 +459,7 @@
         "saveFailed": "Impossible d’enregistrer la règle",
         "removeFailed": "Impossible de supprimer la règle",
         "publishFailed": "Impossible de publier la correspondance",
-        "previewFailed": "Impossible de générer l’aperçu",
+        "previewFailed": "Impossible d’exécuter la simulation",
         "applyFailed": "Impossible d’appliquer la correspondance",
         "applied": "Correspondance des réponses appliquée"
       }
@@ -489,7 +508,9 @@
       "formBehaviorConfigUpdated": "Configuration du comportement du formulaire mise à jour",
       "visibilityConfigUpdated": "Configuration de la visibilité mise à jour",
       "audienceUpdated": "Audience mise à jour",
-      "definitionDeleted": "Formulaire de demande de service supprimé"
+      "definitionDeleted": "Formulaire de demande de service supprimé",
+      "submissionCancelled": "Soumission annulée",
+      "submissionDeleted": "Soumission supprimée"
     },
     "error": {
       "loadFailed": "Échec du chargement des demandes de service",
@@ -514,7 +535,9 @@
       "visibilityInvalid": "JSON de visibilité non valide",
       "saveAllPartial": "Certaines sections n'ont pas pu être enregistrées : {{sections}}",
       "audienceSaveFailed": "Échec de la mise à jour de l'audience",
-      "deleteFailed": "Échec de la suppression du formulaire de demande de service"
+      "deleteFailed": "Échec de la suppression du formulaire de demande de service",
+      "submissionCancelFailed": "Échec de l'annulation de la soumission",
+      "submissionDeleteFailed": "Échec de la suppression de la soumission"
     }
   },
   "designer": {

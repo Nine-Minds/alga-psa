@@ -53,6 +53,20 @@ export interface AssetFact {
   updated_at: string;
 }
 
+/** Import provenance for an asset loaded from `migration_identity_mappings` (FR-K K7, FR-J J8). */
+export interface AssetImportSource {
+  /** Resolved source system slug (from `migration_jobs.source_system` or the mapping namespace prefix). */
+  source_system: string;
+  /** Human-readable display label for the source system (e.g. `Snipe-IT`, `ConnectWise PSA`). */
+  source_system_label?: string;
+  /** Record identifier in the source system (`migration_identity_mappings.source_record_id`), never an Alga UUID. */
+  source_id: string;
+  /** Mapping namespace (`migration_identity_mappings.namespace`). */
+  namespace: string;
+  /** Timestamp when the identity mapping was recorded. */
+  imported_at?: string;
+}
+
 export interface Asset {
   asset_id: string;
   /** Registry slug: a built-in or a custom tenant asset_type_registry type. */
@@ -67,10 +81,16 @@ export interface Asset {
   location_id?: string | null;
   /** The one contact this asset is assigned to (portal asset scope). */
   contact_name_id?: string | null;
+  /** Direct holder kind from the checkouts ledger (contact, user, location, asset, client). */
+  holder_kind?: CheckoutHolderKind | null;
+  /** Direct holder ID from the checkouts ledger. */
+  holder_id?: string | null;
   /** Display name of the assigned contact; read-only, joined on read. */
   contact_name?: string | null;
   /** The group this asset belongs to, when it has one; read-only. */
   group?: AssetGroupSummary | null;
+  /** Import provenance from `migration_identity_mappings`; read-only. */
+  import_sources?: AssetImportSource[];
   location?: string;
   purchase_date?: string;
   warranty_end_date?: string;
@@ -598,6 +618,8 @@ export interface AssetQueryParams {
   /** Only assets that are not in any group. */
   ungrouped_only?: boolean;
   search?: string;
+  /** Filter by imported source system record ID (`migration_identity_mappings.source_record_id`). */
+  source_id?: string;
   agent_status?: RmmAgentStatus;
   rmm_managed?: boolean;
   /** Last completed site audit verdict; 'never' means never audited. */
@@ -771,6 +793,56 @@ export interface AssetAssignment {
   asset_tag?: string | null;
   asset_type?: string | null;
   asset_status?: string | null;
+}
+
+// Checkouts ledger (FR-A A1)
+export type CheckoutItemKind = 'asset' | 'license' | 'product';
+
+export type CheckoutHolderKind = 'contact' | 'user' | 'location' | 'asset' | 'client';
+
+export type CheckoutSource =
+  | 'manual'
+  | 'api'
+  | 'rmm'
+  | 'bundle'
+  | 'import'
+  | 'merge'
+  | 'system'
+  | 'request'
+  | 'receiving'
+  | 'delivery'
+  | 'staging';
+
+export type CheckoutState = 'requested' | 'open' | 'closed' | 'rejected';
+
+export type CheckoutAcceptanceState = 'not_required' | 'pending' | 'accepted' | 'declined';
+
+export interface Checkout {
+  tenant: string;
+  checkout_id: string;
+  item_kind: CheckoutItemKind;
+  item_id: string;
+  quantity: number;
+  holder_kind: CheckoutHolderKind;
+  holder_id: string;
+  /** Owning client of the item (never the borrower). */
+  client_id: string;
+  checked_out_at: string;
+  checked_out_by: string | null;
+  expected_checkin_at: string | null;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
+  checkout_note: string | null;
+  checkin_note: string | null;
+  source: CheckoutSource;
+  state: CheckoutState;
+  requested_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejection_note: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  acceptance_request_id: string | null;
+  origin_stock_location_id: string | null;
 }
 
 // Asset status registry (tenant-managed lifecycle list)

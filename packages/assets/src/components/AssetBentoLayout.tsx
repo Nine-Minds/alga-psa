@@ -59,6 +59,7 @@ import {
 import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
 import { AssetSignedInUserRow } from './AssetSignedInUserRow';
@@ -373,6 +374,52 @@ export function AssetBentoLayout({
                       </span>
                     )}
                   />
+                ) : null}
+                {/* FR-K K7 / FR-J J8: import provenance from migration_identity_mappings; omitted when not imported. */}
+                {asset.import_sources && asset.import_sources.length > 0 ? (
+                  asset.import_sources.length === 1 ? (
+                    <BentoLabelValue
+                      id="asset-bento-import-source"
+                      label={t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      value={(
+                        <span className="inline-flex items-baseline justify-end gap-1.5 min-w-0">
+                          {(() => {
+                            const systemLabel = asset.import_sources[0].source_system_label
+                              || formatImportSourceSystem(asset.import_sources[0].source_system, asset.import_sources[0].namespace);
+                            return systemLabel ? <span className="truncate">{systemLabel}</span> : null;
+                          })()}
+                          <span className="font-mono text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                            {asset.import_sources[0].source_id}
+                          </span>
+                        </span>
+                      )}
+                    />
+                  ) : (
+                    <div id="asset-bento-import-source" className="space-y-1 min-w-0">
+                      <div className="text-[rgb(var(--color-text-500))]">
+                        {t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      </div>
+                      <div className="space-y-1">
+                        {asset.import_sources.map((source) => {
+                          const systemLabel = source.source_system_label
+                            || formatImportSourceSystem(source.source_system, source.namespace);
+                          return (
+                            <div
+                              key={`${source.namespace}:${source.source_id}`}
+                              className="flex items-baseline justify-between gap-2 min-w-0 text-xs"
+                            >
+                              <span className="font-medium text-[rgb(var(--color-text-800))] truncate">
+                                {systemLabel}
+                              </span>
+                              <span className="font-mono text-[rgb(var(--color-text-600))] flex-shrink-0">
+                                {source.source_id}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )
                 ) : null}
               </div>
             </BentoTile>

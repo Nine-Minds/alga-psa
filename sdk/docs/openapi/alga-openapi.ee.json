@@ -18864,7 +18864,8 @@
                 "enum": [
                   "pending",
                   "succeeded",
-                  "failed"
+                  "failed",
+                  "cancelled"
                 ]
               },
               "ticketId": {

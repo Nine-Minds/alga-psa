@@ -13,6 +13,7 @@ import { prepareAssetIdentity } from './assetNumbering';
 import { getAuthorizedAssetGroupSummary, getAssetGroupSummary } from './assetGroups';
 import { assertBillingProfileForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from './assetValidationMessages';
+import { getAssetImportSources } from './assetImportSources';
 
 export type AssetExtensionType = WorkstationAsset | NetworkDeviceAsset | ServerAsset | MobileDeviceAsset | PrinterAsset;
 
@@ -311,6 +312,8 @@ export function formatAssetForOutput(asset: any): Asset {
         } : undefined,
         // Ensure relationships is always an array
         relationships: Array.isArray(asset.relationships) ? asset.relationships : [],
+        // Preserve import provenance when loaded
+        ...(Array.isArray(asset.import_sources) ? { import_sources: asset.import_sources } : {}),
 
         // Format extension data based on asset type
         ...(asset.workstation && {
@@ -589,6 +592,9 @@ export async function getAssetWithExtensions(
             ? await getAssetGroupSummary(knex, tenant, asset_id)
             : null;
 
+    // FR-K K7 / FR-J J8: import provenance from migration_identity_mappings.
+    const importSources = await getAssetImportSources(knex, tenant, asset_id);
+
     // Get extension table data if applicable
     const extensionData = await getExtensionData(knex, tenant, asset_id, asset.asset_type);
 
@@ -632,6 +638,7 @@ export async function getAssetWithExtensions(
         },
         relationships: relationships || [],  // Ensure relationships is always an array
         group,
+        import_sources: importSources,
         // Add extension data under the appropriate key
         ...(extensionData ? {
             [asset.asset_type]: extensionData

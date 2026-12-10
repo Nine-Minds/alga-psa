@@ -165,7 +165,9 @@
       "assignedTo": "Toegewezen aan",
       "manufacturer": "Fabrikant",
       "model": "Model",
-      "group": "Groep"
+      "group": "Groep",
+      "importSource": "Importbron",
+      "moreImportSources": "+{{count}} meer"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Zoek op naam, tag of serienummer",
+      "searchPlaceholder": "Zoek op naam, tag, serienummer of bron-ID",
       "reset": "Opnieuw instellen",
       "status": "Status",
       "type": "Type",
@@ -228,13 +230,16 @@
         "missing": "Laatste controle: ontbrekend",
         "never": "Nooit gecontroleerd",
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
-      }
+      },
+      "sourceIdPlaceholder": "Bron-ID",
+      "sourceIdLabel": "Filteren op bron-ID"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Type: {{value}}",
       "client": "Klant: {{value}}",
-      "agent": "Medewerker: {{value}}"
+      "agent": "Medewerker: {{value}}",
+      "sourceId": "Bron-ID: {{value}}"
     },
     "types": {
       "workstation": "Werkstation",
@@ -253,7 +258,8 @@
       "agent_status": "status van agent",
       "client_name": "naam van de klant",
       "location": "locatie",
-      "actions": "acties"
+      "actions": "acties",
+      "import_source": "importbron"
     },
     "print": {
       "title": "Assets",
@@ -418,7 +424,8 @@
       "assignedTo": "Toegewezen aan",
       "group": "Groep",
       "groupSharedWorkspace": "{{name}} · gedeelde werkplek",
-      "groupBundle": "{{name}} · bundel"
+      "groupBundle": "{{name}} · bundel",
+      "importedFrom": "Geïmporteerd uit"
     },
     "typeDetails": {
       "workstation": "Details van het werkstation",
@@ -1869,7 +1876,8 @@
     "sharedWorkspace": "Gedeelde werkplek",
     "sharedWorkspaceValue": "{{name}} · {{count}} personen",
     "billingProfile": "Factureringsprofiel",
-    "lastAudited": "Laatst gecontroleerd"
+    "lastAudited": "Laatst gecontroleerd",
+    "importedFrom": "Geïmporteerd uit"
   },
   "assetTimeline": {
     "title": "Tijdlijn",

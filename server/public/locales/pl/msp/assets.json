@@ -165,7 +165,9 @@
       "assignedTo": "Przypisano do",
       "manufacturer": "Producent",
       "model": "Model",
-      "group": "Grupa"
+      "group": "Grupa",
+      "importSource": "Źródło importu",
+      "moreImportSources": "+{{count}} więcej"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Szukaj według nazwy, znacznika lub numeru seryjnego",
+      "searchPlaceholder": "Szukaj według nazwy, znacznika, numeru seryjnego lub identyfikatora źródłowego",
       "reset": "Resetuj",
       "status": "Status",
       "type": "Typ",
@@ -228,13 +230,16 @@
         "missing": "Ostatni wynik audytu: brakujący",
         "never": "Nigdy nie audytowano",
         "stale": "Nie audytowano od 90 dni"
-      }
+      },
+      "sourceIdPlaceholder": "Identyfikator źródłowy",
+      "sourceIdLabel": "Filtruj według identyfikatora źródłowego"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Typ: {{value}}",
       "client": "Klient: {{value}}",
-      "agent": "Agent monitorujący: {{value}}"
+      "agent": "Agent monitorujący: {{value}}",
+      "sourceId": "Identyfikator źródłowy: {{value}}"
     },
     "types": {
       "workstation": "Stacja robocza",
@@ -253,7 +258,8 @@
       "agent_status": "status agenta",
       "client_name": "nazwa klienta",
       "location": "lokalizacja",
-      "actions": "działania"
+      "actions": "działania",
+      "import_source": "źródło importu"
     },
     "print": {
       "title": "Zasoby",
@@ -418,7 +424,8 @@
       "assignedTo": "Przypisano do",
       "group": "Grupa",
       "groupSharedWorkspace": "{{name}} · wspólne stanowisko",
-      "groupBundle": "{{name}} · zestaw"
+      "groupBundle": "{{name}} · zestaw",
+      "importedFrom": "Zaimportowano z"
     },
     "typeDetails": {
       "workstation": "Szczegóły stacji roboczej",
@@ -1871,7 +1878,8 @@
     "sharedWorkspace": "Współdzielone stanowisko",
     "sharedWorkspaceValue": "{{name}} · {{count}} osób",
     "billingProfile": "Profil rozliczeniowy",
-    "lastAudited": "Ostatni audyt"
+    "lastAudited": "Ostatni audyt",
+    "importedFrom": "Zaimportowano z"
   },
   "assetTimeline": {
     "title": "Oś czasu",

@@ -38,10 +38,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 646 unique ordered names, including board notification rule escalations before rules', () => {
+  it('has 647 unique ordered names, including board notification rule escalations before rules', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(646);
-    expect(new Set(order).size).toBe(646);
+    expect(order).toHaveLength(647);
+    expect(new Set(order).size).toBe(647);
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
   });

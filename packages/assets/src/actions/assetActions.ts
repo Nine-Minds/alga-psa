@@ -138,6 +138,7 @@ import {
 import { isAssetAssigneeError, setAssetAssignee } from '../lib/assetAssignment';
 import { prepareAssetIdentity, claimAssetTag, normalizeAssetTag, assetTagClaimsRequired } from '../lib/assetNumbering';
 import { getAssetGroupSummariesForAssets, getAuthorizedAssetGroupSummariesForAssets, getAuthorizedAssetGroupSummary, getAssetGroupSummary, removeAssetFromAnyGroup } from '../lib/assetGroups';
+import { getAssetImportSources, getAssetImportSourcesForAssets } from '../lib/assetImportSources';
 import {
     ASSET_BILLING_PROFILE_UNAVAILABLE,
     assertBillingProfileForClient,
@@ -1960,12 +1961,19 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
         // F075: the Group column reads `asset.group`, so the page's summaries
         // are fetched in one batch rather than per row.
-        const groupSummaries = await getAuthorizedAssetGroupSummariesForAssets(
-            trx,
-            tenant,
-            user as AssetAuthUser,
-            pageAssets.map((asset) => asset.asset_id)
-        );
+        const [groupSummaries, importSourcesByAssetId] = await Promise.all([
+            getAuthorizedAssetGroupSummariesForAssets(
+                trx,
+                tenant,
+                user as AssetAuthUser,
+                pageAssets.map((asset) => asset.asset_id)
+            ),
+            getAssetImportSourcesForAssets(
+                trx,
+                tenant,
+                pageAssets.map((asset) => asset.asset_id)
+            ),
+        ]);
 
         // Logos only for the distinct clients on this page (one batched lookup).
         const pageClientIds = Array.from(new Set(
@@ -1990,6 +1998,7 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                         client_logo_url: clientLogoUrls.get(asset.client_id) ?? null,
                     },
                     group: groupSummaries.get(asset.asset_id) ?? null,
+                    import_sources: importSourcesByAssetId.get(asset.asset_id) ?? [],
                     relationships: [],  // Initialize empty array for relationships
                     ...(extensionData ? {
                         [asset.asset_type]: extensionData

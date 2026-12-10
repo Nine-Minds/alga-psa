@@ -22,6 +22,7 @@ export const AMP_COMPATIBILITY = {
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tickets: ['source_ticket_number'],
+  assets: ['asset_tag'],
 };
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

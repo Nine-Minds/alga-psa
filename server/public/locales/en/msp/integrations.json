@@ -3894,7 +3894,11 @@
           "saveChanges": "Save changes",
           "saveDraft": "Save draft",
           "saving": "Saving...",
-          "teamsActive": "Teams active"
+          "teamsActive": "Teams active",
+          "changeStatus": {
+            "label": "Change status",
+            "description": "Allow ticket status change quick actions."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3902,7 +3906,7 @@
             "label": "Activity notifications"
           },
           "channelBot": {
-            "description": "Allow the bot to respond when @mentioned in team channels. Bot replies (including ticket details) are visible to every channel member.",
+            "description": "Allow the bot to respond when @mentioned and post proactive interactive ticket cards in team channels. Channel messages and ticket details are visible to every channel member.",
             "label": "Channel bot"
           },
           "groupChatBot": {
@@ -3997,6 +4001,10 @@
           "slaRisk": {
             "description": "Notify technicians when SLA risk thresholds are reached.",
             "label": "SLA risk"
+          },
+          "newTicket": {
+            "label": "New tickets",
+            "description": "Notify technicians when new tickets are created."
           }
         },
         "package": {
@@ -4102,6 +4110,48 @@
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
             "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
+          },
+          "channelReadiness": {
+            "title": "Channel readiness & test ticket card",
+            "description": "Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.",
+            "check": "Check channel readiness",
+            "checking": "Checking...",
+            "error": "Failed to check Teams channel readiness",
+            "channelBotEnabled": "Channel bot enabled",
+            "channelBotDisabled": "Channel bot disabled",
+            "installedChannels": "{{count}} installed channels",
+            "noInstalledChannels": "No installed channels yet",
+            "permissionsTitle": "Graph channel-discovery permissions",
+            "remediationTitle": "Next steps"
+          },
+          "channelTest": {
+            "loadChannels": "Load channels",
+            "refreshChannels": "Refresh channels",
+            "loadingChannels": "Loading channels...",
+            "channelLabel": "Target Teams channel",
+            "channelPlaceholder": "Select a Teams channel",
+            "unnamedChannel": "Teams channel",
+            "sendButton": "Send test ticket card",
+            "sending": "Sending...",
+            "botInstalledBadge": "Bot installed",
+            "notInstalledBadge": "App not installed",
+            "notInstalledHint": "Install the AlgaPSA Teams app in this team before posting proactive ticket cards to this channel.",
+            "empty": "No Teams channels found yet. Install the AlgaPSA app in a team or grant Team.ReadBasic.All and Channel.ReadBasic.All permissions, then refresh channels.",
+            "errors": {
+              "loadChannels": "Failed to load Microsoft Teams channels",
+              "sendCard": "Failed to send Teams test ticket card"
+            },
+            "result": {
+              "sent": "Teams test ticket card sent.",
+              "sentToChannel": "Teams test ticket card sent to {{channel}}.",
+              "failed": "Teams test ticket card failed.",
+              "integrationInactive": "Activate the Teams integration before sending a test ticket card.",
+              "capabilityDisabled": "Enable the Channel bot capability before sending a test ticket card.",
+              "missingChannelId": "Select a Teams channel before sending a test ticket card.",
+              "duplicateDelivery": "The test ticket card was skipped as a duplicate delivery.",
+              "eeUnavailable": "Microsoft Teams integration is only available in Enterprise Edition.",
+              "skipped": "Teams test ticket card was skipped."
+            }
           }
         },
         "meetings": {
@@ -4149,7 +4199,8 @@
             "permissionGranted": "Granted",
             "permissionMissing": "Missing",
             "bot": "Validate Bot Framework connector",
-            "botOk": "Bot Framework credentials are valid ({{appId}})."
+            "botOk": "Bot Framework credentials are valid ({{appId}}).",
+            "channelDiscoveryTitle": "Channel discovery permissions (for Teams channel notifications)"
           },
           "activationBlocked": "Validate the Microsoft profile above before activating Teams.",
           "step": {
@@ -4223,7 +4274,8 @@
             "customer_reply": "Customer reply",
             "approval_request": "Approval request",
             "escalation": "Escalation",
-            "sla_risk": "SLA risk"
+            "sla_risk": "SLA risk",
+            "new_ticket": "New ticket"
           }
         },
         "auditLog": {

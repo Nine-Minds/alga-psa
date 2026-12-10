@@ -60,6 +60,9 @@ export class AmpPackageBuilder {
     this.manifest = manifest;
     try {
       this.db = openWritableDatabase(join(this.staging, 'data.sqlite'));
+      // Ephemeral staging file discarded once packed into the ZIP: skip disk
+      // journal/sync barriers while rows stream in.
+      this.db.exec('PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF;');
       this.db.exec(AMP_SCHEMA_SQL);
       return this;
     } catch (error) { this.abort(); throw error; }

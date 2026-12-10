@@ -27,15 +27,27 @@ import { executeMigrationJob } from '../../../lib/migrations/migrationActions';
 
 describe('executeMigrationJob dispatch', () => {
   let row: Record<string, unknown>;
+  let unresolvedConflict: Record<string, unknown> | undefined;
 
   beforeEach(() => {
     vi.resetAllMocks();
     row = { migration_job_id: 'migration-1', state: 'ready', job_id: null, queued_at: null };
+    unresolvedConflict = undefined;
     mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
     mocks.hasPermission.mockResolvedValue(true);
     mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' } } });
     mocks.tenantDb.mockReturnValue({ table: mocks.table });
-    mocks.table.mockReturnValue({ where: mocks.where });
+    mocks.table.mockImplementation((tableName: string) => {
+      if (tableName === 'migration_staged_records') {
+        return {
+          where: (filters: Record<string, unknown>) => ({
+            first: async () =>
+              filters.planned_outcome === 'conflict' ? unresolvedConflict : undefined,
+          }),
+        };
+      }
+      return { where: mocks.where };
+    });
     mocks.where.mockImplementation((filters: Record<string, unknown>) => ({
       first: async () => ({ ...row }),
       update: async (values: Record<string, unknown>) => {
@@ -47,6 +59,17 @@ describe('executeMigrationJob dispatch', () => {
     }));
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
+  });
+
+  it('rejects dispatch when unresolved reconciliation conflicts remain', async () => {
+    unresolvedConflict = { migration_staged_record_id: 'staged-conflict-1' };
+
+    await expect(executeMigrationJob('migration-1')).rejects.toThrow(
+      'All reconciliation conflicts must be resolved before running the migration.'
+    );
+
+    expect(mocks.scheduleJob).not.toHaveBeenCalled();
+    expect(row.state).toBe('ready');
   });
 
   it('schedules the migration payload and records/returns the runner job ID', async () => {

@@ -188,8 +188,10 @@ function splitFullName(value: string): { firstName: string; lastName: string } |
  * and rows that are empty, missing a required column, or duplicate an earlier
  * source id are skipped with a warning diagnostic. After all files are
  * processed, mapped reference columns (which carry SOURCE ids of the target
- * entity) are rewritten to the target's `package_record_id`; unresolvable
- * references are left as-is for the validator to flag, plus a warning.
+ * entity) are rewritten to the target's `package_record_id`. A reference to a
+ * row this converter skipped is cleared, or takes its own row with it when the
+ * reference is required; any other unresolvable reference is left as-is for
+ * the validator to flag, plus a warning.
  */
 export function buildEntityRows(
   inputs: EntityRowsInput[],
@@ -198,7 +200,8 @@ export function buildEntityRows(
 ): BuiltEntityRows {
   const built = new Map<AmpEntityType, BuiltRecord[]>();
   const idsByEntity = new Map<AmpEntityType, Set<string>>();
-  const customFieldValues: AmpCustomFieldValueRecord[] = [];
+  const skippedIdsByEntity = new Map<AmpEntityType, Set<string>>();
+  let customFieldValues: AmpCustomFieldValueRecord[] = [];
   let customFieldId = 0;
 
   for (const input of inputs) {
@@ -206,12 +209,20 @@ export function buildEntityRows(
     built.set(input.entityType, records);
     const ids = idsByEntity.get(input.entityType) ?? new Set<string>();
     idsByEntity.set(input.entityType, ids);
-    const consumer = createRowConsumer(input, namespace, diagnostics, ids, records, customFieldValues, () => ++customFieldId);
+    const skippedIds = skippedIdsByEntity.get(input.entityType) ?? new Set<string>();
+    skippedIdsByEntity.set(input.entityType, skippedIds);
+    const consumer = createRowConsumer(input, namespace, diagnostics, ids, records, customFieldValues, () => ++customFieldId, skippedIds);
     for (const row of input.rows) consumer.consume(row);
     consumer.finish();
   }
 
-  rewriteReferences(built, idsByEntity, diagnostics);
+  const dropped = dropRowsRequiringSkippedRecords(built, idsByEntity, skippedIdsByEntity, diagnostics);
+  if (dropped.size > 0) {
+    customFieldValues = customFieldValues.filter(
+      (value) => !dropped.has(`${value.entity_type}:${value.entity_package_record_id}`)
+    );
+  }
+  rewriteReferences(built, idsByEntity, skippedIdsByEntity, diagnostics);
 
   const entityRows: Partial<Record<AmpEntityType, AmpRecord[]>> = {};
   const rowCounts: Record<string, number> = {};
@@ -253,9 +264,72 @@ function validateMapping(input: Omit<EntityRowsInput, 'rows'>): void {
   }
 }
 
+/**
+ * A row whose required reference points at a skipped row cannot be written
+ * either. Dropping it can orphan further rows, so this repeats until stable.
+ * Returns the dropped rows as `<entity>:<package_record_id>`.
+ */
+function dropRowsRequiringSkippedRecords(
+  built: Map<AmpEntityType, BuiltRecord[]>,
+  idsByEntity: Map<AmpEntityType, Set<string>>,
+  skippedIdsByEntity: Map<AmpEntityType, Set<string>>,
+  diagnostics: CsvConversionDiagnostic[]
+): Set<string> {
+  const dropped = new Set<string>();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [entityType, records] of built) {
+      const required = AMP_ENTITY_REFERENCES[entityType].filter((reference) => reference.required);
+      if (required.length === 0) {
+        continue;
+      }
+      const kept = records.filter(({ record, sourceRow, label }) => {
+        const broken = required.find((reference) => {
+          const value = record[reference.column];
+          if (typeof value !== 'string' || value.length === 0) {
+            return false;
+          }
+          const target = `${reference.targetTable}-${value}`;
+          return (
+            !idsByEntity.get(reference.targetTable)?.has(target) &&
+            skippedIdsByEntity.get(reference.targetTable)?.has(target) === true
+          );
+        });
+        if (!broken) {
+          return true;
+        }
+        const packageRecordId = String(record.package_record_id);
+        idsByEntity.get(entityType)?.delete(packageRecordId);
+        const skipped = skippedIdsByEntity.get(entityType) ?? new Set<string>();
+        skippedIdsByEntity.set(entityType, skipped);
+        skipped.add(packageRecordId);
+        dropped.add(`${entityType}:${packageRecordId}`);
+        diagnostics.push({
+          severity: 'warning',
+          code: 'CSV_REFERENCED_ROW_SKIPPED',
+          message:
+            `${label} row ${sourceRow}: "${broken.column}" value "${String(record[broken.column])}" points at a ` +
+            `${broken.targetTable} row that was skipped; the row was skipped.`,
+          entityType,
+          sourceRow,
+          params: { feed: label, column: broken.column, value: String(record[broken.column]), target: broken.targetTable },
+        });
+        return false;
+      });
+      if (kept.length !== records.length) {
+        built.set(entityType, kept);
+        changed = true;
+      }
+    }
+  }
+  return dropped;
+}
+
 function rewriteReferences(
   built: Map<AmpEntityType, BuiltRecord[]>,
   idsByEntity: Map<AmpEntityType, Set<string>>,
+  skippedIdsByEntity: Map<AmpEntityType, Set<string>>,
   diagnostics: CsvConversionDiagnostic[]
 ): void {
   for (const [entityType, records] of built) {
@@ -269,6 +343,18 @@ function rewriteReferences(
         const rewritten = `${reference.targetTable}-${value}`;
         if (idsByEntity.get(reference.targetTable)?.has(rewritten)) {
           record[reference.column] = rewritten;
+        } else if (!reference.required && skippedIdsByEntity.get(reference.targetTable)?.has(rewritten)) {
+          delete record[reference.column];
+          diagnostics.push({
+            severity: 'warning',
+            code: 'CSV_REFERENCE_CLEARED',
+            message:
+              `${label} row ${sourceRow}: "${reference.column}" value "${value}" points at a ` +
+              `${reference.targetTable} row that was skipped; the reference was cleared.`,
+            entityType,
+            sourceRow,
+            params: { feed: label, column: reference.column, value, target: reference.targetTable },
+          });
         } else {
           diagnostics.push({
             severity: 'warning',
@@ -293,6 +379,7 @@ function createRowConsumer(
   records: { push(record: BuiltRecord): unknown },
   customFieldValues: { push(record: AmpCustomFieldValueRecord): unknown },
   nextCustomFieldId: () => number,
+  skipped: { add(id: string): unknown },
 ) {
   validateMapping(input);
   const { entityType, label, mapping } = input;
@@ -334,7 +421,8 @@ function createRowConsumer(
         if (typeof raw !== 'string') {
           continue;
         }
-        const trimmed = raw.trim();
+        // NUL survives neither SQLite text nor Postgres, so it cannot be part of the hashed content.
+        const trimmed = raw.replace(/\u0000/g, '').trim();
         if (trimmed.length > 0) {
           values.set(header, trimmed);
         }
@@ -500,6 +588,7 @@ function createRowConsumer(
           `required column(s) ${missingColumns.join(', ')} are missing; the row was skipped.`,
           { columns: missingColumns.join(', ') }
         );
+        skipped.add(`${entityType}-${String(sourceRecordId)}`);
         return;
       }
 
@@ -574,8 +663,11 @@ export async function appendEntityRows(
 ): Promise<Record<string, number>> {
   const db = builder.stagingDatabase;
   db.exec('CREATE TEMP TABLE row_origins (sequence INTEGER PRIMARY KEY, entity TEXT, id TEXT, source_row INTEGER, label TEXT, UNIQUE(entity, id))');
+  db.exec('CREATE TEMP TABLE skipped_ids (entity TEXT, id TEXT, UNIQUE(entity, id))');
   const lookup = db.prepare('SELECT 1 FROM row_origins WHERE entity = ? AND id = ?');
   const origin = db.prepare('INSERT INTO row_origins (entity, id, source_row, label) VALUES (?, ?, ?, ?)');
+  const skipLookup = db.prepare('SELECT 1 FROM skipped_ids WHERE entity = ? AND id = ?');
+  const skipInsert = db.prepare('INSERT OR IGNORE INTO skipped_ids (entity, id) VALUES (?, ?)');
   let customFieldId = 0;
   const rowCounts: Record<string, number> = {};
   for (const input of inputs) {
@@ -595,10 +687,58 @@ export async function appendEntityRows(
         if (batch.length >= 500) flush();
       } },
       { push: record => { custom.push(record as unknown as Record<string, unknown>); if (custom.length >= 500) { builder.appendRows('custom_field_values', custom); custom = []; } } },
-      () => ++customFieldId);
+      () => ++customFieldId,
+      { add: id => skipInsert.run(table, id) });
     for await (const row of input.rows) consumer.consume(row);
     consumer.finish();
     flush();
+  }
+  // A row whose required reference points at a skipped row cannot be written
+  // either; dropping it can orphan further rows, so this repeats until stable.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const table of Object.keys(rowCounts) as AmpEntityType[]) {
+      const required = AMP_ENTITY_REFERENCES[table].filter(reference => reference.required);
+      if (!required.length) continue;
+      const deleteRow = db.prepare(`DELETE FROM ${table} WHERE package_record_id = ?`);
+      const deleteCustom = db.prepare('DELETE FROM custom_field_values WHERE entity_type = ? AND entity_package_record_id = ?');
+      const deleteOrigin = db.prepare('DELETE FROM row_origins WHERE entity = ? AND id = ?');
+      for (const reference of required) {
+        let after = 0;
+        const select = db.prepare(
+          `SELECT r.package_record_id AS id, o.sequence AS origin_sequence, o.source_row AS origin_source_row, o.label AS origin_label, r."${reference.column}" AS value ` +
+          `FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id ` +
+          `WHERE o.entity = ? AND o.sequence > ? AND r."${reference.column}" IS NOT NULL AND r."${reference.column}" != '' ORDER BY o.sequence LIMIT 500`
+        );
+        for (;;) {
+          const batch = select.all(table, after) as Record<string, unknown>[];
+          if (!batch.length) break;
+          db.exec('BEGIN');
+          try {
+            for (const row of batch) {
+              after = Number(row.origin_sequence);
+              const value = String(row.value);
+              const targetId = `${reference.targetTable}-${value}`;
+              if (lookup.get(reference.targetTable, targetId) || !skipLookup.get(reference.targetTable, targetId)) continue;
+              deleteRow.run(row.id);
+              deleteCustom.run(table, row.id);
+              deleteOrigin.run(table, row.id);
+              skipInsert.run(table, row.id);
+              rowCounts[table] -= 1;
+              changed = true;
+              diagnostics.push({
+                severity: 'warning', code: 'CSV_REFERENCED_ROW_SKIPPED',
+                message: `${row.origin_label} row ${row.origin_source_row}: "${reference.column}" value "${value}" points at a ${reference.targetTable} row that was skipped; the row was skipped.`,
+                entityType: table, sourceRow: Number(row.origin_source_row),
+                params: { feed: String(row.origin_label), column: reference.column, value, target: reference.targetTable },
+              });
+            }
+            db.exec('COMMIT');
+          } catch (error) { db.exec('ROLLBACK'); throw error; }
+        }
+      }
+    }
   }
   // Preserve the old table/row/reference diagnostic ordering while updating
   // bounded batches. Rewriting only starts after every source file is present.
@@ -608,6 +748,7 @@ export async function appendEntityRows(
     let after = 0;
     const select = db.prepare(`SELECT r.*, o.sequence AS origin_sequence, o.source_row AS origin_source_row, o.label AS origin_label FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`);
     const updates = references.map(ref => db.prepare(`UPDATE ${table} SET "${ref.column}" = ? WHERE package_record_id = ?`));
+    const clears = references.map(ref => db.prepare(`UPDATE ${table} SET "${ref.column}" = NULL WHERE package_record_id = ?`));
     for (;;) {
       const batch = select.all(table, after) as Record<string, unknown>[];
       if (!batch.length) break;
@@ -619,13 +760,24 @@ export async function appendEntityRows(
             const value = row[reference.column];
             if (typeof value !== 'string' || !value.length) continue;
             const rewritten = `${reference.targetTable}-${value}`;
-            if (lookup.get(reference.targetTable, rewritten)) updates[index].run(rewritten, row.package_record_id);
-            else diagnostics.push({
-              severity: 'warning', code: 'CSV_UNRESOLVED_REFERENCE',
-              message: `${row.origin_label} row ${row.origin_source_row}: "${reference.column}" value "${value}" does not match any ${reference.targetTable} source_record_id; the value was left as-is.`,
-              entityType: table, sourceRow: Number(row.origin_source_row),
-              params: { feed: String(row.origin_label), column: reference.column, value, target: reference.targetTable },
-            });
+            if (lookup.get(reference.targetTable, rewritten)) {
+              updates[index].run(rewritten, row.package_record_id);
+            } else if (!reference.required && skipLookup.get(reference.targetTable, rewritten)) {
+              clears[index].run(row.package_record_id);
+              diagnostics.push({
+                severity: 'warning', code: 'CSV_REFERENCE_CLEARED',
+                message: `${row.origin_label} row ${row.origin_source_row}: "${reference.column}" value "${value}" points at a ${reference.targetTable} row that was skipped; the reference was cleared.`,
+                entityType: table, sourceRow: Number(row.origin_source_row),
+                params: { feed: String(row.origin_label), column: reference.column, value, target: reference.targetTable },
+              });
+            } else {
+              diagnostics.push({
+                severity: 'warning', code: 'CSV_UNRESOLVED_REFERENCE',
+                message: `${row.origin_label} row ${row.origin_source_row}: "${reference.column}" value "${value}" does not match any ${reference.targetTable} source_record_id; the value was left as-is.`,
+                entityType: table, sourceRow: Number(row.origin_source_row),
+                params: { feed: String(row.origin_label), column: reference.column, value, target: reference.targetTable },
+              });
+            }
           }
         }
         db.exec('COMMIT');

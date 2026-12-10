@@ -11,6 +11,7 @@ import {
   type DiagnosticsStepDefinition,
   type DiagnosticsStepStatus,
 } from '@alga-psa/shared/services/diagnostics';
+import type { ChatTicketCardPayload } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 
 import {
   resolveTeamsRecipientLink,
@@ -29,6 +30,14 @@ import {
   type BotCredentialSource,
 } from '../../teams/bot/teamsBotCredentials';
 import type { TeamsBotResponseActivity } from '../../teams/bot/teamsBotHandler';
+import { getTeamsAvailability } from '../../teams/teamsAvailability';
+import {
+  discoverTeamsChannels,
+  normalizeTeamsDisplayLabel,
+  type DiscoverTeamsChannelsResult,
+  type TeamsChannelDiscoveryRemediation,
+  type TeamsDiscoveredChannel,
+} from '../../teams/teamsChannelDiscovery';
 import { resolveTeamsRecordingsWebhookUrl } from '../../meetings/artifactSubscriptions';
 
 type TeamsTestMessageSkipReason =
@@ -56,6 +65,33 @@ export type TeamsTestMessageResult =
       errorMessage: string;
       detail: string;
       deliveryId: string | null;
+    };
+
+export interface SendTeamsTestChannelCardInput {
+  channelId: string;
+  containerId?: string | null;
+  displayName?: string | null;
+}
+
+export type TeamsTestChannelCardResult =
+  | {
+      status: 'sent';
+      detail: string;
+      providerMessageId: string | null;
+    }
+  | {
+      status: 'skipped';
+      reason: string;
+      detail: string;
+      providerMessageId: null;
+    }
+  | {
+      status: 'failed';
+      detail: string;
+      providerMessageId: null;
+      errorCode: string;
+      errorMessage: string;
+      retryable: boolean;
     };
 
 interface TeamsIntegrationRow {
@@ -958,5 +994,144 @@ export async function runTeamsDiagnosticsImpl(
   };
 }
 
+const TEST_CHANNEL_CARD_NIL_TICKET_ID = '00000000-0000-0000-0000-000000000000';
+
+function mapTestChannelCardSkipDetail(reason: string): string {
+  switch (reason) {
+    case 'integration_inactive':
+      return 'Activate the Microsoft Teams integration before sending a test ticket card.';
+    case 'capability_disabled':
+      return 'Enable the Channel Bot capability in Microsoft Teams integration settings before sending a test ticket card.';
+    case 'missing_channel_id':
+      return 'Select a Microsoft Teams channel before sending a test ticket card.';
+    case 'duplicate_delivery':
+      return 'The test ticket card was skipped as a duplicate delivery.';
+    default:
+      return `Teams test ticket card skipped (${reason}).`;
+  }
+}
+
+export async function sendTeamsTestChannelCardImpl(
+  user: unknown,
+  { tenant }: { tenant: string },
+  input: SendTeamsTestChannelCardInput
+): Promise<TeamsTestChannelCardResult> {
+  await assertCanManageTeamsSettings(user as any);
+
+  const availability = await getTeamsAvailability({
+    tenantId: tenant,
+    userId: normalizeString((user as any)?.user_id),
+  });
+  if (availability.enabled === false) {
+    return {
+      status: 'skipped',
+      reason: availability.reason,
+      detail: availability.message,
+      providerMessageId: null,
+    };
+  }
+
+  const channelId = normalizeString(input?.channelId);
+  if (!channelId) {
+    return {
+      status: 'failed',
+      detail: 'Select a Microsoft Teams channel before sending a test ticket card.',
+      providerMessageId: null,
+      errorCode: 'invalid_channel_id',
+      errorMessage: 'A target Microsoft Teams channel ID is required.',
+      retryable: false,
+    };
+  }
+
+  const containerId = normalizeString(input?.containerId) || null;
+  const displayName = normalizeTeamsDisplayLabel(input?.displayName);
+
+  const {
+    MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+    microsoftTeamsChatChannelProvider,
+  } = await import('../../notifications/teamsChatChannelProvider');
+
+  const payload: ChatTicketCardPayload = {
+    eventKind: 'ticket_created',
+    tenantId: tenant,
+    ticket: {
+      ticketId: TEST_CHANNEL_CARD_NIL_TICKET_ID,
+      ticketNumber: 'TEST-0001',
+      title: 'AlgaPSA Teams channel test card',
+      statusName: 'New',
+      priorityName: 'Normal',
+      clientName: 'Diagnostic Test',
+      assignedTo: null,
+    },
+    destination: {
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      channelId,
+      containerId,
+      displayName,
+    },
+    dedupeKey: `teams-test-channel-card:${crypto.randomUUID()}`,
+  };
+
+  const delivery = await microsoftTeamsChatChannelProvider.sendTicketCard(payload);
+  if (delivery.status === 'delivered') {
+    return {
+      status: 'sent',
+      detail: displayName
+        ? `Teams test ticket card sent to ${displayName}.`
+        : 'Teams test ticket card sent.',
+      providerMessageId: delivery.providerMessageId ?? null,
+    };
+  }
+
+  if (delivery.status === 'skipped') {
+    return {
+      status: 'skipped',
+      reason: delivery.reason,
+      detail: mapTestChannelCardSkipDetail(delivery.reason),
+      providerMessageId: null,
+    };
+  }
+
+  return {
+    status: 'failed',
+    detail: delivery.errorMessage || 'Teams test ticket card failed.',
+    providerMessageId: null,
+    errorCode: delivery.errorCode,
+    errorMessage: delivery.errorMessage,
+    retryable: delivery.retryable,
+  };
+}
+
+export type {
+  DiscoverTeamsChannelsResult,
+  TeamsChannelDiscoveryRemediation,
+  TeamsDiscoveredChannel,
+};
+
+export async function listTeamsDiagnosticChannelsImpl(
+  user: unknown,
+  { tenant }: { tenant: string },
+  _input: Record<string, never> = {}
+): Promise<DiscoverTeamsChannelsResult> {
+  await assertCanManageTeamsSettings(user as any);
+
+  const availability = await getTeamsAvailability({
+    tenantId: tenant,
+    userId: normalizeString((user as any)?.user_id),
+  });
+  if (availability.enabled === false) {
+    return {
+      status: 'profile_not_ready',
+      channels: [],
+      remediation: null,
+      errorMessage: availability.message,
+    };
+  }
+
+  return discoverTeamsChannels({ tenantId: tenant });
+}
+
+export const listTeamsDiagnosticChannels = withAuth(listTeamsDiagnosticChannelsImpl);
 export const sendTeamsTestMessage = withAuth(sendTeamsTestMessageImpl);
+export const sendTeamsTestChannelCardAction = withAuth(sendTeamsTestChannelCardImpl);
 export const runTeamsDiagnostics = withAuth(runTeamsDiagnosticsImpl);

@@ -32,7 +32,7 @@
   {
     "id": "T006",
     "description": "Unit/integration (S3): Teams personal notification delivery classifies MSP customer-reply ticket-comment-added and ticket-board-customer-reply as customer_reply, skips client-portal ticket-comment-added-client, and maps ticket-created, ticket-board-created, ticket-team-assigned, ticket-additional-agent-assigned, and ticket-board-unassigned-escalation to their target categories.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F012", "F013"]
   },
   {
@@ -68,13 +68,13 @@
   {
     "id": "T012",
     "description": "Unit/integration (S7): teamsChannelDiscovery lists Graph teams and channels, merges bot-installed teams_conversation_references, surfaces structured 403 missing-permission remediation, and teamsDiagnosticsActions executes sendTeamsTestChannelCardAction.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F022", "F026"]
   },
   {
     "id": "T013",
     "description": "DB integration (S7): MicrosoftTeamsChatChannelProvider and buildProactiveTicketChannelCard render Adaptive Card v1.5 with all 5 inline actions and unassigned-acknowledgment copy, post proactively to channels (and Bot DM cards), record destination_type = 'channel' rows in teams_notification_deliveries idempotently, and record actionable errors when the bot is missing from a team.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F023", "F024", "F025"]
   },
   {
@@ -92,31 +92,31 @@
   {
     "id": "T016",
     "description": "DB integration (S8): Teams bot handler executes Claim & Acknowledge and Assign picker submits from channel and DM cards as the clicking user's linked Alga identity, updates the card in place via updateBotActivity with acknowledged state, blocks unlinked/unauthorized users, and returns a non-destructive conflict message on concurrent double-claim.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F031", "F034"]
   },
   {
     "id": "T017",
     "description": "DB integration (S8): Teams bot handler executes inline Change Status (updating card in place and surfacing close-rule errors cleanly) and inline Add Note / Reply to Customer submits (creating internal vs. public comments with permission enforcement and refreshing card activity).",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F032", "F033"]
   },
   {
     "id": "T018",
     "description": "UI component (S9): BoardsSettingsNotifications renders and saves customer-reply trigger, unassigned escalation inputs with acknowledgment copy, filter controls, Email and In-App & Mobile Push toggles, and provider-agnostic Chat Channel picker with human-readable labels (no raw IDs; hidden in CE when providers list is empty).",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F035", "F036"]
   },
   {
     "id": "T019",
     "description": "UI component (S9): TeamsIntegrationSettings toggles channel_bot, new_ticket category, and change_status allowed action, displays Graph channel-discovery permission diagnostics, and invokes the Send test ticket card diagnostic flow.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F037"]
   },
   {
     "id": "T020",
     "description": "E2E smoke (S9): MSP admin configures a filtered Board Notification Rule targeting a Teams channel (Email off, Push on) plus unassigned escalation threshold, triggers an unassigned customer ticket, and verifies settings persistence, clean UI copy with no raw IDs, and docs accuracy.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F035", "F036", "F037", "F038"]
   }
 ]

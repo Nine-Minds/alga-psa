@@ -292,8 +292,17 @@
       "title": "Envios",
       "empty": "Ainda não há envios para esta definição.",
       "viewDetail": "Ver detalhes",
+      "cancel": "Cancelar solicitação",
+      "delete": "Excluir",
       "detailTitle": "Detalhes do envio",
       "submissionId": "ID de envio",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pendente",
+        "succeeded": "Concluído",
+        "failed": "Com falha",
+        "cancelled": "Cancelado"
+      },
       "requesterUser": "Usuário solicitante",
       "client": "Cliente",
       "contact": "Contato",
@@ -308,10 +317,20 @@
       "historyTitle": "Histórico",
       "historyEmpty": "Nenhum histórico registrado para este envio.",
       "historyActor": "por {{actor}}",
+      "deleteDialog": {
+        "title": "Excluir envio",
+        "message": "“{{name}}” será removido permanentemente, junto com seus anexos e suas execuções de mapeamento. A pessoa solicitante deixará de vê-lo. Esta ação não pode ser desfeita.",
+        "confirm": "Excluir envio"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Esta solicitação tem um pagamento do Stripe em andamento e precisa ser mantida para que o pagamento possa ser vinculado a ela. Em vez disso, cancele a solicitação.",
+        "licenseOrderLicenseIssued": "Esta solicitação contém os dados da licença emitida e precisa ser mantida. Em vez disso, cancele a solicitação."
+      },
       "historyOperations": {
         "service_request_submission_created": "Envio criado",
         "service_request_submission_execution_succeeded": "Execução bem-sucedida",
         "service_request_submission_execution_failed": "Falha na execução",
+        "service_request_submission_cancelled": "Envio cancelado",
         "service_request_submission_mapping_applied": "Mapeamento de respostas aplicado",
         "service_request_submission_mapping_field_applied": "Campo mapeado atualizado",
         "service_request_submission_mapping_field_failed": "Falha no campo mapeado"
@@ -320,11 +339,11 @@
         "title": "Mapeamento de respostas",
         "description": "Aplique o mapeamento de respostas publicado para atualizar a conta e os seus ativos a partir desta submissão. A resposta original nunca é alterada.",
         "noPublishedMapping": "Não há mapeamento de respostas publicado para esta definição. Publique um na secção «Mapeamento de respostas» acima.",
-        "preview": "Pré-visualizar",
-        "previewing": "A pré-visualizar…",
+        "preview": "Simulação",
+        "previewing": "Simulando…",
         "apply": "Aplicar mapeamento",
         "applying": "A aplicar…",
-        "previewTitle": "Pré-visualização (sem alterações gravadas) · mapeamento v{{version}}",
+        "previewTitle": "Simulação (sem alterações gravadas) · mapeamento v{{version}}",
         "resultsTitle": "Execuções aplicadas",
         "noRuns": "Ainda não foi aplicado nenhum mapeamento a esta submissão.",
         "runLabel": "Execução {{date}} · {{status}}",
@@ -440,7 +459,7 @@
         "saveFailed": "Não foi possível guardar a regra",
         "removeFailed": "Não foi possível remover a regra",
         "publishFailed": "Não foi possível publicar o mapeamento",
-        "previewFailed": "Não foi possível pré-visualizar o mapeamento",
+        "previewFailed": "Não foi possível simular o mapeamento",
         "applyFailed": "Não foi possível aplicar o mapeamento",
         "applied": "Mapeamento de respostas aplicado"
       }
@@ -489,7 +508,9 @@
       "formBehaviorConfigUpdated": "Configuração de comportamento do formulário atualizada",
       "visibilityConfigUpdated": "Configuração de visibilidade atualizada",
       "audienceUpdated": "Público-alvo atualizado",
-      "definitionDeleted": "Formulário de solicitação de serviço excluído"
+      "definitionDeleted": "Formulário de solicitação de serviço excluído",
+      "submissionCancelled": "Envio cancelado",
+      "submissionDeleted": "Envio excluído"
     },
     "error": {
       "loadFailed": "Falha ao carregar solicitações de serviço",
@@ -514,7 +535,9 @@
       "visibilityInvalid": "Visibilidade JSON inválida",
       "saveAllPartial": "Algumas seções não puderam ser salvas: {{sections}}",
       "audienceSaveFailed": "Falha ao atualizar o público-alvo",
-      "deleteFailed": "Falha ao excluir o formulário de solicitação de serviço"
+      "deleteFailed": "Falha ao excluir o formulário de solicitação de serviço",
+      "submissionCancelFailed": "Falha ao cancelar o envio",
+      "submissionDeleteFailed": "Falha ao excluir o envio"
     }
   },
   "designer": {

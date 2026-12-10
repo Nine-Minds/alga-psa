@@ -14,7 +14,7 @@ import {
   mspManagerEntityCoverage,
   type MspManagerFeed,
 } from './feeds';
-import { MspManagerMissingFeedsError, readFeedFile, readWorkbookFeeds, type FeedFile, type WorkbookFeedSpec } from './read';
+import { MspManagerMissingFeedsError, describeWorkbookGaps, readFeedFile, readWorkbookFeeds, type FeedFile, type WorkbookFeedSpec } from './read';
 import { emailDomain, emailLocalPart, htmlToPlainText, looksLikeHtml, odataDatePart } from './values';
 
 /**
@@ -121,7 +121,8 @@ export const mspManagerODataConnector: AmpConnector = {
 
     const extraDiagnostics: CsvConversionDiagnostic[] = [];
     // Feeds saved together as one workbook; a per-feed file may not duplicate a sheet.
-    const workbook = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS);
+    const workbookFeeds = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS);
+    const workbook = workbookFeeds.feeds;
     const users = await readUsers(inputDir, workbook, extraDiagnostics);
 
     const files = new Map<string, FeedFile>();
@@ -135,6 +136,9 @@ export const mspManagerODataConnector: AmpConnector = {
       files.set(feed.feed, file);
     }
     if (missing.length > 0) {
+      if (workbookFeeds.workbook) {
+        throw new MspManagerMissingFeedsError(describeWorkbookGaps(workbookFeeds, missing), missing);
+      }
       throw new MspManagerMissingFeedsError(
         `MSP Manager dump directory ${inputDir} is missing feed(s): ${missing.join(', ')}. ` +
           `Expected ${MSPMANAGER_FEEDS.map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +

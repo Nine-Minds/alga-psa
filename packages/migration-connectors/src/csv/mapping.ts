@@ -8,8 +8,8 @@ import { streamSpreadsheet } from './parse';
 type AliasTable = Record<string, string>;
 
 /**
- * Asset aliases, keyed by normalized header. Preserves the legacy asset
- * spellings; the dead `asset tag` entry is deliberately not carried over.
+ * Asset aliases, keyed by normalized header. Preserves legacy asset spellings
+ * and maps `asset_tag` / `asset tag` onto the canonical `asset_tag` column.
  */
 const ASSET_ALIASES: AliasTable = {
   asset_type: 'asset_type_name',
@@ -17,6 +17,7 @@ const ASSET_ALIASES: AliasTable = {
   hostname: 'name',
   serial_number: 'serial_number',
   serial: 'serial_number',
+  asset_tag: 'asset_tag',
 };
 
 /**

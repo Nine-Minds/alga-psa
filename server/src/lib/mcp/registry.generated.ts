@@ -37613,7 +37613,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "enum": [
                 "pending",
                 "succeeded",
-                "failed"
+                "failed",
+                "cancelled"
               ]
             },
             "ticketId": {

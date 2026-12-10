@@ -79,6 +79,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
     pending: t('myRequests.statuses.pending'),
     succeeded: t('myRequests.statuses.succeeded'),
     failed: t('myRequests.statuses.failed'),
+    cancelled: t('myRequests.statuses.cancelled'),
   });
   const unnamedAttachmentLabel = t('submissionDetail.unnamedAttachment');
   // Answers read back in the client's own language, the way the ticket this request created
