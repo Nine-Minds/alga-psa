@@ -165,7 +165,9 @@
       "assignedTo": "Zugewiesen an",
       "manufacturer": "Hersteller",
       "model": "Modell",
-      "group": "Gruppe"
+      "group": "Gruppe",
+      "importSource": "Importquelle",
+      "moreImportSources": "+{{count}} weitere"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Suchen Sie nach Name, Tag oder Seriennummer",
+      "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
       "reset": "Zurücksetzen",
       "status": "Status",
       "type": "Typ",
@@ -228,13 +230,16 @@
         "missing": "Letzte Inventur: fehlend",
         "never": "Noch keine Inventur",
         "stale": "Seit 90 Tagen keine Inventur"
-      }
+      },
+      "sourceIdPlaceholder": "Quell-ID",
+      "sourceIdLabel": "Nach Quell-ID filtern"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Typ: {{value}}",
       "client": "Kunde: {{value}}",
-      "agent": "Agent: {{value}}"
+      "agent": "Agent: {{value}}",
+      "sourceId": "Quell-ID: {{value}}"
     },
     "types": {
       "workstation": "Arbeitsplatz",
@@ -253,7 +258,8 @@
       "agent_status": "Agentenstatus",
       "client_name": "Kundenname",
       "location": "Standort",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "import_source": "Importquelle"
     },
     "print": {
       "title": "Assets",
@@ -418,7 +424,8 @@
       "assignedTo": "Zugewiesen an",
       "group": "Gruppe",
       "groupSharedWorkspace": "{{name}} · gemeinsamer Arbeitsplatz",
-      "groupBundle": "{{name}} · Paket"
+      "groupBundle": "{{name}} · Paket",
+      "importedFrom": "Importiert aus"
     },
     "typeDetails": {
       "workstation": "Details zur Workstation",
@@ -1869,7 +1876,8 @@
     "sharedWorkspace": "Gemeinsamer Arbeitsplatz",
     "sharedWorkspaceValue": "{{name}} · {{count}} Personen",
     "billingProfile": "Abrechnungsprofil",
-    "lastAudited": "Letzte Inventur"
+    "lastAudited": "Letzte Inventur",
+    "importedFrom": "Importiert aus"
   },
   "assetTimeline": {
     "title": "Verlauf",
