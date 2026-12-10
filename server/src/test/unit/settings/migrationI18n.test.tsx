@@ -328,7 +328,7 @@ it('renders a board mismatch by its message code, never the raw token', async ()
 });
 
 it('keeps the presentation target map aligned with native workspace targets', () => {
-  const mappingSource = readFileSync(`${process.cwd()}/src/lib/migrations/workspaceMapping.ts`, 'utf8');
+  const mappingSource = readFileSync(`${process.cwd()}/../packages/jobs/src/lib/migrations/apply/workspaceMapping.ts`, 'utf8');
   for (const [, entity, table] of mappingSource.matchAll(/  (\w+): \{ table: '(\w+)'/g)) {
     expect(MIGRATION_TARGET_ENTITIES[table as keyof typeof MIGRATION_TARGET_ENTITIES]).toBe(entity);
   }

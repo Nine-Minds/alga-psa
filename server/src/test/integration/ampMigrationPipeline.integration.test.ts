@@ -11,6 +11,8 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
@@ -141,214 +143,72 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantRows().where({ tenant: tenantId }).del();
 }
 
-/**
- * Exercise the current EE background path without a running app server.
- * Temporal uses a private namespace and task queue for this test. The activity
- * and server subscriber use a disposable Redis container with a unique event
- * stream prefix/group. Redis is a separate instance because the publisher also
- * writes MAINTENANCE_JOB_REQUESTED to the global workflow stream; a prefix alone
- * would leave that stream visible to consumers in another worktree.
- */
-async function applyMigrationThroughIsolatedTemporalAndEventBus(
-  fixture: Fixture,
-  migrationJobId: string,
-): Promise<void> {
-  const isolatedToken = uuidv4().replaceAll('-', '');
-  const containerName = `amp-2567-redis-${isolatedToken.slice(0, 12)}`;
-  const envNames = [
-    'REDIS_HOST',
-    'REDIS_PORT',
-    'REDIS_PREFIX',
-    'REDIS_EVENT_STREAM_PREFIX',
-    'REDIS_EVENT_CONSUMER_GROUP',
-    'REDIS_PASSWORD',
-    'redis_password',
-    'SECRET_READ_CHAIN',
-  ] as const;
-  const priorEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
-  let redisContainerId: string | undefined;
+/** Native activity with private Temporal and Redis; no server subscriber. */
+async function applyMigrationThroughIsolatedTemporal(fixture: Fixture, migrationJobId: string): Promise<void> {
+  const token = `mc3-${uuidv4().slice(0, 8)}`;
+  const envNames = ['REDIS_HOST', 'REDIS_PORT', 'REDIS_PREFIX', 'REDIS_EVENT_STREAM_PREFIX',
+    'REDIS_EVENT_CONSUMER_GROUP', 'REDIS_PASSWORD', 'redis_password', 'SECRET_READ_CHAIN'] as const;
+  const priorEnv = Object.fromEntries(envNames.map(name => [name, process.env[name]]));
+  let containerId: string | undefined;
   let environment: TestWorkflowEnvironment | undefined;
-  let temporalWorker: { shutdown(): Promise<void> } | undefined;
-  let temporalRunner: { stop(): Promise<void> } | undefined;
+  let runner: { stop(): Promise<void> } | undefined;
+  let resetRunner: (() => void) | undefined;
   let eventBus: { close(): Promise<void> } | undefined;
-  let unregisterMaintenanceSubscriber: (() => Promise<void>) | undefined;
-  let resetTemporalRunner: (() => void) | undefined;
-  let clearServerRegistry: (() => void) | undefined;
-
   try {
-    // The server Vitest project routes Redis to a non-connecting stub by
-    // default. This end-to-end forwarding check needs the actual client and an
-    // isolated Redis instance, so opt this dynamic module graph back into Redis.
+    // Native domain writes still publish events. Keep those off shared Redis,
+    // even though migration_apply no longer forwards through the event bus.
     vi.resetModules();
-    // Docker chooses an unused host port. This Redis instance and its global
-    // workflow stream are private to this test run, so no shared worker can
-    // claim the forwarded request.
-    redisContainerId = execFileSync('docker', [
-      'run', '--detach', '--rm', '--name', containerName,
-      '--publish', '127.0.0.1::6379',
-      'redis:7-alpine', 'redis-server', '--save', '', '--appendonly', 'no',
-    ], { encoding: 'utf8' }).trim();
-    const portMapping = execFileSync('docker', ['port', redisContainerId, '6379/tcp'], {
-      encoding: 'utf8',
-    }).trim().split('\n')[0];
-    const port = portMapping?.match(/:(\d+)$/)?.[1];
-    if (!port) throw new Error(`Could not read isolated Redis host port from: ${portMapping}`);
-
-    process.env.REDIS_HOST = '127.0.0.1';
-    process.env.REDIS_PORT = port;
-    process.env.REDIS_PREFIX = `amp-2567-${isolatedToken}:`;
-    process.env.REDIS_EVENT_STREAM_PREFIX = `event-stream-${isolatedToken}:`;
-    process.env.REDIS_EVENT_CONSUMER_GROUP = `amp-2567-${isolatedToken}`;
-    process.env.REDIS_PASSWORD = '';
-    process.env.redis_password = '';
-    process.env.SECRET_READ_CHAIN = 'env';
-
-    // Load the separately deployed worker as a runtime test fixture, just like
-    // workflowsPath below. A package import here makes Nx build the EE worker
-    // as a CE server dependency (and creates a worker -> server -> worker cycle).
-    const workerActivitiesPath = fileURLToPath(new URL(
-      '../../../../ee/temporal-workflows/src/activities/job-activities.ts',
-      import.meta.url,
-    ));
-    const [
-      workerActivities,
-      { TestWorkflowEnvironment: TemporalEnvironment },
-      { Worker: TemporalWorker },
-      { TemporalJobRunner },
-      { registerAllJobHandlers },
-      { JobHandlerRegistry },
-      maintenanceSubscriber,
-      eventBusPackage,
-    ] = await Promise.all([
-      import(workerActivitiesPath),
-      import('@temporalio/testing'),
-      import('@temporalio/worker'),
-      import('@alga-psa/jobs/runners/TemporalJobRunner'),
-      import('../../lib/jobs/registerAllHandlers'),
-      import('../../lib/jobs/jobHandlerRegistry'),
-      import('../../lib/eventBus/subscribers/maintenanceJobSubscriber'),
-      import('@alga-psa/event-bus'),
-    ]);
-
-    clearServerRegistry = () => JobHandlerRegistry.clear();
-    resetTemporalRunner = () => TemporalJobRunner.reset();
-    unregisterMaintenanceSubscriber = maintenanceSubscriber.unregisterMaintenanceJobSubscriber;
-
-    // Populate the real server registry through its production registration
-    // function, including the registered migration_apply wrapper.
-    JobHandlerRegistry.clear();
-    await registerAllJobHandlers({
-      jobService: {} as never,
-      storageService: {} as never,
-      includeEnterprise: true,
-      force: true,
+    containerId = execFileSync('docker', ['run', '--detach', '--rm', '--name', `amp-native-redis-${token}`,
+      '--publish', '127.0.0.1::6379', 'redis:7-alpine', 'redis-server', '--save', '', '--appendonly', 'no'], { encoding: 'utf8' }).trim();
+    const mapping = execFileSync('docker', ['port', containerId, '6379/tcp'], { encoding: 'utf8' }).trim().split('\n')[0];
+    const port = mapping?.match(/:(\d+)$/)?.[1];
+    if (!port) throw new Error('Could not read isolated Redis port');
+    Object.assign(process.env, {
+      REDIS_HOST: '127.0.0.1', REDIS_PORT: port, REDIS_PREFIX: `amp-${token}:`,
+      REDIS_EVENT_STREAM_PREFIX: `amp-events-${token}:`, REDIS_EVENT_CONSUMER_GROUP: `amp-${token}`,
+      REDIS_PASSWORD: '', redis_password: '', SECRET_READ_CHAIN: 'env',
     });
-    const migrationHandler = JobHandlerRegistry.get('migration_apply');
-    expect(migrationHandler).toBeDefined();
-
-    // Register the exact branch activity and run it on an isolated Temporal
-    // namespace/queue, rather than calling the activity or server handler
-    // directly from the test.
-    await workerActivities.initializeJobHandlersForWorker();
-    const namespace = `amp-2567-${isolatedToken.slice(0, 24)}`;
-    const taskQueue = `amp-2567-${isolatedToken.slice(0, 24)}`;
-    environment = await TemporalEnvironment.createLocal({
-      server: {
-        namespace,
-        executable: { type: 'cached-download', version: 'v1.5.1' },
-      },
-    });
-    temporalRunner = await TemporalJobRunner.create({
-      address: environment.address,
-      namespace: environment.namespace,
-      taskQueue,
-    });
-    temporalRunner.registerHandler(migrationHandler!.config);
+    const workerActivitiesPath = fileURLToPath(new URL('../../../../ee/temporal-workflows/src/activities/job-activities.ts', import.meta.url));
+    const activities = await import(workerActivitiesPath);
+    const { Worker } = await import('@temporalio/worker');
+    const { TemporalJobRunner } = await import('@alga-psa/jobs/runners/TemporalJobRunner');
+    resetRunner = () => TemporalJobRunner.reset();
+    eventBus = (await import('@alga-psa/event-bus')).getEventBus();
+    environment = await TestWorkflowEnvironment.createLocal({ server: { namespace: `amp-native-${token}`, executable: { type: 'cached-download', version: 'v1.5.1' } } });
+    await activities.initializeJobHandlersForWorker();
+    const temporalRunner = await TemporalJobRunner.create({ address: environment.address, namespace: environment.namespace, taskQueue: 'alga-jobs' });
+    runner = temporalRunner;
+    temporalRunner.registerHandler({ name: 'migration_apply', handler: async () => {}, timeoutMs: 13 * 60 * 60 * 1000 });
     await temporalRunner.start();
-
-    await maintenanceSubscriber.registerMaintenanceJobSubscriber();
-    eventBus = eventBusPackage.getEventBus();
-
     const queuedAt = new Date().toISOString();
-    await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
-      .update({ state: 'queued', queued_at: queuedAt });
-    const scheduled = await temporalRunner.scheduleJob('migration_apply', {
-      tenantId: fixture.tenantId,
-      userId: fixture.ownerUserId,
-      migrationJobId,
-      migrationQueuedAt: queuedAt,
-    });
+    await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'queued', queued_at: queuedAt });
+    const scheduled = await temporalRunner.scheduleJob('migration_apply', { tenantId: fixture.tenantId, userId: fixture.ownerUserId, migrationJobId, migrationQueuedAt: queuedAt });
     if (!scheduled.externalId) throw new Error('Temporal schedule did not return its workflow ID');
-
-    const workflowsPath = fileURLToPath(new URL(
-      '../../../../ee/temporal-workflows/src/workflows/generic-job-workflow.ts',
-      import.meta.url,
-    ));
-    temporalWorker = await TemporalWorker.create({
-      connection: environment.nativeConnection,
-      namespace: environment.namespace,
-      taskQueue,
-      workflowsPath,
-      activities: {
-        executeJobHandler: workerActivities.executeJobHandler,
-        updateJobStatus: workerActivities.updateJobStatus,
-        createJobDetail: workerActivities.createJobDetail,
-      },
+    const worker = await Worker.create({
+      connection: environment.nativeConnection, namespace: environment.namespace, taskQueue: 'alga-jobs',
+      workflowsPath: fileURLToPath(new URL('../../../../ee/temporal-workflows/src/workflows/generic-job-workflow.ts', import.meta.url)),
+      activities: { executeJobHandler: activities.executeJobHandler, updateJobStatus: activities.updateJobStatus, createJobDetail: activities.createJobDetail },
     });
-    const workflowResult = await temporalWorker.runUntil(
-      environment.client.workflow.getHandle(scheduled.externalId).result(),
-    );
-    expect(workflowResult.success).toBe(true);
-
-    const jobService = await (await import('../../services/job.service')).JobService.create();
-    const forwardedExecution = await jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId);
-    expect(forwardedExecution).toMatchObject({ status: 'completed' });
-    expect(forwardedExecution?.executionId).toEqual(expect.any(String));
-    // A delayed completion from a prior Temporal run must not replace the newer
-    // run's persisted outcome. This uses the same real JobService persistence
-    // path as the live subscriber above.
-    await expect(jobService.recordForwardedJobOutcome(
-      scheduled.jobId,
-      fixture.tenantId,
-      'late-prior-run',
-      { status: 'failed', error: 'late delivery' },
-    )).resolves.toBe(false);
-    await expect(jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId))
-      .resolves.toMatchObject(forwardedExecution!);
-
-    // Event publication is durable but asynchronous relative to the Temporal
-    // activity. Wait for the real subscriber + migration handler to reach a
-    // terminal state, failing early if the subscriber records an error.
-    const deadline = Date.now() + 60_000;
-    let appliedJob: Record<string, unknown> | undefined;
-    while (Date.now() < deadline) {
-      appliedJob = await tenantTable(fixture.tenantId, 'migration_jobs')
-        .where({ migration_job_id: migrationJobId })
-        .first();
-      if (appliedJob?.state === 'completed') break;
-      if (appliedJob?.state === 'failed' || appliedJob?.state === 'blocked') {
-        throw new Error(`Forwarded migration ended in ${String(appliedJob.state)}: ${String(appliedJob.error ?? '')}`);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    expect(appliedJob?.state).toBe('completed');
+    const result = await worker.runUntil(environment.client.workflow.getHandle(scheduled.externalId).result());
+    expect(result.success).toBe(true);
+    const row = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+    expect(row.state).toBe('completed');
+    const runnerRow = await tenantTable(fixture.tenantId, 'jobs').where({ job_id: scheduled.jobId }).first();
+    const metadata = typeof runnerRow.metadata === 'string' ? JSON.parse(runnerRow.metadata) : runnerRow.metadata;
+    expect(metadata?.serverExecution).toBeUndefined();
   } finally {
-    if (unregisterMaintenanceSubscriber) {
-      await unregisterMaintenanceSubscriber().catch(() => undefined);
-    }
-    if (eventBus) await eventBus.close().catch(() => undefined);
-    if (temporalRunner) await temporalRunner.stop().catch(() => undefined);
-    if (resetTemporalRunner) resetTemporalRunner();
-    if (environment) await environment.teardown().catch(() => undefined);
-    if (clearServerRegistry) clearServerRegistry();
+    await eventBus?.close().catch(() => undefined);
+    await runner?.stop().catch(() => undefined);
+    resetRunner?.();
+    await environment?.teardown().catch(() => undefined);
     vi.resetModules();
-    if (redisContainerId) {
-      execFileSync('docker', ['stop', redisContainerId], { stdio: 'ignore' });
-    }
-    for (const name of envNames) {
-      const oldValue = priorEnv[name];
-      if (oldValue === undefined) delete process.env[name];
-      else process.env[name] = oldValue;
+    try {
+      if (containerId) execFileSync('docker', ['stop', containerId], { stdio: 'ignore' });
+    } finally {
+      for (const name of envNames) {
+        if (priorEnv[name] === undefined) delete process.env[name];
+        else process.env[name] = priorEnv[name];
+      }
     }
   }
 }
@@ -603,6 +463,52 @@ describe('AMP migration pipeline integration', () => {
     }
     await db?.destroy().catch(() => undefined);
   }, HOOK_TIMEOUT);
+
+  it('T015 resumes an interrupted worker-entry apply through the ledger without double-writing', async () => {
+    const fixture = await createFixture();
+    const jobId = await stageAndConfigure(fixture, buildPackage('native-resume-mc3'));
+    const queuedAt = new Date().toISOString();
+    const runnerId = uuidv4();
+    await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).update({ state: 'queued', queued_at: queuedAt });
+    const message = { id: runnerId, data: { tenantId: fixture.tenantId, userId: fixture.ownerUserId, migrationJobId: jobId, migrationQueuedAt: queuedAt } } as any;
+    const original = (MigrationDomainApplier.prototype as any).applyEntity;
+    const interrupted = vi.spyOn(MigrationDomainApplier.prototype as any, 'applyEntity').mockImplementationOnce(async function(this: MigrationDomainApplier, ...args: any[]) {
+      await original.apply(this, args);
+      // The first entity's transactions and ledger are committed. Simulate
+      // losing the activity before its next entity checkpoint.
+      throw new MigrationApplyInterruptedError('forced interruption after committed entity');
+    });
+    try {
+      await expect(handleMigrationApplyJob(message, { signal: new AbortController().signal })).rejects.toThrow('Migration activity interrupted');
+    } finally { interrupted.mockRestore(); }
+    expect((await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).first()).state).toBe('applying');
+    await handleMigrationApplyJob(message, { signal: new AbortController().signal });
+    expect((await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).first()).state).toBe('completed');
+    const identities = await tenantTable(fixture.tenantId, 'migration_identity_mappings').where({ migration_job_id: jobId });
+    const expected = legacySampleRows();
+    for (const entity of ALL_ENTITY_TYPES) {
+      const mappings = identities.filter(row => row.entity_type === entity);
+      expect(mappings).toHaveLength(expected[entity]!.length);
+      expect(new Set(mappings.map(row => row.target_entity_id)).size).toBe(mappings.length);
+    }
+    const created = await tenantTable(fixture.tenantId, 'migration_record_outcomes').where({ migration_job_id: jobId, action: 'created' });
+    expect(new Set(created.map(row => row.migration_staged_record_id)).size).toBe(created.length);
+    const skipped = await tenantTable(fixture.tenantId, 'migration_record_outcomes').where({ migration_job_id: jobId, action: 'skipped' });
+    expect(skipped.length).toBeGreaterThan(0);
+    // A repeated successful activity delivery performs no further writes.
+    await handleMigrationApplyJob(message, { signal: new AbortController().signal });
+    expect(await tenantTable(fixture.tenantId, 'migration_identity_mappings').where({ migration_job_id: jobId })).toHaveLength(identities.length);
+  }, 180_000);
+
+  it('T015 honors cancel_requested_at through the native package handler', async () => {
+    const fixture = await createFixture();
+    const jobId = await stageAndConfigure(fixture, buildPackage('native-cancel-mc3'));
+    const queuedAt = new Date().toISOString();
+    await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).update({ state: 'queued', queued_at: queuedAt, cancel_requested_at: new Date() });
+    await handleMigrationApplyJob({ id: uuidv4(), data: { tenantId: fixture.tenantId, userId: fixture.ownerUserId, migrationJobId: jobId, migrationQueuedAt: queuedAt } } as any, { signal: new AbortController().signal });
+    expect((await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).first()).state).toBe('cancelled');
+    expect(await tenantTable(fixture.tenantId, 'migration_identity_mappings').where({ migration_job_id: jobId })).toHaveLength(0);
+  }, 180_000);
 
   it('T021 stages through the native worker prepare entry with identical rows and validation', async () => {
     const fixture = await createFixture();
@@ -877,7 +783,7 @@ describe('AMP migration pipeline integration', () => {
     expect(job.state).toBe('needs_configuration');
   }, HOOK_TIMEOUT);
 
-  it('persists typed custom asset fields through isolated Temporal forwarding', async () => {
+  it('persists typed custom asset fields through isolated native Temporal execution', async () => {
     const fixture = await createFixture();
     const fields = [
       { key: 'controller_id', label: 'Controller ID', kind: 'text', required: true },
@@ -936,7 +842,7 @@ describe('AMP migration pipeline integration', () => {
     const finalPreflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
     expect(finalPreflight.state).toBe('ready');
     await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'queued' });
-    await applyMigrationThroughIsolatedTemporalAndEventBus(fixture, migrationJobId);
+    await applyMigrationThroughIsolatedTemporal(fixture, migrationJobId);
 
     const completedJob = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
     expect(completedJob.state).toBe('completed');

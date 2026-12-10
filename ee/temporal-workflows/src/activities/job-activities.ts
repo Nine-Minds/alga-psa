@@ -1,3 +1,6 @@
+import { Context } from '@temporalio/activity';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
@@ -63,11 +66,13 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  * the failures a second conversion could survive (a missing source, a timeout,
  * a host with no worker file) and records every terminal one itself, so its
  * declared two attempts are exactly what should happen here — and the pg-boss
- * runner in CE already retries the same codes.
+ * runner in CE already retries the same codes. Native apply rethrows only
+ * activity/session interruptions, preserving terminal domain failures.
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
   MIGRATION_PREPARE_JOB,
+  MIGRATION_APPLY_JOB,
 ]);
 
 // Configure logger
@@ -138,6 +143,15 @@ function warnOnUnconfiguredFileStorage(): void {
       action: 'set EDITION=enterprise on this worker',
     });
   }
+}
+
+/** Execution provenance in the worker log, including its real task queue/namespace. */
+function logNativeMigration(activity: Context, handler: string, jobId: string): void {
+  logger.info('Executing native migration handler', {
+    handler, jobId, taskQueue: activity.info.taskQueue,
+    namespace: activity.info.workflowNamespace, attempt: activity.info.attempt,
+    stack: new Error(handler).stack,
+  });
 }
 
 /**
@@ -314,9 +328,28 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
-  // AMP apply uses server-bound migration appliers and the tenant database
-  // connection, so Temporal forwards it to the server's registered handler.
-  registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true });
+  selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
+  registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort();
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logNativeMigration(activity, 'handleMigrationApplyJob', jobId);
+    const heartbeat = () => {
+      try { activity.heartbeat({ migrationJobId: data.migrationJobId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+    timer.unref();
+    try {
+      await handleMigrationApplyJob({ id: jobId, data } as never, { signal: controller.signal });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
   // AMP preparation is native (FR15): conversion and validation happen in this
   // worker's own process — in a thread with a memory ceiling — rather than
   // being forwarded to a web pod, which is what blocked one in production.
@@ -328,6 +361,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   try {
     selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
     registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
+      logNativeMigration(Context.current(), 'handleMigrationPrepareJob', jobId);
       await handleMigrationPrepareJob(jobId, data as never);
     });
   } catch (error) {
@@ -540,7 +574,8 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    if (ACTIVITY_RETRYING_JOBS.has(jobName)) {
+    if (ACTIVITY_RETRYING_JOBS.has(jobName)
+      && (jobName !== MIGRATION_APPLY_JOB || error instanceof MigrationApplyInterruptedError)) {
       throw error;
     }
     return { success: false, error: errorMessage };

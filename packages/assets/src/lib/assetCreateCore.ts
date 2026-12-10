@@ -187,7 +187,7 @@ export type AssetAuthUser = SharedAssetAuthUser;
 // Helper function to get extension table data
 export async function getExtensionData(knex: Knex, tenant: string, asset_id: string, asset_type: string | undefined): Promise<AssetExtensionType | null> {
     if (!asset_type) return null;
-    
+
     switch (asset_type.toLowerCase()) {
         case 'workstation':
             return tenantScopedTable(knex, 'workstation_assets', tenant)

@@ -17,19 +17,24 @@
  * imports — is server/src/test/unit/packaging/eePackagesRelocationAudit.contract.test.ts.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const packageRoot = resolve(__dirname, '../../..');
 
+function migrationFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = resolve(directory, entry.name);
+    return entry.isDirectory() ? migrationFiles(path) : entry.name.endsWith('.ts') && !entry.name.includes('.test.') ? [relative(packageRoot, path)] : [];
+  });
+}
 const graph = [
   'src/lib/handlers/migrationPrepareHandler.ts',
-  ...readdirSync(resolve(packageRoot, 'src/lib/migrations'))
-    .filter((name) => name.endsWith('.ts') && !name.includes('.test.'))
-    .map((name) => `src/lib/migrations/${name}`),
+  'src/lib/handlers/migrationApplyHandler.ts',
+  ...migrationFiles(resolve(packageRoot, 'src/lib/migrations')),
 ];
 
-const SPECIFIER = /(?:from|import\()\s*['"]([^'"]+)['"]/g;
+const SPECIFIER = /\b(?:from\s+|import\s*\()\s*['"]([^'"]+)['"]/g;
 
 function specifiers(relativePath: string): string[] {
   const source = readFileSync(resolve(packageRoot, relativePath), 'utf8');
@@ -64,7 +69,7 @@ describe('migration_prepare portability', () => {
     for (const file of graph) {
       for (const specifier of specifiers(file)) {
         if (specifier.startsWith('.')) continue;
-        expect(specifier, `${file} imports ${specifier}`).toMatch(/^(?:node:|knex$|@alga-psa\/)/);
+        expect(specifier, `${file} imports ${specifier}`).toMatch(/^(?:node:|knex$|pg$|pg-boss$|uuid$|@alga-psa\/)/);
       }
     }
   });

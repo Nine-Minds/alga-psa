@@ -2,9 +2,9 @@
 
 This note explains a constraint that is easy to trip over and the patterns that
 work around it: **the Temporal worker runs on plain Node ESM and cannot import
-the "vertical" feature packages**, even though the Next.js server can. Anything
-that needs vertical-package code must therefore run on the server, with the
-worker triggering it over the event bus.
+Next.js action graphs or incomplete package builds**. Worker-safe library
+entry points can run natively when their dependencies are built and mapped in
+the worker. Server-only handlers use the event-bus forwarding boundary.
 
 Related: [package-build-system.md](./package-build-system.md),
 [job_scheduler.md](./job_scheduler.md),
@@ -88,9 +88,10 @@ packages (`@alga-psa/db`, `@alga-psa/event-bus`, `@alga-psa/core`).
 
 ## Adding a new scheduled/maintenance job
 
-1. Put the handler in `@alga-psa/jobs` (or a horizontal package). If it imports
-   any vertical package or `@alga-psa/notifications`, it **cannot run in the
-   worker** — drive it via pattern 3 (emit an event, run server-side).
+1. Put the handler in `@alga-psa/jobs` (or a horizontal package). If its graph
+   reaches server actions or server-only services, use pattern 3 or extract
+   worker-safe library entry points first. AMP apply uses this extraction for
+   asset creation and explicit worker mappings for assets, billing and clients.
 2. If it only needs Node-ESM-clean packages (`@alga-psa/db`, `event-bus`,
    `core`, `types`), it may run in the worker directly.
 3. Verify with the smoke test, not just `tsc`:
@@ -195,3 +196,29 @@ retries may reclaim stale inspection and restage under the staging lock.
 For a worktree worker started at the repository root, set
 `STORAGE_LOCAL_BASE_PATH=<worktree>/server/tmp/storage` so it uses the store the
 server writes. Hosted storage values remain an operator deployment action.
+
+### Native AMP apply
+
+`migration_apply` is self-tenanted and native in EE. Its handler and apply graph
+live under `@alga-psa/jobs/handlers/migrationApplyHandler` and
+`@alga-psa/jobs/lib/migrations/apply`; the server re-exports these for CE and UI
+callers. Neither `migration_apply` nor the removed `migration_stage` is in the
+forwarded-handler set. Remaining forwarding covers RMM/Huntress, accounting,
+Hudu, Teams/telephony/3CX, invoice delivery, document previews, scheduled comment
+publication/recovery and quote finalization/notifications.
+
+The activity heartbeats every 30 seconds, has a two-minute heartbeat timeout,
+four hours per attempt and three attempts. Its registry budget is 13 hours.
+Activity cancellation or a lost database session interrupts the dedicated lock
+session, leaving the migration applying for retry. Each committed target write
+and identity ledger entry shares a transaction; redelivery skips those records.
+Terminal errors are recorded by the handler and do not receive interruption
+retries. Exhausted workflows still reach `reconcileMigrationRunnerFailure`.
+User cancellation remains the persisted `cancel_requested_at` batch checkpoint.
+CE invokes the same handler without activity cancellation options under pg-boss.
+
+Native apply needs `DB_HOST_ADMIN` and `DB_PORT_ADMIN` for the direct lock
+endpoint, using application credentials. Deploying these values and checking
+worker ephemeral disk headroom are operator actions, not image-build actions.
+Native migration activity logs include handler, stack, task queue, namespace
+and attempt so a provisioned slot can establish where execution happened.

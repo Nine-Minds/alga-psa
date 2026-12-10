@@ -827,3 +827,61 @@ its existing failure reason after 15 minutes, and failed jobs remain claimable.
 namespace and application:** T021 DB execution, real staging logs/stack on
 `alga-jobs`, absence of server staging activity in a live EE import, and CE
 runtime flow. Static registration and module loading are not runtime evidence.
+
+## C11 — native apply (2026-12-10, mc3)
+
+Moved the apply graph and handler to jobs/lib/migrations/apply and
+jobs/lib/handlers/migrationApplyHandler; server modules are re-export barrels.
+DOCUMENT_TARGET_TYPES is independent of workspace export. Worker registration
+calls the package handler directly, self-tenanted, and removes
+`registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true })`.
+Both migration_stage and migration_apply are absent from forwarding. CE retains
+the pg-boss registration of the same handler without activity options.
+
+Temporal owns the 30-second heartbeat interval and cancellation signal. Apply
+has a four-hour activity timeout, two-minute heartbeat timeout, three attempts
+and a 13-hour registry/workflow budget. Session loss/activity interruption keeps
+the job applying; retry uses the transactional identity ledger. Terminal errors
+remain recorded failures. Cancellation closes the dedicated direct lock session
+and checks the signal before batches/records; persisted user cancellation still
+uses cancel_requested_at. A redelivery finding the lock held retries rather than
+silently completing. Existing runner-failure reconciliation covers exhaustion.
+
+Local verification (no application/browser):
+
+```
+Native registration/heartbeat/workflow policy: 11 passed
+Runner recovery + apply lock + portability: 47 passed
+Related domain/I18n/write-path suites: 13 files passed, 269 tests passed
+Relocation/board-field guard/cache rerun: 3 files passed, 48 tests passed
+npm run build:ts -w temporal-workflows: exit 0
+Every tsconfig path alias in the emitted worker was rewritten to a relative import.
+Plain Node emitted-handler import: Native prepare/stager and apply dist imports OK
+```
+
+The initial related-suite run exposed stale source paths in contracts/guard
+allowlists and a server-path mock that no longer intercepted the moved library.
+Those paths were updated and all failed cases passed the focused rerun above.
+The emitted import prints an existing formatting-package ESM type warning;
+there is no handler load failure. Dockerfile now guards the apply dist path too.
+
+T015 integration is implemented: force interruption after a committed entity,
+resume through the package entry, assert unique created outcomes and identity
+targets for clients/contacts/tickets/comments/assets, then repeat delivery.
+A separate case checks persisted cancellation. The existing isolated Temporal
+integration now invokes native activities on alga-jobs, asserts no
+serverExecution metadata, and starts no forwarding subscriber. Its disposable
+Redis remains private for domain events. Neither integration was executed here.
+
+**NOT VERIFIED - missing provisioned mc3 Postgres, storage, application and
+Temporal worker/namespace:** T015/T021 DB execution, actual worker handler stacks
+and queue/namespace logs, server non-execution, SIGKILL between batches followed
+by Temporal retry and duplicate-count assertions, and UI cancellation reaching
+the worker. Unit interruptions are not worker-kill evidence. C09's >250 MiB DB
+import/storage refusals and production-image limit confirmation remain unrun.
+The implementation flags describe code/test presence, not runtime verification.
+
+Operator proposals were not executed: hosted storage/edition/direct-DB values,
+ephemeral disk review and Mission Control STORAGE_LOCAL_BASE_PATH worker-spec
+fix remain outside this repository card. No container, database, namespace,
+browser, shared infrastructure or CI watcher was started by this session.
