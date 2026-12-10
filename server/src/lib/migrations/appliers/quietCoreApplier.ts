@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
 
@@ -16,6 +17,8 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     return resolved;
   };
   const base = { tenant: context.tenant };
+  const warnings: string[] = [];
+  let assigneeContactId: string | null = null;
   let table: string, key: string, values: Record<string, unknown>;
   if (entity === 'organizations') {
     table = 'clients'; key = 'client_id'; values = { ...base, client_name: row.name, url: row.website, properties: { phone: row.phone ?? null } };
@@ -50,9 +53,29 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
       : typeof row.tag === 'string' && row.tag.trim().length > 0
         ? row.tag.trim()
         : null;
+    const clientId = await ref('organization_package_record_id', 'organizations') ?? context.configuration.defaultClientId ?? null;
+    const assigneeRefLabel = row.assignee_package_record_id != null
+      ? String(row.assignee_package_record_id)
+      : (row.assignee_external_identifier ? String(row.assignee_external_identifier) : null);
+    assigneeContactId = await ref('assignee_package_record_id', 'contacts')
+      ?? (row.assignee_external_identifier ? await context.resolveReference(trx, 'contacts', String(row.assignee_external_identifier)) : null);
+    if (assigneeContactId) {
+      const contact = clientId
+        ? await own.table('contacts')
+            .where({ contact_name_id: assigneeContactId, client_id: clientId })
+            .whereNot({ contact_kind: 'shared_mailbox' })
+            .first('contact_name_id')
+        : null;
+      if (!contact) {
+        warnings.push(
+          `Assignee "${assigneeRefLabel ?? assigneeContactId}" is not a contact of this client; the asset was imported unassigned.`
+        );
+        assigneeContactId = null;
+      }
+    }
     table = 'assets'; key = 'asset_id'; values = { ...base, name: row.name, asset_tag: suppliedTag ?? `AMP-${id}`, status: row.status ?? 'active', asset_type: row.asset_type_name ?? 'workstation',
-      client_id: await ref('organization_package_record_id', 'organizations') ?? context.configuration.defaultClientId,
-      location_id: await ref('location_package_record_id', 'locations'), contact_name_id: await ref('assignee_package_record_id', 'contacts') ?? (row.assignee_external_identifier ? await context.resolveReference(trx, 'contacts', String(row.assignee_external_identifier)) : null), notes_document_id: await ref('notes_document_package_record_id', 'documents'), warranty_end_date: row.warranty_ends_on, attributes: customFieldValues, serial_number: row.serial_number, manufacturer: row.manufacturer, model: row.model, purchase_date: row.purchase_date };
+      client_id: clientId,
+      location_id: await ref('location_package_record_id', 'locations'), contact_name_id: null, notes_document_id: await ref('notes_document_package_record_id', 'documents'), warranty_end_date: row.warranty_ends_on, attributes: customFieldValues, serial_number: row.serial_number, manufacturer: row.manufacturer, model: row.model, purchase_date: row.purchase_date };
   } else throw new Error(`No quiet core projection for ${entity}`);
   if (entity === 'ticket_comments' && row.author_historical_package_record_id) {
     const actorId = await ref('author_historical_package_record_id', 'historical_people');
@@ -63,11 +86,17 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   }
   values[key] = id;
   await own.table(table).insert(values);
+  if (entity === 'assets' && assigneeContactId) {
+    await setAssetAssignee(trx, context.tenant, id, assigneeContactId, {
+      actorUserId: context.actorUserId,
+      source: 'import',
+    });
+  }
   if (entity === 'contacts' && row.phone) {
     const explicit = await own.table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: 'contact_phones' })
       .whereRaw("payload ->> 'contact_package_record_id' = ?", [String(row.package_record_id)]).first('package_record_id');
     if (!explicit) await own.table('contact_phone_numbers').insert({ tenant: context.tenant, contact_phone_number_id: randomUUID(),
       contact_name_id: id, phone_number: row.phone, canonical_type: 'work', is_default: true });
   }
-  return { targetEntityType: table, targetEntityId: id };
+  return { targetEntityType: table, targetEntityId: id, ...(warnings.length > 0 ? { warnings } : {}) };
 }

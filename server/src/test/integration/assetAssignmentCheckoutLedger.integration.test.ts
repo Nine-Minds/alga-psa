@@ -73,6 +73,7 @@ let moveRmmOrganizationAssets: typeof import('@alga-psa/shared/rmm/moveRmmOrgani
 let AssetService: typeof import('../../lib/api/services/AssetService').AssetService;
 let ValidationError: typeof import('../../lib/api/middleware/apiMiddleware').ValidationError;
 let AssetMigrationApplier: typeof import('../../lib/migrations/appliers/entityAppliers').AssetMigrationApplier;
+let applyQuietCore: typeof import('../../lib/migrations/appliers/quietCoreApplier').applyQuietCore;
 let ApplierContext: typeof import('../../lib/migrations/appliers/context').ApplierContext;
 let MigrationLedger: typeof import('../../lib/migrations/MigrationLedger').MigrationLedger;
 
@@ -275,6 +276,7 @@ describe('T007 — every existing assignment path writes the checkout ledger thr
     ({ AssetService } = await import('../../lib/api/services/AssetService'));
     ({ ValidationError } = await import('../../lib/api/middleware/apiMiddleware'));
     ({ AssetMigrationApplier } = await import('../../lib/migrations/appliers/entityAppliers'));
+    ({ applyQuietCore } = await import('../../lib/migrations/appliers/quietCoreApplier'));
     ({ ApplierContext } = await import('../../lib/migrations/appliers/context'));
     ({ MigrationLedger } = await import('../../lib/migrations/MigrationLedger'));
   }, HOOK_TIMEOUT);
@@ -809,6 +811,122 @@ describe('T007 — every existing assignment path writes the checkout ledger thr
     expect(await assignmentsFor(fx.tenantId, existing.asset_id)).toMatchObject([
       { contact_name_id: fx.contactA2, source: 'import', unassigned_at: null },
     ]);
+
+    // 3. Quiet core workspace-import path (applyQuietCore) -> routes through checkout engine with source 'import'
+    const sharedMailboxId = randomUUID();
+    await table(fx.tenantId, 'contacts').insert({
+      tenant: fx.tenantId,
+      contact_name_id: sharedMailboxId,
+      client_id: fx.clientA,
+      full_name: 'Support Shared Mailbox',
+      email: 'support-mbx@acme.example',
+      contact_kind: 'shared_mailbox',
+    });
+    await table(fx.tenantId, 'migration_staged_records').insert([
+      {
+        tenant: fx.tenantId,
+        migration_job_id: jobId,
+        entity_type: 'contacts',
+        package_record_id: 'pkg-contact-b1',
+        source_record_id: 'ext-contact-b1',
+        namespace,
+        payload: JSON.stringify({ record_id: 'ext-contact-b1', full_name: 'Nina Roy' }),
+      },
+      {
+        tenant: fx.tenantId,
+        migration_job_id: jobId,
+        entity_type: 'contacts',
+        package_record_id: 'pkg-contact-mailbox',
+        source_record_id: 'ext-contact-mailbox',
+        namespace,
+        payload: JSON.stringify({ record_id: 'ext-contact-mailbox', full_name: 'Support Shared Mailbox' }),
+      },
+    ]);
+    await table(fx.tenantId, 'migration_identity_mappings').insert([
+      {
+        tenant: fx.tenantId,
+        namespace,
+        entity_type: 'contacts',
+        source_record_id: 'ext-contact-b1',
+        target_entity_type: 'contact',
+        target_entity_id: fx.contactB1,
+        migration_job_id: jobId,
+      },
+      {
+        tenant: fx.tenantId,
+        namespace,
+        entity_type: 'contacts',
+        source_record_id: 'ext-contact-mailbox',
+        target_entity_type: 'contact',
+        target_entity_id: sharedMailboxId,
+        migration_job_id: jobId,
+      },
+    ]);
+
+    const quietPkg = await db.transaction((trx) => applyQuietCore(trx, context, 'assets', {
+      organization_package_record_id: 'pkg-client-a',
+      name: 'Quiet Imported Laptop',
+      asset_type_name: 'workstation',
+      status: 'active',
+      assignee_package_record_id: 'pkg-contact-a1',
+    }));
+    expect(quietPkg.warnings).toBeUndefined();
+    expect(await getOpenAssetCheckout(db, fx.tenantId, quietPkg.targetEntityId)).toMatchObject({
+      holder_kind: 'contact',
+      holder_id: fx.contactA1,
+      source: 'import',
+      state: 'open',
+    });
+    expect(await assignmentsFor(fx.tenantId, quietPkg.targetEntityId)).toMatchObject([
+      { contact_name_id: fx.contactA1, source: 'import', unassigned_at: null },
+    ]);
+    expect(await table(fx.tenantId, 'assets').where({ asset_id: quietPkg.targetEntityId }).first()).toMatchObject({
+      contact_name_id: fx.contactA1,
+      holder_kind: 'contact',
+      holder_id: fx.contactA1,
+    });
+
+    const quietExt = await db.transaction((trx) => applyQuietCore(trx, context, 'assets', {
+      organization_package_record_id: 'pkg-client-a',
+      name: 'Quiet External Ref Laptop',
+      asset_type_name: 'workstation',
+      status: 'active',
+      assignee_external_identifier: 'pkg-contact-a2',
+    }));
+    expect(quietExt.warnings).toBeUndefined();
+    expect(await getOpenAssetCheckout(db, fx.tenantId, quietExt.targetEntityId)).toMatchObject({
+      holder_kind: 'contact',
+      holder_id: fx.contactA2,
+      source: 'import',
+      state: 'open',
+    });
+    expect(await assignmentsFor(fx.tenantId, quietExt.targetEntityId)).toMatchObject([
+      { contact_name_id: fx.contactA2, source: 'import', unassigned_at: null },
+    ]);
+
+    // Incompatible assignees (cross-client contact and shared mailbox) warn and leave unassigned
+    for (const [name, assigneeRef] of [
+      ['Quiet Cross-Client Laptop', 'pkg-contact-b1'],
+      ['Quiet Shared Mailbox Laptop', 'pkg-contact-mailbox'],
+    ] as const) {
+      const quietInvalid = await db.transaction((trx) => applyQuietCore(trx, context, 'assets', {
+        organization_package_record_id: 'pkg-client-a',
+        name,
+        asset_type_name: 'workstation',
+        status: 'active',
+        assignee_package_record_id: assigneeRef,
+      }));
+      expect(quietInvalid.warnings).toEqual([
+        `Assignee "${assigneeRef}" is not a contact of this client; the asset was imported unassigned.`,
+      ]);
+      expect(await getOpenAssetCheckout(db, fx.tenantId, quietInvalid.targetEntityId)).toBeNull();
+      expect(await assignmentsFor(fx.tenantId, quietInvalid.targetEntityId)).toHaveLength(0);
+      expect(await table(fx.tenantId, 'assets').where({ asset_id: quietInvalid.targetEntityId }).first()).toMatchObject({
+        contact_name_id: null,
+        holder_kind: null,
+        holder_id: null,
+      });
+    }
   });
 
   it('preserves assets.status on legacy unassign and never clobbers backfilled client loaner checkouts', async () => {
