@@ -69,7 +69,7 @@
   {
     "id": "T008",
     "description": "Unit: engine publishes ASSET_CHECKED_OUT/ASSET_CHECKED_IN and ASSET_ASSIGNED/ASSET_UNASSIGNED with holder kind as owner type after commit, and nothing on rollback",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F013",
       "F014",
@@ -79,7 +79,7 @@
   {
     "id": "T009",
     "description": "Integration: assignAssetContact (Identity tile) and bulk check out emit ASSET_ASSIGNED",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F014",
       "F023"

@@ -24,6 +24,8 @@ const h = vi.hoisted(() => {
   const TENANT = 'a0000000-0000-4000-8000-00000000000a';
   const dbState: Record<string, Row[]> = {};
   const assetLockBatches: string[][] = [];
+  const afterCommitQueues = new WeakMap<object, Array<{ hook: () => void | Promise<void>; label?: string }>>();
+  const publishWorkflowEvent = vi.fn().mockResolvedValue(undefined);
   let uuid = 0;
   let insertHook: ((table: string, rows: Row[]) => void) | null = null;
 
@@ -38,6 +40,8 @@ const h = vi.hoisted(() => {
     dbState.asset_statuses = [];
     dbState.asset_history = [];
     assetLockBatches.length = 0;
+    publishWorkflowEvent.mockReset();
+    publishWorkflowEvent.mockResolvedValue(undefined);
     uuid = 0;
     insertHook = null;
   };
@@ -156,7 +160,7 @@ const h = vi.hoisted(() => {
         const defaults: Row =
           this.table === 'checkouts'
             ? {
-                checkout_id: `co-${uuid}`,
+                checkout_id: `00000000-0000-4000-8000-${String(uuid).padStart(12, '0')}`,
                 quantity: 1,
                 checked_in_at: null,
                 checked_in_by: null,
@@ -224,25 +228,78 @@ const h = vi.hoisted(() => {
   knexMock.raw = (sql: string, bindings: unknown) => ({ __raw: true, sql, bindings });
   knexMock.fn = { now: () => '2026-12-10T12:00:00.000Z' };
 
-  return { TENANT, dbState, assetLockBatches, knexMock, resetDb, setInsertHook };
+  const makeTrx = () => {
+    const trx: any = (spec: string) => new QB(spec);
+    trx.raw = knexMock.raw;
+    trx.fn = knexMock.fn;
+    trx.commit = () => Promise.resolve();
+    trx.rollback = () => Promise.resolve();
+    return trx;
+  };
+
+  return {
+    TENANT,
+    dbState,
+    assetLockBatches,
+    afterCommitQueues,
+    publishWorkflowEvent,
+    knexMock,
+    makeTrx,
+    resetDb,
+    setInsertHook,
+  };
 });
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (name: string) => conn(name).where({ tenant }),
   }),
+  registerAfterCommit: (trx: object, hook: () => void | Promise<void>, label?: string) => {
+    const queue = h.afterCommitQueues.get(trx);
+    if (queue) {
+      queue.push({ hook, label });
+    } else {
+      h.afterCommitQueues.set(trx, [{ hook, label }]);
+    }
+  },
   withTransaction: async (conn: any, callback: (trx: any) => Promise<any>) => {
+    if (typeof conn?.commit === 'function' && typeof conn?.rollback === 'function') {
+      // Nested frame: reuse caller's trx and defer hook flushing to the outermost owner.
+      return callback(conn);
+    }
+    const trx = h.makeTrx();
     // Snapshot and roll back in-memory state if the callback throws, mirroring Postgres.
     const snapshot = JSON.parse(JSON.stringify(h.dbState));
+    let result: any;
     try {
-      return await callback(conn);
+      result = await callback(trx);
     } catch (error) {
+      h.afterCommitQueues.delete(trx);
       for (const key of Object.keys(h.dbState)) delete h.dbState[key];
       Object.assign(h.dbState, snapshot);
       throw error;
     }
+    const hooks = h.afterCommitQueues.get(trx) ?? [];
+    h.afterCommitQueues.delete(trx);
+    for (const entry of hooks) {
+      try {
+        await entry.hook();
+      } catch {
+        // Mirrors flushAfterCommitHooks: committed work never fails on a hook error.
+      }
+    }
+    return result;
   },
 }));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishWorkflowEvent: h.publishWorkflowEvent,
+}));
+
+const { CorePayloadSchemas, buildWorkflowPayload, workflowEventPayloadSchemas } = await import(
+  '@alga-psa/event-schemas'
+);
+const { withTransaction } = await import('@alga-psa/db');
 
 const {
   AssetCheckoutError,
@@ -1292,5 +1349,315 @@ describe('F009: effective contact resolution and propagation', () => {
     expect(assetRow(ASSET_3).contact_name_id).toBe(CONTACT_1);
     expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_2)).toBe(CONTACT_1);
     expect(await resolveEffectiveContact(h.knexMock, TENANT, ASSET_3)).toBe(CONTACT_1);
+  });
+});
+
+describe('T008 / F013 / F014: post-commit checkout event publishing', () => {
+  function assertPublishedEventsSchemaValid() {
+    for (const [call] of h.publishWorkflowEvent.mock.calls) {
+      const built = buildWorkflowPayload(call.payload, call.ctx);
+      const busSchema = CorePayloadSchemas[call.eventType as keyof typeof CorePayloadSchemas];
+      expect(busSchema.safeParse(built).success, `${call.eventType} failed CorePayloadSchemas`).toBe(true);
+      const refMap: Record<string, string> = {
+        ASSET_CHECKED_OUT: 'payload.AssetCheckedOut.v1',
+        ASSET_CHECKED_IN: 'payload.AssetCheckedIn.v1',
+        ASSET_ASSIGNED: 'payload.AssetAssigned.v1',
+        ASSET_UNASSIGNED: 'payload.AssetUnassigned.v1',
+      };
+      const workflowSchema = workflowEventPayloadSchemas[refMap[call.eventType]];
+      expect(workflowSchema.safeParse(built).success, `${call.eventType} failed workflowEventPayloadSchemas`).toBe(true);
+    }
+  }
+
+  it.each([
+    { kind: 'contact' as const, id: CONTACT_1, expectedName: 'Jane Doe' },
+    { kind: 'user' as const, id: USER_1, expectedName: 'Alex Tech' },
+    { kind: 'location' as const, id: LOCATION_A1, expectedName: 'HQ Lobby' },
+    { kind: 'asset' as const, id: ASSET_2, expectedName: 'AST-002' },
+    { kind: 'client' as const, id: CLIENT_A, expectedName: 'Acme Corp' },
+  ])(
+    'publishes schema-valid ASSET_CHECKED_OUT and ASSET_ASSIGNED for $kind holder after commit',
+    async ({ kind, id, expectedName }) => {
+      h.publishWorkflowEvent.mockClear();
+
+      const { checkout } = await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind, id },
+        {
+          actorUserId: ACTOR,
+          source: 'manual',
+          note: `Issued to ${kind}`,
+          expectedCheckinAt: '2026-12-20T12:00:00.000Z',
+          checkedOutAt: '2026-12-10T10:00:00.000Z',
+        },
+      );
+
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(2);
+      const [checkedOutCall, assignedCall] = h.publishWorkflowEvent.mock.calls.map(([arg]) => arg);
+
+      expect(checkedOutCall).toMatchObject({
+        eventType: 'ASSET_CHECKED_OUT',
+        payload: {
+          checkoutId: checkout.checkout_id,
+          itemKind: 'asset',
+          itemId: ASSET_1,
+          assetId: ASSET_1,
+          clientId: CLIENT_A,
+          quantity: 1,
+          holderKind: kind,
+          holderId: id,
+          holderName: expectedName,
+          expectedCheckinAt: '2026-12-20T12:00:00.000Z',
+          source: 'manual',
+          acceptanceState: 'not_required',
+          checkedOutAt: '2026-12-10T10:00:00.000Z',
+          checkedOutByUserId: ACTOR,
+          note: `Issued to ${kind}`,
+        },
+        ctx: {
+          tenantId: TENANT,
+          occurredAt: '2026-12-10T10:00:00.000Z',
+          actor: { actorType: 'USER', actorUserId: ACTOR },
+        },
+      });
+
+      expect(assignedCall).toMatchObject({
+        eventType: 'ASSET_ASSIGNED',
+        payload: {
+          assetId: ASSET_1,
+          newOwnerType: kind,
+          newOwnerId: id,
+          assignedAt: '2026-12-10T10:00:00.000Z',
+        },
+        ctx: {
+          tenantId: TENANT,
+          occurredAt: '2026-12-10T10:00:00.000Z',
+          actor: { actorType: 'USER', actorUserId: ACTOR },
+        },
+      });
+      expect(assignedCall.payload).not.toHaveProperty('previousOwnerType');
+      expect(assignedCall.payload).not.toHaveProperty('previousOwnerId');
+      assertPublishedEventsSchemaValid();
+    },
+  );
+
+  it('publishes transfer check-in/unassigned and check-out/assigned events with SYSTEM actor when actorUserId is absent', async () => {
+    const first = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { source: 'manual', checkedOutAt: '2026-12-10T09:00:00.000Z' },
+    );
+    h.publishWorkflowEvent.mockClear();
+
+    const transferred = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'user', id: USER_1 },
+      {
+        source: 'rmm',
+        transfer: true,
+        transferNote: 'Reassigned to bench tech',
+        note: 'Loaner handoff',
+        checkedOutAt: '2026-12-10T11:00:00.000Z',
+      },
+    );
+
+    expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(4);
+    const calls = h.publishWorkflowEvent.mock.calls.map(([arg]) => arg);
+    expect(calls.map((c) => c.eventType)).toEqual([
+      'ASSET_CHECKED_IN',
+      'ASSET_UNASSIGNED',
+      'ASSET_CHECKED_OUT',
+      'ASSET_ASSIGNED',
+    ]);
+
+    expect(calls[0]).toMatchObject({
+      eventType: 'ASSET_CHECKED_IN',
+      payload: {
+        checkoutId: first.checkout.checkout_id,
+        itemKind: 'asset',
+        itemId: ASSET_1,
+        assetId: ASSET_1,
+        clientId: CLIENT_A,
+        holderKind: 'contact',
+        holderId: CONTACT_1,
+        holderName: 'Jane Doe',
+        source: 'manual',
+        acceptanceState: 'not_required',
+        checkedInAt: '2026-12-10T11:00:00.000Z',
+        note: 'Reassigned to bench tech',
+        transfer: true,
+      },
+      ctx: {
+        tenantId: TENANT,
+        occurredAt: '2026-12-10T11:00:00.000Z',
+        actor: { actorType: 'SYSTEM' },
+      },
+    });
+
+    expect(calls[1]).toMatchObject({
+      eventType: 'ASSET_UNASSIGNED',
+      payload: {
+        assetId: ASSET_1,
+        previousOwnerType: 'contact',
+        previousOwnerId: CONTACT_1,
+        unassignedAt: '2026-12-10T11:00:00.000Z',
+        reason: 'Reassigned to bench tech',
+      },
+    });
+
+    expect(calls[2]).toMatchObject({
+      eventType: 'ASSET_CHECKED_OUT',
+      payload: {
+        checkoutId: transferred.checkout.checkout_id,
+        holderKind: 'user',
+        holderId: USER_1,
+        source: 'rmm',
+        transfer: true,
+        previousCheckoutId: first.checkout.checkout_id,
+        note: 'Loaner handoff',
+      },
+    });
+
+    expect(calls[3]).toMatchObject({
+      eventType: 'ASSET_ASSIGNED',
+      payload: {
+        assetId: ASSET_1,
+        previousOwnerType: 'contact',
+        previousOwnerId: CONTACT_1,
+        newOwnerType: 'user',
+        newOwnerId: USER_1,
+        assignedAt: '2026-12-10T11:00:00.000Z',
+      },
+    });
+    assertPublishedEventsSchemaValid();
+  });
+
+  it('publishes ASSET_CHECKED_IN and ASSET_UNASSIGNED with status, previousStatus, and locationId on checkIn', async () => {
+    const { checkout } = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        actorUserId: ACTOR,
+        source: 'manual',
+        expectedCheckinAt: '2026-12-20T12:00:00.000Z',
+        checkedOutAt: '2026-12-10T09:00:00.000Z',
+      },
+    );
+    h.publishWorkflowEvent.mockClear();
+
+    await checkIn(h.knexMock, TENANT, checkout.checkout_id, {
+      actorUserId: ACTOR,
+      note: 'Screen intact',
+      status: 'in_stock',
+      locationId: LOCATION_A1,
+      checkedInAt: '2026-12-10T15:00:00.000Z',
+    });
+
+    expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(2);
+    const [checkedInCall, unassignedCall] = h.publishWorkflowEvent.mock.calls.map(([arg]) => arg);
+
+    expect(checkedInCall).toMatchObject({
+      eventType: 'ASSET_CHECKED_IN',
+      payload: {
+        checkoutId: checkout.checkout_id,
+        itemKind: 'asset',
+        itemId: ASSET_1,
+        assetId: ASSET_1,
+        clientId: CLIENT_A,
+        quantity: 1,
+        holderKind: 'contact',
+        holderId: CONTACT_1,
+        holderName: 'Jane Doe',
+        expectedCheckinAt: '2026-12-20T12:00:00.000Z',
+        source: 'manual',
+        acceptanceState: 'not_required',
+        checkedInAt: '2026-12-10T15:00:00.000Z',
+        checkedInByUserId: ACTOR,
+        note: 'Screen intact',
+        status: 'in_stock',
+        previousStatus: 'maintenance',
+        locationId: LOCATION_A1,
+      },
+      ctx: {
+        tenantId: TENANT,
+        occurredAt: '2026-12-10T15:00:00.000Z',
+        actor: { actorType: 'USER', actorUserId: ACTOR },
+      },
+    });
+
+    expect(unassignedCall).toMatchObject({
+      eventType: 'ASSET_UNASSIGNED',
+      payload: {
+        assetId: ASSET_1,
+        previousOwnerType: 'contact',
+        previousOwnerId: CONTACT_1,
+        unassignedAt: '2026-12-10T15:00:00.000Z',
+        reason: 'Screen intact',
+      },
+    });
+    assertPublishedEventsSchemaValid();
+  });
+
+  it('defers publishing until the outermost withTransaction commits and publishes nothing on rollback', async () => {
+    h.publishWorkflowEvent.mockClear();
+
+    // Deferred until outer commit
+    await withTransaction(h.knexMock, async (trx) => {
+      await checkOut(
+        trx,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_1 },
+        { actorUserId: ACTOR },
+      );
+      expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+    });
+    expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(2);
+    h.publishWorkflowEvent.mockClear();
+
+    // Engine-level error (already_checked_out) -> 0 events
+    await expect(
+      checkOut(h.knexMock, TENANT, { kind: 'asset', id: ASSET_1 }, { kind: 'contact', id: CONTACT_2 }),
+    ).rejects.toThrow(/already has an open checkout/);
+    expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+
+    // Outer transaction rollback after successful inner checkOut + checkIn -> 0 events
+    await expect(
+      withTransaction(h.knexMock, async (trx) => {
+        const res = await checkOut(
+          trx,
+          TENANT,
+          { kind: 'asset', id: ASSET_2 },
+          { kind: 'contact', id: CONTACT_1 },
+          { actorUserId: ACTOR },
+        );
+        await checkIn(trx, TENANT, res.checkout.checkout_id, { actorUserId: ACTOR });
+        throw new Error('simulated outer failure');
+      }),
+    ).rejects.toThrow('simulated outer failure');
+    expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+  });
+
+  it('does not fail a committed checkout when the event bus rejects post-commit', async () => {
+    h.publishWorkflowEvent.mockRejectedValueOnce(new Error('redis unavailable'));
+
+    const result = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { actorUserId: ACTOR },
+    );
+
+    expect(result.checkout.state).toBe('open');
+    expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(2);
   });
 });

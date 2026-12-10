@@ -555,7 +555,7 @@ export class AssetService extends BaseService<any> {
     // One transaction: a rejected assignee must not leave an asset behind
     // without the contact the caller asked for, and a failed extension write
     // must not leave a committed asset with no extension row.
-    const asset = await knex.transaction(async (trx) => {
+    const asset = await withTransaction(knex, async (trx) => {
       const identity = await prepareAssetIdentity(trx, {
         tenant: context.tenant,
         clientId: assetColumns.client_id,
@@ -718,7 +718,7 @@ export class AssetService extends BaseService<any> {
     // extension row: separately, a failed assignment left the client move
     // committed without its FR-E5 group removal (or the other way round), and a
     // failed extension write left the rest of the same PUT committed.
-    const after = await knex.transaction(async (trx) => {
+    const after = await withTransaction(knex, async (trx) => {
       if (Object.prototype.hasOwnProperty.call(updateData, 'asset_tag')) {
         const physicalTag = String(updateData.asset_tag ?? '');
         const normalizedTag = normalizeAssetTag(physicalTag);
