@@ -426,7 +426,8 @@
     "prdRefs": [
       "FR20"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Merge repair: reconciliation and reconciliationEnrichment relocated into jobs; jobs typecheck, Temporal build/alias validation and emitted prepare/apply/entity-applier imports passed. Server callers use re-export barrels."
   },
   {
     "id": "F043",
@@ -437,7 +438,7 @@
       "FR21"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: self-reference ordering is disk-backed; apply and finalization payloads use 25-row pages, graph construction uses 500-row pages, and reference caching is capped at 1000 entries. Native registration and heartbeat policy unchanged."
+    "verificationNote": "Review F2: self-reference ordering is disk-backed; apply and finalization payloads use 25-row pages, graph construction uses 500-row pages, and reference caching is capped at 1000 entries. Native registration and heartbeat policy unchanged. Merge repair preserves the batched dispatch/interruption path while passing planned reconciliation and enrichment metadata to native domain appliers."
   },
   {
     "id": "F044",
@@ -469,7 +470,7 @@
       "FR22"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing provisioned browser slot."
+    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing browser-stage execution. The merge-repair self-check could not launch Chromium: macOS sandbox denied MachPort registration before any page loaded."
   },
   {
     "id": "F047",

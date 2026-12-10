@@ -251,6 +251,15 @@ the iterator finishes or is interrupted, with the existing temporary-directory
 sweep covering process death.
 CE invokes the same handler without activity cancellation options under pg-boss.
 
+Reconciliation and enrichment also live in `@alga-psa/jobs/lib/migrations`,
+with server re-export barrels. Preflight reads staged payloads and ledger hits
+in 500-row pages, persists planned outcomes in batches, and aggregates plan
+counts in SQL. A second paged pass computes enrichment after reference targets
+are known. Tenant matching indexes and compact target/tag metadata remain in
+memory; complete staged payloads and field differences do not. Apply passes
+persisted match targets, conflict resolutions and importer-wins fields to the
+same domain appliers in both runtimes, while preserving ledger retry checks.
+
 Native apply needs `DB_HOST_ADMIN` and `DB_PORT_ADMIN` for the direct lock
 endpoint, using application credentials. Deploying these values and checking
 worker ephemeral disk headroom are operator actions, not image-build actions.

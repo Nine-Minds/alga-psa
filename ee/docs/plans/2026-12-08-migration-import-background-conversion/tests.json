@@ -155,7 +155,7 @@
       "F046"
     ],
     "implemented": true,
-    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/: 42 pipeline tests passed, including native apply and cancellation checkpoints. Worker PID 86380 killed after one committed identity; PID 86397 completed attempt 2 after TIMEOUT_TYPE_HEARTBEAT, preserving that identity and creating six total without duplicates (clients 2, contacts/tickets/comments/assets 1 each). alga-jobs / amp-verify-mc3; no server execution. Prior run read, not rerun. UI cancellation NOT VERIFIED - missing provisioned browser slot; deferred to browser_check."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/: 42 pipeline tests passed, including native apply and cancellation checkpoints. Worker PID 86380 killed after one committed identity; PID 86397 completed attempt 2 after TIMEOUT_TYPE_HEARTBEAT, preserving that identity and creating six total without duplicates (clients 2, contacts/tickets/comments/assets 1 each). alga-jobs / amp-verify-mc3; no server execution. Prior run read, not rerun. UI cancellation NOT VERIFIED - missing browser-stage execution; deferred to browser_check. Merge repair: 13 reconciliation/resolution/enrichment DB tests and a new 1502-record page-boundary test passed against isolated Postgres amp-merge-pg-mc3 / amp_merge_mc3; 41 focused unit/portability tests passed. These are fresh integration checks, not a fresh Temporal SIGKILL or UI-cancellation run."
   },
   {
     "id": "T016",

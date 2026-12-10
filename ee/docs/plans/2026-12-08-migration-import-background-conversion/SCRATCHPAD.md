@@ -1401,3 +1401,95 @@ sample memory every 10 ms; sampled heap may miss transient allocations, so the
 recorded RSS/cgroup measurements are the stronger evidence. No runtime code was
 changed for these observations. No containers, databases or files outside this
 worktree were created by this round; test scratch directories were cleaned up.
+
+
+## Merge repair — reconciliation on the native worker (2026-12-10)
+
+The handoff's unresolved merge had already been committed as `b92dd35ffe`
+(parents `bcc5c26ce6` and `755920694c`), including literal conflict markers in
+three server migration files. There was no MERGE_HEAD and no unmerged index.
+This round repairs that committed merge without rewriting previous commits.
+
+- Relocated `reconciliation.ts` and `reconciliationEnrichment.ts` into
+  `packages/jobs/src/lib/migrations`; both server files now re-export them.
+- Integrated reconciliation into the package planner, preserving its streamed
+  ticket/comment history checks. Staged payloads, per-page identity hits and
+  enrichment use 500-row pages. Planned outcomes persist in batches; plan counts,
+  product warnings and conflict selection use SQL, with bounded samples.
+  Tenant matching indexes and compact source-target/tag metadata still reside
+  in memory; this is not a claim of constant memory for all matching indexes.
+- Ported the incoming planned-conflict/skip guards and enrichment metadata into
+  the existing batched, interruptible native domain-applier loop. Ported incoming
+  entity appliers while retaining the `assetCreateCore` library import.
+- Replaced the three conflicted server files with package re-export barrels.
+  No schema migrations, forwarded registrations or phase-1 routes changed.
+- Added DB coverage spanning 1,001 organizations and 501 assets: exact
+  new/matched/skipped/conflict counts, cross-page asset-tag conflicts, enrichment,
+  operator resolution and re-preflight, tenant/job scope and <=500-row reads.
+
+Fresh checks (logs in `.verification-mc3/merge-*.log`):
+
+```text
+npm run typecheck -w @alga-psa/jobs: passed
+cd ee/temporal-workflows && npm run build:ts: passed
+Every tsconfig path alias in the emitted worker was rewritten to a relative import.
+Plain Node imports: migrationPrepareHandler, migrationApplyHandler, entityAppliers: passed
+migrationPlannerReconciliation + migrationPreflightResolution + migrationEnrichmentApply:
+  3 files passed; 13 tests passed
+migrationPlannerReconciliation -t 'bounded payload pages':
+  1 test passed; 5 deselected (the five passed in the preceding run)
+Portability, relocation audit, history paging, apply lock/dispatch, ordered batches:
+  6 files passed; 41 tests passed
+git diff --check: passed
+```
+
+DB tests used `TEST_DB_PORT=5493 TEST_DB_NAME=amp_merge_mc3
+TEST_DB_TEMPLATE_CLONE=0`, against private container `amp-merge-pg-mc3`, never
+shared Postgres. Run Vitest from `server/` with `--coverage.enabled=false` and
+`TMPDIR=<worktree>/.verification-mc3/review-tmp`. The new test's initial fixture
+and query-inspection mistakes were corrected before the passing run. The root
+cwd invocation found no tests; it is not counted. The container and its database
+were removed after verification. No external resources remain from this round.
+
+The one optional headless screen check failed before navigation: Chromium's
+MachPortRendezvous `bootstrap_check_in` was denied by the macOS sandbox. No app
+page was loaded, no screenshot was produced, and neither port 3103 nor 3000 was
+contacted by that browser. **NOT VERIFIED - missing browser execution**;
+UI cancellation remains for `browser_check`. No broader browser walkthrough,
+CI polling, full suite, push or operator deployment action was performed.
+
+### Approved-plan accounting
+
+C08.1–6, C09.1–4, C10.1–5 and C11.1–5 were already implemented by the previous
+cluster commits (`bf691a6c1c`, `999969aa1a`, `0cc4e22f9e`, `478441432e`) and their
+follow-ups. This repair completes the outstanding C10/C11 merge integration.
+The builder/validator streaming APIs, removed conversion cap, convert-stream
+benchmark, 5M/20M row limits, 500K export bound, native prepare/apply registrations
+and storage-policy enforcement were rechecked; the removed routes stay removed.
+Architecture notes and F042/F043/F046/T015 verification notes are updated.
+
+C08.7/C09.5/C10.6/C11.6 runtime evidence remains the retained run at a870fc4b06,
+not a new slot run. Read `.verification-mc3/revision-a870fc/evidence.log`:
+
+```text
+C08 sourceBytes=198833519; peakHeap=42232952; RSS=297246720
+2 CPU / 2 GiB; legacy ERR_WORKER_OUT_OF_MEMORY at 768 MiB
+ConnectWise / MSP Manager / spreadsheet: byte-identical records, identities, diagnostics
+C09 >250 MiB package, 500001 organizations stored/staged
+storage maxFileSize=524288000; oversizedArtifactRejected=true; upload session HTTP 413
+C10 handleMigrationPrepareJob -> executeJobHandler -> Activity.execute
+C11 handleMigrationApplyJob -> executeJobHandler -> Activity.execute
+namespace=amp-verify-mc3; taskQueue=alga-jobs; no prepare/stage/apply forwarding
+SIGKILL PID 86380 after one committed identity; TIMEOUT_TYPE_HEARTBEAT
+PID 86397 completed attempt 2; six identities; no duplicates
+clients=2; contacts=1; tickets=1; comments=1; assets=1; noServerExecution=true
+CE pg-boss prepare=needs_configuration; apply=completed; identities=6
+```
+
+Fresh slot large-input, SIGKILL recovery and UI cancellation are **NOT VERIFIED -
+missing current-revision slot execution**; retained evidence is explicitly
+attributed above. The requested merge-handoff steps 1–5 are complete and verified;
+step 6 is a repair commit because the merge itself already exists. Original
+cluster ordering is preserved. Operator proposals (hosted env/admin DB values,
+disk headroom, Mission Control storage-path spec) remain skipped: outside this
+repository and explicitly reserved for the operator. No new plan was written.
