@@ -248,10 +248,19 @@ export const OPAQUE_PATH = /(^|\/)(packages\/(auth|authorization|db)|shared\/(db
  *   `properties.defaultLocale`, then `tenant_settings` — one column of one row, by an id the caller
  *   already holds, and the only thing it can return is a locale string. Every server action that words
  *   a message is otherwise charged with a `clients` read it never makes.
+ *
+ *   `server/src/lib/service-requests/submissionFileReclamation.ts` — file reclamation: after a
+ *   submission is deleted, `removeUnreferencedSubmissionFiles` decides whether the storage object an
+ *   attachment pointed at is still referenced anywhere else (another submission's attachment, a
+ *   `documents` row, a sibling `external_files` row, any FK into `external_files`) before asking the
+ *   storage provider to delete it. Its `documents` read answers only that referential-integrity
+ *   question; it never returns a document's data, and the caller sees only whether the file was
+ *   reclaimed.
  */
 export const OPAQUE_FILES: ReadonlySet<string> = new Set([
   'packages/ui/src/lib/i18n/serverOnly.ts',
   'shared/lib/notificationAudience.ts',
+  'server/src/lib/service-requests/submissionFileReclamation.ts',
 ]);
 
 export const isOpaqueFile = (file: string): boolean => {
