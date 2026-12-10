@@ -207,6 +207,11 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     expect(divider).toHaveAttribute('aria-hidden', 'true');
     expect(divider?.className).toContain('w-px');
 
+    const identityCluster = avatar.parentElement as HTMLElement;
+    expect(identityCluster.className).toContain('flex-wrap');
+    const nameBlock = divider?.nextElementSibling as HTMLElement | null;
+    expect(nameBlock?.className).toContain('min-w-[min(100%,14rem)]');
+
     const heading = screen.getByRole('heading', { level: 1, name: 'Ada Lovelace' });
     expect(heading).toHaveAttribute('title', 'Ada Lovelace');
     expect(heading.className).toContain('truncate');

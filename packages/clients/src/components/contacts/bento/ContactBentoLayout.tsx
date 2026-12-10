@@ -519,18 +519,18 @@ export function ContactBentoLayout({
           </div>
         ) : null}
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="flex items-start gap-3 min-w-[min(100%,18rem)] flex-1">
+          <div className="flex flex-wrap items-start gap-3 min-w-0 flex-1">
             <ContactAvatarUpload
               contactId={contact.contact_name_id}
               contactName={contact.full_name}
               currentAvatarUrl={contact.avatarUrl || null}
               canModify={canUpdateContact}
               size="md"
-              className="shrink-0"
+              className="max-w-full shrink-0"
               onAvatarUpdated={handleAvatarUpdated}
             />
             <div aria-hidden="true" className="mt-1 h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[min(100%,14rem)] flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 title={contact.full_name} className="min-w-0 truncate text-lg font-bold text-[rgb(var(--color-text-900))]">
                   {contact.full_name}
