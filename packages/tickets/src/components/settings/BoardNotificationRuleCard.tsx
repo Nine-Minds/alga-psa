@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ExternalLink, Info, MessageSquare, Trash2, X } from 'lucide-react';
 import {
   TICKET_ORIGINS,
   type IPriority,
@@ -10,7 +10,12 @@ import {
   type IUser,
   type TicketOrigin,
 } from '@alga-psa/types';
-import type { ChatChannelDestination } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
+import type {
+  ChatChannelDestination,
+  ChatChannelOption,
+  ChatChannelProviderListResult,
+} from '@alga-psa/shared/lib/notifications/chatChannelProvider';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -18,6 +23,7 @@ import { EmailRecipientsInput } from '@alga-psa/ui/components/EmailRecipientsInp
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
+import SearchableSelect, { type SelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -27,6 +33,69 @@ export const ESCALATION_DEFAULT_MINUTES = 15;
 export const ESCALATION_MIN_MAX_REMINDERS = 1;
 export const ESCALATION_MAX_MAX_REMINDERS = 20;
 export const ESCALATION_DEFAULT_MAX_REMINDERS = 3;
+export const MAX_CHAT_CHANNELS_PER_RULE = 10;
+
+const DEFAULT_CHAT_INTEGRATIONS_SETTINGS_PATH = '/msp/settings/integrations?category=communication';
+const RAW_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RAW_CHAT_THREAD_ID_PATTERN = /(?:^19:|19:[^\s]*@thread\.|@thread\.tacv2)/i;
+
+function isRawChatIdentifier(value: string | null | undefined): boolean {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (RAW_UUID_PATTERN.test(trimmed) || RAW_CHAT_THREAD_ID_PATTERN.test(trimmed)) {
+    return true;
+  }
+  const segments = trimmed.split('/').map((segment) => segment.trim());
+  return segments.some(
+    (segment) => RAW_UUID_PATTERN.test(segment) || RAW_CHAT_THREAD_ID_PATTERN.test(segment)
+  );
+}
+
+function sanitizeChatLabel(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || isRawChatIdentifier(trimmed)) return null;
+  return trimmed;
+}
+
+export function resolveChatChannelSettingsPath(settingsPath?: string | null): string {
+  const trimmed = typeof settingsPath === 'string' ? settingsPath.trim() : '';
+  if (!trimmed || !trimmed.startsWith('/')) {
+    return DEFAULT_CHAT_INTEGRATIONS_SETTINGS_PATH;
+  }
+  const normalized = trimmed.replace(/\/+$/, '');
+  if (normalized === '/msp/settings/integrations') {
+    return DEFAULT_CHAT_INTEGRATIONS_SETTINGS_PATH;
+  }
+  return trimmed;
+}
+
+function chatChannelDestinationKey(channel: Pick<ChatChannelDestination, 'provider' | 'channelId'>): string {
+  return `${channel.provider}:${channel.channelId}`;
+}
+
+function formatChatChannelOptionLabel(option: ChatChannelOption, fallbackLabel: string): string {
+  const direct = sanitizeChatLabel(option.displayName);
+  if (direct) return direct;
+  const container = sanitizeChatLabel(option.containerName);
+  const channel = sanitizeChatLabel(option.channelName);
+  if (container && channel) return `${container} / ${channel}`;
+  if (channel) return channel;
+  if (container) return container;
+  return fallbackLabel;
+}
+
+function formatSavedChatChannelLabel(
+  destination: ChatChannelDestination,
+  matchedOption: ChatChannelOption | undefined,
+  fallbackLabel: string
+): string {
+  if (matchedOption) {
+    return formatChatChannelOptionLabel(matchedOption, fallbackLabel);
+  }
+  return sanitizeChatLabel(destination.displayName) ?? fallbackLabel;
+}
 
 export interface EditableNotificationRule {
   temp_id: string;
@@ -49,7 +118,7 @@ export interface EditableNotificationRule {
   user_ids: string[];
   team_ids: string[];
   email_addresses: string[];
-  /** Preserved losslessly across saves; Chat Channels picker is wired in a later slice. */
+  /** Provider-agnostic chat channel destinations. */
   chat_channels: ChatChannelDestination[];
   is_enabled: boolean;
 }
@@ -206,6 +275,8 @@ interface BoardNotificationRuleCardProps {
   boardCategories: ITicketCategory[];
   users: IUser[];
   teams: ITeam[];
+  chatChannelProviders?: ChatChannelProviderListResult[];
+  isLoadingChatChannelProviders?: boolean;
   invalidEmails: string[];
   getUserAvatarUrlsBatch: (userIds: string[], tenant: string) => Promise<Map<string, string | null>>;
   getTeamAvatarUrlsBatch: (teamIds: string[], tenant: string) => Promise<Map<string, string | null>>;
@@ -224,6 +295,8 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
   boardCategories,
   users,
   teams,
+  chatChannelProviders = [],
+  isLoadingChatChannelProviders = false,
   invalidEmails,
   getUserAvatarUrlsBatch,
   getTeamAvatarUrlsBatch,
@@ -269,6 +342,111 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
     }
     return labels;
   }, [tTickets]);
+
+  const unnamedChatChannelLabel = t(
+    'ticketing.boards.editor.sections.notificationsChatChannelUnnamed',
+    'Unnamed channel'
+  );
+  const unavailableChatChannelLabel = t(
+    'ticketing.boards.editor.sections.notificationsChatChannelUnavailable',
+    'Unavailable channel'
+  );
+  const setupRequiredHintFallback = t(
+    'ticketing.boards.editor.sections.notificationsChatChannelSetupRequiredHint',
+    'Setup required before cards can be delivered to this channel.'
+  );
+
+  const {
+    providerById,
+    channelOptionByKey,
+    totalAvailableChannelCount,
+    selectableChatChannelOptions,
+    chatOptionBySelectValue,
+    providersWithRemediation,
+  } = useMemo(() => {
+    const providerMap = new Map<string, ChatChannelProviderListResult>();
+    const optionMap = new Map<string, ChatChannelOption>();
+    const selectedKeys = new Set(rule.chat_channels.map(chatChannelDestinationKey));
+    const selectOptions: SelectOption[] = [];
+    const valueMap = new Map<string, ChatChannelOption>();
+    const remediationProviders: ChatChannelProviderListResult[] = [];
+    let totalChannels = 0;
+    let optionCounter = 0;
+
+    for (const provider of chatChannelProviders) {
+      providerMap.set(provider.provider, provider);
+      if (provider.remediationHint?.message) {
+        remediationProviders.push(provider);
+      }
+
+      for (const option of provider.channels) {
+        totalChannels += 1;
+        const key = chatChannelDestinationKey(option);
+        if (!optionMap.has(key)) {
+          optionMap.set(key, option);
+        }
+        if (selectedKeys.has(key)) {
+          continue;
+        }
+        const opaqueValue = `chat-channel-option-${optionCounter++}`;
+        const label = formatChatChannelOptionLabel(option, unnamedChatChannelLabel);
+        const needsSetup = option.ready === false || option.readinessStatus === 'setup_required';
+        const secondaryLabel = needsSetup
+          ? sanitizeChatLabel(option.readinessHint) ?? setupRequiredHintFallback
+          : undefined;
+        selectOptions.push({
+          value: opaqueValue,
+          label,
+          group: sanitizeChatLabel(provider.displayName) ?? undefined,
+          secondaryLabel,
+        });
+        valueMap.set(opaqueValue, option);
+      }
+    }
+
+    return {
+      providerById: providerMap,
+      channelOptionByKey: optionMap,
+      totalAvailableChannelCount: totalChannels,
+      selectableChatChannelOptions: selectOptions,
+      chatOptionBySelectValue: valueMap,
+      providersWithRemediation: remediationProviders,
+    };
+  }, [
+    chatChannelProviders,
+    rule.chat_channels,
+    unnamedChatChannelLabel,
+    setupRequiredHintFallback,
+  ]);
+
+  const atChatChannelLimit = rule.chat_channels.length >= MAX_CHAT_CHANNELS_PER_RULE;
+
+  const handleAddChatChannel = (opaqueValue: string) => {
+    const option = chatOptionBySelectValue.get(opaqueValue);
+    if (!option) return;
+    if (rule.chat_channels.length >= MAX_CHAT_CHANNELS_PER_RULE) return;
+    const key = chatChannelDestinationKey(option);
+    if (rule.chat_channels.some((existing) => chatChannelDestinationKey(existing) === key)) {
+      return;
+    }
+    const destination: ChatChannelDestination = {
+      provider: option.provider,
+      channelId: option.channelId,
+      containerId: option.containerId ?? null,
+      displayName: formatChatChannelOptionLabel(option, unnamedChatChannelLabel),
+    };
+    onUpdate({
+      chat_channels: [...rule.chat_channels, destination],
+    });
+  };
+
+  const handleRemoveChatChannel = (channelKey: string) => {
+    onUpdate({
+      chat_channels: rule.chat_channels.filter(
+        (existing) => chatChannelDestinationKey(existing) !== channelKey
+      ),
+    });
+  };
 
   const filterSummaryPills = useMemo(() => {
     const pills: Array<{ key: string; label: string }> = [];
@@ -720,6 +898,226 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             <span>{t('ticketing.boards.editor.sections.notificationsEmailsHelp', 'These addresses receive the full ticket details for every matching ticket on this board, even though they are not Alga users and no permission check applies. Use for distribution lists you control. To notify a person who has an Alga account, choose them above instead.')}</span>
           </p>
         </div>
+
+        {/* Chat Channels (CE-hidden when no chat channel providers are registered) */}
+        {chatChannelProviders.length > 0 && (
+          <div
+            id={`board-notification-rule-${index}-chat-channels`}
+            className="space-y-2.5 border-t border-[rgb(var(--color-border-200))] pt-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor={`board-notification-rule-${index}-chat-channels-select`}>
+                {t('ticketing.boards.editor.sections.notificationsChatChannelsLabel', 'Chat channels')}
+              </Label>
+              {rule.chat_channels.length > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {rule.chat_channels.length} / {MAX_CHAT_CHANNELS_PER_RULE}
+                </span>
+              )}
+            </div>
+
+            {totalAvailableChannelCount > 0 && (
+              <div>
+                <SearchableSelect
+                  id={`board-notification-rule-${index}-chat-channels-select`}
+                  options={selectableChatChannelOptions}
+                  value=""
+                  onChange={handleAddChatChannel}
+                  disabled={isLoadingChatChannelProviders || atChatChannelLimit}
+                  placeholder={
+                    atChatChannelLimit
+                      ? t(
+                          'ticketing.boards.editor.sections.notificationsChatChannelsLimitPlaceholder',
+                          'Channel limit reached'
+                        )
+                      : t(
+                          'ticketing.boards.editor.sections.notificationsChatChannelsPlaceholder',
+                          'Add a chat channel...'
+                        )
+                  }
+                  searchPlaceholder={t(
+                    'ticketing.boards.editor.sections.notificationsChatChannelsSearchPlaceholder',
+                    'Search channels...'
+                  )}
+                  emptyMessage={
+                    selectableChatChannelOptions.length === 0
+                      ? t(
+                          'ticketing.boards.editor.sections.notificationsChatChannelsAllSelected',
+                          'All available channels have been added.'
+                        )
+                      : t(
+                          'ticketing.boards.editor.sections.notificationsChatChannelsNoMatches',
+                          'No matching channels found.'
+                        )
+                  }
+                  dropdownMode="overlay"
+                />
+                {atChatChannelLimit && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('ticketing.boards.editor.sections.notificationsChatChannelsLimitHelp', {
+                      defaultValue: 'A rule can notify at most {{max}} chat channels.',
+                      max: MAX_CHAT_CHANNELS_PER_RULE,
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {rule.chat_channels.length > 0 && (
+              <div
+                data-testid={`board-notification-rule-${index}-chat-channels-list`}
+                className="space-y-1.5"
+              >
+                {rule.chat_channels.map((channel, channelIndex) => {
+                  const channelKey = chatChannelDestinationKey(channel);
+                  const matchedOption = channelOptionByKey.get(channelKey);
+                  const matchedProvider = providerById.get(channel.provider);
+                  const providerLabel = sanitizeChatLabel(matchedProvider?.displayName);
+                  const displayLabel = formatSavedChatChannelLabel(
+                    channel,
+                    matchedOption,
+                    unavailableChatChannelLabel
+                  );
+                  const needsSetup =
+                    matchedOption?.ready === false ||
+                    matchedOption?.readinessStatus === 'setup_required';
+                  const isUnavailable = matchedOption?.readinessStatus === 'unavailable';
+                  const readinessHint = needsSetup
+                    ? sanitizeChatLabel(matchedOption?.readinessHint) ?? setupRequiredHintFallback
+                    : null;
+
+                  return (
+                    <div
+                      key={channelKey}
+                      className="flex items-start justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2.5 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
+                            {displayLabel}
+                          </span>
+                          {providerLabel && (
+                            <Badge variant="secondary" size="sm">
+                              {providerLabel}
+                            </Badge>
+                          )}
+                          {needsSetup && (
+                            <Badge variant="warning" size="sm">
+                              {t(
+                                'ticketing.boards.editor.sections.notificationsChatChannelSetupRequired',
+                                'Setup required'
+                              )}
+                            </Badge>
+                          )}
+                          {isUnavailable && (
+                            <Badge variant="default-muted" size="sm">
+                              {t(
+                                'ticketing.boards.editor.sections.notificationsChatChannelUnavailableBadge',
+                                'Unavailable'
+                              )}
+                            </Badge>
+                          )}
+                        </div>
+                        {readinessHint && (
+                          <p className="mt-1 text-xs text-muted-foreground">{readinessHint}</p>
+                        )}
+                      </div>
+                      <Button
+                        id={`board-notification-rule-${index}-chat-channel-remove-${channelIndex}`}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t(
+                          'ticketing.boards.editor.sections.notificationsChatChannelRemove',
+                          {
+                            defaultValue: 'Remove {{channel}}',
+                            channel: displayLabel,
+                          }
+                        )}
+                        onClick={() => handleRemoveChatChannel(channelKey)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {providersWithRemediation.map((provider, providerIndex) => {
+              const hint = provider.remediationHint;
+              if (!hint) return null;
+              const settingsHref = resolveChatChannelSettingsPath(hint.settingsPath);
+              const providerLabel = sanitizeChatLabel(provider.displayName);
+              const missingPermissions = (hint.missingPermissions ?? []).filter(
+                (perm): perm is string => typeof perm === 'string' && perm.trim().length > 0
+              );
+
+              return (
+                <Alert
+                  key={provider.provider}
+                  variant={provider.configured && provider.available ? 'info' : 'warning'}
+                  className="py-3"
+                >
+                  <AlertDescription
+                    data-testid={`board-notification-rule-${index}-chat-provider-remediation-${providerIndex}`}
+                    className="space-y-1.5 text-xs"
+                  >
+                    <p className="text-[rgb(var(--color-text-800))]">
+                      {providerLabel && <span className="font-semibold">{providerLabel}: </span>}
+                      <span>{hint.message}</span>
+                    </p>
+                    {missingPermissions.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium text-[rgb(var(--color-text-700))]">
+                          {t(
+                            'ticketing.boards.editor.sections.notificationsChatChannelMissingPermissions',
+                            'Missing permissions:'
+                          )}
+                        </span>
+                        {missingPermissions.map((permission) => (
+                          <Badge key={permission} variant="warning" size="sm">
+                            {permission}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    <div>
+                      <a
+                        id={`board-notification-rule-${index}-chat-provider-link-${providerIndex}`}
+                        href={settingsHref}
+                        className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:opacity-80"
+                      >
+                        <span>
+                          {t(
+                            'ticketing.boards.editor.sections.notificationsChatChannelOpenIntegrationSettings',
+                            'Settings → Integrations → Communication'
+                          )}
+                          {providerLabel ? ` → ${providerLabel}` : ''}
+                        </span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              );
+            })}
+
+            <p
+              id={`board-notification-rule-${index}-chat-channels-privacy`}
+              className="flex items-start gap-1.5 rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] px-2.5 py-1.5 text-xs text-[rgb(var(--badge-info-text))]"
+            >
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                {t(
+                  'ticketing.boards.editor.sections.notificationsChatChannelsPrivacyNote',
+                  'Channel notifications post ticket summary details to a shared channel whose membership is managed in the chat platform.'
+                )}
+              </span>
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Delivery Channels */}

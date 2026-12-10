@@ -16,6 +16,7 @@ const getAllUsersMock = vi.fn();
 const getSlaPoliciesMock = vi.fn();
 const getTeamsMock = vi.fn();
 const getBoardNotificationSettingsMock = vi.fn();
+const listAvailableChatNotificationChannelsMock = vi.fn();
 const saveBoardNotificationSettingsMock = vi.fn();
 const getTicketCategoriesByBoardMock = vi.fn();
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
@@ -300,7 +301,64 @@ const expandSection = (id: string) => {
 
 vi.mock('../../../actions/board-actions/boardNotificationActions', () => ({
   getBoardNotificationSettings: (...args: unknown[]) => getBoardNotificationSettingsMock(...args),
+  listAvailableChatNotificationChannelsAction: (...args: unknown[]) =>
+    listAvailableChatNotificationChannelsMock(...args),
   saveBoardNotificationSettings: (...args: unknown[]) => saveBoardNotificationSettingsMock(...args),
+}));
+
+vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
+  __esModule: true,
+  default: ({
+    id,
+    options,
+    onChange,
+    disabled,
+    placeholder,
+    emptyMessage,
+  }: {
+    id?: string;
+    options: Array<{ value: string; label: string; secondaryLabel?: string; group?: string }>;
+    onChange: (value: string) => void;
+    disabled?: boolean;
+    placeholder?: string;
+    emptyMessage?: string;
+  }) => {
+    const groups: Array<{ group?: string; items: typeof options }> = [];
+    for (const option of options) {
+      const existing = option.group ? groups.find((g) => g.group === option.group) : undefined;
+      if (existing) {
+        existing.items.push(option);
+      } else {
+        groups.push({ group: option.group, items: [option] });
+      }
+    }
+    return (
+      <div id={id} data-disabled={disabled ? 'true' : 'false'}>
+        <span data-testid={`${id}-placeholder`}>{placeholder}</span>
+        {options.length === 0 ? (
+          <span>{emptyMessage}</span>
+        ) : (
+          groups.map((run, groupIdx) => (
+            <div key={run.group ?? `ungrouped-${groupIdx}`} data-testid={`${id}-group-${groupIdx}`}>
+              {run.group && <div data-testid={`${id}-group-heading-${groupIdx}`}>{run.group}</div>}
+              {run.items.map((option) => (
+                <button
+                  key={option.value}
+                  id={`${id}-opt-${option.value}`}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onChange(option.value)}
+                >
+                  <span>{option.label}</span>
+                  {option.secondaryLabel && <span>{option.secondaryLabel}</span>}
+                </button>
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+    );
+  },
 }));
 
 vi.mock('../../../actions/ticketCategoryActions', () => ({
@@ -391,6 +449,7 @@ describe('BoardsSettings notifications section', () => {
       rules: [],
       default_watcher_user_ids: [],
     });
+    listAvailableChatNotificationChannelsMock.mockResolvedValue([]);
     getTicketCategoriesByBoardMock.mockResolvedValue({
       categories: [],
       boardConfig: { category_type: 'custom', priority_type: 'custom' },
@@ -1140,6 +1199,429 @@ describe('BoardsSettings notifications section', () => {
       expect(updateStatuses).not.toEqual(expect.arrayContaining(SOURCE_IDS));
       const retryIds = saveBoardNotificationSettingsMock.mock.calls[1][1].rules.flatMap((r: any) => r.status_ids);
       expect(retryIds).toEqual(['created-done']);
+    });
+  });
+
+  describe('chat channel recipients (F036)', () => {
+    const TEAM_UUID = '99999999-9999-4999-8999-999999999999';
+    const TRIAGE_CHANNEL_ID = '19:triage-channel-f036@thread.tacv2';
+    const ESCALATIONS_CHANNEL_ID = '19:escalations-channel-f036@thread.tacv2';
+    const SETUP_CHANNEL_ID = '19:setup-required-f036@thread.tacv2';
+    const ORPHAN_CHANNEL_ID = '19:orphaned-channel-f036@thread.tacv2';
+
+    it('hides the Chat Channels section completely in CE when no chat providers are registered', async () => {
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([]);
+      await openEditor();
+      click('add-board-notification-rule-button');
+
+      expect(listAvailableChatNotificationChannelsMock).toHaveBeenCalled();
+      expect(document.getElementById('board-notification-rule-0-chat-channels')).toBeNull();
+      expect(document.getElementById('board-notification-rule-0-chat-channels-privacy')).toBeNull();
+    });
+
+    it('degrades gracefully when listAvailableChatNotificationChannelsAction fails or returns BoardActionError without blocking or losing stored chat_channels', async () => {
+      const storedChatChannels = [
+        {
+          provider: 'microsoft_teams',
+          channelId: TRIAGE_CHANNEL_ID,
+          containerId: TEAM_UUID,
+          displayName: 'Service Desk / Customer Triage',
+        },
+      ];
+      listAvailableChatNotificationChannelsMock.mockResolvedValue({ actionError: 'Provider lookup unavailable' });
+      getBoardNotificationSettingsMock.mockResolvedValue({
+        rules: [
+          {
+            rule_id: 'rule-graceful-1',
+            notify_on_create: true,
+            status_ids: [],
+            user_ids: [],
+            team_ids: [],
+            email_addresses: [],
+            chat_channels: storedChatChannels,
+            deliver_email: false,
+            deliver_in_app: false,
+            is_enabled: true,
+          },
+        ],
+        default_watcher_user_ids: [],
+      });
+
+      await openEditor();
+      await waitFor(() => {
+        expect(document.getElementById('board-notification-rule-0')).toBeTruthy();
+      });
+
+      // No blocking error banner and no chat picker rendered on degraded load.
+      expect(screen.queryByTestId('board-editor-section-error-notifications')).toBeNull();
+      expect(document.getElementById('board-notification-rule-0-chat-channels')).toBeNull();
+
+      // Toggling a rule field and saving preserves stored chat_channels losslessly.
+      click('board-notification-rule-0-customer-reply');
+      click('save-board-section-notifications');
+      await waitFor(() => {
+        expect(saveBoardNotificationSettingsMock).toHaveBeenCalledTimes(1);
+      });
+      expect(saveBoardNotificationSettingsMock.mock.calls[0][1].rules[0].chat_channels).toEqual(
+        storedChatChannels
+      );
+    });
+
+    it('renders grouped provider channels with human-readable labels, never leaks raw IDs, adds/removes channels, and persists Email-off Push-on + chat-channel-only rules', async () => {
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([
+        {
+          provider: 'microsoft_teams',
+          displayName: 'Microsoft Teams',
+          configured: true,
+          available: true,
+          channels: [
+            {
+              provider: 'microsoft_teams',
+              channelId: TRIAGE_CHANNEL_ID,
+              containerId: TEAM_UUID,
+              containerName: 'Service Desk',
+              channelName: 'Customer Triage',
+              displayName: 'Service Desk / Customer Triage',
+              ready: true,
+              readinessStatus: 'ready',
+            },
+            {
+              provider: 'microsoft_teams',
+              channelId: SETUP_CHANNEL_ID,
+              containerId: TEAM_UUID,
+              containerName: 'Service Desk',
+              channelName: 'Escalations',
+              displayName: 'Service Desk / Escalations',
+              ready: false,
+              readinessStatus: 'setup_required',
+              readinessHint: 'Install the AlgaPSA app in this Microsoft Teams team before posting ticket cards to this channel.',
+            },
+          ],
+          remediationHint: null,
+        },
+        {
+          provider: 'slack_preview',
+          displayName: 'Slack',
+          configured: true,
+          available: true,
+          channels: [
+            {
+              provider: 'slack_preview',
+              channelId: 'C01234567',
+              containerId: 'T01234567',
+              containerName: 'MSP Ops',
+              channelName: 'triage',
+              displayName: 'MSP Ops / #triage',
+              ready: true,
+              readinessStatus: 'ready',
+            },
+          ],
+          remediationHint: null,
+        },
+      ]);
+
+      await openEditor();
+      click('add-board-notification-rule-button');
+
+      expect(document.getElementById('board-notification-rule-0-chat-channels')).toBeTruthy();
+      // Privacy note renders inside the Chat Channels section.
+      expect(document.getElementById('board-notification-rule-0-chat-channels-privacy')).toHaveTextContent(
+        'ticketing.boards.editor.sections.notificationsChatChannelsPrivacyNote'
+      );
+
+      // Provider group headings and human-readable labels render; raw IDs never appear in DOM text.
+      expect(screen.getByTestId('board-notification-rule-0-chat-channels-select-group-heading-0')).toHaveTextContent(
+        'Microsoft Teams'
+      );
+      expect(screen.getByTestId('board-notification-rule-0-chat-channels-select-group-heading-1')).toHaveTextContent(
+        'Slack'
+      );
+      expect(document.body.textContent).toContain('Service Desk / Customer Triage');
+      expect(document.body.textContent).toContain('Service Desk / Escalations');
+      expect(document.body.textContent).toContain('MSP Ops / #triage');
+      expect(document.body.textContent).not.toContain(TRIAGE_CHANNEL_ID);
+      expect(document.body.textContent).not.toContain(SETUP_CHANNEL_ID);
+      expect(document.body.textContent).not.toContain(TEAM_UUID);
+
+      // Select both Teams channels; setup_required readiness badge & hint surface cleanly.
+      fireEvent.click(screen.getByText('Service Desk / Customer Triage'));
+      fireEvent.click(screen.getByText('Service Desk / Escalations'));
+
+      const selectedList = screen.getByTestId('board-notification-rule-0-chat-channels-list');
+      expect(selectedList).toHaveTextContent('Service Desk / Customer Triage');
+      expect(selectedList).toHaveTextContent('Service Desk / Escalations');
+      expect(selectedList).toHaveTextContent('ticketing.boards.editor.sections.notificationsChatChannelSetupRequired');
+      expect(selectedList).toHaveTextContent(
+        'Install the AlgaPSA app in this Microsoft Teams team before posting ticket cards to this channel.'
+      );
+      expect(selectedList.textContent).not.toContain(TRIAGE_CHANNEL_ID);
+      expect(selectedList.textContent).not.toContain(SETUP_CHANNEL_ID);
+      expect(selectedList.textContent).not.toContain(TEAM_UUID);
+
+      // Remove the second channel (Escalations).
+      click('board-notification-rule-0-chat-channel-remove-1');
+      expect(screen.getByTestId('board-notification-rule-0-chat-channels-list')).not.toHaveTextContent(
+        'Service Desk / Escalations'
+      );
+
+      // Configure Rule 0: Email off, In-App & Mobile Push on, team + Teams channel recipient.
+      click('board-notification-rule-0-recipients-pick-team');
+      click('board-notification-rule-0-deliver-email');
+
+      // Add Rule 1: Chat-channel-only rule (Email off, In-App off, no users/teams/emails).
+      click('add-board-notification-rule-button');
+      click('board-notification-rule-1-deliver-email');
+      click('board-notification-rule-1-deliver-in-app');
+      const rule1Section = document.getElementById('board-notification-rule-1-chat-channels')!;
+      const slackButton = Array.from(rule1Section.querySelectorAll('button')).find((btn) =>
+        btn.textContent?.includes('MSP Ops / #triage')
+      );
+      expect(slackButton).toBeTruthy();
+      fireEvent.click(slackButton!);
+
+      click('save-board-section-notifications');
+      await waitFor(() => {
+        expect(saveBoardNotificationSettingsMock).toHaveBeenCalledTimes(1);
+      });
+
+      const [, payload] = saveBoardNotificationSettingsMock.mock.calls[0];
+      expect(payload.rules).toHaveLength(2);
+      expect(payload.rules[0]).toMatchObject({
+        deliver_email: false,
+        deliver_in_app: true,
+        team_ids: ['team-1'],
+        chat_channels: [
+          {
+            provider: 'microsoft_teams',
+            channelId: TRIAGE_CHANNEL_ID,
+            containerId: TEAM_UUID,
+            displayName: 'Service Desk / Customer Triage',
+          },
+        ],
+      });
+      expect(payload.rules[1]).toMatchObject({
+        deliver_email: false,
+        deliver_in_app: false,
+        user_ids: [],
+        team_ids: [],
+        email_addresses: [],
+        chat_channels: [
+          {
+            provider: 'slack_preview',
+            channelId: 'C01234567',
+            containerId: 'T01234567',
+            displayName: 'MSP Ops / #triage',
+          },
+        ],
+      });
+    });
+
+    it('enforces the 10-channel limit per rule', async () => {
+      const elevenChannels = Array.from({ length: 11 }, (_, idx) => ({
+        provider: 'microsoft_teams',
+        channelId: `19:channel-${idx}@thread.tacv2`,
+        containerId: TEAM_UUID,
+        containerName: 'Service Desk',
+        channelName: `Queue ${idx + 1}`,
+        displayName: `Service Desk / Queue ${idx + 1}`,
+        ready: true,
+        readinessStatus: 'ready' as const,
+      }));
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([
+        {
+          provider: 'microsoft_teams',
+          displayName: 'Microsoft Teams',
+          configured: true,
+          available: true,
+          channels: elevenChannels,
+          remediationHint: null,
+        },
+      ]);
+
+      await openEditor();
+      click('add-board-notification-rule-button');
+
+      for (let idx = 0; idx < 10; idx += 1) {
+        fireEvent.click(screen.getByText(`Service Desk / Queue ${idx + 1}`));
+      }
+
+      const selectEl = document.getElementById('board-notification-rule-0-chat-channels-select');
+      expect(selectEl).toHaveAttribute('data-disabled', 'true');
+      expect(document.getElementById('board-notification-rule-0-chat-channels')).toHaveTextContent('10 / 10');
+      expect(document.getElementById('board-notification-rule-0-chat-channels')).toHaveTextContent(
+        'ticketing.boards.editor.sections.notificationsChatChannelsLimitHelp'
+      );
+
+      // Even if triggered directly, 11th channel is not added.
+      const remainingButtons = Array.from(selectEl!.querySelectorAll('button'));
+      for (const btn of remainingButtons) {
+        expect(btn).toBeDisabled();
+      }
+    });
+
+    it('renders setup callout linking to /msp/settings/integrations?category=communication when Teams is inactive', async () => {
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([
+        {
+          provider: 'microsoft_teams',
+          displayName: 'Microsoft Teams',
+          configured: false,
+          available: false,
+          channels: [],
+          remediationHint: {
+            code: 'integration_inactive',
+            message: 'Connect and activate the Microsoft Teams integration before routing board notifications to Teams channels.',
+            settingsPath: '/msp/settings/integrations',
+          },
+        },
+      ]);
+
+      await openEditor();
+      click('add-board-notification-rule-button');
+
+      const remediation = screen.getByTestId('board-notification-rule-0-chat-provider-remediation-0');
+      expect(remediation).toHaveTextContent(
+        'Connect and activate the Microsoft Teams integration before routing board notifications to Teams channels.'
+      );
+      const link = document.getElementById('board-notification-rule-0-chat-provider-link-0') as HTMLAnchorElement;
+      expect(link).toBeTruthy();
+      expect(link.getAttribute('href')).toBe('/msp/settings/integrations?category=communication');
+      expect(link).toHaveTextContent('Microsoft Teams');
+    });
+
+    it('renders both channel picker and missing-permissions remediation callout when fallback bot-observed channels exist', async () => {
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([
+        {
+          provider: 'microsoft_teams',
+          displayName: 'Microsoft Teams',
+          configured: true,
+          available: true,
+          channels: [
+            {
+              provider: 'microsoft_teams',
+              channelId: ESCALATIONS_CHANNEL_ID,
+              containerId: TEAM_UUID,
+              containerName: 'Service Desk',
+              channelName: 'Escalations',
+              displayName: 'Service Desk / Escalations',
+              ready: true,
+              readinessStatus: 'ready',
+            },
+          ],
+          remediationHint: {
+            code: 'missing_permissions',
+            message: 'Grant Microsoft Graph Team.ReadBasic.All and Channel.ReadBasic.All admin consent to discover all channels automatically.',
+            settingsPath: '/msp/settings/integrations',
+            missingPermissions: ['Team.ReadBasic.All', 'Channel.ReadBasic.All'],
+          },
+        },
+      ]);
+
+      await openEditor();
+      click('add-board-notification-rule-button');
+
+      // Both the picker (with fallback channel) AND the remediation callout render.
+      expect(document.getElementById('board-notification-rule-0-chat-channels-select')).toBeTruthy();
+      expect(document.body.textContent).toContain('Service Desk / Escalations');
+
+      const remediation = screen.getByTestId('board-notification-rule-0-chat-provider-remediation-0');
+      expect(remediation).toHaveTextContent('Team.ReadBasic.All');
+      expect(remediation).toHaveTextContent('Channel.ReadBasic.All');
+      const link = document.getElementById('board-notification-rule-0-chat-provider-link-0') as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe('/msp/settings/integrations?category=communication');
+    });
+
+    it('never leaks raw channel IDs or UUIDs for stored chat_channels with missing or raw displayName', async () => {
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([
+        {
+          provider: 'microsoft_teams',
+          displayName: 'Microsoft Teams',
+          configured: true,
+          available: true,
+          channels: [],
+          remediationHint: {
+            code: 'bot_not_installed_in_team',
+            message: 'Install the AlgaPSA app in at least one Microsoft Teams team.',
+            settingsPath: '/msp/settings/integrations',
+          },
+        },
+      ]);
+      getBoardNotificationSettingsMock.mockResolvedValue({
+        rules: [
+          {
+            rule_id: 'rule-orphan-1',
+            notify_on_create: true,
+            status_ids: [],
+            user_ids: [],
+            team_ids: [],
+            email_addresses: [],
+            chat_channels: [
+              {
+                provider: 'microsoft_teams',
+                channelId: ORPHAN_CHANNEL_ID,
+                containerId: TEAM_UUID,
+                displayName: null,
+              },
+              {
+                provider: 'microsoft_teams',
+                channelId: TRIAGE_CHANNEL_ID,
+                containerId: TEAM_UUID,
+                displayName: TRIAGE_CHANNEL_ID,
+              },
+            ],
+            deliver_email: false,
+            deliver_in_app: false,
+            is_enabled: true,
+          },
+        ],
+        default_watcher_user_ids: [],
+      });
+
+      await openEditor();
+      await waitFor(() => {
+        expect(screen.getByTestId('board-notification-rule-0-chat-channels-list')).toBeTruthy();
+      });
+
+      const list = screen.getByTestId('board-notification-rule-0-chat-channels-list');
+      expect(list).toHaveTextContent('ticketing.boards.editor.sections.notificationsChatChannelUnavailable');
+      expect(document.body.textContent).not.toContain(ORPHAN_CHANNEL_ID);
+      expect(document.body.textContent).not.toContain(TRIAGE_CHANNEL_ID);
+      expect(document.body.textContent).not.toContain(TEAM_UUID);
+    });
+
+    it('hydrates chat channel providers in the create-board flow as well', async () => {
+      listAvailableChatNotificationChannelsMock.mockResolvedValue([
+        {
+          provider: 'microsoft_teams',
+          displayName: 'Microsoft Teams',
+          configured: true,
+          available: true,
+          channels: [
+            {
+              provider: 'microsoft_teams',
+              channelId: TRIAGE_CHANNEL_ID,
+              containerId: TEAM_UUID,
+              displayName: 'Service Desk / Customer Triage',
+              ready: true,
+              readinessStatus: 'ready',
+            },
+          ],
+          remediationHint: null,
+        },
+      ]);
+
+      renderBoardsSettings();
+      await waitFor(() => {
+        expect(document.querySelector('[id^="board-row-"]')).toBeTruthy();
+      });
+      click('add-board-button');
+      expandSection('notifications');
+      click('add-board-notification-rule-button');
+
+      await waitFor(() => {
+        expect(document.getElementById('board-notification-rule-0-chat-channels-select')).toBeTruthy();
+      });
+      expect(document.body.textContent).toContain('Service Desk / Customer Triage');
+      expect(document.body.textContent).not.toContain(TRIAGE_CHANNEL_ID);
     });
   });
 });

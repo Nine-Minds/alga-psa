@@ -212,7 +212,7 @@
   {
     "id": "F036",
     "description": "Board Notification Rules settings editor renders a provider-agnostic Chat Channel recipient picker (hydrated via listAvailableChatNotificationChannelsAction) showing human-readable Team / Channel labels (never raw IDs), setup guidance when Teams is not configured, and remaining hidden in CE builds.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["UX / UI Notes", "Requirements > Non-functional Requirements", "Implementation Stages & Slice Dependency Architecture > S9"]
   },
   {
