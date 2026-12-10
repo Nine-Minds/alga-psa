@@ -6,10 +6,6 @@ import { getMicrosoftProfileReadiness } from './providerReadiness';
 import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
 import { getMicrosoftGraphBaseUrl } from '../../teams/microsoftEndpoints';
 import {
-  TEAMS_NOTIFICATION_CHANNEL_MODES,
-  type TeamsNotificationChannelMode,
-} from '../../notifications/teamsNotificationDelivery';
-import {
   evictProfileBotCredentials,
   resolveTeamsBotConnectorStatus,
   type TeamsBotConnectorStatus,
@@ -20,10 +16,12 @@ import {
   TEAMS_CAPABILITIES,
   TEAMS_INSTALL_STATUSES,
   TEAMS_NOTIFICATION_CATEGORIES,
+  TEAMS_NOTIFICATION_CHANNEL_MODES,
   type TeamsAllowedAction,
   type TeamsCapability,
   type TeamsInstallStatus,
   type TeamsNotificationCategory,
+  type TeamsNotificationChannelMode,
 } from '../../teams/teamsShared';
 import type {
   TeamsIntegrationExecutionState,

@@ -1671,7 +1671,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.addComment'],
     allowedAction: 'add_note',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         addNoteInputSchema,
@@ -1685,6 +1685,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.note),
         isInternal: true,
         metadata: normalized.metadata as Record<string, unknown> | undefined,
@@ -1719,7 +1720,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.addComment'],
     allowedAction: 'reply_to_contact',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         replyToContactInputSchema,
@@ -1733,6 +1734,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.reply),
         isInternal: false,
         metadata: normalized.metadata as Record<string, unknown> | undefined,

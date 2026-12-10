@@ -98,7 +98,7 @@
   {
     "id": "T017",
     "description": "DB integration (S8): Teams bot handler executes inline Change Status (updating card in place and surfacing close-rule errors cleanly) and inline Add Note / Reply to Customer submits (creating internal vs. public comments with permission enforcement and refreshing card activity).",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F032", "F033"]
   },
   {

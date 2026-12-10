@@ -140,7 +140,7 @@
   {
     "id": "F024",
     "description": "Proactive Bot DM ticket notifications in teamsNotificationDelivery.ts use the actionable ticket Adaptive Card builder so 1:1 Teams DMs expose inline ticket triage actions.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S7"]
   },
   {
@@ -188,13 +188,13 @@
   {
     "id": "F032",
     "description": "teamsBotHandler.ts executes inline Change Status card submits via teamsActionRegistry, refreshes the originating card in place with the new status badge, and returns permission or close-rule validation failures as thread replies without breaking the card.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
     "id": "F033",
     "description": "teamsBotHandler.ts executes inline Add Note and Reply to Customer card submits directly without legacy text-command prompts, enforcing reply_to_contact permissions, posting a concise thread confirmation, and refreshing the card's latest activity summary.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
