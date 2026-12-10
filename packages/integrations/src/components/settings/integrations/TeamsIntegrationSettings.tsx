@@ -1878,8 +1878,8 @@ export function TeamsIntegrationSettings() {
                 </p>
               ) : null}
 
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-[14rem] flex-1 space-y-1.5">
                   <Label htmlFor="teams-test-channel-select">
                     {t('integrations.teams.settings.diagnostics.channelTest.channelLabel', {
                       defaultValue: 'Target Teams channel',
@@ -1902,10 +1902,11 @@ export function TeamsIntegrationSettings() {
                 </div>
                 <Button
                   id="teams-send-test-channel-card"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => void handleSendTestChannelCard(selectedTestChannel)}
                   disabled={diagnosticsDisabled || testChannelCardLoading || !selectedTestChannel}
                 >
-                  <Send className="mr-2 h-4 w-4" />
+                  <Send className="mr-2 h-4 w-4 shrink-0" />
                   {testChannelCardLoading
                     ? t('integrations.teams.settings.diagnostics.channelTest.sending', { defaultValue: 'Sending...' })
                     : t('integrations.teams.settings.diagnostics.channelTest.sendButton', { defaultValue: 'Send test ticket card' })}
