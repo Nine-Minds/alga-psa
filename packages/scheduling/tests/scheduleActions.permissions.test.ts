@@ -217,4 +217,65 @@ describe('schedule entry mutation permissions', () => {
     expect(scheduleEntryUpdateMock).not.toHaveBeenCalled();
     expect(deleteEntityWithValidationMock).not.toHaveBeenCalled();
   });
+
+  it('re-authorizes updateScheduleEntry inside the write transaction and aborts without writing or publishing when state flips', async () => {
+    const { updateScheduleEntry } = await import('../src/actions/scheduleActions');
+    scheduleEntryGetMock
+      .mockResolvedValueOnce({ ...EXISTING_ENTRY, is_private: false })
+      .mockResolvedValueOnce({ ...EXISTING_ENTRY, is_private: true });
+
+    const result = await updateScheduleEntry('entry-1', { title: 'Race Change' });
+    expect(result).toMatchObject({
+      success: false,
+      error: expect.stringContaining('private'),
+    });
+    expect(scheduleEntryGetMock).toHaveBeenCalledTimes(2);
+    expect(scheduleEntryUpdateMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(maybePublishCapacityThresholdReachedMock).not.toHaveBeenCalled();
+  });
+
+  it('re-authorizes deleteScheduleEntry inside deleteEntityWithValidation and returns PERMISSION_DENIED without side effects when state flips', async () => {
+    const { deleteScheduleEntry } = await import('../src/actions/scheduleActions');
+    scheduleEntryGetMock
+      .mockResolvedValueOnce({ ...EXISTING_ENTRY, is_private: false })
+      .mockResolvedValueOnce({ ...EXISTING_ENTRY, is_private: true });
+
+    const result = await deleteScheduleEntry('entry-1');
+    expect(result).toEqual({
+      success: false,
+      error: 'This is a private entry. Only the creator can delete it.',
+      isPrivateError: true,
+      canDelete: false,
+      code: 'PERMISSION_DENIED',
+      message: 'This is a private entry. Only the creator can delete it.',
+      dependencies: [],
+      alternatives: [],
+    });
+    expect(scheduleEntryGetMock).toHaveBeenCalledTimes(2);
+    expect(scheduleEntryDeleteMock).not.toHaveBeenCalled();
+    expect(deleteTeamsMeetingMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(maybePublishCapacityThresholdReachedMock).not.toHaveBeenCalled();
+  });
+
+  it('handles concurrent NOT_FOUND inside deleteScheduleEntry write transaction idempotently without side effects', async () => {
+    const { deleteScheduleEntry } = await import('../src/actions/scheduleActions');
+    scheduleEntryGetMock
+      .mockResolvedValueOnce({ ...EXISTING_ENTRY })
+      .mockResolvedValueOnce(null);
+
+    const result = await deleteScheduleEntry('entry-1');
+    expect(result).toEqual({
+      success: true,
+      deleted: true,
+      canDelete: true,
+      dependencies: [],
+      alternatives: [],
+    });
+    expect(scheduleEntryGetMock).toHaveBeenCalledTimes(2);
+    expect(scheduleEntryDeleteMock).not.toHaveBeenCalled();
+    expect(deleteTeamsMeetingMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
 });

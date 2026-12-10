@@ -36,6 +36,7 @@ const harness = vi.hoisted(() => ({
   db: null as any,
   delegatedUpdateSpy: vi.fn(),
   useDelegatedUpdate: false,
+  delegatedWorkItemId: null as string | null,
   graphCreateMeetingSpy: vi.fn(),
 }));
 
@@ -68,13 +69,31 @@ vi.mock('../../../../../packages/scheduling/src/lib/sharedWorkScheduling', async
           return actual.scheduleSeam.delegate(tenant, run);
         }
         return run({
-          updateSchedule: async (...args: unknown[]) => {
-            harness.delegatedUpdateSpy(...args);
-            return { handled: true, entry: { entry_id: args[2], title: 'Delegated Updated' } };
-          },
-          deleteSchedule: async (...args: unknown[]) => {
-            harness.delegatedUpdateSpy(...args);
-            return { handled: true };
+          commandSchedule: async (db: unknown, tenantArg: string, input: any) => {
+            harness.delegatedUpdateSpy(db, tenantArg, input);
+            if (input.action === 'update') {
+              const start = new Date('2032-05-10T10:00:00.000Z');
+              return {
+                handled: true,
+                entry: {
+                  entry_id: input.id,
+                  title: input.data?.title ?? 'Delegated Updated',
+                  scheduled_start: start,
+                  scheduled_end: new Date(start.getTime() + 3_600_000),
+                  status: 'scheduled',
+                  work_item_type: 'ticket',
+                  work_item_id: harness.delegatedWorkItemId,
+                  assigned_user_ids: harness.user ? [harness.user.user_id] : [],
+                  is_recurring: false,
+                  is_private: false,
+                  recurrence_pattern: null,
+                },
+              };
+            }
+            if (input.action === 'delete') {
+              return { handled: true, entry: null };
+            }
+            return { handled: false };
           },
         });
       },
@@ -82,11 +101,21 @@ vi.mock('../../../../../packages/scheduling/src/lib/sharedWorkScheduling', async
   };
 });
 
-vi.mock('@alga-psa/integrations/services/microsoft/graphCalendarMeetingService', () => ({
-  createTeamsMeeting: (...args: unknown[]) => harness.graphCreateMeetingSpy(...args),
-  cancelTeamsMeeting: vi.fn(async () => undefined),
-  GraphMeetingError: class GraphMeetingError extends Error {},
-}));
+vi.mock('../../../../../packages/scheduling/src/lib/teamsMeetingService', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    resolveTeamsMeetingService: async () => ({
+      getTeamsMeetingCapability: async () => ({
+        available: true,
+        recordingsAvailable: false,
+      }),
+      createTeamsMeeting: (...args: unknown[]) => harness.graphCreateMeetingSpy(...args),
+      deleteTeamsMeeting: vi.fn(async () => true),
+      updateTeamsMeetingWithResult: vi.fn(async () => ({ status: 'skipped', reason: 'not_configured' })),
+    }),
+  };
+});
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async () => undefined),
@@ -120,6 +149,7 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
   beforeAll(async () => {
     ctx = await helpers.beforeAll({
       cleanupTables: [
+        'online_meetings',
         'schedule_entry_assignees',
         'schedule_entries',
         'tickets',
@@ -163,8 +193,15 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
       roles: [],
     };
     harness.useDelegatedUpdate = false;
+    harness.delegatedWorkItemId = null;
     harness.delegatedUpdateSpy.mockReset();
-    harness.graphCreateMeetingSpy.mockReset();
+    harness.graphCreateMeetingSpy.mockReset().mockResolvedValue({
+      joinWebUrl: 'https://teams.microsoft.com/l/meetup-join/test-meeting',
+      meetingId: 'graph-meeting-id-1',
+      organizerUpn: 'organizer@example.com',
+      organizerUserId: 'organizer-user-id-1',
+      eventId: 'graph-event-id-1',
+    });
     const { hasPermission } = await import('@alga-psa/auth');
     vi.mocked(hasPermission).mockResolvedValue(true);
   }, HOOK_TIMEOUT);
@@ -599,6 +636,12 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
         workItemId: permittedTicket,
         assignees: [ctx.userId],
       });
+      const delegatedDeleteEntryId = await seedEntry({
+        title: 'Allowed Delegated Delete Entry',
+        workItemType: 'ticket',
+        workItemId: permittedTicket,
+        assignees: [ctx.userId],
+      });
 
       await assignBundle({
         rules: [{ resourceType: 'ticket', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
@@ -607,31 +650,66 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
       const { updateScheduleEntry, deleteScheduleEntry } = await import('@alga-psa/scheduling/actions/scheduleActions');
       const { scheduleTeamsMeeting } = await import('@alga-psa/scheduling/actions/onlineMeetingSchedulingActions');
 
-      // 1. Delegated updateScheduleEntry denies BEFORE scheduleSeam delegate is invoked.
+      // 1. Delegated updateScheduleEntry denies masked entry BEFORE scheduleSeam delegate is invoked.
       harness.useDelegatedUpdate = true;
+      harness.delegatedWorkItemId = permittedTicket;
       const delegatedDenied: any = await updateScheduleEntry(maskedEntryId, { title: 'Should Not Delegate' } as any);
       expect(delegatedDenied.success).toBe(false);
+      expect(delegatedDenied.error).toMatch(/permission denied/i);
       expect(harness.delegatedUpdateSpy).not.toHaveBeenCalled();
 
-      // 2. deleteScheduleEntry denies masked entry BEFORE delegate / DB delete.
+      // 2. Delegated deleteScheduleEntry denies masked entry BEFORE delegate / DB delete.
       const deleteDenied: any = await deleteScheduleEntry(maskedEntryId);
       expect(deleteDenied.success).toBe(false);
+      expect(deleteDenied.error).toMatch(/permission denied/i);
       expect(harness.delegatedUpdateSpy).not.toHaveBeenCalled();
       const stillExists = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: maskedEntryId }).first();
       expect(stillExists).toBeDefined();
 
-      // 3. scheduleTeamsMeeting in existing-entry mode denies masked entry BEFORE Graph call.
+      // 3. Permitted delegated updateScheduleEntry DOES invoke commandSchedule({ action: 'update', ... }).
+      const delegatedUpdateOk: any = await updateScheduleEntry(permittedEntryId, { title: 'Delegated Permitted Update' } as any);
+      expect(delegatedUpdateOk.success).toBe(true);
+      expect(delegatedUpdateOk.entry.title).toBe('Delegated Permitted Update');
+      expect(harness.delegatedUpdateSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        ctx.tenantId,
+        expect.objectContaining({ action: 'update', id: permittedEntryId }),
+      );
+
+      // 4. Permitted delegated deleteScheduleEntry DOES invoke commandSchedule({ action: 'delete', ... }).
+      harness.delegatedUpdateSpy.mockClear();
+      const delegatedDeleteOk: any = await deleteScheduleEntry(delegatedDeleteEntryId);
+      expect(delegatedDeleteOk.success).toBe(true);
+      expect(delegatedDeleteOk.deleted).toBe(true);
+      expect(harness.delegatedUpdateSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        ctx.tenantId,
+        expect.objectContaining({ action: 'delete', id: delegatedDeleteEntryId }),
+      );
+
+      // 5. scheduleTeamsMeeting in existing-entry mode denies masked entry BEFORE Graph call.
       harness.useDelegatedUpdate = false;
-      const teamsDenied: any = await scheduleTeamsMeeting({
-        existingEntryId: maskedEntryId,
-        title: 'Should Not Call Graph',
-        startTime: day.toISOString(),
-        endTime: new Date(day.getTime() + 3_600_000).toISOString(),
-      } as any);
+      const teamsDenied = await scheduleTeamsMeeting({
+        scheduleEntryId: maskedEntryId,
+      });
       expect(teamsDenied.success).toBe(false);
+      if (!teamsDenied.success) {
+        expect(teamsDenied.error).toMatch(/permission denied/i);
+        expect(teamsDenied.error).not.toBe('Subject is required.');
+      }
       expect(harness.graphCreateMeetingSpy).not.toHaveBeenCalled();
 
-      // 4. Permitted deleteScheduleEntry still succeeds.
+      // 6. scheduleTeamsMeeting in existing-entry mode succeeds for permitted entry and invokes Graph once.
+      const teamsOk = await scheduleTeamsMeeting({
+        scheduleEntryId: permittedEntryId,
+      });
+      expect(teamsOk.success).toBe(true);
+      if (teamsOk.success) {
+        expect(teamsOk.data.schedule_entry_id).toBe(permittedEntryId);
+      }
+      expect(harness.graphCreateMeetingSpy).toHaveBeenCalledTimes(1);
+
+      // 7. Native permitted deleteScheduleEntry still succeeds and deletes the DB row.
       const deleteOk: any = await deleteScheduleEntry(permittedEntryId);
       expect(deleteOk.success).toBe(true);
       const deletedRow = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: permittedEntryId }).first();
