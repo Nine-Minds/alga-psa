@@ -1094,5 +1094,48 @@ describe('teamsActionRegistry', () => {
         },
       });
     });
+
+    it('does not cache failed mutations in the idempotency cache so retries on an unrefreshed card succeed', async () => {
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+        ticket_id: 'ticket-1',
+        ticket_number: 'T-203',
+        title: 'Retry after invalid assignee',
+        assigned_to: null,
+      } as any);
+      teamsPsaDataMocks.updateTeamsTicketAssignee
+        .mockRejectedValueOnce(new Error('invalid assignee'))
+        .mockResolvedValueOnce({
+          updated: true,
+          wasUnassigned: true,
+          previousAssigneeId: null,
+          previousAssigneeName: null,
+          currentAssigneeId: 'user-2',
+          currentAssigneeName: 'Ben Baker',
+        });
+
+      const first = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        idempotencyKey: 'card-1:assign',
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { assigneeId: 'bad-user' },
+      });
+      expect(first.success).toBe(false);
+
+      const second = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        idempotencyKey: 'card-1:assign',
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { assigneeId: 'user-2' },
+      });
+      expect(second.success).toBe(true);
+      expect(second.metadata.idempotentReplay).toBe(false);
+      expect(teamsPsaDataMocks.updateTeamsTicketAssignee).toHaveBeenCalledTimes(2);
+    });
   });
 });

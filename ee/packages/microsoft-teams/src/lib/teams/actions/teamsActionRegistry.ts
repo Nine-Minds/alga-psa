@@ -296,8 +296,9 @@ const positiveInt = (label: string, max: number) =>
 const booleanFromUnknown = z.preprocess((value) => {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') {
-    if (value === 'true') return true;
-    if (value === 'false') return false;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
   }
   return value;
 }, z.boolean());
@@ -2228,7 +2229,9 @@ export async function executeTeamsAction(request: TeamsActionRequest): Promise<T
       inFlightResults.set(cacheKey, promise);
       try {
         const result = await promise;
-        duplicateResults.set(cacheKey, result);
+        if (result.success) {
+          duplicateResults.set(cacheKey, result);
+        }
         return result;
       } finally {
         inFlightResults.delete(cacheKey);

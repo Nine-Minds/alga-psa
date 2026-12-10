@@ -681,11 +681,24 @@ describe('T016: Teams bot card Claim & Acknowledge and Assign picker with in-pla
     });
 
     expect(getUpdateCalls()).toHaveLength(1);
-    const assignCardJson = JSON.stringify(getUpdateCalls()[0].body);
+    const assignCardBody = getUpdateCalls()[0].body;
+    const assignCardJson = JSON.stringify(assignCardBody);
     expect(assignCardJson).toContain('Assigned & acknowledged by Ben Baker');
     expect(assignCardJson).toContain('Assigned to Ben Baker by Alice Anderson');
 
-    // Reassign via picker in personal DM scope: Ben reassigns to Alice (no onlyIfUnassigned)
+    // Extract the fresh idempotencyKey from the refreshed card's Assign ShowCard
+    const refreshedAttachment = (assignCardBody.attachments as Array<Record<string, unknown>>)?.[0];
+    const refreshedActions = ((refreshedAttachment?.content as Record<string, unknown>)?.actions ?? []) as Array<
+      Record<string, unknown>
+    >;
+    const refreshedAssignShowCard = refreshedActions.find(
+      (a) => a.type === 'Action.ShowCard' && a.title === 'Assign'
+    ) as { card?: { actions?: Array<{ data?: Record<string, unknown> }> } } | undefined;
+    const freshAssignIdempotencyKey = refreshedAssignShowCard?.card?.actions?.[0]?.data?.idempotencyKey;
+    expect(typeof freshAssignIdempotencyKey).toBe('string');
+    expect(freshAssignIdempotencyKey).not.toBe('t016-assign-1:assign');
+
+    // Reassign via picker in personal DM scope using the fresh idempotencyKey from the refreshed card
     connectorCalls = [];
     const reassignReq = buildBotRequest(
       {
@@ -701,7 +714,7 @@ describe('T016: Teams bot card Claim & Acknowledge and Assign picker with in-pla
           actionId: 'assign_ticket',
           ticketId,
           assigneeId: techAliceId,
-          idempotencyKey: 't016-reassign-2:assign',
+          idempotencyKey: freshAssignIdempotencyKey as string,
         },
       },
       aadBen
@@ -742,6 +755,32 @@ describe('T016: Teams bot card Claim & Acknowledge and Assign picker with in-pla
       ticketRow = await scoped.table('tickets').where({ ticket_id: ticketId }).first('assigned_to');
       expect(ticketRow?.assigned_to).toBe(techAliceId);
     }
+
+    // Retrying with a valid technician on the SAME unrefreshed card idempotencyKey after a failed validation succeeds
+    connectorCalls = [];
+    const retryAfterInvalidReq = buildBotRequest(
+      {
+        type: 'message',
+        id: 'submit-retry-after-invalid',
+        replyToId: 'proactive-card-assign-bad',
+        serviceUrl: SERVICE_URL,
+        from: { aadObjectId: aadAlice },
+        conversation: { id: CHANNEL_CONVERSATION_ID, conversationType: 'channel' },
+        channelData: { tenant: { id: ENTRA_TENANT_ID } },
+        value: {
+          command: 'bot_card_action',
+          actionId: 'assign_ticket',
+          ticketId,
+          assigneeId: techBenId,
+          idempotencyKey: 't016-bad-assign-2:assign',
+        },
+      },
+      aadAlice
+    );
+    expect((await handleTeamsBotActivityRequest(retryAfterInvalidReq)).status).toBe(200);
+    expect(getUpdateCalls()).toHaveLength(1);
+    ticketRow = await scoped.table('tickets').where({ ticket_id: ticketId }).first('assigned_to');
+    expect(ticketRow?.assigned_to).toBe(techBenId);
   });
 
   it('3. Concurrent double-claim returns a non-destructive conflict reply naming the first technician (no raw UUIDs), records already_assigned audit, and never calls updateBotActivity', async () => {
@@ -1054,5 +1093,74 @@ describe('T016: Teams bot card Claim & Acknowledge and Assign picker with in-pla
     expect(getUpdateCalls()).toHaveLength(1);
     expect(getUpdateCalls()[0].url).toContain('/activities/legacy-card-1');
     expect(String(getUpdateCalls()[0].body.text)).toContain('was assigned to Alice Anderson');
+  });
+
+  it('7. Falls back cleanly to a thread reply when updateBotActivity fails while preserving the DB mutation', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { ticketId } = await createTicketRow({ assigned_to: null });
+
+      fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        const method = (init?.method || 'GET').toUpperCase();
+
+        if (url === TOKEN_URL && method === 'POST') {
+          return new Response(
+            JSON.stringify({ access_token: 'mock-bot-token', expires_in: 3600, token_type: 'Bearer' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+
+        if (url.startsWith(`${SERVICE_URL.replace(/\/+$/, '')}/v3/conversations/`)) {
+          const parsedBody =
+            typeof init?.body === 'string' && init.body.length > 0
+              ? (JSON.parse(init.body) as Record<string, unknown>)
+              : {};
+          connectorCalls.push({ method, url, body: parsedBody });
+          if (method === 'PUT') {
+            return new Response(JSON.stringify({ error: { message: 'Activity not found' } }), {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          return new Response(JSON.stringify({ id: 'fallback-reply-id' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        throw new Error(`Unexpected outbound fetch in T016 fallback test: ${method} ${url}`);
+      });
+
+      const req = buildBotRequest(
+        {
+          type: 'message',
+          id: 'claim-fallback-1',
+          replyToId: 'deleted-card-1',
+          serviceUrl: SERVICE_URL,
+          from: { aadObjectId: aadAlice },
+          conversation: { id: CHANNEL_CONVERSATION_ID, conversationType: 'channel' },
+          channelData: { tenant: { id: ENTRA_TENANT_ID } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId,
+            onlyIfUnassigned: true,
+            claimSelf: true,
+            idempotencyKey: 't016-fallback:claim',
+          },
+        },
+        aadAlice
+      );
+
+      expect((await handleTeamsBotActivityRequest(req)).status).toBe(200);
+      const ticketRow = await scoped.table('tickets').where({ ticket_id: ticketId }).first('assigned_to');
+      expect(ticketRow?.assigned_to).toBe(techAliceId);
+      expect(getUpdateCalls()).toHaveLength(1);
+      expect(getReplyCalls()).toHaveLength(1);
+      expect(JSON.stringify(getReplyCalls()[0].body)).toContain('Assigned & acknowledged by Alice Anderson');
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });
