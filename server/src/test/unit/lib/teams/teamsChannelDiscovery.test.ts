@@ -539,4 +539,89 @@ describe('T012: teamsChannelDiscovery & MicrosoftTeamsChatChannelProvider.listCh
       ],
     });
   });
+
+  it('tolerates per-team 404 responses, rejects cross-origin @odata.nextLink URLs, bounds concurrency, and never surfaces raw thread IDs as display labels', async () => {
+    const survivingChannelId = '19:chan-live@thread.tacv2';
+    const rawIdChannel = '19:chan-rawid@thread.tacv2';
+
+    hoisted.state.references = [
+      makeBotRef({
+        conversationId: rawIdChannel,
+        channelId: rawIdChannel,
+        teamId: 'team-raw',
+        teamName: '19:team-raw@thread.tacv2',
+        channelName: rawIdChannel,
+      }),
+    ];
+
+    let activeChannelFetches = 0;
+    let peakChannelFetches = 0;
+
+    fetchMock.mockImplementation(async (rawUrl: string) => {
+      const url = String(rawUrl);
+      if (url.endsWith('/oauth2/v2.0/token')) {
+        return jsonResponse({ access_token: 'secret-bearer-token' });
+      }
+      if (url.includes('/groups?')) {
+        return jsonResponse({
+          value: [
+            { id: 'team-404', displayName: 'Deleted Team' },
+            { id: 'team-1', displayName: 'Ops Team 1' },
+            { id: 'team-2', displayName: 'Ops Team 2' },
+            { id: 'team-3', displayName: 'Ops Team 3' },
+            { id: 'team-4', displayName: 'Ops Team 4' },
+          ],
+          // Untrusted origin must be ignored so bearer token is never leaked
+          '@odata.nextLink': 'https://evil.example.invalid/v1.0/groups?$skiptoken=steal',
+        });
+      }
+      if (url.includes('/teams/')) {
+        activeChannelFetches += 1;
+        peakChannelFetches = Math.max(peakChannelFetches, activeChannelFetches);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        activeChannelFetches -= 1;
+
+        if (url.includes('/teams/team-404/channels')) {
+          return new Response('Team Not Found', { status: 404 });
+        }
+        if (url.includes('/teams/team-1/channels')) {
+          return jsonResponse({
+            value: [{ id: survivingChannelId, displayName: 'Alerts', membershipType: 'standard' }],
+          });
+        }
+        return jsonResponse({ value: [] });
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    const result = await discoverTeamsChannels({
+      tenantId: TENANT,
+      teamConcurrency: 2,
+    });
+
+    expect(result.status).toBe('ok');
+    expect(peakChannelFetches).toBeLessThanOrEqual(2);
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes('evil.example.invalid'))
+    ).toBe(false);
+    expect(hoisted.loggerWarnMock).toHaveBeenCalledWith(
+      expect.stringContaining('@odata.nextLink'),
+      expect.objectContaining({
+        expectedOrigin: 'https://graph.microsoft.com',
+        receivedOrigin: 'https://evil.example.invalid',
+      })
+    );
+    expect(result.channels).toEqual([
+      expect.objectContaining({
+        channelId: survivingChannelId,
+        displayName: 'Ops Team 1 / Alerts',
+        botInstalled: false,
+      }),
+      expect.objectContaining({
+        channelId: rawIdChannel,
+        displayName: 'Teams channel',
+        botInstalled: true,
+      }),
+    ]);
+  });
 });

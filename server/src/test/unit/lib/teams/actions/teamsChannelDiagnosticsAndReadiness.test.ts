@@ -243,6 +243,26 @@ describe('T012: Teams channel_bot readiness validation & test channel card actio
       ]);
       expect(result.missingChannelDiscoveryPermissions).toEqual(['Channel.ReadBasic.All']);
     });
+
+    it('also attaches channelDiscoveryPermissions when core permissions are missing', async () => {
+      fetchMock.mockResolvedValueOnce(
+        tokenResponse(
+          mintJwt({
+            roles: ['User.Read.All', 'Team.ReadBasic.All', 'Channel.ReadBasic.All'],
+          })
+        )
+      );
+
+      const result = await probeTeamsGraphPermissionsImpl(ADMIN_USER, { tenant: TENANT });
+      expect(result.status).toBe('missing_permissions');
+      if (result.status !== 'missing_permissions') throw new Error('expected missing_permissions');
+      expect(result.missingPermissions).toContain('Calendars.ReadWrite');
+      expect(result.channelDiscoveryPermissions).toEqual([
+        { permission: 'Team.ReadBasic.All', granted: true },
+        { permission: 'Channel.ReadBasic.All', granted: true },
+      ]);
+      expect(result.missingChannelDiscoveryPermissions).toEqual([]);
+    });
   });
 
   describe('validateTeamsChannelBotReadinessImpl', () => {
@@ -394,6 +414,73 @@ describe('T012: Teams channel_bot readiness validation & test channel card actio
       });
       expect(missingPerms.remediationMessages[0]).toContain('Channel.ReadBasic.All');
     });
+
+    it('returns ok with install guidance when zero channels are installed, setup_required on profile_not_ready, and failed on Graph credential errors', async () => {
+      // 1. Zero installed channels -> status ok with hasInstalledChannels: false and install guidance
+      hoisted.state.channelReferences = [];
+      fetchMock.mockResolvedValueOnce(
+        tokenResponse(mintJwt({ roles: ['Team.ReadBasic.All', 'Channel.ReadBasic.All'] }))
+      );
+      const zeroChannels = await validateTeamsChannelBotReadinessImpl(ADMIN_USER, { tenant: TENANT });
+      expect(zeroChannels).toMatchObject({
+        status: 'ok',
+        installedChannelCount: 0,
+        checks: {
+          integrationActive: true,
+          channelBotEnabled: true,
+          botConnectorConfigured: true,
+          graphChannelDiscoveryGranted: true,
+          hasInstalledChannels: false,
+        },
+        remediationMessages: [],
+      });
+      expect(zeroChannels.message).toContain('Install the AlgaPSA app in at least one team');
+
+      // 2. profile_not_ready -> setup_required
+      hoisted.state.resolution = {
+        status: 'not_configured',
+        tenantId: TENANT,
+        message: 'Teams is not configured for this tenant',
+      };
+      const profileNotReady = await validateTeamsChannelBotReadinessImpl(ADMIN_USER, { tenant: TENANT });
+      expect(profileNotReady).toMatchObject({
+        status: 'setup_required',
+        reason: 'profile_not_ready',
+        checks: {
+          integrationActive: true,
+          channelBotEnabled: true,
+          botConnectorConfigured: true,
+          graphChannelDiscoveryGranted: false,
+        },
+      });
+
+      // 3. Invalid client secret -> failed
+      hoisted.state.resolution = {
+        status: 'ready',
+        tenantId: TENANT,
+        profileId: 'profile-1',
+        clientId: 'client-1',
+        clientSecret: 'bad-secret',
+        microsoftTenantId: 'aad-tenant-1',
+      };
+      fetchMock.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: 'invalid_client',
+            error_description: 'AADSTS7000215: Invalid client secret provided.',
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+      const badSecret = await validateTeamsChannelBotReadinessImpl(ADMIN_USER, { tenant: TENANT });
+      expect(badSecret).toMatchObject({
+        status: 'failed',
+        reason: 'invalid_client_secret',
+        checks: {
+          graphChannelDiscoveryGranted: false,
+        },
+      });
+    });
   });
 
   describe('sendTeamsTestChannelCardImpl', () => {
@@ -519,6 +606,27 @@ describe('T012: Teams channel_bot readiness validation & test channel card actio
         errorMessage: 'The AlgaPSA Teams app is not installed in the target team.',
         retryable: false,
       });
+    });
+
+    it('returns skipped when Teams availability is disabled', async () => {
+      hoisted.state.availability = {
+        enabled: false,
+        reason: 'ce_unavailable',
+        message: 'Microsoft Teams integration is only available in Enterprise Edition.',
+      };
+
+      const result = await sendTeamsTestChannelCardImpl(
+        ADMIN_USER,
+        { tenant: TENANT },
+        { channelId: '19:chan-1@thread.tacv2' }
+      );
+      expect(result).toEqual({
+        status: 'skipped',
+        reason: 'ce_unavailable',
+        detail: 'Microsoft Teams integration is only available in Enterprise Edition.',
+        providerMessageId: null,
+      });
+      expect(hoisted.sendTicketCardMock).not.toHaveBeenCalled();
     });
   });
 });

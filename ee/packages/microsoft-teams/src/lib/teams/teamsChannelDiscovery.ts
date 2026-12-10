@@ -152,12 +152,20 @@ function mergeChannelReferenceDisplayMetadata(
 ): TeamsConversationReferenceRecord {
   return {
     ...primary,
-    teamId: primary.teamId ?? secondary.teamId,
-    teamAadGroupId: primary.teamAadGroupId ?? secondary.teamAadGroupId,
-    teamName: primary.teamName ?? secondary.teamName,
-    channelId: primary.channelId ?? secondary.channelId,
-    channelName: primary.channelName ?? secondary.channelName,
-    tenantIdAad: primary.tenantIdAad ?? secondary.tenantIdAad,
+    teamId: normalizeOptionalString(primary.teamId) ?? normalizeOptionalString(secondary.teamId),
+    teamAadGroupId:
+      normalizeOptionalString(primary.teamAadGroupId) ??
+      normalizeOptionalString(secondary.teamAadGroupId),
+    teamName:
+      normalizeOptionalString(primary.teamName) ?? normalizeOptionalString(secondary.teamName),
+    channelId:
+      normalizeOptionalString(primary.channelId) ?? normalizeOptionalString(secondary.channelId),
+    channelName:
+      normalizeOptionalString(primary.channelName) ??
+      normalizeOptionalString(secondary.channelName),
+    tenantIdAad:
+      normalizeOptionalString(primary.tenantIdAad) ??
+      normalizeOptionalString(secondary.tenantIdAad),
   };
 }
 
@@ -197,12 +205,22 @@ export function deduplicateTrustedChannelReferences(
   }));
 }
 
+const RAW_TEAMS_THREAD_ID_PATTERN = /^19:[^/\s]+@thread\.(tacv2|skype)(?:;.*)?$/i;
+
+function normalizeDisplayLabel(value: string | null | undefined): string | null {
+  const normalized = normalizeOptionalString(value);
+  if (!normalized || RAW_TEAMS_THREAD_ID_PATTERN.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
 export function formatTeamsChannelDisplayName(
   teamName: string | null | undefined,
   channelName: string | null | undefined
 ): string {
-  const normalizedTeam = normalizeOptionalString(teamName);
-  const normalizedChannel = normalizeOptionalString(channelName);
+  const normalizedTeam = normalizeDisplayLabel(teamName);
+  const normalizedChannel = normalizeDisplayLabel(channelName);
   if (normalizedTeam && normalizedChannel) {
     return `${normalizedTeam} / ${normalizedChannel}`;
   }
@@ -353,10 +371,17 @@ function resolveTrustedNextLink(nextLink: unknown, expectedOrigin: string): stri
   try {
     const parsed = new URL(candidate);
     if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.origin !== expectedOrigin) {
+      logger.warn('[TeamsChannelDiscovery] Ignoring Microsoft Graph @odata.nextLink with untrusted origin', {
+        expectedOrigin,
+        receivedOrigin: parsed.origin,
+      });
       return null;
     }
     return parsed.toString();
   } catch {
+    logger.warn('[TeamsChannelDiscovery] Ignoring malformed Microsoft Graph @odata.nextLink', {
+      expectedOrigin,
+    });
     return null;
   }
 }
@@ -435,6 +460,7 @@ async function mapWithBoundedConcurrency<T, R>(
   const results: R[] = new Array(items.length);
   let cursor = 0;
   let firstError: unknown = null;
+  let hasForbiddenError = false;
 
   const runWorker = async (): Promise<void> => {
     while (firstError === null) {
@@ -446,8 +472,10 @@ async function mapWithBoundedConcurrency<T, R>(
       try {
         results[index] = await worker(items[index]);
       } catch (error) {
-        if (firstError === null) {
+        const isForbidden = error instanceof GraphDiscoveryForbiddenError;
+        if (firstError === null || (isForbidden && !hasForbiddenError)) {
           firstError = error;
+          hasForbiddenError = isForbidden;
         }
         return;
       }
