@@ -165,7 +165,9 @@
       "assignedTo": "Tilldelad till",
       "manufacturer": "Tillverkare",
       "model": "Modell",
-      "group": "Grupp"
+      "group": "Grupp",
+      "importSource": "Importkälla",
+      "moreImportSources": "+{{count}} till"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Sök efter namn, inventarienummer eller serienummer",
+      "searchPlaceholder": "Sök efter namn, inventarienummer, serienummer eller käll-ID",
       "reset": "Återställ",
       "status": "Status",
       "type": "Typ",
@@ -228,13 +230,16 @@
         "missing": "Senaste inventering: saknas",
         "never": "Aldrig inventerad",
         "stale": "Inte inventerad de senaste 90 dagarna"
-      }
+      },
+      "sourceIdPlaceholder": "Käll-ID",
+      "sourceIdLabel": "Filtrera efter käll-ID"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Typ: {{value}}",
       "client": "Kund: {{value}}",
-      "agent": "Agent: {{value}}"
+      "agent": "Agent: {{value}}",
+      "sourceId": "Käll-ID: {{value}}"
     },
     "types": {
       "workstation": "Arbetsstation",
@@ -253,7 +258,8 @@
       "agent_status": "Agentstatus",
       "client_name": "Kundnamn",
       "location": "Plats",
-      "actions": "Åtgärder"
+      "actions": "Åtgärder",
+      "import_source": "Importkälla"
     },
     "print": {
       "title": "Tillgångar",
@@ -418,7 +424,8 @@
       "assignedTo": "Tilldelad till",
       "group": "Grupp",
       "groupSharedWorkspace": "{{name}} · delad arbetsplats",
-      "groupBundle": "{{name}} · paket"
+      "groupBundle": "{{name}} · paket",
+      "importedFrom": "Importerad från"
     },
     "typeDetails": {
       "workstation": "Arbetsstationsdetaljer",
@@ -1869,7 +1876,8 @@
     "sharedWorkspace": "Delad arbetsplats",
     "sharedWorkspaceValue": "{{name}} · {{count}} personer",
     "billingProfile": "Faktureringsprofil",
-    "lastAudited": "Senast inventerad"
+    "lastAudited": "Senast inventerad",
+    "importedFrom": "Importerad från"
   },
   "assetTimeline": {
     "title": "Tidslinje",
