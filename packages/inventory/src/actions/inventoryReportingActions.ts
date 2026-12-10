@@ -4,13 +4,15 @@ import { Knex } from 'knex';
 import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { IPurchaseOrder, ISalesOrder } from '@alga-psa/types';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { IPurchaseOrder, ISalesOrder, type IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 
 /**
@@ -27,6 +29,22 @@ async function requireInvRead(user: any): Promise<void> {
 export type InventoryReportingActionError = ActionMessageError | ActionPermissionError;
 
 function inventoryReportingActionErrorFrom(error: unknown): InventoryReportingActionError | null {
+  // Two Postgres codes the catalogued mapper also claims, kept here because these reports can name the
+  // control the reader has to fix: a bad window belongs to the date pickers, and a vanished row is an
+  // inventory record, not a "report record". Checked before the shared mapper so the sentence still
+  // points at the thing on screen.
+  const dbError = error as { code?: string };
+  if (dbError?.code === '22007' || dbError?.code === '22008' || dbError?.code === '22P02') {
+    return actionError('Choose a valid report date range.', 'features/inventory:errors.reporting.invalidDateRange');
+  }
+  if (dbError?.code === '23503') {
+    return actionError('One of the selected inventory records is no longer valid. Please refresh and try again.', 'features/inventory:errors.shared.inventoryRecordInvalid');
+  }
+
+  // A client-restricted viewer asking for a report over MSP-owned stock is refused with the catalogued
+  // reason, which carries its own localised message.
+  const catalogued = reportingActionErrorFrom(error);
+  if (catalogued) return catalogued;
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);
@@ -34,14 +52,6 @@ function inventoryReportingActionErrorFrom(error: unknown): InventoryReportingAc
     if (error.message === 'Invalid time value') {
       return actionError('Choose a valid report date range.', 'features/inventory:errors.reporting.invalidDateRange');
     }
-  }
-
-  const dbError = error as { code?: string };
-  if (dbError?.code === '22007' || dbError?.code === '22008' || dbError?.code === '22P02') {
-    return actionError('Choose a valid report date range.', 'features/inventory:errors.reporting.invalidDateRange');
-  }
-  if (dbError?.code === '23503') {
-    return actionError('One of the selected inventory records is no longer valid. Please refresh and try again.', 'features/inventory:errors.shared.inventoryRecordInvalid');
   }
 
   return null;
@@ -197,6 +207,7 @@ export const marginReport = withAuth(
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-margin', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const from = normalizeReportBoundary(filter?.from, false);
@@ -419,6 +430,7 @@ export const writeOffReport = withAuth(
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-write-offs', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const currency_code = await resolveTenantCurrency(trx, tenant);

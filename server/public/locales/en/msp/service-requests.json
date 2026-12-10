@@ -104,7 +104,8 @@
         "section": "Section",
         "text": "Instructions",
         "callout": "Highlighted note",
-        "divider": "Divider"
+        "divider": "Divider",
+        "rating": "Rating"
       },
       "visibility": {
         "title": "Show when…",
@@ -131,7 +132,9 @@
           "is-true": "is checked / true",
           "is-false": "is unchecked / false",
           "has-value": "has a value",
-          "is-empty": "is empty"
+          "is-empty": "is empty",
+          "at-most": "is at most",
+          "at-least": "is at least"
         },
         "advancedJson": "Edit as JSON",
         "advancedJsonHelp": "The full saved configuration, including context defaults. Visibility rules are easier to change with “Show when…” on each field. Unsaved edits here are discarded if a rule is changed there."
@@ -328,8 +331,17 @@
       "title": "Submissions",
       "empty": "No submissions yet for this definition.",
       "viewDetail": "View Detail",
+      "cancel": "Cancel request",
+      "delete": "Delete",
       "detailTitle": "Submission Detail",
       "submissionId": "Submission ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pending",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
       "requesterUser": "Requester User",
       "client": "Client",
       "contact": "Contact",
@@ -344,10 +356,20 @@
       "historyTitle": "History",
       "historyEmpty": "No history recorded for this submission.",
       "historyActor": "by {{actor}}",
+      "deleteDialog": {
+        "title": "Delete submission",
+        "message": "\"{{name}}\" will be permanently removed, along with its attachments and mapping runs. The requester will no longer see it. This cannot be undone.",
+        "confirm": "Delete submission"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "This request has a Stripe checkout in flight and must stay so the payment can be matched to it. Cancel the request instead.",
+        "licenseOrderLicenseIssued": "This request holds the issued license details and must stay. Cancel the request instead."
+      },
       "historyOperations": {
         "service_request_submission_created": "Submission created",
         "service_request_submission_execution_succeeded": "Execution succeeded",
         "service_request_submission_execution_failed": "Execution failed",
+        "service_request_submission_cancelled": "Submission cancelled",
         "service_request_submission_mapping_applied": "Answer mapping applied",
         "service_request_submission_mapping_field_applied": "Mapped field updated",
         "service_request_submission_mapping_field_failed": "Mapped field failed"
@@ -356,11 +378,11 @@
         "title": "Answer mapping",
         "description": "Apply the published answer mapping to update the account and its assets from this submission. The original response is never changed.",
         "noPublishedMapping": "No published answer mapping for this definition. Publish one in the Answer Mapping section above.",
-        "preview": "Preview",
-        "previewing": "Previewing…",
+        "preview": "Dry run",
+        "previewing": "Running dry run…",
         "apply": "Apply mapping",
         "applying": "Applying…",
-        "previewTitle": "Preview (no changes written) · mapping v{{version}}",
+        "previewTitle": "Dry run (no changes written) · mapping v{{version}}",
         "resultsTitle": "Applied runs",
         "noRuns": "This submission has not had a mapping applied yet.",
         "runLabel": "Run {{date}} · {{status}}",
@@ -476,7 +498,7 @@
         "saveFailed": "Failed to save mapping rule",
         "removeFailed": "Failed to remove mapping rule",
         "publishFailed": "Failed to publish answer mapping",
-        "previewFailed": "Failed to preview answer mapping",
+        "previewFailed": "Answer mapping dry run failed",
         "applyFailed": "Failed to apply answer mapping",
         "applied": "Answer mapping applied"
       }
@@ -525,7 +547,9 @@
       "formBehaviorConfigUpdated": "Form behavior config updated",
       "visibilityConfigUpdated": "Visibility config updated",
       "audienceUpdated": "Audience updated",
-      "definitionDeleted": "Service request form deleted"
+      "definitionDeleted": "Service request form deleted",
+      "submissionCancelled": "Submission cancelled",
+      "submissionDeleted": "Submission deleted"
     },
     "error": {
       "loadFailed": "Failed to load service requests",
@@ -548,7 +572,9 @@
       "formBehaviorInvalid": "Invalid form behavior JSON",
       "saveAllPartial": "Some sections couldn't be saved: {{sections}}",
       "audienceSaveFailed": "Failed to update audience",
-      "deleteFailed": "Failed to delete service request form"
+      "deleteFailed": "Failed to delete service request form",
+      "submissionCancelFailed": "Failed to cancel submission",
+      "submissionDeleteFailed": "Failed to delete submission"
     }
   },
   "designer": {
@@ -685,6 +711,9 @@
       },
       "divider": {
         "description": "A line between elements"
+      },
+      "rating": {
+        "description": "A score on a scale, shown as emoji, stars or numbers"
       }
     },
     "inspector": {
@@ -751,7 +780,9 @@
         "is-true": "ticked",
         "is-false": "not ticked",
         "has-value": "answered",
-        "is-empty": "left blank"
+        "is-empty": "left blank",
+        "at-most": "at most",
+        "at-least": "at least"
       },
       "addVisibilityRule": "Add a condition",
       "formSettings": {
@@ -765,7 +796,17 @@
         "submitLabel": "Send button wording",
         "submitLabelPlaceholder": "Submit request",
         "successMessage": "What to say after it is sent",
-        "successMessagePlaceholder": "Thanks — we have your request and will be in touch."
+        "successMessagePlaceholder": "Thanks — we have your request and will be in touch.",
+        "appearance": "Colors",
+        "appearanceHelp": "Leave a color unset to keep the colors of the page the form is shown on.",
+        "appearanceClear": "Clear",
+        "appearanceContrastWarning": "{{first}} on {{second}} has a contrast of {{ratio}}:1, which is hard to read.",
+        "appearanceColors": {
+          "accent": "Buttons",
+          "pageBackground": "Page background",
+          "cardBackground": "Form background",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Start with this answer",
       "startWithThisAnswerHelp": "The form opens with this filled in. People can change it.",
@@ -776,7 +817,45 @@
       "legacyRuleOutsideBuilder": "This element also has a rule set outside the builder, which keeps applying.",
       "renameBreaksTemplates": "The ticket subject or description still refers to \"{{key}}\". Update it on the request page.",
       "renameKeyEmpty": "An answer key cannot be blank. The previous key is still in use.",
-      "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use."
+      "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use.",
+      "rating": {
+        "title": "Rating",
+        "description": "The scale this question is answered on. Its marks and wording are also what the invitation email shows.",
+        "marks": "Marks",
+        "marksOptions": {
+          "stars": "Stars",
+          "numbers": "Numbers",
+          "emojis": "Emoji"
+        },
+        "scale": "Scale",
+        "scaleOption": "1 to {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Poor",
+            "2": "Good",
+            "3": "Excellent"
+          },
+          "5": {
+            "1": "Very Poor",
+            "2": "Poor",
+            "3": "Average",
+            "4": "Good",
+            "5": "Excellent"
+          },
+          "10": {
+            "1": "Terrible",
+            "2": "Very Poor",
+            "3": "Poor",
+            "4": "Below Average",
+            "5": "Average",
+            "6": "Above Average",
+            "7": "Good",
+            "8": "Very Good",
+            "9": "Excellent",
+            "10": "Perfect"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Answers on this screen go nowhere. Rules and checks behave exactly as they will for a client.",

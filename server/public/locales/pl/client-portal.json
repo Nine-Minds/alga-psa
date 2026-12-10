@@ -159,7 +159,8 @@
           "_default": "Zgłoszenie serwisowe: {{name}}",
           "pending": "Zgłoszenie serwisowe wysłane: {{name}}",
           "succeeded": "Zgłoszenie serwisowe zrealizowane: {{name}}",
-          "failed": "Zgłoszenie serwisowe nieudane: {{name}}"
+          "failed": "Zgłoszenie serwisowe nieudane: {{name}}",
+          "cancelled": "Zgłoszenie serwisowe anulowane: {{name}}"
         },
         "appointment": {
           "_default": "Wizyta: {{name}}",

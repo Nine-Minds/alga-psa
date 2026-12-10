@@ -81,12 +81,15 @@ const hoisted = vi.hoisted(() => {
     publishWorkflowEventMock: vi.fn(async () => undefined),
     sendBotActivityMock: vi.fn(async () => ({ status: 'sent' as const })),
     getLatestConversationReferenceMock: vi.fn(async () => state.conversationReference),
+    getUserWithRolesMock: vi.fn(async () => null as Record<string, unknown> | null),
+    loadChatTicketCardContextMock: vi.fn(async () => null as Record<string, unknown> | null),
     warnMock: vi.fn(),
   };
 });
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: hoisted.createTenantKnexMock,
+  getUserWithRoles: (...args: unknown[]) => hoisted.getUserWithRolesMock(...args),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
   }),
@@ -141,6 +144,10 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => ({
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsConversationReferences', () => ({
   getLatestTeamsConversationReferenceImpl: (...args: unknown[]) => hoisted.getLatestConversationReferenceMock(...args),
+}));
+
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData', () => ({
+  loadChatTicketCardContext: (...args: unknown[]) => hoisted.loadChatTicketCardContextMock(...args),
 }));
 
 import { deliverTeamsNotificationImpl } from '@alga-psa/ee-microsoft-teams/lib/notifications/teamsNotificationDelivery';
@@ -210,6 +217,10 @@ describe('deliverTeamsNotificationImpl per-category channel routing (F044/F045)'
     hoisted.sendBotActivityMock.mockResolvedValue({ status: 'sent' as const });
     hoisted.getLatestConversationReferenceMock.mockReset();
     hoisted.getLatestConversationReferenceMock.mockImplementation(async () => hoisted.state.conversationReference);
+    hoisted.getUserWithRolesMock.mockReset();
+    hoisted.getUserWithRolesMock.mockResolvedValue(null);
+    hoisted.loadChatTicketCardContextMock.mockReset();
+    hoisted.loadChatTicketCardContextMock.mockResolvedValue(null);
     hoisted.warnMock.mockClear();
     vi.stubGlobal('fetch', vi.fn(async () => graphResponse(200, 'request-200')));
   });
@@ -429,6 +440,319 @@ describe('deliverTeamsNotificationImpl per-category channel routing (F044/F045)'
       errorCode: 'package_misconfigured',
       errorMessage: 'teams_bot_credentials_not_configured',
       retryable: false,
+    });
+  });
+
+  describe('actionable ticket cards in proactive Bot DMs (F024 / S17)', () => {
+    const TICKET_UUID = '44444444-4444-4444-8444-444444444444';
+
+    function buildTicketContext(overrides: Partial<{
+      assignedTo: string | null;
+      assignedToName: string | null;
+    }> = {}) {
+      const assignedTo = overrides.assignedTo !== undefined ? overrides.assignedTo : null;
+      const assignedToName = overrides.assignedToName !== undefined ? overrides.assignedToName : null;
+      return {
+        ticket: {
+          ticketId: TICKET_UUID,
+          ticketNumber: 'T-777',
+          title: 'Outlook failing to sync',
+          description: 'Mailbox authentication keeps prompting.',
+          boardId: '55555555-5555-4555-8555-555555555555',
+          boardName: 'Service Desk',
+          statusId: '66666666-6666-4666-8666-666666666666',
+          statusName: 'New',
+          statusIsClosed: false,
+          statusColor: '#2563eb',
+          priorityId: '77777777-7777-4777-8777-777777777777',
+          priorityName: 'High',
+          priorityColor: '#dc2626',
+          clientId: '88888888-8888-4888-8888-888888888888',
+          clientName: 'Contoso Ltd',
+          contactId: '99999999-9999-4999-8999-999999999999',
+          contactName: 'Taylor Client',
+          assignedTo,
+          assignedToName,
+          assignedTeamId: null,
+          ticketOrigin: 'inbound_email',
+          source: 'email',
+          enteredAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:05:00.000Z',
+          isUnassigned: !assignedTo,
+        },
+        statuses: [
+          { statusId: '66666666-6666-4666-8666-666666666666', name: 'New', isClosed: false, isDefault: true, color: '#2563eb', orderNumber: 1 },
+          { statusId: '66666666-6666-4666-8666-666666666667', name: 'In Progress', isClosed: false, isDefault: false, color: '#f59e0b', orderNumber: 2 },
+        ],
+        assignableTechnicians: [
+          { userId: '33333333-3333-3333-3333-333333333333', displayName: 'Alice Anderson', email: 'alice@msp.example' },
+          { userId: '33333333-3333-3333-3333-333333333334', displayName: 'Ben Baker', email: 'ben@msp.example' },
+        ],
+      };
+    }
+
+    it('renders actionable Adaptive Card v1.5 for ticket-linked Bot DMs when personal_bot and allowed_actions are enabled', async () => {
+      const recipientUser = {
+        user_id: '33333333-3333-3333-3333-333333333333',
+        tenant: '22222222-2222-2222-2222-222222222222',
+        user_type: 'internal',
+        roles: [],
+        permissions: [],
+      };
+      hoisted.getUserWithRolesMock.mockResolvedValue(recipientUser);
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(buildTicketContext());
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['assignment', 'new_ticket', 'customer_reply', 'escalation'],
+        notification_channels: { new_ticket: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'ticket-created',
+          title: 'New Ticket T-777',
+          message: 'Mailbox authentication keeps prompting.',
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: { attempt_number: 1, ticketId: TICKET_UUID },
+        })
+      );
+
+      expect(result).toEqual({
+        status: 'delivered',
+        category: 'new_ticket',
+        providerMessageId: null,
+      });
+      expect(hoisted.getUserWithRolesMock).toHaveBeenCalledWith(
+        '33333333-3333-3333-3333-333333333333',
+        '22222222-2222-2222-2222-222222222222'
+      );
+      expect(hoisted.loadChatTicketCardContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: '22222222-2222-2222-2222-222222222222',
+          ticketId: TICKET_UUID,
+          actorUser: recipientUser,
+        })
+      );
+
+      const sendInput = hoisted.sendBotActivityMock.mock.calls[0][0] as {
+        activity: { attachments: Array<{ contentType: string; content: Record<string, any> }> };
+      };
+      const card = sendInput.activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      expect(card.msteams).toEqual({ width: 'Full' });
+
+      const actionTitles = (card.actions as Array<{ title: string }>).map((a) => a.title);
+      expect(actionTitles).toEqual([
+        'Claim & Acknowledge',
+        'Assign',
+        'Change Status',
+        'Add Note / Reply',
+        'Open in AlgaPSA',
+      ]);
+      const cardJson = JSON.stringify(card);
+      expect(cardJson).toContain('T-777 — Outlook failing to sync');
+      expect(cardJson).toContain('dm:11111111-1111-1111-1111-111111111111:claim');
+      expect(cardJson).toContain('https://teams.microsoft.com/l/entity/');
+    });
+
+    it('renders customer reply excerpt on customer_reply Bot DMs and respects allowed_actions subsets', async () => {
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(
+        buildTicketContext({ assignedTo: '33333333-3333-3333-3333-333333333333', assignedToName: 'Alice Anderson' })
+      );
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['customer_reply'],
+        notification_channels: { customer_reply: 'bot_dm' },
+        allowed_actions: JSON.stringify(['add_note', 'change_status']),
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'ticket-comment-added',
+          title: 'Customer replied on T-777',
+          message: 'Still seeing the MFA prompt after reboot.',
+          link: `/msp/tickets/${TICKET_UUID}?tab=comments`,
+          metadata: { authorType: 'client', ticket_id: TICKET_UUID },
+        })
+      );
+
+      expect(result.status).toBe('delivered');
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      const cardJson = JSON.stringify(card);
+      expect(cardJson).toContain('Customer Reply');
+      expect(cardJson).toContain('Still seeing the MFA prompt after reboot.');
+      const actionTitles = (card.actions as Array<{ title: string }>).map((a) => a.title);
+      expect(actionTitles).toEqual(['Change Status', 'Add Note', 'Open in AlgaPSA']);
+    });
+
+    it('strips all inline mutation actions from Bot DM ticket cards when personal_bot capability is disabled', async () => {
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(buildTicketContext());
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications'],
+        notification_categories: ['assignment'],
+        notification_channels: { assignment: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+      };
+
+      await deliverTeamsNotificationImpl(
+        notification({
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: { attempt_number: 1 },
+        })
+      );
+
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      const actionTitles = (card.actions as Array<{ title: string }>).map((a) => a.title);
+      expect(actionTitles).toEqual(['Open in AlgaPSA']);
+    });
+
+    it('falls back cleanly to the two-link v1.4 card when ticket context lookup fails or returns null', async () => {
+      hoisted.loadChatTicketCardContextMock.mockRejectedValueOnce(new Error('db unavailable'));
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['assignment'],
+        notification_channels: { assignment: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: { attempt_number: 1 },
+        })
+      );
+
+      expect(result.status).toBe('delivered');
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.4');
+      expect((card.actions as Array<{ title: string }>).map((a) => a.title)).toEqual([
+        'Open in AlgaPSA',
+        'Open in browser',
+      ]);
+      expect(hoisted.warnMock).toHaveBeenCalled();
+    });
+
+    it('retains the two-link v1.4 card without querying ticket context for non-ticket Bot DMs such as approvals', async () => {
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['approval_request'],
+        notification_channels: { approval_request: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'time-sheet-approval-requested',
+          title: 'Timesheet approval needed',
+          message: 'Please review Ben Baker timesheet.',
+          link: '/msp/time-sheet-approvals/approval-1',
+          metadata: { attempt_number: 1 },
+        })
+      );
+
+      expect(result.status).toBe('delivered');
+      expect(hoisted.loadChatTicketCardContextMock).not.toHaveBeenCalled();
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.4');
+      expect((card.actions as Array<{ title: string }>).map((a) => a.title)).toEqual([
+        'Open in AlgaPSA',
+        'Open in browser',
+      ]);
+    });
+
+    it('falls through to UUID in notification.link when metadata.ticketId holds a non-UUID ticket number', async () => {
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(buildTicketContext());
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['assignment'],
+        notification_channels: { assignment: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'ticket-assigned',
+          title: 'Ticket T-777 assigned',
+          message: 'Outlook failing to sync was assigned to you.',
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: { attempt_number: 1, ticketId: 'T-777' },
+        })
+      );
+
+      expect(result).toEqual({
+        status: 'delivered',
+        category: 'assignment',
+        providerMessageId: null,
+      });
+      expect(hoisted.loadChatTicketCardContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: '22222222-2222-2222-2222-222222222222',
+          ticketId: TICKET_UUID,
+        })
+      );
+
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      expect((card.actions as Array<{ title: string }>).map((a) => a.title)).toEqual([
+        'Claim & Acknowledge',
+        'Assign',
+        'Change Status',
+        'Add Note / Reply',
+        'Open in AlgaPSA',
+      ]);
+    });
+
+    it('renders the escalation warning banner on unassigned escalation Bot DM cards when escalation metadata is present', async () => {
+      hoisted.loadChatTicketCardContextMock.mockResolvedValue(buildTicketContext());
+      hoisted.state.integration = {
+        ...hoisted.state.integration,
+        enabled_capabilities: ['activity_notifications', 'personal_bot'],
+        notification_categories: ['escalation'],
+        notification_channels: { escalation: 'bot_dm' },
+        allowed_actions: ['assign_ticket', 'change_status', 'add_note'],
+      };
+
+      const result = await deliverTeamsNotificationImpl(
+        notification({
+          template_name: 'ticket-board-unassigned-escalation',
+          title: 'Unassigned escalation: T-777',
+          message: 'Ticket T-777 has been unassigned for 30 minutes.',
+          link: `/msp/tickets/${TICKET_UUID}`,
+          metadata: {
+            ticketId: TICKET_UUID,
+            ticketNumber: 'T-777',
+            elapsedMinutes: 30,
+            thresholdMinutes: 15,
+            reminderCount: 2,
+            maxReminders: 3,
+          },
+        })
+      );
+
+      expect(result).toEqual({
+        status: 'delivered',
+        category: 'escalation',
+        providerMessageId: null,
+      });
+
+      const card = (hoisted.sendBotActivityMock.mock.calls[0][0] as any).activity.attachments[0].content;
+      expect(card.version).toBe('1.5');
+      const cardJson = JSON.stringify(card);
+      expect(cardJson).toContain('Unassigned Escalation');
+      expect(cardJson).toContain('Unassigned for 30 min (threshold: 15 min) • Reminder 2 of 3');
+      const warningContainer = (card.body as Array<Record<string, unknown>>).find(
+        (block) => block.type === 'Container' && block.style === 'warning'
+      );
+      expect(warningContainer).toBeDefined();
     });
   });
 });

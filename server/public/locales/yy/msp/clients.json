@@ -1043,6 +1043,7 @@
   "clientQuickView": {
     "notFound": "〖Ƈŀīḗƞŧ ƞȯŧ ƒȯŭƞḓ ·······〗",
     "loadError": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈŀīḗƞŧ ḓḗŧȧīŀş ············〗",
+    "contactsLoadError": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈŀīḗƞŧ ƈȯƞŧȧƈŧş ············〗",
     "unknownError": "〖Şȯḿḗŧħīƞɠ ẇḗƞŧ ẇřȯƞɠ ········〗"
   },
   "clientServiceOverlapMatrix": {

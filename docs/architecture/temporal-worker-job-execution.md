@@ -96,6 +96,66 @@ packages (`@alga-psa/db`, `@alga-psa/event-bus`, `@alga-psa/core`).
 3. Verify with the smoke test, not just `tsc`:
    `node scripts/temporal-worker-dist-import-smoke.mjs`.
 
+**Never reach into `server/src` for it.** The worker tsconfig maps `@/*`,
+`@ee/*` and `@enterprise/*` to `../server/src/*`, so importing a handler from
+there type-checks and builds — and compiles the Next.js server tree into the
+worker's dist. `migration_prepare` shipped that way for one review round
+(`dist/server/src/lib/jobs/handlers/migrationPrepareHandler.js`) before moving to
+`@alga-psa/jobs/handlers/migrationPrepareHandler` with the helpers it needs under
+`@alga-psa/jobs/lib/migrations/`. The guard is
+`server/src/test/unit/packaging/eePackagesRelocationAudit.contract.test.ts`
+("keeps the Temporal worker free of OSS server-code imports").
+
+## A native job that touches tenant files needs storage env
+
+Moving a job into the worker moves **its environment**, not just its code. The
+worker is a separate deployment with its own env block, and
+`@alga-psa/storage` resolves its provider from that block alone
+(`packages/storage/src/config/storage.ts`):
+
+- `STORAGE_DEFAULT_PROVIDER` — **`local` when unset**, with
+  `STORAGE_LOCAL_BASE_PATH` (default `<cwd>/tmp/storage`) as its root.
+- `s3` additionally requires `EDITION=enterprise` (or
+  `NEXT_PUBLIC_EDITION=enterprise`) or `StorageProviderFactory` throws, plus
+  `STORAGE_S3_REGION/BUCKET/ENDPOINT/ACCESS_KEY/SECRET_KEY`.
+
+A worker that has the database but not these reads an empty directory inside its
+own container: every file the web pods stored is "not found", which looks like a
+deleted upload rather than a misconfiguration. `migration_prepare` (the first
+native job to read and write tenant files) therefore names the store it looked in
+on every storage failure (`@alga-psa/jobs/lib/migrations/storageTarget`), and
+`initializeJobHandlersForWorker` warns at boot when the provider was never set.
+The failure a tenant reads carries the provider alone (`describeStorageTarget`
+→ `provider=s3`), because `migration_jobs.error` is rendered verbatim in the job
+detail; the path or bucket behind it (`storageTargetDetails`) goes to this host's
+log, which is where you are looking anyway.
+
+**Operator step when deploying a worker that runs such a job** — the values files
+live outside this repository (`nm-kube-config/temporal-worker`), so the image
+build does not carry them:
+
+| Deployment | What the worker needs |
+| --- | --- |
+| Hosted (S3/MinIO) | `STORAGE_DEFAULT_PROVIDER=s3` **and** `EDITION=enterprise`, alongside the `STORAGE_S3_*` values the server chart already sets (`alga-psa` chart: `config.storage.default_provider: s3`) |
+| Self-hosted compose | nothing — `docker-compose.ee.yaml` sets `EDITION`, `STORAGE_DEFAULT_PROVIDER`, `STORAGE_LOCAL_BASE_PATH` and mounts the shared `files_data` volume on `temporal-worker` |
+| Self-hosted Kubernetes | the same storage env and (for `local`) the same `ReadWriteMany` files volume the server mounts |
+
+## A native job with a memory ceiling needs a concurrency bound
+
+`maxConcurrentActivityTaskExecutions` (`MAX_CONCURRENT_ACTIVITIES`, 10 by
+default) is a worker-wide limit, not a per-activity one, so a job that holds
+hundreds of megabytes multiplies by ten on a pod limited to 2 CPU and 2 GiB.
+`migration_prepare` is the first such job: its conversion thread may hold
+`CONVERSION_WORKER_MEMORY_LIMIT_MB` (768 MB), and three concurrent imports would
+OOM-kill the worker and every unrelated job on it.
+
+The bound lives with the job, not in the worker config, so Community Edition's
+pg-boss host gets it too: `@alga-psa/jobs/lib/migrations/conversionSlots` allows
+one conversion per process (`MIGRATION_CONVERSION_CONCURRENCY` raises it on a
+host with the memory for it) and a busy host reschedules the job for five
+minutes later instead of waiting — waiting inside the activity would occupy one
+of those ten slots for as long as the conversion takes.
+
 ## Build gotchas seen here
 
 - **`cron-parser@4` is CJS with no statically-detectable named exports.** A

@@ -56,6 +56,7 @@ import { useRouter } from 'next/navigation';
 import { Heading } from '@radix-ui/themes';
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import ClientLocations from './ClientLocations';
 import {
   formatEntraRunStatusLabel,
@@ -71,9 +72,20 @@ function isClientActionError(value: unknown): value is ActionMessageError | Acti
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
+export interface ClientQuickViewFields {
+  users: PromiseLike<Awaited<ReturnType<typeof getAllUsersBasicAsync>>>;
+  tags: PromiseLike<Awaited<ReturnType<typeof findTagsByEntityId>>>;
+  slaPolicies: PromiseLike<ISlaPolicy[]>;
+  inboundDomains: PromiseLike<Awaited<ReturnType<typeof listClientInboundEmailDomains>>>;
+  inboundDestinations: PromiseLike<Awaited<ReturnType<typeof listInboundTicketDestinationOptions>>>;
+  aliases: PromiseLike<Awaited<ReturnType<typeof listClientNameAliases>>>;
+  entraPermission: PromiseLike<boolean>;
+}
+
 interface ClientQuickViewProps {
   clientId?: string;
   client?: IClient;
+  initialFields?: ClientQuickViewFields;
   id?: string;
   isInDrawer?: boolean;
   quickView?: boolean;
@@ -89,6 +101,7 @@ interface ClientQuickViewProps {
 export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   clientId,
   client: initialClient,
+  initialFields,
   id = 'client-quick-view',
   isInDrawer = true,
   onClose,
@@ -140,7 +153,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     defaultValue: false,
   });
   const isEEAvailable = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-  const entraSyncPermission = useEntraSyncPermission();
+  const entraSyncPermission = useEntraSyncPermission(initialFields?.entraPermission);
   const showEntraSyncAction = shouldShowEntraSyncAction(
     isEEAvailable ? 'enterprise' : process.env.NEXT_PUBLIC_EDITION,
     entraClientSyncFlag.enabled,
@@ -199,7 +212,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       if (internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
-        const users = await getAllUsersBasicAsync();
+        const users = await (initialFields?.users ?? getAllUsersBasicAsync());
         setInternalUsers(users);
       } catch (err) {
         console.error('Error fetching MSP users:', err);
@@ -208,14 +221,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
     };
     void fetchAllUsers();
-  }, [internalUsers.length]);
+  }, [internalUsers.length, initialFields]);
 
   useEffect(() => {
     if (!editedClient?.client_id) return;
     let cancelled = false;
     (async () => {
       try {
-        const clientTags = await findTagsByEntityId(editedClient.client_id, 'client');
+        const clientTags = await (initialFields?.tags ?? findTagsByEntityId(editedClient.client_id, 'client'));
         if (isTagActionError(clientTags)) {
           console.error('Error fetching tags:', clientTags);
           return;
@@ -230,7 +243,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id]);
+  }, [editedClient?.client_id, initialFields]);
 
   useEffect(() => {
     let cancelled = false;
@@ -238,7 +251,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       if (slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
-        const policies = await getSlaPolicies();
+        const policies = await (initialFields?.slaPolicies ?? getSlaPolicies());
         if (!cancelled) {
           setSlaPolicies(policies);
         }
@@ -253,14 +266,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [getSlaPolicies, slaPolicies.length]);
+  }, [getSlaPolicies, slaPolicies.length, initialFields]);
 
   useEffect(() => {
     if (!editedClient?.client_id) return;
     let cancelled = false;
     (async () => {
       try {
-        const rows = await listClientInboundEmailDomains(editedClient.client_id);
+        const rows = await (initialFields?.inboundDomains ?? listClientInboundEmailDomains(editedClient.client_id));
         if (!cancelled) {
           if (isClientActionError(rows)) {
             toast.error(getErrorMessage(rows));
@@ -275,14 +288,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id]);
+  }, [editedClient?.client_id, initialFields]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
       try {
-        const rows = await listInboundTicketDestinationOptions();
+        const rows = await (initialFields?.inboundDestinations ?? listInboundTicketDestinationOptions());
         if (cancelled) return;
         if (isClientActionError(rows)) {
           toast.error(getErrorMessage(rows));
@@ -309,14 +322,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialFields]);
 
   useEffect(() => {
     if (!editedClient?.client_id) return;
     let cancelled = false;
     (async () => {
       try {
-        const rows = await listClientNameAliases(editedClient.client_id);
+        const rows = await (initialFields?.aliases ?? listClientNameAliases(editedClient.client_id));
         if (!cancelled) {
           if (isClientActionError(rows)) {
             toast.error(getErrorMessage(rows));
@@ -331,7 +344,39 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id]);
+  }, [editedClient?.client_id, initialFields]);
+
+  // The default-contact picker lists the client's active contacts; without them a
+  // client that already has a default would show "No active contacts". A viewer without
+  // contact:read gets an empty picker rather than an error toast.
+  useEffect(() => {
+    if (!editedClient?.client_id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
+        const canReadContacts = permissions?.some(
+          (result) => result.resource === 'contact' && result.action === 'read' && result.granted
+        ) ?? false;
+        if (!canReadContacts) {
+          if (!cancelled) setDefaultContactOptions([]);
+          return;
+        }
+        const contacts = await getContactsByClient(editedClient.client_id, 'active');
+        if (!cancelled) {
+          setDefaultContactOptions(contacts ?? []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Failed to load client contacts:', err);
+          toast.error(t('clientQuickView.contactsLoadError', { defaultValue: 'Failed to load client contacts' }));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editedClient?.client_id, t]);
 
   const clientActiveContacts = useMemo(() => {
     return (defaultContactOptions ?? []).filter((contact) => !contact?.is_inactive);

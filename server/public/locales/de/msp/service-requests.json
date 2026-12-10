@@ -104,7 +104,8 @@
         "section": "Abschnitt",
         "text": "Hinweistext",
         "callout": "Hervorgehobener Hinweis",
-        "divider": "Trennlinie"
+        "divider": "Trennlinie",
+        "rating": "Bewertung"
       },
       "visibility": {
         "title": "Anzeigen, wenn…",
@@ -131,7 +132,9 @@
           "is-true": "ist aktiviert / wahr",
           "is-false": "ist deaktiviert / falsch",
           "has-value": "hat einen Wert",
-          "is-empty": "ist leer"
+          "is-empty": "ist leer",
+          "at-most": "ist höchstens",
+          "at-least": "ist mindestens"
         },
         "advancedJson": "Als JSON bearbeiten",
         "advancedJsonHelp": "Die vollständige gespeicherte Konfiguration, einschließlich Kontext-Standardwerten. Sichtbarkeitsregeln ändern Sie einfacher über „Anzeigen, wenn…“ an jedem Feld. Ungespeicherte Änderungen hier werden verworfen, wenn dort eine Regel geändert wird."
@@ -328,8 +331,17 @@
       "title": "Einreichungen",
       "empty": "Noch keine Einreichungen für diese Definition.",
       "viewDetail": "Details anzeigen",
+      "cancel": "Anfrage abbrechen",
+      "delete": "Löschen",
       "detailTitle": "Einreichungsdetails",
       "submissionId": "Einreichungs-ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "Ausstehend",
+        "succeeded": "Erfolgreich",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen"
+      },
       "requesterUser": "Anfragender Benutzer",
       "client": "Kunde",
       "contact": "Kontakt",
@@ -344,10 +356,20 @@
       "historyTitle": "Verlauf",
       "historyEmpty": "Für diese Einreichung wurde kein Verlauf aufgezeichnet.",
       "historyActor": "von {{actor}}",
+      "deleteDialog": {
+        "title": "Einreichung löschen",
+        "message": "„{{name}}“ wird mit allen Anhängen und Zuordnungsläufen dauerhaft entfernt. Die anfragende Person sieht die Einreichung dann nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+        "confirm": "Einreichung löschen"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Für diese Anfrage läuft ein Stripe-Checkout. Sie muss erhalten bleiben, damit die Zahlung ihr zugeordnet werden kann. Brechen Sie die Anfrage stattdessen ab.",
+        "licenseOrderLicenseIssued": "Diese Anfrage enthält die Daten der ausgestellten Lizenz und muss erhalten bleiben. Brechen Sie die Anfrage stattdessen ab."
+      },
       "historyOperations": {
         "service_request_submission_created": "Einreichung erstellt",
         "service_request_submission_execution_succeeded": "Ausführung erfolgreich",
         "service_request_submission_execution_failed": "Ausführung fehlgeschlagen",
+        "service_request_submission_cancelled": "Einreichung abgebrochen",
         "service_request_submission_mapping_applied": "Antwortzuordnung angewendet",
         "service_request_submission_mapping_field_applied": "Zugeordnetes Feld aktualisiert",
         "service_request_submission_mapping_field_failed": "Zugeordnetes Feld fehlgeschlagen"
@@ -356,11 +378,11 @@
         "title": "Antwortzuordnung",
         "description": "Wenden Sie die veröffentlichte Antwortzuordnung an, um das Konto und seine Assets aus dieser Einreichung zu aktualisieren. Die ursprüngliche Antwort wird nie verändert.",
         "noPublishedMapping": "Keine veröffentlichte Antwortzuordnung für diese Definition. Veröffentlichen Sie eine im Abschnitt „Antwortzuordnung“ oben.",
-        "preview": "Vorschau",
-        "previewing": "Vorschau wird erstellt…",
+        "preview": "Probelauf",
+        "previewing": "Probelauf läuft…",
         "apply": "Zuordnung anwenden",
         "applying": "Wird angewendet…",
-        "previewTitle": "Vorschau (keine Änderungen geschrieben) · Zuordnung v{{version}}",
+        "previewTitle": "Probelauf (keine Änderungen geschrieben) · Zuordnung v{{version}}",
         "resultsTitle": "Angewendete Läufe",
         "noRuns": "Auf diese Einreichung wurde noch keine Zuordnung angewendet.",
         "runLabel": "Lauf {{date}} · {{status}}",
@@ -476,7 +498,7 @@
         "saveFailed": "Zuordnungsregel konnte nicht gespeichert werden",
         "removeFailed": "Zuordnungsregel konnte nicht entfernt werden",
         "publishFailed": "Antwortzuordnung konnte nicht veröffentlicht werden",
-        "previewFailed": "Vorschau der Antwortzuordnung fehlgeschlagen",
+        "previewFailed": "Probelauf der Antwortzuordnung fehlgeschlagen",
         "applyFailed": "Antwortzuordnung konnte nicht angewendet werden",
         "applied": "Antwortzuordnung angewendet"
       }
@@ -525,7 +547,9 @@
       "formBehaviorConfigUpdated": "Formularverhalten-Konfiguration aktualisiert",
       "visibilityConfigUpdated": "Sichtbarkeitskonfiguration aktualisiert",
       "audienceUpdated": "Zielgruppe aktualisiert",
-      "definitionDeleted": "Service-Request-Formular gelöscht"
+      "definitionDeleted": "Service-Request-Formular gelöscht",
+      "submissionCancelled": "Einreichung abgebrochen",
+      "submissionDeleted": "Einreichung gelöscht"
     },
     "error": {
       "loadFailed": "Serviceanfragen konnten nicht geladen werden",
@@ -548,7 +572,9 @@
       "formBehaviorInvalid": "Ungültiges Formularverhalten-JSON",
       "saveAllPartial": "Einige Abschnitte konnten nicht gespeichert werden: {{sections}}",
       "audienceSaveFailed": "Zielgruppe konnte nicht aktualisiert werden",
-      "deleteFailed": "Service-Request-Formular konnte nicht gelöscht werden"
+      "deleteFailed": "Service-Request-Formular konnte nicht gelöscht werden",
+      "submissionCancelFailed": "Einreichung konnte nicht abgebrochen werden",
+      "submissionDeleteFailed": "Einreichung konnte nicht gelöscht werden"
     }
   },
   "designer": {
@@ -685,6 +711,9 @@
       },
       "divider": {
         "description": "Eine Linie zwischen Elementen"
+      },
+      "rating": {
+        "description": "Eine Note auf einer Skala, als Emoji, Sterne oder Zahlen"
       }
     },
     "inspector": {
@@ -751,7 +780,9 @@
         "is-true": "angekreuzt",
         "is-false": "nicht angekreuzt",
         "has-value": "beantwortet",
-        "is-empty": "leer gelassen"
+        "is-empty": "leer gelassen",
+        "at-most": "höchstens",
+        "at-least": "mindestens"
       },
       "addVisibilityRule": "Bedingung hinzufügen",
       "formSettings": {
@@ -765,7 +796,17 @@
         "submitLabel": "Beschriftung der Senden-Schaltfläche",
         "submitLabelPlaceholder": "Anfrage senden",
         "successMessage": "Text nach dem Absenden",
-        "successMessagePlaceholder": "Danke – Ihre Anfrage ist eingegangen, wir melden uns."
+        "successMessagePlaceholder": "Danke – Ihre Anfrage ist eingegangen, wir melden uns.",
+        "appearance": "Farben",
+        "appearanceHelp": "Lassen Sie eine Farbe leer, um die Farben der Seite zu übernehmen, auf der das Formular erscheint.",
+        "appearanceClear": "Zurücksetzen",
+        "appearanceContrastWarning": "{{first}} auf {{second}} hat einen Kontrast von {{ratio}}:1 und ist schwer zu lesen.",
+        "appearanceColors": {
+          "accent": "Schaltflächen",
+          "pageBackground": "Seitenhintergrund",
+          "cardBackground": "Formularhintergrund",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Mit dieser Antwort beginnen",
       "startWithThisAnswerHelp": "Das Formular öffnet sich damit ausgefüllt. Es kann geändert werden.",
@@ -776,7 +817,45 @@
       "legacyRuleOutsideBuilder": "Für dieses Element gibt es außerdem eine Regel außerhalb des Builders, die weiterhin gilt.",
       "renameBreaksTemplates": "Der Ticket-Betreff oder die Beschreibung verweist weiterhin auf „{{key}}“. Bitte auf der Anfrageseite anpassen.",
       "renameKeyEmpty": "Ein Antwortschlüssel darf nicht leer sein. Der bisherige Schlüssel bleibt bestehen.",
-      "renameKeyTaken": "Eine andere Frage verwendet den Antwortschlüssel „{{key}}“ bereits. Der bisherige Schlüssel bleibt bestehen."
+      "renameKeyTaken": "Eine andere Frage verwendet den Antwortschlüssel „{{key}}“ bereits. Der bisherige Schlüssel bleibt bestehen.",
+      "rating": {
+        "title": "Bewertung",
+        "description": "Die Skala, auf der diese Frage beantwortet wird. Ihre Zeichen und Texte erscheinen auch in der Einladungs-E-Mail.",
+        "marks": "Zeichen",
+        "marksOptions": {
+          "stars": "Sterne",
+          "numbers": "Zahlen",
+          "emojis": "Emojis"
+        },
+        "scale": "Skala",
+        "scaleOption": "1 bis {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Schlecht",
+            "2": "Gut",
+            "3": "Ausgezeichnet"
+          },
+          "5": {
+            "1": "Sehr schlecht",
+            "2": "Schlecht",
+            "3": "Durchschnittlich",
+            "4": "Gut",
+            "5": "Ausgezeichnet"
+          },
+          "10": {
+            "1": "Schrecklich",
+            "2": "Sehr schlecht",
+            "3": "Schlecht",
+            "4": "Unterdurchschnittlich",
+            "5": "Durchschnittlich",
+            "6": "Überdurchschnittlich",
+            "7": "Gut",
+            "8": "Sehr gut",
+            "9": "Ausgezeichnet",
+            "10": "Perfekt"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Antworten auf diesem Bildschirm werden nirgends gespeichert. Regeln und Prüfungen verhalten sich genau wie beim Kunden.",

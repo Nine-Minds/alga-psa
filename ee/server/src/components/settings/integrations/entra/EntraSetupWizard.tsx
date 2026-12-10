@@ -70,7 +70,7 @@ export function EntraSetupWizard({
   onStatusChanged,
 }: EntraSetupWizardProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
-  const [directProfile, setDirectProfile] = React.useState<{ id: string; name: string } | null>(null);
+  const [directProfile, setDirectProfile] = React.useState<{ id: string; name: string } | null>();
 
   const [method, setMethod] = React.useState<EntraConnectionMethod | null>(null);
   const [directConsentOpen, setDirectConsentOpen] = React.useState(false);
@@ -223,7 +223,7 @@ export function EntraSetupWizard({
             onChange={setMethod}
             onContinue={handleContinueConnect}
             busy={connectBusy || statusLoading}
-            directProfileBound={Boolean(directProfile)}
+            directProfileBound={directProfile === undefined ? undefined : Boolean(directProfile)}
             directProfilePicker={<MicrosoftAppRegistrationPicker onBound={setDirectProfile} />}
           />
           {connectError ? (

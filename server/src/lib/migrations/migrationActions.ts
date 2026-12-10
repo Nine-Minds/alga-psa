@@ -7,20 +7,32 @@ import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
+import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
+  loadMigrationPreflightRecords,
+  saveMigrationConflictResolution,
+  saveMigrationRecordImporterWinsFields,
+  type LoadMigrationPreflightRecordsOptions,
+} from './migrationPreflightService';
+import {
+  type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
   type MigrationJobDetails,
   type MigrationJobSummary,
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
+  type MigrationPreflightRecordsResult,
   type MigrationSkipProvenance,
   type PreflightResult,
+  type SetMigrationImporterWinsResult,
 } from './types';
 
 async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: string; userId: string }> {
@@ -58,6 +70,17 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   return jobs.map((job) => toSummary(job, entities));
 }
 
+/**
+ * The one upload limit, read from the storage policy rather than restated in
+ * the browser: the dialog shows it in its hint and refuses a larger selection
+ * before it sends a byte (FR4, FR7).
+ */
+export async function getMigrationUploadLimit(): Promise<{ maxFileSize: number }> {
+  await requirePermission('manage');
+  const { maxFileSize } = await getUploadPolicy();
+  return { maxFileSize };
+}
+
 export async function getMigrationJobDetails(migrationJobId: string): Promise<MigrationJobDetails> {
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
@@ -69,9 +92,20 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     throw new Error('Migration job not found');
   }
   const entities = await db.table('migration_job_entities').where({ migration_job_id: migrationJobId });
+  // What the converter noticed about the source, persisted by `migration_prepare`
+  // when the package it produced was accepted. The operator has to see it before
+  // applying, so it is part of the detail rather than a separate fetch.
+  const conversionReport = await db
+    .table('migration_reports')
+    .where({ migration_job_id: migrationJobId, report_type: 'conversion' })
+    .first();
+  const conversionSummary = parseReportSummary(conversionReport?.summary);
 
   return {
     ...toSummary(job, entities),
+    conversionNotes: Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [],
+    conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
+    failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
     error: job.error ?? null,
@@ -266,6 +300,14 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
     throw new Error('Only a job with a clean preflight can run. Preflight it first.');
   }
 
+  const unresolvedConflict = await db
+    .table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId, planned_outcome: 'conflict' })
+    .first('migration_staged_record_id');
+  if (unresolvedConflict) {
+    throw new Error('All reconciliation conflicts must be resolved before running the migration.');
+  }
+
   // AMP apply must use the same edition-aware runner that registers its worker
   // handler. The legacy JobService always enqueues through pg-boss, which can
   // be consumed by an unrelated CE worker in an enterprise deployment.
@@ -356,6 +398,47 @@ export async function getMigrationPreflightReport(
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
+}
+
+export async function getMigrationPreflightRecords(
+  migrationJobId: string,
+  options: LoadMigrationPreflightRecordsOptions = {}
+): Promise<MigrationPreflightRecordsResult> {
+  const { tenant } = await requirePermission('read');
+  const { knex } = await createTenantKnex(tenant);
+  return loadMigrationPreflightRecords(knex, tenant, migrationJobId, options);
+}
+
+export async function resolveMigrationConflict(
+  migrationJobId: string,
+  migrationStagedRecordId: string,
+  resolution: MigrationConflictResolution | null
+): Promise<PreflightResult> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return saveMigrationConflictResolution(
+    knex,
+    tenant,
+    migrationJobId,
+    migrationStagedRecordId,
+    resolution
+  );
+}
+
+export async function setMigrationRecordImporterWinsFields(
+  migrationJobId: string,
+  migrationStagedRecordId: string,
+  importerWinsFields: string[]
+): Promise<SetMigrationImporterWinsResult> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return saveMigrationRecordImporterWinsFields(
+    knex,
+    tenant,
+    migrationJobId,
+    migrationStagedRecordId,
+    importerWinsFields
+  );
 }
 
 export async function getMigrationRetainedHistory(migrationJobId: string) {
@@ -530,6 +613,7 @@ function toSummary(
   return {
     migrationJobId: String(job.migration_job_id),
     state: job.state as MigrationJobSummary['state'],
+    failureCode: isMigrationFailureCode(job.failure_code) ? job.failure_code : null,
     sourceFileName: String(job.source_file_name),
     packageId: (job.package_id as string | null) ?? null,
     sourceSystem: (job.source_system as string | null) ?? null,
@@ -540,4 +624,17 @@ function toSummary(
     ownerUserId: String(job.owner_user_id),
     entityCounts,
   };
+}
+
+/** Persisted validator findings, however the driver hands back the jsonb. */
+function parseDiagnostics(raw: unknown): AmpDiagnostic[] {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return Array.isArray(value) ? (value as AmpDiagnostic[]) : [];
+}
+
+/** A report's jsonb summary, whichever way the driver hands it back. */
+function parseReportSummary(raw: unknown): { diagnostics?: unknown; diagnosticCount?: unknown } {
+  if (raw == null) return {};
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }

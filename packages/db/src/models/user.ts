@@ -417,9 +417,10 @@ const User = {
 
   getReportsToSubordinateIds: async (
     knexOrTrx: Knex | Knex.Transaction,
-    managerUserId: string
+    managerUserId: string,
+    explicitTenant?: string
   ): Promise<string[]> => {
-    const tenant = await requireTenantId(knexOrTrx);
+    const tenant = explicitTenant || (await requireTenantId(knexOrTrx));
     const db = tenantDb(knexOrTrx, tenant);
     const subordinateRoot = db.table('users as u')
       .select('u.user_id', knexOrTrx.raw('1 AS depth'))

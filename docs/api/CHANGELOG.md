@@ -2,6 +2,85 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-08 — Ticket webhooks carry `ticket_origin` and `source`
+
+**Affected:** outbound ticket webhooks (`ticket.*` events), `payload_fields.ticket`, `event_filter` conditions; workflow action `tickets.find`
+
+Ticket webhook payloads now say how a ticket entered the system, so an integration can tell a portal or email ticket from one an MSP user or an API client opened without fetching the ticket.
+
+**Changes:**
+
+- New ticket payload fields: `ticket_origin` (`internal`, `client_portal`, `inbound_email`, `api` or `recurring`) and `source` (a free-form label recorded by the code path that created the ticket, such as `web_app` or `recurring_ticket`). Both can be `null`.
+- Both are selectable in `payload_fields.ticket` and are valid `event_filter` condition fields.
+- The workflow `tickets.find` action now returns `source` and `assigned_team_id` for each ticket. In co-managed deliveries `assigned_team_id` is redacted under the same rules as the other assignment fields.
+- See "Ticket Origin" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
+## 2026-12-07 — Client billing fields need billing permissions on the REST client endpoints
+
+**Affected endpoints:** `GET /api/v1/clients`, `GET /api/v1/clients/{id}`, `POST /api/v1/clients`, `PUT /api/v1/clients/{id}`, `GET /api/v1/clients/stats`
+
+Before this change, a caller with `client:read`/`client:update` could change billing settings and could infer hidden billing values without any billing permission. Read access and write access to a client's billing fields are now checked separately: `billing:read` to see them, `billing:update` to change them.
+
+The billing fields are `billing_type`, `payment_terms`, `billing_cycle`, `credit_limit`, `credit_balance`, `preferred_payment_method`, `auto_invoice`, `invoice_delivery_method`, `invoice_template_id`, `billing_contact_id` and `billing_email`.
+
+**Changes:**
+
+- `PUT /api/v1/clients/{id}` refuses with `403 FORBIDDEN` when the body contains any persisted billing field and the caller lacks `billing:update`. The check is based on presence, not on whether the value changes: sending the stored value again, or an explicit `null`, still counts as a billing write. Nothing is written when the request is refused.
+- The responses of `POST` and `PUT` omit the billing fields when the caller lacks `billing:read`, the same as the read endpoints already did.
+- `GET /api/v1/clients` refuses with `403 FORBIDDEN` when a caller without `billing:read` filters by `billing_cycle`, `credit_balance_min`, `credit_balance_max` or `has_credit_limit`, or sorts by a billing field. The request is refused instead of having the filter ignored, so page membership and totals cannot reveal hidden values. Non-billing filters and sorts still work.
+- `GET /api/v1/clients/stats` always returns the ordinary counts. Without `billing:read`, the response leaves out `clients_by_billing_cycle`, `total_credit_balance` and `average_credit_balance`, and those aggregates are not computed. The three keys are now optional in the response schema.
+
+## 2026-12-07 — Time entry REST endpoints enforce full read scope and lifecycle rules
+
+**Affected endpoints:** `/api/v1/time-entries` (list, `{id}`, `search`, `stats`, `export`, `approve`, `request-changes`, `bulk`, create, update, delete), `/api/v1/time-sheets/{id}/approve`, `/api/v1/time-sheets/{id}/request-changes`, `/api/v1/time-sheets/bulk`
+
+The REST time-entry surface now uses the same authorization core as the web app. Before this change, some endpoints checked a narrower set of rules or dropped the API key context.
+
+**Changes:**
+
+- **Reads follow the full `time_entry:read` rules.** List, count, get-by-id, search, statistics and export return only entries the caller may read under their authorization bundle rules. These include own and managed entries, assigned work, client-scoped templates, denials for closed bundles, API-key assignments and field projection. Totals in `stats` and rows in `export` are computed over that same scope.
+- **Mutations are authorized per entry.** Create, update, delete, bulk changes, `approve` and `request-changes` check the caller's rights on each entry (owner, managed delegation and bundle rules) instead of relying only on the route permission. In `approve` and `request-changes`, an entry the caller may not act on is reported as failed in the per-entry results.
+- **Destination work item must be readable.** Creating an entry, or moving one to a different ticket or project task, requires read access to that work item. When saving the entry would also change staffing on the work item, the matching `ticket:update` or project task update permission is required as well.
+- **Delete guards.** An invoiced entry is never deleted. An entry on a time sheet can be deleted only while the sheet is `DRAFT` or `CHANGES_REQUESTED`. A standalone entry can be deleted only while the entry itself is in one of those states.
+- **API key context.** Requests made with an API key are authorized as that key, including its acting principal, on every time-entry and time-sheet service call.
+
+## 2026-12-07 — Manual invoice currency is resolved, not defaulted to USD; draft billing-profile changes re-resolve terms
+
+**Affected endpoints:** `POST /api/v1/invoices/manual`, `PUT /api/v1/invoices/{id}`
+
+Manual invoices created over REST used to fall back to `USD` when no currency was supplied, and changing a draft's billing profile over REST or in the web app left the old profile's due date, payment method and charge attribution in place.
+
+**Changes:**
+
+- `POST /api/v1/invoices/manual` accepts an optional `currency_code` (3 uppercase letters). The currency is resolved in this order: `currency_code`, then the client's `default_currency_code`, then the tenant's `default_billing_settings.default_currency_code`. The hard-coded `USD` fallback is removed from both the insert and the response. When none of the three is set, the request is refused with `400 VALIDATION_ERROR` and no invoice is created. The web app's manual invoice action uses the same resolver.
+- Changing `billing_profile_id` on a draft with `PUT /api/v1/invoices/{id}` re-resolves billing terms from the new profile (`null` clears back to the client default profile): `due_date` and `payment_method` are recalculated unless the same request supplies them explicitly. Charges that follow the header profile are re-pointed to the new profile, except when the same request replaces `items`.
+
+## 2026-12-06 — Dated mid-period quantity true-ups on contract line services
+
+**Affected endpoint:** `PUT /api/v1/contract-lines/{id}/services/{serviceId}`
+
+The endpoint can now record a dated, quantity-only change inside an unbilled service period, using the same proration as the web app: a one-time charge or credit from the effective date through the period end, with the new standing quantity starting at the period end. Integrations such as license-quantity syncs can supply the effective date instead of waiting for the next boundary.
+
+**Changes:**
+
+- New optional request fields: `allow_mid_period`, `mid_period_effective_date`, `effective_period_start`, `expected_version`, `idempotency_key`. Requests without `allow_mid_period: true` behave as before.
+- Mid-period requests are quantity-only. `custom_rate`, `type_config`, `rate_tiers` and `user_type_rates` are rejected with `400 VALIDATION_ERROR`.
+- New error codes: `422 MID_PERIOD_DATE_NOT_ELIGIBLE`, `422 MID_PERIOD_BOUNDARY_MISMATCH`, `422 TRUE_UP_NOT_ELIGIBLE`, `409 REVISION_EXISTS`, `409 REVISION_VERSION_CONFLICT`, `409 IDEMPOTENCY_KEY_REUSED`. Failed requests leave billing state unchanged.
+- A touched draft invoice is recalculated in the same transaction.
+- Full request, retry and conflict rules: `docs/api/contract-line-mid-period-true-ups.md`.
+
+## 2026-12-06 — Co-managed Seat Technician role is system-managed
+
+**Affected endpoints:** `/api/v1/roles` and its sub-resources (create, update, delete, bulk, clone, permissions), and user role assignment
+
+The co-managed **Seat Technician** role is now owned by the co-managed seat lifecycle (`roles.managed_by = 'co-managed-seat'`) and can no longer be changed through general role administration.
+
+**Changes:**
+
+- Role responses include a read-only `managed_by` field (`null` for ordinary roles). A managed role is listed only for tenants currently served by its capability.
+- Renaming, deleting or changing the permissions of a managed role, assigning it to or removing it from users, and creating or renaming a role into its reserved name are refused with `409` and `code` `MANAGED_ROLE_DEFINITION`, `MANAGED_ROLE_GRANTS`, `MANAGED_ROLE_MEMBERSHIP` or `MANAGED_ROLE_IDENTITY_RESERVED`. In bulk role operations this refusal is returned as-is instead of the generic conflict error.
+- A pre-existing hand-made role named "Seat Technician" stays unmanaged and editable. See `docs/security/permissions-system.md` for the ownership model.
+
 ## 2026-12-01 — Ticket team assignment follows one rule on every write path
 
 **Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`

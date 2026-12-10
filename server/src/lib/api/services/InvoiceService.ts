@@ -146,7 +146,6 @@ function throwRecurringInvoiceApiError(error: unknown): never {
   }
 
   if (
-    message === 'No billing settings found' ||
     message === 'Nothing to bill' ||
     message === 'No active contract lines found for this client in the selected billing period.' ||
     message.startsWith('Recurring service periods were not materialized') ||

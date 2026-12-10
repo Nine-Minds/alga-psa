@@ -159,7 +159,8 @@
           "_default": "Tjänsteförfrågan: {{name}}",
           "pending": "Tjänsteförfrågan inskickad: {{name}}",
           "succeeded": "Tjänsteförfrågan uppfylld: {{name}}",
-          "failed": "Tjänsteförfrågan misslyckades: {{name}}"
+          "failed": "Tjänsteförfrågan misslyckades: {{name}}",
+          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}"
         },
         "appointment": {
           "_default": "Bokning: {{name}}",

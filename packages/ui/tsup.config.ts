@@ -10,6 +10,7 @@ export default defineConfig({
     'lib/index': 'src/lib/index.ts',
     'hooks/index': 'src/hooks/index.ts',
     'form-fields/index': 'src/form-fields/index.ts',
+    'form-fields/ratingMarks': 'src/form-fields/ratingMarks.ts',
     'components/designer/index': 'src/components/designer/index.ts',
     'editor/clipboardImageUtils': 'src/editor/clipboardImageUtils.ts',
     'editor/documentViewUrl': 'src/editor/documentViewUrl.ts',

@@ -12,7 +12,7 @@
  *
  * STATUS: written, NOT RUN. It needs the app server and the e2e database, and this slice was built without
  * starting either. Start the server with both capabilities forced on (the pool and the sponsor are seeded
- * below, so eligibility is real; only the release flag is bypassed):
+ * below, so eligibility is real; only the gate's decision is bypassed):
  *
  *   FORCE_CAPABILITIES=co-managed:on,co-managed-seat:on NEXT_PUBLIC_FORCE_CAPABILITIES=co-managed:on,co-managed-seat:on
  *

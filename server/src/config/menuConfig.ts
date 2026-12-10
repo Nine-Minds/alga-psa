@@ -544,3 +544,17 @@ export const billingNavigationSections: NavigationSection[] = [
     ]
   }
 ];
+
+/** Every `requiredPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
+export function collectRequiredPermissionKeys(
+  sections: readonly NavigationSection[],
+  extra: readonly string[] = [],
+): string[] {
+  const keys = new Set<string>(extra);
+  const visit = (items: readonly MenuItem[]) => items.forEach((item) => {
+    if (item.requiredPermission !== undefined) [item.requiredPermission].flat().forEach((key) => keys.add(key));
+    if (item.subItems) visit(item.subItems);
+  });
+  sections.forEach((section) => visit(section.items));
+  return [...keys].sort();
+}

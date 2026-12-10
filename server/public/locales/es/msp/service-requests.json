@@ -104,7 +104,8 @@
         "section": "Sección",
         "text": "Instrucciones",
         "callout": "Nota destacada",
-        "divider": "Separador"
+        "divider": "Separador",
+        "rating": "Valoración"
       },
       "visibility": {
         "title": "Mostrar cuando…",
@@ -131,7 +132,9 @@
           "is-true": "está marcado / verdadero",
           "is-false": "está desmarcado / falso",
           "has-value": "tiene un valor",
-          "is-empty": "está vacío"
+          "is-empty": "está vacío",
+          "at-most": "es como máximo",
+          "at-least": "es como mínimo"
         },
         "advancedJson": "Editar como JSON",
         "advancedJsonHelp": "La configuración guardada completa, incluidos los valores de contexto predeterminados. Las reglas de visibilidad se cambian más fácilmente con «Mostrar cuando…» en cada campo. Los cambios sin guardar aquí se descartan si se modifica una regla allí."
@@ -328,8 +331,17 @@
       "title": "Envíos",
       "empty": "Aún no hay envíos para esta definición.",
       "viewDetail": "Ver detalle",
+      "cancel": "Cancelar solicitud",
+      "delete": "Eliminar",
       "detailTitle": "Detalle del envío",
       "submissionId": "ID del envío",
+      "status": "Estado",
+      "statuses": {
+        "pending": "Pendiente",
+        "succeeded": "Completado",
+        "failed": "Fallido",
+        "cancelled": "Cancelado"
+      },
       "requesterUser": "Usuario solicitante",
       "client": "Cliente",
       "contact": "Contacto",
@@ -344,10 +356,20 @@
       "historyTitle": "Historial",
       "historyEmpty": "No se ha registrado historial para este envío.",
       "historyActor": "por {{actor}}",
+      "deleteDialog": {
+        "title": "Eliminar envío",
+        "message": "«{{name}}» se eliminará de forma permanente, junto con sus archivos adjuntos y sus ejecuciones de asignación. La persona solicitante dejará de verlo. Esta acción no se puede deshacer.",
+        "confirm": "Eliminar envío"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Esta solicitud tiene un proceso de pago de Stripe en curso y debe conservarse para que el pago pueda asociarse a ella. En su lugar, cancele la solicitud.",
+        "licenseOrderLicenseIssued": "Esta solicitud contiene los datos de la licencia emitida y debe conservarse. En su lugar, cancele la solicitud."
+      },
       "historyOperations": {
         "service_request_submission_created": "Envío creado",
         "service_request_submission_execution_succeeded": "Ejecución correcta",
         "service_request_submission_execution_failed": "Error de ejecución",
+        "service_request_submission_cancelled": "Envío cancelado",
         "service_request_submission_mapping_applied": "Asignación de respuestas aplicada",
         "service_request_submission_mapping_field_applied": "Campo asignado actualizado",
         "service_request_submission_mapping_field_failed": "Campo asignado con error"
@@ -356,11 +378,11 @@
         "title": "Asignación de respuestas",
         "description": "Aplique la asignación de respuestas publicada para actualizar la cuenta y sus activos a partir de este envío. La respuesta original nunca se modifica.",
         "noPublishedMapping": "No hay ninguna asignación de respuestas publicada para esta definición. Publique una en la sección «Asignación de respuestas» de arriba.",
-        "preview": "Vista previa",
-        "previewing": "Generando vista previa…",
+        "preview": "Simulación",
+        "previewing": "Ejecutando simulación…",
         "apply": "Aplicar asignación",
         "applying": "Aplicando…",
-        "previewTitle": "Vista previa (sin cambios escritos) · asignación v{{version}}",
+        "previewTitle": "Simulación (sin cambios escritos) · asignación v{{version}}",
         "resultsTitle": "Ejecuciones aplicadas",
         "noRuns": "Todavía no se ha aplicado ninguna asignación a este envío.",
         "runLabel": "Ejecución {{date}} · {{status}}",
@@ -476,7 +498,7 @@
         "saveFailed": "No se pudo guardar la regla de asignación",
         "removeFailed": "No se pudo eliminar la regla de asignación",
         "publishFailed": "No se pudo publicar la asignación de respuestas",
-        "previewFailed": "No se pudo generar la vista previa de la asignación",
+        "previewFailed": "No se pudo ejecutar la simulación de la asignación",
         "applyFailed": "No se pudo aplicar la asignación de respuestas",
         "applied": "Asignación de respuestas aplicada"
       }
@@ -525,7 +547,9 @@
       "formBehaviorConfigUpdated": "Configuración del comportamiento del formulario actualizada",
       "visibilityConfigUpdated": "Configuración de visibilidad actualizada",
       "audienceUpdated": "Audiencia actualizada",
-      "definitionDeleted": "Formulario de solicitud de servicio eliminado"
+      "definitionDeleted": "Formulario de solicitud de servicio eliminado",
+      "submissionCancelled": "Envío cancelado",
+      "submissionDeleted": "Envío eliminado"
     },
     "error": {
       "loadFailed": "No se pudieron cargar las solicitudes de servicio",
@@ -548,7 +572,9 @@
       "formBehaviorInvalid": "JSON del comportamiento del formulario no válido",
       "saveAllPartial": "Algunas secciones no se pudieron guardar: {{sections}}",
       "audienceSaveFailed": "No se pudo actualizar la audiencia",
-      "deleteFailed": "No se pudo eliminar el formulario de solicitud de servicio"
+      "deleteFailed": "No se pudo eliminar el formulario de solicitud de servicio",
+      "submissionCancelFailed": "No se pudo cancelar el envío",
+      "submissionDeleteFailed": "No se pudo eliminar el envío"
     }
   },
   "designer": {
@@ -685,6 +711,9 @@
       },
       "divider": {
         "description": "Una línea entre elementos"
+      },
+      "rating": {
+        "description": "Una puntuación en una escala, con emojis, estrellas o números"
       }
     },
     "inspector": {
@@ -751,7 +780,9 @@
         "is-true": "marcada",
         "is-false": "sin marcar",
         "has-value": "respondida",
-        "is-empty": "en blanco"
+        "is-empty": "en blanco",
+        "at-most": "como máximo",
+        "at-least": "como mínimo"
       },
       "addVisibilityRule": "Añadir una condición",
       "formSettings": {
@@ -765,7 +796,17 @@
         "submitLabel": "Texto del botón de envío",
         "submitLabelPlaceholder": "Enviar la solicitud",
         "successMessage": "Qué decir tras el envío",
-        "successMessagePlaceholder": "Gracias: hemos recibido su solicitud y le responderemos."
+        "successMessagePlaceholder": "Gracias: hemos recibido su solicitud y le responderemos.",
+        "appearance": "Colores",
+        "appearanceHelp": "Deje un color sin definir para conservar los colores de la página donde se muestra el formulario.",
+        "appearanceClear": "Borrar",
+        "appearanceContrastWarning": "{{first}} sobre {{second}} tiene un contraste de {{ratio}}:1, difícil de leer.",
+        "appearanceColors": {
+          "accent": "Botones",
+          "pageBackground": "Fondo de la página",
+          "cardBackground": "Fondo del formulario",
+          "text": "Texto"
+        }
       },
       "startWithThisAnswer": "Empezar con esta respuesta",
       "startWithThisAnswerHelp": "El formulario se abre con esto rellenado. Se puede cambiar.",
@@ -776,7 +817,45 @@
       "legacyRuleOutsideBuilder": "Este elemento también tiene una regla definida fuera del creador, que se sigue aplicando.",
       "renameBreaksTemplates": "El asunto o la descripción del ticket sigue haciendo referencia a «{{key}}». Actualícelo en la página de la solicitud.",
       "renameKeyEmpty": "La clave de respuesta no puede estar vacía. Se mantiene la clave anterior.",
-      "renameKeyTaken": "Otra pregunta ya usa la clave de respuesta «{{key}}». Se mantiene la clave anterior."
+      "renameKeyTaken": "Otra pregunta ya usa la clave de respuesta «{{key}}». Se mantiene la clave anterior.",
+      "rating": {
+        "title": "Valoración",
+        "description": "La escala con la que se responde a esta pregunta. Sus símbolos y sus textos son también los del correo de invitación.",
+        "marks": "Símbolos",
+        "marksOptions": {
+          "stars": "Estrellas",
+          "numbers": "Números",
+          "emojis": "Emojis"
+        },
+        "scale": "Escala",
+        "scaleOption": "1 a {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Malo",
+            "2": "Bueno",
+            "3": "Excelente"
+          },
+          "5": {
+            "1": "Muy malo",
+            "2": "Malo",
+            "3": "Normal",
+            "4": "Bueno",
+            "5": "Excelente"
+          },
+          "10": {
+            "1": "Pésimo",
+            "2": "Muy malo",
+            "3": "Malo",
+            "4": "Por debajo de la media",
+            "5": "Normal",
+            "6": "Por encima de la media",
+            "7": "Bueno",
+            "8": "Muy bueno",
+            "9": "Excelente",
+            "10": "Perfecto"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Las respuestas de esta pantalla no se guardan. Las reglas y comprobaciones funcionan igual que para un cliente.",

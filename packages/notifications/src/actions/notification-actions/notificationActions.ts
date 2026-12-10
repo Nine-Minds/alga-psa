@@ -562,9 +562,10 @@ export const sendTestEmailAction = withAuth(async (
     const textContent = overrideContent?.text_content ?? template.text_content;
 
     // 5. Get sample data and substitute variables
-    const { getSampleDataForPreview, replaceTemplateSampleVariables } = await import('../../lib/templateSampleData');
+    const { getSampleDataForPreview, previewConditionPredicate, replaceTemplateSampleVariables } = await import('../../lib/templateSampleData');
     const sampleData = getSampleDataForPreview(template.name, `${htmlContent}\n${textContent ?? ''}`, subject);
-    const hasSampleData = (condition: string) => Object.hasOwn(sampleData, condition);
+    // Only blocks this row can fill, and never a flag the row sets to false.
+    const hasSampleData = previewConditionPredicate(template.name, sampleData);
 
     const { StaticTemplateProcessor } = await import('@alga-psa/email');
     const renderedSubject = `[TEST] ${replaceTemplateSampleVariables(subject, sampleData, hasSampleData)}`;

@@ -1,0 +1,142 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration: REST list, count, getById and getWithDetails for a user holding a managed-restricted time_entry:read bundle return only managed users' entries (and total matches the page filter), deny a closed bundle that does not name time_entry, and honor a bundle assigned to the API key itself; same request without the fix returns every tenant entry",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryRestScopeAndApproval.integration.test.ts",
+    "featureIds": [
+      "F005",
+      "F013",
+      "F016",
+      "F019"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration: search, statistics and export under the managed bundle and an API-key-targeted assignment return only in-scope rows (no notes/user/service leakage for unmanaged users); CSV and JSON export agree; the controller passes apiKeyId through (restricted key sees fewer rows than its owner)",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryRestScopeAndApproval.integration.test.ts",
+    "featureIds": [
+      "F003",
+      "F004",
+      "F007",
+      "F013",
+      "F016"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration: POST approve with the Time Manager bundle denies an unmanaged user's entry and the caller's own entry, approves a managed user's entry, returns per-entry results for a mixed batch, and the UPDATE is conditional on the same authorized predicate (entry reassigned/locked mid-flight is not approved)",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryRestScopeAndApproval.integration.test.ts",
+    "featureIds": [
+      "F001",
+      "F008",
+      "F014"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB integration: request-changes and time sheet approve/request-changes REST paths apply the same managed/self-approval decision; denied entries are reported per entry and left unchanged",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryRestScopeAndApproval.integration.test.ts",
+    "featureIds": [
+      "F017",
+      "F018",
+      "F014"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB integration: REST create against an out-of-scope ticket, project task and interaction (client_portfolio/selected_clients rule, closed bundle without time_entry:create, API-key-targeted assignment, and a policy-hidden ticket) is denied with no time_entries row, no ticket_resources/assigned_to change and no workflow event; in-scope create still succeeds",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryWriteAdmissionAndLifecycle.integration.test.ts",
+    "featureIds": [
+      "F006",
+      "F011",
+      "F015",
+      "F019"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB integration: REST update and UI saveTimeEntry that change work_item_id/work_item_type to an out-of-scope destination are denied and leave the row, billing allocations and bucket draws unchanged; changing to an in-scope destination, and updates that leave the work item untouched (including a legitimately out-of-scope legacy association), keep working",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryWriteAdmissionAndLifecycle.integration.test.ts",
+    "featureIds": [
+      "F002",
+      "F015"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration: persistTimeEntry on a ticket where the actor has only read authority records the entry but does not insert ticket_resources or set tickets.assigned_to; with ticket:update authority the staffing side effect still runs; stopwatch log path passes an explicit actor and is covered",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryWriteAdmissionAndLifecycle.integration.test.ts",
+    "featureIds": [
+      "F011",
+      "F015"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration: saveTimeEntry with approval_status APPROVED on create stores DRAFT and on edit preserves the stored status; the entry is not selected by billing-engine/Quick Invoice eligibility; the dedicated approval operation still transitions it; the co-managed contributed writer obeys the same invariant",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryWriteAdmissionAndLifecycle.integration.test.ts",
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB integration (co-managed): admitOperational with a private unshared customer ticket/task and blank service_id returns a miss (native service-required validation applies); a ticket with an effective shared grant on one of several live relationships is admitted; the existing unshared-ticket denial in coManagedTimeDeployFix still passes",
+    "implemented": true,
+    "testFile": "server/src/test/integration/coManagedOperationalAdmission.integration.test.ts",
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: deleteTimeEntryCore (UI action, REST delete and bulk delete) rejects entries on SUBMITTED/APPROVED sheets and invoiced entries and permits DRAFT/CHANGES_REQUESTED, with the sheet row locked; an APPROVED-sheet entry whose own status is SUBMITTED cannot be deleted by a Finance-role user",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryWriteAdmissionAndLifecycle.integration.test.ts",
+    "featureIds": [
+      "F012",
+      "F020"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit/contract: every ApiTimeEntryController method hands the service the exact context object from assertManualProductAccess (apiKeyId and viaPrincipalUserId present); no method builds a literal { userId, user, tenant }",
+    "implemented": true,
+    "testFile": "server/src/test/unit/api/apiTimeEntryControllerContext.contract.test.ts",
+    "featureIds": [
+      "F003",
+      "F007",
+      "F008",
+      "F016"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit: full read-scope resolver is query-free and a no-op for a tenant with no published assignment; an unsupported rule denies (or falls back to per-row kernel evaluation) instead of running a partial predicate; managed/owner/client rules compose with AND semantics",
+    "implemented": true,
+    "testFile": "packages/scheduling/src/lib/__tests__/timeEntryFullReadScope.test.ts",
+    "featureIds": [
+      "F013",
+      "F005"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "DB integration: REST update/delete by a manager respects the managed relationship (cannot edit or delete an unmanaged user's entry) while the owner, a managed manager and an unrestricted admin continue to succeed (legitimate-caller regression)",
+    "implemented": true,
+    "testFile": "server/src/test/integration/authorization/timeEntryRestScopeAndApproval.integration.test.ts",
+    "featureIds": [
+      "F020",
+      "F014",
+      "F019"
+    ]
+  }
+]

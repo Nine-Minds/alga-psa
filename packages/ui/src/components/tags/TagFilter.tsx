@@ -16,6 +16,7 @@ interface TagFilterProps {
   selectedTags: string[];
   onToggleTag: (tagText: string) => void;
   onClearTags: () => void;
+  onOpen?: () => void;
   placeholder?: string;
   triggerLabel?: string;
   selectedLabel?: string;
@@ -33,6 +34,7 @@ export function TagFilter({
   selectedTags,
   onToggleTag,
   onClearTags,
+  onOpen,
   placeholder,
   triggerLabel,
   selectedLabel,
@@ -50,7 +52,10 @@ export function TagFilter({
   const filteredTags = filterTagsByText(tags, searchQuery);
 
   return (
-    <Popover.Root open={isOpen} onOpenChange={setIsOpen} modal={modal}>
+    <Popover.Root open={isOpen} onOpenChange={(open) => {
+        setIsOpen(open);
+        if (open) onOpen?.();
+      }} modal={modal}>
       <Popover.Trigger asChild>
         <Button id={`${id}-trigger`} variant="outline" className={`h-9 gap-2 whitespace-nowrap ${triggerClassName}`}>
           <TagIcon className="h-4 w-4" />

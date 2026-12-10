@@ -2395,10 +2395,10 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "thank_you_text",
             "type": "string",
-            "description": "Configurable closing thank-you message shown after the rating options.",
+            "description": "Configurable closing message shown on the response page once the survey is submitted.",
             "example": "Thank you for helping us improve!",
-            "availability": "used",
-            "notes": "Sourced from the survey template configuration (template.thank_you_text)."
+            "availability": "available-unused",
+            "notes": "Sourced from the survey template configuration (template.thank_you_text). Belongs to the response page, not the invitation, so the shipped email no longer prints it; still assembled for tenant copies that do."
           },
           {
             "path": "rating_buttons_html",
@@ -2406,7 +2406,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "description": "Pre-rendered HTML block of inline rating buttons (stars, numbers, or emojis) the customer clicks to submit a score directly from the email.",
             "example": "<a href=\"https://app.example.com/surveys/respond/sample-token?rating=1\">1 ★</a> ...",
             "availability": "used",
-            "notes": "CORRECTION: inserted with a DOUBLE-stache {{rating_buttons_html}} in the source (surveyTicketClosed.cjs line 130), NOT a triple-stache as the original inventory claimed. Raw HTML block built by buildRatingButtonsHtml from rating links, type, and scale; inserted into the HTML body only."
+            "notes": "No longer in the stock body: the shipped template renders the rating row itself from rating_options so the tenant palette rewrite and the template editor can reach the tiles. Still assembled on every send - buildRatingButtonsHtml now emits the same tile table - so a tenant copy customised around {{rating_buttons_html}} keeps rendering, in the new style."
           },
           {
             "path": "survey_url",
@@ -2422,7 +2422,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "description": "Plain-text list of rating options as 'display: url' pairs, used in the text-only version of the email and as an HTML fallback line.",
             "example": "1 ★: https://app.example.com/surveys/respond/sample-token?rating=1\n2 ★★: https://app.example.com/surveys/respond/sample-token?rating=2",
             "availability": "used",
-            "notes": "CORRECTION: buildRatingLinksText (lines 560-569) produces one '<display>: <url>' line per rating, joined by newlines - NOT a pipe-separated label list as the original example implied. Rendered in both HTML (white-space:pre-line) and text bodies."
+            "notes": "One '<display>: <url>' line per rating, joined by newlines. Text part only: printing this list of raw URLs inside the HTML body was a defect and the stock HTML no longer references it."
           },
           {
             "path": "tenant_name",
@@ -2436,17 +2436,17 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "ticket_closed_at",
             "type": "date-string",
             "description": "Timestamp when the ticket was closed, shown in the email footer.",
-            "example": "2026-05-12T19:09:00.000Z",
+            "example": "12 May 2026",
             "availability": "used",
-            "notes": "ISO string via toIsoString; empty string when the ticket has no closed_at value."
+            "notes": "Date only, formatted with Intl.DateTimeFormat in the language the email is written in and in the tenant's configured timezone (UTC when it has none); empty string when the ticket has no closed_at value, which hides the Closed row."
           },
           {
             "path": "rating_scale",
             "type": "number",
             "description": "The maximum rating value on the survey scale (e.g. 5 for a 1-5 scale).",
             "example": "5",
-            "availability": "available-unused",
-            "notes": "Assembled into templateData from template.rating_scale (typed number in TemplateRow) but not referenced in the shipped template markup - only used internally to build the button/link HTML."
+            "availability": "used",
+            "notes": "Printed as the top of the scale in the compact (over-five) rating row's legend, and used to build the tiles and the plain-text links."
           },
           {
             "path": "rating_type",
@@ -2487,6 +2487,271 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "example": "2026-05-19T19:09:00.000Z",
             "availability": "available-unused",
             "notes": "ISO string from expiresAt (addHours(now, DEFAULT_TOKEN_TTL_HOURS)); assembled but not referenced in the shipped template."
+          },
+          {
+            "path": "rating_options",
+            "type": "array",
+            "description": "One entry per rating the recipient can pick: { rating, label, display, url }. The shipped template iterates it with {{#each rating_options}} to draw the rating tiles.",
+            "example": "[{\"rating\":1,\"label\":\"Very Poor\",\"display\":\"😞\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=1\"},{\"rating\":2,\"label\":\"Poor\",\"display\":\"😕\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=2\"},{\"rating\":3,\"label\":\"Average\",\"display\":\"😐\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=3\"},{\"rating\":4,\"label\":\"Good\",\"display\":\"🙂\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=4\"},{\"rating\":5,\"label\":\"Excellent\",\"display\":\"😀\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=5\"}]",
+            "availability": "used",
+            "notes": "display is the visible mark from the shared rating vocabulary (packages/ui/src/form-fields/ratingMarks.ts): the emoji, 'N ★' for stars, or the number. Clicking a tile only pre-selects that rating on the response page; nothing is stored until the visitor submits. The example carries the whole default five-point scale: a rating row IS its scale, so the editor preview and the test send draw one tile per entry rather than a lone tile no recipient ever sees."
+          },
+          {
+            "path": "rating_options[].rating",
+            "type": "number",
+            "description": "The score this tile stands for, 1 through the scale; printed under the mark in the compact row.",
+            "example": "1",
+            "availability": "used"
+          },
+          {
+            "path": "rating_options[].label",
+            "type": "string",
+            "description": "The template's label for this score, printed under the mark on a 3- or 5-point row.",
+            "example": "Very Poor",
+            "availability": "used",
+            "notes": "Falls back to the score itself when the template defines no label for it."
+          },
+          {
+            "path": "rating_options[].display",
+            "type": "string",
+            "description": "The visible mark for this score: the emoji, 'N ★' for a stars survey, or the bare number.",
+            "example": "😞",
+            "availability": "used"
+          },
+          {
+            "path": "rating_options[].url",
+            "type": "url",
+            "description": "Response-page link that pre-selects this score; the tile is an anchor around it.",
+            "example": "https://app.example.com/surveys/respond/sample-token?rating=1",
+            "availability": "used",
+            "notes": "Nothing is saved by following it - the visitor still has to submit the form."
+          },
+          {
+            "path": "rating_compact",
+            "type": "boolean",
+            "description": "True when the scale has more than five options, switching the rating row to the compact ten-cell tile with the number under each mark and a low/high legend beneath.",
+            "example": "false",
+            "availability": "used",
+            "notes": "Set from template.rating_scale > 5. The compact row keeps all its cells on one line at every viewport by giving each an equal percentage width."
+          },
+          {
+            "path": "rating_low_label",
+            "type": "string",
+            "description": "Label of the lowest rating, shown in the compact row's legend so a bare number still means something.",
+            "example": "Very Poor",
+            "availability": "used",
+            "notes": "First entry of rating_options; empty when the template defines no labels."
+          },
+          {
+            "path": "rating_high_label",
+            "type": "string",
+            "description": "Label of the highest rating, shown in the compact row's legend.",
+            "example": "Excellent",
+            "availability": "used",
+            "notes": "Last entry of rating_options; empty when the template defines no labels."
+          }
+        ]
+      },
+      {
+        "templateName": "SURVEY_PROJECT_CLOSED",
+        "variables": [
+          {
+            "path": "project_number",
+            "type": "string",
+            "description": "The human-readable project number (or project ID fallback) for the closed project the survey is about.",
+            "example": "PRJ-0042",
+            "availability": "used",
+            "notes": "Shown in the layout header meta as 'Project #'. Falls back to project_id when project_number is null (surveyService line 223)."
+          },
+          {
+            "path": "contact_name",
+            "type": "string",
+            "description": "Full name of the client contact receiving the survey invitation.",
+            "example": "Jane Smith",
+            "availability": "used",
+            "notes": "Used in the greeting/salutation line. From contact.full_name, defaulting to empty string."
+          },
+          {
+            "path": "project_name",
+            "type": "string",
+            "description": "The name of the closed project.",
+            "example": "Office 365 migration",
+            "availability": "used",
+            "notes": "Used as the subject line and the layout header title. From project.project_name, defaulting to empty string."
+          },
+          {
+            "path": "technician_name",
+            "type": "string",
+            "description": "Name of the technician who led the project, shown so the customer knows who they are rating.",
+            "example": "John Doe",
+            "availability": "used",
+            "notes": "Rendered in the 'Assigned To' row inside {{#if technician_name}}, so an unassigned project shows no row. Assembled from the project's technician first/last name via formatFullName; may be empty string."
+          },
+          {
+            "path": "prompt_text",
+            "type": "string",
+            "description": "The configurable survey question prompting the customer to rate their experience.",
+            "example": "How would you rate your support experience?",
+            "availability": "used",
+            "notes": "Sourced from the survey template configuration (template.prompt_text). Rendered as the rating intro."
+          },
+          {
+            "path": "thank_you_text",
+            "type": "string",
+            "description": "Configurable closing message shown on the response page once the survey is submitted.",
+            "example": "Thank you for helping us improve!",
+            "availability": "available-unused",
+            "notes": "Sourced from the survey template configuration (template.thank_you_text). Belongs to the response page, not the invitation, so the shipped email no longer prints it; still assembled for tenant copies that do."
+          },
+          {
+            "path": "rating_buttons_html",
+            "type": "string",
+            "description": "Pre-rendered HTML block of inline rating buttons (stars, numbers, or emojis) the customer clicks to submit a score directly from the email.",
+            "example": "<a href=\"https://app.example.com/surveys/respond/sample-token?rating=1\">1 ★</a> ...",
+            "availability": "used",
+            "notes": "No longer in the stock body: the shipped template renders the rating row itself from rating_options so the tenant palette rewrite and the template editor can reach the tiles. Still assembled on every send - buildRatingButtonsHtml now emits the same tile table - so a tenant copy customised around {{rating_buttons_html}} keeps rendering, in the new style."
+          },
+          {
+            "path": "survey_url",
+            "type": "url",
+            "description": "Secure fallback link to the full web survey page, used if the inline buttons don't load.",
+            "example": "https://app.example.com/surveys/respond/sample-token",
+            "availability": "used",
+            "notes": "Used as both the href and visible link text in the HTML fallback block (double-stache, line 135). Built by buildSurveyUrl from the plain survey token."
+          },
+          {
+            "path": "rating_links_text",
+            "type": "string",
+            "description": "Plain-text list of rating options as 'display: url' pairs, used in the text-only version of the email and as an HTML fallback line.",
+            "example": "1 ★: https://app.example.com/surveys/respond/sample-token?rating=1\n2 ★★: https://app.example.com/surveys/respond/sample-token?rating=2",
+            "availability": "used",
+            "notes": "One '<display>: <url>' line per rating, joined by newlines. Text part only: printing this list of raw URLs inside the HTML body was a defect and the stock HTML no longer references it."
+          },
+          {
+            "path": "tenant_name",
+            "type": "string",
+            "description": "Display name of the MSP/tenant sending the survey, shown in the email footer.",
+            "example": "Acme IT Support",
+            "availability": "used",
+            "notes": "Resolved from tenant.client_name or tenant.name, defaulting to 'Your Team'."
+          },
+          {
+            "path": "project_closed_at",
+            "type": "date-string",
+            "description": "The day the project was closed, shown in the detail table.",
+            "example": "12 May 2026",
+            "availability": "used",
+            "notes": "Date only, formatted with Intl.DateTimeFormat in the language of the template row the lookup picked and in the tenant's configured timezone (UTC when it has none); empty string when the project has no closed_at value, which hides the Closed row from both the HTML and the text part."
+          },
+          {
+            "path": "rating_scale",
+            "type": "number",
+            "description": "The maximum rating value on the survey scale (e.g. 5 for a 1-5 scale).",
+            "example": "5",
+            "availability": "used",
+            "notes": "Printed as the top of the scale in the compact (over-five) rating row's legend, and used to build the tiles and the plain-text links."
+          },
+          {
+            "path": "rating_type",
+            "type": "string",
+            "description": "The style of rating widget: 'stars', 'emojis', or numeric.",
+            "example": "stars",
+            "availability": "available-unused",
+            "notes": "From template.rating_type; used internally to build rating HTML/text but not referenced directly in the template."
+          },
+          {
+            "path": "rating_labels",
+            "type": "object",
+            "description": "Optional per-score text labels keyed by rating number (e.g. {\"1\":\"Poor\", ... \"5\":\"Excellent\"}).",
+            "example": "{\"1\":\"Poor\",\"2\":\"Fair\",\"3\":\"Good\",\"4\":\"Great\",\"5\":\"Excellent\"}",
+            "availability": "available-unused",
+            "notes": "CORRECTION: normaliseLabels (lines 571-589) returns a Record<string,string> OBJECT keyed by rating number, not an array as the original inventory stated. Consumed when building buttons/links but not referenced directly in the template."
+          },
+          {
+            "path": "comment_prompt",
+            "type": "string",
+            "description": "Optional prompt inviting the customer to leave free-text feedback.",
+            "example": "Share additional feedback (optional).",
+            "availability": "available-unused",
+            "notes": "From template.comment_prompt; assembled at send time but not referenced in the shipped email template."
+          },
+          {
+            "path": "company_name",
+            "type": "string",
+            "description": "Name of the client company associated with the ticket.",
+            "example": "Acme Corporation",
+            "availability": "available-unused",
+            "notes": "From the project's client_name (defaulting to empty string); assembled but not referenced in the shipped template."
+          },
+          {
+            "path": "expires_at",
+            "type": "date-string",
+            "description": "Timestamp when the survey invitation link expires (send time + 7 days by default).",
+            "example": "2026-05-19T19:09:00.000Z",
+            "availability": "available-unused",
+            "notes": "ISO string from expiresAt (addHours(now, DEFAULT_TOKEN_TTL_HOURS)); assembled but not referenced in the shipped template."
+          },
+          {
+            "path": "rating_options",
+            "type": "array",
+            "description": "One entry per rating the recipient can pick: { rating, label, display, url }. The shipped template iterates it with {{#each rating_options}} to draw the rating tiles.",
+            "example": "[{\"rating\":1,\"label\":\"Very Poor\",\"display\":\"😞\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=1\"},{\"rating\":2,\"label\":\"Poor\",\"display\":\"😕\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=2\"},{\"rating\":3,\"label\":\"Average\",\"display\":\"😐\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=3\"},{\"rating\":4,\"label\":\"Good\",\"display\":\"🙂\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=4\"},{\"rating\":5,\"label\":\"Excellent\",\"display\":\"😀\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=5\"}]",
+            "availability": "used",
+            "notes": "display is the visible mark from the shared rating vocabulary (packages/ui/src/form-fields/ratingMarks.ts): the emoji, 'N ★' for stars, or the number. Clicking a tile only pre-selects that rating on the response page; nothing is stored until the visitor submits. The example carries the whole default five-point scale: a rating row IS its scale, so the editor preview and the test send draw one tile per entry rather than a lone tile no recipient ever sees."
+          },
+          {
+            "path": "rating_options[].rating",
+            "type": "number",
+            "description": "The score this tile stands for, 1 through the scale; printed under the mark in the compact row.",
+            "example": "1",
+            "availability": "used"
+          },
+          {
+            "path": "rating_options[].label",
+            "type": "string",
+            "description": "The template's label for this score, printed under the mark on a 3- or 5-point row.",
+            "example": "Very Poor",
+            "availability": "used",
+            "notes": "Falls back to the score itself when the template defines no label for it."
+          },
+          {
+            "path": "rating_options[].display",
+            "type": "string",
+            "description": "The visible mark for this score: the emoji, 'N ★' for a stars survey, or the bare number.",
+            "example": "😞",
+            "availability": "used"
+          },
+          {
+            "path": "rating_options[].url",
+            "type": "url",
+            "description": "Response-page link that pre-selects this score; the tile is an anchor around it.",
+            "example": "https://app.example.com/surveys/respond/sample-token?rating=1",
+            "availability": "used",
+            "notes": "Nothing is saved by following it - the visitor still has to submit the form."
+          },
+          {
+            "path": "rating_compact",
+            "type": "boolean",
+            "description": "True when the scale has more than five options, switching the rating row to the compact ten-cell tile with the number under each mark and a low/high legend beneath.",
+            "example": "false",
+            "availability": "used",
+            "notes": "Set from template.rating_scale > 5. The compact row keeps all its cells on one line at every viewport by giving each an equal percentage width."
+          },
+          {
+            "path": "rating_low_label",
+            "type": "string",
+            "description": "Label of the lowest rating, shown in the compact row's legend so a bare number still means something.",
+            "example": "Very Poor",
+            "availability": "used",
+            "notes": "First entry of rating_options; empty when the template defines no labels."
+          },
+          {
+            "path": "rating_high_label",
+            "type": "string",
+            "description": "Label of the highest rating, shown in the compact row's legend.",
+            "example": "Excellent",
+            "availability": "used",
+            "notes": "Last entry of rating_options; empty when the template defines no labels."
           }
         ]
       }

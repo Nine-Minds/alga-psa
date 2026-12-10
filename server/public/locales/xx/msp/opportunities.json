@@ -590,5 +590,21 @@
       "editEvidence": "⟦Ḗḓīŧ ḗṽīḓḗƞƈḗ⟧",
       "addEvidence": "⟦Ȧḓḓ ḗṽīḓḗƞƈḗ⟧"
     }
+  },
+  "reports": {
+    "title": "⟦Ƥīƥḗŀīƞḗ⟧",
+    "csv": {
+      "currency": "⟦Ƈŭřřḗƞƈẏ⟧",
+      "stage": "⟦Şŧȧɠḗ⟧",
+      "byStage": "⟦Ɓẏ şŧȧɠḗ⟧",
+      "openCount": "⟦Ȯƥḗƞ ḓḗȧŀş⟧",
+      "openMrr": "⟦Ȯƥḗƞ ḾŘŘ⟧",
+      "openOneTime": "⟦Ȯƥḗƞ ȯƞḗ-ŧīḿḗ⟧",
+      "weightedMrr": "⟦Ẇḗīɠħŧḗḓ ḾŘŘ⟧",
+      "weightedOneTime": "⟦Ẇḗīɠħŧḗḓ ȯƞḗ-ŧīḿḗ⟧",
+      "closing30dCount": "⟦Ƈŀȯşīƞɠ īƞ 30 ḓȧẏş⟧",
+      "wonQuarterCount": "⟦Ẇȯƞ ŧħīş ʠŭȧřŧḗř⟧",
+      "wonQuarterMrr": "⟦Ẇȯƞ ḾŘŘ ŧħīş ʠŭȧřŧḗř⟧"
+    }
   }
 }

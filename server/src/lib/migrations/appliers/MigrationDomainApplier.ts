@@ -8,11 +8,17 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, orderAmpRecords, type AmpEntityType } from '@alga-psa/migration-spec';
 import { MigrationLedger } from '../MigrationLedger';
-import { parseConfiguration, migrationTargetPolicies } from '../types';
-import { MIGRATION_PHASE_ORDER } from '../types';
+import {
+  MIGRATION_PHASE_ORDER,
+  migrationTargetPolicies,
+  parseConfiguration,
+  type MigrationMatchKey,
+  type MigrationPlannedOutcome,
+} from '../types';
+import { parseConflictResolution, parseImporterWinsFields } from '../reconciliationEnrichment';
 import { ApplierContext } from './context';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
-import type { EntityApplier } from './entityAppliers';
+import type { EntityApplier, StagedApplierMetadata } from './entityAppliers';
 
 const APPLY_BATCH_SIZE = 25;
 
@@ -196,6 +202,24 @@ export class MigrationDomainApplier {
             sourceRecordId: staged.source_record_id,
           };
 
+          const plannedOutcome = (staged.planned_outcome as MigrationPlannedOutcome | null | undefined) ?? null;
+
+          // Fail fast if a conflicting record ever reaches apply (e.g., direct applier call
+          // bypassing preflight or a stale staging row mutated mid-run).
+          if (plannedOutcome === 'conflict') {
+            await context.ledger.recordOutcome(trx, {
+              migrationJobId,
+              migrationStagedRecordId: staged.migration_staged_record_id,
+              attempt: context.attempt,
+              action: 'failed',
+              errors: [
+                `Staged record ${staged.package_record_id} has an unresolved reconciliation conflict and cannot be applied.`,
+              ],
+            });
+            counters.failed += 1;
+            return;
+          }
+
           const existing = await context.ledger.findMapping(trx, identityKey);
           if (existing) {
             await context.ledger.recordOutcome(trx, {
@@ -210,17 +234,40 @@ export class MigrationDomainApplier {
             return;
           }
 
+          if (plannedOutcome === 'skipped') {
+            await context.ledger.recordOutcome(trx, {
+              migrationJobId,
+              migrationStagedRecordId: staged.migration_staged_record_id,
+              attempt: context.attempt,
+              action: 'skipped',
+              targetEntityType: (staged.planned_target_entity_type as string | null | undefined) ?? null,
+              targetEntityId: (staged.planned_target_entity_id as string | null | undefined) ?? null,
+            });
+            counters.skipped += 1;
+            return;
+          }
+
           try {
             const customFieldValues = typeof staged.custom_field_values === 'string'
               ? JSON.parse(staged.custom_field_values)
               : staged.custom_field_values ?? {};
+            const stagedMeta: StagedApplierMetadata = {
+              migrationStagedRecordId: staged.migration_staged_record_id,
+              customFieldValues,
+              plannedOutcome,
+              plannedMatchKey: (staged.planned_match_key as MigrationMatchKey | null | undefined) ?? null,
+              plannedTargetEntityType: (staged.planned_target_entity_type as string | null | undefined) ?? null,
+              plannedTargetEntityId: (staged.planned_target_entity_id as string | null | undefined) ?? null,
+              importerWinsFields: [...parseImporterWinsFields(staged.importer_wins_fields)],
+              conflictResolution: parseConflictResolution(staged.conflict_resolution),
+            };
             const quiet = context.targetPolicies?.pauseDispatch && ['organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets'].includes(entityType);
             // A savepoint rolls back partial domain writes and clears a failed SQL transaction before
             // recording a failure outcome. It also prevents orphan threads on application errors.
             const applied = await trx.transaction(async savepoint => {
               if (quiet) return applyQuietCore(savepoint, context, entityType, payload, customFieldValues);
               const applier = workspaceApplier ?? (await import('./entityAppliers')).ENTITY_APPLIERS[entityType];
-              return applier.apply(savepoint, context, payload, { customFieldValues });
+              return applier.apply(savepoint, context, payload, stagedMeta);
             });
             await context.ledger.recordCreation(trx, identityKey, {
               migrationJobId,

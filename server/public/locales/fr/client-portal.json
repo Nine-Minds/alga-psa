@@ -159,7 +159,8 @@
           "_default": "Demande de service : {{name}}",
           "pending": "Demande de service envoyée : {{name}}",
           "succeeded": "Demande de service traitée : {{name}}",
-          "failed": "Demande de service échouée : {{name}}"
+          "failed": "Demande de service échouée : {{name}}",
+          "cancelled": "Demande de service annulée : {{name}}"
         },
         "appointment": {
           "_default": "Rendez-vous : {{name}}",
