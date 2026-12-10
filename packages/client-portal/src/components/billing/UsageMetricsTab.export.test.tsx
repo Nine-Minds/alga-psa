@@ -174,7 +174,7 @@ describe('UsageMetricsTab export', () => {
     expect(downloads).toHaveLength(1);
     expect(downloads[0].filename).toBe('usage-metrics-2026-03-01-to-2026-03-31.csv');
     expect(downloads[0].body.split('\n')).toEqual([
-      'Usage Metrics',
+      '\uFEFFUsage Metrics',
       'Service,Unit of Measure,Quantity',
       'Backup storage,GB,12.50',
       '"Email, archived",N/A,3.00',

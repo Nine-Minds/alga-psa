@@ -16,6 +16,7 @@
  */
 
 import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
+import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 import type {
   ClientHoursByServiceResult,
   ClientUsageMetricResult,
@@ -91,7 +92,7 @@ export function csvFilename(tabSlug: string, startDate?: string, endDate?: strin
 }
 
 export function downloadCsv(filename: string, content: string): void {
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -234,7 +235,7 @@ export function segmentsCsv(
       ...charges.map((charge) => [
         charge.description ?? '',
         charge.invoiceNumber ?? '',
-        charge.invoiceDate ?? '',
+        charge.invoiceDate ? formatPortalCalendarDate(charge.invoiceDate, 'iso') : '',
         amount(charge.netAmount),
       ]),
     );

@@ -292,7 +292,7 @@ describe('BillingSegmentsTab export', () => {
 
     fireEvent.click(exportButton());
     expect(downloads[0].filename).toBe(`billing-by-segment-${periodStart}-to-${periodEnd}.csv`);
-    expect(downloads[0].body.split('\n')[0]).toBe('Segment,Total,Share %,Currency');
+    expect(downloads[0].body.split('\n')[0]).toBe('\uFEFFSegment,Total,Share %,Currency');
 
     const printRegion = container.querySelector('.app-print-root')!;
     expect(printRegion.textContent).toContain('Wonderland Widgets');

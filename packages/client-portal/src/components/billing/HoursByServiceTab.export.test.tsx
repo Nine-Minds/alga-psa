@@ -166,7 +166,7 @@ describe('HoursByServiceTab export', () => {
     expect(downloads).toHaveLength(1);
     expect(downloads[0].filename).toBe('hours-by-service-2026-03-01-to-2026-03-31.csv');
     expect(downloads[0].body).toBe(
-      ['Service,Service Type,Hours', 'Managed Backup,Recurring,2.50', '"Support, after hours",N/A,0.75'].join('\n'),
+      '\uFEFF' + ['Service,Service Type,Hours', 'Managed Backup,Recurring,2.50', '"Support, after hours",N/A,0.75'].join('\n'),
     );
   });
 
@@ -221,7 +221,7 @@ describe('HoursByServiceTab export', () => {
     fireEvent.click(screen.getByText('Export CSV'));
 
     expect(downloads[0].filename).toBe('hours-by-service-2026-04-01-to-2026-04-30.csv');
-    expect(downloads[0].body).toBe(['Service,Service Type,Hours', 'Managed Backup,Recurring,2.50'].join('\n'));
+    expect(downloads[0].body).toBe(['\uFEFFService,Service Type,Hours', 'Managed Backup,Recurring,2.50'].join('\n'));
   });
 
   it('waits for the rows a new range describes before exporting', () => {

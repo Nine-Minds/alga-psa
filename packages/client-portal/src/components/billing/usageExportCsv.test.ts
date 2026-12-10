@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Blob as NodeBlob } from 'node:buffer';
+import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 import {
   buildCsv,
   csvField,
   csvFilename,
+  downloadCsv,
   hoursByServiceCsv,
   segmentsCsv,
   usageMetricsCsv,
@@ -68,6 +71,39 @@ describe('csvFilename', () => {
 
   it('drops the range when the dates are not known yet', () => {
     expect(csvFilename('usage-metrics', '', '')).toBe('usage-metrics.csv');
+  });
+});
+
+describe('downloadCsv', () => {
+  it('passes a UTF-8 BOM and unchanged accented content to Blob', async () => {
+    const content = buildCsv([['Währung', 'Maßeinheit'], ['EUR', 'Geräte']]);
+    const link = { href: '', setAttribute: vi.fn(), click: vi.fn() };
+    const blobConstructor = vi.fn(function (...args: ConstructorParameters<typeof NodeBlob>) {
+      return new NodeBlob(...args);
+    });
+    vi.stubGlobal('Blob', blobConstructor);
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.stubGlobal('document', {
+      createElement: vi.fn().mockReturnValue(link),
+      body: { appendChild: vi.fn(), removeChild: vi.fn() },
+    });
+
+    try {
+      downloadCsv('usage-metrics.csv', content);
+
+      expect(content.startsWith('\uFEFF')).toBe(false);
+      expect(blobConstructor).toHaveBeenCalledWith(['\uFEFF', content], { type: 'text/csv;charset=utf-8;' });
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      const bytes = Buffer.from(await blob.arrayBuffer());
+      expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+      expect(bytes.subarray(3).toString('utf8')).toBe(content);
+      expect(link.setAttribute).toHaveBeenCalledWith('download', 'usage-metrics.csv');
+      expect(link.click).toHaveBeenCalledOnce();
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -220,6 +256,31 @@ describe('segmentsCsv', () => {
     const credited = [{ ...rows[0], name: 'North, Ltd', total: -10000 }];
     const out = lines(segmentsCsv({ rows: credited, organizationTotal: 40000, currencyCode: 'USD' }, t));
     expect(out[1]).toBe('"North, Ltd",-100.00,-25,USD');
+  });
+
+  it.each([
+    '2026-03-24T19:52:51.750Z',
+    '2026-03-24T01:52:51.750Z',
+    '2026-03-24T00:00:00.000Z',
+    '2026-03-24',
+    new Date(2026, 2, 24, 23, 52, 51).toISOString(),
+  ])('exports the displayed calendar day as yyyy-MM-dd for %s', (invoiceDate) => {
+    const csv = segmentsCsv({
+      rows: [rows[0]], organizationTotal: 40000, currencyCode: 'USD',
+      charges: [{ ...charges[0], description: 'Support', invoiceDate }],
+    }, t);
+    const exportedDate = lines(csv).at(-1)?.split(',')[2];
+
+    expect(exportedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(formatPortalCalendarDate(exportedDate)).toBe(formatPortalCalendarDate(invoiceDate));
+  });
+
+  it('keeps missing invoice dates empty', () => {
+    const csv = segmentsCsv({
+      rows: [rows[0]], organizationTotal: 40000, currencyCode: 'USD',
+      charges: [{ ...charges[0], description: 'Support', invoiceDate: null }],
+    }, t);
+    expect(lines(csv).at(-1)).toBe('Support,INV-001,,250.00');
   });
 
   it('writes each amount in its own currency exponent', () => {
