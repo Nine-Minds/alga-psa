@@ -252,6 +252,136 @@ describe('TicketingConfigStep board import failure visibility', () => {
     expect(skippedAlert.textContent).toContain('NOC: SLA hook not registered');
   });
 
+  it('prunes skipped boards omitted from refreshed available boards and keeps confirm disabled', async () => {
+    const importedHelpDesk = {
+      board_id: 'board-helpdesk',
+      board_name: 'Help Desk',
+      is_default: true,
+      display_order: 1,
+      category_type: 'custom',
+      priority_type: 'custom',
+    };
+    mocks.getTenantTicketingData
+      .mockResolvedValueOnce({
+        success: true,
+        data: { boards: [], statuses: [], priorities: [], categories: [] },
+      })
+      .mockResolvedValue({
+        success: true,
+        data: { boards: [importedHelpDesk], statuses: [], priorities: [], categories: [] },
+      });
+    mocks.getAvailableReferenceData
+      .mockImplementationOnce(async (type: string) => (type === 'boards' ? STANDARD_BOARDS : []))
+      .mockImplementation(async (type: string) => (type === 'boards' ? [STANDARD_BOARDS[2]] : []));
+    mocks.importReferenceData.mockResolvedValueOnce({
+      imported: [importedHelpDesk],
+      skipped: [{ name: 'NOC', reason: 'Already exists' }],
+    });
+
+    await renderStep();
+    await openBoardsImportDialog();
+
+    // Deselect Projects so only Help Desk and NOC are imported.
+    await userEvent.click(document.getElementById('select-board-std-projects-checkbox') as HTMLElement);
+    await userEvent.click(document.getElementById('confirm-import-boards') as HTMLElement);
+
+    await waitFor(() => {
+      expect(document.getElementById('import-boards-skipped-alert')).toBeTruthy();
+      expect(document.getElementById('select-board-std-projects-checkbox')).toBeTruthy();
+      expect(document.getElementById('confirm-import-boards')?.textContent).toContain('Import (');
+    });
+
+    // Dialog remains open with both the success banner and the skipped alert.
+    const confirmButton = document.getElementById('confirm-import-boards') as HTMLButtonElement;
+    expect(confirmButton).toBeTruthy();
+    const successBanner = document.getElementById('import-boards-success-banner');
+    expect(successBanner).toBeTruthy();
+    expect(successBanner?.textContent).toContain('Successfully imported 1 board.');
+    const skippedAlert = document.getElementById('import-boards-skipped-alert') as HTMLElement;
+    expect(skippedAlert).toBeTruthy();
+    expect(within(skippedAlert).getByText('1 board could not be imported:')).toBeTruthy();
+    expect(skippedAlert.textContent).toContain('NOC: Already exists');
+
+    // Only Projects remains in the table and zero board checkboxes are checked.
+    expect(document.getElementById('select-board-std-helpdesk-checkbox')).toBeNull();
+    expect(document.getElementById('select-board-std-noc-checkbox')).toBeNull();
+    expect((document.getElementById('select-all-boards-checkbox') as HTMLInputElement).checked).toBe(false);
+    expect((document.getElementById('select-board-std-projects-checkbox') as HTMLInputElement).checked).toBe(false);
+
+    // Confirm button is disabled and shows Import (0); clicking it leaves the dialog and alert intact.
+    expect(confirmButton.disabled).toBe(true);
+    expect(confirmButton.textContent).toContain('Import (0)');
+
+    await userEvent.click(confirmButton);
+    expect(document.getElementById('confirm-import-boards')).toBeTruthy();
+    expect(document.getElementById('import-boards-skipped-alert')?.textContent).toContain('NOC: Already exists');
+    expect(mocks.importReferenceData).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains only still-available failed boards on an initially empty tenant without re-selecting unchecked boards', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const importedHelpDesk = {
+      board_id: 'board-helpdesk',
+      board_name: 'Help Desk',
+      is_default: true,
+      display_order: 1,
+      category_type: 'custom',
+      priority_type: 'custom',
+    };
+    mocks.getTenantTicketingData
+      .mockResolvedValueOnce({
+        success: true,
+        data: { boards: [], statuses: [], priorities: [], categories: [] },
+      })
+      .mockResolvedValue({
+        success: true,
+        data: { boards: [importedHelpDesk], statuses: [], priorities: [], categories: [] },
+      });
+    mocks.getAvailableReferenceData
+      .mockImplementationOnce(async (type: string) => (type === 'boards' ? STANDARD_BOARDS : []))
+      .mockImplementation(async (type: string) =>
+        type === 'boards' ? [STANDARD_BOARDS[1], STANDARD_BOARDS[2]] : []
+      );
+    mocks.importReferenceData.mockResolvedValueOnce({
+      imported: [importedHelpDesk],
+      skipped: [],
+    });
+    mocks.createBoard.mockResolvedValueOnce({ actionError: 'SLA hook not registered' });
+
+    await renderStep();
+    await openBoardsImportDialog();
+
+    // Deselect Projects and enable ITIL on NOC before confirming.
+    await userEvent.click(document.getElementById('select-board-std-projects-checkbox') as HTMLElement);
+    await userEvent.click(document.getElementById('itil-board-std-noc-switch') as HTMLElement);
+    await userEvent.click(document.getElementById('confirm-import-boards') as HTMLElement);
+
+    await waitFor(() => {
+      expect(document.getElementById('import-boards-skipped-alert')).toBeTruthy();
+      expect(document.getElementById('select-board-std-noc-checkbox')).toBeTruthy();
+      expect(document.getElementById('select-board-std-projects-checkbox')).toBeTruthy();
+      expect(document.getElementById('confirm-import-boards')?.textContent).toContain('Import (');
+    });
+
+    // Dialog remains open with both the success banner and the skipped alert.
+    const confirmButton = document.getElementById('confirm-import-boards') as HTMLButtonElement;
+    expect(confirmButton).toBeTruthy();
+    expect(document.getElementById('import-boards-success-banner')?.textContent).toContain('Successfully imported 1 board.');
+    const skippedAlert = document.getElementById('import-boards-skipped-alert') as HTMLElement;
+    expect(skippedAlert).toBeTruthy();
+    expect(within(skippedAlert).getByText('1 board could not be imported:')).toBeTruthy();
+    expect(skippedAlert.textContent).toContain('NOC: SLA hook not registered');
+
+    // Only NOC remains checked (with ITIL still enabled); Projects stays unchecked.
+    expect((document.getElementById('select-board-std-noc-checkbox') as HTMLInputElement).checked).toBe(true);
+    expect((document.getElementById('itil-board-std-noc-switch') as HTMLInputElement).checked).toBe(true);
+    expect((document.getElementById('select-board-std-projects-checkbox') as HTMLInputElement).checked).toBe(false);
+    expect((document.getElementById('select-all-boards-checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(confirmButton.disabled).toBe(false);
+    expect(confirmButton.textContent).toContain('Import (1)');
+    expect(confirmButton.textContent).not.toContain('Import (2)');
+  });
+
   it('closes the dialog on clean success and clears stale board import results on a subsequent import', async () => {
     mocks.getAvailableReferenceData.mockImplementation(async (type: string) =>
       type === 'boards' ? [STANDARD_BOARDS[0]] : []

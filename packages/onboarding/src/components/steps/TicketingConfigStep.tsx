@@ -384,16 +384,29 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
     }
   }, [showImportDialogs.priorities]);
 
-  const loadAvailableBoards = async () => {
+  const loadAvailableBoards = async (options?: { autoSelectWhenEmpty?: boolean }) => {
+    const autoSelectWhenEmpty = options?.autoSelectWhenEmpty ?? true;
     setIsLoadingAvailable(prev => ({ ...prev, boards: true }));
     try {
       const boards = await getAvailableReferenceData('boards');
       setAvailableBoards(boards);
+      const availableBoardIds = new Set<string>(boards.map((b: { id: string }) => b.id));
       // Pre-check the standard catalog when the tenant has no boards yet, so
       // confirming is a single click instead of "select all" + "import".
-      if (importedBoards.length === 0 && boards.length > 0) {
-        setSelectedBoards(boards.map((b: any) => b.id));
+      if (autoSelectWhenEmpty && importedBoards.length === 0 && boards.length > 0) {
+        setSelectedBoards(boards.map((b: { id: string }) => b.id));
+      } else {
+        setSelectedBoards(prev => prev.filter(id => availableBoardIds.has(id)));
       }
+      setImportBoardItilSettings(prev => {
+        const next: Record<string, boolean> = {};
+        for (const [id, enabled] of Object.entries(prev)) {
+          if (enabled && availableBoardIds.has(id)) {
+            next[id] = true;
+          }
+        }
+        return next;
+      });
     } catch (error) {
       console.error('Error loading available boards:', error);
     } finally {
@@ -487,14 +500,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   const handleImportBoards = async () => {
     if (selectedBoards.length === 0) return;
 
+    // Get the reference boards data first
+    const referenceBoards = availableBoards.filter(board =>
+      selectedBoards.includes(board.id)
+    );
+    if (referenceBoards.length === 0) return;
+
     setIsImporting(prev => ({ ...prev, boards: true }));
     setImportResults(({ boards: _previous, ...rest }) => rest);
     try {
-      // Get the reference boards data first
-      const referenceBoards = availableBoards.filter(board =>
-        selectedBoards.includes(board.id)
-      );
-
       // Separate ITIL and non-ITIL boards
       const itilBoards = referenceBoards.filter(board =>
         importBoardItilSettings[board.id]
@@ -629,7 +643,10 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
         // the real (DB-backed) statuses/priorities alongside the available-boards
         // list so the wizard doesn't show a stale "no default status" alert or an
         // empty "Import Standard Statuses" table for a board that already has them.
-        await Promise.all([loadAvailableBoards(), loadExistingData()]);
+        await Promise.all([
+          loadAvailableBoards({ autoSelectWhenEmpty: false }),
+          loadExistingData()
+        ]);
       }
     } catch (error) {
       handleError(error, t('ticketingConfigStep.boards.errors.import', {
@@ -1806,7 +1823,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         setShowAddForms(prev => ({ ...prev, board: false }));
                         
                         // Reload available boards for category creation
-                        await loadAvailableBoards();
+                        await loadAvailableBoards({ autoSelectWhenEmpty: false });
                       } catch (error) {
                         handleError(error, t('ticketingConfigStep.boards.errors.create', {
                           defaultValue: 'Failed to create board. Please try again.'
