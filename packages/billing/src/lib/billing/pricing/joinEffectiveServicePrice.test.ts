@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import knex from "knex";
+import { tenantDb } from "@alga-psa/db";
 import {
   findServicesWithForeignPrimaryPrice,
   joinEffectiveServicePrice,
 } from "./joinEffectiveServicePrice";
+import { joinPriceBookCreatedCatalogItems } from "../../catalog/publishedPriceBookRows";
 
 function createServicePriceQueryStub(rows: Array<Record<string, unknown>>) {
   const calls = {
@@ -82,12 +85,32 @@ describe("joinEffectiveServicePrice / findServicesWithForeignPrimaryPrice", () =
     expect([...result].sort()).toEqual(["svc-active-cad", "svc-multi"]);
   });
 
-  it("joinEffectiveServicePrice filters to published rows without calling whereNotExists", () => {
+  it("joinEffectiveServicePrice filters to published rows via colocated left join without correlated EXISTS", () => {
+    const subWhereClauses: Array<{ nulls: string[]; inChecks: Array<{ col: string; vals: unknown[] }> }> = [];
     const subQuery: any = {
       whereRaw: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
+      where: vi.fn((colOrFn: unknown, opOrVal?: unknown, val?: unknown) => {
+        if (typeof colOrFn === "function") {
+          const nulls: string[] = [];
+          const inChecks: Array<{ col: string; vals: unknown[] }> = [];
+          const branch: any = {
+            whereNull: (col: string) => {
+              nulls.push(col);
+              return branch;
+            },
+            orWhereIn: (col: string, vals: unknown[]) => {
+              inChecks.push({ col, vals });
+              return branch;
+            },
+          };
+          colOrFn.call(branch);
+          subWhereClauses.push({ nulls, inChecks });
+        }
+        return subQuery;
+      }),
     };
     const db = {
+      tenantJoin: vi.fn(),
       tenantJoinFirstMatching: vi.fn((q: any, _t: string, _a: string, _l: string, _r: string, opts: any) => {
         opts.where(subQuery, "__esp_source");
         return q;
@@ -103,8 +126,38 @@ describe("joinEffectiveServicePrice / findServicesWithForeignPrimaryPrice", () =
       currency: "USD",
     });
     expect(returned).toBe(baseQuery);
-    expect(subQuery.whereRaw).toHaveBeenCalledTimes(1);
+    expect(subQuery.whereRaw).not.toHaveBeenCalled();
+    expect(db.tenantJoin).toHaveBeenCalledWith(
+      subQuery,
+      "catalog_price_books as __esp_book",
+      "__esp_source.price_book_id",
+      "__esp_book.price_book_id",
+      {
+        type: "left",
+        rootTenantColumn: "__esp_source.tenant",
+      },
+    );
+    expect(subWhereClauses).toEqual([
+      {
+        nulls: ["__esp_source.price_book_id"],
+        inChecks: [{ col: "__esp_book.status", vals: ["scheduled", "superseded"] }],
+      },
+    ]);
     expect(subQuery.where).toHaveBeenCalledWith("__esp_source.currency_code", "USD");
     expect(subQuery.where).toHaveBeenCalledWith("__esp_source.effective_date", "<=", "2026-06-01");
+  });
+
+  it("joinPriceBookCreatedCatalogItems attaches a deduplicated tenant-scoped left join subquery without duplicate select columns", () => {
+    const pg = knex({ client: "pg" });
+    const db = tenantDb(pg, "00000000-0000-0000-0000-000000000001");
+    const query = db.table("service_catalog as sc");
+    joinPriceBookCreatedCatalogItems(db, query, "sc.tenant", "sc.service_id");
+    const sql = query.toSQL().sql;
+
+    expect(sql).toContain('left join (select distinct "outcome"."tenant", "outcome"."target_entity_id"');
+    expect(sql).toContain('"pb_created"."tenant" = "sc"."tenant"');
+    expect(sql).toContain('"sc"."service_id" = "pb_created"."target_entity_id"');
+    // Must appear exactly once in the derived SELECT list to avoid ambiguous columns.
+    expect(sql.match(/select distinct "outcome"\."tenant", "outcome"\."target_entity_id" from/g)).toHaveLength(1);
   });
 });

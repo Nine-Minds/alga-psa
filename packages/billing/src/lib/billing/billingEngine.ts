@@ -178,6 +178,7 @@ import {
   findServicesWithForeignPrimaryPrice,
   joinEffectiveServicePrice,
 } from "./pricing/joinEffectiveServicePrice";
+import { joinPriceBookCreatedCatalogItems } from "../catalog/publishedPriceBookRows";
 import { resolveContractLineBillingWindow } from "./contractLineWindow";
 import { findWindow, loadCarriedForwardWindows } from "./lateHourlyTime";
 import {
@@ -190,23 +191,6 @@ import {
 import { describeContractChange } from "./contractChangeDescription";
 import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoiceDiscounts";
 // Workflow imports removed as event emission is moved back to the calling action
-
-
-
-/** A pricebook-created item's default_rate is a provisional mirror, not a legacy price. */
-const priceBookCreatedCatalogItemPredicate = `exists (
-    select 1 from migration_record_outcomes outcome
-    join migration_jobs job on job.tenant = outcome.tenant and job.migration_job_id = outcome.migration_job_id
-    where outcome.tenant = sc.tenant
-      and outcome.action = 'created'
-      and outcome.target_entity_type in ('product', 'service')
-      and outcome.target_entity_id = sc.service_id
-      and job.price_book_id is not null
-  )`;
-
-function priceBookCreatedCatalogItemFlag(knex: Knex): Knex.Raw {
-  return knex.raw(`(${priceBookCreatedCatalogItemPredicate}) as price_book_created_catalog_item`);
-}
 
 type ResolvedRecurringChargeTiming = {
   servicePeriodRecordId: string | null;
@@ -4277,6 +4261,12 @@ export class BillingEngine {
       asOf,
       currency: currency,
     });
+    joinPriceBookCreatedCatalogItems(
+      db,
+      planServicesQuery,
+      "sc.tenant",
+      "sc.service_id",
+    );
 
     const planServiceRows = await planServicesQuery
       .whereIn("cls.contract_line_id", serviceLineIds)
@@ -4290,10 +4280,10 @@ export class BillingEngine {
         "sc.service_id",
         "sc.service_name",
         this.knex.raw(
-          `case when not (${priceBookCreatedCatalogItemPredicate}) and esp.rate is null and not coalesce(esp.is_retired, false) then sc.default_rate else null end as default_rate`,
+          "case when pb_created.target_entity_id is null and esp.rate is null and not coalesce(esp.is_retired, false) then sc.default_rate else null end as default_rate",
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
-        priceBookCreatedCatalogItemFlag(this.knex),
+        this.knex.raw("(pb_created.target_entity_id is not null) as price_book_created_catalog_item"),
         "esp.is_retired as currency_price_retired",
         "sc.tax_rate_id",
         "cls.quantity as service_quantity",
@@ -4486,6 +4476,12 @@ export class BillingEngine {
       asOf,
       currency: contractCurrency,
     });
+    joinPriceBookCreatedCatalogItems(
+      db,
+      planServicesQuery,
+      "sc.tenant",
+      "sc.service_id",
+    );
 
     const planServices = await planServicesQuery
       .where({
@@ -4498,10 +4494,10 @@ export class BillingEngine {
         "sc.service_id",
         "sc.service_name",
         this.knex.raw(
-          `case when not (${priceBookCreatedCatalogItemPredicate}) and esp.rate is null and not coalesce(esp.is_retired, false) then sc.default_rate else null end as default_rate`,
+          "case when pb_created.target_entity_id is null and esp.rate is null and not coalesce(esp.is_retired, false) then sc.default_rate else null end as default_rate",
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
-        priceBookCreatedCatalogItemFlag(this.knex),
+        this.knex.raw("(pb_created.target_entity_id is not null) as price_book_created_catalog_item"),
         "esp.is_retired as currency_price_retired",
         "esp.price_id as currency_price_id",
         "esp.effective_date as currency_price_effective_date",
@@ -7301,6 +7297,12 @@ export class BillingEngine {
       currency: contractCurrency,
       alias: "sp",
     });
+    joinPriceBookCreatedCatalogItems(
+      db,
+      planServicesQuery,
+      "sc.tenant",
+      "sc.service_id",
+    );
 
     planServicesQuery
       .where({
@@ -7321,7 +7323,7 @@ export class BillingEngine {
       "sc.service_id",
       "sc.service_name",
       this.knex.raw(
-        `case when not (${priceBookCreatedCatalogItemPredicate}) and sp.rate is null and not coalesce(sp.is_retired, false) then sc.default_rate else null end as default_rate`,
+        "case when pb_created.target_entity_id is null and sp.rate is null and not coalesce(sp.is_retired, false) then sc.default_rate else null end as default_rate",
       ),
       "sc.tax_rate_id",
       "clsc.config_id",

@@ -358,26 +358,44 @@ async function applyMigrationThroughIsolatedTemporalAndEventBus(
         createJobDetail: workerActivities.createJobDetail,
       },
     });
-    const workflowResult = await temporalWorker.runUntil(
-      environment.client.workflow.getHandle(scheduled.externalId).result(),
-    );
-    expect(workflowResult.success).toBe(true);
-
     const jobService = await (await import('../../services/job.service')).JobService.create();
-    const forwardedExecution = await jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId);
-    expect(forwardedExecution).toMatchObject({ status: 'completed' });
-    expect(forwardedExecution?.executionId).toEqual(expect.any(String));
-    // A delayed completion from a prior Temporal run must not replace the newer
-    // run's persisted outcome. This uses the same real JobService persistence
-    // path as the live subscriber above.
-    await expect(jobService.recordForwardedJobOutcome(
-      scheduled.jobId,
-      fixture.tenantId,
-      'late-prior-run',
-      { status: 'failed', error: 'late delivery' },
-    )).resolves.toBe(false);
-    await expect(jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId))
-      .resolves.toMatchObject(forwardedExecution!);
+    if (expectedFailure) {
+      let workflowError: unknown;
+      try {
+        await temporalWorker.runUntil(
+          environment.client.workflow.getHandle(scheduled.externalId).result(),
+        );
+      } catch (error) {
+        workflowError = error;
+      }
+      expect(workflowError).toBeDefined();
+      const failureDetail = String((workflowError as any)?.cause?.message ?? (workflowError as Error)?.message ?? workflowError);
+      expect(failureDetail).toMatch(expectedFailure);
+
+      const forwardedExecution = await jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId);
+      expect(forwardedExecution?.status).toBe('failed');
+      expect(String(forwardedExecution?.error ?? '')).toMatch(expectedFailure);
+    } else {
+      const workflowResult = await temporalWorker.runUntil(
+        environment.client.workflow.getHandle(scheduled.externalId).result(),
+      );
+      expect(workflowResult.success).toBe(true);
+
+      const forwardedExecution = await jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId);
+      expect(forwardedExecution).toMatchObject({ status: 'completed' });
+      expect(forwardedExecution?.executionId).toEqual(expect.any(String));
+      // A delayed completion from a prior Temporal run must not replace the newer
+      // run's persisted outcome. This uses the same real JobService persistence
+      // path as the live subscriber above.
+      await expect(jobService.recordForwardedJobOutcome(
+        scheduled.jobId,
+        fixture.tenantId,
+        'late-prior-run',
+        { status: 'failed', error: 'late delivery' },
+      )).resolves.toBe(false);
+      await expect(jobService.getForwardedJobExecution(scheduled.jobId, fixture.tenantId))
+        .resolves.toMatchObject(forwardedExecution!);
+    }
 
     // Event publication is durable but asynchronous relative to the Temporal
     // activity. Wait for the real subscriber + migration handler to reach a
@@ -3546,8 +3564,8 @@ describe('AMP migration pipeline integration', () => {
       }
     }, HOOK_TIMEOUT);
 
-    it.runIf(process.env.AMP_PACKAGED_TEMPORAL_WORKER === '1')(
-      'preflights and publishes a price-book job through the built Temporal worker',
+    it(
+      'preflights and publishes a price-book job through the Temporal worker',
       async () => {
         const fixture = await createFixture();
         const typeId = await tenantWith(fixture, 'CAD');
@@ -3563,9 +3581,10 @@ describe('AMP migration pipeline integration', () => {
         const job = await tenantTable(fixture.tenantId, 'migration_jobs')
           .where({ migration_job_id: imported.migrationJobId }).first('configuration');
         const configuration = typeof job.configuration === 'string' ? JSON.parse(job.configuration) : job.configuration;
-        const packagedPlannerPath = path.join(process.cwd(), 'node_modules/.cache/pricebooks/catalogPricePlan.packaged.mjs');
-        const packagedPlanner = await import(pathToFileURL(packagedPlannerPath).href);
-        const packagedPlan = await packagedPlanner.planCatalogPrices(db, fixture.tenantId, imported.migrationJobId, configuration);
+        const planner = process.env.AMP_PACKAGED_TEMPORAL_WORKER === '1'
+          ? await import(pathToFileURL(path.join(process.cwd(), 'node_modules/.cache/pricebooks/catalogPricePlan.packaged.mjs')).href)
+          : await import('../../lib/migrations/catalogPricePlan');
+        const packagedPlan = await planner.planCatalogPrices(db, fixture.tenantId, imported.migrationJobId, configuration);
         expect(packagedPlan.plan.rows).toMatchObject([
           { outcome: 'create', newRateMinor: 2125, currency: 'CAD' },
         ]);
@@ -3607,8 +3626,8 @@ describe('AMP migration pipeline integration', () => {
       HOOK_TIMEOUT,
     );
 
-    it.runIf(process.env.AMP_PACKAGED_TEMPORAL_WORKER === '1')(
-      'stores an actionable stale-review error in the saved price-book report after packaged worker dispatch',
+    it(
+      'stores an actionable stale-review error in the saved price-book report after worker dispatch',
       async () => {
         const fixture = await createFixture();
         const typeId = await tenantWith(fixture, 'CAD');

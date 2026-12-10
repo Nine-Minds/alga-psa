@@ -56,6 +56,35 @@ export async function priceBookCreatedCatalogItemIds(
   return new Set(rows.map((row: any) => String(row.target_entity_id)));
 }
 
+/**
+ * Left-join the tenant-scoped set of catalog items originally created by a
+ * price-book import (`<alias>.target_entity_id IS NOT NULL`), avoiding
+ * correlated `EXISTS` subqueries in multi-table joins on Citus.
+ */
+export function joinPriceBookCreatedCatalogItems(
+  db: ReturnType<typeof tenantDb>,
+  query: Knex.QueryBuilder,
+  catalogTenantColumn: string,
+  catalogServiceColumn: string,
+  alias = 'pb_created',
+): Knex.QueryBuilder {
+  const subquery = buildPriceBookCreatedCatalogItemQuery(db)
+    .clear('columns')
+    .distinct('outcome.tenant', 'outcome.target_entity_id');
+
+  return db.tenantJoinSubquery(
+    query,
+    subquery.as(alias),
+    catalogServiceColumn,
+    `${alias}.target_entity_id`,
+    {
+      type: 'left',
+      rootTenantColumn: catalogTenantColumn,
+      joinedTenantColumn: `${alias}.tenant`,
+    },
+  );
+}
+
 export interface EffectivePriceRow {
   service_id: string;
   currency_code: string;

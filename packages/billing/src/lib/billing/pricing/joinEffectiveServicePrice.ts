@@ -37,6 +37,7 @@ export function joinEffectiveServicePrice(
   options: JoinEffectiveServicePriceOptions,
 ): Knex.QueryBuilder {
   const alias = options.alias ?? "esp";
+  const bookAlias = `__${alias}_book`;
   const catalogAlias = aliasOf(options.catalogExpression);
   return options.db.tenantJoinFirstMatching(
     options.query,
@@ -48,7 +49,24 @@ export function joinEffectiveServicePrice(
       type: "left",
       rootTenantColumn: `${catalogAlias}.tenant`,
       where: (query, sourceAlias) => {
-        onlyPublishedPriceBookRows(query, sourceAlias);
+        // Colocated LEFT JOIN keeps Citus execution pushdown-safe even when
+        // the outer query also joins local tables (e.g. contract_line_services).
+        options.db.tenantJoin(
+          query,
+          `catalog_price_books as ${bookAlias}`,
+          `${sourceAlias}.price_book_id`,
+          `${bookAlias}.price_book_id`,
+          {
+            type: "left",
+            rootTenantColumn: `${sourceAlias}.tenant`,
+          },
+        );
+        query.where(function () {
+          this.whereNull(`${sourceAlias}.price_book_id`).orWhereIn(
+            `${bookAlias}.status`,
+            ["scheduled", "superseded"],
+          );
+        });
         query.where(`${sourceAlias}.currency_code`, options.currency);
         query.where(`${sourceAlias}.effective_date`, "<=", options.asOf);
       },
