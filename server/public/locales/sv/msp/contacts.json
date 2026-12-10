@@ -1016,6 +1016,7 @@
         "readContacts": "Det går inte att läsa kontakter",
         "deleteContacts": "Det går inte att ta bort kontakter",
         "createContacts": "Det går inte att skapa kontakter",
+        "setClientDefaultContact": "Det går inte att ange kundens standardkontakt",
         "updateContacts": "Det går inte att uppdatera kontakter",
         "managePhoneTypes": "Det går inte att hantera telefontyper",
         "updateClientUsers": "Du har inte behörighet att uppdatera kundanvändare",

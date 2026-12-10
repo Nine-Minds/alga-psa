@@ -13,6 +13,7 @@ import {
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
 import { associateAssetWithTicket } from '../../../../services/assets/assetTicketAssociation';
+import { findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
 import { auditCloseRulesBypassIfGated } from '../../../../lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import { addChecklistItemsToTicket, applyChecklistTemplateToTicket, type AddChecklistItemInput } from '../../../../lib/ticketChecklists';
@@ -446,7 +447,7 @@ export function registerTicketActions(): void {
       operation: 'create',
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
-        ...(input.contact_id ? ['contact_id'] : []),
+        ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -481,6 +482,8 @@ export function registerTicketActions(): void {
         'contact',
         ['client_id']
       ),
+      use_client_default_contact: z.boolean().default(false)
+        .describe("Use the client's default contact when no contact is set (skipped when the client has none)"),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -594,6 +597,12 @@ export function registerTicketActions(): void {
         input.assignment,
       );
 
+      // An explicit contact always wins over the client's default.
+      const contactId = input.contact_id
+        ?? (input.use_client_default_contact
+          ? await findValidClientDefaultContactId(tx.trx, tx.tenantId, input.client_id)
+          : null);
+
       let created: { ticketId: string; ticketNumber: string };
       try {
         created = await createTicketWithSideEffects(tx.trx, tx.tenantId, {
@@ -608,7 +617,7 @@ export function registerTicketActions(): void {
             title: input.title,
             description: input.description ?? '',
             client_id: input.client_id,
-            contact_id: input.contact_id ?? undefined,
+            contact_id: contactId ?? undefined,
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
