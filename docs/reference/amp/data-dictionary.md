@@ -51,7 +51,7 @@ accounts, companies, or organizations.
 | `organization_package_record_id` | no | Owning organization; orphans are placed at preflight |
 | `location_package_record_id` | no | Contact's location |
 | `first_name` / `last_name` | no | Name parts; at least one should be present for a useful record |
-| `email` | no | Email address as text; never used for matching |
+| `email` | no | Email address as text; matches an existing contact of the same client at preflight (trimmed, case-insensitive). See [source-keys.md](source-keys.md) |
 | `phone` | no | Phone number as text |
 | `title` | no | Job title |
 
@@ -97,7 +97,7 @@ original order and dates.
 | `manufacturer` / `model` | no | Hardware identity as text |
 | `purchase_date` | no | `YYYY-MM-DD` |
 
-Assets also carry an optional human tag, warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
+Assets also carry an optional human tag (`asset_tag`, preferred, or the legacy `tag`; kept verbatim on apply and used as a match key), warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
 
 ## products
 
