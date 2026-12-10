@@ -957,3 +957,38 @@ This and the C08 constrained-image evidence support retaining the approved
 ceilings; they do not establish staging throughput at 20 million rows or
 production disk headroom. validateSystemArtifact remains the stored-artifact
 policy check; the deleted body-carrying routes stay deleted.
+
+
+## Review follow-up C10 — staging harness (2026-12-10, mc3)
+
+Fixed the two T021 defects reproduced by the newer verification ledger:
+compare grouped DB counts to nonzero baseline counts (products/vendor_products
+are legitimately absent), and delete the test tenant's soft-deleted artifact
+rows before its users so uploader/deleter foreign keys do not break teardown.
+The record/payload/manifest equality and repeated-delivery checks remain intact.
+
+**NOT VERIFIED - missing provisioned isolated database for the corrected T021
+rerun.** No DB connection was attempted this round. The independent runtime
+staging check from the earlier slot run did pass; this is distinct from T021.
+Existing native-main.log / native-worker.log excerpts (paths abbreviated):
+
+```
+C10_NATIVE_STAGING_OK {"namespace":"amp-verify-mc3","taskQueue":"alga-jobs","workerPid":40547,"rows":6,"storage":"<worktree>/server/tmp/storage"}
+Executing native migration handler:
+  handler: handleMigrationPrepareJob
+  namespace: amp-verify-mc3; taskQueue: alga-jobs
+  stack: logNativeMigration -> job-activities.js -> invokeHandler
+         -> executeJobHandler -> Activity.execute
+```
+
+The prior ledger confirms baseline record/manifest equality and CE pg-boss
+completion. Forwarding remains absent. The checksum_mismatch failure mapping
+is intentionally retained as compatibility for historical stored failure codes;
+no current path emits it. Its removal is not needed to remove the hand-off.
+
+Merge drift remains an integration prerequisite, not a new schema change in
+this card: inspected origin/main writes planned_outcome_counts in
+MigrationPlanner and clears it on rejection/re-stage in MigrationStager. This
+branch has neither the column migration nor those newer planner changes. A
+future merge must carry them into the relocated jobs modules; adding writes to
+this branch alone would reference a nonexistent column. No merge was attempted.

@@ -604,7 +604,8 @@
     "prdRefs": [
       "FR33"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Prior runtime evidence confirms native worker staging on alga-jobs in amp-verify-mc3; see SCRATCHPAD review follow-up C10."
   },
   {
     "id": "F061",

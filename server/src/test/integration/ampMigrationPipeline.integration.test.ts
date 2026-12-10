@@ -139,6 +139,8 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'role_permissions').del();
   await tenantTable(tenantId, 'permissions').del();
   await tenantTable(tenantId, 'roles').del();
+  // StorageService.deleteFile soft-deletes artifacts and retains uploader/deleter FKs.
+  await tenantTable(tenantId, 'external_files').del();
   await tenantTable(tenantId, 'users').del();
   await tenantRows().where({ tenant: tenantId }).del();
 }
@@ -525,7 +527,9 @@ describe('AMP migration pipeline integration', () => {
         await handleMigrationPrepareJob(uuidv4(), { tenantId: fixture.tenantId, userId: fixture.ownerUserId, migrationJobId: jobId });
         const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).first();
         expect(job.state).toBe('needs_configuration');
-        expect(await stagedCountsByEntity(fixture.tenantId, jobId)).toEqual(baseline.stagedCounts);
+        expect(await stagedCountsByEntity(fixture.tenantId, jobId)).toEqual(
+          Object.fromEntries(Object.entries(baseline.stagedCounts).filter(([, count]) => count !== 0))
+        );
         const records = (id: string) => tenantTable(fixture.tenantId, 'migration_staged_records').where({ migration_job_id: id }).select('entity_type', 'package_record_id', 'payload').orderBy(['entity_type', 'package_record_id']);
         expect(await records(jobId)).toEqual(await records(baselineId));
         expect(typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest).toEqual(baseline.validation.manifest);

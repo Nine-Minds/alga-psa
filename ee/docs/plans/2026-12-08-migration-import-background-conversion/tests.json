@@ -218,7 +218,8 @@
       "F059",
       "F060"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Harness fixes applied for sparse counts and soft-deleted external_files user FKs. NOT VERIFIED - missing provisioned isolated DB for corrected-suite rerun. Prior independent native staging matched baseline rows and manifest."
   },
   {
     "id": "T022",
