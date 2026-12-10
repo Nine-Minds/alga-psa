@@ -22,7 +22,7 @@
   {
     "id": "T003",
     "description": "DB integration: checkOut/checkIn of an asset to each holder kind writes the ledger, current-holder columns, location (for location holders) and asset_history, and check-in applies the default available status",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F005",
       "F006",
@@ -33,7 +33,7 @@
   {
     "id": "T004",
     "description": "DB integration guard: second open checkout is refused, transfer succeeds atomically, and the partial unique index rejects a raw duplicate open asset checkout",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F001",
       "F007"

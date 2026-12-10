@@ -105,6 +105,7 @@ export default defineConfig({
     'rmm/autoAssignFromSignedInUser': 'rmm/autoAssignFromSignedInUser.ts',
     'rmm/mappingBillingProfile': 'rmm/mappingBillingProfile.ts',
     'models/assetAssignmentModel': 'models/assetAssignmentModel.ts',
+    'models/assetCheckoutModel': 'models/assetCheckoutModel.ts',
     'models/assetGroupContactModel': 'models/assetGroupContactModel.ts',
     'models/assetTicketContactModel': 'models/assetTicketContactModel.ts',
     'models/assetBillingProfileModel': 'models/assetBillingProfileModel.ts',
