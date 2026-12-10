@@ -70,7 +70,7 @@
     },
     {
       "name": "portal.ticketView",
-      "statements": 15,
+      "statements": 16,
       "locks": 0
     },
     {
@@ -85,7 +85,7 @@
     },
     {
       "name": "client.list",
-      "statements": 7,
+      "statements": 6,
       "locks": 0
     },
     {
@@ -95,7 +95,7 @@
     }
   ],
   "totals": {
-    "statements": 503,
+    "statements": 504,
     "locks": 19
   },
   "denylist": [
@@ -114,33 +114,8 @@
       "timeEntry.create"
     ],
     "postures": {
-      "seat-flag-off": {
-        "description": "release flag off: the gate never reaches eligibility or participation",
-        "steps": [
-          {
-            "name": "ticket.list",
-            "statements": 14,
-            "locks": 0
-          },
-          {
-            "name": "ticket.open",
-            "statements": 28,
-            "locks": 0
-          },
-          {
-            "name": "comment.add",
-            "statements": 22,
-            "locks": 3
-          },
-          {
-            "name": "timeEntry.create",
-            "statements": 18,
-            "locks": 1
-          }
-        ]
-      },
-      "seat-flag-on-unentitled": {
-        "description": "release flag on, tenant has no co-managed-seat entitlement or arrangement",
+      "seat-unentitled": {
+        "description": "tenant has no co-managed-seat entitlement or arrangement",
         "steps": [
           {
             "name": "ticket.list",

@@ -86,22 +86,13 @@ export const NEUTRALITY_FENCED_STEPS = ['ticket.list', 'ticket.open', 'comment.a
 export interface TenantPosture {
   name: string;
   description: string;
-  /** Value the release flag (`release-v2-0-feature`) evaluates to for the tenant. */
-  releaseFlag: boolean;
   expect: { admitted: string; served: string };
 }
 
 export const UNSERVED_POSTURES: readonly TenantPosture[] = [
   {
-    name: 'seat-flag-off',
-    description: 'release flag off: the gate never reaches eligibility or participation',
-    releaseFlag: false,
-    expect: { admitted: 'flag-off', served: 'not-participating' },
-  },
-  {
-    name: 'seat-flag-on-unentitled',
-    description: 'release flag on, tenant has no co-managed-seat entitlement or arrangement',
-    releaseFlag: true,
+    name: 'seat-unentitled',
+    description: 'tenant has no co-managed-seat entitlement or arrangement',
     expect: { admitted: 'not-eligible', served: 'not-participating' },
   },
 ];

@@ -46,7 +46,11 @@
     "goToDashboard": "Gå till översikten",
     "logoAlt": "Kundportalens logotyp",
     "expandSidebar": "Expandera sidofältet",
-    "collapseSidebar": "Fäll ihop sidofältet"
+    "collapseSidebar": "Fäll ihop sidofältet",
+    "needHelp": {
+      "title": "Behöver du hjälp?",
+      "trigger": "Visa supportkontakt"
+    }
   },
   "devices": {
     "pageTitle": "Mina enheter",
@@ -155,7 +159,8 @@
           "_default": "Tjänsteförfrågan: {{name}}",
           "pending": "Tjänsteförfrågan inskickad: {{name}}",
           "succeeded": "Tjänsteförfrågan uppfylld: {{name}}",
-          "failed": "Tjänsteförfrågan misslyckades: {{name}}"
+          "failed": "Tjänsteförfrågan misslyckades: {{name}}",
+          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}"
         },
         "appointment": {
           "_default": "Bokning: {{name}}",

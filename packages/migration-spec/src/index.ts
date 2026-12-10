@@ -12,6 +12,8 @@ export {
   AMP_DIAGNOSTIC_SEVERITIES,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
+  AMP_PRICE_TEXT_EXTENSION_KEY,
+  AMP_PRICE_ERROR_EXTENSION_KEY,
 } from './tables';
 export type { AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';
 
@@ -24,6 +26,7 @@ export type { AmpLimits } from './limits';
 export {
   AMP_FORMAT_VERSION,
   AMP_COMPATIBILITY,
+  AMP_ADDITIVE_COLUMNS,
   parseFormatVersion,
   isSupportedFormatVersion,
   unsupportedVersionReason,
@@ -49,6 +52,8 @@ export type {
   AmpTicketCommentRecord,
   AmpAssetRecord,
   AmpProductRecord,
+  AmpServiceRecord,
+  AmpCatalogPriceRecord,
   AmpVendorProductRecord,
   AmpExternalIdentifierRecord,
   AmpCustomFieldValueRecord,

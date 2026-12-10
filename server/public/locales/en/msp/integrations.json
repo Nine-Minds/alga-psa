@@ -1130,12 +1130,13 @@
             "description": "Alga talks to Microsoft Graph through your partner relationship.",
             "label": "Direct Microsoft partner",
             "prerequisites": {
-              "appRegistration": "A Microsoft app registration chosen below — Direct always connects with your organization's own app.",
+              "appRegistration": "A Microsoft app registration chosen above — Direct always connects with your organization's own app.",
               "globalAdmin": "A Global Administrator who can approve the permissions.",
               "partnerRelationship": "A partner relationship (GDAP) with the tenants you manage.",
               "lighthouse": "Microsoft 365 Lighthouse onboarded in your partner tenant."
             }
           },
+          "directNeedsAppRegistration": "Add or select a Microsoft app registration above to continue.",
           "directReassurance": "You will review the permission prompt before anything is granted.",
           "prerequisitesTitle": "You will need",
           "recommendation": "Most MSPs should choose Direct. Choose CIPP only if you already run an instance.",
@@ -1840,7 +1841,9 @@
           "displayName": "Profile display name",
           "microsoftTenant": "Microsoft tenant ID or verified domain",
           "tenantId": "Microsoft tenant ID",
-          "redirectUri": "Redirect URI to add in Entra"
+          "redirectUri": "Mailbox redirect URI",
+          "setupRedirectUri": "Admin consent / setup redirect URI",
+          "redirectUrisHelp": "Register both Web redirect URIs in your Microsoft Entra app before continuing."
         },
         "manual": {
           "description": "Use an existing Entra app maintained by your organization.",
@@ -3611,6 +3614,7 @@
         "emptyCompanies": "No companies found. Click Sync Companies to load them from Xcitium.",
         "noMatches": "No companies match your search or filter.",
         "capabilitiesHelp": "Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.",
+        "monitorAlertsHelp": "Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.",
         "selectedClient": "the selected client",
         "viewDevices": "View devices",
         "devices": {
@@ -3654,6 +3658,94 @@
           "total_one": "{{count}} device",
           "total_other": "{{count}} devices"
         }
+      },
+      "action1": {
+        "loadError": "Unable to load Action1 settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Organization mapping saved.",
+        "title": "Action1",
+        "description": "Connect Action1 and map its organizations to Alga clients to sync their endpoints.",
+        "configured": "Credentials saved",
+        "notConfigured": "Not configured",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Region not set",
+        "mappingCount": "{{mapped}} of {{total}} organizations mapped",
+        "region": "Region",
+        "regions": {
+          "na": "North America",
+          "na-2": "North America 2",
+          "eu": "Europe",
+          "uk": "United Kingdom",
+          "au": "Australia"
+        },
+        "regionLocked": "The region cannot change once organizations are mapped.",
+        "clientId": "Client ID",
+        "keepClientId": "A client ID is saved. Leave blank to keep it.",
+        "clientSecret": "Client secret",
+        "keepSecret": "A client secret is saved. Leave blank to keep it.",
+        "showSecret": "Show client secret",
+        "hideSecret": "Hide client secret",
+        "save": "Save configuration",
+        "saved": "Configuration saved. No connection was made.",
+        "test": "Test connection",
+        "tested": "Action1 is reachable. The integration is active.",
+        "disconnect": "Remove saved credentials",
+        "disconnected": "Saved credentials removed. Synced assets are retained.",
+        "organizations": "Organization Mapping",
+        "mappingDescription": "Map each Action1 organization to an existing or new Alga client. Every endpoint of a mapped organization is synced.",
+        "discover": "Sync Organizations",
+        "discovered": "{{count}} organizations discovered. Map a client before syncing endpoints.",
+        "discovered_one": "{{count}} organization discovered. Map a client before syncing endpoints.",
+        "discovered_other": "{{count}} organizations discovered. Map a client before syncing endpoints.",
+        "syncDevices": "Sync endpoints now",
+        "synced": "{{created}} created, {{updated}} updated, {{failed}} failed.",
+        "softwareRotation": "Installed software is refreshed for a few endpoints per run; the rest follows on the endpoint sync schedule.",
+        "searchOrganizations": "Search organizations",
+        "mappingStatus": "Mapping status",
+        "allOrganizations": "All organizations",
+        "mapped": "Mapped",
+        "unmapped": "Unmapped",
+        "loading": "Loading organizations…",
+        "emptyOrganizations": "No organizations found. Click Sync Organizations to load them from Action1.",
+        "noMatches": "No organizations match your search or filter.",
+        "organizationColumn": "Action1 Organization",
+        "organizationId": "Action1 ID: {{id}}",
+        "clientColumn": "Alga Client",
+        "selectClient": "Select client",
+        "userColumn": "Match User to Contact",
+        "userForOrganization": "Match logged-on users to contacts for {{organization}}",
+        "lastSync": "Last Sync",
+        "never": "Never",
+        "userHelp": "Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.",
+        "alerts": "Condition Alerts",
+        "alertsDescription": "Action1 has no alerts API, so Alga derives these conditions from the endpoint listing on the alert polling schedule. Each one is off by default; a ticket opens through the alert rules once the condition has held for its grace period, and closes again when the endpoint recovers.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint offline",
+            "help": "The endpoint has been disconnected from Action1 for longer than the grace period."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reboot required",
+            "help": "Action1 has reported a pending reboot for longer than the grace period."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Missing critical updates",
+            "help": "The endpoint is missing at least one critical update. Needs update counts to be collected."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Critical vulnerabilities",
+            "help": "Action1 has reported at least one critical vulnerability. Needs vulnerability counts to be collected."
+          }
+        },
+        "graceMinutes": "Grace (minutes)",
+        "saveAlerts": "Save alert signals",
+        "checkAlerts": "Check conditions now",
+        "alertsChecked": "Condition check complete: {{opened}} ticket(s) opened, {{resolved}} resolved.",
+        "alertsCheckedRecorded": "{{recorded}} condition(s) were recorded without a ticket because no alert rule matched them. Add an alert rule below, then run this check again.",
+        "alertsSaved": "Alert signals saved.",
+        "alertsHelp": "Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.",
+        "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.",
+        "selectedClient": "the selected client"
       }
     },
     "sso": {
@@ -3802,7 +3894,11 @@
           "saveChanges": "Save changes",
           "saveDraft": "Save draft",
           "saving": "Saving...",
-          "teamsActive": "Teams active"
+          "teamsActive": "Teams active",
+          "changeStatus": {
+            "label": "Change status",
+            "description": "Allow ticket status change quick actions."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3810,7 +3906,7 @@
             "label": "Activity notifications"
           },
           "channelBot": {
-            "description": "Allow the bot to respond when @mentioned in team channels. Bot replies (including ticket details) are visible to every channel member.",
+            "description": "Allow the bot to respond when @mentioned and post proactive interactive ticket cards in team channels. Channel messages and ticket details are visible to every channel member.",
             "label": "Channel bot"
           },
           "groupChatBot": {
@@ -3905,6 +4001,10 @@
           "slaRisk": {
             "description": "Notify technicians when SLA risk thresholds are reached.",
             "label": "SLA risk"
+          },
+          "newTicket": {
+            "label": "New tickets",
+            "description": "Notify technicians when new tickets are created."
           }
         },
         "package": {
@@ -4005,9 +4105,53 @@
             "package": "Generate the Teams app package before running end-to-end validation.",
             "baseUrl": "Regenerate the Teams package with a reachable base URL.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.",
+            "botProfileManifest": "Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.",
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
             "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
+          },
+          "channelReadiness": {
+            "title": "Channel readiness & test ticket card",
+            "description": "Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.",
+            "check": "Check channel readiness",
+            "checking": "Checking...",
+            "error": "Failed to check Teams channel readiness",
+            "channelBotEnabled": "Channel bot enabled",
+            "channelBotDisabled": "Channel bot disabled",
+            "installedChannels": "{{count}} installed channels",
+            "noInstalledChannels": "No installed channels yet",
+            "permissionsTitle": "Graph channel-discovery permissions",
+            "remediationTitle": "Next steps"
+          },
+          "channelTest": {
+            "loadChannels": "Load channels",
+            "refreshChannels": "Refresh channels",
+            "loadingChannels": "Loading channels...",
+            "channelLabel": "Target Teams channel",
+            "channelPlaceholder": "Select a Teams channel",
+            "unnamedChannel": "Teams channel",
+            "sendButton": "Send test ticket card",
+            "sending": "Sending...",
+            "botInstalledBadge": "Bot installed",
+            "notInstalledBadge": "App not installed",
+            "notInstalledHint": "Install the AlgaPSA Teams app in this team before posting proactive ticket cards to this channel.",
+            "empty": "No Teams channels found yet. Install the AlgaPSA app in a team or grant Team.ReadBasic.All and Channel.ReadBasic.All permissions, then refresh channels.",
+            "errors": {
+              "loadChannels": "Failed to load Microsoft Teams channels",
+              "sendCard": "Failed to send Teams test ticket card"
+            },
+            "result": {
+              "sent": "Teams test ticket card sent.",
+              "sentToChannel": "Teams test ticket card sent to {{channel}}.",
+              "failed": "Teams test ticket card failed.",
+              "integrationInactive": "Activate the Teams integration before sending a test ticket card.",
+              "capabilityDisabled": "Enable the Channel bot capability before sending a test ticket card.",
+              "missingChannelId": "Select a Teams channel before sending a test ticket card.",
+              "duplicateDelivery": "The test ticket card was skipped as a duplicate delivery.",
+              "eeUnavailable": "Microsoft Teams integration is only available in Enterprise Edition.",
+              "skipped": "Teams test ticket card was skipped."
+            }
           }
         },
         "meetings": {
@@ -4034,7 +4178,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Run diagnostics below for details.",
-          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server."
+          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server.",
+          "profileMessage": "The Teams bot cannot reply: the Microsoft profile selected for Teams does not supply bot credentials. Select a profile with a client ID, directory (tenant) ID and client secret."
         },
         "wizard": {
           "title": "Guided Teams setup",
@@ -4054,7 +4199,8 @@
             "permissionGranted": "Granted",
             "permissionMissing": "Missing",
             "bot": "Validate Bot Framework connector",
-            "botOk": "Bot Framework credentials are valid ({{appId}})."
+            "botOk": "Bot Framework credentials are valid ({{appId}}).",
+            "channelDiscoveryTitle": "Channel discovery permissions (for Teams channel notifications)"
           },
           "activationBlocked": "Validate the Microsoft profile above before activating Teams.",
           "step": {
@@ -4128,7 +4274,8 @@
             "customer_reply": "Customer reply",
             "approval_request": "Approval request",
             "escalation": "Escalation",
-            "sla_risk": "SLA risk"
+            "sla_risk": "SLA risk",
+            "new_ticket": "New ticket"
           }
         },
         "auditLog": {
@@ -4885,23 +5032,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "User does not have permission to view integration settings",
       "manageIntegrationsPermission": "User does not have permission to manage integration settings"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Incoming call",
-      "unknownCaller": "Unknown caller",
-      "noNumber": "No caller ID",
-      "extension": "Ringing extension {{dn}}",
-      "openTickets": "Open tickets",
-      "recentInteractions": "Recent interactions",
-      "openContact": "Open contact",
-      "openClient": "Open client",
-      "newTicket": "New ticket",
-      "createContact": "Create contact",
-      "dismiss": "Dismiss",
-      "answer": "Answer",
-      "answerFailed": "The PBX could not answer the call"
     }
   }
 }

@@ -47,7 +47,8 @@
     "statuses": {
       "pending": "Ausstehend",
       "succeeded": "Erfolgreich",
-      "failed": "Fehlgeschlagen"
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen"
     },
     "noTicket": "Kein Ticket"
   },
@@ -66,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "Anfrage eingereicht",
       "service_request_submission_execution_succeeded": "Verarbeitung abgeschlossen",
-      "service_request_submission_execution_failed": "Verarbeitung fehlgeschlagen"
+      "service_request_submission_execution_failed": "Verarbeitung fehlgeschlagen",
+      "service_request_submission_cancelled": "Anfrage abgebrochen"
     },
     "unnamedAttachment": "Anhang"
   },

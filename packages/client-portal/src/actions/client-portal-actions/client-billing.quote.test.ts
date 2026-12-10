@@ -36,6 +36,7 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', () => ({
   getConnection: (...args: any[]) => getConnectionMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
+  registerAfterCommit: vi.fn(),
   createTenantKnex: vi.fn(),
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => {

@@ -124,7 +124,8 @@
           "_default": "Serviceverzoek: {{name}}",
           "pending": "Serviceverzoek ingediend: {{name}}",
           "succeeded": "Serviceverzoek afgehandeld: {{name}}",
-          "failed": "Serviceverzoek mislukt: {{name}}"
+          "failed": "Serviceverzoek mislukt: {{name}}",
+          "cancelled": "Serviceverzoek geannuleerd: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",
@@ -927,7 +928,11 @@
     "goToDashboard": "Naar dashboard",
     "logoAlt": "Klantenportaal-logo",
     "expandSidebar": "Zijbalk uitvouwen",
-    "collapseSidebar": "Zijbalk inklappen"
+    "collapseSidebar": "Zijbalk inklappen",
+    "needHelp": {
+      "title": "Hulp nodig?",
+      "trigger": "Supportcontact tonen"
+    }
   },
   "devices": {
     "pageTitle": "Mijn apparaten",

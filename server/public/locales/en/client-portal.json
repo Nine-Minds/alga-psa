@@ -46,7 +46,11 @@
     "goToDashboard": "Go to dashboard",
     "logoAlt": "Client Portal Logo",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "needHelp": {
+      "title": "Need help?",
+      "trigger": "Show support contact"
+    }
   },
   "devices": {
     "pageTitle": "My devices",
@@ -155,7 +159,8 @@
           "_default": "Service request: {{name}}",
           "pending": "Service request submitted: {{name}}",
           "succeeded": "Service request fulfilled: {{name}}",
-          "failed": "Service request failed: {{name}}"
+          "failed": "Service request failed: {{name}}",
+          "cancelled": "Service request cancelled: {{name}}"
         },
         "appointment": {
           "_default": "Appointment: {{name}}",

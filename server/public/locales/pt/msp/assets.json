@@ -165,7 +165,9 @@
       "assignedTo": "Atribuído a",
       "manufacturer": "Fabricante",
       "model": "Modelo",
-      "group": "Grupo"
+      "group": "Grupo",
+      "importSource": "Origem da importação",
+      "moreImportSources": "+{{count}} mais"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Pesquise por nome, etiqueta ou número de série",
+      "searchPlaceholder": "Pesquise por nome, etiqueta, número de série ou ID de origem",
       "reset": "Reiniciar",
       "status": "Status",
       "type": "Tipo",
@@ -228,13 +230,16 @@
         "missing": "Última auditoria: ausente",
         "never": "Nunca auditado",
         "stale": "Sem auditoria há 90 dias"
-      }
+      },
+      "sourceIdPlaceholder": "ID de origem",
+      "sourceIdLabel": "Filtrar por ID de origem"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Tipo: {{value}}",
       "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}"
+      "agent": "Agente: {{value}}",
+      "sourceId": "ID de origem: {{value}}"
     },
     "types": {
       "workstation": "Estação de trabalho",
@@ -253,7 +258,8 @@
       "agent_status": "status do agente",
       "client_name": "nome do cliente",
       "location": "localização",
-      "actions": "ações"
+      "actions": "ações",
+      "import_source": "origem da importação"
     },
     "print": {
       "title": "Ativos",
@@ -418,7 +424,8 @@
       "assignedTo": "Atribuído a",
       "group": "Grupo",
       "groupSharedWorkspace": "{{name}} · espaço de trabalho compartilhado",
-      "groupBundle": "{{name}} · pacote"
+      "groupBundle": "{{name}} · pacote",
+      "importedFrom": "Importado de"
     },
     "typeDetails": {
       "workstation": "Detalhes da estação de trabalho",
@@ -1826,6 +1833,9 @@
     "antivirus": "Antivírus",
     "pendingPatches": "Patches pendentes",
     "failedPatches": "Patches com falha",
+    "vulnerabilities": "Vulnerabilidades",
+    "vulnerabilitiesCritical": "{{count}} críticas",
+    "vulnerabilitiesOther": "+{{count}} outras",
     "lastScan": "Última verificação",
     "agentVersion": "Agente",
     "noRelated": "Não vinculado a nenhum outro ativo.",
@@ -1866,7 +1876,8 @@
     "sharedWorkspace": "Espaço compartilhado",
     "sharedWorkspaceValue": "{{name}} · {{count}} pessoas",
     "billingProfile": "Perfil de faturamento",
-    "lastAudited": "Última auditoria"
+    "lastAudited": "Última auditoria",
+    "importedFrom": "Importado de"
   },
   "assetTimeline": {
     "title": "Linha do tempo",

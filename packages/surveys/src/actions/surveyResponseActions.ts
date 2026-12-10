@@ -21,13 +21,16 @@ import {
   type ActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { localizeActionError } from '@alga-psa/auth';
+import { isNegativeRating, negativeRatingThreshold } from '../lib/negativeRating';
+import { resolveSubmittedSurveyAnswers } from '../lib/surveyAnswers';
+import { resolveSurveyRecipientLocale } from '../lib/surveyRecipientLocale';
+import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 
 const SURVEY_INVITATIONS_TABLE = 'survey_invitations';
 const SURVEY_RESPONSES_TABLE = 'survey_responses';
 const TICKETS_TABLE = 'tickets';
 const CLIENTS_TABLE = 'clients';
 const CONTACTS_TABLE = 'contacts';
-const NEGATIVE_RATING_THRESHOLD = 2;
 
 const submitResponseSchema = z.object({
   token: z.string().min(1),
@@ -37,6 +40,12 @@ const submitResponseSchema = z.object({
     .trim()
     .max(4000)
     .optional(),
+  /**
+   * Every answer the designed form collected, keyed by element. The score and
+   * the bound comment are also sent on their own keys, because `rating` and
+   * `comment` stay real columns that every existing reader depends on.
+   */
+  answers: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type SubmitSurveyResponseInput = z.input<typeof submitResponseSchema>;
@@ -56,6 +65,15 @@ export type SurveyInvitationView = {
   contactId: string | null;
   tokenExpiresAt: Date;
   template: SurveyInvitationDetails['template'];
+  /** The pinned form version the respond page renders (A1). */
+  form: SurveyInvitationDetails['form'];
+  /** What the survey is about, for the author's own placeholders. */
+  subject: SurveyInvitationDetails['subject'];
+  /**
+   * The language the invitation was written in, so the page the email links to
+   * speaks it too — chrome, score labels and refusals alike.
+   */
+  recipientLocale: SupportedLocale;
 };
 
 type ResponseRow = {
@@ -67,7 +85,13 @@ type ResponseRow = {
   contact_id: string | null;
   template_id: string;
   rating: number;
+  /** The scale the rating was given on — what makes the negative rule scale-aware. */
+  rating_scale: number;
   comment: string | null;
+  /** The form version answered, so a later publish never re-reads old answers. */
+  form_version_id: string | null;
+  /** Every answer the designed form collected, keyed by element. */
+  answers: Record<string, unknown> | string | null;
   survey_token_hash: string;
   token_expires_at: Date | string;
   submitted_at: Date | string;
@@ -77,6 +101,7 @@ type ResponseRow = {
 type InvitationRow = {
   invitation_id: string;
   tenant: string;
+  form_version_id: string | null;
   survey_token_hash: string;
   ticket_id: string | null;
   project_id: string | null;
@@ -135,6 +160,13 @@ function surveyResponseActionErrorFrom(error: unknown): SurveyResponseActionErro
     if (message === 'Rating is outside the allowed range for this survey') {
       return actionError('Select a rating from the choices shown before submitting.', 'msp/surveys:errors.response.ratingRequired');
     }
+    if (error instanceof SurveyAnswerValidationError) {
+      return actionError(
+        `Please review your answer to "${error.fieldLabel}" and try again.`,
+        'msp/surveys:errors.response.answerInvalid',
+        { field: error.fieldLabel },
+      );
+    }
   }
 
   const dbError = error as { code?: string; column?: string };
@@ -184,6 +216,13 @@ export async function getSurveyInvitationForToken(token: string): Promise<Survey
     contactId: invitation.contactId,
     tokenExpiresAt: invitation.tokenExpiresAt,
     template: invitation.template,
+    form: invitation.form,
+    subject: invitation.subject,
+    // The reader is the contact the token was issued to, not whoever holds the
+    // device: the page answers in the language the email was written in.
+    recipientLocale: await resolveSurveyRecipientLocale(tenant, {
+      clientId: invitation.clientId,
+    }),
   };
 }
 
@@ -209,6 +248,11 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
   if (parsed.rating < 1 || parsed.rating > invitation.template.ratingScale) {
     throw new Error('Rating is outside the allowed range for this survey');
   }
+
+  // Validated against the version the invitation pinned, not the template's
+  // current form: required answers, the form's own conditions, and choices
+  // that were actually offered.
+  const answers = resolveSubmittedAnswers(invitation, parsed);
 
   const hashedToken = hashSurveyToken(parsed.token);
 
@@ -245,6 +289,11 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
           client_id: invitation.clientId ?? invitationRow.client_id,
           contact_id: invitation.contactId ?? invitationRow.contact_id,
           rating: parsed.rating,
+          // The scale of the version this invitation pinned, not the
+          // template's current one (A1).
+          rating_scale: invitation.template.ratingScale,
+          form_version_id: invitation.form?.versionId ?? null,
+          answers: answers ? JSON.stringify(answers) : null,
           comment,
           survey_token_hash: hashedToken,
           token_expires_at: invitation.tokenExpiresAt,
@@ -307,7 +356,7 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
     },
   });
 
-  if (response.rating <= NEGATIVE_RATING_THRESHOLD) {
+  if (isNegativeRating(response.rating, invitation.template.ratingScale)) {
     await publishEvent({
       eventType: 'SURVEY_NEGATIVE_RESPONSE',
       payload: {
@@ -352,14 +401,14 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
       },
     });
 
-    if (response.rating <= NEGATIVE_RATING_THRESHOLD) {
+    if (isNegativeRating(response.rating, invitation.template.ratingScale)) {
       const assignedTo = subject?.assigned_to ?? undefined;
       await publishWorkflowEvent({
         eventType: 'CSAT_ALERT_TRIGGERED',
         payload: buildCsatAlertTriggeredPayload({
           window: 'daily',
           score: response.rating,
-          threshold: NEGATIVE_RATING_THRESHOLD,
+          threshold: negativeRatingThreshold(invitation.template.ratingScale),
           triggeredAt: respondedAt,
           scopeType: assignedTo ? 'agent' : 'org',
           ...(assignedTo ? { scopeId: assignedTo } : {}),
@@ -384,6 +433,37 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
   }
 
   return { responseId: response.response_id };
+}
+
+/**
+ * The answers to store, refusing a submission the pinned schema does not
+ * accept. The rules are pure (`resolveSubmittedSurveyAnswers`); this turns a
+ * refusal into the error the visitor's message is built from.
+ */
+function resolveSubmittedAnswers(
+  invitation: SurveyInvitationDetails,
+  parsed: z.output<typeof submitResponseSchema>,
+): Record<string, unknown> | null {
+  const outcome = resolveSubmittedSurveyAnswers(invitation.form?.schema, {
+    rating: parsed.rating,
+    comment: parsed.comment,
+    answers: parsed.answers,
+  });
+  if (!outcome.ok) {
+    throw new SurveyAnswerValidationError(outcome.label, outcome.rule);
+  }
+  return outcome.answers;
+}
+
+/** A submission the pinned schema refused; the label names the question. */
+class SurveyAnswerValidationError extends Error {
+  readonly fieldLabel: string;
+
+  constructor(fieldLabel: string, rule: string) {
+    super(`Survey answer for "${fieldLabel}" is not valid (${rule})`);
+    this.name = 'SurveyAnswerValidationError';
+    this.fieldLabel = fieldLabel;
+  }
 }
 
 function calculateSecondsBetween(start: Date, end: Date): number {

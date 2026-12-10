@@ -1,4 +1,7 @@
+import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
+import { addTicketLinkInTransaction, toProjectTaskActionError } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
@@ -99,11 +102,13 @@ import {
   persistExternalLinksForCreate,
   publishExternalLinkEvent,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
-import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError } from '../middleware/apiMiddleware';
+import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError, throwServerActionError } from '../middleware/apiMiddleware';
 import { locationAddressSql } from './locationAddressSql';
-import { inboundSenderLabel } from './ticketCommentAuthor';
+import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
 import { TicketModel, CreateTicketInput, HISTORICAL_TICKET_ERROR_PREFIX } from '@shared/models/ticketModel';
+import { historicalTimestamp } from '@shared/lib/tickets/historicalTimestamp';
+import { historicalCommentViolation } from '@shared/lib/tickets/historicalComment';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { preserveStoredWatchList } from '@shared/lib/tickets/watchList';
 import {
@@ -717,13 +722,13 @@ export class TicketService extends BaseService<ITicket> {
 
     // A hidden response field cannot be probed through the matching set or total.
     const predicateGuard = await createPredicateGuard(knex, context, 'ticket');
-    dataQuery = this.applyTicketFilters(dataQuery, filters, knex, context.tenant, predicateGuard);
-    countQuery = this.applyTicketFilters(countQuery, filters, knex, context.tenant, predicateGuard);
+    const clientVisibility = await this.resolveClientTicketVisibility(context);
+    dataQuery = this.applyTicketFilters(dataQuery, filters, knex, context.tenant, predicateGuard, Boolean(clientVisibility));
+    countQuery = this.applyTicketFilters(countQuery, filters, knex, context.tenant, predicateGuard, Boolean(clientVisibility));
 
     // Client-portal scope: same-client AND visibility-board predicates on both
     // the data and count builders, before limit/offset. Kept separate from the
     // controller-supplied kernel predicate (an OR-group), never merged into it.
-    const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
       dataQuery = this.applyClientTicketScope(dataQuery, clientVisibility);
       countQuery = this.applyClientTicketScope(countQuery, clientVisibility);
@@ -1922,6 +1927,78 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   /**
+   * Links the ticket being created to `project_task.task_id`. The task's own
+   * phase and project are resolved here; the link itself (and all of its
+   * authorization) is written by the Projects package core the UI link path
+   * uses, inside the create transaction so nothing survives a refusal.
+   *
+   * `addTicketLinkInTransaction` throws plain Errors so this shared
+   * transaction still rolls back on a refusal, but a plain Error reaches
+   * `handleApiError` unmapped and answers 500. Classify it into the same 4xx
+   * the REST link endpoint already gives the identical refusal, so an
+   * under-privileged caller (or an agent retrying after a chat-approval
+   * denial) sees a refusal, not a server fault.
+   */
+  private async linkProjectTaskOnCreate(
+    ticketId: string,
+    projectTask: { task_id: string; bill_under_project?: boolean },
+    context: ServiceContext,
+    trx: Knex.Transaction,
+  ): Promise<void> {
+    // The package core checks project:update on the effective user only. The
+    // standalone link route gates on the API context, where an act-as request
+    // needs the permission from BOTH the effective user and the principal (PRD
+    // R5.2) -- so take that decision here too, or a principal without
+    // project:update could change billing attribution through ticket create
+    // while POST /tickets/{id}/project-links refused it the same refusal. It
+    // runs before the task is looked up, the same fast-fail order as the route,
+    // so a caller with no project rights learns nothing about which tasks exist.
+    if (!(await hasApiContextPermission(context, 'project', 'update', trx))) {
+      throw new ForbiddenError('Permission denied: Cannot update project');
+    }
+
+    const db = tenantDb(trx, context.tenant);
+    const query = db.table('project_tasks as pt');
+    db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+    const target = await query
+      .where({ 'pt.task_id': projectTask.task_id })
+      .first<{ phase_id: string; project_id: string }>('pt.phase_id', 'pp.project_id');
+
+    if (!target) {
+      throw new ValidationError('Validation failed', [{
+        path: ['project_task', 'task_id'],
+        message: `task_id ${projectTask.task_id} was not found`,
+      }]);
+    }
+
+    try {
+      await addTicketLinkInTransaction(trx, context.tenant, context.user as TicketServiceUser, {
+        projectId: target.project_id,
+        taskId: projectTask.task_id,
+        ticketId,
+        phaseId: target.phase_id,
+        billUnderProject: projectTask.bill_under_project,
+      });
+    } catch (error) {
+      // The model's duplicate guard throws rather than returning an action
+      // error, same as the REST link endpoint's own mapping.
+      if (error instanceof Error && error.message.startsWith('This ticket is already linked')) {
+        throw new ConflictError(error.message);
+      }
+      // 'Permission denied: Cannot read project' means the caller cannot even
+      // see the task's own project; the classifier below collapses that into
+      // "Task not found" so an existing-but-hidden task is a 404, never a
+      // confirmation it exists -- the same rule the REST link endpoint's own
+      // task resolution applies.
+      const expected = await toProjectTaskActionError(error);
+      if (expected) {
+        throwServerActionError(expected);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Create new ticket
     // Override for BaseService compatibility  
     async create(data: Partial<ITicket>, context: ServiceContext): Promise<ITicket>;
@@ -2077,6 +2154,15 @@ export class TicketService extends BaseService<ITicket> {
               created_at: linkedAt,
             }))
           );
+        }
+
+        // Link the ticket to the named project task in the same transaction,
+        // through the same core the Projects UI links with, so the
+        // authorization, the duplicate rule and the billing default are one
+        // shared rule set. A task the caller may not update rolls the whole
+        // create back, exactly as a rejected asset does.
+        if (data.project_task) {
+          await this.linkProjectTaskOnCreate(ticketResult.ticket_id, data.project_task, context, trx);
         }
 
         // Persist ticket-level external links in the same transaction so a bot's
@@ -2930,6 +3016,9 @@ export class TicketService extends BaseService<ITicket> {
     const comments = await commentsQuery
       .select(
         'tc.*',
+        // pg's Date parser truncates the precision needed to reorder history;
+        // a distinct alias avoids duplicating `created_at` alongside `tc.*` under Citus.
+        knex.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['tc.created_at', 'created_at_iso']),
         knex.raw(`COALESCE(
           NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
           NULLIF(TRIM(uc.full_name), ''),
@@ -2988,20 +3077,28 @@ export class TicketService extends BaseService<ITicket> {
     const useMarkdown = options?.contentFormat === 'markdown';
 
     // Map database fields to API response format
-    return comments.map(comment => {
+    return comments.map(rawComment => {
+      const { created_at_iso: createdAtIso, ...comment } = rawComment;
+      const createdAt = createdAtIso ?? comment.created_at;
+      // Model-created imports and legacy comments may only have `note`.
+      // Reuse the normal content converter so compact clients retain the body
+      // without receiving serialized editor JSON or requiring a data rewrite.
+      const markdownContent = comment.markdown_content || (comment.note ? convertBlockNoteToMarkdown(comment.note) : null);
       if (useMarkdown) {
         // Compact format: only markdown text and metadata, no heavy BlockNote JSON or HTML
         return {
           comment_id: comment.comment_id,
           ticket_id: comment.ticket_id,
-          markdown_content: comment.markdown_content || null,
+          markdown_content: markdownContent,
           author_type: comment.author_type,
+          actor_display_name: comment.actor_display_name ?? null,
+          actor_organization_name: comment.actor_organization_name ?? null,
           is_internal: comment.is_internal,
           is_resolution: comment.is_resolution,
-          created_at: comment.created_at,
+          created_at: createdAt,
           updated_at: comment.updated_at,
           created_by: comment.user_id ?? null,
-          created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
+          created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
           author_contact_id: comment.author_contact_id || comment.contact_id || null,
           author_contact_name: comment.author_contact_name || null,
           // Threading fields (mobile threaded comments) — explicitly enumerated
@@ -3024,12 +3121,13 @@ export class TicketService extends BaseService<ITicket> {
       // thread_id / parent_comment_id / deleted_at — no explicit mapping needed.
       return {
         ...comment,
+        created_at: createdAt,
         metadata,
         comment_text: comment.note,
-        markdown_content: comment.markdown_content || null,
+        markdown_content: markdownContent,
         comment_html: renderTicketRichTextHtml(comment.note),
         created_by: comment.user_id ?? null,
-        created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
+        created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
         created_by_avatar_url: comment.user_id ? (avatarMap[comment.user_id] ?? null) : null,
         author_contact_id: comment.author_contact_id || comment.contact_id || null,
         author_contact_name: comment.author_contact_name || null,
@@ -3058,7 +3156,9 @@ export class TicketService extends BaseService<ITicket> {
 
     const result = await withTransaction(knex, async (trx) => {
       // Verify ticket exists
-      const ticket = await tenantScopedTable(trx, 'tickets', context.tenant)
+      const ticketQuery = tenantScopedTable(trx, 'tickets', context.tenant);
+      if (data.created_at !== undefined) ticketQuery.select('*', trx.raw('entered_at::text as entered_at'));
+      const ticket = await ticketQuery
         .where({ ticket_id: ticketId })
         .first();
 
@@ -3072,10 +3172,14 @@ export class TicketService extends BaseService<ITicket> {
       // TICKET_COMMENT_ADDED). The schema already rejects it together with
       // scheduled publication and cc/bcc.
       const isHistoricalComment = data.created_at !== undefined;
-      const apiStampIso = isHistoricalComment ? new Date(data.created_at as string).toISOString() : apiNowIso;
-      if (isHistoricalComment && ticket.entered_at && Date.parse(apiStampIso) < new Date(ticket.entered_at).getTime()) {
+      const apiStampIso = isHistoricalComment ? historicalTimestamp(data.created_at as string)! : apiNowIso;
+      // One opinion about historical comment stamps, shared with TicketModel.createComment.
+      const ticketBoundViolation = isHistoricalComment
+        ? historicalCommentViolation(apiStampIso, { ticketEnteredAt: ticket.entered_at })
+        : null;
+      if (ticketBoundViolation) {
         throw new ValidationError('Validation failed', [
-          { path: ['created_at'], message: 'created_at must not be before the ticket entered_at' },
+          { path: [ticketBoundViolation.field], message: ticketBoundViolation.message },
         ]);
       }
       const apiParentCommentId = data.parent_comment_id || null;
@@ -3113,7 +3217,7 @@ export class TicketService extends BaseService<ITicket> {
             'parent.ticket_id',
             'parent.thread_id',
             'parent.deleted_at',
-            'parent.created_at as parent_created_at',
+            isHistoricalComment ? trx.raw('parent.created_at::text as parent_created_at') : 'parent.created_at as parent_created_at',
             'thread.is_internal as thread_is_internal',
             'thread.collaboration_audience as thread_audience'
           )
@@ -3129,9 +3233,12 @@ export class TicketService extends BaseService<ITicket> {
         if (parent.deleted_at) {
           throw new ValidationError('Cannot reply to a deleted comment');
         }
-        if (isHistoricalComment && parent.parent_created_at && Date.parse(apiStampIso) < new Date(parent.parent_created_at).getTime()) {
+        const parentBoundViolation = isHistoricalComment
+          ? historicalCommentViolation(apiStampIso, { parentCreatedAt: parent.parent_created_at })
+          : null;
+        if (parentBoundViolation) {
           throw new ValidationError('Validation failed', [
-            { path: ['created_at'], message: 'created_at must not be before the parent comment created_at' },
+            { path: [parentBoundViolation.field], message: parentBoundViolation.message },
           ]);
         }
 
@@ -3561,11 +3668,17 @@ export class TicketService extends BaseService<ITicket> {
 
     // Apply search query
     const searchFields = searchData.fields || ['title', 'ticket_number'];
-    guard.search(query, searchFields.map((field) => field === 'client_name'
+    const searchColumns = guard.columns(searchFields.map((field) => field === 'client_name'
       ? { column: 'comp.client_name', field }
       : field === 'contact_name'
         ? { column: 'cont.full_name', field }
-        : { column: `t.${field}`, field }), searchData.query);
+        : { column: `t.${field}`, field }));
+    const searchOrigin = searchFields.includes('ticket_number') && guard.readable('source_ticket_number');
+    if (!searchColumns.length && !searchOrigin) query.whereRaw('1 = 0');
+    else query.where((match) => {
+      for (const column of searchColumns) match.orWhereILike(column, `%${searchData.query}%`);
+      if (searchOrigin) match.orWhereExists(ticketOriginSearch(knex, context.tenant, `%${searchData.query}%`, Boolean(clientVisibility)));
+    });
 
     // Execute query
     const tickets = await query
@@ -3718,7 +3831,7 @@ export class TicketService extends BaseService<ITicket> {
   /**
    * Apply ticket-specific filters
    */
-  private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard): Knex.QueryBuilder {
+  private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard, publicOnly = false): Knex.QueryBuilder {
     const scopedDb = tenantDb(knex, tenant);
 
     // external_system + external_id must match the SAME external-link row when
@@ -3817,12 +3930,14 @@ export class TicketService extends BaseService<ITicket> {
         case 'search': {
           const searchColumns = guard.columns(this.searchableFields.map((field) => ({ column: `t.${field}`, field })));
           const searchClient = guard.readable('client_name');
-          if (searchColumns.length === 0 && !searchClient) {
+          const searchOrigin = guard.readable('source_ticket_number');
+          if (searchColumns.length === 0 && !searchClient && !searchOrigin) {
             query.whereRaw('1 = 0');
             break;
           }
           query.where((subQuery) => {
             searchColumns.forEach((column) => subQuery.orWhereILike(column, `%${value}%`));
+            if (searchOrigin) subQuery.orWhereExists(ticketOriginSearch(knex, tenant, `%${value}%`, publicOnly));
             if (searchClient) {
               subQuery.orWhereExists(
                 scopedDb.subquery('clients as c')

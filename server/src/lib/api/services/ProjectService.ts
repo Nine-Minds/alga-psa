@@ -4,6 +4,7 @@
  */
 
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { billableTicketProjectsQuery } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import { Knex } from 'knex';
 import {
   addMaterial,
@@ -87,6 +88,13 @@ export interface TicketProjectLink {
   is_closed: boolean;
   task_updated_at: Date | null;
   bill_under_project: boolean;
+  /**
+   * Whether this link actually carries the ticket's uninvoiced time, which the
+   * flag alone does not decide: the billing resolver also drops a link into
+   * another client's project and refuses a ticket flagged into more than one
+   * project. Same derivation as the ticket page's badge.
+   */
+  bills_as_project_time: boolean;
   created_at: Date;
   /** For record-level project authorization; not returned to API callers. */
   project_assigned_to: string | null;
@@ -193,7 +201,7 @@ export class ProjectService extends BaseService<IProject> {
       tableName: 'projects',
       primaryKey: 'project_id',
       tenantColumn: 'tenant',
-      searchableFields: ['project_name', 'description'],
+      searchableFields: ['project_name', 'project_number', 'description'],
       defaultSort: 'created_at',
       defaultOrder: 'desc',
       auditFields: {
@@ -241,6 +249,10 @@ export class ProjectService extends BaseService<IProject> {
         if (filters.project_name) {
           guard.filter(query, col('project_name'), (q, c) => { q.where(c, 'ilike', `%${filters.project_name}%`); });
         }
+        // Case-insensitive substring, the same semantics as the tickets API's ticket_number filter.
+        if (filters.project_number) {
+          guard.filter(query, col('project_number'), (q, c) => { q.where(c, 'ilike', `%${filters.project_number}%`); });
+        }
         if (filters.client_id) {
           guard.filter(query, col('client_id'), (q, c) => { q.where(c, filters.client_id); });
         }
@@ -267,7 +279,7 @@ export class ProjectService extends BaseService<IProject> {
       }
 
       if (filters?.search) {
-        guard.search(query, [col('project_name'), col('description')], String(filters.search));
+        guard.search(query, [col('project_name'), col('project_number'), col('description')], String(filters.search));
       }
 
       // Get total count for pagination
@@ -1198,7 +1210,7 @@ export class ProjectService extends BaseService<IProject> {
     db.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
     db.tenantJoin(query, 'statuses as ps', 'projects.status', 'ps.status_id', { type: 'left' });
 
-    return query
+    const links: TicketProjectLink[] = await query
       .where('project_ticket_links.ticket_id', ticketId)
       .select(
         'project_ticket_links.link_id',
@@ -1221,6 +1233,25 @@ export class ProjectService extends BaseService<IProject> {
         knex.raw('COALESCE(ps.is_closed, false) as project_is_closed')
       )
       .orderBy('project_ticket_links.created_at');
+
+    if (links.length === 0) {
+      return links;
+    }
+
+    // `bill_under_project` is the caller's intent, not the outcome: the resolver
+    // also requires the project to belong to the ticket's own client, and
+    // attributes nothing at all when billable links point at more than one
+    // project. Derive the effective answer from the same shared query the ticket
+    // page's badge uses, so the API can never promise billing the invoice run
+    // will not do.
+    const billable = await knex.raw(billableTicketProjectsQuery(), [context.tenant, ticketId]);
+    const billableProjectIds: string[] = (billable.rows ?? []).map((row: { project_id: string }) => row.project_id);
+    const billingProjectId = billableProjectIds.length === 1 ? billableProjectIds[0] : null;
+
+    return links.map((link) => ({
+      ...link,
+      bills_as_project_time: link.bill_under_project && link.project_id === billingProjectId,
+    }));
   }
 
   async getProjectTicketLinks(projectId: string, context: ServiceContext): Promise<IProjectTicketLink[]> {

@@ -91,10 +91,26 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+// The reports hub's access gate (internal-only, product, tier, permissions) and its client-scope
+// narrowing are DB-backed and covered by their own tests in `packages/reporting`. This suite pins the SLA
+// arithmetic and tenant isolation against a real database, so the gate is stubbed open and the report gets
+// the plain tenant handle a subject nothing narrows is given — which is what clientScopedTenantDb returns
+// for an unrestricted subject anyway.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', async () => {
+  const { tenantDb } = await import('@alga-psa/db');
+  return {
+    clientScopedTenantDb: async (conn: any, tenant: string) => tenantDb(conn, tenant),
+  };
+});
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: vi.fn((fn: Function) => {
     return async (...args: any[]) => {
-      const mockUser = { user_id: 'mock-user' };
+      const mockUser = { user_id: 'mock-user', user_type: 'internal', tenant: mockTenantId };
       const mockContext = { tenant: mockTenantId };
       return fn(mockUser, mockContext, ...args);
     };
@@ -723,8 +739,8 @@ describe('SLA Reporting Service Integration Tests', () => {
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const sixtyDaysAgo = new Date(today);
       sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
-      // dateTo is a date-only string (midnight), so keep the recent ticket
-      // strictly inside the window rather than "now"
+      // dateTo is an inclusive calendar day, so a ticket entered on it does count. The recent ticket
+      // sits mid-window anyway, so the assertion does not depend on the database session's timezone.
       const fiveDaysAgo = new Date(today);
       fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
 

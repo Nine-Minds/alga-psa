@@ -16,6 +16,8 @@ export interface ParsedTableExpression {
 }
 
 export const tenantTableMetadata: Record<string, TenantTableScope> = {
+  catalog_price_books: { scope: 'tenant' },
+  catalog_price_book_staged_prices: { scope: 'tenant' },
   co_management_board_scopes: { scope: 'tenant' },
   co_managed_seat_ticket_handoffs: { scope: 'tenant' },
   co_managed_seat_ticket_work: { scope: 'tenant' },
@@ -69,6 +71,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   co_managed_sla_priority_mappings: { scope: 'tenant' },
   co_management_deliveries: { scope: 'tenant' },
   schedule_entry_reminder_deliveries: { scope: 'tenant' },
+  quote_decision_notification_deliveries: { scope: 'tenant' },
   co_management_delegated_grants: { scope: 'tenant' },
   co_management_delegated_receipts: { scope: 'tenant' },
   assets: { scope: 'tenant' },
@@ -89,6 +92,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   asset_group_members: { scope: 'tenant' },
   asset_group_contacts: { scope: 'tenant' },
   asset_assignments: { scope: 'tenant' },
+  checkouts: { scope: 'tenant' },
   asset_audits: { scope: 'tenant' },
   asset_audit_items: { scope: 'tenant' },
   asset_custody: { scope: 'tenant' },
@@ -396,6 +400,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   board_auto_close_rules: { scope: 'tenant' },
   board_close_rules: { scope: 'tenant' },
   board_default_watchers: { scope: 'tenant' },
+  board_notification_rule_escalations: { scope: 'tenant' },
   board_notification_rule_recipients: { scope: 'tenant' },
   board_notification_rule_statuses: { scope: 'tenant' },
   board_notification_rules: { scope: 'tenant' },
@@ -519,6 +524,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   resources: { scope: 'tenant' },
   user_work_schedules: { scope: 'tenant' },
   roles: { scope: 'tenant' },
+  managed_role_reconciliation_findings: { scope: 'tenant' },
   role_permissions: { scope: 'tenant' },
   rmm_alert_rules: { scope: 'tenant' },
   rmm_alerts: { scope: 'tenant' },
@@ -594,6 +600,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   stripe_products: { scope: 'tenant' },
   stripe_subscriptions: { scope: 'tenant' },
   stripe_webhook_events: { scope: 'tenant' },
+  survey_form_versions: { scope: 'tenant' },
   survey_invitations: { scope: 'tenant' },
   survey_responses: { scope: 'tenant' },
   survey_templates: { scope: 'tenant' },

@@ -62,7 +62,7 @@ vi.mock('@alga-psa/integrations/lib/rmm/tacticalrmm/alertFetcher', () => ({ tact
  * provider that prompted this work — never reached its device sync at all.
  */
 
-const DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium'];
+const DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium', 'action1'];
 const ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'datto', 'unifi'];
 
 function deviceSyncEligible(row: {
@@ -163,7 +163,7 @@ describe('device sync eligibility', () => {
  */
 describe('providers deliberately excluded from device sync', () => {
   it('lists only the providers with a job-callable device sync', () => {
-    expect([...DEVICE_SYNC_PROVIDERS].sort()).toEqual(['datto', 'levelio', 'ninjaone', 'tacticalrmm', 'tanium', 'unifi', 'xcitium']);
+    expect([...DEVICE_SYNC_PROVIDERS].sort()).toEqual(['action1', 'datto', 'levelio', 'ninjaone', 'tacticalrmm', 'tanium', 'unifi', 'xcitium']);
   });
 });
 

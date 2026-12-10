@@ -108,6 +108,14 @@ const assetGroupSummarySchema = z.object({
   user_count: z.number().optional(),
 });
 
+const assetImportSourceSchema = z.object({
+  source_system: z.string(),
+  source_system_label: z.string().optional(),
+  source_id: z.string(),
+  namespace: z.string(),
+  imported_at: z.string().optional(),
+});
+
 export const assetSchema = z.object({
   asset_id: z.string().guid(),
   // Built-in slug or tenant asset_type_registry slug (custom types).
@@ -123,6 +131,8 @@ export const assetSchema = z.object({
   contact_name: z.string().nullable().optional(),
   // The group this asset belongs to, when it has one (FR-E12).
   group: assetGroupSummarySchema.nullable().optional(),
+  // Import provenance from migration_identity_mappings (FR-K K7).
+  import_sources: z.array(assetImportSourceSchema).optional(),
   location: z.string().optional(),
   purchase_date: z.string().optional(),
   warranty_end_date: z.string().optional(),
@@ -331,6 +341,7 @@ export const assetQuerySchema = z.object({
   pageSize: z.number().int().positive().optional(),
   limit: z.number().int().positive().optional(),
   search: z.string().optional(),
+  source_id: z.string().optional(),
   agent_status: z.string().optional(),
   rmm_managed: z.boolean().optional(),
   last_audit_result: z.enum(['present', 'missing', 'never']).optional(),

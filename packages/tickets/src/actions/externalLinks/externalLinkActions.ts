@@ -1,5 +1,6 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -89,9 +90,12 @@ export interface ITicketExternalLinkView {
 export interface ExternalSystemOption {
   key: string;
   label: string;
+  labelKey?: string;
   icon: string;
   urlTemplate?: string;
+  allowTextIdentity?: boolean;
   realmLabel?: string;
+  realmLabelKey?: string;
   originCategory: string;
   isCustom: boolean;
   url_template: string | null;
@@ -126,6 +130,11 @@ async function authorizeTicketAccess(
   action: 'read' | 'update',
 ): Promise<void> {
   try {
+    // Mutation responses also include the external identity. Refuse a write
+    // whose response would disclose an identifier hidden by the read policy.
+    if (action === 'update' && !await canSearchTicketOrigins(trx, tenant, user)) {
+      throw new Error('Permission denied: Cannot access ticket links');
+    }
     // Bundle rules match actions exactly. Ticket read restrictions must also
     // protect link mutations, even when no update-specific rule is configured.
     await authorizeTicketRecordAccess({
@@ -190,6 +199,7 @@ export const getTicketExternalLinks = withAuth(
         throw new Error('Permission denied: Cannot read ticket links');
       }
       const { knex } = await createTenantKnex();
+      if (!await canSearchTicketOrigins(knex, tenant, user)) return [];
       const [rows, systems] = await withTransaction(knex, async (trx) => {
         await authorizeTicketAccess(user, trx, tenant, ticketId, 'read');
         return Promise.all([
@@ -242,6 +252,7 @@ export const addExternalLink = withAuth(
           details: {
             system: row.system,
             system_label: resolveExternalSystem(systems, row.system)?.label ?? row.system,
+            system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
             external_id: row.external_id,
             relationship: row.relationship,
             entity_type: row.entity_type,
@@ -322,8 +333,8 @@ export const updateExternalLink = withAuth(
         if (patch.last_synced_at !== undefined) updates.last_synced_at = patch.last_synced_at;
         if (patch.metadata !== undefined) updates.metadata = patch.metadata;
 
-        // An update must not leave the link without a clickable destination —
-        // notably clearing the only explicit URL on a template-less system.
+        // Apply the registry destination contract on edits as well as creates.
+        // Retained source identities may have no URL.
         const systems = await loadTenantExternalSystems(trx, tenant);
         assertLinkDestination(resolveExternalSystem(systems, existing.system), {
           external_id: existing.external_id,
@@ -351,7 +362,9 @@ export const updateExternalLink = withAuth(
             occurredAt: new Date().toISOString(),
             changes: { portal_visible: { old: existing.portal_visible === true, new: row.portal_visible } },
             details: {
+              system: row.system,
               system_label: resolveExternalSystem(systems, row.system)?.label ?? 'External record',
+              system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
               external_id: row.external_id,
             },
           });
@@ -405,6 +418,7 @@ export const removeExternalLink = withAuth(
           details: {
             system: existing.system,
             system_label: resolveExternalSystem(systems, existing.system)?.label ?? existing.system,
+            system_label_key: resolveExternalSystem(systems, existing.system)?.labelKey,
             external_id: existing.external_id,
             relationship: existing.relationship,
             entity_type: existing.entity_type,
@@ -440,6 +454,7 @@ export const findTicketByExternalLink = withAuth(
         throw new ExternalLinkValidationError('external_id_required', 'External ID is required');
       }
       const { knex } = await createTenantKnex();
+      if (!await canSearchTicketOrigins(knex, tenant, user)) return null;
       return await withTransaction(knex, async (trx) => {
         const query = tenantTable(trx, tenant, 'external_entity_links')
           .where({ system: input.system, external_id: externalId });
@@ -481,9 +496,12 @@ export const listExternalSystems = withAuth(
       return definitions.map((definition) => ({
         key: definition.key,
         label: definition.label,
+        labelKey: definition.labelKey,
         icon: definition.icon,
         urlTemplate: definition.urlTemplate,
+        allowTextIdentity: definition.allowTextIdentity,
         realmLabel: definition.realmLabel,
+        realmLabelKey: definition.realmLabelKey,
         originCategory: definition.originCategory,
         isCustom: customKeys.has(definition.key),
         url_template: rows.find((row) => row.key === definition.key)?.url_template ?? null,

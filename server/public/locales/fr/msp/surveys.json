@@ -99,6 +99,13 @@
         "validationFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
         "error": "Impossible de supprimer le modèle",
         "entityFallback": "ce modèle d'enquête"
+      },
+      "form": {
+        "title": "Formulaire de réponse",
+        "description": "La question de notation, les questions complémentaires et les couleurs de la page se définissent dans le concepteur de formulaire.",
+        "design": "Concevoir le formulaire",
+        "designDenied": "Seul un administrateur peut modifier ce formulaire. Demandez à un administrateur d'ouvrir le concepteur de formulaire.",
+        "afterCreate": "Enregistrez d'abord le modèle, puis concevez son formulaire."
       }
     },
     "triggerList": {
@@ -174,8 +181,20 @@
       },
       "noTemplates": "Créez un modèle d'enquête avant d'ajouter des déclencheurs.",
       "prioritiesMixed": "Les tableaux sélectionnés utilisent des types de priorité différents. Toutes les priorités sont affichées.",
+      "statusesScoped": "Seuls les statuts des tableaux sélectionnés sont proposés.",
       "errors": {
         "reference": "Impossible de charger les options du déclencheur. Veuillez réessayer."
+      }
+    },
+    "form": {
+      "loading": "Chargement du formulaire de réponse…",
+      "loadFailedTitle": "Impossible d'ouvrir ce formulaire",
+      "notFound": "Ce modèle d'enquête n'existe plus.",
+      "publishBlocked": "Corrigez les questions ci-dessous, puis publiez.",
+      "defaults": {
+        "promptText": "Comment évalueriez-vous votre expérience d’assistance ?",
+        "commentPrompt": "Commentaires supplémentaires (facultatif)",
+        "thankYouText": "Merci pour votre retour !"
       }
     }
   },
@@ -194,7 +213,14 @@
     "retryButton": "Réessayer",
     "selectRatingError": "Sélectionnez une note avant d'envoyer.",
     "errorMessage": "Nous n'avons pas pu enregistrer votre retour. Veuillez réessayer.",
-    "supportMessage": "Si vous avez des questions, veuillez contacter votre technicien."
+    "supportMessage": "Si vous avez des questions, veuillez contacter votre technicien.",
+    "prefillNotice": "Vous avez choisi {{mark}} {{label}}. Ce choix n'est pas encore envoyé : appuyez sur {{submit}} pour l'envoyer.",
+    "validation": {
+      "required": "Cette question attend une réponse.",
+      "invalid": "Veuillez vérifier cette réponse."
+    },
+    "selectPlaceholder": "Sélectionnez une option",
+    "datePlaceholder": "Choisissez une date"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -266,7 +292,8 @@
         "ticket": "Ticket",
         "rating": "Note",
         "comment": "Commentaire",
-        "project": "Projet"
+        "project": "Projet",
+        "answers": "Réponses"
       },
       "fallbacks": {
         "unknown": "Inconnu",
@@ -286,7 +313,7 @@
         "responseRate": "Taux de réponse",
         "averageRating": "Note moyenne",
         "outstanding": "Invitations en attente",
-        "negative": "Réponses négatives (<= 2 étoiles)"
+        "negative": "Réponses négatives (40 % inférieurs de l'échelle)"
       },
       "badges": {
         "awaitingResponses": "En attente de réponses",
@@ -347,7 +374,16 @@
         "assignedTo": "Attribué à : {{name}}",
         "project": "Projet {{project}}"
       }
-    }
+    },
+    "questionDistributions": {
+      "title": "Réponses par question",
+      "empty": "Aucune réponse pour l'instant à une question à choix. Ajoutez-en une dans le concepteur de formulaire et elles seront comptées ici.",
+      "answerCount_one": "{{count}} réponse",
+      "answerCount_other": "{{count}} réponses",
+      "answerCount_few": "{{count}} réponses",
+      "answerCount_many": "{{count}} réponses"
+    },
+    "loadFailed": "Impossible de charger les données de l’enquête."
   },
   "analytics": {
     "filters": {
@@ -443,7 +479,8 @@
       "technician": "Technicien",
       "submitted": "Soumis le",
       "comment": "Commentaire",
-      "subject": "Ticket / Projet"
+      "subject": "Ticket / Projet",
+      "answers": "Réponses"
     },
     "metrics": {
       "averageRating": "Note moyenne",
@@ -497,7 +534,18 @@
       "alreadyCompleted": "Cette enquête a déjà été complétée.",
       "missingField": "Un champ obligatoire de l’avis est manquant.",
       "missingFieldNamed": "Un champ obligatoire de l’avis est manquant : {{field}}.",
-      "invalidData": "Les données de la réponse au sondage ne sont pas valides. Veuillez vérifier votre retour et réessayer."
+      "invalidData": "Les données de la réponse au sondage ne sont pas valides. Veuillez vérifier votre retour et réessayer.",
+      "answerInvalid": "Veuillez vérifier votre réponse à « {{field}} » et réessayer."
+    },
+    "form": {
+      "ratingMissing": "Un formulaire d'enquête doit contenir une question de notation.",
+      "ratingDuplicated": "Un formulaire d'enquête ne peut contenir qu'une seule question de notation.",
+      "ratingOptional": "La question de notation est toujours posée et ne peut pas être facultative.",
+      "ratingConditional": "La question de notation ne peut pas être affichée sous condition.",
+      "unsupportedType": "Un formulaire d'enquête ne peut pas utiliser une question « {{type}} » : la page de réponse est publique.",
+      "unsupportedOptionSource": "Un formulaire d'enquête ne peut pas tirer ses options des données de votre organisation : la page de réponse est publique.",
+      "permission": "Vous n'avez pas la permission de gérer les formulaires d'enquête.",
+      "invalid": "Ce formulaire d'enquête n'est pas valide. Vérifiez les questions et réessayez."
     }
   }
 }

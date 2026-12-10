@@ -1,5 +1,7 @@
 'use client';
 
+import { translateMigrationMessage } from './migrationMessages';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -13,6 +15,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import {
   getMigrationOutcomeRecords,
   getMigrationOutcomeSummary,
+  getMigrationRetainedHistory,
   getMigrationReportCsv,
   getMigrationSkipProvenance,
 } from '@/lib/migrations/migrationActions';
@@ -21,7 +24,9 @@ import type {
   MigrationOutcomeRecord,
   MigrationOutcomeSummary,
   MigrationSkipProvenance,
+  PreflightCarriedSummary,
 } from '@/lib/migrations/types';
+import MigrationCarriedSummary from './MigrationCarriedSummary';
 import {
   downloadTextFile,
   formatMigrationTimestamp,
@@ -62,6 +67,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
   const [isLoadingRecords, setIsLoadingRecords] = useState(true);
   const [recordsError, setRecordsError] = useState<MigrationDisplayError | null>(null);
   const [skipProvenance, setSkipProvenance] = useState<MigrationSkipProvenance | null>(null);
+  const [carried, setCarried] = useState<PreflightCarriedSummary | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<MigrationDisplayError | null>(null);
 
@@ -110,6 +116,26 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       cancelled = true;
     };
   }, [details.migrationJobId]);
+
+  // Retention is measured from applied outcomes and destination records.
+  useEffect(() => {
+    let cancelled = false;
+    setCarried(null);
+
+    getMigrationRetainedHistory(details.migrationJobId)
+      .then((report) => {
+        if (!cancelled) {
+          setCarried(report);
+        }
+      })
+      .catch(() => {
+        // Do not show unverified retention when the report cannot be loaded.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [details.migrationJobId, details.state, details.entityCounts]);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,7 +236,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
         <Alert variant="destructive">
           <AlertDescription>
             <span className="font-medium">{t('importExport.migration.results.failedLabel', { defaultValue: 'The migration failed:' })}</span>{' '}
-            <span className="break-words">{details.error}</span>
+            <span className="break-words">{translateMigrationMessage(details.error, t)}</span>
           </AlertDescription>
         </Alert>
       )}
@@ -277,6 +303,8 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           ))}
         </div>
       )}
+
+      <MigrationCarriedSummary carried={carried} retained />
 
       <div className="space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
@@ -349,7 +377,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                           <TableCell>
                             {record.action === 'failed' ? (
                               <span className="break-words text-sm text-destructive">
-                                {record.errors.length > 0 ? record.errors.join('; ') : t('importExport.migration.results.unknownError', { defaultValue: 'Unknown error' })}
+                                {record.errors.length > 0 ? record.errors.map((error) => translateMigrationMessage(error, t)).join('; ') : t('importExport.migration.results.unknownError', { defaultValue: 'Unknown error' })}
                               </span>
                             ) : record.action === 'created' && record.targetEntityId ? (
                               <span className="break-all font-mono text-xs text-foreground">
@@ -362,6 +390,12 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                               </span>
                             ) : (
                               <span className="text-sm text-muted-foreground">—</span>
+                            )}
+                            {/* A record that applied but lost something says what. */}
+                            {record.warnings.length > 0 && (
+                              <p className="mt-1 break-words text-xs text-warning">
+                                {record.warnings.map((warning) => translateMigrationMessage(warning, t)).join('; ')}
+                              </p>
                             )}
                           </TableCell>
                           <TableCell className="text-right text-sm">

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DraftQuoteItem } from './quoteLineItemDraft';
 
@@ -12,6 +12,7 @@ vi.mock('@alga-psa/email/senderActions', () => ({
 const actionMocks = vi.hoisted(() => ({
   createQuote: vi.fn(),
   createQuoteFromTemplate: vi.fn(),
+  addQuoteItem: vi.fn(),
   updateQuote: vi.fn(),
   getQuote: vi.fn(),
   getQuoteDocumentTemplates: vi.fn(),
@@ -35,7 +36,7 @@ vi.mock('../../../actions/quoteActions', () => ({
   getQuote: (...args: unknown[]) => actionMocks.getQuote(...args),
   getQuoteApprovalSettings: (...args: unknown[]) => actionMocks.getQuoteApprovalSettings(...args),
   listQuotes: (...args: unknown[]) => actionMocks.listQuotes(...args),
-  addQuoteItem: vi.fn(),
+  addQuoteItem: (...args: unknown[]) => actionMocks.addQuoteItem(...args),
   approveQuote: vi.fn(),
   convertQuoteToContract: vi.fn(),
   convertQuoteToInvoice: vi.fn(),
@@ -46,7 +47,7 @@ vi.mock('../../../actions/quoteActions', () => ({
   getQuoteConversionPreview: vi.fn(),
   markQuoteAccepted: vi.fn(),
   removeQuoteItem: vi.fn(),
-  reorderQuoteItems: vi.fn(),
+  reorderQuoteItems: vi.fn(async () => []),
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
@@ -190,6 +191,7 @@ vi.mock('./QuoteLineItemsEditor', () => ({
 }));
 
 import QuoteForm from './QuoteForm';
+import { createDraftQuoteItemFromService } from './quoteLineItemDraft';
 
 const location = (id: string, clientId: string, name: string, isDefault = false) => ({
   location_id: id,
@@ -311,6 +313,7 @@ describe('QuoteForm multi-location editing (alga-2026-0002902)', () => {
     actionMocks.getQuote.mockResolvedValue(TEMPLATE_WITH_LOCATIONS);
     actionMocks.createQuoteFromTemplate.mockResolvedValue({ quote_id: 'quote-new', quote_number: 'Q-100', quote_items: [] });
     actionMocks.createQuote.mockResolvedValue({ quote_id: 'quote-new', quote_number: 'Q-100', quote_items: [] });
+    actionMocks.addQuoteItem.mockResolvedValue({ quote_item_id: 'new-quote-item' });
   });
 
   afterEach(() => {
@@ -633,5 +636,47 @@ describe('QuoteForm multi-location editing (alga-2026-0002902)', () => {
     // Targets the draft's local id, not the template's quote_item_id.
     expect(payload.items[1].applies_to_item_id).toBe(payload.items[0].local_id);
     expect(payload.items[1].applies_to_item_id).not.toBe('tmpl-item-1');
+  });
+
+  it('blocks a foreign-only picker item before quote creation and saves an intentionally entered zero', async () => {
+    await renderForm();
+    const titleInput = Array.from(document.querySelectorAll('label'))
+      .find((label) => label.textContent?.trim() === 'Title')?.querySelector('input');
+    expect(titleInput).toBeTruthy();
+    fireEvent.change(titleInput!, { target: { value: 'Foreign price quote' } });
+    const picked = createDraftQuoteItemFromService({
+      service_id: 'foreign-only-service',
+      service_name: 'Foreign-only item',
+      item_kind: 'product',
+      billing_method: 'fixed',
+      default_rate: 1700,
+      currency_rate: null,
+      has_currency_prices: true,
+      unit_of_measure: 'unit',
+      description: 'Foreign-only catalog item',
+      tax_rate_id: null,
+      cost: null,
+      cost_currency: null,
+    } as any, 'USD');
+    expect(picked).toMatchObject({ needs_price: true, unit_price: 0 });
+    await setItems([picked]);
+
+    await act(async () => {
+      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
+    });
+    await waitFor(() => expect(document.body.textContent).toMatch(/Set an explicit price for Foreign-only item/i));
+    expect(actionMocks.createQuote).not.toHaveBeenCalled();
+    expect(actionMocks.addQuoteItem).not.toHaveBeenCalled();
+
+    // This is the item editor's committed change event after the operator
+    // deliberately enters zero; the missing-price sentinel is cleared while
+    // the numeric zero remains intact.
+    await setItems([{ ...currentItems()[0], unit_price: 0, needs_price: false }]);
+    await act(async () => {
+      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
+    });
+    await waitFor(() => expect(actionMocks.addQuoteItem).toHaveBeenCalledWith(expect.objectContaining({
+      quote_id: 'quote-new', service_id: 'foreign-only-service', unit_price: 0,
+    })));
   });
 });

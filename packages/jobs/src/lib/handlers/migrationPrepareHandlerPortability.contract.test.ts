@@ -1,0 +1,63 @@
+/**
+ * `migration_prepare` has to stay loadable by the Temporal worker.
+ *
+ * The worker runs this handler natively, on plain Node ESM, and must never
+ * import the Next server tree — `server/src`, the server-local `@/` alias or
+ * `@enterprise` (which the worker tsconfig maps to ../server/src). That is why
+ * the handler and its conversion helpers live here rather than in
+ * `server/src/lib`, and it is a boundary a single convenient import can undo:
+ * the handler compiled cleanly, every test passed, and the worker's dist
+ * quietly carried OSS server source.
+ *
+ * So assert the shape rather than trust it: nothing in the prepare graph names
+ * the server tree, and everything it reaches for outside the package is a
+ * workspace package or a Node builtin.
+ *
+ * The mirror of this claim — that the worker's own source is free of server
+ * imports — is server/src/test/unit/packaging/eePackagesRelocationAudit.contract.test.ts.
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const packageRoot = resolve(__dirname, '../../..');
+
+const graph = [
+  'src/lib/handlers/migrationPrepareHandler.ts',
+  ...readdirSync(resolve(packageRoot, 'src/lib/migrations'))
+    .filter((name) => name.endsWith('.ts') && !name.includes('.test.'))
+    .map((name) => `src/lib/migrations/${name}`),
+];
+
+const SPECIFIER = /(?:from|import\()\s*['"]([^'"]+)['"]/g;
+
+function specifiers(relativePath: string): string[] {
+  const source = readFileSync(resolve(packageRoot, relativePath), 'utf8');
+  return [...source.matchAll(SPECIFIER)].map((match) => match[1]);
+}
+
+describe('migration_prepare portability', () => {
+  it('names the whole prepare graph, handler included', () => {
+    expect(graph).toContain('src/lib/handlers/migrationPrepareHandler.ts');
+    expect(graph).toContain('src/lib/migrations/conversionWorker.ts');
+    expect(graph.length).toBeGreaterThan(5);
+  });
+
+  it('never imports the Next server tree', () => {
+    for (const file of graph) {
+      for (const specifier of specifiers(file)) {
+        expect(specifier, `${file} imports ${specifier}`).not.toMatch(/^(?:@\/|@ee\/|@enterprise|server\/)/);
+        expect(specifier, `${file} imports ${specifier}`).not.toContain('server/src');
+      }
+    }
+  });
+
+  it('reaches outside the package only for workspace packages and Node builtins', () => {
+    for (const file of graph) {
+      for (const specifier of specifiers(file)) {
+        if (specifier.startsWith('.')) continue;
+        expect(specifier, `${file} imports ${specifier}`).toMatch(/^(?:node:|knex$|@alga-psa\/)/);
+      }
+    }
+  });
+});

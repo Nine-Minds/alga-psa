@@ -46,7 +46,11 @@
     "goToDashboard": "Aller au tableau de bord",
     "logoAlt": "Logo du portail client",
     "expandSidebar": "Étendre la barre latérale",
-    "collapseSidebar": "Réduire la barre latérale"
+    "collapseSidebar": "Réduire la barre latérale",
+    "needHelp": {
+      "title": "Besoin d'aide ?",
+      "trigger": "Afficher le contact du support"
+    }
   },
   "devices": {
     "pageTitle": "Mes appareils",
@@ -155,7 +159,8 @@
           "_default": "Demande de service : {{name}}",
           "pending": "Demande de service envoyée : {{name}}",
           "succeeded": "Demande de service traitée : {{name}}",
-          "failed": "Demande de service échouée : {{name}}"
+          "failed": "Demande de service échouée : {{name}}",
+          "cancelled": "Demande de service annulée : {{name}}"
         },
         "appointment": {
           "_default": "Rendez-vous : {{name}}",

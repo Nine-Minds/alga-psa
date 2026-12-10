@@ -104,7 +104,8 @@
         "section": "Sectie",
         "text": "Toelichting",
         "callout": "Uitgelichte notitie",
-        "divider": "Scheidingslijn"
+        "divider": "Scheidingslijn",
+        "rating": "Beoordeling"
       },
       "visibility": {
         "title": "Tonen wanneer…",
@@ -131,9 +132,11 @@
           "is-true": "is aangevinkt / waar",
           "is-false": "is niet aangevinkt / onwaar",
           "has-value": "heeft een waarde",
-          "is-empty": "is leeg"
+          "is-empty": "is leeg",
+          "at-most": "is maximaal",
+          "at-least": "is minimaal"
         },
-        "advancedJson": "Geavanceerd (JSON)",
+        "advancedJson": "Bewerken als JSON",
         "advancedJsonHelp": "De volledige opgeslagen configuratie, inclusief contextstandaarden. Zichtbaarheidsregels wijzigt u makkelijker met „Tonen wanneer…” bij elk veld. Niet-opgeslagen wijzigingen hier worden verworpen als daar een regel wordt gewijzigd."
       },
       "openBuilder": "Formulierbouwer openen",
@@ -190,14 +193,53 @@
         "save": "Workflow-instellingen opslaan"
       },
       "advanced": {
-        "title": "Geavanceerd formuliergedrag",
+        "title": "Velden tonen of verbergen (geavanceerd)",
         "config": "Configuratie formuliergedrag (JSON-object)",
-        "save": "Configuratie formuliergedrag opslaan"
+        "save": "Configuratie formuliergedrag opslaan",
+        "help": {
+          "whatItIs": "Dit paneel slaat de zichtbaarheid van velden en vooraf ingevulde waarden op als JSON. „Tonen wanneer…” bij elk veld is de gebruikelijke manier om zichtbaarheid in te stellen. Gebruik dit paneel voor bulkwijzigingen en voor contextDefaults, waarvoor geen andere editor bestaat.",
+          "ruleShapeTitle": "Zichtbaarheidsregels",
+          "ruleShape": "Elk item in visibilityRules heeft deze eigenschappen. value is alleen nodig voor de operatoren equals en not-equals.",
+          "ruleAll": "Elke voorwaarde van een veld moet slagen. Voorwaarden worden alleen met AND gecombineerd.",
+          "ruleNone": "Een veld zonder voorwaarde wordt altijd getoond.",
+          "ruleSource": "source is een veldsleutel of een van context.requesterUserId, context.clientId en context.contactId.",
+          "ruleEarlier": "Een veld dat als source wordt gebruikt, hoort eerder in het formulier te staan dan het veld dat het aanstuurt. Een later veld wordt geaccepteerd maar niet ondersteund, en gedraagt zich mogelijk niet zoals verwacht, omdat velden van boven naar beneden worden geëvalueerd.",
+          "ruleHidden": "Een verborgen veld telt als leeg. Als u een aansturend veld verbergt, worden de velden die ervan afhangen ook met een lege waarde geëvalueerd, en dus verborgen of getoond op basis van dat resultaat.",
+          "ruleHiddenAnswers": "Antwoorden op verborgen velden, inclusief vooraf ingevulde waarden, worden niet met het verzoek verzonden.",
+          "operatorsTitle": "Operatoren",
+          "operatorsIntro": "operator moet een van de volgende zijn:",
+          "contextTitle": "Vooraf ingevulde waarden (contextDefaults)",
+          "contextIntro": "contextDefaults koppelt een veldsleutel aan de beginwaarde van dat veld. Deze plaatshouders worden vervangen door gegevens van de klantgebruiker die het formulier opent:",
+          "placeholders": {
+            "clientId": "de klant van de aanvragende gebruiker",
+            "contactId": "het contact van de aanvragende gebruiker (leeg als er geen is)",
+            "requesterUserId": "de aanvragende gebruiker"
+          },
+          "timingTitle": "Wanneer het van toepassing is",
+          "timing": "Vooraf ingevulde waarden worden ingevuld wanneer de klant het formulier opent. Voorwaarden worden in de browser gecontroleerd terwijl de klant het formulier invult, en nogmaals bij het verzenden.",
+          "editionTitle": "Beschikbaarheid",
+          "edition": "Dit paneel vereist de Enterprise-provider voor geavanceerd formuliergedrag.",
+          "examplesTitle": "Voorbeelden",
+          "examples": {
+            "showWhen": {
+              "title": "“Tell us more” alleen tonen als “Reason” gelijk is aan “Other”"
+            },
+            "hideWhen": {
+              "title": "“Company” verbergen als “I am the end user” is aangevinkt"
+            },
+            "clientScoped": {
+              "title": "“Site code” alleen tonen voor één klant en “Client reference” vooraf invullen met het klant-ID",
+              "note": "Vervang het voorbeeld-klant-ID door het ID van uw klant. Open de klant in het MSP-portaal en kopieer het ID uit het adres, /msp/clients/<klant-ID>. De vooraf ingevulde waarde is een ID, en de klant kan die in het formulier zien en aanpassen."
+            }
+          },
+          "copy": "Kopiëren",
+          "copied": "Voorbeeld gekopieerd",
+          "copyFailed": "Het voorbeeld kon niet worden gekopieerd"
+        }
       },
       "visibility": {
-        "title": "Zichtbaarheidsconfiguratie",
-        "config": "Zichtbaarheidsconfiguratie (JSON-object)",
-        "save": "Zichtbaarheidsconfiguratie opslaan",
+        "title": "Wie dit formulier kan zien",
+        "description": "Bepaalt welke klantgebruikers dit verzoek kunnen openen. Antwoorden in het formulier worden hierdoor niet getoond of verborgen.",
         "audience": {
           "removedReferences": "Niet-beschikbare doelgroepselecties zijn verwijderd. Controleer en sla de doelgroep op.",
           "reference_client_id": "Klant",
@@ -289,8 +331,17 @@
       "title": "Inzendingen",
       "empty": "Nog geen inzendingen voor deze definitie.",
       "viewDetail": "Details bekijken",
+      "cancel": "Verzoek annuleren",
+      "delete": "Verwijderen",
       "detailTitle": "Inzendingsdetails",
       "submissionId": "Inzending-ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "In behandeling",
+        "succeeded": "Geslaagd",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd"
+      },
       "requesterUser": "Aanvragende gebruiker",
       "client": "Klant",
       "contact": "Contact",
@@ -305,10 +356,20 @@
       "historyTitle": "Geschiedenis",
       "historyEmpty": "Geen geschiedenis vastgelegd voor deze inzending.",
       "historyActor": "door {{actor}}",
+      "deleteDialog": {
+        "title": "Inzending verwijderen",
+        "message": "‘{{name}}’ wordt definitief verwijderd, samen met de bijlagen en toewijzingsruns. De aanvrager ziet de inzending niet meer. Dit kan niet ongedaan worden gemaakt.",
+        "confirm": "Inzending verwijderen"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Deze aanvraag heeft een Stripe-betaling in behandeling en moet bewaard blijven, zodat de betaling eraan kan worden gekoppeld. Annuleer de aanvraag in plaats daarvan.",
+        "licenseOrderLicenseIssued": "Deze aanvraag bevat de gegevens van de uitgegeven licentie en moet bewaard blijven. Annuleer de aanvraag in plaats daarvan."
+      },
       "historyOperations": {
         "service_request_submission_created": "Inzending aangemaakt",
         "service_request_submission_execution_succeeded": "Uitvoering geslaagd",
         "service_request_submission_execution_failed": "Uitvoering mislukt",
+        "service_request_submission_cancelled": "Inzending geannuleerd",
         "service_request_submission_mapping_applied": "Antwoordtoewijzing toegepast",
         "service_request_submission_mapping_field_applied": "Toegewezen veld bijgewerkt",
         "service_request_submission_mapping_field_failed": "Toegewezen veld mislukt"
@@ -317,11 +378,11 @@
         "title": "Antwoordtoewijzing",
         "description": "Pas de gepubliceerde antwoordtoewijzing toe om het account en de bijbehorende assets vanuit deze inzending bij te werken. Het oorspronkelijke antwoord wordt nooit gewijzigd.",
         "noPublishedMapping": "Geen gepubliceerde antwoordtoewijzing voor deze definitie. Publiceer er een in de sectie ‘Antwoordtoewijzing’ hierboven.",
-        "preview": "Voorbeeld",
-        "previewing": "Voorbeeld wordt gemaakt…",
+        "preview": "Proefrun",
+        "previewing": "Proefrun wordt uitgevoerd…",
         "apply": "Toewijzing toepassen",
         "applying": "Toepassen…",
-        "previewTitle": "Voorbeeld (geen wijzigingen geschreven) · toewijzing v{{version}}",
+        "previewTitle": "Proefrun (geen wijzigingen geschreven) · toewijzing v{{version}}",
         "resultsTitle": "Toegepaste runs",
         "noRuns": "Op deze inzending is nog geen toewijzing toegepast.",
         "runLabel": "Uitvoering {{date}} · {{status}}",
@@ -437,7 +498,7 @@
         "saveFailed": "Toewijzingsregel opslaan mislukt",
         "removeFailed": "Toewijzingsregel verwijderen mislukt",
         "publishFailed": "Antwoordtoewijzing publiceren mislukt",
-        "previewFailed": "Voorbeeld van antwoordtoewijzing mislukt",
+        "previewFailed": "Proefrun van antwoordtoewijzing mislukt",
         "applyFailed": "Antwoordtoewijzing toepassen mislukt",
         "applied": "Antwoordtoewijzing toegepast"
       }
@@ -486,7 +547,9 @@
       "formBehaviorConfigUpdated": "Configuratie formuliergedrag bijgewerkt",
       "visibilityConfigUpdated": "Zichtbaarheidsconfiguratie bijgewerkt",
       "audienceUpdated": "Doelgroep bijgewerkt",
-      "definitionDeleted": "Serviceaanvraagformulier verwijderd"
+      "definitionDeleted": "Serviceaanvraagformulier verwijderd",
+      "submissionCancelled": "Inzending geannuleerd",
+      "submissionDeleted": "Inzending verwijderd"
     },
     "error": {
       "loadFailed": "Serviceaanvragen konden niet worden geladen",
@@ -507,11 +570,11 @@
       "workflowConfigurationInvalid": "Ongeldige JSON voor workflowconfiguratie",
       "formBehaviorNotObject": "Configuratie formuliergedrag moet een JSON-object zijn",
       "formBehaviorInvalid": "Ongeldige JSON voor formuliergedrag",
-      "visibilityNotObject": "Zichtbaarheidsconfiguratie moet een JSON-object zijn",
-      "visibilityInvalid": "Ongeldige JSON voor zichtbaarheid",
       "saveAllPartial": "Sommige secties konden niet worden opgeslagen: {{sections}}",
       "audienceSaveFailed": "Doelgroep bijwerken mislukt",
-      "deleteFailed": "Serviceaanvraagformulier verwijderen mislukt"
+      "deleteFailed": "Serviceaanvraagformulier verwijderen mislukt",
+      "submissionCancelFailed": "Inzending annuleren mislukt",
+      "submissionDeleteFailed": "Inzending verwijderen mislukt"
     }
   },
   "designer": {
@@ -648,6 +711,9 @@
       },
       "divider": {
         "description": "Een lijn tussen elementen"
+      },
+      "rating": {
+        "description": "Een score op een schaal, als emoji, sterren of cijfers"
       }
     },
     "inspector": {
@@ -714,7 +780,9 @@
         "is-true": "aangevinkt",
         "is-false": "niet aangevinkt",
         "has-value": "beantwoord",
-        "is-empty": "leeg gelaten"
+        "is-empty": "leeg gelaten",
+        "at-most": "maximaal",
+        "at-least": "minimaal"
       },
       "addVisibilityRule": "Een voorwaarde toevoegen",
       "formSettings": {
@@ -728,7 +796,17 @@
         "submitLabel": "Tekst op de verzendknop",
         "submitLabelPlaceholder": "Aanvraag versturen",
         "successMessage": "Wat te tonen na verzending",
-        "successMessagePlaceholder": "Bedankt — de aanvraag is ontvangen en wij nemen contact op."
+        "successMessagePlaceholder": "Bedankt — de aanvraag is ontvangen en wij nemen contact op.",
+        "appearance": "Kleuren",
+        "appearanceHelp": "Laat een kleur leeg om de kleuren van de pagina waarop het formulier staat te behouden.",
+        "appearanceClear": "Wissen",
+        "appearanceContrastWarning": "{{first}} op {{second}} heeft een contrast van {{ratio}}:1 en is moeilijk te lezen.",
+        "appearanceColors": {
+          "accent": "Knoppen",
+          "pageBackground": "Paginaachtergrond",
+          "cardBackground": "Formulierachtergrond",
+          "text": "Tekst"
+        }
       },
       "startWithThisAnswer": "Begin met dit antwoord",
       "startWithThisAnswerHelp": "Het formulier opent met dit ingevuld. Het kan worden gewijzigd.",
@@ -739,7 +817,45 @@
       "legacyRuleOutsideBuilder": "Dit element heeft ook een regel buiten de bouwer, die blijft gelden.",
       "renameBreaksTemplates": "Het ticketonderwerp of de omschrijving verwijst nog naar ‘{{key}}’. Werk dat bij op de aanvraagpagina.",
       "renameKeyEmpty": "Een antwoordsleutel mag niet leeg zijn. De vorige sleutel blijft in gebruik.",
-      "renameKeyTaken": "Een andere vraag gebruikt de antwoordsleutel ‘{{key}}’ al. De vorige sleutel blijft in gebruik."
+      "renameKeyTaken": "Een andere vraag gebruikt de antwoordsleutel ‘{{key}}’ al. De vorige sleutel blijft in gebruik.",
+      "rating": {
+        "title": "Beoordeling",
+        "description": "De schaal waarop deze vraag wordt beantwoord. De tekens en teksten zijn ook die van de uitnodigingsmail.",
+        "marks": "Tekens",
+        "marksOptions": {
+          "stars": "Sterren",
+          "numbers": "Cijfers",
+          "emojis": "Emoji's"
+        },
+        "scale": "Schaal",
+        "scaleOption": "1 tot {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Slecht",
+            "2": "Goed",
+            "3": "Uitstekend"
+          },
+          "5": {
+            "1": "Zeer slecht",
+            "2": "Slecht",
+            "3": "Gemiddeld",
+            "4": "Goed",
+            "5": "Uitstekend"
+          },
+          "10": {
+            "1": "Verschrikkelijk",
+            "2": "Zeer slecht",
+            "3": "Slecht",
+            "4": "Onder gemiddeld",
+            "5": "Gemiddeld",
+            "6": "Boven gemiddeld",
+            "7": "Goed",
+            "8": "Zeer goed",
+            "9": "Uitstekend",
+            "10": "Perfect"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Antwoorden op dit scherm worden nergens bewaard. Regels en controles werken precies zoals bij een klant.",

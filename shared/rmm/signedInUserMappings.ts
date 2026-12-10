@@ -6,6 +6,7 @@ import {
   isAssetAssigneeError,
   isMissingAssetGroupTable,
 } from '../models/assetAssignmentModel';
+import { getOpenAssetCheckout } from '../models/assetCheckoutModel';
 import {
   matchContactForRmmUser,
   normalizeRmmUsername,
@@ -382,9 +383,17 @@ export async function mapSignedInUserToContact(
         throw error;
       }
 
-      const open = await getOpenAssetAssignment(trx, tenant, assetId);
-      if (open && open.source !== 'rmm') continue;
-      if (open && open.contact_name_id === args.contactId) continue;
+      const openCheckout = await getOpenAssetCheckout(trx, tenant, assetId);
+      const openLegacy = openCheckout
+        ? null
+        : await getOpenAssetAssignment(trx, tenant, assetId);
+      if (openCheckout) {
+        if (openCheckout.source !== 'rmm' || openCheckout.holder_kind !== 'contact') continue;
+        if (openCheckout.holder_id === args.contactId) continue;
+      } else if (openLegacy) {
+        if (openLegacy.source !== 'rmm') continue;
+        if (openLegacy.contact_name_id === args.contactId) continue;
+      }
 
       try {
         await setAssetAssignee(trx, tenant, assetId, args.contactId, {

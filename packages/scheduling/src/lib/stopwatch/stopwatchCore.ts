@@ -418,6 +418,9 @@ export async function logSession(
   input: LogSessionInput = {},
   options?: StopwatchOptions,
 ): Promise<LogSessionResult> {
+  if (!actor?.user_id) {
+    throw new Error('Permission denied: Explicit actor authorization context is required to log a stopwatch session');
+  }
   const session = await lockOwnSession(trx, tenant, actor.user_id, sessionId);
   if (!OPEN_STATUSES.includes(session.status)) throw new StopwatchError('notOpen');
 
@@ -497,7 +500,6 @@ export async function logSession(
       notes: item.notes ?? session.notes ?? '',
       user_id: entryUserId,
       time_sheet_id: timeSheetId,
-      approval_status: 'DRAFT',
       service_id: entryServiceId,
       contract_line_id: item.contract_line_id ?? undefined,
       tax_region: item.tax_region,

@@ -4,10 +4,7 @@
 	
 	
 	import { useState, useEffect, useCallback, useRef, useContext } from 'react';
-	import * as Y from 'yjs';
-	import { HocuspocusProvider } from '@hocuspocus/provider';
 import { SessionContext } from 'next-auth/react';
-import { requestNotificationLiveToken } from './notificationLiveToken';
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import type {
   InternalNotification,
@@ -18,7 +15,9 @@ import {
   markAsReadAction,
   markAllAsReadAction,
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+import type { InboxSeedNotification } from './inboxSeed';
 import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
+import { subscribeNotificationSignals } from './notificationSignalTransport';
 	
 	// Choose the Hocuspocus URL from the build environment, never the hostname,
 	// so a dev server reached over a LAN/tailnet address still targets the
@@ -47,10 +46,22 @@ import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	  return `${protocol}//${window.location.host}/hocuspocus`;
 	};
 	const POLLING_INTERVAL = 30000;
-	const MAX_RECONNECT_DELAY = 30000;
-	const INITIAL_RECONNECT_DELAY = 1000;
+export interface InternalNotificationsSeed {
+  tenant: string;
+  userId: string;
+  /**
+   * The shell sends only the fields the bell and dropdown render (see InboxSeedNotification); a later
+   * refresh replaces the list with full records from the action.
+   */
+  response: PromiseLike<{
+    notifications: InboxSeedNotification[];
+    unread_count: number;
+    unread_high?: number;
+  }>;
+}
 
 interface UseInternalNotificationsOptions {
+  initialInbox?: InternalNotificationsSeed;
   tenant: string;
   userId: string;
   limit?: number;
@@ -84,7 +95,7 @@ const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, hig
 export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
-  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true } = options;
+  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true, initialInbox } = options;
   const auth = useContext(SessionContext);
   const session = auth?.data;
   const sessionId =
@@ -99,11 +110,11 @@ export function useInternalNotifications(
   const inboxAllowed = useRef(false);
   const canReadInbox = Boolean(sessionId && streamStatus === 'available');
   inboxAllowed.current = canReadInbox;
-
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const requestId = useRef(0);
   const loadedScope = useRef<string | null>(null);
+  const pendingInbox = useRef(initialInbox);
 
   const [inbox, setInbox] = useState({ scope, ...EMPTY });
   const [isConnected, setIsConnected] = useState<boolean>(false);
@@ -119,12 +130,15 @@ export function useInternalNotifications(
     const id = ++requestId.current;
     const current = () => currentScope.current === scope && requestId.current === id && inboxAllowed.current;
     try {
-      const response: InternalNotificationListResponse = await getNotificationsAction({
+      const seed = pendingInbox.current;
+      const matchesSeed = seed?.tenant === tenant && seed?.userId === userId && limit === 20;
+      const response = await (matchesSeed ? seed.response : getNotificationsAction({
         tenant,
         user_id: userId,
         limit,
-      });
+      }));
       if (!current()) return;
+      pendingInbox.current = undefined;
       loadedScope.current = scope;
       setInbox({
         scope,
@@ -186,51 +200,10 @@ export function useInternalNotifications(
     setIncomingCall(null);
     if (!url || !tenant || !userId || !sessionId) return undefined;
 
-    let disposed = false;
-    let request: ReturnType<typeof requestNotificationLiveToken> | undefined;
-    let unauthorized = false;
-    let delay = INITIAL_RECONNECT_DELAY;
-    let provider: HocuspocusProvider | undefined;
-    let ydoc: Y.Doc | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const destroy = () => {
-      const old = provider;
-      provider = undefined;
-      old?.destroy();
-      // This provider owns its socket. Hocuspocus v2 detaches the document but
-      // leaves the socket's connection-check interval alive after destroy().
-      old?.configuration.websocketProvider.destroy();
-      ydoc?.destroy();
-      ydoc = undefined;
-    };
-
-    const schedule = (wait: number) => {
-      if (disposed) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void connect();
-      }, wait);
-    };
-
-    const backoff = () => {
-      schedule(delay);
-      delay = Math.min(MAX_RECONNECT_DELAY, delay * 2);
-    };
-
-    const connect = async () => {
-      if (disposed || request) return;
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-      destroy();
-      setIsConnected(false);
-      const attempt = requestNotificationLiveToken(tenant, userId, sessionId);
-      request = attempt;
-      try {
-        const access = await attempt.promise;
-        if (disposed) return;
-        unauthorized = access.status === 'unauthorized';
-        if (access.status === 'unauthorized') {
+    // The socket is shared by every hook instance for this authenticated session (bell and incoming-call surface).
+    const subscription = subscribeNotificationSignals({ url, tenant, userId, sessionId }, {
+      onStatusChange: (status) => {
+        if (status === 'unauthorized') {
           inboxAllowed.current = false;
           requestId.current++;
           loadedScope.current = null;
@@ -240,87 +213,30 @@ export function useInternalNotifications(
           setStream({ scope: socketScope, status: 'unauthorized' });
           return;
         }
-
+        inboxAllowed.current = true;
         setStream({ scope: socketScope, status: 'available' });
-        ydoc = new Y.Doc();
-        const onConnectionLost = () => {
-          if (disposed || provider !== next) return;
-          setIsConnected(false);
-          backoff();
-        };
-        const next: HocuspocusProvider = new HocuspocusProvider({
-          url,
-          name: `notification-signals:${tenant}:${userId}`,
-          document: ydoc,
-          // The server's onAuthenticate hook makes it wait for an Auth protocol
-          // message, which the provider only sends when `token` is set. The URL
-          // parameter stays: the signal validator re-checks ?token= per room.
-          token: access.token,
-          parameters: { token: access.token },
-          connect: false,
-          onAuthenticated: () => {
-            if (disposed || provider !== next) return;
-            setIsConnected(true);
-            delay = INITIAL_RECONNECT_DELAY;
-            void refreshNow();
-          },
-          onDisconnect: onConnectionLost,
-          onAuthenticationFailed: onConnectionLost,
-          onStateless: ({ payload }) => {
-            if (disposed || provider !== next) return;
-            let signal: { type?: string; entry?: unknown } | null = null;
-            try {
-              signal = JSON.parse(payload);
-            } catch {
-              return; // Ignore malformed hints.
-            }
-            if (signal?.type === 'notifications.changed') {
-              void refreshNow();
-              return;
-            }
-            // The ring is transient UI state on the same per-connection filtered
-            // stateless channel. It is never merged into the inbox nor read back
-            // from a document, so no later connection can replay it.
-            if (signal?.type === 'telephony.incoming_call') {
-              setIncomingCall((current) => reduceIncomingCall(current, signal!.entry));
-            }
-          },
-        });
-        provider = next;
-        // Nothing in the Yjs document is trusted or read: the socket carries
-        // only a request to refresh (inbox) or the transient ring.
-        schedule(Math.max(1000, access.rotateAt - Date.now()));
-        next.connect();
-      } catch {
-        if (disposed) return;
-        // A transient failure can start fallback polling. A previously denied
-        // session must obtain authorization before the inbox can resume.
-        if (!unauthorized) setStream({ scope: socketScope, status: 'available' });
-        backoff();
-      } finally {
-        if (request === attempt) {
-          request = undefined;
-          attempt.release();
+      },
+      onConnectionChange: (connected) => {
+        setIsConnected(connected);
+        if (connected) void refreshNow();
+      },
+      onSignal: (signal) => {
+        if (signal.type === 'notifications.changed') {
+          void refreshNow();
+          return;
         }
-      }
-    };
-
-    const retryDenied = () => {
-      if (unauthorized) return connect();
-    };
-    retryDeniedRef.current = retryDenied;
-    window.addEventListener('focus', retryDenied);
-    window.addEventListener('online', retryDenied);
-    void connect();
+        // The ring is transient UI state on the same per-connection filtered
+        // stateless channel. It is never merged into the inbox nor read back
+        // from a document, so no later connection can replay it.
+        if (signal.type === 'telephony.incoming_call') {
+          setIncomingCall((current) => reduceIncomingCall(current, signal.entry));
+        }
+      },
+    });
+    retryDeniedRef.current = subscription.retryIfDenied;
     return () => {
-      disposed = true;
-      request?.release();
-      request = undefined;
       retryDeniedRef.current = undefined;
-      window.removeEventListener('focus', retryDenied);
-      window.removeEventListener('online', retryDenied);
-      if (timer) clearTimeout(timer);
-      destroy();
+      subscription.unsubscribe();
     };
   }, [tenant, userId, sessionId, socketScope, refreshNow]);
 

@@ -632,6 +632,12 @@ export interface IServicePrice extends TenantEntity {
   effective_date?: string | null;
   /** Explicit primary order within the price's window; 0 is the primary price. */
   display_order?: number;
+  /** The price book this row belongs to; null for a one-off catalog price change. */
+  price_book_id?: string | null;
+  /** A dated stop marker; prior effective prices remain available to started periods. */
+  is_retired?: boolean;
+  /** The user who wrote the row, when known. */
+  created_by?: string | null;
   created_at?: ISO8601String;
   updated_at?: ISO8601String;
 }

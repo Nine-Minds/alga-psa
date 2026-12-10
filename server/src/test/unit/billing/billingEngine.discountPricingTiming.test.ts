@@ -12,6 +12,11 @@ vi.mock('@alga-psa/shared/billingClients/billingProfileSettings', async (importO
   (await import('../../../../test-utils/billingProfileUnitStub')).billingProfileSettingsModuleStub(importOriginal as any));
 
 
+const withRawKnex = (impl: (tableName: string) => any) =>
+  Object.assign(vi.fn().mockImplementation(impl), {
+    raw: vi.fn((sql: string) => sql),
+  });
+
 const buildStaticQuery = (firstResult: any, selectResult: any = []) => {
   const builder: any = {};
   builder.distinctOn = vi.fn().mockImplementation(() => builder);
@@ -20,6 +25,7 @@ const buildStaticQuery = (firstResult: any, selectResult: any = []) => {
   builder.where = vi.fn().mockImplementation(() => builder);
   builder.andWhere = vi.fn().mockImplementation(() => builder);
   builder.whereNull = vi.fn().mockImplementation(() => builder);
+  builder.whereRaw = vi.fn().mockImplementation(() => builder);
   builder.whereIn = vi.fn().mockImplementation(() => builder);
   builder.orderBy = vi.fn().mockImplementation(() => builder);
   builder.join = vi.fn().mockImplementation(() => builder);
@@ -172,7 +178,7 @@ describe("BillingEngine discount and pricing timing parity", () => {
       isTaxable: false,
     });
 
-    (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+    (engine as any).knex = withRawKnex((tableName: string) => {
       if (tableName === "contract_pricing_schedules") {
         return pricingScheduleBuilder;
       }
@@ -419,7 +425,7 @@ describe("BillingEngine discount and pricing timing parity", () => {
       isTaxable: false,
     });
 
-    (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+    (engine as any).knex = withRawKnex((tableName: string) => {
       if (tableName === "contract_pricing_schedules") {
         return pricingScheduleBuilder;
       }

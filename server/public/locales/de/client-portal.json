@@ -46,7 +46,11 @@
     "goToDashboard": "Zum Dashboard",
     "logoAlt": "Kundenportal-Logo",
     "expandSidebar": "Seitenleiste erweitern",
-    "collapseSidebar": "Seitenleiste einklappen"
+    "collapseSidebar": "Seitenleiste einklappen",
+    "needHelp": {
+      "title": "Benötigen Sie Hilfe?",
+      "trigger": "Supportkontakt anzeigen"
+    }
   },
   "devices": {
     "pageTitle": "Meine Geräte",
@@ -155,7 +159,8 @@
           "_default": "Service-Anfrage: {{name}}",
           "pending": "Service-Anfrage eingereicht: {{name}}",
           "succeeded": "Service-Anfrage erfüllt: {{name}}",
-          "failed": "Service-Anfrage fehlgeschlagen: {{name}}"
+          "failed": "Service-Anfrage fehlgeschlagen: {{name}}",
+          "cancelled": "Service-Anfrage abgebrochen: {{name}}"
         },
         "appointment": {
           "_default": "Termin: {{name}}",

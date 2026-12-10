@@ -19,6 +19,7 @@ import {
 } from '@alga-psa/licensing';
 import { verifyLicense } from '@alga-psa/licensing';
 import crypto from 'node:crypto';
+import { getRenderLicenseStateRow } from '../getRenderLicenseState';
 
 export interface LicenseStatus {
   /** Whether a license_state row exists (self-host mode). */
@@ -108,8 +109,11 @@ function permissionFailureResult(error: ActionPermissionErrorShape): LicenseMuta
   return { success: false, error: error.permissionError };
 }
 
-async function getLicenseStatusForUser(user: LicenseAdminUser): Promise<LicenseStatus> {
-  const row = await getLicenseStateRow();
+async function getLicenseStatusForUser(
+  user: LicenseAdminUser,
+  readRow: () => Promise<Awaited<ReturnType<typeof getLicenseStateRow>>> = getLicenseStateRow,
+): Promise<LicenseStatus> {
+  const row = await readRow();
   if (!row) {
     return { selfHostMode: false, state: null, tier: null, expiresAt: null, daysRemaining: null, customer: null, trialUsed: false, connected: false, lastCheckinAt: null, tenantId: user.tenant ?? null, subscription: null };
   }
@@ -160,7 +164,8 @@ export async function getLicenseStatus(): Promise<LicenseStatusResult> {
   if (isActionPermissionError(user)) {
     return user;
   }
-  return getLicenseStatusForUser(user);
+  // A plain status read: it may share the request's license_state read (every mutation below re-reads fresh).
+  return getLicenseStatusForUser(user, getRenderLicenseStateRow);
 }
 
 /**

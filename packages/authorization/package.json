@@ -134,6 +134,10 @@
       "import": "./dist/clientScopeAuthorization.js",
       "types": "./src/clientScopeAuthorization.ts"
     },
+    "./ticketSearchAuthorization": {
+      "import": "./dist/ticketSearchAuthorization.js",
+      "types": "./src/ticketSearchAuthorization.ts"
+    },
     "./ticketScopeAuthorization": {
       "import": "./dist/ticketScopeAuthorization.js",
       "types": "./src/ticketScopeAuthorization.ts"

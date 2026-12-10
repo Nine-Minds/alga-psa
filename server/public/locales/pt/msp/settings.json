@@ -14,7 +14,7 @@
     "appearance": "Aparência",
     "clientPortal": "Portal do cliente",
     "users": "Usuários",
-    "teams": "Teams",
+    "teams": "Equipes",
     "language": "Linguagem",
     "ticketing": "Tickets",
     "projects": "Projetos",
@@ -448,7 +448,7 @@
     "loading": "Carregando equipes...",
     "emptyState": "Selecione uma equipe para gerenciar os membros",
     "list": {
-      "title": "Teams",
+      "title": "Equipes",
       "addNewTeam": "Adicionar nova equipe",
       "createTeam": "Criar equipe",
       "cancel": "Cancelar",
@@ -923,8 +923,8 @@
           "notificationsDefaultWatchers": "Observadores padrão",
           "notificationsDefaultWatchersPlaceholder": "Selecione usuários...",
           "notificationsDefaultWatchersHelp": "Adicionados à lista de observadores de cada novo ticket neste quadro e notificados de todas as atualizações posteriores.",
-          "notificationsTriggerRequired": "Cada regra de notificação precisa de pelo menos um gatilho: a criação de um ticket, a resposta de um cliente em um ticket sem responsável ou um status.",
-          "notificationsRecipientRequired": "Cada regra de notificação precisa de pelo menos um usuário, equipe ou endereço de e-mail para notificar.",
+          "notificationsTriggerRequired": "Cada regra de notificação precisa de pelo menos um gatilho: criação de um ticket, resposta do cliente, resposta de um cliente em um ticket sem responsável, um status ou escalonamento de ticket sem responsável.",
+          "notificationsRecipientRequired": "Cada regra de notificação precisa de pelo menos um usuário, equipe, endereço de e-mail ou canal de chat para notificar.",
           "notificationsFetchFailed": "Falha ao carregar as configurações de notificação",
           "notificationsStatusRemapFailed": "O quadro foi criado, mas o status de uma regra de notificação não pôde ser associado ao novo quadro. Adicione as regras de notificação novamente.",
           "inbound": "E-mail e respostas recebidas",
@@ -936,7 +936,51 @@
           "statuses": "Prioridades e status",
           "statusesHelp": "Prioridade padrão e os status de ticket deste quadro",
           "display": "Exibição e comportamento",
-          "displayHelp": "Cronômetro e tipo de quadro"
+          "displayHelp": "Cronômetro e tipo de quadro",
+          "notificationsTriggersLabel": "Gatilhos",
+          "notificationsOnCustomerReply": "Cliente responde a um ticket",
+          "notificationsEscalationLabel": "Escalonamento de tickets sem responsável",
+          "notificationsEscalationHelp": "Atribuir um ticket confirma o recebimento e interrompe os lembretes de tickets sem responsável.",
+          "notificationsEscalationThresholdLabel": "Limite (minutos)",
+          "notificationsEscalationRepeatLabel": "Repetir a cada (minutos)",
+          "notificationsEscalationRepeatPlaceholder": "Enviar uma vez",
+          "notificationsEscalationMaxRemindersLabel": "Máximo de lembretes",
+          "notificationsFiltersLabel": "Filtros",
+          "notificationsFilterOnlyUnassigned": "Somente quando sem responsável",
+          "notificationsFilterOnlyUnassignedPill": "Somente sem responsável",
+          "notificationsFilterExcludeAutomated": "Excluir alertas automatizados / RMM",
+          "notificationsFilterExcludeAutomatedHelp": "Ignorar tickets de ferramentas RMM, alertas de monitoramento, agendamentos recorrentes ou e-mails automatizados.",
+          "notificationsFilterExcludeAutomatedPill": "Excluir alertas automatizados",
+          "notificationsFilterPrioritiesLabel": "Prioridades",
+          "notificationsFilterNoPriorities": "Nenhuma prioridade de ticket está disponível para este quadro.",
+          "notificationsFilterCategoriesLabel": "Categorias",
+          "notificationsFilterNoCategoriesUnsaved": "As categorias podem ser selecionadas depois que o quadro for salvo.",
+          "notificationsFilterNoCategories": "Nenhuma categoria configurada para este quadro.",
+          "notificationsFilterOriginsLabel": "Origens do ticket",
+          "notificationsDeliveryChannelsLabel": "Canais de entrega",
+          "notificationsDeliverEmail": "Enviar e-mail",
+          "notificationsDeliverInApp": "Enviar no aplicativo e notificação push móvel",
+          "notificationsDeliveryChannelsHelp": "Desmarcar E-mail mantendo No aplicativo e notificação push móvel ativado entrega notificações push nativas do Alga Mobile sem lotar a caixa de entrada.",
+          "notificationsEscalationThresholdInvalid": "O limite de escalonamento para tickets sem responsável deve ser um número inteiro entre 5 e 10080 minutos.",
+          "notificationsEscalationRepeatInvalid": "O intervalo de repetição do escalonamento deve ficar em branco ou ser um número inteiro entre 5 e 10080 minutos.",
+          "notificationsEscalationMaxRemindersInvalid": "O máximo de lembretes de escalonamento deve ser um número inteiro entre 1 e 20.",
+          "notificationsDeliveryPathRequired": "Cada regra de notificação precisa de um canal de entrega ativo para seus destinatários (ative E-mail ou No aplicativo e notificação push móvel, ou adicione um canal de chat).",
+          "notificationsChatChannelsLabel": "Canais de chat",
+          "notificationsChatChannelsPlaceholder": "Adicionar um canal de chat...",
+          "notificationsChatChannelsSearchPlaceholder": "Pesquisar canais...",
+          "notificationsChatChannelsLimitPlaceholder": "Limite de canais atingido",
+          "notificationsChatChannelsLimitHelp": "Uma regra pode notificar no máximo {{max}} canais de chat.",
+          "notificationsChatChannelsAllSelected": "Todos os canais disponíveis foram adicionados.",
+          "notificationsChatChannelsNoMatches": "Nenhum canal correspondente encontrado.",
+          "notificationsChatChannelUnnamed": "Canal sem nome",
+          "notificationsChatChannelUnavailable": "Canal indisponível",
+          "notificationsChatChannelUnavailableBadge": "Indisponível",
+          "notificationsChatChannelSetupRequired": "Configuração necessária",
+          "notificationsChatChannelSetupRequiredHint": "É necessária configuração antes que os cartões possam ser entregues neste canal.",
+          "notificationsChatChannelRemove": "Remover {{channel}}",
+          "notificationsChatChannelMissingPermissions": "Permissões ausentes:",
+          "notificationsChatChannelOpenIntegrationSettings": "Configurações → Integrações → Comunicação",
+          "notificationsChatChannelsPrivacyNote": "As notificações de canal publicam um resumo do chamado em um canal compartilhado cuja participação é gerenciada na plataforma de chat."
         },
         "saveChanges": "Salvar alterações",
         "unsaved": "Não salvo",
@@ -968,8 +1012,8 @@
         "label": "Remetente de saída",
         "inboundWarning": "Este remetente é usado para e-mails enviados sobre tickets. As configurações de e-mail recebido não são alteradas.",
         "displayName": "Nome de exibição",
-        "save": "Guardar remetente",
-        "saved": "Remetente guardado",
+        "save": "Salvar remetente",
+        "saved": "Remetente salvo",
         "useDefault": "Usar padrão do chamado",
         "duplicateRoute": "Esta rota de remetente já existe.",
         "saveFailed": "Não foi possível salvar o remetente do chamado. Tente novamente."
@@ -1017,7 +1061,7 @@
         "cannedResponses_many": "respostas prontas do quadro"
       },
       "errors": {
-        "noCustomPriorities": "Esta organização não tem prioridades de ticket próprias, pelo que não é possível deixar de usar as prioridades ITIL num quadro. Crie primeiro uma prioridade."
+        "noCustomPriorities": "Esta organização não tem prioridades de ticket próprias, portanto não é possível deixar de usar as prioridades ITIL em um quadro. Crie primeiro uma prioridade."
       }
     },
     "priorities": {
@@ -1492,6 +1536,7 @@
         "secondaryColor": "Cor Secundária",
         "supportEmail": "E-mail de suporte",
         "supportPhone": "Telefone de suporte",
+        "supportContactDisplay": "Mostrar no portal do cliente",
         "heroGradient": "Gradiente do cabeçalho do painel",
         "sidebarStyle": "Cor do painel lateral",
         "sidebarColor": "Cor personalizada do painel lateral",
@@ -1499,7 +1544,7 @@
       },
       "help": {
         "companyName": "Isso será exibido no cabeçalho do portal do cliente",
-        "colorPalette": "São acentos sobre o tema da organização: a cor primária pinta botões, ligações e o banner de boas-vindas, a cor secundária a segunda metade do banner e os acentos de apoio, e o painel lateral adota a que escolher. Todas as outras superfícies — página, cartões, texto, contornos — vêm do tema em Definições → Aparência.",
+        "colorPalette": "São acentos sobre o tema da organização: a cor primária pinta botões, links e o banner de boas-vindas, a cor secundária a segunda metade do banner e os acentos de apoio, e o painel lateral adota a que você escolher. Todas as outras superfícies — página, cartões, texto, bordas — vêm do tema em Configurações → Aparência.",
         "companyLogo": "Recomendado: PNG ou SVG, máximo de 2 MB, fundo transparente",
         "companyLogoMsp": "Este logotipo também substitui a marca Alga no menu lateral MSP.",
         "companyLogoDark": "Opcional. Usado no painel lateral do portal e nas telas em modo escuro. Se ficar vazio, o logotipo da empresa é usado.",
@@ -1507,13 +1552,19 @@
         "companyLogoWideDark": "Opcional. Usado enquanto o fundo do painel lateral for escuro. Recorre ao logotipo largo.",
         "primaryColor": "Usado para botões, links e destaques",
         "secondaryColor": "Usado para acentos e ações secundárias",
-        "supportEmail": "Mostrado aos clientes em confirmações de compromissos e outros e-mails enviados como o endereço de contato para obter ajuda.",
-        "supportPhone": "Opcional. Exibido ao lado do e-mail de suporte em e-mails direcionados ao cliente.",
+        "supportEmail": "Usado em e-mails enviados, como confirmações de compromissos, e exibido no painel “Precisa de ajuda?” do portal do cliente quando você o seleciona ao lado. Se ficar vazio, o portal usa o e-mail do local da sua própria empresa.",
+        "supportPhone": "Opcional. Usado em e-mails direcionados ao cliente e exibido no painel “Precisa de ajuda?” do portal do cliente quando você o seleciona ao lado. Se ficar vazio, o portal usa o telefone do local da sua própria empresa.",
+        "supportContactDisplay": "Escolha o que o painel “Precisa de ajuda?” do portal do cliente mostra aos seus clientes. Nada é exibido até que você selecione uma linha. O endereço vem sempre do local da sua própria empresa.",
         "heroGradient": "Controla o gradiente do banner de boas-vindas no painel do cliente.",
         "sidebarStyle": "Aplica sua cor primária ou secundária ao painel lateral do portal do cliente.",
         "sidebarColor": "Qualquer cor que preferir. O painel usa um tom escurecido dela para que o texto claro do painel lateral continue legível.",
         "followTheme": "Quando ativado, o portal do cliente usa o tema escolhido em Configurações → Aparência. Quando desativado, as cores abaixo o substituem.",
         "followThemeActive": "As cores abaixo ficam salvas, mas não são aplicadas enquanto o portal seguir o tema da organização."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefone",
+        "email": "E-mail",
+        "address": "Endereço"
       },
       "cropHelp": "Arraste e amplie para escolher a parte mostrada no painel lateral do portal e em todas as molduras circulares. O seu logotipo largo não é alterado.",
       "cropHelpFromSquare": "Arraste e amplie para escolher a parte mostrada no painel lateral do portal e em todas as molduras circulares. Apenas a marca é alterada, então você pode ajustá-la novamente depois.",
@@ -1570,6 +1621,7 @@
       "navProjects": "Projetos",
       "navServiceRequests": "Solicitações de serviço",
       "navTickets": "Tickets",
+      "needHelp": "Precisa de ajuda?",
       "serviceRequests": "Solicitações de serviço",
       "upcomingShort": "Por vir",
       "upcomingVisits": "Próximas visitas",
@@ -1802,10 +1854,10 @@
         "navActive": "Tickets",
         "navMuted": "Relatórios",
         "headerTitle": "Tickets",
-        "cardTitle": "Impressora offline na receção",
+        "cardTitle": "Impressora offline na recepção",
         "cardBody": "Atribuído a Dana Reyes",
         "cardMuted": "Atualizado há 2 horas",
-        "primaryAction": "Guardar",
+        "primaryAction": "Salvar",
         "secondaryAction": "Atribuir",
         "ghostAction": "Cancelar",
         "surface": "Atividade recente"
@@ -1814,7 +1866,7 @@
     "whiteLabel": {
       "title": "Marca própria no aplicativo MSP",
       "description": "Envie seu logotipo uma vez. Ele substitui a marca Alga no menu lateral MSP, e o portal do cliente usa as mesmas imagens.",
-      "logoHelp": "A marca quadrada é usada sempre que o espaço é quadrado: no menu lateral recolhido e nas molduras circulares. Solte um logotipo largo num espaço quadrado e escolha qual parte se torna a marca; depois de enviar um logotipo largo, também pode recortar a marca diretamente a partir dele. O logotipo largo opcional substitui a marca e o nome no menu lateral expandido, então envie um que já contenha o nome da sua empresa. O menu lateral segue o próprio fundo: usa as variantes para fundos escuros quando o menu é escuro e as claras quando é claro, recorrendo à variante que você enviou.",
+      "logoHelp": "A marca quadrada é usada sempre que o espaço é quadrado: no menu lateral recolhido e nas molduras circulares. Solte um logotipo largo em um espaço quadrado e escolha qual parte se torna a marca; depois de enviar um logotipo largo, você também pode recortar a marca diretamente a partir dele. O logotipo largo opcional substitui a marca e o nome no menu lateral expandido, então envie um que já contenha o nome da sua empresa. O menu lateral segue o próprio fundo: usa as variantes para fundos escuros quando o menu é escuro e as claras quando é claro, recorrendo à variante que você enviou.",
       "cropHelp": "Arraste e amplie para escolher a parte mostrada no menu lateral recolhido e em todas as molduras circulares. O seu logotipo largo não é alterado.",
       "cropHelpFromSquare": "Arraste e amplie para escolher a parte mostrada no menu lateral recolhido e em todas as molduras circulares. Apenas a marca é alterada, então você pode ajustá-la novamente depois.",
       "linkDocument": {
@@ -1851,7 +1903,7 @@
       "discarded": "Pré-visualização descartada"
     },
     "unsaved": {
-      "notice": "Está a pré-visualizar um tema não guardado. Os restantes mantêm o tema guardado até o aplicar.",
+      "notice": "Você está pré-visualizando um tema não salvo. Os demais usuários continuam com o tema salvo até que você aplique este.",
       "save": "Aplicar a todos",
       "discard": "Descartar"
     },
@@ -2606,7 +2658,9 @@
         "invalidSpreadsheet": "Não foi possível ler essa planilha. Verifique se é um arquivo CSV ou XLSX válido e tente novamente.",
         "notAmpPackage": "Esse arquivo não é um pacote AMP. Envie um arquivo .amp.",
         "unsupportedAmpFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
-        "tooLarge": "Este upload é maior que o tamanho máximo permitido.",
+        "tooLarge": "Os pacotes de migração devem ter no máximo {{megabytes}} MB.",
+        "conversionTooLarge": "Os arquivos que precisam ser convertidos não podem passar de {{megabytes}} MB no total. Divida esta exportação em importações menores e envie uma após a outra.",
+        "packageRejected": "O pacote foi rejeitado e nenhum registro foi preparado. Corrija estes problemas no pacote de origem e envie-o novamente:",
         "sizeMismatch": "O upload não foi concluído. Tente novamente.",
         "noRecognizedHeaders": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e tente novamente.",
         "storageRejected": "O servidor rejeitou este upload. Peça ao administrador para verificar a configuração de tipos de arquivo do armazenamento.",
@@ -2615,14 +2669,42 @@
         "unknown": "O upload falhou. Tente novamente.",
         "loadJobs": "Não foi possível carregar os trabalhos de migração.",
         "loadJob": "Não foi possível carregar o trabalho de migração.",
+        "serverNoDetails": "O servidor não conseguiu concluir a solicitação e não retornou detalhes. Tente novamente em instantes.",
+        "serverNoDetailsReference": "O servidor não conseguiu concluir a solicitação e não retornou detalhes. Tente novamente em instantes. Se o problema continuar, informe ao suporte a referência {{reference}}.",
         "jobNotFound": "Trabalho de migração não encontrado.",
+        "priceBookInvalid": "Não foi possível criar a lista de preços. Verifique o nome, se a data de entrada em vigor é hoje ou posterior e se o nome já não é usado com outra data.",
+        "priceBookPermissionDenied": "Precisa de permissão para ver a faturação para importar uma lista de preços.",
+        "cwFilesInvalid": "Selecione os seis arquivos CSV do ConnectWise não vazios com os nomes documentados.",
+        "cwFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os seis nomes de arquivos CSV do ConnectWise listados.",
+        "mspFilesInvalid": "Selecione os oito arquivos não vazios com os nomes originais.",
+        "mspFeedMissing": "Feeds ausentes: {{files}}. Adicione esses arquivos e selecione novamente o conjunto completo.",
+        "mspFeedDuplicate": "Feeds duplicados: {{files}}. Selecione apenas um arquivo por feed, mesmo com formatos diferentes.",
+        "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais.",
+        "sourceFilesUnknown": "Alguns arquivos enviados não estão mais disponíveis: {{files}}. Selecione os arquivos novamente e repita o envio.",
+        "mspAccountInvalid": "Use de 1 a 80 letras, dígitos, pontos, sublinhados ou hífens, começando com uma letra ou um dígito.",
         "notAuthenticated": "Nenhum usuário autenticado encontrado.",
         "noTenant": "Nenhum tenant encontrado.",
         "configurationState": "A configuração não pode ser alterada enquanto o trabalho estiver no estado “{{state}}”.",
         "preflightState": "Não é possível executar a verificação prévia de um trabalho no estado “{{state}}”.",
         "cancelState": "Não é possível cancelar um trabalho no estado “{{state}}”.",
         "cleanPreflightRequired": "Somente um trabalho com verificação prévia sem erros pode ser executado. Execute a verificação primeiro.",
-        "schedulingFailed": "O agendamento do trabalho de migração foi concluído sem retornar um ID de trabalho."
+        "schedulingFailed": "O agendamento do trabalho de migração foi concluído sem retornar um ID de trabalho.",
+        "sourceTypeNotAllowed": "Esse tipo de arquivo não pode ser usado como origem da migração. Envie arquivos CSV, XLSX, JSON OData ou .amp.",
+        "uploadInterrupted": "O envio foi interrompido antes de terminar. Selecione os arquivos novamente e repita o envio.",
+        "unresolvedConflicts": "Todos os conflitos de reconciliação devem ser resolvidos antes de executar a migração.",
+        "stagedRecordNotFound": "Registro preparado para migração não encontrado.",
+        "invalidConflictResolution": "Resolução de conflito inválida.",
+        "conflictResolutionState": "As resoluções de conflito não podem ser alteradas enquanto a tarefa estiver no estado {{state}}.",
+        "fieldOverrideState": "As substituições de campo não podem ser alteradas enquanto a tarefa estiver no estado {{state}}."
+      },
+      "carried": {
+        "title": "Histórico mantido",
+        "description": "Contagens verificadas em relação aos registros salvos desta importação, incluindo os registros reutilizados em uma nova execução. Valores com falhas ou descartados são excluídos.",
+        "ticketCreatedAt": "Tickets que preservam a data de abertura original",
+        "ticketClosedAt": "Tickets que preservam a data de fechamento original",
+        "ticketSourceNumber": "Tickets que preservam o número do sistema de origem",
+        "commentCreatedAt": "Comentários que preservam a data original",
+        "commentAuthor": "Comentários que preservam o nome do autor"
       },
       "preflight": {
         "title": "Verificação prévia",
@@ -2632,7 +2714,10 @@
           "runFailed": "Não foi possível executar a verificação prévia.",
           "startMigration": "Não foi possível iniciar a migração.",
           "downloadCsv": "Não foi possível baixar o CSV da verificação prévia.",
-          "downloadJson": "Não foi possível baixar o JSON da verificação prévia."
+          "downloadJson": "Não foi possível baixar o JSON da verificação prévia.",
+          "loadRecords": "Falha ao carregar os registros preparados de reconciliação.",
+          "resolveConflict": "Falha ao salvar a resolução do conflito.",
+          "updateImporterWins": "Falha ao atualizar a substituição do campo."
         },
         "running": "Verificação prévia em execução…",
         "runAgain": "Executar a verificação prévia novamente",
@@ -2646,7 +2731,9 @@
           "entity": "Entidade",
           "staged": "Preparados",
           "toCreate": "A criar",
+          "matched": "Correspondidos",
           "toSkip": "A ignorar (já migrados)",
+          "conflicts": "Conflitos",
           "blocked": "Bloqueados"
         },
         "noStagedRecords": "Nenhum registro foi preparado a partir do pacote.",
@@ -2660,7 +2747,101 @@
         "runMigration": "Executar migração",
         "recordsAffected_one": "{{count}} registro afetado",
         "recordsAffected_other": "{{count}} registros afetados",
-        "sampleRecords": "Exemplos de registros:"
+        "sampleRecords": "Exemplos de registros:",
+        "blockedWithConflicts_one": "A migração não pode ser executada: {{count}} conflito pendente deve ser resolvido primeiro.",
+        "blockedWithConflicts_other": "A migração não pode ser executada: {{count}} conflitos pendentes devem ser resolvidos primeiro.",
+        "outcomes": {
+          "conflict": "Conflitos",
+          "matched": "Correspondentes",
+          "new": "Novos",
+          "skipped": "Ignorados"
+        },
+        "matchKeys": {
+          "identity_mapping": "Já migrado",
+          "serial": "Número de série",
+          "mac": "Endereço MAC",
+          "asset_tag": "Etiqueta de ativo",
+          "hostname_or_name": "Nome do host / nome",
+          "email": "E-mail",
+          "name": "Nome",
+          "name_and_address": "Nome e endereço",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "Gerenciado pelo RMM",
+          "importer_owned": "Gerenciado pelo importador",
+          "fill_empty": "Preencher vazios"
+        },
+        "fieldResolution": {
+          "keep_existing": "Manter existente",
+          "apply_incoming": "Usar valor importado"
+        },
+        "fields": {
+          "name": "Nome",
+          "serial_number": "Número de série",
+          "manufacturer": "Fabricante",
+          "model": "Modelo",
+          "asset_tag": "Etiqueta de ativo",
+          "purchase_date": "Data de compra",
+          "warranty_end_date": "Fim da garantia",
+          "purchase_cost": "Custo de compra",
+          "purchase_cost_currency": "Moeda de compra",
+          "order_number": "Número do pedido",
+          "vendor_id": "Fornecedor",
+          "notes_document_id": "Documento de notas",
+          "location_id": "Localização",
+          "contact_name_id": "Contato atribuído",
+          "status": "Status",
+          "url": "Site",
+          "phone": "Telefone",
+          "client_since": "Cliente desde",
+          "address_line2": "Endereço linha 2",
+          "state_province": "Estado / Província",
+          "postal_code": "CEP / Código postal",
+          "role": "Função / Cargo",
+          "work_phone": "Telefone comercial",
+          "mobile_phone": "Telefone celular",
+          "customAttribute": "Campo personalizado: {{name}}"
+        },
+        "records": {
+          "title": "Prévia de reconciliação",
+          "description": "Inspecione cada registro preparado por resultado planejado, resolva conflitos e escolha substituições por campo antes de executar a migração.",
+          "allEntities": "Todas as entidades",
+          "noConflicts": "Nenhum conflito pendente.",
+          "emptyGroup": "Nenhum registro preparado neste grupo.",
+          "columns": {
+            "record": "Registro",
+            "matchKey": "Chave de correspondência",
+            "target": "Registro de destino",
+            "competingTargets": "Registros conflitantes",
+            "actions": "Ações"
+          },
+          "stagedRecordBadge": "Registro preparado",
+          "tagClaimBadge": "Reserva de etiqueta",
+          "chooseTargetPlaceholder": "Escolher destino…",
+          "useTarget": "Usar destino",
+          "createNew": "Criar novo",
+          "skipRecord": "Ignorar",
+          "resetResolution": "Redefinir resolução",
+          "resolvedMatched": "Resolvido: destino correspondente",
+          "resolvedCreateNew": "Resolvido: criar novo",
+          "resolvedSkipped": "Resolvido: ignorado",
+          "fieldDifferencesCount_one": "{{count}} diferença de campo",
+          "fieldDifferencesCount_other": "{{count}} diferenças de campo",
+          "diffColumns": {
+            "field": "Campo",
+            "existing": "Existente",
+            "incoming": "Importado",
+            "ownership": "Propriedade",
+            "resolution": "Resolução",
+            "override": "Substituição"
+          },
+          "emptyValue": "Vazio",
+          "importerWins": "Importador prevalece",
+          "showingCount": "Exibindo {{shown}} de {{total}}",
+          "loadMore": "Carregar mais",
+          "loadingMore": "Carregando…"
+        }
       },
       "run": {
         "queued": "Migração na fila",
@@ -2823,17 +3004,16 @@
       },
       "upload": {
         "title": "Enviar pacote de migração",
-        "tooLarge": "Os pacotes de migração devem ter no máximo {{megabytes}} MB.",
         "fileLabel": "Pacote ou planilha",
-        "fileHint": "AMP (.amp) ou CSV/XLSX, até {{megabytes}} MB. As planilhas são convertidas em um pacote AMP antes da preparação dos registros; nada é importado até você executar a migração.",
+        "fileHint": "AMP (.amp) ou CSV/XLSX, até {{megabytes}} MB por arquivo. As planilhas e as exportações de origem são convertidas em segundo plano; nada é importado até executar a migração.",
+        "convertHint": "Os arquivos que precisam ser convertidos — planilhas e exportações do ConnectWise ou do MSP Manager — não podem passar de {{megabytes}} MB no total. Um pacote .amp já pronto não tem esse limite.",
         "entityLabel": "Os registros da planilha representam",
-        "rejected": "O pacote foi rejeitado e nenhum registro foi preparado. Corrija estes problemas no pacote de origem e envie-o novamente:",
-        "stagedWithDiagnostics": "Os registros do pacote foram preparados, mas alguns dados de origem precisam de atenção antes de executar a importação:",
-        "continueToConfigure": "Continuar para a configuração",
         "uploading": "Enviando…",
         "submit": "Enviar",
         "tableCaption": "(tabela: {{table}})",
-        "recordCaption": "(registro: {{recordId}})"
+        "recordCaption": "(registro: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) ou CSV/XLSX. As planilhas e as exportações de origem são convertidas em segundo plano; nada é importado até executar a migração.",
+        "progressOverall": "Enviados {{uploaded}} de {{total}} MB"
       },
       "detail": {
         "source": "Origem: {{system}}",
@@ -2845,7 +3025,77 @@
         "packageSuffix": "(pacote {{packageId}})",
         "inspectingRefresh": ". Esta visualização é atualizada automaticamente.",
         "rejectedBody": "Este pacote foi rejeitado durante a inspeção; nenhum registro foi preparado e nada será importado dele. Corrija o pacote no sistema de origem e envie um novo.",
-        "rejectionDetails": "Detalhes da rejeição"
+        "rejectionDetails": "Detalhes da rejeição",
+        "converting": "Os arquivos enviados estão sendo convertidos e validados em segundo plano",
+        "findings": "O que a validação encontrou",
+        "failureDetails": "Detalhes da falha",
+        "conversionNotes": "O que a conversão ignorou ou alterou",
+        "conversionNotesMore": "Mais {{notes}} não são exibidos."
+      },
+      "connectWise": {
+        "instructions": "Selecione juntos os seis arquivos CSV exportados do ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use os cabeçalhos de coluna documentados. As datas e os números originais dos chamados, as datas dos comentários, as referências a contatos e a visibilidade são preservados.",
+        "omissions": "Registros de tempo, contratos, faturas, anexos, documentos, quadros, técnicos e regras de fluxo de trabalho não são importados. Mapeie os status, prioridades e categorias dos chamados durante a configuração.",
+        "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do ConnectWise, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
+      },
+      "mspManager": {
+        "source": "Origem da importação",
+        "generic": "Pacote AMP ou CSV/XLSX genérico",
+        "instructions": "Selecione juntos os oito arquivos do MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantenha os nomes originais com .csv, .xlsx ou .json. Datas, números dos tickets, autores e visibilidade dos comentários são preservados.",
+        "workbook": "Você também pode selecionar uma única pasta de trabalho do Excel que os contenha em planilhas separadas. As planilhas são identificadas pelo nome ou, se tiverem nomes genéricos, pelas colunas.",
+        "omissions": "Users fornece apenas nomes de autores; nenhum usuário Alga é criado. Registros de tempo, anexos, itens da base de conhecimento (incluindo credenciais), serviços, faturas, projetos, filas e atribuições de técnicos não são importados.",
+        "accountLabel": "Chave da conta de origem",
+        "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do MSP Manager, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
+      },
+      "boardMapping": {
+        "selectBoard": "Selecione um quadro para ver seus status, prioridades e categorias válidos.",
+        "reset": "Quadro alterado. Selecione novamente os mapeamentos e padrões de status, prioridades e categorias.",
+        "defaultStatusId": "Status padrão para tickets sem status de origem",
+        "defaultPriorityId": "Prioridade padrão para tickets sem prioridade de origem",
+        "categories": "Mapeamento de categorias",
+        "categoryHint": "Opcional. Categorias de origem não mapeadas permanecem nos atributos do ticket.",
+        "defaultCategory": "Categoria padrão",
+        "category": "Categoria",
+        "subcategory": "Subcategoria"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Selecione um quadro de destino neste tenant.",
+        "BOARD_STATUS_INVALID": "O estado selecionado não é válido para o quadro de destino. Selecione-o novamente.",
+        "BOARD_PRIORITY_INVALID": "A prioridade selecionada não é válida para o quadro de destino. Selecione-a novamente.",
+        "BOARD_CATEGORY_INVALID": "A categoria selecionada não é válida para o quadro de destino. Selecione-a novamente.",
+        "BOARD_SUBCATEGORY_INVALID": "A subcategoria deve pertencer à categoria selecionada no quadro de destino.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "As datas do ticket não podem ser mantidas: devem ser válidas, não futuras, cronológicas e compatíveis com o estado associado. Será usada a hora da importação.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "A data do comentário não pode ser mantida: deve ser válida, não futura e igual ou posterior à abertura efetiva do ticket. Será usada a hora da importação.",
+        "CONTACT_LOCATION_NOT_APPLIED": "A localização do contato {{locationId}} não foi importada. O contato foi importado sem ela.",
+        "SOURCE_NUMBER_CONFLICT": "O número do ticket de origem está em conflito com um link existente. O ticket foi importado sem esse número.",
+        "PRODUCT_SKU_MATCHED": "O produto existente “{{productName}}” foi correspondido pelo SKU {{sku}}; ele não foi alterado.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "A aplicação da migração exige uma conexão direta com o PostgreSQL. Peça ao administrador para configurar DB_HOST_ADMIN e DB_PORT_ADMIN apontando para o PostgreSQL, e não para o PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "O contato de origem não foi importado. O comentário mantém o nome do autor de origem como texto.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "O contato de origem não foi importado e a origem não informa um nome de autor. O comentário fica sem atribuição de autor."
+      },
+      "sourceHistory": {
+        "title": "Histórico no pacote de origem",
+        "description": "Contagens antes da importação. Datas inválidas ou números em conflito podem não ser mantidos; consulte os avisos e resultados.",
+        "ticketCreatedAt": "Tickets com data de abertura",
+        "ticketClosedAt": "Tickets com data de fechamento",
+        "ticketSourceNumber": "Tickets com número de origem",
+        "commentCreatedAt": "Comentários com data",
+        "commentAuthor": "Comentários com informações do autor"
+      },
+      "conversion": {
+        "row": "Linha {{row}}",
+        "invalidValue": "Valor inválido em {{column}}; o valor foi omitido.",
+        "emptyRichText": "O texto formatado não contém texto legível e foi omitido.",
+        "richText": "Os textos formatados foram convertidos em texto simples. A formatação e as imagens incorporadas não são mantidas.",
+        "noUsers": "A exportação Users está ausente. Os autores usam o nome ou endereço do remetente de cada nota.",
+        "emptyRow": "A linha vazia foi ignorada.",
+        "missingRequired": "Faltam campos obrigatórios: {{columns}}. A linha foi ignorada.",
+        "duplicate": "Um ID de registro de origem repetido foi ignorado.",
+        "unmapped": "A coluna {{column}} foi mantida como valor de campo personalizado.",
+        "unresolved": "A referência {{column}} não corresponde a um registro exportado. Corrija-a antes de importar.",
+        "referenceCleared": "A referência {{column}} aponta para um registro que foi ignorado. A referência foi removida.",
+        "referencedRowSkipped": "A referência {{column}} aponta para um registro que foi ignorado. A linha foi ignorada.",
+        "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
+        "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido."
       },
       "entities": {
         "organizations": "Organizações",
@@ -2855,6 +3105,7 @@
         "ticket_comments": "Comentários de tickets",
         "assets": "Ativos",
         "products": "Produtos",
+        "catalog_prices": "Preços do catálogo",
         "vendor_products": "Lista de preços do fornecedor",
         "people": "Pessoas",
         "work_boards": "Quadros",
@@ -2964,6 +3215,7 @@
       },
       "states": {
         "uploaded": "Enviado",
+        "converting": "Convertendo",
         "inspecting": "Inspecionando",
         "needs_configuration": "Requer configuração",
         "rejected": "Rejeitado",
@@ -3011,7 +3263,27 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de locais sem os campos de endereço obrigatórios: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de ativos sem campos personalizados obrigatórios: {{count}}. Preencha esses campos ao editar os ativos.",
-        "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Registros com conflitos de reconciliação ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar.",
+        "ASSET_TAG_CONFLICT": "Registros com etiquetas de ativo em conflito ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar."
+      },
+      "failures": {
+        "memoryLimit": "Esta importação precisou de mais memória do que uma conversão pode usar. Divida a exportação em arquivos menores e tente novamente.",
+        "conversionTimeout": "A conversão desta importação demorou muito tempo e foi interrompida. Divida a exportação em arquivos menores e tente novamente.",
+        "conversionFailed": "Não foi possível converter esta importação. Verifique os arquivos de exportação e tente novamente.",
+        "workerUnavailable": "Esta instalação não pode executar a conversão de migrações. Peça ao administrador para verificar o processo de trabalho em segundo plano.",
+        "schedulingFailed": "Não foi possível iniciar a preparação. Envie os arquivos novamente e peça ao administrador para verificar o processo de trabalho em segundo plano.",
+        "preparationAbandoned": "A preparação desta importação parou antes de terminar, geralmente porque o processo de trabalho em segundo plano foi reiniciado. Envie os arquivos novamente.",
+        "packageRejected": "O pacote convertido não passou na validação. Nada foi preparado.",
+        "packageTooLarge": "O pacote convertido é maior do que esta instalação aceita. Divida a exportação em importações menores.",
+        "sourceUnreadable": "Não foi possível ler um dos arquivos enviados. Exporte-o novamente e repita o envio.",
+        "sourceMissing": "Os arquivos enviados não estão mais disponíveis. Envie-os novamente.",
+        "spreadsheetUnrecognized": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e envie-a novamente.",
+        "unsupportedFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
+        "noImportableRecords": "Esta importação não continha registros que pudessem ser preparados.",
+        "checksumMismatch": "O pacote armazenado foi alterado depois de ser validado, por isso nada foi preparado. Envie-o novamente.",
+        "stagingFailed": "Não foi possível preparar o pacote validado. Tente novamente.",
+        "unknown": "Não foi possível preparar esta importação."
       }
     },
     "jobDetails": {
@@ -3036,7 +3308,7 @@
         "storedFileId": "ID do arquivo armazenado",
         "documentId": "ID do documento",
         "documentAssociation": "Associação de documentos",
-        "clientAssociation": "Associação de Clientes",
+        "clientAssociation": "Associação de clientes",
         "associatedClient": "Cliente associado",
         "defaultClientContext": "Contexto do cliente padrão",
         "tenantClientFallback": "Fallback do cliente locatário",
@@ -3052,7 +3324,7 @@
         "noDuplicates": "Nenhuma duplicata foi detectada para este trabalho.",
         "noValues": "Sem valores"
       },
-      "truncated": "Mostrando os primeiros registros {{count}}. Baixe os resultados do trabalho para obter o histórico completo."
+      "truncated": "Mostrando os primeiros {{count}} registros. Baixe os resultados do trabalho para obter o histórico completo."
     },
     "messages": {
       "error": {
@@ -3136,7 +3408,6 @@
       "entityFallback": "esta função"
     },
     "adminDeleteDisabled": "As funções de administrador não podem ser excluídas porque são funções do sistema",
-    "seatRoleLocked": "A função Seat Technician é gerida pelos lugares em cogestão e não pode ser alterada.",
     "errors": {
       "createFailed": "Falha ao criar a função",
       "updateFailed": "Falha ao atualizar a função",
@@ -3588,7 +3859,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "As permissões da função de administrador não podem ser modificadas",
-      "seatRoleLocked": "A função Seat Technician é gerida pelos lugares em cogestão e não pode ser alterada.",
       "permissionsUpdated": "Permissões atualizadas com sucesso"
     },
     "title": "Gerenciar permissões",
@@ -4409,10 +4679,10 @@
       "missingFieldNamed": "Falta um campo obrigatório da função do usuário: {{field}}.",
       "nameRequired": "O nome da função é obrigatório.",
       "builtInRename": "Funções integradas não podem ser renomeadas.",
-      "seatRoleLocked": "A função Seat Technician é gerida pelos lugares em cogestão e não pode ser alterada.",
       "duplicateName": "Já existe uma função chamada \"{{name}}\" para este portal.",
       "lastMspAdmin": "Um tenant deve manter pelo menos um usuário MSP Admin ativo.",
-      "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta."
+      "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta.",
+      "managedRole": "Esta função é gerenciada por Co-managed IT e não pode ser alterada aqui."
     },
     "secrets": {
       "tenantContextMissing": "O contexto do tenant está ausente. Atualize a página e tente novamente.",
@@ -4493,37 +4763,37 @@
     }
   },
   "common": {
-    "saving": "A guardar…",
+    "saving": "Salvando...",
     "cancel": "Cancelar"
   },
   "loginPolicy": {
-    "title": "Política de início de sessão",
-    "description": "Controle como a equipa e os utilizadores do portal do cliente podem iniciar sessão, com palavra-passe ou início de sessão único. Estas regras são aplicadas no servidor.",
+    "title": "Política de login",
+    "description": "Controle como a equipe e os usuários do portal do cliente podem fazer login, com senha ou login único. Estas regras são aplicadas no servidor.",
     "requireSso": {
-      "title": "Exigir início de sessão único para a equipa do MSP",
-      "body": "Os utilizadores internos têm de iniciar sessão com Google, Microsoft ou o seu fornecedor Keycloak. O início de sessão com palavra-passe e a redefinição de palavra-passe ficam bloqueados, exceto para os administradores de emergência abaixo.",
-      "signOutWarning": "Ao ativar «Exigir início de sessão único», todos os utilizadores internos que iniciaram sessão com palavra-passe são desligados, exceto os administradores de emergência. Ativar um requisito de dois fatores não desliga ninguém; aplica-se no próximo início de sessão."
+      "title": "Exigir login único para a equipe do MSP",
+      "body": "Os usuários internos precisam fazer login com Google, Microsoft ou seu provedor Keycloak. O login com senha e a redefinição de senha ficam bloqueados, exceto para os administradores de emergência abaixo.",
+      "signOutWarning": "Ao ativar “Exigir login único”, todos os usuários internos que fizeram login com senha são desconectados, exceto os administradores de emergência. Ativar um requisito de dois fatores não desconecta ninguém; aplica-se no próximo login."
     },
     "require2faInternal": {
-      "title": "Exigir autenticação de dois fatores no início de sessão com palavra-passe da equipa do MSP",
-      "body": "À equipa sem autenticador será pedido que configure um no próximo início de sessão."
+      "title": "Exigir autenticação de dois fatores no login com senha da equipe do MSP",
+      "body": "Os membros da equipe sem autenticador serão solicitados a configurar um no próximo login."
     },
     "require2faClient": {
-      "title": "Exigir autenticação de dois fatores no início de sessão com palavra-passe do portal do cliente",
-      "body": "Aos utilizadores do portal do cliente sem autenticador será pedido que configurem um no próximo início de sessão. O requisito de início de sessão único nunca se aplica aos utilizadores do portal do cliente."
+      "title": "Exigir autenticação de dois fatores no login com senha do portal do cliente",
+      "body": "Os usuários do portal do cliente sem autenticador serão solicitados a configurar um no próximo login. O requisito de login único nunca se aplica aos usuários do portal do cliente."
     },
     "knownDeviceSkip": {
       "title": "Permitir que dispositivos conhecidos dispensem o código",
-      "body": "Aos utilizadores que confiaram num dispositivo não é pedido código nesse dispositivo. Os administradores de emergência precisam sempre de um código."
+      "body": "Os usuários que optaram por confiar em um dispositivo não precisam informar um código nesse dispositivo. Os administradores de emergência sempre precisam de um código."
     },
     "breakGlass": {
       "title": "Administradores de emergência",
-      "body": "Estes administradores podem continuar a iniciar sessão com palavra-passe quando o início de sessão único é exigido. Têm de ser administradores ativos com a autenticação de dois fatores ativada e precisam sempre de um código.",
-      "noEligible": "Sem administradores elegíveis. Um administrador tem de estar ativo e ter a autenticação de dois fatores ativada.",
-      "noLongerEligible": "Já não é elegível.",
+      "body": "Estes administradores ainda podem fazer login com senha quando o login único é exigido. Eles precisam ser administradores ativos com a autenticação de dois fatores ativada e sempre precisam de um código.",
+      "noEligible": "Nenhum administrador elegível. Um administrador precisa estar ativo e ter a autenticação de dois fatores ativada.",
+      "noLongerEligible": "Não é mais elegível.",
       "remove": "Remover",
       "reasons": {
-        "no_two_factor": "A autenticação de dois fatores foi redefinida ou está em falta.",
+        "no_two_factor": "A autenticação de dois fatores foi redefinida ou está ausente.",
         "inactive": "O usuário está desativado.",
         "not_admin": "O usuário não é mais administrador.",
         "not_internal": "O usuário não é um usuário interno.",
@@ -4531,24 +4801,24 @@
       }
     },
     "clientPortalSso": {
-      "title": "Opções de início de sessão do portal do cliente",
-      "body": "Escolha que fornecedores de início de sessão único aparecem na página de início de sessão do portal do cliente. Só são listados os fornecedores com que a sua organização pode iniciar sessão. O início de sessão com palavra-passe não é afetado.",
+      "title": "Opções de login do portal do cliente",
+      "body": "Escolha quais provedores de login único aparecem na página de login do portal do cliente. Somente os provedores que podem ser usados para fazer login na sua organização são listados. O login com senha não é afetado.",
       "providers": {
         "google": "Google",
         "azure-ad": "Microsoft",
         "keycloak": "Keycloak"
       },
-      "noneAvailable": "Não há fornecedores de início de sessão único configurados para a sua organização. Configure um nas definições de início de sessão único para o oferecer no portal do cliente."
+      "noneAvailable": "Não há provedores de login único configurados para a sua organização. Configure um nas configurações de login único para oferecê-lo no portal do cliente."
     },
     "guard": {
-      "sso_provider_required": "Configure pelo menos um fornecedor de início de sessão único antes de o exigir.",
-      "break_glass_required": "Selecione pelo menos um administrador de emergência antes de exigir o início de sessão único.",
-      "break_glass_invalid_user": "Os utilizadores de emergência têm de ser administradores ativos com a autenticação de dois fatores ativada.",
-      "client_portal_sso_provider_invalid": "Escolha apenas fornecedores de início de sessão único suportados."
+      "sso_provider_required": "Configure pelo menos um provedor de login único antes de exigir o login único.",
+      "break_glass_required": "Selecione pelo menos um administrador de emergência antes de exigir o login único.",
+      "break_glass_invalid_user": "Os usuários de emergência precisam ser administradores ativos com a autenticação de dois fatores ativada.",
+      "client_portal_sso_provider_invalid": "Escolha apenas provedores de login único suportados."
     },
     "errors": {
-      "load": "Não foi possível carregar a política de início de sessão.",
-      "save": "Não foi possível guardar a política de início de sessão."
+      "load": "Não foi possível carregar a política de login.",
+      "save": "Não foi possível salvar a política de login."
     }
   },
   "featureFlags": {
@@ -4832,7 +5102,7 @@
       "row": "{{used}} de {{limit}}",
       "label": "Principais de serviço",
       "seatNote": "Os principais de serviço não consomem licenças de usuário.",
-      "settingsLink": "Definições das contas de serviço",
+      "settingsLink": "Configurações dos principais de serviço",
       "blockedAccess": "O acesso à API e ao MCP é bloqueado abaixo do Pro.",
       "blockedCount": "{{used}} principais ativos bloqueados pelo plano"
     },
@@ -4840,15 +5110,15 @@
     "mcp": {
       "sharedLimit": "Os agentes MCP contam para o limite de principais de serviço: {{used}} de {{limit}} em uso.",
       "limitReached": "Você atingiu o limite de {{limit}} principais de serviço ativos. Desative ou remova um para adicionar um agente.",
-      "blockedAccess": "O acesso à API e ao MCP dos principais de serviço é bloqueado imediatamente abaixo do Pro. Os registos existentes continuam disponíveis para limpeza.",
-      "sharedLimitBlocked": "Os agentes MCP contam para o limite partilhado de principais de serviço: {{used}} de {{limit}}; os registos ativos estão bloqueados pelo plano."
+      "blockedAccess": "O acesso à API e ao MCP dos principais de serviço é bloqueado imediatamente abaixo do Pro. Os registros existentes continuam disponíveis para limpeza.",
+      "sharedLimitBlocked": "Os agentes MCP contam para o limite compartilhado de principais de serviço: {{used}} de {{limit}}; os registros ativos estão bloqueados pelo plano."
     },
     "kind": {
       "api": "API",
       "mcpAgent": "Agente MCP"
     },
     "seatNote": "Os principais de serviço não consomem licenças de usuário.",
-    "blockedAccess": "O acesso à API e ao MCP dos principais de serviço é bloqueado imediatamente abaixo do Pro. Os registos existentes continuam disponíveis para limpeza."
+    "blockedAccess": "O acesso à API e ao MCP dos principais de serviço é bloqueado imediatamente abaixo do Pro. Os registros existentes continuam disponíveis para limpeza."
   },
   "tagDisplay": {
     "title": "Exibir nos chips",
@@ -4911,5 +5181,15 @@
       "openMenu": "Abrir menu",
       "inactive": "Inativo"
     }
+  },
+  "managedRole": {
+    "badge": "Gerenciado por Co-managed IT",
+    "readOnlyNotice": "A Alga gerencia esta função. Nome, permissões e membros não podem ser alterados aqui.",
+    "scopeHint": "Para alterar a quais quadros e projetos um técnico tem acesso, edite o acordo de cogestão do cliente.",
+    "openArrangement": "Abrir Co-managed IT",
+    "permissionsLocked": "As permissões de {{role}} são gerenciadas por Co-managed IT e não podem ser alteradas aqui.",
+    "viewDetails": "Ver permissões",
+    "detailsTitle": "{{role}} (somente leitura)",
+    "assignedHint": "Atribuído por uma vaga de cogestão. Alterações de acesso são feitas no acordo do cliente."
   }
 }

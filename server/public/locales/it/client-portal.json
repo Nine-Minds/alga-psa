@@ -46,7 +46,11 @@
     "goToDashboard": "Vai al dashboard",
     "logoAlt": "Logo del portale clienti",
     "expandSidebar": "Espandi barra laterale",
-    "collapseSidebar": "Comprimi barra laterale"
+    "collapseSidebar": "Comprimi barra laterale",
+    "needHelp": {
+      "title": "Hai bisogno di aiuto?",
+      "trigger": "Mostra il contatto di supporto"
+    }
   },
   "devices": {
     "pageTitle": "I miei dispositivi",
@@ -155,7 +159,8 @@
           "_default": "Richiesta di servizio: {{name}}",
           "pending": "Richiesta di servizio inviata: {{name}}",
           "succeeded": "Richiesta di servizio completata: {{name}}",
-          "failed": "Richiesta di servizio fallita: {{name}}"
+          "failed": "Richiesta di servizio fallita: {{name}}",
+          "cancelled": "Richiesta di servizio annullata: {{name}}"
         },
         "appointment": {
           "_default": "Appuntamento: {{name}}",
