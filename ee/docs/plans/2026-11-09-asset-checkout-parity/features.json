@@ -36,7 +36,7 @@
   {
     "id": "F005",
     "description": "Checkout engine checkOut(item, holder, options) validates the item/holder pair, opens a ledger row, maintains current-holder columns and writes asset_history in one transaction",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A2"
     ]
@@ -44,7 +44,7 @@
   {
     "id": "F006",
     "description": "Checkout engine checkIn(checkout, options) closes the ledger row with actor, note and timestamp, clears current-holder columns, and writes asset_history",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A2"
     ]
@@ -52,7 +52,7 @@
   {
     "id": "F007",
     "description": "Engine refuses a second open checkout of an asset unless transfer is requested, and transfer checks in and out atomically",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A3"
     ]
@@ -76,7 +76,7 @@
   {
     "id": "F010",
     "description": "Checking out to a location sets assets.location_id to that location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A6"
     ]
@@ -93,7 +93,7 @@
   {
     "id": "F012",
     "description": "Check-in sets the asset status to the chosen status, defaulting to the tenant's first active available-kind status, and optionally sets the return location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A9"
     ]

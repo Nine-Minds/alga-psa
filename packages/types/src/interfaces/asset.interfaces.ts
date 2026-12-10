@@ -81,6 +81,10 @@ export interface Asset {
   location_id?: string | null;
   /** The one contact this asset is assigned to (portal asset scope). */
   contact_name_id?: string | null;
+  /** Direct holder kind from the checkouts ledger (contact, user, location, asset, client). */
+  holder_kind?: CheckoutHolderKind | null;
+  /** Direct holder ID from the checkouts ledger. */
+  holder_id?: string | null;
   /** Display name of the assigned contact; read-only, joined on read. */
   contact_name?: string | null;
   /** The group this asset belongs to, when it has one; read-only. */
@@ -789,6 +793,56 @@ export interface AssetAssignment {
   asset_tag?: string | null;
   asset_type?: string | null;
   asset_status?: string | null;
+}
+
+// Checkouts ledger (FR-A A1)
+export type CheckoutItemKind = 'asset' | 'license' | 'product';
+
+export type CheckoutHolderKind = 'contact' | 'user' | 'location' | 'asset' | 'client';
+
+export type CheckoutSource =
+  | 'manual'
+  | 'api'
+  | 'rmm'
+  | 'bundle'
+  | 'import'
+  | 'merge'
+  | 'system'
+  | 'request'
+  | 'receiving'
+  | 'delivery'
+  | 'staging';
+
+export type CheckoutState = 'requested' | 'open' | 'closed' | 'rejected';
+
+export type CheckoutAcceptanceState = 'not_required' | 'pending' | 'accepted' | 'declined';
+
+export interface Checkout {
+  tenant: string;
+  checkout_id: string;
+  item_kind: CheckoutItemKind;
+  item_id: string;
+  quantity: number;
+  holder_kind: CheckoutHolderKind;
+  holder_id: string;
+  /** Owning client of the item (never the borrower). */
+  client_id: string;
+  checked_out_at: string;
+  checked_out_by: string | null;
+  expected_checkin_at: string | null;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
+  checkout_note: string | null;
+  checkin_note: string | null;
+  source: CheckoutSource;
+  state: CheckoutState;
+  requested_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejection_note: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  acceptance_request_id: string | null;
+  origin_stock_location_id: string | null;
 }
 
 // Asset status registry (tenant-managed lifecycle list)
