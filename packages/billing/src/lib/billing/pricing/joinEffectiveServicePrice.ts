@@ -61,12 +61,9 @@ export function joinEffectiveServicePrice(
             rootTenantColumn: `${sourceAlias}.tenant`,
           },
         );
-        query.where(function () {
-          this.whereNull(`${sourceAlias}.price_book_id`).orWhereIn(
-            `${bookAlias}.status`,
-            ["scheduled", "superseded"],
-          );
-        });
+        query.whereRaw(
+          `(${sourceAlias}.price_book_id IS NULL OR ${bookAlias}.status IN ('scheduled', 'superseded'))`,
+        );
         query.where(`${sourceAlias}.currency_code`, options.currency);
         query.where(`${sourceAlias}.effective_date`, "<=", options.asOf);
       },

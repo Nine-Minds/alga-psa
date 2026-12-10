@@ -86,28 +86,9 @@ describe("joinEffectiveServicePrice / findServicesWithForeignPrimaryPrice", () =
   });
 
   it("joinEffectiveServicePrice filters to published rows via colocated left join without correlated EXISTS", () => {
-    const subWhereClauses: Array<{ nulls: string[]; inChecks: Array<{ col: string; vals: unknown[] }> }> = [];
     const subQuery: any = {
       whereRaw: vi.fn().mockReturnThis(),
-      where: vi.fn((colOrFn: unknown, opOrVal?: unknown, val?: unknown) => {
-        if (typeof colOrFn === "function") {
-          const nulls: string[] = [];
-          const inChecks: Array<{ col: string; vals: unknown[] }> = [];
-          const branch: any = {
-            whereNull: (col: string) => {
-              nulls.push(col);
-              return branch;
-            },
-            orWhereIn: (col: string, vals: unknown[]) => {
-              inChecks.push({ col, vals });
-              return branch;
-            },
-          };
-          colOrFn.call(branch);
-          subWhereClauses.push({ nulls, inChecks });
-        }
-        return subQuery;
-      }),
+      where: vi.fn().mockReturnThis(),
     };
     const db = {
       tenantJoin: vi.fn(),
@@ -126,7 +107,6 @@ describe("joinEffectiveServicePrice / findServicesWithForeignPrimaryPrice", () =
       currency: "USD",
     });
     expect(returned).toBe(baseQuery);
-    expect(subQuery.whereRaw).not.toHaveBeenCalled();
     expect(db.tenantJoin).toHaveBeenCalledWith(
       subQuery,
       "catalog_price_books as __esp_book",
@@ -137,12 +117,9 @@ describe("joinEffectiveServicePrice / findServicesWithForeignPrimaryPrice", () =
         rootTenantColumn: "__esp_source.tenant",
       },
     );
-    expect(subWhereClauses).toEqual([
-      {
-        nulls: ["__esp_source.price_book_id"],
-        inChecks: [{ col: "__esp_book.status", vals: ["scheduled", "superseded"] }],
-      },
-    ]);
+    expect(subQuery.whereRaw).toHaveBeenCalledWith(
+      "(__esp_source.price_book_id IS NULL OR __esp_book.status IN ('scheduled', 'superseded'))",
+    );
     expect(subQuery.where).toHaveBeenCalledWith("__esp_source.currency_code", "USD");
     expect(subQuery.where).toHaveBeenCalledWith("__esp_source.effective_date", "<=", "2026-06-01");
   });
@@ -154,10 +131,10 @@ describe("joinEffectiveServicePrice / findServicesWithForeignPrimaryPrice", () =
     joinPriceBookCreatedCatalogItems(db, query, "sc.tenant", "sc.service_id");
     const sql = query.toSQL().sql;
 
-    expect(sql).toContain('left join (select distinct "outcome"."tenant", "outcome"."target_entity_id"');
+    expect(sql).toContain('left join (select distinct on ("outcome"."tenant", "outcome"."target_entity_id") "outcome"."tenant", "outcome"."target_entity_id"');
     expect(sql).toContain('"pb_created"."tenant" = "sc"."tenant"');
     expect(sql).toContain('"sc"."service_id" = "pb_created"."target_entity_id"');
     // Must appear exactly once in the derived SELECT list to avoid ambiguous columns.
-    expect(sql.match(/select distinct "outcome"\."tenant", "outcome"\."target_entity_id" from/g)).toHaveLength(1);
+    expect(sql.match(/select distinct on \("outcome"\."tenant", "outcome"\."target_entity_id"\) "outcome"\."tenant", "outcome"\."target_entity_id" from/g)).toHaveLength(1);
   });
 });

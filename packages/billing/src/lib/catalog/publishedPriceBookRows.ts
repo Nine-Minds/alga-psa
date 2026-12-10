@@ -28,19 +28,20 @@ export function buildPriceBookCreatedCatalogItemQuery(
   db: ReturnType<typeof tenantDb>,
   serviceIds?: string[],
 ): Knex.QueryBuilder {
-  return db.tenantJoin(
-    db.table('migration_record_outcomes as outcome'),
+  const query = db.table('migration_record_outcomes as outcome');
+  db.tenantJoin(
+    query,
     'migration_jobs as job',
     'outcome.migration_job_id',
     'job.migration_job_id',
-  )
+  );
+  query
     .whereNotNull('job.price_book_id')
     .where({ 'outcome.action': 'created' })
     .whereIn('outcome.target_entity_type', ['product', 'service'])
-    .whereNotNull('outcome.target_entity_id')
-    .modify((builder) => {
-      if (serviceIds) builder.whereIn('outcome.target_entity_id', serviceIds);
-    })
+    .whereNotNull('outcome.target_entity_id');
+  if (serviceIds) query.whereIn('outcome.target_entity_id', serviceIds);
+  return query
     .distinct('outcome.target_entity_id')
     .select('outcome.target_entity_id');
 }
@@ -68,9 +69,20 @@ export function joinPriceBookCreatedCatalogItems(
   catalogServiceColumn: string,
   alias = 'pb_created',
 ): Knex.QueryBuilder {
-  const subquery = buildPriceBookCreatedCatalogItemQuery(db)
-    .clear('columns')
-    .distinct('outcome.tenant', 'outcome.target_entity_id');
+  const subquery = db.table('migration_record_outcomes as outcome');
+  db.tenantJoin(
+    subquery,
+    'migration_jobs as job',
+    'outcome.migration_job_id',
+    'job.migration_job_id',
+  );
+  subquery
+    .distinctOn(['outcome.tenant', 'outcome.target_entity_id'])
+    .select('outcome.tenant', 'outcome.target_entity_id')
+    .whereRaw('job.price_book_id IS NOT NULL')
+    .where({ 'outcome.action': 'created' })
+    .whereIn('outcome.target_entity_type', ['product', 'service'])
+    .whereRaw('outcome.target_entity_id IS NOT NULL');
 
   return db.tenantJoinSubquery(
     query,
