@@ -18,6 +18,7 @@ export const TEAMS_NOTIFICATION_CATEGORIES = [
   'approval_request',
   'escalation',
   'sla_risk',
+  'new_ticket',
 ] as const;
 export type TeamsNotificationCategory = typeof TEAMS_NOTIFICATION_CATEGORIES[number];
 

@@ -68,13 +68,13 @@
   {
     "id": "F012",
     "description": "Teams personal notification delivery (teamsNotificationDelivery.ts) fixes the customer_reply classification bug so MSP-facing ticket-comment-added (when metadata.authorType === 'client') and ticket-board-customer-reply deliver to MSP technicians, while client-portal ticket-comment-added-client is skipped.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {
     "id": "F013",
     "description": "Teams personal notification delivery adds new_ticket category and maps ticket-created and ticket-board-created to new_ticket, ticket-team-assigned and ticket-additional-agent-assigned to assignment, and ticket-board-unassigned-escalation to escalation.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S3"]
   },
   {

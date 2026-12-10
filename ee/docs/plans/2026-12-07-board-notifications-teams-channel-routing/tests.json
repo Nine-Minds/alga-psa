@@ -32,7 +32,7 @@
   {
     "id": "T006",
     "description": "Unit/integration (S3): Teams personal notification delivery classifies MSP customer-reply ticket-comment-added and ticket-board-customer-reply as customer_reply, skips client-portal ticket-comment-added-client, and maps ticket-created, ticket-board-created, ticket-team-assigned, ticket-additional-agent-assigned, and ticket-board-unassigned-escalation to their target categories.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F012", "F013"]
   },
   {

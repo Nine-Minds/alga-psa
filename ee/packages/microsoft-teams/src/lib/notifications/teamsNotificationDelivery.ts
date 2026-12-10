@@ -12,6 +12,7 @@ import {
 import { fetchMicrosoftGraphAppToken } from '../graphAuth';
 import { getMicrosoftGraphBaseUrl } from '../teams/microsoftEndpoints';
 import { buildTeamsNotificationDeepLinkFromPsaUrl } from '../teams/teamsDeepLinks';
+import type { TeamsNotificationCategory } from '../teams/teamsShared';
 import { sendBotActivity, type SendBotActivityInput } from '../teams/bot/teamsBotConnector';
 import { getLatestTeamsConversationReferenceImpl } from '../teams/bot/teamsConversationReferences';
 import {
@@ -19,13 +20,6 @@ import {
   type TeamsDeliveryDestinationType,
   type TeamsDeliveryErrorCode,
 } from './teamsDeliveryRecorder';
-
-type TeamsNotificationCategory =
-  | 'assignment'
-  | 'customer_reply'
-  | 'approval_request'
-  | 'escalation'
-  | 'sla_risk';
 
 type TeamsActivityType =
   | 'assignmentCreated'
@@ -97,10 +91,18 @@ export interface DeliverTeamsNotificationOptions {
 const ASSIGNMENT_TEMPLATE_NAMES = new Set([
   'ticket-assigned',
   'task-assigned',
+  'ticket-team-assigned',
+  'ticket-additional-agent-assigned',
 ]);
 
-const CUSTOMER_REPLY_TEMPLATE_NAMES = new Set([
-  'ticket-comment-added-client',
+const NEW_TICKET_TEMPLATE_NAMES = new Set([
+  'ticket-created',
+  'ticket-board-created',
+]);
+
+const ESCALATION_TEMPLATE_NAMES = new Set([
+  'sla-escalation',
+  'ticket-board-unassigned-escalation',
 ]);
 
 const SLA_RISK_TEMPLATE_NAMES = new Set([
@@ -167,6 +169,14 @@ function getNotificationSubtype(notification: TeamsNotificationInput): string {
   return normalizeString(notification.metadata.subtype);
 }
 
+function getNotificationAuthorType(notification: TeamsNotificationInput): string {
+  if (!notification.metadata || typeof notification.metadata !== 'object') {
+    return '';
+  }
+
+  return normalizeString(notification.metadata.authorType);
+}
+
 function getNotificationAttemptNumber(notification: TeamsNotificationInput): number {
   const metadata = notification.metadata && typeof notification.metadata === 'object'
     ? notification.metadata
@@ -198,11 +208,24 @@ export function classifyTeamsNotificationCategory(
     return 'assignment';
   }
 
-  if (CUSTOMER_REPLY_TEMPLATE_NAMES.has(templateName)) {
+  if (NEW_TICKET_TEMPLATE_NAMES.has(templateName)) {
+    return 'new_ticket';
+  }
+
+  // Client-portal comment notifications target external contacts, never MSP staff.
+  if (templateName === 'ticket-comment-added-client') {
+    return null;
+  }
+
+  if (templateName === 'ticket-board-customer-reply') {
     return 'customer_reply';
   }
 
-  if (templateName === 'sla-escalation' || subtype === 'sla-escalation') {
+  if (templateName === 'ticket-comment-added') {
+    return getNotificationAuthorType(notification) === 'client' ? 'customer_reply' : null;
+  }
+
+  if (ESCALATION_TEMPLATE_NAMES.has(templateName) || subtype === 'sla-escalation') {
     return 'escalation';
   }
 
@@ -220,6 +243,10 @@ export function classifyTeamsNotificationCategory(
 function mapCategoryToActivityType(category: TeamsNotificationCategory): TeamsActivityType {
   switch (category) {
     case 'assignment':
+      return 'assignmentCreated';
+    case 'new_ticket':
+      // Reuse an existing Teams app manifest activityType so already-installed
+      // tenant packages do not receive Graph 400 errors without a manifest update.
       return 'assignmentCreated';
     case 'customer_reply':
       return 'customerReplyReceived';
