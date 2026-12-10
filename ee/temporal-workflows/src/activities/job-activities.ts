@@ -284,6 +284,12 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler('process-threecx-chat');
   registerForwardedJobHandler('process-threecx-call-event');
   registerForwardedJobHandler('sync-threecx-phonebook-contact');
+  // Yeastar ring-time card events and the extension-map refresh, enqueued by
+  // the app's /api/telephony/yeastar/[tenantSlug]/events route. Same reason as
+  // the 3CX jobs above: the handlers reach the EE Yeastar lib and the
+  // telephony core, which are src-consumed, so they execute server-side.
+  registerForwardedJobHandler('process-yeastar-call-event');
+  registerForwardedJobHandler('refresh-yeastar-extensions');
   // Invoice bundling/delivery, enqueued from billing UI actions via the shared
   // enqueueImmediateJob seam. The handlers live server-side (StorageService,
   // PDF generation), so the worker forwards them like the jobs above.
