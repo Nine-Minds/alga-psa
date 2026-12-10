@@ -519,7 +519,7 @@ export function ContactBentoLayout({
           </div>
         ) : null}
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="flex flex-wrap items-start gap-3 min-w-0 flex-1">
+          <div className="flex flex-wrap items-start gap-3 min-w-[min(100%,18rem)] flex-1">
             <ContactAvatarUpload
               contactId={contact.contact_name_id}
               contactName={contact.full_name}
