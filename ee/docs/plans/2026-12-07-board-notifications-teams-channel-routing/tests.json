@@ -110,7 +110,7 @@
   {
     "id": "T019",
     "description": "UI component (S9): TeamsIntegrationSettings toggles channel_bot, new_ticket category, and change_status allowed action, displays Graph channel-discovery permission diagnostics, and invokes the Send test ticket card diagnostic flow.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F037"]
   },
   {

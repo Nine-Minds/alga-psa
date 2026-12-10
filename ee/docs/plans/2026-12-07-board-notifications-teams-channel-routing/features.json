@@ -218,13 +218,13 @@
   {
     "id": "F037",
     "description": "TeamsIntegrationSettings.tsx surfaces the channel_bot capability toggle, new_ticket notification category, change_status allowed action, Graph channel-discovery permission diagnostics, and a Send test ticket card channel diagnostic button.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["UX / UI Notes", "Implementation Stages & Slice Dependency Architecture > S9"]
   },
   {
     "id": "F038",
     "description": "docs/integrations/teams-setup.md removes stale paid-add-on copy and documents Team.ReadBasic.All / Channel.ReadBasic.All Graph permissions, channel app installation, and hosted multi-tenant bot activation steps.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Rollout / Migration", "Implementation Stages & Slice Dependency Architecture > S9"]
   }
 ]

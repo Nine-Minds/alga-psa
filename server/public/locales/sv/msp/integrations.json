@@ -3894,7 +3894,11 @@
           "saveChanges": "Spara ändringar",
           "saveDraft": "Spara utkast",
           "saving": "Sparar…",
-          "teamsActive": "Teams är aktivt"
+          "teamsActive": "Teams är aktivt",
+          "changeStatus": {
+            "label": "Ändra status",
+            "description": "Tillåt snabbåtgärder för att ändra ärendestatus."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3902,7 +3906,7 @@
             "label": "Aktivitetsaviseringar"
           },
           "channelBot": {
-            "description": "Tillåt att roboten svarar när den @omnämns i teamkanaler. Robotsvar (inklusive ärendedetaljer) är synliga för alla kanalmedlemmar.",
+            "description": "Tillåt boten att svara vid @omnämnanden och skicka proaktiva interaktiva ärendekort i teamkanaler. Kanalmeddelanden och ärendedetaljer är synliga för alla kanalmedlemmar.",
             "label": "Kanalrobot"
           },
           "groupChatBot": {
@@ -3997,6 +4001,10 @@
           "slaRisk": {
             "description": "Avisera tekniker när SLA-risktrösklar nås.",
             "label": "SLA-risk"
+          },
+          "newTicket": {
+            "label": "Nya ärenden",
+            "description": "Meddela tekniker när nya ärenden skapas."
           }
         },
         "package": {
@@ -4102,6 +4110,48 @@
             "userLinkage": "Länka ditt Microsoft-konto i dina profilinställningar.",
             "conversationReference": "Öppna AlgaPSA-roboten i Teams och skicka ett meddelande först. Försök sedan igen.",
             "deliveryFailure": "Granska det senaste Teams-leveransfelet och försök igen när orsaken har åtgärdats."
+          },
+          "channelReadiness": {
+            "title": "Kanalberedskap och testärendekort",
+            "description": "Verifiera kanalbotens konfiguration och Graph-behörigheter för kanalidentifiering och skicka ett interaktivt testärendekort till en Teams-kanal.",
+            "check": "Kontrollera kanalberedskap",
+            "checking": "Kontrollerar...",
+            "error": "Det gick inte att kontrollera Teams-kanalberedskapen",
+            "channelBotEnabled": "Kanalbot aktiverad",
+            "channelBotDisabled": "Kanalbot inaktiverad",
+            "installedChannels": "{{count}} installerade kanaler",
+            "noInstalledChannels": "Inga installerade kanaler ännu",
+            "permissionsTitle": "Graph-behörigheter för kanalidentifiering",
+            "remediationTitle": "Nästa steg"
+          },
+          "channelTest": {
+            "loadChannels": "Läs in kanaler",
+            "refreshChannels": "Uppdatera kanaler",
+            "loadingChannels": "Läser in kanaler...",
+            "channelLabel": "Målkanal i Teams",
+            "channelPlaceholder": "Välj en Teams-kanal",
+            "unnamedChannel": "Teams-kanal",
+            "sendButton": "Skicka testärendekort",
+            "sending": "Skickar...",
+            "botInstalledBadge": "Bot installerad",
+            "notInstalledBadge": "App inte installerad",
+            "notInstalledHint": "Installera AlgaPSA Teams-appen i detta team innan du skickar proaktiva ärendekort till kanalen.",
+            "empty": "Inga Teams-kanaler hittades ännu. Installera AlgaPSA-appen i ett team eller bevilja Team.ReadBasic.All och Channel.ReadBasic.All och uppdatera kanalerna.",
+            "errors": {
+              "loadChannels": "Det gick inte att läsa in Microsoft Teams-kanaler",
+              "sendCard": "Det gick inte att skicka Teams testärendekort"
+            },
+            "result": {
+              "sent": "Teams testärendekort skickat.",
+              "sentToChannel": "Teams testärendekort skickat till {{channel}}.",
+              "failed": "Teams testärendekort misslyckades.",
+              "integrationInactive": "Aktivera Teams-integrationen innan du skickar ett testärendekort.",
+              "capabilityDisabled": "Aktivera kanalbotfunktionen innan du skickar ett testärendekort.",
+              "missingChannelId": "Välj en Teams-kanal innan du skickar ett testärendekort.",
+              "duplicateDelivery": "Testärendekortet hoppades över som en dubblettleverans.",
+              "eeUnavailable": "Microsoft Teams-integrationen är endast tillgänglig i Enterprise Edition.",
+              "skipped": "Teams testärendekort hoppades över."
+            }
           }
         },
         "meetings": {
@@ -4149,7 +4199,8 @@
             "permissionGranted": "Beviljad",
             "permissionMissing": "Saknas",
             "bot": "Validera Bot Framework-anslutning",
-            "botOk": "Bot Framework-autentiseringsuppgifterna är giltiga ({{appId}})."
+            "botOk": "Bot Framework-autentiseringsuppgifterna är giltiga ({{appId}}).",
+            "channelDiscoveryTitle": "Behörigheter för kanalidentifiering (för Teams-kanalaviseringar)"
           },
           "activationBlocked": "Validera Microsoft-profilen ovan innan du aktiverar Teams.",
           "step": {
@@ -4223,7 +4274,8 @@
             "customer_reply": "Kundsvar",
             "approval_request": "Begäran om godkännande",
             "escalation": "Eskalering",
-            "sla_risk": "SLA-risk"
+            "sla_risk": "SLA-risk",
+            "new_ticket": "Nytt ärende"
           }
         },
         "auditLog": {
