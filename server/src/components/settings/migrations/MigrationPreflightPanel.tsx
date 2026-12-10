@@ -228,33 +228,45 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                     <TableHead>{t('importExport.migration.preflight.columns.entity', { defaultValue: 'Entity' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.staged', { defaultValue: 'Staged' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toCreate', { defaultValue: 'To create' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.matched', { defaultValue: 'Matched' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip (already migrated)' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.conflicts', { defaultValue: 'Conflicts' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.blocked', { defaultValue: 'Blocked' })}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {report.plan.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
                         {t('importExport.migration.preflight.noStagedRecords', { defaultValue: 'The package staged no records.' })}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    report.plan.map((entityPlan) => (
-                      <TableRow key={entityPlan.entityType}>
-                        <TableCell className="font-medium text-foreground">
-                          {migrationEntityLabel(entityPlan.entityType, t)}
-                        </TableCell>
-                        <TableCell className="text-right">{entityPlan.stagedCount}</TableCell>
-                        <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
-                        <TableCell className="text-right">{entityPlan.toSkipIdentityMapped}</TableCell>
-                        <TableCell
-                          className={`text-right ${entityPlan.blocked > 0 ? 'font-medium text-destructive' : ''}`}
-                        >
-                          {entityPlan.blocked}
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    report.plan.map((entityPlan) => {
+                      const matchedCount = entityPlan.matched ?? 0;
+                      const conflictCount = entityPlan.conflicts ?? 0;
+                      return (
+                        <TableRow key={entityPlan.entityType}>
+                          <TableCell className="font-medium text-foreground">
+                            {migrationEntityLabel(entityPlan.entityType, t)}
+                          </TableCell>
+                          <TableCell className="text-right">{entityPlan.stagedCount}</TableCell>
+                          <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
+                          <TableCell className="text-right">{matchedCount}</TableCell>
+                          <TableCell className="text-right">{entityPlan.toSkipIdentityMapped}</TableCell>
+                          <TableCell
+                            className={`text-right ${conflictCount > 0 ? 'font-medium text-destructive' : ''}`}
+                          >
+                            {conflictCount}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right ${entityPlan.blocked > 0 ? 'font-medium text-destructive' : ''}`}
+                          >
+                            {entityPlan.blocked}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>

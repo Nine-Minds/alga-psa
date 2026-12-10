@@ -2703,7 +2703,9 @@
           "entity": "Entità",
           "staged": "Preparati",
           "toCreate": "Da creare",
+          "matched": "Abbinati",
           "toSkip": "Da saltare (già migrati)",
+          "conflicts": "Conflitti",
           "blocked": "Bloccati"
         },
         "noStagedRecords": "Nessun record preparato dal pacchetto.",
@@ -3136,7 +3138,9 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Record senza organizzazione ({{entity}}): {{count}}. Configura un cliente predefinito per questi record.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Record delle sedi privi dei campi indirizzo obbligatori: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Record degli asset privi dei campi personalizzati obbligatori: {{count}}. Completa questi campi durante la modifica degli asset.",
-        "AMP_UNKNOWN_TABLE": "La tabella «{{table}}» non fa parte di AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "La tabella «{{table}}» non fa parte di AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Record con conflitti di riconciliazione ({{entity}}): {{count}}. Correggi i dati di origine prima di applicare.",
+        "ASSET_TAG_CONFLICT": "Record con tag asset in conflitto ({{entity}}): {{count}}. Correggi i dati di origine prima di applicare."
       },
       "failures": {
         "memoryLimit": "Questa importazione ha richiesto più memoria di quella consentita a una conversione. Suddividere l’esportazione in file più piccoli e riprovare.",

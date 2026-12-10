@@ -143,6 +143,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     name: REQUIRED_TEXT,
     asset_type_name: BOUNDED_TEXT,
     tag: BOUNDED_TEXT,
+    asset_tag: BOUNDED_TEXT,
     warranty_ends_on: DATE_ONLY,
     assignee_package_record_id: NULLABLE_OPAQUE_ID,
     notes_document_package_record_id: NULLABLE_OPAQUE_ID,

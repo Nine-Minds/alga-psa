@@ -2703,7 +2703,9 @@
           "entity": "Entiteit",
           "staged": "Klaargezet",
           "toCreate": "Aan te maken",
+          "matched": "Gekoppeld",
           "toSkip": "Over te slaan (al gemigreerd)",
+          "conflicts": "Conflicten",
           "blocked": "Geblokkeerd"
         },
         "noStagedRecords": "Het pakket heeft geen records klaargezet.",
@@ -3136,7 +3138,9 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
-        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Corrigeer de brongegevens voordat u toepast.",
+        "ASSET_TAG_CONFLICT": "Records met conflicterende assettags ({{entity}}): {{count}}. Corrigeer de brongegevens voordat u toepast."
       },
       "failures": {
         "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",

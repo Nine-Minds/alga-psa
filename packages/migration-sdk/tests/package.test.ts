@@ -284,6 +284,40 @@ describe('AMP validator attacks', () => {
     expect(validateAmpPackage(path).valid).toBe(true);
   });
 
+  it('accepts AMP 2.0/2.1 packages whose assets table omits the additive asset_tag column', () => {
+    const path = nextPath();
+    buildSamplePackage(path);
+    const db = rawDb(path);
+    db.exec('ALTER TABLE assets DROP COLUMN asset_tag');
+    db.close();
+    const result = validateAmpPackage(path);
+    expect(result.diagnostics.some((d) => d.code === 'AMP_SCHEMA_MISMATCH')).toBe(false);
+
+    const reader = new AmpSqliteReader(path);
+    try {
+      const assets = reader.allRows('assets');
+      expect(assets).toHaveLength(1);
+      expect(assets[0].name).toBe('Edge Firewall');
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('round-trips assets carrying asset_tag through builder, validator, and reader', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.assets = [{ ...rows.assets![0], asset_tag: 'SNIPE-0042' }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    const result = validateAmpPackage(path);
+    expect(result.valid).toBe(true);
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('assets')[0].asset_tag).toBe('SNIPE-0042');
+    } finally {
+      reader.close();
+    }
+  });
+
   it('rejects a table whose columns deviate from the spec', () => {
     const result = buildWith((path) => {
       const db = rawDb(path);
