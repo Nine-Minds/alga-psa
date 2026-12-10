@@ -213,7 +213,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const { t: tValidation } = useTranslation('common');
   const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
   const { renderDocuments } = useDocumentsCrossFeature();
-  const [editedClient, setEditedClient] = useState<IClient>(client);
+  const [editedClient, setEditedClient] = useState<IClient>(() => ({
+    ...client,
+    client_type: client.client_type || 'company',
+  }));
   // `client` is a prop and does not advance after this component saves. Keep
   // the comparison baseline current so a later save is compared to last save.
   const savedClientRef = useRef(client);
@@ -727,8 +730,23 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   }, [client?.client_id]);
 
-  // Combined Initial Load Logic
+  // Combined Initial Load Logic — sync when switching clients or receiving a
+  // fresher server snapshot, without letting an older/same-timestamp RSC
+  // refresh (e.g., from a ?tab=details URL sync) clobber a newer local save.
   useEffect(() => {
+    const toTimestampMs = (value: unknown): number => {
+      if (value instanceof Date) return value.getTime();
+      if (typeof value === 'string' || typeof value === 'number') return Date.parse(String(value));
+      return NaN;
+    };
+    const saved = savedClientRef.current;
+    if (saved && saved.client_id === client.client_id) {
+      const incomingMs = toTimestampMs(client.updated_at);
+      const savedMs = toTimestampMs(saved.updated_at);
+      if (Number.isFinite(incomingMs) && Number.isFinite(savedMs) && incomingMs <= savedMs) {
+        return;
+      }
+    }
     setEditedClient({
       ...client,
       client_type: client.client_type || 'company'

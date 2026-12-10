@@ -462,4 +462,45 @@ describe('ClientDetails header edit button and client:update gating', () => {
     const toolbar = container.querySelector('[data-client-header-actions]');
     expect(toolbar).not.toContainElement(openInNewTabButton);
   });
+
+  it('ignores stale same-client prop snapshots from in-flight ?tab= RSC refreshes while applying fresher or different clients', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+
+    const newerClient = {
+      ...baseClient,
+      client_name: 'Acme Holdings',
+      updated_at: '2026-12-10T15:05:00.000Z',
+    } as unknown as IClient;
+    const staleClient = {
+      ...baseClient,
+      client_name: 'Acme Corp',
+      updated_at: '2026-12-10T15:00:00.000Z',
+    } as unknown as IClient;
+    const freshestClient = {
+      ...baseClient,
+      client_name: 'Acme International',
+      updated_at: '2026-12-10T15:10:00.000Z',
+    } as unknown as IClient;
+    const otherClient = {
+      ...baseClient,
+      client_id: 'client-2',
+      client_name: 'Beta LLC',
+      updated_at: '2026-12-10T14:00:00.000Z',
+    } as unknown as IClient;
+
+    const { rerender } = render(<ClientDetails id="client-details" client={newerClient} />);
+    expect(screen.getByRole('heading', { name: 'Acme Holdings' })).toBeInTheDocument();
+
+    // Older timestamp for same client must not clobber the newer heading.
+    rerender(<ClientDetails id="client-details" client={staleClient} />);
+    expect(screen.getByRole('heading', { name: 'Acme Holdings' })).toBeInTheDocument();
+
+    // Newer timestamp for same client syncs normally.
+    rerender(<ClientDetails id="client-details" client={freshestClient} />);
+    expect(screen.getByRole('heading', { name: 'Acme International' })).toBeInTheDocument();
+
+    // Different client_id always syncs regardless of timestamp.
+    rerender(<ClientDetails id="client-details" client={otherClient} />);
+    expect(screen.getByRole('heading', { name: 'Beta LLC' })).toBeInTheDocument();
+  });
 });
