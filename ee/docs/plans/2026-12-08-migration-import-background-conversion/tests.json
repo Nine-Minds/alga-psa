@@ -131,7 +131,7 @@
       "F039"
     ],
     "implemented": true,
-    "verificationNote": "Review follow-up: streamingParity and diagnosticCounts: 6 passing tests, including true totals across the real worker-thread protocol."
+    "verificationNote": "Review F3/F4/F5: streamingParity, csv, csvErrorPositions: 18 passing tests. SDK attachment indexing and disk ordering regressions pass, including query-plan assertions and diagnostic totals."
   },
   {
     "id": "T014",
@@ -142,7 +142,7 @@
       "F037"
     ],
     "implemented": true,
-    "verificationNote": "Prior runtime evidence retained in .verification-mc3/retry/evidence.log: 198833519-byte source, legacy OOM at 768 MiB, streaming peak sampled heap 42225168 bytes under 2 CPU/2 GiB. Not rerun in this review follow-up."
+    "verificationNote": "Prior runtime evidence is .verification-mc3/current/evidence.log: 198833519-byte source, legacy OOM at 768 MiB, streaming sampled heap 42136648 bytes, RSS 297033728 bytes. NOT VERIFIED - missing provisioned slot for a runtime rerun of this revision."
   },
   {
     "id": "T015",

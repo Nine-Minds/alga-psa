@@ -1,3 +1,4 @@
+import { SqliteRecordOrder } from './recordOrder';
 import { createHash } from 'node:crypto';
 import { rewriteAmpContent } from './content';
 import { existsSync, openSync, readSync, closeSync, statSync } from 'node:fs';
@@ -343,9 +344,15 @@ export function validateAmpPackage(
     const attachmentRows = { [Symbol.iterator]: () => presentTables.includes('attachments') ? reader.readRows('attachments') : [][Symbol.iterator]() };
     const attachmentIndex = new Map<string, number>();
     db.exec('CREATE TEMP TABLE amp_attachment_index (sha TEXT PRIMARY KEY, size INTEGER) WITHOUT ROWID');
+    db.exec('CREATE TEMP TABLE amp_file_attachments (id TEXT PRIMARY KEY, count INTEGER, size INTEGER) WITHOUT ROWID');
+    const indexFileAttachment = db.prepare('INSERT INTO amp_file_attachments VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET count = count + 1, size = MAX(size, excluded.size)');
+    const fileAttachment = db.prepare('SELECT count, size FROM amp_file_attachments WHERE id = ?');
     const previousAttachment = db.prepare('SELECT size FROM amp_attachment_index WHERE sha = ?');
     const saveAttachment = db.prepare('INSERT OR REPLACE INTO amp_attachment_index VALUES (?, ?)');
     for (const row of attachmentRows) {
+      // Count every owner row, including malformed attachments, just as the
+      // original owner grouping did. This lookup must never scan attachments.
+      if (row.entity_type === 'files' && typeof row.entity_package_record_id === 'string') indexFileAttachment.run(row.entity_package_record_id, row.size);
       const sha = row.sha256;
       const size = row.size;
       if (typeof sha !== 'string' || !/^[a-f0-9]{64}$/.test(sha) || !Number.isSafeInteger(size) || Number(size) < 0 || Number(size) > limits.attachmentBytes) {
@@ -364,7 +371,7 @@ export function validateAmpPackage(
       else if (reader.attachmentSize(sha) !== Number(size)) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Attachment ${sha} size does not match its ZIP content.`, table: 'attachments', recordId: String(row.package_record_id ?? '') });
     }
     for (const file of entityRows.files ?? []) {
-      const indexed = presentTables.includes('attachments') ? db.prepare("SELECT COUNT(*) AS count, MAX(size) AS size FROM attachments WHERE entity_type = 'files' AND entity_package_record_id = ?").get(file.package_record_id) as { count: number; size: unknown } : undefined;
+      const indexed = fileAttachment.get(file.package_record_id) as { count: number; size: unknown } | undefined;
       if (indexed?.count !== 1 || indexed.size !== file.size) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'A file record must own exactly one attachment of the same size.', table: 'files', recordId: String(file.package_record_id) });
     }
     const attachmentHash = createHash('sha256');
@@ -372,7 +379,8 @@ export function validateAmpPackage(
     const indexedHash = attachmentHash.digest('hex');
     if (manifest?.attachments_sha256 !== indexedHash) diagnostics.push({ code: 'AMP_HASH_MISMATCH', message: 'attachments_sha256 does not match the canonical attachment index.', field: 'attachments_sha256' });
     const contentDigests = reader.attachmentDigests();
-    if (contentDigests.length !== attachmentIndex.size || contentDigests.some((digest) => !attachmentIndex.has(digest))) {
+    const indexedCount = Number((db.prepare('SELECT COUNT(*) AS count FROM amp_attachment_index').get() as { count: number }).count);
+    if (contentDigests.length !== indexedCount || contentDigests.some((digest) => !attachmentIndex.has(digest))) {
       diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'ZIP attachment entries do not exactly match the attachment index.', table: 'attachments' });
     }
     const exclusions = { [Symbol.iterator]: () => presentTables.includes('exclusions') ? reader.readRows('exclusions') : [][Symbol.iterator]() };
@@ -697,27 +705,16 @@ function validateAuxiliaryTables(
   }
 }
 
-/** Kahn's algorithm on disk: memory is bounded even for a very long chain. */
+/** Batched disk queue: no per-file scan or per-node JS graph. */
 function hasReferenceCycle(reader: AmpSqliteReader, table: AmpEntityType, columns: string[]): boolean {
-  const db = reader.validationDatabase;
-  db.exec('DROP TABLE IF EXISTS temp.amp_edges; DROP TABLE IF EXISTS temp.amp_ready; CREATE TEMP TABLE amp_edges (child TEXT, parent TEXT); CREATE INDEX amp_edges_parent ON amp_edges(parent); CREATE INDEX amp_edges_child ON amp_edges(child); CREATE TEMP TABLE amp_ready (id TEXT PRIMARY KEY) WITHOUT ROWID');
-  for (const column of columns) db.exec(`INSERT INTO amp_edges SELECT r.package_record_id, r."${column}" FROM ${table} r JOIN amp_ids target ON target.table_name = '${table}' AND target.id = r."${column}" WHERE r."${column}" IS NOT NULL AND r."${column}" != ''`);
-  db.exec('INSERT OR IGNORE INTO amp_ready SELECT DISTINCT parent FROM amp_edges e WHERE NOT EXISTS (SELECT 1 FROM amp_edges p WHERE p.child = e.parent)');
-  const ready = db.prepare('SELECT id FROM amp_ready LIMIT 1');
-  const removeEdges = db.prepare('DELETE FROM amp_edges WHERE parent = ?');
-  const removeReady = db.prepare('DELETE FROM amp_ready WHERE id = ?');
-  const enqueue = db.prepare('INSERT OR IGNORE INTO amp_ready SELECT ? WHERE NOT EXISTS (SELECT 1 FROM amp_edges WHERE child = ?)');
-  // A disk queue for children avoids retaining a star graph in JS.
-  db.exec('CREATE TEMP TABLE amp_children (id TEXT PRIMARY KEY) WITHOUT ROWID');
-  let row: { id: string } | undefined;
-  while ((row = ready.get() as { id: string } | undefined)) {
-    db.prepare('INSERT OR IGNORE INTO amp_children SELECT child FROM amp_edges WHERE parent = ?').run(row.id);
-    removeEdges.run(row.id);
-    removeReady.run(row.id);
-    for (const child of db.prepare('SELECT id FROM amp_children').iterate()) enqueue.run(child.id, child.id);
-    db.exec('DELETE FROM amp_children');
-  }
-  const cycle = Boolean(db.prepare('SELECT 1 FROM amp_edges LIMIT 1').get());
-  db.exec('DROP TABLE amp_edges; DROP TABLE amp_ready; DROP TABLE amp_children');
-  return cycle;
+  const order = new SqliteRecordOrder(reader.validationDatabase);
+  try {
+    order.appendTable(table, columns);
+    order.begin();
+    while (order.take(500).length) { /* bounded IDs, set-based graph updates */ }
+    return false;
+  } catch (error) {
+    if (error instanceof Error && error.message === 'AMP self-reference cycle') return true;
+    throw error;
+  } finally { order.close(); }
 }

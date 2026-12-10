@@ -73,18 +73,30 @@ async function* csvCells(path: string): AsyncGenerator<string[]> {
   const source = createReadStream(path, { encoding: 'utf8', highWaterMark: 64 * 1024 });
   let parser: Papa.Parser | undefined, pending: string[][] | undefined, failure: Error | undefined;
   let done = false;
+  let parsedRows = 0;
   let wake: (() => void) | undefined;
   Papa.parse<string[]>(source, {
-    header: false, skipEmptyLines: 'greedy',
+    // Keep empty records until after counting: Papa quote errors use the raw
+    // chunk row index, before its skipEmptyLines filtering.
+    header: false, skipEmptyLines: false,
+    delimiter(input) {
+      // Delimiter guessing must still ignore blanks, as the collecting parser
+      // did. Counting raw records below must not change that heuristic.
+      const guess = Papa.parse(input, { skipEmptyLines: 'greedy', preview: 10 });
+      const error = guess.errors.find(error => error.code === 'UndetectableDelimiter');
+      if (error) failure = new Error(`Could not parse CSV file ${path}: ${error.message}`);
+      return guess.meta.delimiter;
+    },
     chunk(result, handle) {
       parser = handle;
       handle.pause();
       if (result.errors.length) {
         const first = result.errors[0];
-        const location = first.row === undefined ? '' : ` (data row ${first.row + 1})`;
+        const location = first.row === undefined ? '' : ` (data row ${parsedRows + first.row + 1})`;
         failure = new Error(`Could not parse CSV file ${path}: ${first.message}${location}`);
       }
-      pending = result.data;
+      parsedRows += result.data.length;
+      pending = result.data.filter(cells => cells.join('').trim().length > 0);
       wake?.();
     },
     complete() { done = true; wake?.(); },

@@ -362,7 +362,8 @@
     "prdRefs": [
       "FR17"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F3: chunk-relative Papa quote errors now include all preceding raw records, including skipped blanks; delimiter detection still uses the original greedy-empty heuristic."
   },
   {
     "id": "F037",
@@ -382,7 +383,8 @@
     "prdRefs": [
       "FR18"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F4: attachment owner counts use a primary-keyed temporary index; cycle detection uses a batched disk queue with indexed parent probes."
   },
   {
     "id": "F039",
@@ -403,7 +405,7 @@
       "FR19"
     ],
     "implemented": true,
-    "verificationNote": "Review follow-up: row-origin metadata uses explicit aliases; fixture parity retained."
+    "verificationNote": "Review F3/F5: three fixture parity cases pass; four multi-chunk quote-error cases match whole-parser positions; missing ZIP digest again emits the exact-index finding."
   },
   {
     "id": "F041",

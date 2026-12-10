@@ -178,6 +178,10 @@ SQLite batches, then validates using disk-backed identity lookups and streaming
 content hashes. The conversion thread retains its 768 MiB resource limit; the
 former 64 MiB source-selection cap is removed. JSON/XLSX remain whole-file.
 The `convert-stream` benchmark measures this production connector path.
+CSV parser diagnostics retain whole-input record positions across chunks,
+including blank records. Validation uses indexed attachment-owner counts and a
+batched disk dependency queue, so workspace files and reply graphs do not add
+full-table scans per record.
 
 AMP imports allow 5,000,000 rows per entity and 20,000,000 per package; workspace
 export remains capped at 500,000 per entity. Storage policy bounds uploaded

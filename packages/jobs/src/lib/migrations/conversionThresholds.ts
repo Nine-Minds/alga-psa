@@ -15,13 +15,12 @@
  * Memory ceiling for the conversion worker thread
  * (`resourceLimits.maxOldGenerationSizeMb`).
  *
- * The benchmark's conversion holds every mapped row in memory, costing about
- * 5.4 KB of heap per source row above a ~20 MB floor: the incident export's
- * 76,700 rows measured 434 MB. 768 MB therefore carries about twice that shape
- * — some 140,000 rows — while leaving the worker pod's 2 GiB limit room for the
- * host thread, SQLite's page cache and a second concurrent job. A conversion
- * that needs more fails its migration job with the memory reason rather than
- * taking the host process down with it. Streaming conversion is what raises
- * this row count, not a larger ceiling.
+ * The legacy collecting converter exhausted this ceiling on the 198,833,519-byte
+ * source used in the C08 verification. Streaming the same source peaked at
+ * 42,136,648 bytes of sampled heap and 297,033,728 bytes RSS under 2 CPU / 2 GiB.
+ * Keep the ceiling as containment for malformed input and the whole-file
+ * XLSX/OData JSON paths. CSV uses bounded batches and disk-backed indexes;
+ * its supported row count is no longer derived from legacy heap per row.
+ * Conversion concurrency defaults to one per worker process.
  */
 export const CONVERSION_WORKER_MEMORY_LIMIT_MB = 768;

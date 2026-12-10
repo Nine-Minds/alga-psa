@@ -1038,3 +1038,32 @@ outside this repository. Hosted DB_HOST_ADMIN/DB_PORT_ADMIN remain a release
 prerequisite; no hosted environment was inspected or changed. The earlier
 cleanup.log confirms its disposable services were removed. This round cleaned
 its temporary test artifacts and created no infrastructure. Nothing was pushed.
+
+## Review F3/F4/F5 — C08 follow-up (2026-12-10, mc3)
+
+Preserved all prior phase 2 implementation and phase 1 route removals. CSV quote
+errors now count raw records across chunks before greedy blank filtering;
+delimiter guessing retains the original greedy-blank heuristic. Four regressions
+cover >130 KB input, LF/CRLF, multiline cells, blank records, unterminated quotes
+and invalid closing quotes against Papa's whole-input error positions. The three
+connector parity fixtures still produce identical records/hashes/diagnostics.
+CSV + error-position + parity suites: **18 passed**.
+
+Validator file ownership now probes a primary-keyed temporary count/size index
+instead of scanning attachments per file. The 1,500-file regression confirms
+`SEARCH amp_file_attachments USING PRIMARY KEY` and exact missing-blob diagnostic
+totals. A missing indexed digest again emits the package-wide exact-index finding.
+Cycle validation and native apply share a disk-backed Kahn queue, retaining FIFO
+parent/source ordering with set-based updates. CROSS JOIN pins each tiny batch
+as the outer loop for indexed parent probes (avoiding a full edge scan per batch).
+Tests cover multiple parents, repeated edges, wide graphs, long chains, cycles,
+FIFO parity at batch sizes 1/25/500, and the edge query plan. Original SDK suite:
+58 passed; five new attachment/order regressions passed. Both migration package
+typechecks passed. Updated conversionThresholds commentary to describe streaming
+measurements and the whole-file XLSX/OData JSON exception, not legacy heap/row.
+
+Prior runtime evidence was read from `.verification-mc3/current/evidence.log`:
+198,833,519-byte CSV; legacy `ERR_WORKER_OUT_OF_MEMORY` at 768 MiB; streaming
+sampled heap 42,136,648 bytes and RSS 297,033,728 bytes under 2 CPU/2 GiB.
+This is prior-revision evidence, not a rerun. **NOT VERIFIED - missing provisioned
+slot for T014 and the full conversion memory run on this revision.**
