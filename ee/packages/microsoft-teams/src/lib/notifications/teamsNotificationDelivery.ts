@@ -19,8 +19,10 @@ import { getMicrosoftGraphBaseUrl } from '../teams/microsoftEndpoints';
 import { buildTeamsNotificationDeepLinkFromPsaUrl } from '../teams/teamsDeepLinks';
 import {
   TEAMS_ALLOWED_ACTIONS,
+  TEAMS_NOTIFICATION_CHANNEL_MODES,
   type TeamsAllowedAction,
   type TeamsNotificationCategory,
+  type TeamsNotificationChannelMode,
 } from '../teams/teamsShared';
 import {
   loadChatTicketCardContext,
@@ -42,8 +44,7 @@ type TeamsActivityType =
   | 'workEscalated'
   | 'slaRiskDetected';
 
-export const TEAMS_NOTIFICATION_CHANNEL_MODES = ['activity_feed', 'bot_dm', 'both'] as const;
-export type TeamsNotificationChannelMode = typeof TEAMS_NOTIFICATION_CHANNEL_MODES[number];
+export { TEAMS_NOTIFICATION_CHANNEL_MODES, type TeamsNotificationChannelMode };
 
 interface TeamsIntegrationRow {
   tenant: string;
