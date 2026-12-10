@@ -2002,9 +2002,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 <Button
                   id={`${id}-submit-service-request-button`}
                   onClick={() => router.push(submitServiceRequestHref)}
-                  variant="soft"
+                  variant="ghost"
                   size="sm"
-                  className="gap-1.5 whitespace-nowrap border border-[rgb(var(--color-primary-500)/0.30)]"
+                  className="gap-1.5 whitespace-nowrap"
                 >
                   <ClipboardPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
@@ -2012,16 +2012,16 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               )}
               <PrintButton
                 id={`${id}-print-button`}
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="whitespace-nowrap bg-[rgb(var(--color-card))]"
+                className="whitespace-nowrap"
               />
               <Button
                 id={`${id}-merge-client-button`}
                 onClick={() => setIsMergeDialogOpen(true)}
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="gap-1.5 whitespace-nowrap border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))] hover:bg-[rgb(var(--badge-warning-bg))] hover:text-[rgb(var(--badge-warning-text))] hover:brightness-95 dark:hover:brightness-110"
+                className="gap-1.5 whitespace-nowrap"
                 title={t('clientDetails.mergeClientHelp', {
                   defaultValue: 'Absorb another client into this one as a billing profile',
                 })}

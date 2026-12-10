@@ -381,7 +381,7 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
   });
 
-  it('renders a two-tier header with compact BackNav, primary Edit details paired with heading, and semantically colored toolbar actions', async () => {
+  it('renders a two-tier header with compact BackNav, primary Edit details paired with heading, and clean ghost secondary toolbar actions', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
     const { container } = render(
@@ -410,25 +410,29 @@ describe('ClientDetails header edit button and client:update gating', () => {
 
     const submitButton = screen.getByRole('button', { name: 'Submit service request' });
     expect(submitButton).toHaveAttribute('id', 'client-details-submit-service-request-button');
-    expect(submitButton).toHaveAttribute('data-variant', 'soft');
+    expect(submitButton).toHaveAttribute('data-variant', 'ghost');
     expect(submitButton).toHaveAttribute('data-size', 'sm');
+    expect(submitButton.className).toContain('gap-1.5 whitespace-nowrap');
+    expect(submitButton.className).not.toContain('border-[rgb(var(--color-primary-500)/0.30)]');
     expect(submitButton.querySelector('svg')).not.toBeNull();
     expect(toolbar).toContainElement(submitButton);
 
     const printButton = screen.getByRole('button', { name: 'Print' });
     expect(printButton).toHaveAttribute('id', 'client-details-print-button');
-    expect(printButton).toHaveAttribute('data-variant', 'outline');
+    expect(printButton).toHaveAttribute('data-variant', 'ghost');
     expect(printButton).toHaveAttribute('data-size', 'sm');
-    expect(printButton.className).toContain('bg-[rgb(var(--color-card))]');
+    expect(printButton.className).toContain('whitespace-nowrap');
+    expect(printButton.className).not.toContain('bg-[rgb(var(--color-card))]');
     expect(toolbar).toContainElement(printButton);
 
     const mergeButton = screen.getByRole('button', { name: 'Merge' });
     expect(mergeButton).toHaveAttribute('id', 'client-details-merge-client-button');
-    expect(mergeButton).toHaveAttribute('data-variant', 'outline');
+    expect(mergeButton).toHaveAttribute('data-variant', 'ghost');
     expect(mergeButton).toHaveAttribute('data-size', 'sm');
-    expect(mergeButton.className).toContain('--badge-warning-bg');
-    expect(mergeButton.className).toContain('--badge-warning-text');
-    expect(mergeButton.className).toContain('--badge-warning-border');
+    expect(mergeButton.className).toContain('gap-1.5 whitespace-nowrap');
+    expect(mergeButton.className).not.toContain('--badge-warning-bg');
+    expect(mergeButton.className).not.toContain('--badge-warning-text');
+    expect(mergeButton.className).not.toContain('--badge-warning-border');
     expect(toolbar).toContainElement(mergeButton);
 
     const deleteButton = screen.getByRole('button', { name: 'Delete' });
