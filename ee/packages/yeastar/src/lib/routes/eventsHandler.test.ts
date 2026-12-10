@@ -1,0 +1,258 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hoisted = vi.hoisted(() => {
+  const state = { rows: [] as any[], secrets: new Map<string, string>() };
+  const createQuery = (rows: any[]) => {
+    const filters: Record<string, unknown>[] = [];
+    const filtered = () =>
+      rows.filter((row) => filters.every((cond) => Object.entries(cond).every(([k, v]) => row[k] === v)));
+    const query: any = {
+      where(cond: Record<string, unknown>) {
+        filters.push(cond);
+        return query;
+      },
+      async first() {
+        const [row] = filtered();
+        return row ? { ...row } : undefined;
+      },
+      async update(values: Record<string, unknown>) {
+        filtered().forEach((row) => Object.assign(row, values));
+        return filtered().length;
+      },
+    };
+    return query;
+  };
+  const knexMock: any = () => createQuery(state.rows);
+  knexMock.fn = { now: () => 'NOW()' };
+  return { state, knexMock };
+});
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: hoisted.knexMock }),
+  tenantDb: (_knex: any, tenant: string) => ({ table: () => hoisted.knexMock().where({ tenant }) }),
+}));
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({
+    getAppSecret: async () => undefined,
+    getTenantSecret: async (tenant: string, name: string) => hoisted.state.secrets.get(`${tenant}:${name}`),
+    setTenantSecret: async () => undefined,
+    deleteTenantSecret: async () => undefined,
+  }),
+}));
+vi.mock('@alga-psa/event-bus', () => ({ getRedisConfig: () => ({ url: 'redis://x', prefix: 'alga-psa:' }) }));
+vi.mock('@alga-psa/telephony', () => ({
+  resolveTenantPhoneCountryCode: async () => 'US',
+  normalizeToE164: (value: string) => (value.startsWith('+') ? value : null),
+}));
+
+import { parseYeastarConfig, YEASTAR_WEBHOOK_SECRET_NAME } from '../providerState';
+import { yeastarSignature } from '../events';
+import { handleYeastarEvents } from './eventsHandler';
+import type { YeastarRouteDeps } from './deps';
+
+const TENANT = 'tenant-1';
+const SLUG = 'abcdef012345';
+const SECRET = 'KxA9t2Qb7ZmR4nP1sVfL6yJ3dH8cW5eT';
+
+function makeDeps(overrides: Partial<YeastarRouteDeps> = {}): YeastarRouteDeps {
+  return {
+    resolveTenantSlug: vi.fn(async () => TENANT),
+    checkRateLimit: vi.fn(async () => true),
+    getProviderAvailability: vi.fn(async () => ({ enabled: true })),
+    enqueueCanonicalCall: vi.fn(async () => undefined),
+    enqueueCallEvent: vi.fn(async () => undefined),
+    enqueueExtensionRefresh: vi.fn(async () => undefined),
+    ...overrides,
+  };
+}
+
+function seedRow(over: { status?: string; config?: Record<string, unknown> } = {}): void {
+  hoisted.state.rows.length = 0;
+  hoisted.state.rows.push({
+    tenant: TENANT,
+    provider_id: 'provider-1',
+    provider: 'yeastar',
+    status: over.status ?? 'active',
+    auto_create_tickets: false,
+    config: JSON.stringify({
+      pbx: { baseUrl: 'https://pbx.example.com', clientId: 'app', clientSecretRef: 'ref', status: 'connected' },
+      webhookSecretRef: YEASTAR_WEBHOOK_SECRET_NAME,
+      extensions: [{ extension: '1000', pbxDisplayName: 'Ada', pbxEmail: 'ada@msp.test', userId: 'user-ada', mappedBy: 'auto' }],
+      extensionsSyncedAt: new Date().toISOString(),
+      ...over.config,
+    }),
+  });
+}
+
+function request(body: unknown, signature?: string | null): Request {
+  const raw = typeof body === 'string' ? body : JSON.stringify(body);
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  const header = signature === undefined ? yeastarSignature(raw, SECRET) : signature;
+  if (header !== null) headers['x-signature'] = header;
+  return new Request(`https://app.example.com/api/telephony/yeastar/${SLUG}/events`, {
+    method: 'POST',
+    headers,
+    body: raw,
+  });
+}
+
+const callEnd = {
+  type: 30012,
+  sn: '3633xxxxxx',
+  msg: JSON.stringify({
+    call_id: 'call-1700',
+    time_start: '2026-12-05 14:03:21',
+    call_from: '+15551230000',
+    call_to: '1000',
+    call_duration: 65,
+    talk_duration: 42,
+    status: 'ANSWERED',
+    type: 'inbound',
+  }),
+};
+
+const callState = {
+  type: 30011,
+  sn: '3633xxxxxx',
+  msg: {
+    call_id: 'call-9001',
+    members: [
+      { inbound: { from: '+15557654321', from_name: 'Dorothy', member_status: 'ANSWER' } },
+      { extension: { number: '1000', member_status: 'RING' } },
+    ],
+  },
+};
+
+describe('handleYeastarEvents', () => {
+  beforeEach(() => {
+    hoisted.state.secrets.clear();
+    hoisted.state.secrets.set(`${TENANT}:${YEASTAR_WEBHOOK_SECRET_NAME}`, SECRET);
+    seedRow();
+  });
+
+  it('T005: an unknown tenant slug is 404 and nothing is enqueued', async () => {
+    const deps = makeDeps({ resolveTenantSlug: vi.fn(async () => null) });
+    const response = await handleYeastarEvents(request(callEnd), 'nope', deps);
+    expect(response.status).toBe(404);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+    expect(deps.checkRateLimit).not.toHaveBeenCalled();
+  });
+
+  it('T005: a rate-limited tenant is 429 before any signature work', async () => {
+    const deps = makeDeps({ checkRateLimit: vi.fn(async () => false) });
+    const response = await handleYeastarEvents(request(callEnd), SLUG, deps);
+    expect(response.status).toBe(429);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+  });
+
+  it('T001/T005: a wrong or missing signature is 401 and never enqueues', async () => {
+    const deps = makeDeps();
+    expect((await handleYeastarEvents(request(callEnd, 'not-the-signature'), SLUG, deps)).status).toBe(401);
+    expect((await handleYeastarEvents(request(callEnd, null), SLUG, deps)).status).toBe(401);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+  });
+
+  it('T005: with no signing secret stored, even a signed delivery is 401', async () => {
+    hoisted.state.secrets.clear();
+    const deps = makeDeps();
+    expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(401);
+  });
+
+  it('T005: the PBX test event answers 200 and marks the webhook verified', async () => {
+    const deps = makeDeps();
+    const response = await handleYeastarEvents(request({ event: 'test', sn: '3633xxxxxx' }), SLUG, deps);
+    expect(response.status).toBe(200);
+    expect(parseYeastarConfig(hoisted.state.rows[0].config).webhookVerifiedAt).toEqual(expect.any(String));
+    // Verification does not need entitlement: the admin is still setting up.
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+  });
+
+  it('T005: a tier/edition refusal is 403 without enqueuing', async () => {
+    const deps = makeDeps({
+      getProviderAvailability: vi.fn(async () => ({ enabled: false, message: 'Pro plan required' })),
+    });
+    const response = await handleYeastarEvents(request(callEnd), SLUG, deps);
+    expect(response.status).toBe(403);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+  });
+
+  it('T005: a disabled provider row is 403 without enqueuing', async () => {
+    seedRow({ status: 'disabled' });
+    const deps = makeDeps();
+    const response = await handleYeastarEvents(request(callEnd), SLUG, deps);
+    expect(response.status).toBe(403);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+  });
+
+  it('T005: a tenant with no yeastar row is 403', async () => {
+    hoisted.state.rows.length = 0;
+    const deps = makeDeps();
+    expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(403);
+  });
+
+  it('T005/F014: a signed 30012 enqueues one canonical call and answers 200', async () => {
+    const deps = makeDeps();
+    const response = await handleYeastarEvents(request(callEnd), SLUG, deps);
+    expect(response.status).toBe(200);
+    expect(deps.enqueueCanonicalCall).toHaveBeenCalledTimes(1);
+    expect(deps.enqueueCanonicalCall).toHaveBeenCalledWith({
+      tenantId: TENANT,
+      record: expect.objectContaining({
+        provider: 'yeastar',
+        providerCallId: 'call-1700',
+        direction: 'inbound',
+      }),
+    });
+  });
+
+  it('T005/F016: a signed 30011 enqueues one card event per mapped extension', async () => {
+    const deps = makeDeps();
+    const response = await handleYeastarEvents(request(callState), SLUG, deps);
+    expect(response.status).toBe(200);
+    expect(deps.enqueueCallEvent).toHaveBeenCalledTimes(1);
+    expect(deps.enqueueCallEvent).toHaveBeenCalledWith({
+      tenantId: TENANT,
+      event: expect.objectContaining({ kind: 'ringing', extension: '1000', callId: 'call-9001' }),
+    });
+  });
+
+  it('T005: an internal 30012 and an unknown event id are both accepted and dropped', async () => {
+    const deps = makeDeps();
+    const internal = { type: 30012, msg: JSON.stringify({ call_id: 'c', type: 'internal', status: 'ANSWERED' }) };
+    expect((await handleYeastarEvents(request(internal), SLUG, deps)).status).toBe(200);
+    expect((await handleYeastarEvents(request({ type: 30008, msg: '{}' }), SLUG, deps)).status).toBe(200);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
+    expect(deps.enqueueCallEvent).not.toHaveBeenCalled();
+  });
+
+  it('T005: a signed body that is not JSON is 400', async () => {
+    const deps = makeDeps();
+    expect((await handleYeastarEvents(request('<<not json>>'), SLUG, deps)).status).toBe(400);
+  });
+
+  it('F015: a stale extension map asks for a refresh; a fresh one does not', async () => {
+    seedRow({ config: { extensionsSyncedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() } });
+    const stale = makeDeps();
+    await handleYeastarEvents(request(callEnd), SLUG, stale);
+    expect(stale.enqueueExtensionRefresh).toHaveBeenCalledWith({ tenantId: TENANT });
+
+    seedRow();
+    const fresh = makeDeps();
+    await handleYeastarEvents(request(callEnd), SLUG, fresh);
+    expect(fresh.enqueueExtensionRefresh).not.toHaveBeenCalled();
+  });
+
+  it('F015: a failed refresh enqueue never fails the delivery', async () => {
+    seedRow({ config: { extensionsSyncedAt: null } });
+    const deps = makeDeps({
+      enqueueExtensionRefresh: vi.fn(async () => {
+        throw new Error('job runner down');
+      }),
+    });
+    expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(200);
+    expect(deps.enqueueCanonicalCall).toHaveBeenCalledTimes(1);
+  });
+});
