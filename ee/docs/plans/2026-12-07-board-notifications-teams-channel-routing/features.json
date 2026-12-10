@@ -182,7 +182,7 @@
   {
     "id": "F031",
     "description": "teamsBotHandler.ts executes inline Claim & Acknowledge (onlyIfUnassigned = true) and Assign picker card submits as the clicking user's linked Alga identity, refreshes the originating card in place via updateBotActivity with acknowledged state, and returns a clear non-destructive notice if another technician already claimed the ticket.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {
@@ -200,7 +200,7 @@
   {
     "id": "F034",
     "description": "All inline Teams card actions operate reliably in both channel (channel_bot) and personal DM scopes on Teams desktop and mobile clients, prompting unlinked users to sign in without executing mutations.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Requirements > Functional Requirements > 4. Native Microsoft Teams Channel Provider, Personal Delivery Fixes & Interactive Cards (EE)", "Security / Permissions", "Implementation Stages & Slice Dependency Architecture > S8"]
   },
   {

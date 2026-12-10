@@ -84,6 +84,7 @@ export type TeamsActionEntityReference =
 export interface TeamsActionRequest<TInput extends Record<string, unknown> = Record<string, unknown>> {
   actionId: TeamsActionId;
   surface: TeamsActionSurface;
+  surfaceCapability?: TeamsCapability;
   tenantId: string;
   user: IUserWithRoles;
   input?: TInput;
@@ -720,7 +721,13 @@ async function validateCreateTicketMessageSelection(params: {
   }
 }
 
-function getCapabilityForSurface(surface: TeamsActionSurface): TeamsCapability | null {
+function getCapabilityForSurface(
+  surface: TeamsActionSurface,
+  surfaceCapability?: TeamsCapability
+): TeamsCapability | null {
+  if (surfaceCapability) {
+    return surfaceCapability;
+  }
   switch (surface) {
     case 'bot':
       return 'personal_bot';
@@ -1520,7 +1527,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.update', 'TicketService.addComment'],
     allowedAction: 'assign_ticket',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         assignTicketInputSchema,
@@ -1536,6 +1543,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         tenantId: context.request.tenantId,
         assigneeId: String(normalized.assigneeId),
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         ...(normalized.onlyIfUnassigned !== undefined ? { onlyIfUnassigned } : {}),
       })) as Partial<UpdateTeamsTicketAssigneeResult> | undefined;
 
@@ -1887,11 +1895,11 @@ function getDefinition(actionId: TeamsActionId): TeamsActionDefinition {
 
 async function evaluateActionAvailability(
   definition: TeamsActionDefinition,
-  request: Pick<TeamsActionRequest, 'surface' | 'tenantId' | 'user' | 'input'>,
+  request: Pick<TeamsActionRequest, 'surface' | 'surfaceCapability' | 'tenantId' | 'user' | 'input'>,
   integration: TeamsIntegrationExecutionState,
   targetReference?: TeamsActionEntityReference
 ): Promise<TeamsActionAvailability> {
-  const surfaceCapability = getCapabilityForSurface(request.surface);
+  const surfaceCapability = getCapabilityForSurface(request.surface, request.surfaceCapability);
   if (integration.installStatus !== 'active') {
     return {
       actionId: definition.id,
@@ -2032,6 +2040,7 @@ export async function resolveTeamsActionTarget(
 
 export async function listAvailableTeamsActions(params: {
   surface: TeamsActionSurface;
+  surfaceCapability?: TeamsCapability;
   tenantId: string;
   user: IUserWithRoles;
   target?: TeamsActionEntityReference;

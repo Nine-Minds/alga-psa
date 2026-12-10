@@ -871,6 +871,7 @@ describe('teamsActionRegistry', () => {
         tenantId: 'tenant-1',
         assigneeId: 'user-1',
         actorUserId: 'user-1',
+        user: expect.objectContaining({ user_id: 'user-1', tenant: 'tenant-1' }),
         onlyIfUnassigned: true,
       });
       expect(teamsPsaDataMocks.addTeamsTicketComment).toHaveBeenCalledTimes(1);
@@ -994,6 +995,7 @@ describe('teamsActionRegistry', () => {
         tenantId: 'tenant-1',
         assigneeId: 'user-3',
         actorUserId: 'user-1',
+        user: expect.objectContaining({ user_id: 'user-1', tenant: 'tenant-1' }),
       });
       expect(result).toMatchObject({
         success: true,
@@ -1015,6 +1017,82 @@ describe('teamsActionRegistry', () => {
           }),
         })
       );
+    });
+
+    it('supports channel_bot surfaceCapability on channel_bot-only tenants while keeping audit surface as bot', async () => {
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue(
+        buildIntegrationState({
+          enabledCapabilities: ['channel_bot'],
+          allowedActions: ['assign_ticket'],
+        })
+      );
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+        ticket_id: 'ticket-1',
+        ticket_number: 'T-202',
+        title: 'Channel claim ticket',
+        assigned_to: null,
+      } as any);
+      teamsPsaDataMocks.updateTeamsTicketAssignee.mockResolvedValue({
+        updated: true,
+        wasUnassigned: true,
+        previousAssigneeId: null,
+        previousAssigneeName: null,
+        currentAssigneeId: 'user-1',
+        currentAssigneeName: 'Alex Tech',
+      });
+
+      const result = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        surfaceCapability: 'channel_bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: {
+          assigneeId: 'user-1',
+          onlyIfUnassigned: true,
+        },
+      });
+
+      expect(result).toMatchObject({
+        success: true,
+        surface: 'bot',
+        wasUnassigned: true,
+      });
+      expect(writeTeamsAuditEventMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          surface: 'bot',
+          actionId: 'assign_ticket',
+          resultStatus: 'success',
+          errorCode: null,
+        })
+      );
+
+      // When channel_bot is disabled (even if personal_bot is enabled), surfaceCapability: 'channel_bot' fails closed.
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue(
+        buildIntegrationState({
+          enabledCapabilities: ['personal_bot'],
+          allowedActions: ['assign_ticket'],
+        })
+      );
+      const blocked = await executeTeamsAction({
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        surfaceCapability: 'channel_bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: {
+          assigneeId: 'user-1',
+          onlyIfUnassigned: true,
+        },
+      });
+      expect(blocked).toMatchObject({
+        success: false,
+        error: {
+          code: 'capability_disabled',
+        },
+      });
     });
   });
 });

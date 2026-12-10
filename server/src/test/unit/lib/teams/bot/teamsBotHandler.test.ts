@@ -17,6 +17,7 @@ const {
   listAvailableTeamsActionsMock,
   getTeamsRuntimeAvailabilityMock,
   verifyTeamsBotRequestMock,
+  loadChatTicketCardContextMock,
   searchTeamsTicketsMock,
   searchTeamsClientsByNameMock,
   listTeamsActiveClientsMock,
@@ -40,6 +41,7 @@ const {
   listAvailableTeamsActionsMock: vi.fn(),
   getTeamsRuntimeAvailabilityMock: vi.fn(),
   verifyTeamsBotRequestMock: vi.fn(),
+  loadChatTicketCardContextMock: vi.fn(),
   searchTeamsTicketsMock: vi.fn(),
   searchTeamsClientsByNameMock: vi.fn(),
   listTeamsActiveClientsMock: vi.fn(),
@@ -96,6 +98,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/getTeamsRuntimeAvailability', ()
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData', () => ({
+  loadChatTicketCardContext: loadChatTicketCardContextMock,
   searchTeamsTickets: searchTeamsTicketsMock,
   searchTeamsClientsByName: searchTeamsClientsByNameMock,
   listTeamsActiveClients: listTeamsActiveClientsMock,
@@ -284,6 +287,7 @@ describe('teamsBotHandler', () => {
     listAvailableTeamsActionsMock.mockResolvedValue(buildFullAvailability());
     getTeamsRuntimeAvailabilityMock.mockResolvedValue(null);
     verifyTeamsBotRequestMock.mockResolvedValue({ status: 'verified', payload: {} });
+    loadChatTicketCardContextMock.mockResolvedValue(null);
     searchTeamsTicketsMock.mockResolvedValue([]);
     searchTeamsClientsByNameMock.mockResolvedValue([]);
     listTeamsActiveClientsMock.mockResolvedValue([]);
@@ -2237,6 +2241,368 @@ describe('teamsBotHandler', () => {
       } finally {
         warnSpy.mockRestore();
       }
+    });
+  });
+
+  describe('proactive ticket card Claim & Acknowledge and Assign picker actions (S16)', () => {
+    function buildCardContext(overrides: Partial<{
+      assignedTo: string | null;
+      assignedToName: string | null;
+    }> = {}) {
+      const assignedTo = overrides.assignedTo ?? 'user-1';
+      const assignedToName = overrides.assignedToName ?? 'Alex Tech';
+      return {
+        ticket: {
+          ticketId: 'ticket-uuid-1',
+          ticketNumber: 'T-501',
+          title: 'VPN gateway down',
+          description: 'Branch office users cannot connect.',
+          boardId: 'board-1',
+          boardName: 'Service Desk',
+          statusId: 'status-new',
+          statusName: 'New',
+          statusIsClosed: false,
+          statusColor: '#2563eb',
+          priorityId: 'prio-high',
+          priorityName: 'High',
+          priorityColor: '#dc2626',
+          clientId: 'client-1',
+          clientName: 'Northwind Traders',
+          contactId: 'contact-1',
+          contactName: 'Jordan Customer',
+          assignedTo,
+          assignedToName,
+          assignedTeamId: null,
+          ticketOrigin: 'inbound_email',
+          source: 'email',
+          enteredAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:05:00.000Z',
+          isUnassigned: !assignedTo,
+        },
+        statuses: [
+          {
+            statusId: 'status-new',
+            name: 'New',
+            isClosed: false,
+            isDefault: true,
+            color: '#2563eb',
+            orderNumber: 1,
+          },
+        ],
+        assignableTechnicians: [
+          { userId: 'user-1', displayName: 'Alex Tech', email: 'alex@example.test' },
+          { userId: 'user-2', displayName: 'Ben Baker', email: 'ben@example.test' },
+        ],
+      };
+    }
+
+    it('executes Claim & Acknowledge (including mobile string "true" flags) in channel_bot-only scope and refreshes card in place without actorUser narrowing', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue({
+        selectedProfileId: 'profile-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        allowedActions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+        appId: 'teams-app-1',
+        packageMetadata: { baseUrl: 'https://psa.example.test' },
+      });
+      executeTeamsActionMock.mockResolvedValue(
+        buildActionSuccess('assign_ticket', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Ticket assigned', text: 'Ticket T-501 was reassigned successfully.' },
+        })
+      );
+      loadChatTicketCardContextMock.mockResolvedValue(buildCardContext());
+
+      const response = await handleTeamsBotActivity(
+        {
+          type: 'invoke',
+          id: 'submit-claim-1',
+          replyToId: 'orig-channel-card-1',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          from: { aadObjectId: 'aad-user-1' },
+          conversation: {
+            id: '19:triage-channel@thread.tacv2;messageid=1733610000000',
+            conversationType: 'channel',
+          },
+          channelData: { tenant: { id: 'entra-tenant-1' } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            onlyIfUnassigned: 'true',
+            claimSelf: 'true',
+            idempotencyKey: 'dedupe-1:claim',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(resolveTeamsTenantContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({ requiredCapability: undefined })
+      );
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'assign_ticket',
+          surface: 'bot',
+          surfaceCapability: 'channel_bot',
+          idempotencyKey: 'dedupe-1:claim',
+          input: {
+            ticketId: 'ticket-uuid-1',
+            assigneeId: 'user-1',
+            onlyIfUnassigned: true,
+          },
+        })
+      );
+      expect(loadChatTicketCardContextMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        ticketId: 'ticket-uuid-1',
+      });
+      expect(response.replaceActivityId).toBe('orig-channel-card-1');
+
+      const card = response.adaptiveAttachments?.[0]?.content;
+      expect(card?.version).toBe('1.5');
+      const cardJson = JSON.stringify(card);
+      expect(cardJson).toContain('Assigned & acknowledged by Alex Tech');
+      expect(cardJson).toContain('Claimed & acknowledged by Alex Tech');
+      expect(cardJson).not.toContain('Claim & Acknowledge');
+      expect(cardJson).not.toContain('dedupe-1:claim');
+      expect(cardJson).toContain('https://psa.example.test/msp/tickets/ticket-uuid-1');
+    });
+
+    it('executes Assign picker submit in personal scope, passes actorUser to card context, and rejects blank assigneeId without mutating', async () => {
+      const blankResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-dm-card-1',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            assigneeId: '   ',
+            idempotencyKey: 'dedupe-2:assign',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+      expect(blankResponse.replaceActivityId).toBeUndefined();
+      expect(blankResponse.text).toContain('Select a technician');
+
+      executeTeamsActionMock.mockResolvedValue(
+        buildActionSuccess('assign_ticket', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Ticket assigned', text: 'Ticket T-501 was reassigned successfully.' },
+        })
+      );
+      loadChatTicketCardContextMock.mockResolvedValue(
+        buildCardContext({ assignedTo: 'user-2', assignedToName: 'Ben Baker' })
+      );
+
+      const response = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-dm-card-1',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            assigneeId: '  user-2  ',
+            idempotencyKey: 'dedupe-2:assign',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'assign_ticket',
+          surface: 'bot',
+          idempotencyKey: 'dedupe-2:assign',
+          input: {
+            ticketId: 'ticket-uuid-1',
+            assigneeId: 'user-2',
+          },
+        })
+      );
+      expect(executeTeamsActionMock.mock.calls[0][0].surfaceCapability).toBeUndefined();
+      expect(loadChatTicketCardContextMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        ticketId: 'ticket-uuid-1',
+        actorUser: expect.objectContaining({ user_id: 'user-1' }),
+      });
+      expect(response.replaceActivityId).toBe('orig-dm-card-1');
+      const cardJson = JSON.stringify(response.adaptiveAttachments?.[0]?.content);
+      expect(cardJson).toContain('Assigned & acknowledged by Ben Baker');
+      expect(cardJson).toContain('Assigned to Ben Baker by Alex Tech');
+    });
+
+    it('returns non-destructive conflict reply with replaceActivityId unset on already_assigned', async () => {
+      executeTeamsActionMock.mockResolvedValue({
+        success: false,
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        operation: 'mutation',
+        error: {
+          code: 'already_assigned',
+          message: 'Ticket T-501 is already assigned to Ben Baker.',
+          remediation: 'Refresh the card to see the current assignee, or use Assign to reassign the ticket.',
+          retryable: false,
+        },
+        warnings: [],
+        metadata: {
+          surface: 'bot',
+          idempotencyKey: 'dedupe-3:claim',
+          idempotentReplay: false,
+          invokingSurface: 'bot',
+          businessOperations: [],
+        },
+      });
+
+      const response = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-3',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            onlyIfUnassigned: true,
+            claimSelf: true,
+            idempotencyKey: 'dedupe-3:claim',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(response.replaceActivityId).toBeUndefined();
+      expect(response.attachments?.[0]?.content.title).toBe('Ticket already claimed');
+      expect(response.attachments?.[0]?.content.text).toContain('Ticket T-501 is already assigned to Ben Baker.');
+      expect(response.attachments?.[0]?.content.text).toContain('Refresh the card');
+    });
+
+    it('falls back gracefully to acknowledged summary card when loadChatTicketCardContext fails', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        executeTeamsActionMock.mockResolvedValue(
+          buildActionSuccess('assign_ticket', {
+            operation: 'mutation',
+            target: {
+              entityType: 'ticket',
+              id: 'ticket-uuid-1',
+              destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+            },
+            summary: { title: 'Ticket assigned', text: 'Ticket T-501 was reassigned successfully.' },
+          })
+        );
+        loadChatTicketCardContextMock.mockRejectedValueOnce(new Error('db read timeout'));
+
+        const response = await handleTeamsBotActivity(
+          {
+            ...buildPersonalMessageActivity(''),
+            replyToId: 'orig-card-4',
+            value: {
+              command: 'bot_card_action',
+              actionId: 'assign_ticket',
+              ticketId: 'ticket-uuid-1',
+              claimSelf: true,
+              onlyIfUnassigned: true,
+              idempotencyKey: 'dedupe-4:claim',
+            },
+          },
+          { tenantIdHint: 'tenant-1' }
+        );
+
+        expect(response.replaceActivityId).toBe('orig-card-4');
+        expect(response.text).toContain('was claimed & acknowledged by Alex Tech');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('never routes unlinked or client-portal bot_card_action submits into guest intake even when guest_ticket_submission is enabled', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['personal_bot', 'guest_ticket_submission'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+      resolveTeamsLinkedUserMock.mockResolvedValue({
+        status: 'unlinked',
+        message: 'Sign in to link your Microsoft account.',
+      });
+
+      const unlinkedResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-5',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            claimSelf: true,
+            onlyIfUnassigned: true,
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(unlinkedResponse.metadata?.commandId).toBe('sign_in');
+      expect(unlinkedResponse.replaceActivityId).toBeUndefined();
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+
+      resolveTeamsLinkedUserMock.mockResolvedValue({
+        status: 'linked',
+        tenantId: 'tenant-1',
+        userId: 'client-user-1',
+        userEmail: 'client@customer.test',
+        username: 'client',
+        providerAccountId: 'aad-client-1',
+        matchedBy: 'provider_account_id',
+      });
+      getUserWithRolesMock.mockResolvedValue(buildUser({ user_id: 'client-user-1', user_type: 'client' }));
+
+      const clientResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-6',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            claimSelf: true,
+            onlyIfUnassigned: true,
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(clientResponse.metadata?.commandId).not.toBe('guest_ticket_intake');
+      expect(clientResponse.replaceActivityId).toBeUndefined();
+      expect(clientResponse.attachments?.[0]?.content.title).toBe('Teams sign-in required');
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
     });
   });
 });
