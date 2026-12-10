@@ -1856,156 +1856,160 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     const clientTabs = coManagedSlots?.tab ? [...tabContent, coManagedSlots.tab] : tabContent;
     return (
     <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
-      <div className="flex items-center space-x-5 mb-4 pt-2">
-        {!quickView && (
-          <BackNav href="/msp/clients">
-            {isInDrawer
-              ? t('common.actions.back', { defaultValue: 'Back' })
-              : t('clientDetails.backToClients', { defaultValue: 'Back to Clients' })}
-          </BackNav>
-        )}
-        
-        {/* Logo Display and Edit Container */}
-        <div className="flex items-center space-x-3">
-          <EntityImageUpload
-            entityType="client"
-            entityId={editedClient.client_id}
-            entityName={editedClient.client_name}
-            imageUrl={editedClient.logoUrl ?? null}
-            wideImageUrl={editedClient.logoWideUrl ?? null}
-            uploadAction={uploadClientLogo}
-            deleteAction={deleteClientLogo}
-            recropAction={recropClientLogo}
-            canModify={canUpdateClient}
-            cropWideToSquare
-            previewShape="auto"
-            onImageChange={async (newLogoUrl, newWideUrl) => {
-              setEditedClient(prev => {
-                if (!prev) return prev;
-                return {
-                  ...prev,
-                  logoUrl: newLogoUrl,
-                  logoWideUrl: newWideUrl ?? null,
-                };
-              });
-              
-              // If logo was deleted (newLogoUrl is null), refresh client data to ensure consistency
-              if (newLogoUrl === null) {
-                await refreshClientData();
-              }
-            }}
-            size="md"
-          />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4 pt-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0 flex-auto">
+          {!quickView && (
+            <div className="shrink-0">
+              <BackNav href="/msp/clients">
+                {isInDrawer
+                  ? t('common.actions.back', { defaultValue: 'Back' })
+                  : t('clientDetails.backToClients', { defaultValue: 'Back to Clients' })}
+              </BackNav>
+            </div>
+          )}
+
+          {/* Logo Display and Edit Container */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0 max-w-full">
+            <div className="flex items-center shrink-0">
+              <EntityImageUpload
+                entityType="client"
+                entityId={editedClient.client_id}
+                entityName={editedClient.client_name}
+                imageUrl={editedClient.logoUrl ?? null}
+                wideImageUrl={editedClient.logoWideUrl ?? null}
+                uploadAction={uploadClientLogo}
+                deleteAction={deleteClientLogo}
+                recropAction={recropClientLogo}
+                canModify={canUpdateClient}
+                cropWideToSquare
+                previewShape="auto"
+                onImageChange={async (newLogoUrl, newWideUrl) => {
+                  setEditedClient(prev => {
+                    if (!prev) return prev;
+                    return {
+                      ...prev,
+                      logoUrl: newLogoUrl,
+                      logoWideUrl: newWideUrl ?? null,
+                    };
+                  });
+
+                  // If logo was deleted (newLogoUrl is null), refresh client data to ensure consistency
+                  if (newLogoUrl === null) {
+                    await refreshClientData();
+                  }
+                }}
+                size="md"
+              />
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]"
+            />
+
+            <div className="flex items-center gap-2 min-w-0 max-w-full">
+              <Heading size="6" className="truncate min-w-0" tabIndex={quickView ? 0 : undefined} autoFocus={quickView}>
+                {editedClient.client_name}
+              </Heading>
+              {canUpdateClient && !quickView && (
+                <Button
+                  id={`${id}-edit-details-button`}
+                  type="button"
+                  onClick={handleOpenDetails}
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 whitespace-nowrap flex items-center gap-1.5"
+                  data-print-hide
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div
-          aria-hidden="true"
-          className="h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]"
-        />
-
-        <div className="flex-1 flex items-center justify-between gap-3 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Heading size="6" className="truncate" tabIndex={quickView ? 0 : undefined} autoFocus={quickView}>
-              {editedClient.client_name}
-            </Heading>
-            {canUpdateClient && !quickView && (
-              <Button
-                id={`${id}-edit-details-button`}
-                type="button"
-                onClick={handleOpenDetails}
-                variant="outline"
-                size="sm"
-                className="shrink-0 flex items-center gap-1.5"
-                data-print-hide
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
-              </Button>
-            )}
-          </div>
-          
+        <div className={`flex flex-wrap items-center gap-2 ${isInDrawer ? 'mr-8' : ''}`} data-print-hide>
           {isInDrawer && (
             <Button
               id={`${id}-open-in-new-tab-button`}
               onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
               variant="soft"
               size="sm"
-              className="flex items-center ml-4 mr-2"
+              className="flex items-center whitespace-nowrap"
             >
               <ExternalLink className="h-4 w-4 mr-2" />
               {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
             </Button>
           )}
 
-          <div className="flex items-center gap-2 mr-8" data-print-hide>
-            {showEntraSyncAction && (
-              <div className="flex flex-col items-end gap-1">
-                <Button
-                  id={`${id}-sync-entra-now-button`}
-                  onClick={handleSyncEntraNow}
-                  variant="outline"
-                  size="sm"
-                  className="flex items-center"
-                  disabled={isSyncingEntra}
-                >
-                  {isSyncingEntra ? (
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                  )}
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
-                </Button>
-                {entraSyncStatus ? (
-                  <p
-                    className="text-xs text-muted-foreground"
-                    id={`${id}-sync-entra-status`}
-                    title={entraSyncRunId || undefined}
-                  >
-                    {entraSyncStatus}
-                  </p>
-                ) : null}
-              </div>
-            )}
-            {submitServiceRequestHref && (
+          {showEntraSyncAction && (
+            <div className="flex flex-col items-end gap-1">
               <Button
-                id={`${id}-submit-service-request-button`}
-                onClick={() => router.push(submitServiceRequestHref)}
+                id={`${id}-sync-entra-now-button`}
+                onClick={handleSyncEntraNow}
                 variant="outline"
                 size="sm"
-                className="flex items-center"
+                className="flex items-center whitespace-nowrap"
+                disabled={isSyncingEntra}
               >
-                {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
+                {isSyncingEntra ? (
+                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
               </Button>
-            )}
-            <PrintButton
-              id={`${id}-print-button`}
+              {entraSyncStatus ? (
+                <p
+                  className="text-xs text-muted-foreground"
+                  id={`${id}-sync-entra-status`}
+                  title={entraSyncRunId || undefined}
+                >
+                  {entraSyncStatus}
+                </p>
+              ) : null}
+            </div>
+          )}
+          {submitServiceRequestHref && (
+            <Button
+              id={`${id}-submit-service-request-button`}
+              onClick={() => router.push(submitServiceRequestHref)}
               variant="outline"
               size="sm"
-            />
-            <Button
-              id={`${id}-merge-client-button`}
-              onClick={() => setIsMergeDialogOpen(true)}
-              variant="outline"
-              size="sm"
-              className="flex items-center"
-              title={t('clientDetails.mergeClientHelp', {
-                defaultValue: 'Absorb another client into this one as a billing profile',
-              })}
+              className="flex items-center whitespace-nowrap"
             >
-              <Merge className="h-4 w-4 mr-2" />
-              {t('clientDetails.mergeClient', { defaultValue: 'Merge' })}
+              {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
             </Button>
-            <Button
-              id={`${id}-delete-client-button`}
-              onClick={handleDeleteClient}
-              variant="destructive"
-              size="sm"
-              className="flex items-center"
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t('common.actions.delete', { defaultValue: 'Delete' })}
-            </Button>
-          </div>
+          )}
+          <PrintButton
+            id={`${id}-print-button`}
+            variant="outline"
+            size="sm"
+          />
+          <Button
+            id={`${id}-merge-client-button`}
+            onClick={() => setIsMergeDialogOpen(true)}
+            variant="outline"
+            size="sm"
+            className="flex items-center whitespace-nowrap"
+            title={t('clientDetails.mergeClientHelp', {
+              defaultValue: 'Absorb another client into this one as a billing profile',
+            })}
+          >
+            <Merge className="h-4 w-4 mr-2" />
+            {t('clientDetails.mergeClient', { defaultValue: 'Merge' })}
+          </Button>
+          <Button
+            id={`${id}-delete-client-button`}
+            onClick={handleDeleteClient}
+            variant="destructive"
+            size="sm"
+            className="flex items-center whitespace-nowrap"
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            {t('common.actions.delete', { defaultValue: 'Delete' })}
+          </Button>
         </div>
       </div>
 
