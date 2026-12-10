@@ -1,4 +1,5 @@
 import logger from '@alga-psa/core/logger';
+import { registerMicrosoftTeamsChatChannelProvider } from '@alga-psa/ee-microsoft-teams/lib/notifications/teamsChatChannelProvider';
 import {
   getChatChannelProvider,
   listChatChannelProviders,
@@ -11,13 +12,12 @@ import {
  * Enterprise Edition chat channel provider seam.
  *
  * Resolved via the `@alga-psa/ee-stubs/lib/notifications/chatChannelProviders`
- * alias on EE builds. Concrete EE chat channel providers will register inside
- * `ensureChatChannelProvidersRegistered()` in downstream slices; none are
- * registered yet so this seam remains inert until providers ship.
+ * alias on EE builds. Registers concrete EE chat channel providers idempotently
+ * inside `ensureChatChannelProvidersRegistered()`.
  */
 
 export async function ensureChatChannelProvidersRegistered(): Promise<void> {
-  // Intentionally empty in Slice S2; downstream EE provider slices register here.
+  registerMicrosoftTeamsChatChannelProvider();
 }
 
 export async function listChatChannelProvidersImpl(

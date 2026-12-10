@@ -325,6 +325,11 @@ describe('maintenance schedule / fan-out registry parity', () => {
     expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' });
   });
 
+  it('runs board unassigned escalation sweep every 5 minutes, matching the CE pg-boss schedule', () => {
+    expect(SERVER_MAINTENANCE_JOBS.boardUnassignedEscalationSweep).toBe('board-unassigned-escalation-sweep');
+    expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' });
+  });
+
   it('schedules each job exactly once', () => {
     expect(new Set(scheduled).size).toBe(scheduled.length);
   });

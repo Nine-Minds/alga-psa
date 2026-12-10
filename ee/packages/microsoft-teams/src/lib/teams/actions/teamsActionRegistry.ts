@@ -84,6 +84,7 @@ export type TeamsActionEntityReference =
 export interface TeamsActionRequest<TInput extends Record<string, unknown> = Record<string, unknown>> {
   actionId: TeamsActionId;
   surface: TeamsActionSurface;
+  surfaceCapability?: TeamsCapability;
   tenantId: string;
   user: IUserWithRoles;
   input?: TInput;
@@ -295,8 +296,9 @@ const positiveInt = (label: string, max: number) =>
 const booleanFromUnknown = z.preprocess((value) => {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') {
-    if (value === 'true') return true;
-    if (value === 'false') return false;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
   }
   return value;
 }, z.boolean());
@@ -720,7 +722,13 @@ async function validateCreateTicketMessageSelection(params: {
   }
 }
 
-function getCapabilityForSurface(surface: TeamsActionSurface): TeamsCapability | null {
+function getCapabilityForSurface(
+  surface: TeamsActionSurface,
+  surfaceCapability?: TeamsCapability
+): TeamsCapability | null {
+  if (surfaceCapability) {
+    return surfaceCapability;
+  }
   switch (surface) {
     case 'bot':
       return 'personal_bot';
@@ -1520,7 +1528,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.update', 'TicketService.addComment'],
     allowedAction: 'assign_ticket',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         assignTicketInputSchema,
@@ -1536,6 +1544,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         tenantId: context.request.tenantId,
         assigneeId: String(normalized.assigneeId),
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         ...(normalized.onlyIfUnassigned !== undefined ? { onlyIfUnassigned } : {}),
       })) as Partial<UpdateTeamsTicketAssigneeResult> | undefined;
 
@@ -1662,7 +1671,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.addComment'],
     allowedAction: 'add_note',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         addNoteInputSchema,
@@ -1676,6 +1685,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.note),
         isInternal: true,
         metadata: normalized.metadata as Record<string, unknown> | undefined,
@@ -1710,7 +1720,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.addComment'],
     allowedAction: 'reply_to_contact',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         replyToContactInputSchema,
@@ -1724,6 +1734,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.reply),
         isInternal: false,
         metadata: normalized.metadata as Record<string, unknown> | undefined,
@@ -1887,11 +1898,11 @@ function getDefinition(actionId: TeamsActionId): TeamsActionDefinition {
 
 async function evaluateActionAvailability(
   definition: TeamsActionDefinition,
-  request: Pick<TeamsActionRequest, 'surface' | 'tenantId' | 'user' | 'input'>,
+  request: Pick<TeamsActionRequest, 'surface' | 'surfaceCapability' | 'tenantId' | 'user' | 'input'>,
   integration: TeamsIntegrationExecutionState,
   targetReference?: TeamsActionEntityReference
 ): Promise<TeamsActionAvailability> {
-  const surfaceCapability = getCapabilityForSurface(request.surface);
+  const surfaceCapability = getCapabilityForSurface(request.surface, request.surfaceCapability);
   if (integration.installStatus !== 'active') {
     return {
       actionId: definition.id,
@@ -2032,6 +2043,7 @@ export async function resolveTeamsActionTarget(
 
 export async function listAvailableTeamsActions(params: {
   surface: TeamsActionSurface;
+  surfaceCapability?: TeamsCapability;
   tenantId: string;
   user: IUserWithRoles;
   target?: TeamsActionEntityReference;
@@ -2219,7 +2231,9 @@ export async function executeTeamsAction(request: TeamsActionRequest): Promise<T
       inFlightResults.set(cacheKey, promise);
       try {
         const result = await promise;
-        duplicateResults.set(cacheKey, result);
+        if (result.success) {
+          duplicateResults.set(cacheKey, result);
+        }
         return result;
       } finally {
         inFlightResults.delete(cacheKey);

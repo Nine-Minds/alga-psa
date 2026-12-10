@@ -339,11 +339,11 @@
         "title": "Mappatura delle risposte",
         "description": "Applica la mappatura pubblicata per aggiornare l’account e i suoi asset a partire da questo invio. La risposta originale non viene mai modificata.",
         "noPublishedMapping": "Nessuna mappatura pubblicata per questa definizione. Pubblicane una nella sezione «Mappatura delle risposte» qui sopra.",
-        "preview": "Anteprima",
-        "previewing": "Anteprima in corso…",
+        "preview": "Simulazione",
+        "previewing": "Simulazione in corso…",
         "apply": "Applica mappatura",
         "applying": "Applicazione…",
-        "previewTitle": "Anteprima (nessuna modifica scritta) · mappatura v{{version}}",
+        "previewTitle": "Simulazione (nessuna modifica scritta) · mappatura v{{version}}",
         "resultsTitle": "Esecuzioni applicate",
         "noRuns": "A questo invio non è ancora stata applicata alcuna mappatura.",
         "runLabel": "Esecuzione {{date}} · {{status}}",
@@ -459,7 +459,7 @@
         "saveFailed": "Impossibile salvare la regola",
         "removeFailed": "Impossibile rimuovere la regola",
         "publishFailed": "Impossibile pubblicare la mappatura",
-        "previewFailed": "Impossibile generare l’anteprima",
+        "previewFailed": "Impossibile eseguire la simulazione",
         "applyFailed": "Impossibile applicare la mappatura",
         "applied": "Mappatura delle risposte applicata"
       }

@@ -130,6 +130,14 @@ async function loadSubmissionContext(
   return { submission, definitionVersion };
 }
 
+/** Expected state, not a failure: the definition has no published mapping to run. */
+export class NoPublishedAnswerMappingError extends Error {
+  constructor() {
+    super('No published answer mapping for this definition');
+    this.name = 'NoPublishedAnswerMappingError';
+  }
+}
+
 async function resolveMappingVersion(
   knex: Knex,
   tenant: string,
@@ -159,7 +167,7 @@ async function resolveMappingVersion(
     .where({ definition_id: definitionId })
     .first<{ current_version_id: string | null } | undefined>('current_version_id');
   if (!mapping?.current_version_id) {
-    throw new Error('No published answer mapping for this definition');
+    throw new NoPublishedAnswerMappingError();
   }
   const version = await db
     .table('service_request_answer_mapping_versions')

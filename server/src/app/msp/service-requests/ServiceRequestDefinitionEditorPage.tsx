@@ -324,6 +324,7 @@ export default function ServiceRequestDefinitionEditorPage() {
   const [loading, setLoading] = useState(true);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [mappingRefreshKey, setMappingRefreshKey] = useState(0);
   // The questions are authored in the builder; the read-back list opens on request.
   const [isFormSummaryCollapsed, setIsFormSummaryCollapsed] = useState(true);
   const [linkedServiceQuery, setLinkedServiceQuery] = useState('');
@@ -1643,6 +1644,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           }))}
         t={t}
         formatDate={formatDate}
+        onPublished={() => setMappingRefreshKey((key) => key + 1)}
       />
 
       <Card id="service-request-editor-publish" className="p-4 space-y-3">
@@ -1816,6 +1818,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             />
             <SubmissionMappingPanel
               definitionId={definitionId}
+              mappingRefreshKey={mappingRefreshKey}
               submissionId={selectedSubmissionDetail.submission_id}
               questionLabel={(key) => {
                 if (!key) return t('editor.submissions.mapping.emptyValue');

@@ -339,11 +339,11 @@
         "title": "Svarsmappning",
         "description": "Tillämpa den publicerade svarsmappningen för att uppdatera kontot och dess tillgångar utifrån den här inskickade förfrågan. Det ursprungliga svaret ändras aldrig.",
         "noPublishedMapping": "Det finns ingen publicerad svarsmappning för den här definitionen. Publicera en i avsnittet Svarsmappning ovan.",
-        "preview": "Förhandsgranska",
-        "previewing": "Förhandsgranskar…",
+        "preview": "Testkörning",
+        "previewing": "Testkörning pågår…",
         "apply": "Tillämpa mappning",
         "applying": "Tillämpar…",
-        "previewTitle": "Förhandsgranskning (inga ändringar sparas) · mappning v{{version}}",
+        "previewTitle": "Testkörning (inga ändringar sparas) · mappning v{{version}}",
         "resultsTitle": "Tillämpade körningar",
         "noRuns": "Ingen mappning har tillämpats på den här inskickade förfrågan ännu.",
         "runLabel": "Körning {{date}} · {{status}}",
@@ -459,7 +459,7 @@
         "saveFailed": "Det gick inte att spara mappningsregeln",
         "removeFailed": "Det gick inte att ta bort mappningsregeln",
         "publishFailed": "Det gick inte att publicera svarsmappningen",
-        "previewFailed": "Det gick inte att förhandsgranska svarsmappningen",
+        "previewFailed": "Det gick inte att testköra svarsmappningen",
         "applyFailed": "Det gick inte att tillämpa svarsmappningen",
         "applied": "Svarsmappningen har tillämpats"
       }

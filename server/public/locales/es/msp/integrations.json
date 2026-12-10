@@ -1841,7 +1841,9 @@
           "tenantId": "Tenant ID de Microsoft",
           "clientSecret": "Secreto de cliente",
           "microsoftTenant": "Tenant ID de Microsoft o dominio verificado",
-          "redirectUri": "URI de redirección que se agregará en Entra"
+          "redirectUri": "URI de redirección del buzón",
+          "setupRedirectUri": "URI de redirección de consentimiento de administrador / configuración",
+          "redirectUrisHelp": "Registre ambas URI de redirección web en su aplicación de Microsoft Entra antes de continuar."
         },
         "manual": {
           "description": "Use una aplicación existente de Entra administrada por su organización.",
@@ -3633,6 +3635,94 @@
           "total_one": "{{count}} dispositivo",
           "total_other": "{{count}} dispositivos"
         }
+      },
+      "action1": {
+        "loadError": "No se pudo cargar la configuración de Action1.",
+        "operationError": "La operación falló. Inténtelo de nuevo.",
+        "mappingSaved": "Asignación de organización guardada.",
+        "title": "Action1",
+        "description": "Conecte Action1 y asigne sus organizaciones a clientes de Alga para sincronizar sus endpoints.",
+        "configured": "Credenciales guardadas",
+        "notConfigured": "No configurado",
+        "regionSaved": "Región: {{region}}",
+        "regionNotSet": "Región no establecida",
+        "mappingCount": "{{mapped}} de {{total}} organizaciones asignadas",
+        "region": "Región",
+        "regions": {
+          "na": "América del Norte",
+          "na-2": "América del Norte 2",
+          "eu": "Europa",
+          "uk": "Reino Unido",
+          "au": "Australia"
+        },
+        "regionLocked": "La región no se puede cambiar una vez que hay organizaciones asignadas.",
+        "clientId": "ID de cliente",
+        "keepClientId": "Hay un ID de cliente guardado. Déjelo en blanco para conservarlo.",
+        "clientSecret": "Secreto de cliente",
+        "keepSecret": "Hay un secreto de cliente guardado. Déjelo en blanco para conservarlo.",
+        "showSecret": "Mostrar el secreto de cliente",
+        "hideSecret": "Ocultar el secreto de cliente",
+        "save": "Guardar configuración",
+        "saved": "Configuración guardada. No se realizó ninguna conexión.",
+        "test": "Probar conexión",
+        "tested": "Action1 responde. La integración está activa.",
+        "disconnect": "Eliminar credenciales guardadas",
+        "disconnected": "Credenciales guardadas eliminadas. Los activos sincronizados se conservan.",
+        "organizations": "Asignación de organizaciones",
+        "mappingDescription": "Asigne cada organización de Action1 a un cliente de Alga existente o nuevo. Se sincronizan todos los endpoints de una organización asignada.",
+        "discover": "Sincronizar organizaciones",
+        "discovered": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
+        "discovered_one": "Se encontró {{count}} organización. Asigne un cliente antes de sincronizar endpoints.",
+        "discovered_other": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
+        "syncDevices": "Sincronizar endpoints ahora",
+        "synced": "{{created}} creados, {{updated}} actualizados, {{failed}} con error.",
+        "softwareRotation": "El software instalado se actualiza solo para algunos endpoints en cada ejecución; el resto se completa según la programación de sincronización de endpoints.",
+        "searchOrganizations": "Buscar organizaciones",
+        "mappingStatus": "Estado de asignación",
+        "allOrganizations": "Todas las organizaciones",
+        "mapped": "Asignadas",
+        "unmapped": "Sin asignar",
+        "loading": "Cargando organizaciones…",
+        "emptyOrganizations": "No se encontraron organizaciones. Pulse «Sincronizar organizaciones» para cargarlas desde Action1.",
+        "noMatches": "Ninguna organización coincide con su búsqueda o filtro.",
+        "organizationColumn": "Organización de Action1",
+        "organizationId": "ID de Action1: {{id}}",
+        "clientColumn": "Cliente de Alga",
+        "selectClient": "Seleccionar cliente",
+        "userColumn": "Asociar usuario con contacto",
+        "userForOrganization": "Asociar los usuarios conectados con contactos de {{organization}}",
+        "lastSync": "Última sincronización",
+        "never": "Nunca",
+        "userHelp": "Asocie el usuario conectado del endpoint con un contacto existente de Alga. Las asignaciones manuales se conservan.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "Action1 no ofrece una API de alertas, por lo que Alga deriva estos estados del listado de endpoints según la programación de sondeo de alertas. Cada uno está desactivado de forma predeterminada; se abre un ticket a través de las reglas de alertas cuando el estado se mantiene durante su periodo de gracia y se cierra de nuevo cuando el endpoint se recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint sin conexión",
+            "help": "El endpoint lleva desconectado de Action1 más tiempo que el periodo de gracia."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinicio necesario",
+            "help": "Action1 informa de un reinicio pendiente desde hace más tiempo que el periodo de gracia."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Actualizaciones críticas pendientes",
+            "help": "Al endpoint le falta al menos una actualización crítica. Requiere que se recojan los recuentos de actualizaciones."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "Action1 informa de al menos una vulnerabilidad crítica. Requiere que se recojan los recuentos de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Periodo de gracia (minutos)",
+        "saveAlerts": "Guardar señales de alerta",
+        "checkAlerts": "Comprobar estados ahora",
+        "alertsChecked": "Comprobación de estados finalizada: {{opened}} tickets abiertos, {{resolved}} resueltos.",
+        "alertsCheckedRecorded": "Se registraron {{recorded}} estados sin ticket porque ninguna regla de alerta coincidió con ellos. Agregue una regla de alerta más abajo y vuelva a ejecutar esta comprobación.",
+        "alertsSaved": "Señales de alerta guardadas.",
+        "alertsHelp": "Las señales de actualizaciones y vulnerabilidades necesitan que Action1 informe sus recuentos, que el listado de endpoints solo recoge cuando los recuentos de parches están activados.",
+        "capabilitiesHelp": "Los endpoints de las organizaciones asignadas se sincronizan con su software instalado, un lote de endpoints por ejecución. Escritorio remoto abre una sesión de navegador de Action1 para los endpoints Windows.",
+        "selectedClient": "ese cliente"
       }
     },
     "sso": {
@@ -3781,7 +3871,11 @@
           "saveChanges": "Guardar cambios",
           "saveDraft": "Guardar borrador",
           "saving": "Guardando...",
-          "teamsActive": "Teams activo"
+          "teamsActive": "Teams activo",
+          "changeStatus": {
+            "label": "Cambiar estado",
+            "description": "Permitir acciones rápidas para cambiar el estado del ticket."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3789,7 +3883,7 @@
             "label": "Notificaciones de actividad"
           },
           "channelBot": {
-            "description": "Permitir que el bot responda cuando se le menciona con @ en canales de equipo. Las respuestas del bot (incluidos los detalles del ticket) son visibles para todos los miembros del canal.",
+            "description": "Permitir que el bot responda cuando se le @mencione y publique tarjetas interactivas proactivas de tickets en canales del equipo. Los mensajes del canal y los detalles del ticket son visibles para todos los miembros del canal.",
             "label": "Bot de canal"
           },
           "groupChatBot": {
@@ -3884,6 +3978,10 @@
           "slaRisk": {
             "description": "Notificar a los técnicos cuando se alcancen umbrales de riesgo de SLA.",
             "label": "Riesgo de SLA"
+          },
+          "newTicket": {
+            "label": "Nuevos tickets",
+            "description": "Notificar a los técnicos cuando se crean nuevos tickets."
           }
         },
         "package": {
@@ -3989,6 +4087,48 @@
             "userLinkage": "Vincule su cuenta de Microsoft en la configuración de su perfil.",
             "conversationReference": "Abra el bot de AlgaPSA en Teams y envíele primero cualquier mensaje, luego vuelva a intentarlo.",
             "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa."
+          },
+          "channelReadiness": {
+            "title": "Preparación de canales y tarjeta de ticket de prueba",
+            "description": "Verifique la configuración del bot de canal y los permisos de descubrimiento de canales de Graph y envíe una tarjeta de ticket interactiva de prueba a un canal de Teams.",
+            "check": "Comprobar preparación de canales",
+            "checking": "Comprobando...",
+            "error": "No se pudo comprobar la preparación de canales de Teams",
+            "channelBotEnabled": "Bot de canal habilitado",
+            "channelBotDisabled": "Bot de canal deshabilitado",
+            "installedChannels": "{{count}} canales instalados",
+            "noInstalledChannels": "Aún no hay canales instalados",
+            "permissionsTitle": "Permisos de descubrimiento de canales de Graph",
+            "remediationTitle": "Próximos pasos"
+          },
+          "channelTest": {
+            "loadChannels": "Cargar canales",
+            "refreshChannels": "Actualizar canales",
+            "loadingChannels": "Cargando canales...",
+            "channelLabel": "Canal de Teams de destino",
+            "channelPlaceholder": "Seleccione un canal de Teams",
+            "unnamedChannel": "Canal de Teams",
+            "sendButton": "Enviar tarjeta de ticket de prueba",
+            "sending": "Enviando...",
+            "botInstalledBadge": "Bot instalado",
+            "notInstalledBadge": "Aplicación no instalada",
+            "notInstalledHint": "Instale la aplicación de Teams de AlgaPSA en este equipo antes de publicar tarjetas proactivas de tickets en este canal.",
+            "empty": "Aún no se encontraron canales de Teams. Instale la aplicación AlgaPSA en un equipo o conceda los permisos Team.ReadBasic.All y Channel.ReadBasic.All y actualice los canales.",
+            "errors": {
+              "loadChannels": "No se pudieron cargar los canales de Microsoft Teams",
+              "sendCard": "No se pudo enviar la tarjeta de ticket de prueba de Teams"
+            },
+            "result": {
+              "sent": "Tarjeta de ticket de prueba de Teams enviada.",
+              "sentToChannel": "Tarjeta de ticket de prueba de Teams enviada a {{channel}}.",
+              "failed": "Error al enviar la tarjeta de ticket de prueba de Teams.",
+              "integrationInactive": "Active la integración de Teams antes de enviar una tarjeta de ticket de prueba.",
+              "capabilityDisabled": "Habilite la capacidad de bot de canal antes de enviar una tarjeta de ticket de prueba.",
+              "missingChannelId": "Seleccione un canal de Teams antes de enviar una tarjeta de ticket de prueba.",
+              "duplicateDelivery": "La tarjeta de ticket de prueba se omitió como entrega duplicada.",
+              "eeUnavailable": "La integración de Microsoft Teams solo está disponible en Enterprise Edition.",
+              "skipped": "Se omitió la tarjeta de ticket de prueba de Teams."
+            }
           }
         },
         "meetings": {
@@ -4036,7 +4176,8 @@
             "permissionGranted": "Concedido",
             "permissionMissing": "Faltante",
             "bot": "Validar conector de Bot Framework",
-            "botOk": "Las credenciales de Bot Framework son válidas ({{appId}})."
+            "botOk": "Las credenciales de Bot Framework son válidas ({{appId}}).",
+            "channelDiscoveryTitle": "Permisos de descubrimiento de canales (para notificaciones en canales de Teams)"
           },
           "activationBlocked": "Valide el perfil de Microsoft anterior antes de activar Teams.",
           "step": {
@@ -4110,7 +4251,8 @@
             "customer_reply": "Respuesta del cliente",
             "approval_request": "Solicitud de aprobación",
             "escalation": "Escalación",
-            "sla_risk": "Riesgo de SLA"
+            "sla_risk": "Riesgo de SLA",
+            "new_ticket": "Nuevo ticket"
           }
         },
         "auditLog": {

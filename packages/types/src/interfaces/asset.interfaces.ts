@@ -22,7 +22,7 @@ export interface AssetRelationship {
 
 // RMM Provider types
 // LEVERAGE: pattern rmm-provider-union — RmmProvider is duplicated in three files; every new provider edits all of them
-export type RmmProvider = 'ninjaone' | 'tacticalrmm' | 'xcitium' | 'tanium' | 'levelio' | 'unifi' | 'datto' | 'connectwise_automate' | 'huntress';
+export type RmmProvider = 'ninjaone' | 'tacticalrmm' | 'xcitium' | 'tanium' | 'levelio' | 'unifi' | 'datto' | 'connectwise_automate' | 'huntress' | 'action1';
 export type RmmAgentStatus = 'online' | 'offline' | 'overdue' | 'unknown';
 export interface AssetRemoteAccessLink {
   link_id: string;
@@ -53,6 +53,20 @@ export interface AssetFact {
   updated_at: string;
 }
 
+/** Import provenance for an asset loaded from `migration_identity_mappings` (FR-K K7, FR-J J8). */
+export interface AssetImportSource {
+  /** Resolved source system slug (from `migration_jobs.source_system` or the mapping namespace prefix). */
+  source_system: string;
+  /** Human-readable display label for the source system (e.g. `Snipe-IT`, `ConnectWise PSA`). */
+  source_system_label?: string;
+  /** Record identifier in the source system (`migration_identity_mappings.source_record_id`), never an Alga UUID. */
+  source_id: string;
+  /** Mapping namespace (`migration_identity_mappings.namespace`). */
+  namespace: string;
+  /** Timestamp when the identity mapping was recorded. */
+  imported_at?: string;
+}
+
 export interface Asset {
   asset_id: string;
   /** Registry slug: a built-in or a custom tenant asset_type_registry type. */
@@ -71,6 +85,8 @@ export interface Asset {
   contact_name?: string | null;
   /** The group this asset belongs to, when it has one; read-only. */
   group?: AssetGroupSummary | null;
+  /** Import provenance from `migration_identity_mappings`; read-only. */
+  import_sources?: AssetImportSource[];
   location?: string;
   purchase_date?: string;
   warranty_end_date?: string;
@@ -598,6 +614,8 @@ export interface AssetQueryParams {
   /** Only assets that are not in any group. */
   ungrouped_only?: boolean;
   search?: string;
+  /** Filter by imported source system record ID (`migration_identity_mappings.source_record_id`). */
+  source_id?: string;
   agent_status?: RmmAgentStatus;
   rmm_managed?: boolean;
   /** Last completed site audit verdict; 'never' means never audited. */

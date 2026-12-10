@@ -315,6 +315,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   ninjaone: 'NinjaOne',
   tacticalrmm: 'Tactical RMM',
   xcitium: 'Xcitium',
+  action1: 'Action1',
   datto: 'Datto RMM',
   levelio: 'Level',
   unifi: 'UniFi',

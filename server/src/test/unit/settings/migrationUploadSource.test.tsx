@@ -1,15 +1,38 @@
 // @vitest-environment jsdom
+/**
+ * The upload dialog, after the bytes stopped travelling in the request (C06).
+ *
+ * What it must do now: send each selected file through the chunked
+ * upload-session client as a migration source, show progress while it does,
+ * create the job from the returned file ids, and close onto that job without
+ * waiting for a conversion. The size limit it enforces is the storage policy's,
+ * not a constant of its own, and a refusal from the job endpoint is still shown
+ * in the operator's language.
+ */
 import React from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const uploads = vi.hoisted(() => ({
+  upload: vi.fn(),
+  limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })),
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
   const en = (await import('../../../../public/locales/en/msp/settings.json')).default;
   const i18n = createInstance();
   await i18n.init({ lng: 'en', resources: { en: { settings: en } } });
-  return { useTranslation: () => ({ t: i18n.getFixedT('en', 'settings') }) };
+  return { useTranslation: () => ({ t: i18n.getFixedT('en', 'settings'), i18n: { language: 'en' } }) };
 });
-vi.mock('@/lib/migrations/migrationActions', () => ({ listMigrationJobs: async () => [] }));
+vi.mock('@/lib/migrations/migrationActions', () => ({
+  listMigrationJobs: async () => [],
+  getMigrationUploadLimit: uploads.limit,
+}));
+vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/documents/lib/uploadSessionClient')>()),
+  uploadFileInSession: uploads.upload,
+}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange, disabled }: any) => <select id={id} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null, DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant, ...props }: any) => <button {...props} /> }));
@@ -17,112 +40,206 @@ vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input 
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => <span>Loading</span> }));
 import MigrationJobsHome from '@/components/settings/migrations/MigrationJobsHome';
 
-const feeds = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'];
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const CONNECTWISE = ['companies', 'sites', 'contacts', 'service_tickets', 'ticket_notes', 'configurations'];
+
 const selectSource = (value: string) => fireEvent.change(document.getElementById('amp-import-source')!, { target: { value } });
 const chooseFiles = (files: File[]) => fireEvent.change(document.getElementById('amp-package-file-input')!, { target: { files } });
+const connectWiseFiles = () => CONNECTWISE.map((name) => new File(['header\nvalue'], `${name}.csv`, { type: 'text/csv' }));
 
-it('uploads the complete native set in one request and opens the staged job', async () => {
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-native', state: 'needs_configuration' }) });
+/** The session client, reporting progress and returning a stored file id. */
+function storingFiles(): void {
+  let index = 0;
+  uploads.upload.mockImplementation(async ({ file, onProgress }: any) => {
+    onProgress?.({ committed: Math.floor(file.size / 2), total: file.size });
+    onProgress?.({ committed: file.size, total: file.size });
+    index += 1;
+    return { file_id: `file-${index}`, file_name: file.name, mime_type: file.type, file_size: file.size };
+  });
+}
+
+beforeEach(() => {
+  uploads.upload.mockReset();
+  uploads.limit.mockClear();
+  uploads.limit.mockResolvedValue({ maxFileSize: 500 * 1024 * 1024 });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it('uploads each source file through the session client, then creates the job and closes to it', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-cw', state: 'uploaded' }) });
   vi.stubGlobal('fetch', fetch);
   const onSelectJob = vi.fn();
   render(<MigrationJobsHome onSelectJob={onSelectJob} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  selectSource('mspmanager-odata');
-  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'primary-account' } });
-  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('multiple');
-  expect(document.getElementById('amp-spreadsheet-entity')).toBeNull();
-  const files = feeds.map(feed => new File(['Header\nValue'], `${feed}.csv`, { type: 'text/csv' }));
+  selectSource('connectwise-psa-csv');
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'cw-primary' } });
+  const files = connectWiseFiles();
   chooseFiles(files);
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
-  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-native'));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-cw'));
+  // Every file went through the chunked session API as a migration source.
+  expect(uploads.upload).toHaveBeenCalledTimes(files.length);
+  for (const [index, call] of uploads.upload.mock.calls.entries()) {
+    expect(call[0].purpose).toBe('migration-source');
+    expect(call[0].file.name).toBe(files[index].name);
+    expect(call[0].signal).toBeInstanceOf(AbortSignal);
+  }
+  // The request that creates the job carries ids, not bytes.
   const [url, request] = fetch.mock.calls[0];
-  expect(url).toBe('/api/migrations/spreadsheet');
-  expect(request.headers['x-amp-source']).toBe('mspmanager-odata');
-  expect(request.headers['x-amp-source-account']).toBe('primary-account');
-  expect(JSON.parse(request.headers['x-amp-feed-files'])).toEqual(files.map(({ name, size }) => ({ name, size })));
-  expect(request.body.size).toBe(files.reduce((sum, file) => sum + file.size, 0));
+  expect(url).toBe('/api/migrations/jobs');
+  expect(JSON.parse(request.body)).toEqual({
+    fileIds: ['file-1', 'file-2', 'file-3', 'file-4', 'file-5', 'file-6'],
+    sourceType: 'connectwise-psa-csv',
+    sourceAccountKey: 'cw-primary',
+  });
 });
 
-it('shows actionable localized missing-feed feedback and resets files when changing sources', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'AMP_MSP_FEED_MISSING', files: ['Users', 'Contacts'] }) }));
+it('shows per-file and overall progress while it uploads', async () => {
+  let release: (() => void) | undefined;
+  uploads.upload.mockImplementation(async ({ file, onProgress }: any) => {
+    onProgress?.({ committed: Math.floor(file.size / 2), total: file.size });
+    await new Promise<void>((resolve) => { release = resolve; });
+    return { file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size };
+  });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'uploaded' }) }));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  selectSource('mspmanager-odata');
-  chooseFiles([new File(['CustomerId'], 'Customers.csv')]);
+  chooseFiles([new File(['contents-of-some-length'], 'contacts.csv', { type: 'text/csv' })]);
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
-  expect(await screen.findByText(/Missing feeds: Users, Contacts/)).toBeInTheDocument();
-  selectSource('generic');
-  expect(screen.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
-  expect(document.getElementById('amp-package-file-input')).not.toHaveAttribute('multiple');
+
+  const progress = await screen.findByTestId('amp-upload-progress');
+  expect(progress).toHaveTextContent('contacts.csv');
+  expect(progress).toHaveTextContent('%');
+  // Cancel is available for the whole upload, and aborts the session.
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(uploads.upload.mock.calls[0][0].signal.aborted).toBe(true);
+  release?.();
 });
 
-it.each([['contacts.csv', '/api/migrations/spreadsheet'], ['export.amp', '/api/migrations/upload']])('keeps the existing %s upload path', async (name, path) => {
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'needs_configuration' }) });
-  vi.stubGlobal('fetch', fetch);
+it('refuses a file over the storage limit before uploading anything', async () => {
+  uploads.limit.mockResolvedValue({ maxFileSize: 1024 });
+  storingFiles();
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  const file = new File(['content'], name);
+  // The hint states the policy's limit, not a constant of the dialog's own.
+  await waitFor(() => expect(screen.getByText(/up to 0 MB per file/)).toBeInTheDocument());
+  const file = new File(['x'.repeat(2048)], 'contacts.csv', { type: 'text/csv' });
   chooseFiles([file]);
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(fetch.mock.calls[0][0]).toBe(path);
-  expect(fetch.mock.calls[0][1].body).toBe(file);
-  expect(fetch.mock.calls[0][1].headers['x-amp-source']).toBeUndefined();
+
+  expect(await screen.findByText(/must be 0 MB or smaller/)).toBeInTheDocument();
+  expect(uploads.upload).not.toHaveBeenCalled();
 });
 
-it('renders conversion diagnostics from codes and parameters instead of connector English prose', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'needs_configuration', conversionDiagnostics: [
-    { code: 'MSPM_RICH_TEXT_FLATTENED', message: 'DO NOT DISPLAY RAW ENGLISH', params: { feed: 'TicketsNotes.csv' } },
-    { code: 'CSV_MISSING_REQUIRED', message: 'DO NOT DISPLAY RAW ENGLISH', sourceRow: 4, params: { feed: 'TicketsView.csv', columns: 'title' } },
-  ] }) }));
+it('states the conversion ceiling and refuses a bigger export before uploading', async () => {
+  const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
+  storingFiles();
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  selectSource('mspmanager-odata');
-  chooseFiles(feeds.map(feed => new File(['Header'], `${feed}.csv`)));
+  // The storage limit (500 MB) is not what a converted export has to fit in,
+  // and the dialog says both numbers rather than only the larger one.
+  await waitFor(() => expect(screen.getByText(/up to 500 MB per file/)).toBeInTheDocument());
+  expect(screen.getByText(/must total 64 MB or less/)).toBeInTheDocument();
+
+  selectSource('connectwise-psa-csv');
+  const oversized = CONNECTWISE.map((name) => {
+    const file = new File(['header\nvalue'], `${name}.csv`, { type: 'text/csv' });
+    Object.defineProperty(file, 'size', { value: Math.ceil(MAX_CONVERTIBLE_SOURCE_BYTES / 4) });
+    return file;
+  });
+  chooseFiles(oversized);
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
-  expect(await screen.findByText(/TicketsNotes.csv: Rich-text bodies were converted/)).toBeInTheDocument();
-  expect(screen.getByText(/TicketsView.csv · Row 4: Required fields are missing: title/)).toBeInTheDocument();
-  expect(screen.queryByText(/DO NOT DISPLAY/)).toBeNull();
+
+  expect(await screen.findByText(/must total 64 MB or less/, { selector: 'div' })).toBeInTheDocument();
+  expect(uploads.upload).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
 });
 
-
-it('uploads ConnectWise exports together and resets them when switching to N-able', async () => {
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-cw', state: 'needs_configuration' }) });
+it('lets a prebuilt package past the conversion ceiling', async () => {
+  const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-amp', state: 'uploaded' }) });
   vi.stubGlobal('fetch', fetch);
   const onSelectJob = vi.fn();
   render(<MigrationJobsHome onSelectJob={onSelectJob} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  selectSource('connectwise-psa-csv');
-  expect(screen.getByText(/Select all six ConnectWise CSV exports/)).toBeInTheDocument();
-  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('accept', '.csv');
-  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('multiple');
-  expect(document.getElementById('amp-spreadsheet-entity')).toBeNull();
-  const files = ['companies', 'sites', 'contacts', 'service_tickets', 'ticket_notes', 'configurations'].map(name => new File(['header\nvalue'], `${name}.csv`));
-  chooseFiles(files);
-  selectSource('mspmanager-odata');
-  expect(screen.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
-  selectSource('connectwise-psa-csv');
-  chooseFiles(files);
-  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'cw-primary' } });
+  const file = new File(['PK'], 'export.amp', { type: 'application/octet-stream' });
+  // Nothing converts a package, so only the storage limit applies to it.
+  Object.defineProperty(file, 'size', { value: MAX_CONVERTIBLE_SOURCE_BYTES * 2 });
+  chooseFiles([file]);
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
-  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-cw'));
-  const [url, request] = fetch.mock.calls[0];
-  expect(url).toBe('/api/migrations/spreadsheet');
-  expect(request.headers['x-amp-source']).toBe('connectwise-psa-csv');
-  expect(request.headers['x-amp-source-account']).toBe('cw-primary');
-  expect(JSON.parse(request.headers['x-amp-feed-files'])).toEqual(files.map(({name, size}) => ({name, size})));
-  expect(request.body.size).toBe(files.reduce((sum, file) => sum + file.size, 0));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
+  expect(uploads.upload).toHaveBeenCalledTimes(1);
 });
 
-it('shows the missing ConnectWise filenames without navigating to a job', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'AMP_CW_FEED_MISSING', files: ['ticket_notes.csv'] }) }));
+it('shows a localized refusal from the job endpoint without opening a job', async () => {
+  storingFiles();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: false, json: async () => ({ error: 'AMP_CW_FEED_MISSING', files: ['ticket_notes.csv'] }),
+  }));
   const onSelectJob = vi.fn();
   render(<MigrationJobsHome onSelectJob={onSelectJob} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   selectSource('connectwise-psa-csv');
-  chooseFiles([new File(['header'], 'companies.csv')]);
+  chooseFiles([new File(['header'], 'companies.csv', { type: 'text/csv' })]);
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
   expect(await screen.findByText(/Missing feeds: ticket_notes.csv/)).toBeInTheDocument();
   expect(onSelectJob).not.toHaveBeenCalled();
+});
+
+it('explains an interrupted session in the operator language', async () => {
+  const { UploadSessionClientError } = await import('@alga-psa/documents/lib/uploadSessionClient');
+  uploads.upload.mockRejectedValue(new UploadSessionClientError('network', 'connection reset'));
+  vi.stubGlobal('fetch', vi.fn());
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  chooseFiles([new File(['x'], 'contacts.csv', { type: 'text/csv' })]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  expect(await screen.findByText(/interrupted before it finished/)).toBeInTheDocument();
+  expect(screen.queryByText(/connection reset/)).toBeNull();
+});
+
+it('creates an amp job for a prebuilt package, not a spreadsheet one', async () => {
+  // The first selector option offers a package and a spreadsheet together, so
+  // the file decides: a .amp upload asked to be a `generic` source would be
+  // refused by the endpoint as an unreadable spreadsheet, after its bytes had
+  // already been committed to storage.
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-amp', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  chooseFiles([new File(['PK'], 'Customer.amp')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
+  // No entity type and no source account: a package converts nothing.
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1'], sourceType: 'amp',
+  });
+  // The entity selector is not offered for a package.
+  expect(document.getElementById('amp-spreadsheet-entity')).toBeNull();
+});
+
+it('keeps the entity selector for a generic spreadsheet and sends the chosen type', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-sheet', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  chooseFiles([new File(['Name,Email'], 'people.csv', { type: 'text/csv' })]);
+  fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
+  });
 });

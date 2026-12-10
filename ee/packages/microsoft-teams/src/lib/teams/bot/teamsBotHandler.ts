@@ -22,9 +22,16 @@ import {
   saveTeamsConversationContext,
   upsertTeamsConversationReference,
 } from './teamsConversationReferences';
+import type {
+  ChatChannelEventKind,
+  ChatTicketCardPayload,
+} from '@alga-psa/shared/lib/notifications/chatChannelProvider';
+import { buildTeamsFullPsaUrl } from '../buildTeamsFullPsaUrl';
+import type { TeamsAllowedAction } from '../teamsShared';
 import {
   buildAdaptiveCardFromHeroContent,
   buildAdaptiveSubmitAction,
+  buildProactiveTicketChannelCard,
   buildTeamsAdaptiveCard,
   buildTicketAdaptiveCard,
   type TeamsAdaptiveCardAttachment,
@@ -43,16 +50,19 @@ import {
   listAvailableTeamsActions,
   type TeamsActionAvailability,
   type TeamsActionEntityReference,
+  type TeamsActionError,
   type TeamsActionLink,
   type TeamsActionResult,
   type TeamsActionResultItem,
   type TeamsActionSurface,
 } from '../actions/teamsActionRegistry';
 import {
+  loadChatTicketCardContext,
   searchTeamsTickets,
   searchTeamsClientsByName,
   listTeamsActiveClients,
   getTeamsTicketCreationDefaults,
+  type ChatTicketCardContext,
 } from '../teamsPsaData';
 import { resolveTeamsLinkedUser } from '../resolveTeamsLinkedUser';
 import { resolveTeamsTenantContext } from '../resolveTeamsTenantContext';
@@ -148,6 +158,12 @@ export interface TeamsBotResponseActivity {
    * refresh after an inline action) instead of posting a new reply.
    */
   replaceActivityId?: string;
+  /**
+   * Optional concise thread confirmation sent via sendBotActivity after an
+   * in-place card update succeeds. Stripped from wire payloads by
+   * buildWireActivity.
+   */
+  followUpActivity?: TeamsBotResponseActivity;
   suggestedActions?: {
     actions: TeamsBotButton[];
   };
@@ -788,6 +804,40 @@ async function resolveTicketAssignee(params: {
   };
 }
 
+const GENERIC_VALIDATION_MESSAGES = new Set([
+  'validation failed',
+  'validation failed.',
+  'the teams action request is invalid.',
+  'the teams action request is missing required or valid inputs.',
+]);
+
+function formatTeamsActionFailureMessage(error: TeamsActionError): string {
+  const rawMessage = normalizeOptionalString(error.message) ?? 'Teams action failed.';
+  const fieldMessages: string[] = [];
+  const seen = new Set<string>();
+  if (error.fieldErrors && typeof error.fieldErrors === 'object') {
+    for (const value of Object.values(error.fieldErrors)) {
+      const normalized = normalizeOptionalString(typeof value === 'string' ? value : null);
+      if (normalized && !seen.has(normalized.toLowerCase())) {
+        seen.add(normalized.toLowerCase());
+        fieldMessages.push(normalized);
+      }
+    }
+  }
+
+  if (fieldMessages.length === 0) {
+    return rawMessage;
+  }
+
+  if (GENERIC_VALIDATION_MESSAGES.has(rawMessage.toLowerCase())) {
+    return fieldMessages.join(' ');
+  }
+
+  const lowerMessage = rawMessage.toLowerCase();
+  const additional = fieldMessages.filter((msg) => !lowerMessage.includes(msg.toLowerCase()));
+  return additional.length > 0 ? `${rawMessage} ${additional.join(' ')}` : rawMessage;
+}
+
 async function renderActionResult(
   result: TeamsActionResult,
   context: {
@@ -798,9 +848,13 @@ async function renderActionResult(
   options: { numbered?: boolean } = {}
 ): Promise<TeamsBotResponseActivity> {
   if (result.success === false) {
-    return buildMessageResponse(result.error.message, {
+    const failureMessage = formatTeamsActionFailureMessage(result.error);
+    return buildMessageResponse(failureMessage, {
       attachments: [
-        buildCard('Teams bot request unavailable', `${result.error.message}\n${result.error.remediation || ''}`.trim()),
+        buildCard(
+          'Teams bot request unavailable',
+          [failureMessage, normalizeOptionalString(result.error.remediation)].filter(Boolean).join('\n')
+        ),
       ],
       metadata: {
         ...context.metadata,
@@ -1912,11 +1966,245 @@ async function maybeHandleGuestConversation(params: {
   });
 }
 
+function isTruthyCardFlag(value: unknown): boolean {
+  if (value === true) {
+    return true;
+  }
+  if (typeof value === 'string') {
+    return value.trim().toLowerCase() === 'true';
+  }
+  return false;
+}
+
+function formatBotUserLabel(user: BotUser, fallback = 'a technician'): string {
+  const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+  return fullName || normalizeOptionalString(user.email) || normalizeOptionalString(user.username) || fallback;
+}
+
+function resolveProactiveCardOpenUrl(params: {
+  ticketId: string;
+  packageMetadata: Record<string, unknown> | null;
+  fallbackLinks?: TeamsActionLink[];
+}): string | null {
+  const rawBaseUrl =
+    params.packageMetadata && typeof params.packageMetadata.baseUrl === 'string'
+      ? params.packageMetadata.baseUrl.trim()
+      : '';
+
+  if (rawBaseUrl) {
+    try {
+      const parsedBase = new URL(rawBaseUrl);
+      if (parsedBase.protocol === 'http:' || parsedBase.protocol === 'https:') {
+        const relativePath = buildTeamsFullPsaUrl({ type: 'ticket', ticketId: params.ticketId });
+        if (relativePath) {
+          const normalizedBase = parsedBase.toString().replace(/\/+$/, '');
+          const normalizedPath = relativePath.startsWith('/') ? relativePath : `/${relativePath}`;
+          return new URL(`${normalizedBase}${normalizedPath}`).toString();
+        }
+      }
+    } catch {
+      // Fall through to link fallback when package metadata URL is malformed.
+    }
+  }
+
+  const psaLink = params.fallbackLinks?.find((link) => link.type === 'psa')?.url;
+  if (psaLink) {
+    try {
+      const parsed = new URL(psaLink);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.toString();
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+const MAX_LATEST_ACTIVITY_EXCERPT_LENGTH = 120;
+
+function formatCommentActivityExcerpt(text: string): string {
+  const collapsed = text.replace(/\s+/g, ' ').trim();
+  if (collapsed.length <= MAX_LATEST_ACTIVITY_EXCERPT_LENGTH) {
+    return collapsed;
+  }
+  return `${collapsed.slice(0, Math.max(0, MAX_LATEST_ACTIVITY_EXCERPT_LENGTH - 1)).trimEnd()}…`;
+}
+
+async function buildRefreshedProactiveCardResponse(params: {
+  tenantId: string;
+  user: BotUser;
+  metadata: TeamsBotResponseActivity['metadata'];
+  conversationType: string;
+  conversationId: string | null;
+  ticketId: string;
+  commandId: 'assign_ticket' | 'change_status' | 'add_note' | 'reply_to_contact';
+  eventKind: ChatChannelEventKind;
+  result: Extract<TeamsActionResult, { success: true }>;
+  replyToId: string | null;
+  describe: (cardContext: ChatTicketCardContext | null) => {
+    latestActivity: string;
+    summaryText: string;
+    heroBody: string;
+    fallbackSummary?: { title: string; text: string };
+    followUpText?: string;
+  };
+}): Promise<TeamsBotResponseActivity> {
+  const isChannelScope = params.conversationType === 'channel';
+  const resolvedTicketId =
+    params.result.target?.entityType === 'ticket' ? params.result.target.id : params.ticketId;
+
+  let cardContext: ChatTicketCardContext | null = null;
+  try {
+    cardContext = await loadChatTicketCardContext({
+      tenantId: params.tenantId,
+      ticketId: resolvedTicketId,
+      ...(isChannelScope ? {} : { actorUser: params.user }),
+    });
+  } catch (error) {
+    console.warn(`[teams-bot] failed to reload ticket card context after ${params.commandId}; falling back to summary card`, {
+      tenantId: params.tenantId,
+      ticketId: resolvedTicketId,
+      commandId: params.commandId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    cardContext = null;
+  }
+
+  const copy = params.describe(cardContext);
+  const followUpActivity = copy.followUpText
+    ? buildMessageResponse(copy.followUpText, {
+        metadata: {
+          ...params.metadata,
+          commandId: params.commandId,
+        },
+      })
+    : undefined;
+
+  if (!cardContext) {
+    const fallbackResponse = await renderActionResult(
+      copy.fallbackSummary
+        ? {
+            ...params.result,
+            summary: copy.fallbackSummary,
+          }
+        : params.result,
+      {
+        tenantId: params.tenantId,
+        user: params.user,
+        metadata: params.metadata,
+      }
+    );
+    if (params.replyToId) {
+      fallbackResponse.replaceActivityId = params.replyToId;
+    }
+    if (followUpActivity) {
+      fallbackResponse.followUpActivity = followUpActivity;
+    }
+    return fallbackResponse;
+  }
+
+  let allowedActions: TeamsAllowedAction[] = [];
+  let packageMetadata: Record<string, unknown> | null = null;
+  try {
+    const executionState = await getTeamsIntegrationExecutionState(params.tenantId);
+    if (executionState) {
+      allowedActions = Array.isArray(executionState.allowedActions) ? executionState.allowedActions : [];
+      packageMetadata = executionState.packageMetadata ?? null;
+    }
+  } catch {
+    allowedActions = [];
+    packageMetadata = null;
+  }
+
+  const refreshedTicket = cardContext.ticket;
+  const openUrl = resolveProactiveCardOpenUrl({
+    ticketId: refreshedTicket.ticketId,
+    packageMetadata,
+    fallbackLinks: params.result.links,
+  });
+  const ticketLabel = normalizeOptionalString(refreshedTicket.ticketNumber) || 'Ticket';
+  const ticketTitle = normalizeOptionalString(refreshedTicket.title) || 'Untitled ticket';
+  const freshIdempotencyKey = `teams-card-refresh:${refreshedTicket.ticketId}:${randomUUID()}`;
+
+  const payload: ChatTicketCardPayload = {
+    eventKind: params.eventKind,
+    tenantId: params.tenantId,
+    ticket: {
+      ticketId: refreshedTicket.ticketId,
+      ticketNumber: ticketLabel,
+      title: ticketTitle,
+      descriptionExcerpt: refreshedTicket.description,
+      url: openUrl,
+      boardId: refreshedTicket.boardId,
+      boardName: refreshedTicket.boardName,
+      statusId: refreshedTicket.statusId,
+      statusName: refreshedTicket.statusName,
+      isClosed: refreshedTicket.statusIsClosed,
+      priorityId: refreshedTicket.priorityId,
+      priorityName: refreshedTicket.priorityName,
+      clientId: refreshedTicket.clientId,
+      clientName: refreshedTicket.clientName,
+      contactId: refreshedTicket.contactId,
+      contactName: refreshedTicket.contactName,
+      assignedTo: refreshedTicket.assignedTo,
+      assignedToName: refreshedTicket.assignedToName,
+      assignedTeamId: refreshedTicket.assignedTeamId,
+      createdAt: refreshedTicket.enteredAt,
+      updatedAt: refreshedTicket.updatedAt,
+    },
+    destination: {
+      provider: 'microsoft_teams',
+      channelId: params.conversationId || (isChannelScope ? 'channel' : 'personal'),
+    },
+    dedupeKey: freshIdempotencyKey,
+  };
+
+  const refreshedCard = buildProactiveTicketChannelCard({
+    payload,
+    context: cardContext,
+    allowedActions,
+    openUrl,
+    idempotencyKey: freshIdempotencyKey,
+    latestActivity: copy.latestActivity,
+  });
+
+  const heroButtons = openUrl
+    ? [buildOpenUrlButton('Open in AlgaPSA', openUrl)]
+    : mapLinksToButtons(params.result.links);
+
+  const response = buildMessageResponse(copy.summaryText, {
+    attachments: [
+      buildCard(
+        `${ticketLabel} — ${ticketTitle}`,
+        copy.heroBody,
+        heroButtons
+      ),
+    ],
+    adaptiveAttachments: [refreshedCard],
+    metadata: {
+      ...params.metadata,
+      commandId: params.commandId,
+    },
+  });
+
+  if (params.replyToId) {
+    response.replaceActivityId = params.replyToId;
+  }
+  if (followUpActivity) {
+    response.followUpActivity = followUpActivity;
+  }
+  return response;
+}
+
 async function handleBotCardAction(params: {
   tenantId: string;
   user: BotUser;
   metadata: TeamsBotResponseActivity['metadata'];
   microsoftUserId?: string | null;
+  conversationType?: string;
+  conversationId?: string | null;
   value: Record<string, unknown>;
   replyToId: string | null;
 }): Promise<TeamsBotResponseActivity> {
@@ -1928,16 +2216,43 @@ async function handleBotCardAction(params: {
   );
 
   if (actionId === 'assign_ticket' && ticketId) {
-    const idempotencyKey =
-      normalizeOptionalString(
-        typeof params.value.idempotencyKey === 'string' ? params.value.idempotencyKey : null
-      ) || randomUUID();
+    const conversationType = params.conversationType || params.metadata?.conversationType || 'personal';
+    const isChannelScope = conversationType === 'channel';
+    const rawIdempotencyKey = normalizeOptionalString(
+      typeof params.value.idempotencyKey === 'string' ? params.value.idempotencyKey : null
+    );
+    const idempotencyKey = rawIdempotencyKey || randomUUID();
 
-    // RBAC + tenant allowed_actions + audit + idempotency all live inside
-    // the registry — the card action is just another executeTeamsAction call.
+    const isClaimSelf =
+      isTruthyCardFlag(params.value.claimSelf) || isTruthyCardFlag(params.value.onlyIfUnassigned);
+    const hasAssigneeIdField = Object.prototype.hasOwnProperty.call(params.value, 'assigneeId');
+    const isAssignPicker =
+      !isClaimSelf && (hasAssigneeIdField || Boolean(rawIdempotencyKey && rawIdempotencyKey.endsWith(':assign')));
+    const isProactiveCardAssign = isClaimSelf || isAssignPicker;
+
+    let targetAssigneeId = params.user.user_id;
+    if (isAssignPicker) {
+      const selectedAssigneeId =
+        typeof params.value.assigneeId === 'string' ? normalizeOptionalString(params.value.assigneeId) : null;
+      if (!selectedAssigneeId) {
+        const validationMessage = 'Select a technician before assigning this ticket.';
+        return buildMessageResponse(validationMessage, {
+          attachments: [buildCard('Technician required', validationMessage)],
+          metadata: {
+            ...params.metadata,
+            commandId: 'assign_ticket',
+          },
+        });
+      }
+      targetAssigneeId = selectedAssigneeId;
+    }
+
+    // RBAC + tenant allowed_actions + record auth + audit + idempotency all live
+    // inside the registry — the card action is just another executeTeamsAction call.
     const result = await executeTeamsAction({
       actionId: 'assign_ticket',
       surface: BOT_SURFACE,
+      ...(isChannelScope ? { surfaceCapability: 'channel_bot' as const } : {}),
       tenantId: params.tenantId,
       user: params.user,
       microsoftUserId: params.microsoftUserId,
@@ -1948,47 +2263,295 @@ async function handleBotCardAction(params: {
       },
       input: {
         ticketId,
-        assigneeId: params.user.user_id,
+        assigneeId: targetAssigneeId,
+        ...(isClaimSelf ? { onlyIfUnassigned: true } : {}),
       },
     });
+
+    if (result.success === false) {
+      if (result.error.code === 'already_assigned') {
+        const conflictBody = [result.error.message, result.error.remediation].filter(Boolean).join('\n');
+        return buildMessageResponse(result.error.message, {
+          attachments: [buildCard('Ticket already claimed', conflictBody)],
+          metadata: {
+            ...params.metadata,
+            commandId: 'assign_ticket',
+          },
+        });
+      }
+
+      return renderActionResult(result, {
+        tenantId: params.tenantId,
+        user: params.user,
+        metadata: params.metadata,
+      });
+    }
+
+    if (isProactiveCardAssign) {
+      const actorLabel = formatBotUserLabel(params.user);
+      return buildRefreshedProactiveCardResponse({
+        tenantId: params.tenantId,
+        user: params.user,
+        metadata: params.metadata,
+        conversationType,
+        conversationId: params.conversationId ?? null,
+        ticketId,
+        commandId: 'assign_ticket',
+        eventKind: 'ticket_created',
+        result,
+        replyToId: params.replyToId,
+        describe: (cardContext) => {
+          const ticketLabel = normalizeOptionalString(cardContext?.ticket.ticketNumber) || 'Ticket';
+          const assigneeLabel =
+            normalizeOptionalString(cardContext?.ticket.assignedToName) ||
+            (targetAssigneeId === params.user.user_id ? actorLabel : null) ||
+            'the selected technician';
+          const latestActivity = isClaimSelf
+            ? `Claimed & acknowledged by ${actorLabel}`
+            : `Assigned to ${assigneeLabel} by ${actorLabel}`;
+          const fallbackText = isClaimSelf
+            ? result.summary.text.replace(
+                'was reassigned successfully',
+                `was claimed & acknowledged by ${actorLabel}`
+              )
+            : result.summary.text.replace(
+                'was reassigned successfully',
+                `was assigned to ${assigneeLabel} by ${actorLabel}`
+              );
+          return {
+            latestActivity,
+            summaryText: isClaimSelf
+              ? `Ticket ${ticketLabel} was claimed & acknowledged by ${actorLabel}.`
+              : `Ticket ${ticketLabel} was assigned to ${assigneeLabel} by ${actorLabel}.`,
+            heroBody: `${latestActivity}\nAssigned & acknowledged by ${assigneeLabel}.`,
+            fallbackSummary: {
+              title: isClaimSelf ? 'Ticket claimed & acknowledged' : 'Ticket assigned',
+              text: fallbackText,
+            },
+          };
+        },
+      });
+    }
 
     const assigneeLabel =
       [params.user.first_name, params.user.last_name].filter(Boolean).join(' ').trim() ||
       params.user.email ||
       'you';
-    const renderedResult =
-      result.success === true
-        ? {
-            ...result,
-            summary: {
-              title: 'Ticket assigned',
-              text: result.summary.text.replace('was reassigned successfully', `was assigned to ${assigneeLabel}`),
-            },
-          }
-        : result;
-
-    const response = await renderActionResult(renderedResult, {
-      tenantId: params.tenantId,
-      user: params.user,
-      metadata: params.metadata,
-    });
+    const response = await renderActionResult(
+      {
+        ...result,
+        summary: {
+          title: 'Ticket assigned',
+          text: result.summary.text.replace('was reassigned successfully', `was assigned to ${assigneeLabel}`),
+        },
+      },
+      {
+        tenantId: params.tenantId,
+        user: params.user,
+        metadata: params.metadata,
+      }
+    );
 
     // Refresh the originating card in place only after a successful mutation;
     // failures are delivered as a normal reply so the card stays actionable.
-    if (result.success === true && params.replyToId) {
+    if (params.replyToId) {
       response.replaceActivityId = params.replyToId;
     }
     return response;
   }
 
-  if (actionId === 'add_note' && ticketId) {
-    const message = `Reply with “add note ${ticketId}: <your note>” to append an internal note to this ticket.`;
-    return buildMessageResponse(message, {
-      attachments: [buildCard('Add a note', message)],
-      suggestedActions: [buildImBackButton('Add note', `add note ${ticketId}: `)],
-      metadata: {
-        ...params.metadata,
-        commandId: 'add_note',
+  if (actionId === 'change_status' && ticketId) {
+    const conversationType = params.conversationType || params.metadata?.conversationType || 'personal';
+    const isChannelScope = conversationType === 'channel';
+    const rawIdempotencyKey = normalizeOptionalString(
+      typeof params.value.idempotencyKey === 'string' ? params.value.idempotencyKey : null
+    );
+    const idempotencyKey = rawIdempotencyKey || randomUUID();
+    const statusId =
+      typeof params.value.statusId === 'string' ? normalizeOptionalString(params.value.statusId) : null;
+
+    if (!statusId) {
+      const validationMessage = 'Select a status before updating this ticket.';
+      return buildMessageResponse(validationMessage, {
+        attachments: [buildCard('Status required', validationMessage)],
+        metadata: {
+          ...params.metadata,
+          commandId: 'change_status',
+        },
+      });
+    }
+
+    const result = await executeTeamsAction({
+      actionId: 'change_status',
+      surface: BOT_SURFACE,
+      ...(isChannelScope ? { surfaceCapability: 'channel_bot' as const } : {}),
+      tenantId: params.tenantId,
+      user: params.user,
+      microsoftUserId: params.microsoftUserId,
+      idempotencyKey,
+      target: {
+        entityType: 'ticket',
+        ticketId,
+      },
+      input: {
+        ticketId,
+        statusId,
+      },
+    });
+
+    if (result.success === false) {
+      return renderActionResult(result, {
+        tenantId: params.tenantId,
+        user: params.user,
+        metadata: params.metadata,
+      });
+    }
+
+    const actorLabel = formatBotUserLabel(params.user);
+    return buildRefreshedProactiveCardResponse({
+      tenantId: params.tenantId,
+      user: params.user,
+      metadata: params.metadata,
+      conversationType,
+      conversationId: params.conversationId ?? null,
+      ticketId,
+      commandId: 'change_status',
+      eventKind: 'status_entered',
+      result,
+      replyToId: params.replyToId,
+      describe: (cardContext) => {
+        const ticketNumber = normalizeOptionalString(cardContext?.ticket.ticketNumber);
+        const statusLabel = normalizeOptionalString(cardContext?.ticket.statusName) || 'the selected status';
+        const latestActivity = `Status updated to ${statusLabel} by ${actorLabel}`;
+        return {
+          latestActivity,
+          summaryText: ticketNumber
+            ? `Ticket ${ticketNumber} status updated to ${statusLabel} by ${actorLabel}.`
+            : `Ticket status updated to ${statusLabel} by ${actorLabel}.`,
+          heroBody: `${latestActivity}.`,
+        };
+      },
+    });
+  }
+
+  if ((actionId === 'add_note' || actionId === 'reply_to_contact') && ticketId) {
+    const rawIdempotencyKey = normalizeOptionalString(
+      typeof params.value.idempotencyKey === 'string' ? params.value.idempotencyKey : null
+    );
+    const hasCommentTextField = Object.prototype.hasOwnProperty.call(params.value, 'commentText');
+    const hasCommentVisibilityField = Object.prototype.hasOwnProperty.call(params.value, 'commentVisibility');
+    const isInlineCommentSubmit =
+      actionId === 'reply_to_contact' ||
+      hasCommentTextField ||
+      hasCommentVisibilityField ||
+      Boolean(rawIdempotencyKey && rawIdempotencyKey.endsWith(':comment'));
+
+    if (!isInlineCommentSubmit) {
+      const message = `Reply with “add note ${ticketId}: <your note>” to append an internal note to this ticket.`;
+      return buildMessageResponse(message, {
+        attachments: [buildCard('Add a note', message)],
+        suggestedActions: [buildImBackButton('Add note', `add note ${ticketId}: `)],
+        metadata: {
+          ...params.metadata,
+          commandId: 'add_note',
+        },
+      });
+    }
+
+    const commentText =
+      typeof params.value.commentText === 'string' ? normalizeOptionalString(params.value.commentText) : null;
+    if (!commentText) {
+      const validationMessage = 'Enter a message before posting a note or reply.';
+      return buildMessageResponse(validationMessage, {
+        attachments: [buildCard('Message required', validationMessage)],
+        metadata: {
+          ...params.metadata,
+          commandId: actionId,
+        },
+      });
+    }
+
+    let normalizedVisibility: 'internal' | 'public' | null = null;
+    if (hasCommentVisibilityField && params.value.commentVisibility !== undefined) {
+      const rawVisibility =
+        typeof params.value.commentVisibility === 'string'
+          ? params.value.commentVisibility.trim().toLowerCase()
+          : '';
+      if (rawVisibility !== 'internal' && rawVisibility !== 'public') {
+        const validationMessage = 'Choose either Internal Note or Reply to Customer before posting.';
+        return buildMessageResponse(validationMessage, {
+          attachments: [buildCard('Invalid visibility', validationMessage)],
+          metadata: {
+            ...params.metadata,
+            commandId: actionId,
+          },
+        });
+      }
+      normalizedVisibility = rawVisibility;
+    }
+
+    const targetActionId: 'add_note' | 'reply_to_contact' =
+      actionId === 'reply_to_contact' || normalizedVisibility === 'public'
+        ? 'reply_to_contact'
+        : 'add_note';
+    const isPublicReply = targetActionId === 'reply_to_contact';
+    const conversationType = params.conversationType || params.metadata?.conversationType || 'personal';
+    const isChannelScope = conversationType === 'channel';
+    const idempotencyKey = rawIdempotencyKey || randomUUID();
+
+    const result = await executeTeamsAction({
+      actionId: targetActionId,
+      surface: BOT_SURFACE,
+      ...(isChannelScope ? { surfaceCapability: 'channel_bot' as const } : {}),
+      tenantId: params.tenantId,
+      user: params.user,
+      microsoftUserId: params.microsoftUserId,
+      idempotencyKey,
+      target: {
+        entityType: 'ticket',
+        ticketId,
+      },
+      input: isPublicReply
+        ? { ticketId, reply: commentText }
+        : { ticketId, note: commentText },
+    });
+
+    if (result.success === false) {
+      return renderActionResult(result, {
+        tenantId: params.tenantId,
+        user: params.user,
+        metadata: params.metadata,
+      });
+    }
+
+    const actorLabel = formatBotUserLabel(params.user);
+    const excerpt = formatCommentActivityExcerpt(commentText);
+    return buildRefreshedProactiveCardResponse({
+      tenantId: params.tenantId,
+      user: params.user,
+      metadata: params.metadata,
+      conversationType,
+      conversationId: params.conversationId ?? null,
+      ticketId,
+      commandId: targetActionId,
+      eventKind: 'ticket_created',
+      result,
+      replyToId: params.replyToId,
+      describe: (cardContext) => {
+        const ticketNumber = normalizeOptionalString(cardContext?.ticket.ticketNumber);
+        const ticketPhrase = ticketNumber ? `ticket ${ticketNumber}` : 'this ticket';
+        const latestActivity = isPublicReply
+          ? `Customer reply sent by ${actorLabel}: ${excerpt}`
+          : `Internal note added by ${actorLabel}: ${excerpt}`;
+        const confirmationText = isPublicReply
+          ? `Customer reply sent on ${ticketPhrase} by ${actorLabel}.`
+          : `Internal note added to ${ticketPhrase} by ${actorLabel}.`;
+        return {
+          latestActivity,
+          summaryText: confirmationText,
+          heroBody: latestActivity,
+          followUpText: confirmationText,
+        };
       },
     });
   }
@@ -2272,7 +2835,7 @@ export async function handleTeamsBotActivity(
     explicitTenantId: options.tenantIdHint || undefined,
     microsoftTenantId:
       options.verifiedIdentity?.microsoftTenantId || getTeamsTenantId(activity) || undefined,
-    requiredCapability: channelLifecycleEvent ? undefined : 'personal_bot',
+    requiredCapability: channelLifecycleEvent || conversationType === 'channel' ? undefined : 'personal_bot',
     // Client-tenant fallback discovery (clients.entra_tenant_id) trusts only
     // the verified JWT tid — never the body-derived channelData value. Skip
     // client-tenant fallback on channel lifecycle installs so external client
@@ -2407,6 +2970,8 @@ export async function handleTeamsBotActivity(
     });
   }
 
+  const cardActionValue = extractBotCardActionValue(activity);
+
   const linkedUser = await resolveTeamsLinkedUser({
     tenantId: tenantContext.tenantId,
     microsoftAccountId: getMicrosoftAccountId(activity),
@@ -2415,16 +2980,19 @@ export async function handleTeamsBotActivity(
   if (linkedUser.status !== 'linked') {
     // Guest intake first (when the tenant opted in): client contacts and
     // other non-MSP senders can submit tickets without ever linking.
-    const guestResponse = await maybeHandleGuestConversation({
-      tenantContext,
-      activity,
-      conversationType,
-      microsoftAccountId: getMicrosoftAccountId(activity),
-      verifiedMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || null,
-      metadata: baseMetadata,
-    });
-    if (guestResponse) {
-      return guestResponse;
+    // Never route inline bot_card_action submits into guest intake.
+    if (!cardActionValue) {
+      const guestResponse = await maybeHandleGuestConversation({
+        tenantContext,
+        activity,
+        conversationType,
+        microsoftAccountId: getMicrosoftAccountId(activity),
+        verifiedMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || null,
+        metadata: baseMetadata,
+      });
+      if (guestResponse) {
+        return guestResponse;
+      }
     }
     // No dead ends: the sign-in card deep-links into the Microsoft
     // account-link flow, carrying tenant + conversation so the callback can
@@ -2441,17 +3009,20 @@ export async function handleTeamsBotActivity(
   const user = await getUserWithRoles(linkedUser.userId, tenantContext.tenantId);
   if (!user || user.user_type !== 'internal') {
     // Linked client-portal users land here (link exists, not internal):
-    // route them into guest intake rather than a dead end.
-    const guestResponse = await maybeHandleGuestConversation({
-      tenantContext,
-      activity,
-      conversationType,
-      microsoftAccountId: getMicrosoftAccountId(activity),
-      verifiedMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || null,
-      metadata: baseMetadata,
-    });
-    if (guestResponse) {
-      return guestResponse;
+    // route them into guest intake rather than a dead end, except for inline
+    // bot_card_action submits which are MSP-only.
+    if (!cardActionValue) {
+      const guestResponse = await maybeHandleGuestConversation({
+        tenantContext,
+        activity,
+        conversationType,
+        microsoftAccountId: getMicrosoftAccountId(activity),
+        verifiedMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || null,
+        metadata: baseMetadata,
+      });
+      if (guestResponse) {
+        return guestResponse;
+      }
     }
     return buildMessageResponse('The Teams bot could not resolve an MSP technician for this request.', {
       attachments: [
@@ -2471,15 +3042,17 @@ export async function handleTeamsBotActivity(
     return buildHelpResponse(tenantContext.tenantId, user, metadata, 'AlgaPSA is ready in your personal Teams bot.');
   }
 
-  // Inline Adaptive Card actions (Assign to me / Add note) arrive as message
-  // or invoke activities carrying value.command === 'bot_card_action'.
-  const cardActionValue = extractBotCardActionValue(activity);
+  // Inline Adaptive Card actions (Claim & Acknowledge / Assign / Assign to me /
+  // Add note) arrive as message or invoke activities carrying
+  // value.command === 'bot_card_action'.
   if (cardActionValue) {
     return handleBotCardAction({
       tenantId: tenantContext.tenantId,
       user,
       metadata,
       microsoftUserId,
+      conversationType,
+      conversationId,
       value: cardActionValue,
       replyToId: normalizeOptionalString(activity.replyToId),
     });
@@ -2731,7 +3304,12 @@ function buildWireActivity(
   response: TeamsBotResponseActivity,
   useAdaptive: boolean
 ): TeamsBotResponseActivity {
-  const { adaptiveAttachments, replaceActivityId: _replaceActivityId, ...wire } = response;
+  const {
+    adaptiveAttachments,
+    replaceActivityId: _replaceActivityId,
+    followUpActivity: _followUpActivity,
+    ...wire
+  } = response;
   if (useAdaptive && adaptiveAttachments && adaptiveAttachments.length > 0) {
     return {
       ...wire,
@@ -2774,10 +3352,11 @@ export async function handleTeamsBotActivityRequest(
   const url = new URL(request.url);
   const tenantIdHint = url.searchParams.get('tenantId') || url.searchParams.get('tenant');
   const channelLifecycleEvent = classifyChannelLifecycleEvent(activity);
+  const conversationType = getConversationType(activity);
   const availability = await getTeamsRuntimeAvailability({
     explicitTenantId: tenantIdHint,
     microsoftTenantId: identity.microsoftTenantId || getTeamsTenantId(activity),
-    requiredCapability: channelLifecycleEvent ? undefined : 'personal_bot',
+    requiredCapability: channelLifecycleEvent || conversationType === 'channel' ? undefined : 'personal_bot',
   });
   if (availability && availability.enabled === false) {
     return buildTeamsAvailabilityJsonResponse(availability);
@@ -2850,19 +3429,32 @@ export async function handleTeamsBotActivityRequest(
         // update fails, deliver the result as a normal reply instead. The
         // connector replays an expired token on its own, so a transient 401
         // refreshes the card rather than duplicating the reply.
+        let cardUpdatedInPlace = false;
         try {
-          await updateBotActivity({
+          const updateResult = await updateBotActivity({
             tenant: psaTenant,
             serviceUrl,
             conversationId,
             activityId: response.replaceActivityId!,
             activity: primary,
           });
+          cardUpdatedInPlace = updateResult?.status !== 'skipped';
         } catch (updateError) {
           console.warn('[teams-bot] in-place card update failed; sending reply instead', {
             error: updateError instanceof Error ? updateError.message : String(updateError),
           });
           await sendReplyWithFallback();
+        }
+
+        if (cardUpdatedInPlace && response.followUpActivity) {
+          try {
+            const followUpPrimary = buildWireActivity(response.followUpActivity, true);
+            await sendReply(followUpPrimary, '[teams-bot] follow-up reply skipped');
+          } catch (followUpError) {
+            console.warn('[teams-bot] failed to send follow-up confirmation reply', {
+              error: followUpError instanceof Error ? followUpError.message : String(followUpError),
+            });
+          }
         }
       } else {
         await sendReplyWithFallback();

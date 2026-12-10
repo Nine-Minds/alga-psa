@@ -339,11 +339,11 @@
         "title": "Antwoordtoewijzing",
         "description": "Pas de gepubliceerde antwoordtoewijzing toe om het account en de bijbehorende assets vanuit deze inzending bij te werken. Het oorspronkelijke antwoord wordt nooit gewijzigd.",
         "noPublishedMapping": "Geen gepubliceerde antwoordtoewijzing voor deze definitie. Publiceer er een in de sectie ‘Antwoordtoewijzing’ hierboven.",
-        "preview": "Voorbeeld",
-        "previewing": "Voorbeeld wordt gemaakt…",
+        "preview": "Proefrun",
+        "previewing": "Proefrun wordt uitgevoerd…",
         "apply": "Toewijzing toepassen",
         "applying": "Toepassen…",
-        "previewTitle": "Voorbeeld (geen wijzigingen geschreven) · toewijzing v{{version}}",
+        "previewTitle": "Proefrun (geen wijzigingen geschreven) · toewijzing v{{version}}",
         "resultsTitle": "Toegepaste runs",
         "noRuns": "Op deze inzending is nog geen toewijzing toegepast.",
         "runLabel": "Uitvoering {{date}} · {{status}}",
@@ -459,7 +459,7 @@
         "saveFailed": "Toewijzingsregel opslaan mislukt",
         "removeFailed": "Toewijzingsregel verwijderen mislukt",
         "publishFailed": "Antwoordtoewijzing publiceren mislukt",
-        "previewFailed": "Voorbeeld van antwoordtoewijzing mislukt",
+        "previewFailed": "Proefrun van antwoordtoewijzing mislukt",
         "applyFailed": "Antwoordtoewijzing toepassen mislukt",
         "applied": "Antwoordtoewijzing toegepast"
       }

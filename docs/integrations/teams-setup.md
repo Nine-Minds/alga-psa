@@ -2,7 +2,7 @@
 
 This runbook takes a tenant from zero to a verified, working Microsoft Teams integration: personal tab, bot, message extension, activity-feed notifications, and Teams meetings with recording/transcript capture. Meeting-organizer specifics (Exchange and Teams application access policies, organizer mailbox scoping) live in [Microsoft Teams Meetings Setup](teams-meetings-setup.md); this document links there rather than repeating them.
 
-The Teams integration is an add-on for Pro. The setup wizard in `Settings -> Integrations -> Microsoft Teams` walks through the same steps and links back to the sections below.
+The Teams integration is included with Enterprise Edition and the Pro tier, with no separate paid add-on. The setup wizard in `Settings -> Integrations -> Microsoft Teams` walks through the same steps and links back to the sections below.
 
 ## Overview
 
@@ -14,7 +14,7 @@ Plane 1: Microsoft Graph (per tenant)
            --app token-----------> graph.microsoft.com
   Credentials: the tenant's Microsoft profile
   (client ID, directory/tenant ID, client secret; selected in Teams settings)
-  Used for: meetings, recordings/transcripts, activity-feed notifications
+  Used for: meetings, recordings/transcripts, activity-feed notifications, team/channel discovery
 
 Plane 2: Bot Framework
   Teams ----activity + JWT-------> <base-url>/api/teams/bot/messages
@@ -22,7 +22,7 @@ Plane 2: Bot Framework
            --bot token-----------> Bot Framework serviceUrl (replies, proactive messages)
   Credentials: either the TEAMS_BOT_APP_* environment variables (hosted)
   or the tenant's Teams-selected Microsoft profile (appliance)
-  Used for: bot commands, message extension, quick actions, bot DM notifications
+  Used for: bot commands, message extension, quick actions, bot DM notifications, proactive channel ticket cards
 ```
 
 ### Where the bot credentials come from
@@ -82,10 +82,14 @@ Still in the app registration, open `API permissions` and add these Microsoft Gr
 | `OnlineMeetingTranscript.Read.All` | Transcript change-notification subscriptions and downloads |
 | `TeamsActivity.Send` | Activity-feed notifications (`/users/{id}/teamwork/sendActivityNotification`) |
 | `User.Read.All` | Resolve and verify the meeting organizer account (`/users/{upn}`) |
+| `Team.ReadBasic.All` | Discover Microsoft Teams teams for channel diagnostics and Board Notification Rules (`/groups`) |
+| `Channel.ReadBasic.All` | Discover channels inside each team for channel diagnostics and Board Notification Rules (`/teams/{teamId}/channels`) |
 
 Then click `Grant admin consent`.
 
 Notes:
+
+- `Team.ReadBasic.All` and `Channel.ReadBasic.All` power automatic Team and channel discovery in Teams Diagnostics and Board Notification Rules. If admin consent has not been granted yet, Microsoft Graph returns `403` for channel discovery, and AlgaPSA falls back to channels where the Teams app is already installed and has recorded a channel reference.
 
 - `OnlineMeetingRecording.Read.All` and `OnlineMeetingTranscript.Read.All` are protected APIs; Microsoft may require an approval flow before they work in production tenants.
 - The [meetings runbook](teams-meetings-setup.md#1-grant-graph-application-permission) additionally lists `OnlineMeetings.ReadWrite.All`, which its legacy verification round-trip uses.
@@ -109,7 +113,10 @@ The three supported ways to satisfy this:
 
 - **Appliance.** Use the app registration from [step 1](#1-create-the-entra-app-registration) for the tenant's Microsoft profile and the Azure Bot. The runtime reads its bot credentials from that same profile, so items 1 and 3 are one value by construction and there are no environment variables to keep in step. Skip "Set the environment variables" below.
 - **Self-hosted / single tenant with the variables.** Use the app registration from [step 1](#1-create-the-entra-app-registration) for everything: the tenant's Microsoft profile, the Azure Bot, and the `TEAMS_BOT_APP_*` variables. One registration carries both the Graph permissions and the bot identity.
-- **Hosted / multiple tenants on one deployment.** The `TEAMS_BOT_APP_*` variables are global to the deployment, so all tenants share one bot app registration owned by the hosting operator. Register it as a multi-tenant application. Every tenant's Teams-selected Microsoft profile must use that shared application (client) ID, with the profile's directory (tenant) ID set to the customer's own Entra tenant and admin consent granted there. A tenant whose selected profile has any other client ID generates a manifest addressed to a bot this deployment will never answer.
+- **Hosted / multiple tenants on one deployment.** The `TEAMS_BOT_APP_*` variables are global to the deployment, so all tenants share one bot app registration owned by the hosting operator. Register it as a multi-tenant application and configure `TEAMS_BOT_APP_ID`, `TEAMS_BOT_APP_TENANT_ID`, and `TEAMS_BOT_APP_PASSWORD` on the deployment. To activate a customer tenant:
+  1. Create or select the tenant's Microsoft profile using the shared multi-tenant application (client) ID and the customer's own directory (tenant) ID.
+  2. Have a customer Entra administrator grant admin consent in their tenant for the required Graph application permissions from [step 2](#2-grant-graph-application-permissions), including `Team.ReadBasic.All` and `Channel.ReadBasic.All` for automatic channel discovery.
+  3. Generate the Teams app package from that profile and activate Teams. A tenant whose selected profile uses a different client ID generates a manifest addressed to a bot this deployment will never answer.
 
 ### Create the Azure Bot resource
 
@@ -146,11 +153,12 @@ In the MSP app, go to `Settings -> Integrations -> Microsoft`:
 Then go to `Settings -> Integrations -> Microsoft Teams`:
 
 2. Select that Microsoft profile for Teams.
-3. Enable the capabilities you want: personal tab, personal bot, group chat bot, channel bot, message extension, activity notifications, and guest ticket submission. Group-chat, channel, and guest submission capabilities are opt-in because their replies can be visible beyond the signed-in technician. Diagnostics expects at least `personal_bot` and `activity_notifications`.
-4. Choose the notification categories (assignments, customer replies, approval requests, escalations, SLA risk) and, per category, the delivery channel: activity feed, bot DM, or both.
-5. Decide whether `Send calendar invites to participants` stays on. When on, meeting attendees receive real Outlook/Teams calendar invites from the organizer account; when off, meetings are created without attendees and participants only get the join link.
-6. For meetings, set the default meeting organizer UPN as described in the [meetings runbook](teams-meetings-setup.md#4-save-the-organizer-in-algapsa).
-7. Save, then activate the integration.
+3. Enable the capabilities you want: personal tab, personal bot, group chat bot, channel bot, message extension, activity notifications, and guest ticket submission. Enable `Channel bot` to allow both `@mention` replies and proactive interactive ticket cards in team channels. Group-chat, channel, and guest submission capabilities are opt-in because their messages and ticket details are visible beyond the signed-in technician. Diagnostics expects at least `personal_bot` and `activity_notifications`.
+4. Choose the notification categories (assignments, customer replies, approval requests, escalations, SLA risk, and new tickets) and, per category, the delivery channel: activity feed, bot DM, or both. `New tickets` is opt-in by default for personal Teams delivery.
+5. Choose the allowed quick actions for interactive cards and bot commands (`assign_ticket`, `change_status`, `add_note`, `reply_to_contact`, `log_time`, `approval_response`). Enabling `Change status` lets technicians update ticket status inline from Teams channel and DM ticket cards.
+6. Decide whether `Send calendar invites to participants` stays on. When on, meeting attendees receive real Outlook/Teams calendar invites from the organizer account; when off, meetings are created without attendees and participants only get the join link.
+7. For meetings, set the default meeting organizer UPN as described in the [meetings runbook](teams-meetings-setup.md#4-save-the-organizer-in-algapsa).
+8. Save, then activate the integration.
 
 ## 5. Generate and upload the Teams app package
 
@@ -161,7 +169,7 @@ Still in `Settings -> Integrations -> Microsoft Teams`:
 3. Upload it to Teams:
    - **Org-wide (recommended):** Teams admin center -> `Teams apps -> Manage apps -> Upload new app`. Then allow the app for the users who need it. Users find it under `Apps -> Built for your org`.
    - **Sideload (testing):** in the Teams client, `Apps -> Manage your apps -> Upload an app -> Upload a custom app`. This requires a custom-app policy that permits sideloading.
-   - **Team channels:** after the app is available in the organization, add it to the target team. With `Channel bot` enabled in AlgaPSA, mention `@AlgaPSA` in a channel before the command so Teams routes the message to the bot.
+   - **Team channels:** after the app is available in the organization, add it to each target team where you want proactive ticket cards or channel bot commands. When you install the app in a team, Teams sends an installation update event and AlgaPSA automatically captures the team's channel references for proactive ticket cards without requiring a prior `@mention`. With `Channel bot` enabled in AlgaPSA, technicians can also mention `@AlgaPSA` in a channel before a command.
 
 Regenerate and re-upload the package whenever the deployment base URL or the selected Microsoft profile changes. A stale package points Teams at the wrong host or the wrong bot; the `package_metadata` and `bot_id_consistency` diagnostics steps flag this.
 
@@ -207,6 +215,12 @@ Fix any `fail` results before moving on; each step includes a recommendation.
 1. In Teams, open the AlgaPSA app and send the bot any message. This stores the conversation reference the test needs.
 2. Back in Teams settings, click `Send test message`. A hero card titled `AlgaPSA Teams test message` should arrive as a bot DM within seconds.
 
+### Verify channel readiness and send a test ticket card
+
+1. Under `Diagnostics & Test Message`, click `Check channel readiness`. AlgaPSA verifies that the integration is active, `Channel bot` is enabled, bot connector credentials resolve, `Team.ReadBasic.All` and `Channel.ReadBasic.All` are granted on the Graph token, and reports how many bot-installed channels have been captured.
+2. Click `Load channels` to list discovered and bot-installed channels by their `"Team / Channel"` names. If Graph channel discovery returns `403`, AlgaPSA displays the missing permissions and still lists channels where the bot is already installed.
+3. Select a channel where the AlgaPSA app is installed and click `Send test ticket card`. An interactive test ticket card should appear in that Teams channel within seconds.
+
 The result records a delivery row you can inspect in the delivery log in the Teams settings area, alongside the audit log.
 
 ## Troubleshooting
@@ -218,6 +232,8 @@ The result records a delivery row you can inspect in the delivery log in the Tea
 | Bot receives commands but replies fail; logs show `Failed to acquire Bot Framework token` | The bot client secret expired or the directory ID is wrong | Issue a new client secret on the bot app registration, then update `TEAMS_BOT_APP_PASSWORD` (hosted/Compose) or the Microsoft profile's client secret (appliance). A profile secret takes effect without restarting anything |
 | Test message skipped with `missing_conversation_reference` | The admin has never messaged the bot, so there is no conversation to post into | Open the AlgaPSA bot in Teams, send it any message, retry |
 | Test message skipped with `missing_user_linkage`; deliveries show `user_not_mapped` | The recipient has not signed in to AlgaPSA with Microsoft, so no account mapping exists | Have the user sign in with Microsoft (MSP portal SSO or the Teams tab sign-in) |
+| Channel discovery returns `403` or `missing_permissions` in Diagnostics | `Team.ReadBasic.All` or `Channel.ReadBasic.All` application permission is missing admin consent in Microsoft Entra | Add `Team.ReadBasic.All` and `Channel.ReadBasic.All` under Microsoft Graph application permissions ([step 2](#2-grant-graph-application-permissions)) and click `Grant admin consent`. Until consent is granted, AlgaPSA falls back to channels where the app is already installed |
+| Test ticket card or board channel post fails with `bot_not_installed_in_team` | The AlgaPSA Teams app has not been installed in the target team, so no trusted channel conversation reference exists for that channel | Add the AlgaPSA Teams app to the target team in Teams ([step 5](#5-generate-and-upload-the-teams-app-package)) so AlgaPSA captures the channel reference automatically, then refresh channels and retry |
 | Approval succeeds but the appointment has no Teams join link | Graph meeting creation failed or was skipped; the approval itself does not fail. Common causes: missing organizer UPN, missing `Calendars.ReadWrite` consent, missing access policies | Check `Settings -> Integrations -> Microsoft Teams` for the organizer, re-check [step 2](#2-grant-graph-application-permissions) and the [meetings runbook](teams-meetings-setup.md); server logs carry `[TeamsMeetings]` entries with the Graph error. Use the retry action on the approved request to generate the meeting again |
 | Recordings or transcripts never appear | Subscriptions were never created or expired, or Microsoft Graph cannot reach the webhook | Run diagnostics: `artifact_subscriptions` and `webhook_reachability`. Set `TEAMS_RECORDINGS_WEBHOOK_URL` to a public HTTPS URL ([step 6](#6-configure-the-recordings-webhook)) and confirm the renewal job runs |
 | A recording is listed but the download/play button returns `404` or `403` | Graph can enumerate the recording but not stream its content: the organizer's mailbox is not covered by the Teams/Exchange application access policy, or `OnlineMeetingRecording.Read.All` lacks admin consent. (Downloads use the Graph `/recordings/{id}/content` endpoint, not the AMS `recordingContentUrl`, so a policy gap surfaces here.) | Re-check [step 2](#2-grant-graph-application-permissions) consent and the [Teams Application Access Policy](teams-meetings-setup.md#3-create-a-teams-application-access-policy) scoping the organizer mailbox. Server logs carry the Graph status |

@@ -51,6 +51,7 @@ import {
   type ServiceRequestPublishValidationResult,
   type ServiceRequestTemplateOption,
   type ServiceRequestDefinitionEditorData,
+  NoPublishedAnswerMappingError,
   ServiceRequestDefinitionBusinessError,
   type ServiceRequestDefinitionErrorCode,
   addAnswerMappingRule,
@@ -867,6 +868,23 @@ function requireActorId(user: AuthUser): string {
   return actorId;
 }
 
+// Production builds redact thrown messages, so the expected "nothing published"
+// state travels as a result code instead of an error.
+export type ServiceRequestAnswerMappingRunResult<T> =
+  | { success: true; data: T }
+  | { success: false; code: 'NO_PUBLISHED_MAPPING' };
+
+async function runAnswerMapping<T>(run: () => Promise<T>): Promise<ServiceRequestAnswerMappingRunResult<T>> {
+  try {
+    return { success: true, data: await run() };
+  } catch (error) {
+    if (error instanceof NoPublishedAnswerMappingError) {
+      return { success: false, code: 'NO_PUBLISHED_MAPPING' };
+    }
+    throw error;
+  }
+}
+
 /**
  * Dry run: resolves targets, coerces/validates, and computes before→after for
  * every rule without writing. Runs against the published mapping version by
@@ -877,17 +895,18 @@ export const previewServiceRequestAnswerMappingAction = withAuth(async (
   { tenant },
   submissionId: string,
   mappingVersionId?: string | null
-): Promise<AnswerMappingPreviewResult> => {
+): Promise<ServiceRequestAnswerMappingRunResult<AnswerMappingPreviewResult>> => {
   const { knex } = await createTenantKnex();
   await requireServiceRequestPermission(user, 'read', knex);
-  return previewAnswerMapping({
+  const actorUserId = requireActorId(user);
+  return runAnswerMapping(() => previewAnswerMapping({
     knex,
     tenant,
     submissionId,
     mappingVersionId: mappingVersionId ?? null,
-    actorUserId: requireActorId(user),
+    actorUserId,
     actorUser: user as IUser,
-  });
+  }));
 });
 
 export const applyServiceRequestAnswerMappingAction = withAuth(async (
@@ -895,17 +914,18 @@ export const applyServiceRequestAnswerMappingAction = withAuth(async (
   { tenant },
   submissionId: string,
   mappingVersionId?: string | null
-): Promise<ApplyAnswerMappingResult> => {
+): Promise<ServiceRequestAnswerMappingRunResult<ApplyAnswerMappingResult>> => {
   const { knex } = await createTenantKnex();
   await requireServiceRequestPermission(user, 'update', knex);
-  return applyAnswerMapping({
+  const actorUserId = requireActorId(user);
+  return runAnswerMapping(() => applyAnswerMapping({
     knex,
     tenant,
     submissionId,
     mappingVersionId: mappingVersionId ?? null,
-    actorUserId: requireActorId(user),
+    actorUserId,
     actorUser: user as IUser,
-  });
+  }));
 });
 
 export const listServiceRequestSubmissionMappingApplicationsAction = withAuth(async (

@@ -356,6 +356,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/unit/billing/billingEngine.endExclusiveQueries.test.ts',
   'server/src/test/unit/billing/bucketUsageService.periods.test.ts',
   'server/src/test/unit/billing/contractPurchaseOrderSupport.ui.test.tsx',
+  // Default billing settings fallback regression suite builds recurring
+  // service-period selector-input fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/unit/billing/invoiceGeneration.defaultBillingSettingsFallback.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.duplicate.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.emptyResult.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.selectorInputGenerate.test.ts',

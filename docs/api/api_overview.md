@@ -456,15 +456,19 @@ Size errors name the limit that applied and point to the `url` source or the upl
 ### Enterprise Edition APIs
 - **Tenant Provisioning API:** Enables partner-driven tenant management. See [tenant_provisioning_api.md](tenant_provisioning_api.md) for details.
 - **Hudu Integration Status:** `GET /api/integrations/hudu` returns connection health for the tenant's Hudu integration: `status`, `baseUrl`, `connectedAt`, `lastSyncedAt`, and `passwordAccess` (whether the Hudu API key can reach the password endpoints). Connection setup, company mapping, and asset layout mapping are configured through the AlgaPSA UI at **Settings → Integrations → Hudu**, not via REST. Requires the `system_settings` read permission; available on EE deployments with the Hudu feature enabled. See [hudu.md](../integrations/hudu.md) for the full admin guide.
-- **Appliance Console API (EE only):** Manages on-premise appliance installations for Enterprise Edition deployments. Three endpoints are available under `/api/v1/appliance-installs/`:
+- **Appliance Console API (EE only):** Manages on-premise appliance installations. Nine Minds operators only: the `x-api-key` must belong to the master billing tenant, and the key's owner must hold the `system_settings` update permission. Anything else gets `403`. Endpoints under `/api/v1/appliance-installs`:
 
   | Method | Path | Purpose |
   |--------|------|--------|
-  | `GET` | `/api/v1/appliance-installs` | List appliance installs visible to the authenticated tenant |
-  | `GET` | `/api/v1/appliance-installs/{tenantId}` | Retrieve details for a specific appliance install by tenant ID |
-  | `POST` | `/api/v1/appliance-installs/access` | Log an access event for an appliance install |
+  | `GET`, `POST` | `/` | List appliance installs; create an appliance tenant |
+  | `GET`, `POST` | `/{tenantId}` | Retrieve one install; update it (`{ "__method": "PATCH", ... }`) |
+  | `GET` | `/{tenantId}/billing`, `/{tenantId}/audit` | Subscription state; operator action history |
+  | `POST` | `/{tenantId}/{action}` | `extend-pro`, `entitlement`, `status`, `revoke`, `pause-billing`, `resume-billing`, `airgap-key`, `reissue-install-code`, `reissue-activation-code` |
+  | `POST` | `/{tenantId}/appliances/{applianceId}/revoke` | Revoke one appliance's credential |
+  | `GET` | `/workflows/{workflowId}` | Poll an action started by one of the `POST`s above (they return `202`) |
+  | `POST` | `/access` | Log that an operator opened the console |
 
-  Community Edition deployments respond to all three endpoints with `501 Not Implemented` and the message `"Appliance console is only available in Enterprise Edition."` CORS preflight (`OPTIONS`) requests return `204 No Content` in both editions.
+  Community Edition deployments respond with `403` and the edition-gate body.
 
 ## 7. Development Guidelines
 
