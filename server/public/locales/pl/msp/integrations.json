@@ -1792,7 +1792,6 @@
         "layoutLabel": "Układ People",
         "layoutDefault": "Użyj układów oznaczonych „Importuj jako kontakty”",
         "deactivationLabel": "Dezaktywacje",
-        "winnerLabel": "Gdy obie strony się zmieniły",
         "fieldMapLabel": "Mapowanie pól",
         "fieldMapHint": "Wpisz etykietę pola Hudu dokładnie tak, jak widnieje w układzie.",
         "fieldPlaceholder": "Etykieta pola Hudu",
@@ -1810,10 +1809,6 @@
           "mirror": "Odzwierciedlaj dezaktywacje",
           "ignore": "Pozostaw rekordy aktywne"
         },
-        "winner": {
-          "alga": "Wygrywa AlgaPSA",
-          "hudu": "Wygrywa Hudu"
-        },
         "fields": {
           "email": "E-mail",
           "phone": "Telefon",
@@ -1828,7 +1823,10 @@
           "run": "Synchronizuj kontakty teraz",
           "running": "Synchronizowanie...",
           "clear": "Odłącz",
-          "confirm": "Potwierdź powiązanie"
+          "confirm": "Potwierdź powiązanie",
+          "keepAlga": "Zachowaj AlgaPSA",
+          "keepHudu": "Zachowaj Hudu",
+          "showMore": "Pokaż więcej"
         },
         "table": {
           "contact": "Kontakt",
@@ -1839,7 +1837,9 @@
           "saved": "Ustawienia synchronizacji kontaktów zapisane.",
           "suggested": "Mapowanie pól zaproponowane na podstawie układu Hudu.",
           "ran": "Utworzono {{created}} kontaktów · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · konflikty: {{conflicts}} · do weryfikacji: {{review}} · niepowodzenia: {{failed}}",
-          "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację kontaktów i wskaż układ People."
+          "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację kontaktów i wskaż układ People.",
+          "resolvedAlga": "Zachowano wartości z AlgaPSA. Zostaną zapisane w Hudu przy następnej synchronizacji — użyj „Synchronizuj kontakty teraz”, aby zastosować je od razu.",
+          "resolvedHudu": "Zachowano wartości z Hudu. Zostaną zastosowane do kontaktu przy następnej synchronizacji — użyj „Synchronizuj kontakty teraz”, aby zastosować je od razu."
         },
         "errors": {
           "load": "Nie udało się wczytać ustawień synchronizacji kontaktów Hudu.",
@@ -1848,15 +1848,18 @@
           "run": "Nie udało się uruchomić synchronizacji kontaktów Hudu.",
           "clear": "Nie udało się usunąć powiązania kontaktu Hudu.",
           "confirm": "Nie udało się potwierdzić powiązania kontaktu Hudu.",
-          "noLayout": "Najpierw wybierz układ People w Hudu."
-        }
+          "noLayout": "Najpierw wybierz układ People w Hudu.",
+          "resolve": "Nie udało się rozwiązać konfliktu kontaktu Hudu."
+        },
+        "conflictHint": "Gdy obie strony zmienią ten sam kontakt, nic nie jest zapisywane. Powiązanie zostaje oznaczone poniżej i czeka, aż wybierzesz stronę do zachowania.",
+        "layoutWarning": "Ten układ nie jest oznaczony jako „Importuj jako kontakty”. Dopóki synchronizacja kontaktów jest włączona, jego zasoby są tu odczytywane jako osoby i pomijane w imporcie zasobów.",
+        "mappingCount": "Wyświetlane {{shown}} z {{total}} powiązań"
       },
       "kbSync": {
         "title": "Synchronizacja bazy wiedzy",
         "description": "Synchronizuj artykuły Hudu z dokumentami w aplikacji. Obrazy hostowane w Hudu pozostają odnośnikami, a bloki, których Hudu nie potrafi odwzorować, są przy wysyłaniu spłaszczane do tekstu.",
         "loading": "Wczytywanie ustawień bazy wiedzy...",
         "directionLabel": "Kierunek",
-        "winnerLabel": "Gdy obie strony się zmieniły",
         "includeCentralLabel": "Uwzględnij centralną bazę wiedzy",
         "includeCentralHint": "Synchronizuje także artykuły Hudu, które nie należą do żadnej firmy, jako dokumenty na poziomie organizacji.",
         "includeDraftsLabel": "Uwzględnij szkice",
@@ -1871,16 +1874,15 @@
           "push": "Z AlgaPSA do Hudu",
           "twoWay": "Dwukierunkowo"
         },
-        "winner": {
-          "alga": "Wygrywa AlgaPSA",
-          "hudu": "Wygrywa Hudu"
-        },
         "buttons": {
           "save": "Zapisz synchronizację bazy wiedzy",
           "saving": "Zapisywanie...",
           "run": "Synchronizuj bazę wiedzy teraz",
           "running": "Synchronizowanie...",
-          "clear": "Odłącz"
+          "clear": "Odłącz",
+          "keepAlga": "Zachowaj AlgaPSA",
+          "keepHudu": "Zachowaj Hudu",
+          "showMore": "Pokaż więcej"
         },
         "table": {
           "document": "Dokument",
@@ -1890,14 +1892,19 @@
         "success": {
           "saved": "Ustawienia bazy wiedzy zapisane.",
           "ran": "Utworzono {{created}} dokumentów · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · konflikty: {{conflicts}} · niepowodzenia: {{failed}}",
-          "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację bazy wiedzy."
+          "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację bazy wiedzy.",
+          "resolvedAlga": "Zachowano dokument z AlgaPSA. Zostanie zapisany w Hudu przy następnej synchronizacji — użyj „Synchronizuj bazę wiedzy teraz”, aby zastosować go od razu.",
+          "resolvedHudu": "Zachowano artykuł z Hudu. Zostanie zastosowany do dokumentu przy następnej synchronizacji — użyj „Synchronizuj bazę wiedzy teraz”, aby zastosować go od razu."
         },
         "errors": {
           "load": "Nie udało się wczytać ustawień bazy wiedzy Hudu.",
           "save": "Nie udało się zapisać ustawień bazy wiedzy Hudu.",
           "run": "Nie udało się uruchomić synchronizacji bazy wiedzy Hudu.",
-          "clear": "Nie udało się usunąć powiązania artykułu Hudu."
-        }
+          "clear": "Nie udało się usunąć powiązania artykułu Hudu.",
+          "resolve": "Nie udało się rozwiązać konfliktu artykułu Hudu."
+        },
+        "conflictHint": "Gdy obie strony zmienią ten sam artykuł, nic nie jest zapisywane. Powiązanie zostaje oznaczone poniżej i czeka, aż wybierzesz stronę do zachowania.",
+        "mappingCount": "Wyświetlane {{shown}} z {{total}} powiązań"
       }
     },
     "microsoft": {

@@ -16,7 +16,11 @@ import {
   type HuduMatcherPerson,
 } from '@ee/lib/integrations/hudu/contactMapping';
 import {
+  conflictClearedPatch,
+  conflictDetectedPatch,
+  conflictResolutionPatch,
   huduPayloadHash,
+  isConflictPending,
   recordedSyncTimestamps,
   resolveSyncWinner,
 } from '@ee/lib/integrations/hudu/syncFingerprint';
@@ -203,5 +207,77 @@ describe('recordedSyncTimestamps (what counts as history)', () => {
       lastAlgaUpdatedAt: null,
       lastHuduUpdatedAt: null,
     });
+  });
+});
+
+/**
+ * A parked conflict and its resolution. The sync never picks a side; these two
+ * patches are the whole mechanism by which an operator's choice becomes a
+ * write on the NEXT run, without the record being re-flagged on sight.
+ */
+describe('conflict parking and resolution', () => {
+  const T1 = '2026-12-01T10:00:00.000Z';
+  const T4 = '2026-12-04T10:00:00.000Z';
+  const T5 = '2026-12-05T10:00:00.000Z';
+  const NOW = '2026-12-06T09:00:00.000Z';
+
+  const parked = conflictDetectedPatch({
+    algaUpdatedAt: T5,
+    huduUpdatedAt: T4,
+    detectedAt: NOW,
+  });
+
+  it('snapshots the live pair when it parks the conflict', () => {
+    expect(parked).toMatchObject({
+      conflict: true,
+      conflict_at: NOW,
+      conflict_alga_updated_at: T5,
+      conflict_hudu_updated_at: T4,
+    });
+    expect(isConflictPending(parked)).toBe(true);
+    expect(isConflictPending(conflictClearedPatch())).toBe(false);
+    expect(isConflictPending(null)).toBe(false);
+  });
+
+  it('keeping AlgaPSA acknowledges the Hudu change, so the next run pushes', () => {
+    const stored = { ...parked, alga_updated_at: T1, hudu_updated_at: T1, last_push_hash: 'x' };
+    const resolved = conflictResolutionPatch(stored, 'alga', NOW);
+    expect(resolved).toMatchObject({
+      conflict: false,
+      conflict_resolved_winner: 'alga',
+      conflict_resolved_at: NOW,
+      hudu_updated_at: T4,
+    });
+    expect(resolved.alga_updated_at).toBeUndefined();
+
+    const next = { ...stored, ...resolved };
+    expect(
+      resolveSyncWinner({
+        algaUpdatedAt: T5,
+        huduUpdatedAt: T4,
+        ...recordedSyncTimestamps(next),
+      })
+    ).toBe('alga');
+  });
+
+  it('keeping Hudu acknowledges the AlgaPSA change, so the next run pulls', () => {
+    const stored = { ...parked, alga_updated_at: T1, hudu_updated_at: T1, last_pull_hash: 'x' };
+    const resolved = conflictResolutionPatch(stored, 'hudu', NOW);
+    expect(resolved).toMatchObject({ conflict: false, conflict_resolved_winner: 'hudu', alga_updated_at: T5 });
+    expect(resolved.hudu_updated_at).toBeUndefined();
+
+    const next = { ...stored, ...resolved };
+    expect(
+      resolveSyncWinner({
+        algaUpdatedAt: T5,
+        huduUpdatedAt: T4,
+        ...recordedSyncTimestamps(next),
+      })
+    ).toBe('hudu');
+  });
+
+  it('falls back to the recorded timestamp when no snapshot was stored', () => {
+    const resolved = conflictResolutionPatch({ conflict: true, hudu_updated_at: T1 }, 'alga', NOW);
+    expect(resolved.hudu_updated_at).toBe(T1);
   });
 });

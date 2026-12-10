@@ -3,9 +3,13 @@
 /**
  * Hudu knowledge-base sync settings card (Phase 3).
  *
- * Direction selector, the central-KB / drafts / push-unmapped scope toggles,
- * the conflict-winner policy, a run-now button with the run summary, and the
- * article↔document link table with stale/conflict indicators.
+ * Direction selector, the central-KB / drafts / push-unmapped scope toggles, a
+ * run-now button with the run summary, and the article↔document link table
+ * with stale/conflict indicators.
+ *
+ * A two-way conflict is NOT resolved by a setting: when both sides changed the
+ * same article the sync writes nothing, and this card is where an operator
+ * picks the side to keep, per link.
  */
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
@@ -21,6 +25,7 @@ import {
   clearHuduKbMapping,
   getHuduKbSync,
   listHuduKbMappings,
+  resolveHuduKbConflict,
   setHuduKbSync,
   syncAllHuduKb,
 } from '../../../../lib/actions/integrations/huduKbSyncActions';
@@ -32,6 +37,10 @@ import type {
 // huduIntegrationRepository -> @alga-psa/db into the browser bundle).
 import { DEFAULT_HUDU_KB_SYNC } from '../../../../lib/integrations/hudu/kbSyncConfig';
 import type { HuduKbSyncSettings } from '../../../../lib/integrations/hudu/kbSyncConfig';
+import type { HuduConflictResolution } from '../../../../lib/integrations/hudu/contactFieldMap';
+
+/** One page of links; "Show more" asks for another page. */
+const MAPPING_PAGE_SIZE = 50;
 
 // The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
 function isFailure<T>(
@@ -45,6 +54,8 @@ export default function HuduKbSyncManager() {
 
   const [settings, setSettings] = useState<HuduKbSyncSettings>(DEFAULT_HUDU_KB_SYNC);
   const [mappings, setMappings] = useState<HuduKbMappingView[]>([]);
+  const [mappingTotal, setMappingTotal] = useState(0);
+  const [mappingLimit, setMappingLimit] = useState(MAPPING_PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -67,11 +78,6 @@ export default function HuduKbSyncManager() {
     },
   ];
 
-  const winnerOptions = [
-    { value: 'alga', label: t('integrations.hudu.kbSync.winner.alga', { defaultValue: 'AlgaPSA wins' }) },
-    { value: 'hudu', label: t('integrations.hudu.kbSync.winner.hudu', { defaultValue: 'Hudu wins' }) },
-  ];
-
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -87,9 +93,10 @@ export default function HuduKbSyncManager() {
       } else {
         setSettings(result.data.settings);
       }
-      const mappingResult = await listHuduKbMappings();
+      const mappingResult = await listHuduKbMappings({ limit: mappingLimit });
       if (!isFailure(mappingResult)) {
         setMappings(mappingResult.data.mappings);
+        setMappingTotal(mappingResult.data.total);
       }
     } catch (err) {
       setError(
@@ -102,7 +109,7 @@ export default function HuduKbSyncManager() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [mappingLimit, t]);
 
   useEffect(() => {
     void load();
@@ -160,6 +167,44 @@ export default function HuduKbSyncManager() {
             })
       );
       await load();
+    });
+  };
+
+  /**
+   * Pick the side to keep for a parked conflict. The sync writes nothing while
+   * both sides disagree, so the chosen side lands on the next run ("Sync
+   * knowledge base now" right here applies it immediately).
+   */
+  const handleResolve = (mappingId: string, winner: HuduConflictResolution) => {
+    startSaving(async () => {
+      setError(null);
+      setSuccessMessage(null);
+      const result = await resolveHuduKbConflict({ mappingId, winner });
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.kbSync.errors.resolve', {
+              defaultValue: 'Failed to resolve the Hudu article conflict.',
+            })
+        );
+        return;
+      }
+      setMappings((prev) =>
+        prev.map((mapping) =>
+          mapping.mapping_id === mappingId ? { ...mapping, conflict: false } : mapping
+        )
+      );
+      setSuccessMessage(
+        winner === 'alga'
+          ? t('integrations.hudu.kbSync.success.resolvedAlga', {
+              defaultValue:
+                'Keeping the AlgaPSA document. It is written to Hudu on the next sync — use "Sync knowledge base now" to apply it immediately.',
+            })
+          : t('integrations.hudu.kbSync.success.resolvedHudu', {
+              defaultValue:
+                'Keeping the Hudu article. It is applied to the document on the next sync — use "Sync knowledge base now" to apply it immediately.',
+            })
+      );
     });
   };
 
@@ -277,25 +322,18 @@ export default function HuduKbSyncManager() {
               className="w-full"
             />
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.kbSync.winnerLabel', { defaultValue: 'When both sides changed' })}
-            </p>
-            <CustomSelect
-              id="hudu-kb-sync-winner"
-              options={winnerOptions}
-              value={settings.conflict_winner}
-              onValueChange={(value) =>
-                setSettings((prev) => ({
-                  ...prev,
-                  conflict_winner: value as HuduKbSyncSettings['conflict_winner'],
-                }))
-              }
-              disabled={busy || settings.direction !== 'two_way'}
-              className="w-full"
-            />
-          </div>
         </div>
+
+        {settings.direction === 'two_way' && (
+          <Alert id="hudu-kb-sync-conflict-hint" variant="info">
+            <AlertDescription>
+              {t('integrations.hudu.kbSync.conflictHint', {
+                defaultValue:
+                  'When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.',
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
 
         {toggleRows.map((row) => (
           <div key={row.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
@@ -386,20 +424,66 @@ export default function HuduKbSyncManager() {
                       </div>
                     </td>
                     <td className="px-4 py-2 text-right">
-                      <Button
-                        id={`hudu-kb-clear-${mapping.mapping_id}`}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleClear(mapping.mapping_id)}
-                        disabled={busy}
-                      >
-                        {t('integrations.hudu.kbSync.buttons.clear', { defaultValue: 'Unlink' })}
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        {mapping.conflict && (
+                          <>
+                            <Button
+                              id={`hudu-kb-keep-alga-${mapping.mapping_id}`}
+                              size="sm"
+                              onClick={() => handleResolve(mapping.mapping_id, 'alga')}
+                              disabled={busy}
+                            >
+                              {t('integrations.hudu.kbSync.buttons.keepAlga', {
+                                defaultValue: 'Keep AlgaPSA',
+                              })}
+                            </Button>
+                            <Button
+                              id={`hudu-kb-keep-hudu-${mapping.mapping_id}`}
+                              size="sm"
+                              onClick={() => handleResolve(mapping.mapping_id, 'hudu')}
+                              disabled={busy}
+                            >
+                              {t('integrations.hudu.kbSync.buttons.keepHudu', {
+                                defaultValue: 'Keep Hudu',
+                              })}
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          id={`hudu-kb-clear-${mapping.mapping_id}`}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleClear(mapping.mapping_id)}
+                          disabled={busy}
+                        >
+                          {t('integrations.hudu.kbSync.buttons.clear', { defaultValue: 'Unlink' })}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+              <p className="text-xs text-muted-foreground">
+                {t('integrations.hudu.kbSync.mappingCount', {
+                  defaultValue: 'Showing {{shown}} of {{total}} links',
+                  shown: mappings.length,
+                  total: mappingTotal,
+                })}
+              </p>
+              {mappingTotal > mappings.length && (
+                <Button
+                  id="hudu-kb-mappings-more-btn"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
+                  disabled={busy}
+                >
+                  {t('integrations.hudu.kbSync.buttons.showMore', { defaultValue: 'Show more' })}
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </CardContent>

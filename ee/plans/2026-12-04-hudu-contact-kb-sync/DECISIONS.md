@@ -15,6 +15,11 @@ shape), §4 (symmetric fingerprints, phone merge, no resurrection), §6 (realm
 scope on the KB push), §7 (search index). Those six are corrections to
 behaviour that could damage records, not new scope.
 
+Revised 2026-12-10: §1 (a two-way conflict is PARKED for an operator — the
+`conflict_winner` auto-pick setting is gone), §1a (an AlgaPSA edit must reach
+Hudu), §3 (the contact sync's explicit layout picks are what the asset import
+honours, not the designation alone), §8a (the mapping tables are paged).
+
 ## 1. Direction model
 
 `hudu_integrations.settings.contact_sync` and `.kb_sync` each carry a
@@ -29,11 +34,55 @@ Both default to `enabled: false`. Nothing syncs until an admin opts in, exactly
 like the existing asset auto-sync toggle.
 
 `two_way` is **newest-wins**, compared on the record's `updated_at` against the
-fingerprints stored on the mapping row (§4). When both sides advanced since the
-last sync the configured `conflict_winner` (`alga` by default) decides, and the
-losing change is recorded as a conflict on the mapping metadata plus a count in
-the run summary. Conflicts are never silently dropped and never merged
-field-by-field — a half-merged contact is worse than a loud conflict flag.
+fingerprints stored on the mapping row (§4).
+
+**When both sides advanced since the last sync, NOTHING is written.** There is
+no `conflict_winner` setting: an auto-pick ("AlgaPSA wins", applied the moment
+the conflict was noticed) destroyed the other side's edit on a schedule nobody
+was watching, and the flag it left behind arrived after the data was already
+gone. Instead the mapping row is parked:
+
+- `conflict: true` + `conflict_at`, plus a snapshot of each side's live
+  `updated_at` (`conflict_alga_updated_at` / `conflict_hudu_updated_at`);
+- the link is **inert in BOTH directions** while it is parked — no field
+  writes, no Hudu writes, no deactivation mirroring — exactly like a parked
+  fuzzy suggestion (§2a);
+- it is counted in the run summary (`conflicts`) on every run, so the backlog
+  keeps being reported, and badged "Conflict" in the sync card;
+- an operator resolves it per link with `resolveHuduContactConflict` /
+  `resolveHuduKbConflict` (`winner: 'alga' | 'hudu'`), behind the same
+  `withHuduSettingsAccess` gate as every other write on those cards
+  (msp-only + `system_settings` update + EE `INTEGRATIONS` tier).
+
+Resolution writes no record itself. It records the LOSING side's change as
+already seen (stamping the recorded timestamp from the snapshot), so the next
+run's `resolveSyncWinner` reports the chosen side as the only one that moved
+and the ordinary sync path applies it — which also stops a resolved record
+being re-flagged on sight. The card says so and offers "Sync now".
+
+Conflicts are never silently dropped and never merged field-by-field — a
+half-merged contact is worse than a loud conflict flag.
+
+## 1a. An AlgaPSA edit must reach Hudu
+
+The pull phase runs first and, in `two_way`, stamps what it has learned. It may
+only ever acknowledge **Hudu's** clock:
+
+- echo-suppressed (the Hudu record is identical to the one we last applied) ⇒
+  stamp `hudu_updated_at`;
+- Entra-won (§2, the Hudu change is declined) ⇒ stamp `hudu_updated_at`.
+
+Neither may stamp `alga_updated_at`. Doing so recorded the AlgaPSA row as
+synced when nothing had been synced, so the push that follows computed
+`algaChanged: false` and skipped — `two_way` silently dropped **every**
+AlgaPSA-side edit whose Hudu counterpart had not moved, which is most of them.
+The mirror of the rule holds on the push: when a `two_way` push is
+echo-suppressed (identical body AND Hudu unmoved) there is nothing left to
+send, so it stamps `alga_updated_at` — otherwise a later Hudu edit read as
+"both sides changed" and parked a conflict over a change that had already been
+delivered. That stamp is `two_way`-only: a `push` run computes no winner, so
+re-stamping every unchanged record on every run would be pure write
+amplification on the default direction.
 
 ## 2. Entra-won rule (contacts)
 
@@ -163,6 +212,14 @@ Consequences:
   reads; when it is empty the designated layouts from the layout map are used.
   Explicit ids win so an admin can narrow the sync without un-designating a
   layout.
+- **The contact sync's own scope is what the asset import honours**, not the
+  designation alone (`huduContactOwnedLayoutIds`: every designated layout, plus
+  the explicit picks of an ENABLED contact sync). A layout an admin picked in
+  the contact card but never designated was read as People by the contact sync
+  AND imported as devices by the asset import — one person, two records, no
+  delete path for either. A disabled contact sync reads nothing, so its picks
+  never block an import. The contact card also warns on an undesignated pick,
+  because the import exclusion is otherwise invisible from there.
 - Designating a layout does **not** retire assets a tenant already imported
   from it (before the designation existed, that import was allowed). Those
   people then exist twice: an asset AND a contact. Deleting one copy is the
@@ -406,7 +463,15 @@ Both entity types expose list / **set** / clear:
 suggestion) and `setHuduKbMapping`. Without a set, a link cleared by hand — or
 one the matcher refuses to make on its own (§2a) — could never be
 re-established from the UI, and the next pull would create a duplicate record
-instead.
+instead. Both also expose the conflict resolution of §1
+(`resolveHuduContactConflict` / `resolveHuduKbConflict`).
+
+The list is **paged** (50 rows, `limit` capped at 500) and reports the tenant's
+total, with the rows that need a human — parked suggestions and pending
+conflicts — ordered first, then most-recently-synced. The settings cards render
+every row they are handed, so an unbounded list shipped and rendered every link
+a tenant has; the per-client asset table has been paged from the start and
+these now match it.
 
 ## 9. Not in scope
 

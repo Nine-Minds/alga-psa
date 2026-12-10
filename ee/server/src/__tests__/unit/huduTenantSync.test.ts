@@ -24,12 +24,12 @@ const kbCoreMock = vi.fn();
 
 /** A contact/KB phase config with the phase switched off (the default). */
 const disabledContactConfig = {
-  settings: { enabled: false, direction: 'push', layout_ids: [], field_map: {}, deactivation: 'mirror', conflict_winner: 'alga' },
+  settings: { enabled: false, direction: 'push', layout_ids: [], field_map: {}, deactivation: 'mirror' },
   layoutIds: [],
   baseUrl: null,
 };
 const disabledKbConfig = {
-  settings: { enabled: false, direction: 'pull', include_central: false, include_drafts: false, push_unmapped: false, conflict_winner: 'alga' },
+  settings: { enabled: false, direction: 'pull', include_central: false, include_drafts: false, push_unmapped: false },
   baseUrl: null,
 };
 

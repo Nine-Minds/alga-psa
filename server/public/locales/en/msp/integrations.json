@@ -1784,7 +1784,6 @@
         "layoutLabel": "People layout",
         "layoutDefault": "Use layouts marked \"Import as contacts\"",
         "deactivationLabel": "Deactivations",
-        "winnerLabel": "When both sides changed",
         "fieldMapLabel": "Field map",
         "fieldMapHint": "Enter the Hudu field label exactly as it appears on the layout.",
         "fieldPlaceholder": "Hudu field label",
@@ -1802,10 +1801,6 @@
           "mirror": "Mirror deactivations",
           "ignore": "Leave records active"
         },
-        "winner": {
-          "alga": "AlgaPSA wins",
-          "hudu": "Hudu wins"
-        },
         "fields": {
           "email": "Email",
           "phone": "Phone",
@@ -1820,7 +1815,10 @@
           "run": "Sync contacts now",
           "running": "Syncing...",
           "clear": "Unlink",
-          "confirm": "Confirm link"
+          "confirm": "Confirm link",
+          "keepAlga": "Keep AlgaPSA",
+          "keepHudu": "Keep Hudu",
+          "showMore": "Show more"
         },
         "table": {
           "contact": "Contact",
@@ -1831,7 +1829,9 @@
           "saved": "Contact sync settings saved.",
           "suggested": "Field map suggested from the Hudu layout.",
           "ran": "{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{review}} to review · {{failed}} failed",
-          "ranDisabled": "Nothing to sync: enable contact sync and designate a People layout first."
+          "ranDisabled": "Nothing to sync: enable contact sync and designate a People layout first.",
+          "resolvedAlga": "Keeping the AlgaPSA values. They are written to Hudu on the next sync — use \"Sync contacts now\" to apply them immediately.",
+          "resolvedHudu": "Keeping the Hudu values. They are applied to the contact on the next sync — use \"Sync contacts now\" to apply them immediately."
         },
         "errors": {
           "load": "Failed to load the Hudu contact sync settings.",
@@ -1840,15 +1840,18 @@
           "run": "Failed to run the Hudu contact sync.",
           "clear": "Failed to clear the Hudu contact link.",
           "confirm": "Failed to confirm the Hudu contact link.",
-          "noLayout": "Choose a Hudu People layout first."
-        }
+          "noLayout": "Choose a Hudu People layout first.",
+          "resolve": "Failed to resolve the Hudu contact conflict."
+        },
+        "conflictHint": "When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
+        "layoutWarning": "This layout is not marked \"Import as contacts\". While contact sync is on, its assets are read as people here and left out of the asset import.",
+        "mappingCount": "Showing {{shown}} of {{total}} links"
       },
       "kbSync": {
         "title": "Knowledge base sync",
         "description": "Sync Hudu articles with in-app documents. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.",
         "loading": "Loading knowledge base settings...",
         "directionLabel": "Direction",
-        "winnerLabel": "When both sides changed",
         "includeCentralLabel": "Include the central KB",
         "includeCentralHint": "Also sync Hudu articles that belong to no company, as tenant-level documents.",
         "includeDraftsLabel": "Include drafts",
@@ -1863,16 +1866,15 @@
           "push": "AlgaPSA to Hudu",
           "twoWay": "Two-way"
         },
-        "winner": {
-          "alga": "AlgaPSA wins",
-          "hudu": "Hudu wins"
-        },
         "buttons": {
           "save": "Save knowledge base sync",
           "saving": "Saving...",
           "run": "Sync knowledge base now",
           "running": "Syncing...",
-          "clear": "Unlink"
+          "clear": "Unlink",
+          "keepAlga": "Keep AlgaPSA",
+          "keepHudu": "Keep Hudu",
+          "showMore": "Show more"
         },
         "table": {
           "document": "Document",
@@ -1882,14 +1884,19 @@
         "success": {
           "saved": "Knowledge base settings saved.",
           "ran": "{{created}} documents created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed",
-          "ranDisabled": "Nothing to sync: enable the knowledge base sync first."
+          "ranDisabled": "Nothing to sync: enable the knowledge base sync first.",
+          "resolvedAlga": "Keeping the AlgaPSA document. It is written to Hudu on the next sync — use \"Sync knowledge base now\" to apply it immediately.",
+          "resolvedHudu": "Keeping the Hudu article. It is applied to the document on the next sync — use \"Sync knowledge base now\" to apply it immediately."
         },
         "errors": {
           "load": "Failed to load the Hudu knowledge base settings.",
           "save": "Failed to save the Hudu knowledge base settings.",
           "run": "Failed to run the Hudu knowledge base sync.",
-          "clear": "Failed to clear the Hudu article link."
-        }
+          "clear": "Failed to clear the Hudu article link.",
+          "resolve": "Failed to resolve the Hudu article conflict."
+        },
+        "conflictHint": "When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
+        "mappingCount": "Showing {{shown}} of {{total}} links"
       }
     },
     "microsoft": {

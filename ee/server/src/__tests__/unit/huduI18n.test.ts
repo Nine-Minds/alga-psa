@@ -239,14 +239,14 @@ const keySources: ScannedSource[] = [
     label: 'HuduContactSyncManager.tsx',
     source: huduContactSyncManagerSource as string,
     namespace: 'msp/integrations',
-    minKeys: 40,
+    minKeys: 50,
     sweep: true,
   },
   {
     label: 'HuduKbSyncManager.tsx',
     source: huduKbSyncManagerSource as string,
     namespace: 'msp/integrations',
-    minKeys: 28,
+    minKeys: 36,
     sweep: true,
   },
   {

@@ -11,20 +11,28 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HuduKbSyncManager from '@ee/components/settings/integrations/hudu/HuduKbSyncManager';
 
-const { getHuduKbSyncMock, setHuduKbSyncMock, listHuduKbMappingsMock, clearHuduKbMappingMock, syncAllHuduKbMock } =
-  vi.hoisted(() => ({
-    getHuduKbSyncMock: vi.fn(),
-    setHuduKbSyncMock: vi.fn(),
-    listHuduKbMappingsMock: vi.fn(),
-    clearHuduKbMappingMock: vi.fn(),
-    syncAllHuduKbMock: vi.fn(),
-  }));
+const {
+  getHuduKbSyncMock,
+  setHuduKbSyncMock,
+  listHuduKbMappingsMock,
+  clearHuduKbMappingMock,
+  resolveHuduKbConflictMock,
+  syncAllHuduKbMock,
+} = vi.hoisted(() => ({
+  getHuduKbSyncMock: vi.fn(),
+  setHuduKbSyncMock: vi.fn(),
+  listHuduKbMappingsMock: vi.fn(),
+  clearHuduKbMappingMock: vi.fn(),
+  resolveHuduKbConflictMock: vi.fn(),
+  syncAllHuduKbMock: vi.fn(),
+}));
 
 vi.mock('@ee/lib/actions/integrations/huduKbSyncActions', () => ({
   getHuduKbSync: getHuduKbSyncMock,
   setHuduKbSync: setHuduKbSyncMock,
   listHuduKbMappings: listHuduKbMappingsMock,
   clearHuduKbMapping: clearHuduKbMappingMock,
+  resolveHuduKbConflict: resolveHuduKbConflictMock,
   syncAllHuduKb: syncAllHuduKbMock,
 }));
 
@@ -124,7 +132,6 @@ const settings = {
   include_central: false,
   include_drafts: false,
   push_unmapped: false,
-  conflict_winner: 'alga' as const,
 };
 
 const mapping = {
@@ -137,6 +144,7 @@ const mapping = {
   url: 'https://hudu.example.com/a/kb-1',
   stale: false,
   conflict: false,
+  conflict_at: null,
   last_synced_at: '2026-12-04T10:00:00.000Z',
 };
 
@@ -144,7 +152,10 @@ describe('HuduKbSyncManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getHuduKbSyncMock.mockResolvedValue({ success: true, data: { settings, importedCount: 1 } });
-    listHuduKbMappingsMock.mockResolvedValue({ success: true, data: { mappings: [mapping] } });
+    listHuduKbMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping], total: 1, hasMore: false },
+    });
   });
 
   it('prefills the direction and the three scope toggles', async () => {
@@ -158,13 +169,57 @@ describe('HuduKbSyncManager', () => {
     expect((screen.getByTestId('hudu-kb-push-unmapped') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('disables the conflict-winner picker unless the direction is two-way', async () => {
+  /** No winner setting: a two-way conflict is parked and the card explains it. */
+  it('explains the conflict rule only when the direction is two-way', async () => {
     render(<HuduKbSyncManager />);
-    expect(((await screen.findByTestId('hudu-kb-sync-winner')) as HTMLSelectElement).disabled).toBe(true);
+    await screen.findByTestId('hudu-kb-sync-direction');
+    expect(document.getElementById('hudu-kb-sync-conflict-hint')).toBeNull();
+    expect(document.getElementById('hudu-kb-sync-winner')).toBeNull();
 
     fireEvent.change(screen.getByTestId('hudu-kb-sync-direction'), { target: { value: 'two_way' } });
     await waitFor(() => {
-      expect((screen.getByTestId('hudu-kb-sync-winner') as HTMLSelectElement).disabled).toBe(false);
+      expect(document.getElementById('hudu-kb-sync-conflict-hint')?.textContent).toContain(
+        'nothing is written'
+      );
+    });
+  });
+
+  it('resolves a parked conflict by keeping one side, and says when it applies', async () => {
+    listHuduKbMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: [{ ...mapping, conflict: true, conflict_at: '2026-12-05T10:00:00.000Z' }],
+        total: 1,
+        hasMore: false,
+      },
+    });
+    resolveHuduKbConflictMock.mockResolvedValue({ success: true, data: { resolved: 1, winner: 'alga' } });
+
+    render(<HuduKbSyncManager />);
+    const keepAlga = await screen.findByText('Keep AlgaPSA');
+    fireEvent.click(keepAlga);
+
+    await waitFor(() => {
+      expect(resolveHuduKbConflictMock).toHaveBeenCalledWith({ mappingId: 'kbmap-1', winner: 'alga' });
+    });
+    expect((await screen.findByRole('alert')).textContent).toContain('Keeping the AlgaPSA document');
+    await waitFor(() => {
+      expect(document.getElementById('hudu-kb-conflict-kbmap-1')).toBeNull();
+    });
+  });
+
+  it('reports how many of the tenant’s links it is showing, and asks for more', async () => {
+    listHuduKbMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping], total: 90, hasMore: true },
+    });
+
+    render(<HuduKbSyncManager />);
+    expect((await screen.findByText('Showing 1 of 90 links')).textContent).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Show more'));
+    await waitFor(() => {
+      expect(listHuduKbMappingsMock).toHaveBeenLastCalledWith({ limit: 100 });
     });
   });
 
@@ -234,6 +289,8 @@ describe('HuduKbSyncManager', () => {
           mapping,
           { ...mapping, mapping_id: 'kbmap-2', document_name: 'Onboarding', conflict: true, stale: true },
         ],
+        total: 2,
+        hasMore: false,
       },
     });
 

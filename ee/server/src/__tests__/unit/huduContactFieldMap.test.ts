@@ -19,6 +19,9 @@ import {
   normalizeHuduContactSync,
   parseHuduContactSync,
   suggestHuduContactFieldMap,
+  effectiveHuduContactLayoutIds,
+  huduContactOwnedLayoutIds,
+  isHuduConflictResolution,
 } from '@ee/lib/integrations/hudu/contactFieldMap';
 import {
   contactDesignatedLayoutIds,
@@ -49,7 +52,6 @@ describe('contact_sync jsonb contract', () => {
       layout_ids: [],
       field_map: {},
       deactivation: 'mirror',
-      conflict_winner: 'alga',
     });
   });
 
@@ -65,6 +67,7 @@ describe('contact_sync jsonb contract', () => {
         layout_ids: ['21', 21, 0, -3, 'x', 5],
         field_map: { email: '  Email Address  ', bogus: 'X', role: '' },
         deactivation: 'nope',
+        // The auto-pick setting is gone: a conflict waits for an operator.
         conflict_winner: 'referee',
       })
     ).toEqual({
@@ -73,7 +76,6 @@ describe('contact_sync jsonb contract', () => {
       layout_ids: [5, 21], // deduped, sorted, non-positive and non-numeric dropped
       field_map: { email: 'Email Address' }, // unknown field + blank label dropped
       deactivation: 'mirror',
-      conflict_winner: 'alga',
     });
   });
 
@@ -84,7 +86,6 @@ describe('contact_sync jsonb contract', () => {
       layout_ids: [21],
       field_map: { email: 'Email Address', phone: 'Cell Phone Number', role: 'Title', notes: 'Notes' },
       deactivation: 'ignore',
-      conflict_winner: 'hudu',
     };
     expect(normalizeHuduContactSync(input)).toEqual(input);
   });
@@ -189,5 +190,43 @@ describe("the 'contacts' layout designation", () => {
     expect(contactDesignatedLayoutIds(map)).toEqual([21]);
     expect(contactDesignatedLayoutIds({ abc: HUDU_LAYOUT_CONTACTS })).toEqual([]);
     expect(contactDesignatedLayoutIds(null)).toEqual([]);
+  });
+});
+
+describe('the layout scope the asset import honours', () => {
+  const designated = [21];
+
+  it('reads the designated layouts when no explicit pick narrows the sync', () => {
+    expect(effectiveHuduContactLayoutIds({ layout_ids: [] }, designated)).toEqual([21]);
+    expect(effectiveHuduContactLayoutIds({ layout_ids: [22] }, designated)).toEqual([22]);
+  });
+
+  /**
+   * The duplicate this prevents: a layout picked in the contact card but never
+   * designated was read as People by the contact sync AND imported as devices
+   * by the asset import — one person, two records, and no delete path.
+   */
+  it('counts an ENABLED sync’s explicit picks as contact-owned', () => {
+    expect(
+      huduContactOwnedLayoutIds({ enabled: true, layout_ids: [22] }, designated).sort()
+    ).toEqual([21, 22]);
+  });
+
+  it('ignores the picks of a disabled sync, which reads nothing', () => {
+    expect(huduContactOwnedLayoutIds({ enabled: false, layout_ids: [22] }, designated)).toEqual([21]);
+    expect(huduContactOwnedLayoutIds({ enabled: false, layout_ids: [] }, [])).toEqual([]);
+  });
+
+  it('never double-counts a layout that is both designated and picked', () => {
+    expect(huduContactOwnedLayoutIds({ enabled: true, layout_ids: [21] }, designated)).toEqual([21]);
+  });
+});
+
+describe('conflict resolution choices', () => {
+  it('accepts only the two sides an operator can keep', () => {
+    expect(isHuduConflictResolution('alga')).toBe(true);
+    expect(isHuduConflictResolution('hudu')).toBe(true);
+    expect(isHuduConflictResolution('newest')).toBe(false);
+    expect(isHuduConflictResolution(undefined)).toBe(false);
   });
 });

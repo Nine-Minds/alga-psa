@@ -1784,7 +1784,6 @@
         "layoutLabel": "Layout People",
         "layoutDefault": "Usa i layout contrassegnati come «Importa come contatti»",
         "deactivationLabel": "Disattivazioni",
-        "winnerLabel": "Quando entrambe le parti sono cambiate",
         "fieldMapLabel": "Mappatura dei campi",
         "fieldMapHint": "Inserisci l’etichetta del campo Hudu esattamente come appare nel layout.",
         "fieldPlaceholder": "Etichetta del campo Hudu",
@@ -1802,10 +1801,6 @@
           "mirror": "Rispecchia le disattivazioni",
           "ignore": "Mantieni i record attivi"
         },
-        "winner": {
-          "alga": "Vince AlgaPSA",
-          "hudu": "Vince Hudu"
-        },
         "fields": {
           "email": "Email",
           "phone": "Telefono",
@@ -1820,7 +1815,10 @@
           "run": "Sincronizza i contatti ora",
           "running": "Sincronizzazione...",
           "clear": "Scollega",
-          "confirm": "Conferma collegamento"
+          "confirm": "Conferma collegamento",
+          "keepAlga": "Mantieni AlgaPSA",
+          "keepHudu": "Mantieni Hudu",
+          "showMore": "Mostra altri"
         },
         "table": {
           "contact": "Contatto",
@@ -1831,7 +1829,9 @@
           "saved": "Impostazioni di sincronizzazione dei contatti salvate.",
           "suggested": "Mappatura dei campi suggerita dal layout Hudu.",
           "ran": "{{created}} contatti creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{conflicts}} conflitti · {{review}} da verificare · {{failed}} non riusciti",
-          "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione dei contatti e indica un layout People."
+          "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione dei contatti e indica un layout People.",
+          "resolvedAlga": "Vengono mantenuti i valori di AlgaPSA. Saranno scritti su Hudu alla prossima sincronizzazione: usi «Sincronizza i contatti ora» per applicarli subito.",
+          "resolvedHudu": "Vengono mantenuti i valori di Hudu. Saranno applicati al contatto alla prossima sincronizzazione: usi «Sincronizza i contatti ora» per applicarli subito."
         },
         "errors": {
           "load": "Impossibile caricare le impostazioni di sincronizzazione dei contatti Hudu.",
@@ -1840,15 +1840,18 @@
           "run": "Impossibile eseguire la sincronizzazione dei contatti Hudu.",
           "clear": "Impossibile scollegare il contatto Hudu.",
           "confirm": "Non è stato possibile confermare il collegamento del contatto Hudu.",
-          "noLayout": "Scegli prima un layout People di Hudu."
-        }
+          "noLayout": "Scegli prima un layout People di Hudu.",
+          "resolve": "Non è stato possibile risolvere il conflitto del contatto Hudu."
+        },
+        "conflictHint": "Quando entrambe le parti modificano lo stesso contatto, non viene scritto nulla. Il collegamento viene segnalato sotto e attende che scelga quale parte conservare.",
+        "layoutWarning": "Questo layout non è contrassegnato come «Importa come contatti». Finché la sincronizzazione dei contatti è attiva, i suoi asset vengono letti qui come persone ed esclusi dall’importazione degli asset.",
+        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti"
       },
       "kbSync": {
         "title": "Sincronizzazione della base di conoscenza",
         "description": "Sincronizza gli articoli di Hudu con i documenti dell’applicazione. Le immagini ospitate su Hudu restano collegamenti e i blocchi che Hudu non può rappresentare vengono ridotti a testo durante l’invio.",
         "loading": "Caricamento delle impostazioni della base di conoscenza...",
         "directionLabel": "Direzione",
-        "winnerLabel": "Quando entrambe le parti sono cambiate",
         "includeCentralLabel": "Includi la base di conoscenza centrale",
         "includeCentralHint": "Sincronizza anche gli articoli di Hudu che non appartengono a nessuna azienda, come documenti di tutto il tenant.",
         "includeDraftsLabel": "Includi le bozze",
@@ -1863,16 +1866,15 @@
           "push": "Da AlgaPSA a Hudu",
           "twoWay": "Bidirezionale"
         },
-        "winner": {
-          "alga": "Vince AlgaPSA",
-          "hudu": "Vince Hudu"
-        },
         "buttons": {
           "save": "Salva la sincronizzazione della base di conoscenza",
           "saving": "Salvataggio...",
           "run": "Sincronizza la base di conoscenza ora",
           "running": "Sincronizzazione...",
-          "clear": "Scollega"
+          "clear": "Scollega",
+          "keepAlga": "Mantieni AlgaPSA",
+          "keepHudu": "Mantieni Hudu",
+          "showMore": "Mostra altri"
         },
         "table": {
           "document": "Documento",
@@ -1882,14 +1884,19 @@
         "success": {
           "saved": "Impostazioni della base di conoscenza salvate.",
           "ran": "{{created}} documenti creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{conflicts}} conflitti · {{failed}} non riusciti",
-          "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione della base di conoscenza."
+          "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione della base di conoscenza.",
+          "resolvedAlga": "Viene mantenuto il documento di AlgaPSA. Sarà scritto su Hudu alla prossima sincronizzazione: usi «Sincronizza la knowledge base ora» per applicarlo subito.",
+          "resolvedHudu": "Viene mantenuto l’articolo di Hudu. Sarà applicato al documento alla prossima sincronizzazione: usi «Sincronizza la knowledge base ora» per applicarlo subito."
         },
         "errors": {
           "load": "Impossibile caricare le impostazioni della base di conoscenza Hudu.",
           "save": "Impossibile salvare le impostazioni della base di conoscenza Hudu.",
           "run": "Impossibile eseguire la sincronizzazione della base di conoscenza Hudu.",
-          "clear": "Impossibile scollegare l’articolo Hudu."
-        }
+          "clear": "Impossibile scollegare l’articolo Hudu.",
+          "resolve": "Non è stato possibile risolvere il conflitto dell’articolo Hudu."
+        },
+        "conflictHint": "Quando entrambe le parti modificano lo stesso articolo, non viene scritto nulla. Il collegamento viene segnalato sotto e attende che scelga quale parte conservare.",
+        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti"
       }
     },
     "microsoft": {

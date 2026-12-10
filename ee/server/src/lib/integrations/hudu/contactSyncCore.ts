@@ -12,7 +12,8 @@
  * - pull: Hudu People assets → contacts (create or link, then field refresh).
  * - push: client contacts → Hudu People assets (create or update).
  * - two_way: both, decided per record by resolveSyncWinner (newest wins; both
- *   changed ⇒ the configured conflict_winner, flagged on the mapping row).
+ *   changed ⇒ NOTHING is written and the link is parked as a pending conflict
+ *   for an operator to resolve).
  *
  * Invariants that keep a two-way sync honest:
  * - ENTRA-WON: a contact with an active entra_contact_links row never takes
@@ -25,6 +26,11 @@
  * - NO DELETES, NO RESURRECTIONS: a missing or archived Hudu person flags the
  *   mapping `stale`; a contact a tenant deactivated is only reactivated on a
  *   real archived→live transition in Hudu, under the `mirror` policy.
+ * - NO AUTOMATIC CONFLICT WINNER: when both sides changed the same person since
+ *   the last sync, neither change is applied. The link is flagged `conflict`
+ *   (counted, badged, inert in BOTH directions) and waits for an operator to
+ *   pick the side to keep. An auto-pick policy destroyed the other side's edit
+ *   on a schedule nobody was watching.
  * - NO SILENT FUZZY LINKS: the unattended sync auto-links on an exact email
  *   match only. A fuzzy-name candidate is parked as a `suggested` mapping row
  *   (inert in both directions, counted as needsReview) for a human to confirm,
@@ -54,12 +60,14 @@ import { buildHuduRecordUrl } from './referenceData';
 import {
   directionPulls,
   directionPushes,
+  effectiveHuduContactLayoutIds,
   parseHuduContactSync,
   type HuduContactFieldMap,
   type HuduContactSyncSettings,
 } from './contactFieldMap';
 import {
   getHuduContactMappingRows,
+  isConflictedHuduContactMapping,
   isPendingHuduContactMapping,
   realignHuduContactMappingRealm,
   setHuduContactMappingRow,
@@ -70,7 +78,13 @@ import {
   type HuduContactMappingRow,
   type HuduContactSuggestionSource,
 } from './contactMapping';
-import { huduPayloadHash, recordedSyncTimestamps, resolveSyncWinner } from './syncFingerprint';
+import {
+  conflictClearedPatch,
+  conflictDetectedPatch,
+  huduPayloadHash,
+  recordedSyncTimestamps,
+  resolveSyncWinner,
+} from './syncFingerprint';
 import type { HuduAsset } from './contracts';
 
 export interface HuduContactSyncCounts {
@@ -88,7 +102,10 @@ export interface HuduContactSyncCounts {
   entraSkipped: number;
   /** Mappings flagged stale (Hudu person missing or archived). */
   stale: number;
-  /** Records where both sides changed since the last sync. */
+  /**
+   * Links parked on a conflict: both sides changed since the last sync, so
+   * nothing was written and an operator has to pick the side to keep.
+   */
   conflicts: number;
   /** Fuzzy-name candidates parked for a human to confirm (never written to). */
   needsReview: number;
@@ -345,7 +362,7 @@ export async function resolveContactSyncConfig(
   const designated = contactDesignatedLayoutIds(parseAssetLayoutTypeMap(row?.settings));
   return {
     settings,
-    layoutIds: settings.layout_ids.length > 0 ? settings.layout_ids : designated,
+    layoutIds: effectiveHuduContactLayoutIds(settings, designated),
     baseUrl: row?.base_url ?? null,
   };
 }
@@ -373,7 +390,7 @@ export async function syncHuduClientContactsCore(
     const huduCompanyId = await resolveHuduCompanyIdForClient(knex, tenant, clientId);
     if (!huduCompanyId) return { state: 'unmapped' };
 
-    const { direction, field_map: fieldMap, deactivation, conflict_winner } = config.settings;
+    const { direction, field_map: fieldMap, deactivation } = config.settings;
     const counts = emptyContactSyncCounts();
     const syncedAt = new Date().toISOString();
     /**
@@ -396,6 +413,14 @@ export async function syncHuduClientContactsCore(
       if (reviewed.has(mappingId)) return;
       reviewed.add(mappingId);
       counts.needsReview += 1;
+    };
+    // Same for a parked conflict: the pull flags it, the push then finds it
+    // already flagged, and one record must not count as two conflicts.
+    const conflicted = new Set<string>();
+    const countConflict = (mappingId: string): void => {
+      if (conflicted.has(mappingId)) return;
+      conflicted.add(mappingId);
+      counts.conflicts += 1;
     };
 
     // Hudu side: one request per designated layout, sequential (300 req/min).
@@ -506,7 +531,13 @@ export async function syncHuduClientContactsCore(
             if (mapping) {
               counts.stale += 1;
               await stamp(mapping, { stale: true, hudu_archived: true });
-              if (deactivation === 'mirror' && !isPendingHuduContactMapping(mapping)) {
+              // A parked fuzzy link and a parked conflict are both inert: a
+              // link waiting on a human must not take a write from Hudu.
+              if (
+                deactivation === 'mirror' &&
+                !isPendingHuduContactMapping(mapping) &&
+                !isConflictedHuduContactMapping(mapping)
+              ) {
                 const contact = contactById.get(mapping.alga_entity_id);
                 if (contact && contact.is_inactive !== true && !entraOwned.has(contact.contact_name_id)) {
                   await applyContactPatch(knex, tenant, actorUserId, contact, { is_inactive: true });
@@ -603,6 +634,14 @@ export async function syncHuduClientContactsCore(
             countReview(mappingRow!.id);
             continue;
           }
+          // A parked CONFLICT is inert too: both sides changed this person, so
+          // neither change is applied until an operator picks the side to keep
+          // (resolveHuduContactConflict). Re-counted every run so the summary
+          // keeps reporting the backlog.
+          if (isConflictedHuduContactMapping(mappingRow)) {
+            countConflict(mappingRow!.id);
+            continue;
+          }
 
           const contact = contactById.get(contactId) ?? (await readContact(knex, tenant, contactId));
           if (!contact) {
@@ -620,13 +659,16 @@ export async function syncHuduClientContactsCore(
           }
           contactById.set(contactId, contact);
 
-          // ENTRA-WON: the link exists, so Entra owns these fields.
+          // ENTRA-WON: the link exists, so Entra owns these fields. Hudu's
+          // change is declined, so its clock is acknowledged (no later run can
+          // read it as new) — but NOT AlgaPSA's: stamping alga_updated_at here
+          // told the push the contact was already in sync and an Entra-sourced
+          // edit then never reached Hudu, which is the whole point of the push.
           if (entraOwned.has(contactId)) {
             counts.entraSkipped += 1;
             await stamp(mappingRow, {
               hudu_archived: false,
               hudu_updated_at: isoOrNull(person.updated_at),
-              alga_updated_at: isoOrNull(contact.updated_at),
             });
             continue;
           }
@@ -646,7 +688,7 @@ export async function syncHuduClientContactsCore(
               last_push_hash: contactPushHash(contact, fieldMap),
               hudu_updated_at: isoOrNull(person.updated_at),
               alga_updated_at: isoOrNull(contact.updated_at),
-              conflict: false,
+              ...conflictClearedPatch(),
             });
             continue;
           }
@@ -654,12 +696,17 @@ export async function syncHuduClientContactsCore(
           // Hudu, so there is no echo to suppress and Hudu stays authoritative
           // over local edits). The Hudu record is byte-identical to the one we
           // last applied, so there is nothing new on that side.
+          //
+          // ONLY Hudu's clock is acknowledged here. Stamping alga_updated_at
+          // too recorded the AlgaPSA row as synced when nothing had been
+          // synced, so the push that follows read `algaChanged: false` and a
+          // local edit was never sent to Hudu — two_way silently lost every
+          // AlgaPSA-side change whose Hudu counterpart had not moved.
           if (direction === 'two_way' && mappingRow?.metadata?.last_pull_hash === pullHash) {
             counts.skipped += 1;
             await stamp(mappingRow, {
               hudu_archived: false,
               hudu_updated_at: isoOrNull(person.updated_at),
-              alga_updated_at: isoOrNull(contact.updated_at),
             });
             continue;
           }
@@ -674,16 +721,21 @@ export async function syncHuduClientContactsCore(
               ...recordedSyncTimestamps(mappingRow?.metadata),
             });
             if (winner === 'conflict') {
-              counts.conflicts += 1;
-              await stamp(mappingRow, {
-                conflict: true,
-                conflict_at: syncedAt,
-              });
-              if (conflict_winner === 'alga') {
-                counts.skipped += 1;
-                continue;
-              }
-            } else if (winner !== 'hudu') {
+              // BOTH sides moved: park it. Neither change is applied, and the
+              // live pair is snapshotted so a later resolution can acknowledge
+              // the losing side without another Hudu read.
+              countConflict(mappingRow!.id);
+              await stamp(
+                mappingRow,
+                conflictDetectedPatch({
+                  algaUpdatedAt: isoOrNull(contact.updated_at),
+                  huduUpdatedAt: isoOrNull(person.updated_at),
+                  detectedAt: syncedAt,
+                })
+              );
+              continue;
+            }
+            if (winner !== 'hudu') {
               counts.skipped += 1;
               continue;
             }
@@ -716,7 +768,7 @@ export async function syncHuduClientContactsCore(
             last_push_hash: contactPushHash(refreshed, fieldMap),
             hudu_updated_at: isoOrNull(person.updated_at),
             alga_updated_at: isoOrNull(refreshed.updated_at),
-            conflict: false,
+            ...conflictClearedPatch(),
           });
         } catch (error) {
           counts.failed += 1;
@@ -834,6 +886,12 @@ export async function syncHuduClientContactsCore(
             countReview(mapping!.id);
             continue;
           }
+          // A parked conflict is inert in this direction too (the pull may have
+          // flagged it moments ago; countConflict counts the record once).
+          if (isConflictedHuduContactMapping(mapping)) {
+            countConflict(mapping!.id);
+            continue;
+          }
           if (!contact.full_name) {
             counts.skipped += 1;
             continue;
@@ -908,10 +966,20 @@ export async function syncHuduClientContactsCore(
           // ECHO SUPPRESSION: our values are byte-identical to the ones we last
           // pushed AND the Hudu record has not moved since. If Hudu drifted we
           // re-assert, which is the whole point of a push direction.
+          //
+          // Nothing is left to send, so a two_way run acknowledges the AlgaPSA
+          // clock (the mirror of the pull's own echo stamp). Without it a later
+          // Hudu edit read as "both sides changed" and parked a conflict over an
+          // AlgaPSA change that had in fact already been delivered. Only
+          // two_way computes a winner, so a push-only run stays write-free here
+          // instead of re-stamping every unchanged contact on every run.
           const huduUnchanged =
             isoOrNull(person.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
           if (mapping.metadata?.last_push_hash === pushHash && huduUnchanged) {
             counts.skipped += 1;
+            if (direction === 'two_way') {
+              await stamp(mapping, { alga_updated_at: isoOrNull(contact.updated_at) });
+            }
             continue;
           }
 
@@ -925,11 +993,20 @@ export async function syncHuduClientContactsCore(
               huduUpdatedAt: person.updated_at ?? null,
               ...recordedSyncTimestamps(mapping.metadata),
             });
-            if (winner === 'conflict' && conflict_winner !== 'alga') {
-              counts.skipped += 1;
+            if (winner === 'conflict') {
+              // Park it; never write the configured side over the other one.
+              countConflict(mapping.id);
+              await stamp(
+                mapping,
+                conflictDetectedPatch({
+                  algaUpdatedAt: isoOrNull(contact.updated_at),
+                  huduUpdatedAt: isoOrNull(person.updated_at),
+                  detectedAt: syncedAt,
+                })
+              );
               continue;
             }
-            if (winner !== 'alga' && winner !== 'conflict') {
+            if (winner !== 'alga') {
               counts.skipped += 1;
               continue;
             }
@@ -962,7 +1039,7 @@ export async function syncHuduClientContactsCore(
             last_pull_hash: huduPayloadHash(projectHuduPerson(updated, fieldMap)),
             hudu_updated_at: isoOrNull(updated.updated_at),
             alga_updated_at: isoOrNull(contact.updated_at),
-            conflict: false,
+            ...conflictClearedPatch(),
           });
         } catch (error) {
           counts.failed += 1;

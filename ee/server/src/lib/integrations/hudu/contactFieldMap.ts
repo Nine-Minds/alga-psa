@@ -41,10 +41,24 @@ export const HUDU_DEACTIVATION_POLICIES = ['mirror', 'ignore'] as const;
 
 export type HuduDeactivationPolicy = (typeof HUDU_DEACTIVATION_POLICIES)[number];
 
-/** Who wins a two-way conflict when BOTH sides changed since the last sync. */
-export const HUDU_CONFLICT_WINNERS = ['alga', 'hudu'] as const;
+/**
+ * The side an operator can keep when resolving a parked two-way conflict.
+ *
+ * This is NOT a setting. When both sides changed since the last sync the sync
+ * writes nothing at all and parks the link as a pending conflict; a human then
+ * picks one of these through resolveHuduContactConflict /
+ * resolveHuduKbConflict. An auto-pick policy ("AlgaPSA wins") silently
+ * destroyed the other side's edit on a schedule nobody was watching.
+ */
+export const HUDU_CONFLICT_RESOLUTIONS = ['alga', 'hudu'] as const;
 
-export type HuduConflictWinner = (typeof HUDU_CONFLICT_WINNERS)[number];
+export type HuduConflictResolution = (typeof HUDU_CONFLICT_RESOLUTIONS)[number];
+
+export function isHuduConflictResolution(value: unknown): value is HuduConflictResolution {
+  return (
+    typeof value === 'string' && (HUDU_CONFLICT_RESOLUTIONS as readonly string[]).includes(value)
+  );
+}
 
 export type HuduContactFieldMap = Partial<Record<HuduContactField, string>>;
 
@@ -59,7 +73,6 @@ export interface HuduContactSyncSettings {
   /** AlgaPSA contact field → Hudu field label. */
   field_map: HuduContactFieldMap;
   deactivation: HuduDeactivationPolicy;
-  conflict_winner: HuduConflictWinner;
 }
 
 /** Contacts default to push: Entra authors them in AlgaPSA, Hudu mirrors. */
@@ -69,7 +82,6 @@ export const DEFAULT_HUDU_CONTACT_SYNC: HuduContactSyncSettings = {
   layout_ids: [],
   field_map: {},
   deactivation: 'mirror',
-  conflict_winner: 'alga',
 };
 
 export function isHuduSyncDirection(value: unknown): value is HuduSyncDirection {
@@ -115,9 +127,6 @@ export function normalizeHuduContactSync(value: unknown): HuduContactSyncSetting
     deactivation: (HUDU_DEACTIVATION_POLICIES as readonly string[]).includes(raw.deactivation as string)
       ? (raw.deactivation as HuduDeactivationPolicy)
       : DEFAULT_HUDU_CONTACT_SYNC.deactivation,
-    conflict_winner: (HUDU_CONFLICT_WINNERS as readonly string[]).includes(raw.conflict_winner as string)
-      ? (raw.conflict_winner as HuduConflictWinner)
-      : DEFAULT_HUDU_CONTACT_SYNC.conflict_winner,
   };
 }
 
@@ -126,6 +135,41 @@ export function parseHuduContactSync(
   settings: Record<string, unknown> | null | undefined
 ): HuduContactSyncSettings {
   return normalizeHuduContactSync(settings?.[HUDU_CONTACT_SYNC_KEY]);
+}
+
+// ============ Layout scope ============
+
+/**
+ * Layouts the contact sync READS: explicit `layout_ids` win so an admin can
+ * narrow the sync without un-designating a layout, otherwise every layout
+ * designated `contacts` in the asset-layout map.
+ */
+export function effectiveHuduContactLayoutIds(
+  settings: Pick<HuduContactSyncSettings, 'layout_ids'>,
+  designatedLayoutIds: number[]
+): number[] {
+  return settings.layout_ids.length > 0 ? settings.layout_ids : designatedLayoutIds;
+}
+
+/**
+ * Layouts the ASSET import must leave alone: the designated ones, plus the
+ * layouts an ENABLED contact sync explicitly reads.
+ *
+ * An explicitly picked layout that was never designated used to be read as
+ * People by the contact sync AND imported as devices by the asset import — one
+ * person, two records, and no delete path for either. The contact sync's own
+ * scope is therefore what the import honours, not the designation alone. A
+ * DISABLED contact sync reads nothing, so its picks never block an import.
+ */
+export function huduContactOwnedLayoutIds(
+  settings: Pick<HuduContactSyncSettings, 'enabled' | 'layout_ids'>,
+  designatedLayoutIds: number[]
+): number[] {
+  const owned = new Set(designatedLayoutIds);
+  if (settings.enabled) {
+    for (const layoutId of settings.layout_ids) owned.add(layoutId);
+  }
+  return [...owned];
 }
 
 /** Whether a direction reads from Hudu into AlgaPSA. */

@@ -7,13 +7,7 @@
  * get/set live in `./syncSettings`.
  */
 
-import {
-  DEFAULT_HUDU_CONTACT_SYNC,
-  HUDU_CONFLICT_WINNERS,
-  isHuduSyncDirection,
-  type HuduConflictWinner,
-  type HuduSyncDirection,
-} from './contactFieldMap';
+import { isHuduSyncDirection, type HuduSyncDirection } from './contactFieldMap';
 
 export const HUDU_KB_SYNC_KEY = 'kb_sync' as const;
 
@@ -39,7 +33,6 @@ export interface HuduKbSyncSettings {
   include_drafts: boolean;
   /** Push documents in the Hudu KB folder that have no Hudu mapping yet. */
   push_unmapped: boolean;
-  conflict_winner: HuduConflictWinner;
 }
 
 /** KB defaults to pull: Hudu is the authoring surface, AlgaPSA the reading one. */
@@ -49,7 +42,6 @@ export const DEFAULT_HUDU_KB_SYNC: HuduKbSyncSettings = {
   include_central: false,
   include_drafts: false,
   push_unmapped: false,
-  conflict_winner: 'alga',
 };
 
 /** Coerce an arbitrary jsonb value into a complete, valid settings object. */
@@ -64,9 +56,6 @@ export function normalizeHuduKbSync(value: unknown): HuduKbSyncSettings {
     include_central: raw.include_central === true,
     include_drafts: raw.include_drafts === true,
     push_unmapped: raw.push_unmapped === true,
-    conflict_winner: (HUDU_CONFLICT_WINNERS as readonly string[]).includes(raw.conflict_winner as string)
-      ? (raw.conflict_winner as HuduConflictWinner)
-      : DEFAULT_HUDU_CONTACT_SYNC.conflict_winner,
   };
 }
 

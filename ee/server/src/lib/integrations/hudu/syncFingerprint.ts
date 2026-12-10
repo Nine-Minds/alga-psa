@@ -12,13 +12,17 @@
  *
  * 2. NEWEST-WINS. `resolveSyncWinner` compares each side's `updated_at` against
  *    the timestamps recorded at the last sync and reports which side actually
- *    moved. Both moved ⇒ a conflict the caller resolves with its configured
- *    winner.
+ *    moved. Both moved ⇒ a conflict, which is PARKED: neither side's change is
+ *    written, and an operator picks the winner (`conflictResolutionPatch`).
  *
  * The hash is FNV-1a over the canonically-serialized payload: short, stable
  * across processes (no crypto import, no Node-version-specific digest) and only
  * ever compared for equality — never a security boundary.
  */
+
+// Type-only: the side an operator keeps is part of the settings surface, and
+// this module stays free of any runtime dependency on it.
+import type { HuduConflictResolution } from './contactFieldMap';
 
 /**
  * Canonical JSON: object keys sorted so key order cannot change the hash, and
@@ -101,6 +105,90 @@ export interface HuduSyncFingerprintMetadata {
   last_push_hash?: string | null;
   hudu_updated_at?: string | null;
   alga_updated_at?: string | null;
+}
+
+/** The pending-conflict fields every mapping metadata blob carries. */
+export interface HuduSyncConflictMetadata extends HuduSyncFingerprintMetadata {
+  conflict?: boolean;
+  conflict_at?: string | null;
+  /** Each side's live `updated_at` when the conflict was detected. */
+  conflict_alga_updated_at?: string | null;
+  conflict_hudu_updated_at?: string | null;
+  conflict_resolved_winner?: HuduConflictResolution | null;
+  conflict_resolved_at?: string | null;
+}
+
+/**
+ * The metadata patch that PARKS a conflict: both sides moved since the last
+ * sync, so nothing is written in either direction and the link waits for a
+ * human. The live pair is snapshotted so the resolution can acknowledge the
+ * losing side's change without another Hudu call.
+ */
+export function conflictDetectedPatch(input: {
+  algaUpdatedAt: string | null;
+  huduUpdatedAt: string | null;
+  detectedAt: string;
+}): HuduSyncConflictMetadata {
+  return {
+    conflict: true,
+    conflict_at: input.detectedAt,
+    conflict_alga_updated_at: input.algaUpdatedAt,
+    conflict_hudu_updated_at: input.huduUpdatedAt,
+    conflict_resolved_winner: null,
+    conflict_resolved_at: null,
+  };
+}
+
+/** The metadata patch that clears a conflict because a write just succeeded. */
+export function conflictClearedPatch(): HuduSyncConflictMetadata {
+  return {
+    conflict: false,
+    conflict_at: null,
+    conflict_alga_updated_at: null,
+    conflict_hudu_updated_at: null,
+  };
+}
+
+/**
+ * The metadata patch that RESOLVES a parked conflict in favour of one side.
+ *
+ * Resolution writes no record itself: it records the LOSING side's change as
+ * already seen, so the next run's resolveSyncWinner reports the chosen side as
+ * the only one that moved and the ordinary sync applies it. Keeping the choice
+ * inside the existing fingerprints is what stops a resolved record being
+ * re-flagged on the very next run.
+ */
+export function conflictResolutionPatch(
+  metadata: HuduSyncConflictMetadata | null | undefined,
+  winner: HuduConflictResolution,
+  resolvedAt: string
+): HuduSyncConflictMetadata {
+  const base: HuduSyncConflictMetadata = {
+    conflict: false,
+    conflict_at: null,
+    conflict_alga_updated_at: null,
+    conflict_hudu_updated_at: null,
+    conflict_resolved_winner: winner,
+    conflict_resolved_at: resolvedAt,
+  };
+  if (winner === 'alga') {
+    return {
+      ...base,
+      hudu_updated_at:
+        metadata?.conflict_hudu_updated_at ?? metadata?.hudu_updated_at ?? null,
+    };
+  }
+  return {
+    ...base,
+    alga_updated_at: metadata?.conflict_alga_updated_at ?? metadata?.alga_updated_at ?? null,
+  };
+}
+
+/** Whether a mapping row is parked on a conflict (inert in both directions). */
+export function isConflictPending(
+  metadata: HuduSyncConflictMetadata | null | undefined
+): boolean {
+  return metadata?.conflict === true;
 }
 
 /**

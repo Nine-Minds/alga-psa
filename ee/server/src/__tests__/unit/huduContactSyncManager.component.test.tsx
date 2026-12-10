@@ -19,6 +19,7 @@ const {
   listHuduContactMappingsMock,
   clearHuduContactMappingMock,
   confirmHuduContactMappingMock,
+  resolveHuduContactConflictMock,
   syncAllHuduContactsMock,
 } = vi.hoisted(() => ({
   getHuduContactSyncMock: vi.fn(),
@@ -27,6 +28,7 @@ const {
   listHuduContactMappingsMock: vi.fn(),
   clearHuduContactMappingMock: vi.fn(),
   confirmHuduContactMappingMock: vi.fn(),
+  resolveHuduContactConflictMock: vi.fn(),
   syncAllHuduContactsMock: vi.fn(),
 }));
 
@@ -37,6 +39,7 @@ vi.mock('@ee/lib/actions/integrations/huduContactSyncActions', () => ({
   listHuduContactMappings: listHuduContactMappingsMock,
   clearHuduContactMapping: clearHuduContactMappingMock,
   confirmHuduContactMapping: confirmHuduContactMappingMock,
+  resolveHuduContactConflict: resolveHuduContactConflictMock,
   syncAllHuduContacts: syncAllHuduContactsMock,
 }));
 
@@ -158,7 +161,6 @@ const settingsData = {
     layout_ids: [21],
     field_map: { email: 'Email Address' },
     deactivation: 'mirror' as const,
-    conflict_winner: 'alga' as const,
   },
   designatedLayoutIds: [21],
   layouts: [
@@ -178,6 +180,7 @@ const mapping = {
   url: 'https://hudu.example.com/a/abc',
   stale: false,
   conflict: false,
+  conflict_at: null,
   pending: false,
   match_source: 'email',
   last_synced_at: '2026-12-04T10:00:00.000Z',
@@ -187,7 +190,10 @@ describe('HuduContactSyncManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getHuduContactSyncMock.mockResolvedValue({ success: true, data: settingsData });
-    listHuduContactMappingsMock.mockResolvedValue({ success: true, data: { mappings: [mapping] } });
+    listHuduContactMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping], total: 1, hasMore: false },
+    });
   });
 
   it('prefills the direction, layout and field map from the saved settings', async () => {
@@ -206,14 +212,89 @@ describe('HuduContactSyncManager', () => {
     expect(Array.from(select.options).map((option) => option.value)).toEqual(['', '21', '7']);
   });
 
-  it('disables the conflict-winner picker unless the direction is two-way', async () => {
+  /**
+   * There is no winner picker any more: a two-way conflict is parked and the
+   * card says so, instead of a setting silently overwriting one side.
+   */
+  it('explains the conflict rule only when the direction is two-way', async () => {
     render(<HuduContactSyncManager />);
-    const winner = (await screen.findByTestId('hudu-contact-sync-winner')) as HTMLSelectElement;
-    expect(winner.disabled).toBe(true);
+    await screen.findByTestId('hudu-contact-sync-direction');
+    expect(document.getElementById('hudu-contact-sync-conflict-hint')).toBeNull();
+    expect(document.getElementById('hudu-contact-sync-winner')).toBeNull();
 
     fireEvent.change(screen.getByTestId('hudu-contact-sync-direction'), { target: { value: 'two_way' } });
     await waitFor(() => {
-      expect((screen.getByTestId('hudu-contact-sync-winner') as HTMLSelectElement).disabled).toBe(false);
+      expect(document.getElementById('hudu-contact-sync-conflict-hint')?.textContent).toContain(
+        'nothing is written'
+      );
+    });
+  });
+
+  it('warns when the picked layout is not marked "Import as contacts"', async () => {
+    render(<HuduContactSyncManager />);
+    await screen.findByTestId('hudu-contact-sync-layout');
+    expect(document.getElementById('hudu-contact-sync-layout-warning')).toBeNull();
+
+    // Layout 7 is a device layout: picking it here hides it from the asset
+    // import, which the admin has to be told.
+    fireEvent.change(screen.getByTestId('hudu-contact-sync-layout'), { target: { value: '7' } });
+    await waitFor(() => {
+      expect(document.getElementById('hudu-contact-sync-layout-warning')?.textContent).toContain(
+        'not marked'
+      );
+    });
+  });
+
+  it('resolves a parked conflict by keeping one side, and says when it applies', async () => {
+    listHuduContactMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: [{ ...mapping, conflict: true, conflict_at: '2026-12-05T10:00:00.000Z' }],
+        total: 1,
+        hasMore: false,
+      },
+    });
+    resolveHuduContactConflictMock.mockResolvedValue({
+      success: true,
+      data: { resolved: 1, winner: 'hudu' },
+    });
+
+    render(<HuduContactSyncManager />);
+    const keepHudu = await screen.findByText('Keep Hudu');
+    fireEvent.click(keepHudu);
+
+    await waitFor(() => {
+      expect(resolveHuduContactConflictMock).toHaveBeenCalledWith({
+        mappingId: 'map-1',
+        winner: 'hudu',
+      });
+    });
+    expect((await screen.findByRole('alert')).textContent).toContain('Keeping the Hudu values');
+    // The badge clears without a reload; the row stays linked.
+    await waitFor(() => {
+      expect(document.getElementById('hudu-contact-conflict-map-1')).toBeNull();
+    });
+  });
+
+  it('shows no resolve buttons for a link with no conflict', async () => {
+    render(<HuduContactSyncManager />);
+    await screen.findByTestId('hudu-contact-sync-direction');
+    expect(screen.queryByText('Keep Hudu')).toBeNull();
+    expect(screen.queryByText('Keep AlgaPSA')).toBeNull();
+  });
+
+  it('reports how many of the tenant’s links it is showing, and asks for more', async () => {
+    listHuduContactMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping], total: 120, hasMore: true },
+    });
+
+    render(<HuduContactSyncManager />);
+    expect((await screen.findByText('Showing 1 of 120 links')).textContent).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Show more'));
+    await waitFor(() => {
+      expect(listHuduContactMappingsMock).toHaveBeenLastCalledWith({ limit: 100 });
     });
   });
 

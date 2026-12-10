@@ -19,6 +19,8 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { HUDU_INTEGRATION_TYPE, HUDU_MAPPING_TABLE } from './contracts';
 import { HUDU_MAPPING_SYNC_STATUS } from './companyMapping';
+import { isConflictPending } from './syncFingerprint';
+import type { HuduConflictResolution } from './contactFieldMap';
 
 export const HUDU_KB_MAPPING_ENTITY_TYPE = 'document' as const;
 
@@ -46,8 +48,18 @@ export interface HuduKbMappingMetadata {
   last_push_hash?: string | null;
   hudu_updated_at?: string | null;
   alga_updated_at?: string | null;
+  /**
+   * Both sides advanced since the last sync (two-way only). The link is INERT
+   * in both directions until an operator picks a winner — see
+   * conflictDetectedPatch / conflictResolutionPatch.
+   */
   conflict?: boolean;
   conflict_at?: string | null;
+  /** Each side's live `updated_at` when the conflict was detected. */
+  conflict_alga_updated_at?: string | null;
+  conflict_hudu_updated_at?: string | null;
+  conflict_resolved_winner?: HuduConflictResolution | null;
+  conflict_resolved_at?: string | null;
 }
 
 export interface HuduKbMappingRow {
@@ -193,6 +205,11 @@ export interface GetHuduKbMappingRowsFilter {
    * time, and then fails the link — one orphan document per run, forever.
    */
   articleIds?: Array<string | number>;
+  /**
+   * Cap the rows returned (settings table). Set ⇒ pending conflicts are
+   * ordered first, so the links that need a human are on the first page.
+   */
+  limit?: number;
 }
 
 /** The tenant's Hudu article mappings, with the mapped document's name joined on. */
@@ -227,7 +244,46 @@ export async function getHuduKbMappingRows(
       });
     }
   }
+  if (filter.limit !== undefined) {
+    query
+      .orderByRaw(
+        `case when coalesce(m.metadata->>'conflict', 'false') = 'true' then 0 else 1 end, m.last_synced_at desc nulls last`
+      )
+      .limit(filter.limit);
+  }
   return query;
+}
+
+/** How many KB links the tenant holds (the table shows a capped page). */
+export async function countHuduKbMappingRows(knex: Knex, tenant: string): Promise<number> {
+  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where(scope)
+    .count<{ count: string }>({ count: '*' })
+    .first();
+  return Number(row?.count ?? 0);
+}
+
+/** One mapping row by id (no joins) — the conflict-resolution path reads its metadata. */
+export async function getHuduKbMappingById(
+  knex: Knex,
+  tenant: string,
+  mappingId: string
+): Promise<HuduKbMappingRow | null> {
+  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, id: mappingId })
+    .first('*');
+  return (row as HuduKbMappingRow) ?? null;
+}
+
+/**
+ * Whether a row is parked on a two-way conflict: both sides changed the same
+ * article since the last sync, so NEITHER change is applied until an operator
+ * picks a winner (resolveHuduKbConflict).
+ */
+export function isConflictedHuduKbMapping(
+  row: Pick<HuduKbMappingRow, 'metadata'> | null | undefined
+): boolean {
+  return isConflictPending(row?.metadata);
 }
 
 /**

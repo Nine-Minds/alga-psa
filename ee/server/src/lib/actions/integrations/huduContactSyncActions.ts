@@ -23,7 +23,9 @@ import {
   setHuduContactSyncSettings,
 } from '../../integrations/hudu/syncSettings';
 import {
+  isHuduConflictResolution,
   suggestHuduContactFieldMap,
+  type HuduConflictResolution,
   type HuduContactFieldMap,
   type HuduContactSyncSettings,
 } from '../../integrations/hudu/contactFieldMap';
@@ -35,12 +37,17 @@ import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepos
 import {
   clearHuduContactMappingRow,
   confirmHuduContactMappingRow,
+  countHuduContactMappingRows,
+  getHuduContactMappingById,
   getHuduContactMappingRows,
+  isConflictedHuduContactMapping,
   isPendingHuduContactMapping,
   setHuduContactMappingRow,
+  updateHuduContactMappingMetadata,
   type HuduContactMappingErrorCode,
   type HuduContactMappingWriteResult,
 } from '../../integrations/hudu/contactMapping';
+import { conflictResolutionPatch } from '../../integrations/hudu/syncFingerprint';
 import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduClientContactsCore } from '../../integrations/hudu/contactSyncCore';
 import type { HuduContactSyncResult } from '../../integrations/hudu/contactSyncCore';
@@ -77,13 +84,23 @@ export interface HuduContactMappingView {
   hudu_company_id: string | null;
   url: string | null;
   stale: boolean;
+  /** Both sides changed: nothing was written, an operator picks the winner. */
   conflict: boolean;
+  conflict_at: string | null;
   /** A fuzzy-name candidate the sync parked: inert until an admin confirms it. */
   pending: boolean;
   /** 'email' | 'fuzzy_name' | 'manual' | null — how the link came to be. */
   match_source: string | null;
   last_synced_at: string | null;
 }
+
+/**
+ * How many mapping rows one settings-table page holds. The card renders the
+ * rows it is given, so an unbounded list meant a tenant with thousands of
+ * links shipped (and rendered) every one of them; the rows that need a human
+ * are ordered first, and "Show more" raises this by a page.
+ */
+export const HUDU_CONTACT_MAPPING_PAGE_SIZE = 50;
 
 type HuduActionPermission = 'read' | 'update';
 
@@ -223,16 +240,35 @@ export const suggestHuduContactFields = withHuduSettingsAccess(
   }
 );
 
-/** The tenant's Hudu contact mappings, projected for the settings table. */
+/**
+ * One page of the tenant's Hudu contact mappings, projected for the settings
+ * table. Capped: the table renders every row it receives, and the links that
+ * need a human (parked suggestions, pending conflicts) come first.
+ */
 export const listHuduContactMappings = withHuduSettingsAccess(
   'read',
   async (
     _user,
-    { tenant }
-  ): Promise<HuduContactSyncActionResult<{ mappings: HuduContactMappingView[] }>> => {
+    { tenant },
+    input?: { limit?: number }
+  ): Promise<
+    HuduContactSyncActionResult<{
+      mappings: HuduContactMappingView[];
+      total: number;
+      hasMore: boolean;
+    }>
+  > => {
     try {
+      const requested = Number(input?.limit);
+      const limit =
+        Number.isFinite(requested) && requested > 0
+          ? Math.min(Math.floor(requested), 500)
+          : HUDU_CONTACT_MAPPING_PAGE_SIZE;
       const { knex } = await createTenantKnex(tenant);
-      const rows = await getHuduContactMappingRows(knex, tenant);
+      const [rows, total] = await Promise.all([
+        getHuduContactMappingRows(knex, tenant, { limit }),
+        countHuduContactMappingRows(knex, tenant),
+      ]);
       const mappings: HuduContactMappingView[] = rows.map((row) => ({
         mapping_id: row.id,
         contact_id: row.alga_entity_id,
@@ -243,12 +279,13 @@ export const listHuduContactMappings = withHuduSettingsAccess(
         hudu_company_id: row.external_realm_id ?? null,
         url: row.metadata?.url ?? null,
         stale: row.metadata?.stale === true,
-        conflict: row.metadata?.conflict === true,
+        conflict: isConflictedHuduContactMapping(row),
+        conflict_at: row.metadata?.conflict_at ?? null,
         pending: isPendingHuduContactMapping(row),
         match_source: row.metadata?.match_source ?? null,
         last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
       }));
-      return { success: true, data: { mappings } };
+      return { success: true, data: { mappings, total, hasMore: total > mappings.length } };
     } catch (error) {
       logger.error('[HuduContactSyncActions] listHuduContactMappings failed', {
         tenant,
@@ -348,6 +385,62 @@ export const confirmHuduContactMapping = withHuduSettingsAccess(
       return {
         success: false,
         error: huduActionErrorMessage(error, 'Unable to confirm the Hudu contact link. Please try again.'),
+      };
+    }
+  }
+);
+
+/**
+ * Resolve one parked two-way conflict by picking the side to keep.
+ *
+ * The sync never picks for you: when both sides changed the same person it
+ * writes nothing and flags the link. This records the operator's choice by
+ * acknowledging the LOSING side's change as seen, so the next run applies the
+ * chosen side through the ordinary sync path (and the record is not re-flagged
+ * on sight). Same gate as every other write here: `system_settings` update.
+ */
+export const resolveHuduContactConflict = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: { mappingId: string; winner: HuduConflictResolution }
+  ): Promise<HuduContactSyncActionResult<{ resolved: number; winner: HuduConflictResolution }>> => {
+    try {
+      if (!input?.mappingId) {
+        return { success: false, error: 'A mapping id is required.' };
+      }
+      if (!isHuduConflictResolution(input?.winner)) {
+        return { success: false, error: 'Choose which side to keep: AlgaPSA or Hudu.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      const row = await getHuduContactMappingById(knex, tenant, input.mappingId);
+      if (!row) {
+        return { success: false, error: 'That Hudu contact link no longer exists.' };
+      }
+      if (!isConflictedHuduContactMapping(row)) {
+        return { success: false, error: 'That Hudu contact link has no pending conflict.' };
+      }
+      const resolved = await updateHuduContactMappingMetadata(
+        knex,
+        tenant,
+        row.id,
+        conflictResolutionPatch(row.metadata, input.winner, new Date().toISOString())
+      );
+      logger.info('[HuduContactSyncActions] contact conflict resolved', {
+        tenant,
+        mappingId: row.id,
+        winner: input.winner,
+      });
+      return { success: true, data: { resolved, winner: input.winner } };
+    } catch (error) {
+      logger.error('[HuduContactSyncActions] resolveHuduContactConflict failed', {
+        tenant,
+        error: toErrorMessage(error),
+      });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to resolve the Hudu contact conflict. Please try again.'),
       };
     }
   }

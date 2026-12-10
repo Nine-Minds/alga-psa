@@ -166,7 +166,6 @@ function config(direction: 'pull' | 'push' | 'two_way', overrides: Record<string
       include_central: false,
       include_drafts: false,
       push_unmapped: false,
-      conflict_winner: 'alga' as const,
       ...overrides,
     },
     baseUrl: 'https://hudu.example.com',
@@ -852,7 +851,8 @@ describe('two_way newest-wins', () => {
     expect(updateArticleMock).not.toHaveBeenCalled();
   });
 
-  it('both changed ⇒ conflict flagged and the configured winner writes', async () => {
+  /** Both sides changed: the sync picks no winner and writes nothing. */
+  it('both changed ⇒ parked as a conflict, and NOTHING is written', async () => {
     getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-04T10:00:00.000Z' })]);
     getHuduKbMappingRowsMock.mockResolvedValue([
       mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
@@ -866,14 +866,44 @@ describe('two_way newest-wins', () => {
     const { syncHuduKbRealmCore } = await loadCore();
     const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
 
-    expect(result).toMatchObject({ state: 'ok', conflicts: 1, pushedUpdated: 1, updated: 0 });
+    expect(result).toMatchObject({ state: 'ok', conflicts: 1, pushedUpdated: 0, updated: 0 });
+    expect(updateArticleMock).not.toHaveBeenCalled();
     expect(updateMetadataMock).toHaveBeenCalledWith(
       expect.anything(),
       TENANT,
       'kbmap-1',
-      expect.objectContaining({ conflict: true }),
+      expect.objectContaining({
+        conflict: true,
+        conflict_at: expect.any(String),
+        conflict_alga_updated_at: '2026-12-05T10:00:00.000Z',
+        conflict_hudu_updated_at: '2026-12-04T10:00:00.000Z',
+      }),
       expect.any(String)
     );
+  });
+
+  it('a link already parked on a conflict is inert in both directions', async () => {
+    getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-06T10:00:00.000Z' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          ...syncedMetadata('2026-12-01T10:00:00.000Z'),
+          conflict: true,
+          conflict_at: '2026-12-05T00:00:00.000Z',
+        },
+      }),
+    ]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-07T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    // Counted once for the record, not once per direction.
+    expect(result).toMatchObject({ state: 'ok', conflicts: 1, updated: 0, pushedUpdated: 0 });
+    expect(updateArticleMock).not.toHaveBeenCalled();
   });
 });
 

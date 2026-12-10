@@ -13,8 +13,11 @@
  * - two_way: both, decided per record by resolveSyncWinner.
  *
  * Same invariants as the contact core: echo suppression via body fingerprints,
- * newest-wins with an explicit conflict flag, and NO deletes — an archived or
- * vanished article flags the mapping `stale` and leaves the document alone.
+ * newest-wins, and NO deletes — an archived or vanished article flags the
+ * mapping `stale` and leaves the document alone. When BOTH sides changed since
+ * the last sync nothing is written at all: the link is parked as a pending
+ * conflict (inert in both directions, counted in the summary) until an operator
+ * picks the side to keep (resolveHuduKbConflict).
  *
  * Session-free: documents are written through the models inside a caller-owned
  * transaction and attributed to the supplied actor, because the withAuth
@@ -48,13 +51,20 @@ import {
   getHuduKbMappingRows,
   HUDU_KB_GLOBAL_REALM,
   huduKbRealm,
+  isConflictedHuduKbMapping,
   realignHuduKbMappingRealm,
   setHuduKbMappingRow,
   updateHuduKbMappingMetadata,
   type HuduKbMappingMetadata,
   type HuduKbMappingRow,
 } from './kbMapping';
-import { huduPayloadHash, recordedSyncTimestamps, resolveSyncWinner } from './syncFingerprint';
+import {
+  conflictClearedPatch,
+  conflictDetectedPatch,
+  huduPayloadHash,
+  recordedSyncTimestamps,
+  resolveSyncWinner,
+} from './syncFingerprint';
 import type { HuduArticle } from './contracts';
 import { directionPulls, directionPushes } from './contactFieldMap';
 
@@ -69,6 +79,10 @@ export interface HuduKbSyncCounts {
   pushedUpdated: number;
   skipped: number;
   stale: number;
+  /**
+   * Links parked on a conflict: both sides changed since the last sync, so
+   * nothing was written and an operator has to pick the side to keep.
+   */
   conflicts: number;
   failed: number;
 }
@@ -145,6 +159,14 @@ export async function syncHuduKbRealmCore(
 
     const counts = emptyKbSyncCounts();
     const syncedAt = new Date().toISOString();
+    // A parked conflict is counted once per record, not once per direction:
+    // the pull flags it and the push then finds it already flagged.
+    const conflicted = new Set<string>();
+    const countConflict = (mappingId: string): void => {
+      if (conflicted.has(mappingId)) return;
+      conflicted.add(mappingId);
+      counts.conflicts += 1;
+    };
     const client = await createHuduClient(tenant);
 
     const articles = await fetchRealmArticles(client, huduCompanyId);
@@ -226,6 +248,15 @@ export async function syncHuduKbRealmCore(
           }
           if (article.draft === true && !config.settings.include_drafts) {
             counts.skipped += 1;
+            continue;
+          }
+
+          // A parked conflict is inert in BOTH directions: both sides changed
+          // this article, so neither change is applied until an operator picks
+          // the side to keep (resolveHuduKbConflict). Checked before the body
+          // is fetched — there is nothing to do with it.
+          if (isConflictedHuduKbMapping(mapping)) {
+            countConflict(mapping!.id);
             continue;
           }
 
@@ -314,13 +345,20 @@ export async function syncHuduKbRealmCore(
               ...recordedSyncTimestamps(mapping.metadata),
             });
             if (winner === 'conflict') {
-              counts.conflicts += 1;
-              await stamp(mapping, { conflict: true, conflict_at: syncedAt });
-              if (config.settings.conflict_winner === 'alga') {
-                counts.skipped += 1;
-                continue;
-              }
-            } else if (winner !== 'hudu') {
+              // BOTH sides moved: park it, write nothing, snapshot the live
+              // pair so a resolution can acknowledge the losing side later.
+              countConflict(mapping.id);
+              await stamp(
+                mapping,
+                conflictDetectedPatch({
+                  algaUpdatedAt: isoOrNull(document.updated_at),
+                  huduUpdatedAt: isoOrNull(article.updated_at),
+                  detectedAt: syncedAt,
+                })
+              );
+              continue;
+            }
+            if (winner !== 'hudu') {
               counts.skipped += 1;
               continue;
             }
@@ -339,7 +377,7 @@ export async function syncHuduKbRealmCore(
             hudu_article_name: article.name,
             stale: false,
             alga_missing: false,
-            conflict: false,
+            ...conflictClearedPatch(),
             last_pull_hash: pullHash,
             // See the create path: stamp the PUSH shape from what we wrote.
             last_push_hash: documentPushHash(article.name, blocks),
@@ -371,6 +409,12 @@ export async function syncHuduKbRealmCore(
       for (const document of pushable.documents) {
         try {
           const mapping = mappingByDocumentId.get(document.document_id) ?? null;
+          // A parked conflict is inert in this direction too (the pull may have
+          // flagged it moments ago; countConflict counts the record once).
+          if (isConflictedHuduKbMapping(mapping)) {
+            countConflict(mapping!.id);
+            continue;
+          }
           const blocks = parseBlockData(document.block_data);
           const content = blocksToHuduHtml(blocks);
           const pushHash = documentPushHash(document.document_name, blocks);
@@ -419,6 +463,14 @@ export async function syncHuduKbRealmCore(
             isoOrNull(article.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
           if (mapping.metadata?.last_push_hash === pushHash && huduUnchanged) {
             counts.skipped += 1;
+            // Nothing left to send, so a two_way run acknowledges the AlgaPSA
+            // clock (the mirror of the pull's echo stamp); otherwise a later
+            // Hudu edit read as "both sides changed" and parked a conflict over
+            // a change that had already been delivered. A push-only run has no
+            // winner to compute, so it stays write-free here.
+            if (config.settings.direction === 'two_way') {
+              await stamp(mapping, { alga_updated_at: isoOrNull(document.updated_at) });
+            }
             continue;
           }
 
@@ -428,11 +480,20 @@ export async function syncHuduKbRealmCore(
               huduUpdatedAt: article.updated_at ?? null,
               ...recordedSyncTimestamps(mapping.metadata),
             });
-            if (winner === 'conflict' && config.settings.conflict_winner !== 'alga') {
-              counts.skipped += 1;
+            if (winner === 'conflict') {
+              // Park it; never write the configured side over the other one.
+              countConflict(mapping.id);
+              await stamp(
+                mapping,
+                conflictDetectedPatch({
+                  algaUpdatedAt: isoOrNull(document.updated_at),
+                  huduUpdatedAt: isoOrNull(article.updated_at),
+                  detectedAt: syncedAt,
+                })
+              );
               continue;
             }
-            if (winner !== 'alga' && winner !== 'conflict') {
+            if (winner !== 'alga') {
               counts.skipped += 1;
               continue;
             }
@@ -446,7 +507,7 @@ export async function syncHuduKbRealmCore(
           await stamp(mapping, {
             hudu_article_name: updated.name,
             stale: false,
-            conflict: false,
+            ...conflictClearedPatch(),
             last_push_hash: pushHash,
             // Stamp the PULL shape from Hudu's own response: what we just
             // wrote must not read as a remote change on the next pull.

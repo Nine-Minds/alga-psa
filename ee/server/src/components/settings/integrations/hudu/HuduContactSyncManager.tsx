@@ -5,8 +5,12 @@
  *
  * Direction selector, People-layout picker, the AlgaPSA-field → Hudu-label
  * field-map editor (prefilled from the layout's live fields), the deactivation
- * and conflict-winner policies, a run-now button with the run summary, and the
- * mapping table with stale/conflict indicators.
+ * policy, a run-now button with the run summary, and the mapping table with
+ * stale/review/conflict indicators.
+ *
+ * A two-way conflict is NOT resolved by a setting: when both sides changed the
+ * same person the sync writes nothing, and this card is where an operator picks
+ * the side to keep, per link.
  */
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
@@ -24,6 +28,7 @@ import {
   confirmHuduContactMapping,
   getHuduContactSync,
   listHuduContactMappings,
+  resolveHuduContactConflict,
   setHuduContactSync,
   suggestHuduContactFields,
   syncAllHuduContacts,
@@ -40,9 +45,13 @@ import {
   HUDU_CONTACT_FIELDS,
 } from '../../../../lib/integrations/hudu/contactFieldMap';
 import type {
+  HuduConflictResolution,
   HuduContactField,
   HuduContactSyncSettings,
 } from '../../../../lib/integrations/hudu/contactFieldMap';
+
+/** One page of links; "Show more" asks for another page. */
+const MAPPING_PAGE_SIZE = 50;
 
 // The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
 function isFailure<T>(
@@ -57,6 +66,8 @@ export default function HuduContactSyncManager() {
   const [settings, setSettings] = useState<HuduContactSyncSettings>(DEFAULT_HUDU_CONTACT_SYNC);
   const [data, setData] = useState<HuduContactSyncSettingsData | null>(null);
   const [mappings, setMappings] = useState<HuduContactMappingView[]>([]);
+  const [mappingTotal, setMappingTotal] = useState(0);
+  const [mappingLimit, setMappingLimit] = useState(MAPPING_PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -110,17 +121,6 @@ export default function HuduContactSyncManager() {
     },
   ];
 
-  const winnerOptions = [
-    {
-      value: 'alga',
-      label: t('integrations.hudu.contactSync.winner.alga', { defaultValue: 'AlgaPSA wins' }),
-    },
-    {
-      value: 'hudu',
-      label: t('integrations.hudu.contactSync.winner.hudu', { defaultValue: 'Hudu wins' }),
-    },
-  ];
-
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -137,9 +137,10 @@ export default function HuduContactSyncManager() {
         setData(result.data);
         setSettings(result.data.settings);
       }
-      const mappingResult = await listHuduContactMappings();
+      const mappingResult = await listHuduContactMappings({ limit: mappingLimit });
       if (!isFailure(mappingResult)) {
         setMappings(mappingResult.data.mappings);
+        setMappingTotal(mappingResult.data.total);
       }
     } catch (err) {
       setError(
@@ -152,7 +153,7 @@ export default function HuduContactSyncManager() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [mappingLimit, t]);
 
   useEffect(() => {
     void load();
@@ -169,6 +170,16 @@ export default function HuduContactSyncManager() {
   ];
 
   const selectedLayoutId = settings.layout_ids[0] ?? data?.designatedLayoutIds[0] ?? null;
+
+  /**
+   * An explicitly picked layout that is NOT marked "Import as contacts". The
+   * sync reads it as People either way, and the asset import now leaves it
+   * alone while the sync is on — say so, instead of letting one person quietly
+   * become both a contact and an asset.
+   */
+  const undesignatedPick = settings.layout_ids.filter(
+    (layoutId) => !(data?.designatedLayoutIds ?? []).includes(layoutId)
+  );
 
   const handleSuggest = () => {
     if (!selectedLayoutId) {
@@ -278,6 +289,44 @@ export default function HuduContactSyncManager() {
         prev.map((mapping) =>
           mapping.mapping_id === mappingId ? { ...mapping, pending: false } : mapping
         )
+      );
+    });
+  };
+
+  /**
+   * Pick the side to keep for a parked conflict. The sync deliberately writes
+   * nothing while both sides disagree, so the chosen side lands on the next run
+   * ("Sync contacts now" right here applies it immediately).
+   */
+  const handleResolve = (mappingId: string, winner: HuduConflictResolution) => {
+    startSaving(async () => {
+      setError(null);
+      setSuccessMessage(null);
+      const result = await resolveHuduContactConflict({ mappingId, winner });
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.contactSync.errors.resolve', {
+              defaultValue: 'Failed to resolve the Hudu contact conflict.',
+            })
+        );
+        return;
+      }
+      setMappings((prev) =>
+        prev.map((mapping) =>
+          mapping.mapping_id === mappingId ? { ...mapping, conflict: false } : mapping
+        )
+      );
+      setSuccessMessage(
+        winner === 'alga'
+          ? t('integrations.hudu.contactSync.success.resolvedAlga', {
+              defaultValue:
+                'Keeping the AlgaPSA values. They are written to Hudu on the next sync — use "Sync contacts now" to apply them immediately.',
+            })
+          : t('integrations.hudu.contactSync.success.resolvedHudu', {
+              defaultValue:
+                'Keeping the Hudu values. They are applied to the contact on the next sync — use "Sync contacts now" to apply them immediately.',
+            })
       );
     });
   };
@@ -423,25 +472,29 @@ export default function HuduContactSyncManager() {
             />
           </div>
 
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.contactSync.winnerLabel', { defaultValue: 'When both sides changed' })}
-            </p>
-            <CustomSelect
-              id="hudu-contact-sync-winner"
-              options={winnerOptions}
-              value={settings.conflict_winner}
-              onValueChange={(value) =>
-                setSettings((prev) => ({
-                  ...prev,
-                  conflict_winner: value as HuduContactSyncSettings['conflict_winner'],
-                }))
-              }
-              disabled={busy || settings.direction !== 'two_way'}
-              className="w-full"
-            />
-          </div>
         </div>
+
+        {settings.direction === 'two_way' && (
+          <Alert id="hudu-contact-sync-conflict-hint" variant="info">
+            <AlertDescription>
+              {t('integrations.hudu.contactSync.conflictHint', {
+                defaultValue:
+                  'When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.',
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {undesignatedPick.length > 0 && (
+          <Alert id="hudu-contact-sync-layout-warning" variant="warning">
+            <AlertDescription>
+              {t('integrations.hudu.contactSync.layoutWarning', {
+                defaultValue:
+                  'This layout is not marked "Import as contacts". While contact sync is on, its assets are read as people here and left out of the asset import.',
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div className="space-y-2 rounded-md border p-3">
           <div className="flex items-center justify-between gap-2">
@@ -592,6 +645,30 @@ export default function HuduContactSyncManager() {
                             })}
                           </Button>
                         )}
+                        {mapping.conflict && (
+                          <>
+                            <Button
+                              id={`hudu-contact-keep-alga-${mapping.mapping_id}`}
+                              size="sm"
+                              onClick={() => handleResolve(mapping.mapping_id, 'alga')}
+                              disabled={busy}
+                            >
+                              {t('integrations.hudu.contactSync.buttons.keepAlga', {
+                                defaultValue: 'Keep AlgaPSA',
+                              })}
+                            </Button>
+                            <Button
+                              id={`hudu-contact-keep-hudu-${mapping.mapping_id}`}
+                              size="sm"
+                              onClick={() => handleResolve(mapping.mapping_id, 'hudu')}
+                              disabled={busy}
+                            >
+                              {t('integrations.hudu.contactSync.buttons.keepHudu', {
+                                defaultValue: 'Keep Hudu',
+                              })}
+                            </Button>
+                          </>
+                        )}
                         <Button
                           id={`hudu-contact-clear-${mapping.mapping_id}`}
                           size="sm"
@@ -607,6 +684,26 @@ export default function HuduContactSyncManager() {
                 ))}
               </tbody>
             </table>
+            <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+              <p className="text-xs text-muted-foreground">
+                {t('integrations.hudu.contactSync.mappingCount', {
+                  defaultValue: 'Showing {{shown}} of {{total}} links',
+                  shown: mappings.length,
+                  total: mappingTotal,
+                })}
+              </p>
+              {mappingTotal > mappings.length && (
+                <Button
+                  id="hudu-contact-mappings-more-btn"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
+                  disabled={busy}
+                >
+                  {t('integrations.hudu.contactSync.buttons.showMore', { defaultValue: 'Show more' })}
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </CardContent>

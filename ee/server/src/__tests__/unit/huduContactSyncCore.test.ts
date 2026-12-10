@@ -162,6 +162,15 @@ async function loadCore() {
   return import('@ee/lib/integrations/hudu/contactSyncCore');
 }
 
+/** The REAL projection + hash, so an echo-suppressing fingerprint can be built. */
+async function loadFingerprints() {
+  const [core, fingerprint] = await Promise.all([
+    import('@ee/lib/integrations/hudu/contactSyncCore'),
+    import('@ee/lib/integrations/hudu/syncFingerprint'),
+  ]);
+  return { projectHuduPerson: core.projectHuduPerson, huduPayloadHash: fingerprint.huduPayloadHash };
+}
+
 function config(
   direction: HuduSyncDirection,
   overrides: Partial<HuduContactSyncSettings> = {}
@@ -173,7 +182,6 @@ function config(
       layout_ids: [LAYOUT],
       field_map: FIELD_MAP,
       deactivation: 'mirror' as const,
-      conflict_winner: 'alga' as const,
       ...overrides,
     },
     layoutIds: [LAYOUT],
@@ -1296,7 +1304,12 @@ describe('two_way newest-wins', () => {
     expect(updateContactMock).not.toHaveBeenCalled();
   });
 
-  it('both changed ⇒ conflict flagged, and the configured winner writes', async () => {
+  /**
+   * BOTH SIDES CHANGED. Nothing is written in either direction: the sync does
+   * not pick a winner, the link is parked and an operator decides. An auto-pick
+   * applied the losing side's deletion on a schedule nobody was watching.
+   */
+  it('both changed ⇒ parked as a conflict, and NOTHING is written', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-04T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
       mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
@@ -1307,32 +1320,98 @@ describe('two_way newest-wins', () => {
     const { syncHuduClientContactsCore } = await loadCore();
     const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
 
-    // conflict_winner defaults to 'alga', so the push wins and the pull is skipped.
-    expect(result).toMatchObject({ state: 'ok', conflicts: 1, pushedUpdated: 1, updated: 0 });
+    expect(result).toMatchObject({ state: 'ok', conflicts: 1, pushedUpdated: 0, updated: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    expect(updateAssetMock).not.toHaveBeenCalled();
+    // The live pair is snapshotted so a later resolution can acknowledge the
+    // losing side's change without another Hudu read.
     expect(updateMetadataMock).toHaveBeenCalledWith(
       expect.anything(),
       TENANT,
       'map-1',
-      expect.objectContaining({ conflict: true }),
+      expect.objectContaining({
+        conflict: true,
+        conflict_at: expect.any(String),
+        conflict_alga_updated_at: '2026-12-05T10:00:00.000Z',
+        conflict_hudu_updated_at: '2026-12-04T10:00:00.000Z',
+      }),
       expect.any(String)
     );
   });
 
-  it('both changed with conflict_winner=hudu ⇒ the pull wins', async () => {
-    getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-04T10:00:00.000Z' })]);
+  it('a link already parked on a conflict is inert in both directions', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-06T10:00:00.000Z' })]);
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          ...syncedMetadata('2026-12-01T10:00:00.000Z'),
+          conflict: true,
+          conflict_at: '2026-12-05T00:00:00.000Z',
+        },
+      }),
+    ]);
+    contactRows = [contactRow('2026-12-07T10:00:00.000Z')];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    // Counted once for the record, not once per direction.
+    expect(result).toMatchObject({ state: 'ok', conflicts: 1, updated: 0, pushedUpdated: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    expect(updateAssetMock).not.toHaveBeenCalled();
+  });
+
+  /**
+   * REGRESSION. The pull's echo-suppression stamp used to record
+   * `alga_updated_at` as well, which told the push the contact was already in
+   * sync: every AlgaPSA-side edit whose Hudu counterpart had not moved was
+   * silently dropped, i.e. two_way never pushed anything.
+   */
+  it('an AlgaPSA edit still reaches Hudu when the Hudu record is unchanged', async () => {
+    const person = huduPerson({ updated_at: '2026-12-02T10:00:00.000Z' });
+    getAssetsMock.mockResolvedValue([person]);
+    const { projectHuduPerson, huduPayloadHash } = await loadFingerprints();
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          alga_updated_at: '2026-12-01T10:00:00.000Z',
+          hudu_updated_at: '2026-12-02T10:00:00.000Z',
+          // Byte-identical to what Hudu now holds ⇒ the pull echo-suppresses.
+          last_pull_hash: huduPayloadHash(projectHuduPerson(person as never, FIELD_MAP)),
+          last_push_hash: 'prior-push',
+        },
+      }),
+    ]);
+    contactRows = [contactRow('2026-12-05T10:00:00.000Z')];
+    updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: 'x' });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1, conflicts: 0 });
+    expect(updateAssetMock).toHaveBeenCalled();
+    expect(updateContactMock).not.toHaveBeenCalled();
+    // The echo-suppressed pull may only acknowledge HUDU's clock.
+    const pullPatch = updateMetadataMock.mock.calls[0]?.[3] as Record<string, unknown>;
+    expect(pullPatch).not.toHaveProperty('alga_updated_at');
+  });
+
+  it('an Entra-owned contact still pushes its Entra-sourced values to Hudu', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-02T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
       mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     contactRows = [contactRow('2026-12-05T10:00:00.000Z')];
+    entraLinkRows = [{ contact_name_id: 'contact-1', link_status: 'active' }];
+    updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: 'x' });
 
     const { syncHuduClientContactsCore } = await loadCore();
-    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
-      config: config('two_way', { conflict_winner: 'hudu' }),
-    });
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
 
-    expect(result).toMatchObject({ state: 'ok', conflicts: 1, updated: 1 });
-    expect(updateContactMock).toHaveBeenCalled();
-    expect(updateAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', entraSkipped: 1, pushedUpdated: 1 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    const entraPatch = updateMetadataMock.mock.calls[0]?.[3] as Record<string, unknown>;
+    expect(entraPatch).not.toHaveProperty('alga_updated_at');
   });
 
   it('neither changed ⇒ nothing is written in either direction', async () => {

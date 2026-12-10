@@ -29,6 +29,8 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { HUDU_INTEGRATION_TYPE, HUDU_MAPPING_TABLE } from './contracts';
 import { HUDU_MAPPING_SYNC_STATUS, huduNameSimilarity } from './companyMapping';
+import { isConflictPending } from './syncFingerprint';
+import type { HuduConflictResolution } from './contactFieldMap';
 
 export const HUDU_CONTACT_MAPPING_ENTITY_TYPE = 'contact' as const;
 
@@ -63,9 +65,18 @@ export interface HuduContactMappingMetadata {
   last_push_hash?: string | null;
   hudu_updated_at?: string | null;
   alga_updated_at?: string | null;
-  /** Set when both sides advanced since the last sync (two-way only). */
+  /**
+   * Set when both sides advanced since the last sync (two-way only). The link
+   * is then INERT in both directions until an operator picks a winner — see
+   * conflictDetectedPatch / conflictResolutionPatch.
+   */
   conflict?: boolean;
   conflict_at?: string | null;
+  /** Each side's live `updated_at` when the conflict was detected. */
+  conflict_alga_updated_at?: string | null;
+  conflict_hudu_updated_at?: string | null;
+  conflict_resolved_winner?: HuduConflictResolution | null;
+  conflict_resolved_at?: string | null;
 }
 
 export interface HuduContactMappingRow {
@@ -222,6 +233,12 @@ export interface GetHuduContactMappingRowsFilter {
   contactIds?: string[];
   /** Also return rows for these Hudu asset ids whatever their realm (same reason). */
   huduAssetIds?: Array<string | number>;
+  /**
+   * Cap the rows returned (settings table). Set ⇒ the rows that need a human
+   * (parked fuzzy links, pending conflicts) are ordered first, so a tenant with
+   * thousands of links still sees the actionable ones on the first page.
+   */
+  limit?: number;
 }
 
 /** The tenant's Hudu contact mappings, with the mapped contact's name/email joined on. */
@@ -261,7 +278,47 @@ export async function getHuduContactMappingRows(
       });
     }
   }
+  if (filter.limit !== undefined) {
+    query
+      .orderByRaw(
+        `case when m.sync_status = ? or coalesce(m.metadata->>'conflict', 'false') = 'true' then 0 else 1 end, m.last_synced_at desc nulls last`,
+        [HUDU_CONTACT_MAPPING_PENDING_STATUS]
+      )
+      .limit(filter.limit);
+  }
   return query;
+}
+
+/** How many contact mappings the tenant holds (the table shows a capped page). */
+export async function countHuduContactMappingRows(knex: Knex, tenant: string): Promise<number> {
+  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where(scope)
+    .count<{ count: string }>({ count: '*' })
+    .first();
+  return Number(row?.count ?? 0);
+}
+
+/** One mapping row by id (no joins) — the conflict-resolution path reads its metadata. */
+export async function getHuduContactMappingById(
+  knex: Knex,
+  tenant: string,
+  mappingId: string
+): Promise<HuduContactMappingRow | null> {
+  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, id: mappingId })
+    .first('*');
+  return (row as HuduContactMappingRow) ?? null;
+}
+
+/**
+ * Whether a row is parked on a two-way conflict: both sides changed the same
+ * person since the last sync, so NEITHER change is applied until an operator
+ * picks a winner (resolveHuduContactConflict).
+ */
+export function isConflictedHuduContactMapping(
+  row: Pick<HuduContactMappingRow, 'metadata'> | null | undefined
+): boolean {
+  return isConflictPending(row?.metadata);
 }
 
 /** Whether a row is a parked fuzzy suggestion (inert until confirmed). */

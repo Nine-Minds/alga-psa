@@ -19,11 +19,20 @@ import { getHuduKbSyncSettings, setHuduKbSyncSettings } from '../../integrations
 import type { HuduKbSyncSettings } from '../../integrations/hudu/kbSyncConfig';
 import {
   clearHuduKbMappingRow,
+  countHuduKbMappingRows,
+  getHuduKbMappingById,
   getHuduKbMappingRows,
+  isConflictedHuduKbMapping,
   listMappedHuduArticleIds,
   setHuduKbMappingRow,
+  updateHuduKbMappingMetadata,
   type HuduKbMappingWriteResult,
 } from '../../integrations/hudu/kbMapping';
+import { conflictResolutionPatch } from '../../integrations/hudu/syncFingerprint';
+import {
+  isHuduConflictResolution,
+  type HuduConflictResolution,
+} from '../../integrations/hudu/contactFieldMap';
 import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduKbRealmCore } from '../../integrations/hudu/kbSyncCore';
 import type { HuduKbSyncResult } from '../../integrations/hudu/kbSyncCore';
@@ -44,9 +53,14 @@ export interface HuduKbMappingView {
   realm: string | null;
   url: string | null;
   stale: boolean;
+  /** Both sides changed: nothing was written, an operator picks the winner. */
   conflict: boolean;
+  conflict_at: string | null;
   last_synced_at: string | null;
 }
+
+/** How many KB links one settings-table page holds (see the contact actions). */
+export const HUDU_KB_MAPPING_PAGE_SIZE = 50;
 
 type HuduActionPermission = 'read' | 'update';
 
@@ -169,12 +183,27 @@ export const listImportedHuduArticleIds = withHuduClientReadAccess(
   }
 );
 
+/** One capped page of the tenant's KB links, pending conflicts first. */
 export const listHuduKbMappings = withHuduSettingsAccess(
   'read',
-  async (_user, { tenant }): Promise<HuduKbSyncActionResult<{ mappings: HuduKbMappingView[] }>> => {
+  async (
+    _user,
+    { tenant },
+    input?: { limit?: number }
+  ): Promise<
+    HuduKbSyncActionResult<{ mappings: HuduKbMappingView[]; total: number; hasMore: boolean }>
+  > => {
     try {
+      const requested = Number(input?.limit);
+      const limit =
+        Number.isFinite(requested) && requested > 0
+          ? Math.min(Math.floor(requested), 500)
+          : HUDU_KB_MAPPING_PAGE_SIZE;
       const { knex } = await createTenantKnex(tenant);
-      const rows = await getHuduKbMappingRows(knex, tenant);
+      const [rows, total] = await Promise.all([
+        getHuduKbMappingRows(knex, tenant, { limit }),
+        countHuduKbMappingRows(knex, tenant),
+      ]);
       const mappings: HuduKbMappingView[] = rows.map((row) => ({
         mapping_id: row.id,
         document_id: row.alga_entity_id,
@@ -184,10 +213,11 @@ export const listHuduKbMappings = withHuduSettingsAccess(
         realm: row.external_realm_id ?? null,
         url: row.metadata?.url ?? null,
         stale: row.metadata?.stale === true,
-        conflict: row.metadata?.conflict === true,
+        conflict: isConflictedHuduKbMapping(row),
+        conflict_at: row.metadata?.conflict_at ?? null,
         last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
       }));
-      return { success: true, data: { mappings } };
+      return { success: true, data: { mappings, total, hasMore: total > mappings.length } };
     } catch (error) {
       logger.error('[HuduKbSyncActions] listHuduKbMappings failed', { tenant, error: toErrorMessage(error) });
       return {
@@ -242,6 +272,60 @@ export const setHuduKbMapping = withHuduSettingsAccess(
       return {
         success: false,
         error: huduActionErrorMessage(error, 'Unable to link the Hudu article. Please try again.'),
+      };
+    }
+  }
+);
+
+/**
+ * Resolve one parked two-way KB conflict by picking the side to keep.
+ *
+ * The sync writes nothing when both sides changed an article; this records the
+ * operator's choice (by acknowledging the losing side's change) so the next run
+ * applies the chosen side. Same `system_settings` update gate as the rest.
+ */
+export const resolveHuduKbConflict = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: { mappingId: string; winner: HuduConflictResolution }
+  ): Promise<HuduKbSyncActionResult<{ resolved: number; winner: HuduConflictResolution }>> => {
+    try {
+      if (!input?.mappingId) {
+        return { success: false, error: 'A mapping id is required.' };
+      }
+      if (!isHuduConflictResolution(input?.winner)) {
+        return { success: false, error: 'Choose which side to keep: AlgaPSA or Hudu.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      const row = await getHuduKbMappingById(knex, tenant, input.mappingId);
+      if (!row) {
+        return { success: false, error: 'That Hudu article link no longer exists.' };
+      }
+      if (!isConflictedHuduKbMapping(row)) {
+        return { success: false, error: 'That Hudu article link has no pending conflict.' };
+      }
+      const resolved = await updateHuduKbMappingMetadata(
+        knex,
+        tenant,
+        row.id,
+        conflictResolutionPatch(row.metadata, input.winner, new Date().toISOString())
+      );
+      logger.info('[HuduKbSyncActions] kb conflict resolved', {
+        tenant,
+        mappingId: row.id,
+        winner: input.winner,
+      });
+      return { success: true, data: { resolved, winner: input.winner } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] resolveHuduKbConflict failed', {
+        tenant,
+        error: toErrorMessage(error),
+      });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to resolve the Hudu article conflict. Please try again.'),
       };
     }
   }

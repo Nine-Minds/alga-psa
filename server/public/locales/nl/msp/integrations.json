@@ -1784,7 +1784,6 @@
         "layoutLabel": "People-layout",
         "layoutDefault": "Gebruik de layouts met „Importeren als contacten”",
         "deactivationLabel": "Deactiveringen",
-        "winnerLabel": "Als beide kanten zijn gewijzigd",
         "fieldMapLabel": "Veldtoewijzing",
         "fieldMapHint": "Voer het Hudu-veldlabel exact in zoals het op de layout staat.",
         "fieldPlaceholder": "Hudu-veldlabel",
@@ -1802,10 +1801,6 @@
           "mirror": "Deactiveringen overnemen",
           "ignore": "Records actief laten"
         },
-        "winner": {
-          "alga": "AlgaPSA wint",
-          "hudu": "Hudu wint"
-        },
         "fields": {
           "email": "E-mail",
           "phone": "Telefoon",
@@ -1820,7 +1815,10 @@
           "run": "Contacten nu synchroniseren",
           "running": "Synchroniseren...",
           "clear": "Ontkoppelen",
-          "confirm": "Koppeling bevestigen"
+          "confirm": "Koppeling bevestigen",
+          "keepAlga": "AlgaPSA behouden",
+          "keepHudu": "Hudu behouden",
+          "showMore": "Meer weergeven"
         },
         "table": {
           "contact": "Contact",
@@ -1831,7 +1829,9 @@
           "saved": "Instellingen voor contactsynchronisatie opgeslagen.",
           "suggested": "Veldtoewijzing voorgesteld op basis van de Hudu-layout.",
           "ran": "{{created}} contacten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{review}} te controleren · {{failed}} mislukt",
-          "ranDisabled": "Niets om te synchroniseren: schakel eerst de contactsynchronisatie in en wijs een People-layout aan."
+          "ranDisabled": "Niets om te synchroniseren: schakel eerst de contactsynchronisatie in en wijs een People-layout aan.",
+          "resolvedAlga": "De AlgaPSA-waarden blijven behouden. Ze worden bij de volgende synchronisatie naar Hudu geschreven — gebruik \"Contacten nu synchroniseren\" om ze direct toe te passen.",
+          "resolvedHudu": "De Hudu-waarden blijven behouden. Ze worden bij de volgende synchronisatie op het contact toegepast — gebruik \"Contacten nu synchroniseren\" om ze direct toe te passen."
         },
         "errors": {
           "load": "De instellingen voor Hudu-contactsynchronisatie konden niet worden geladen.",
@@ -1840,15 +1840,18 @@
           "run": "De Hudu-contactsynchronisatie kon niet worden uitgevoerd.",
           "clear": "De koppeling met het Hudu-contact kon niet worden verwijderd.",
           "confirm": "De Hudu-contactkoppeling kon niet worden bevestigd.",
-          "noLayout": "Kies eerst een Hudu People-layout."
-        }
+          "noLayout": "Kies eerst een Hudu People-layout.",
+          "resolve": "Het Hudu-contactconflict kon niet worden opgelost."
+        },
+        "conflictHint": "Als beide kanten hetzelfde contact wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
+        "layoutWarning": "Deze indeling is niet gemarkeerd als \"Importeren als contacten\". Zolang contactsynchronisatie aan staat, worden de assets hier als personen gelezen en buiten de asset-import gelaten.",
+        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven"
       },
       "kbSync": {
         "title": "Kennisbanksynchronisatie",
         "description": "Synchroniseer Hudu-artikelen met documenten in de app. Afbeeldingen die bij Hudu staan blijven koppelingen en blokken die Hudu niet kan weergeven worden bij het versturen platgeslagen naar tekst.",
         "loading": "Instellingen voor de kennisbank worden geladen...",
         "directionLabel": "Richting",
-        "winnerLabel": "Als beide kanten zijn gewijzigd",
         "includeCentralLabel": "Centrale kennisbank meenemen",
         "includeCentralHint": "Synchroniseert ook Hudu-artikelen zonder bedrijf, als documenten op tenantniveau.",
         "includeDraftsLabel": "Concepten meenemen",
@@ -1863,16 +1866,15 @@
           "push": "Van AlgaPSA naar Hudu",
           "twoWay": "Tweerichting"
         },
-        "winner": {
-          "alga": "AlgaPSA wint",
-          "hudu": "Hudu wint"
-        },
         "buttons": {
           "save": "Kennisbanksynchronisatie opslaan",
           "saving": "Opslaan...",
           "run": "Kennisbank nu synchroniseren",
           "running": "Synchroniseren...",
-          "clear": "Ontkoppelen"
+          "clear": "Ontkoppelen",
+          "keepAlga": "AlgaPSA behouden",
+          "keepHudu": "Hudu behouden",
+          "showMore": "Meer weergeven"
         },
         "table": {
           "document": "Document",
@@ -1882,14 +1884,19 @@
         "success": {
           "saved": "Instellingen voor de kennisbank opgeslagen.",
           "ran": "{{created}} documenten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{failed}} mislukt",
-          "ranDisabled": "Niets om te synchroniseren: schakel eerst de kennisbanksynchronisatie in."
+          "ranDisabled": "Niets om te synchroniseren: schakel eerst de kennisbanksynchronisatie in.",
+          "resolvedAlga": "Het AlgaPSA-document blijft behouden. Het wordt bij de volgende synchronisatie naar Hudu geschreven — gebruik \"Kennisbank nu synchroniseren\" om het direct toe te passen.",
+          "resolvedHudu": "Het Hudu-artikel blijft behouden. Het wordt bij de volgende synchronisatie op het document toegepast — gebruik \"Kennisbank nu synchroniseren\" om het direct toe te passen."
         },
         "errors": {
           "load": "De instellingen voor de Hudu-kennisbank konden niet worden geladen.",
           "save": "De instellingen voor de Hudu-kennisbank konden niet worden opgeslagen.",
           "run": "De Hudu-kennisbanksynchronisatie kon niet worden uitgevoerd.",
-          "clear": "De koppeling met het Hudu-artikel kon niet worden verwijderd."
-        }
+          "clear": "De koppeling met het Hudu-artikel kon niet worden verwijderd.",
+          "resolve": "Het Hudu-artikelconflict kon niet worden opgelost."
+        },
+        "conflictHint": "Als beide kanten hetzelfde artikel wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
+        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven"
       }
     },
     "microsoft": {

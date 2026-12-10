@@ -121,11 +121,18 @@ export {
   normalizeAssetLayoutTypeMap,
   parseAssetLayoutTypeMap,
   getHuduAssetLayoutTypeMap,
+  getHuduLayoutImportScope,
+  isContactOwnedLayout,
   setHuduAssetLayoutTypeMap,
   suggestAssetTypeForLayout,
   resolveAssetTypeForLayout,
 } from './assetLayoutMap';
-export type { AlgaAssetType, HuduLayoutAssignment, HuduAssetLayoutTypeMap } from './assetLayoutMap';
+export type {
+  AlgaAssetType,
+  HuduLayoutAssignment,
+  HuduAssetLayoutTypeMap,
+  HuduLayoutImportScope,
+} from './assetLayoutMap';
 
 export {
   deriveAssetFieldKey,
@@ -178,22 +185,25 @@ export {
   HUDU_CONTACT_FIELDS,
   HUDU_SYNC_DIRECTIONS,
   HUDU_DEACTIVATION_POLICIES,
-  HUDU_CONFLICT_WINNERS,
+  HUDU_CONFLICT_RESOLUTIONS,
   DEFAULT_HUDU_CONTACT_SYNC,
   isHuduSyncDirection,
   isHuduContactField,
+  isHuduConflictResolution,
   normalizeHuduContactFieldMap,
   normalizeHuduContactSync,
   parseHuduContactSync,
   directionPulls,
   directionPushes,
+  effectiveHuduContactLayoutIds,
+  huduContactOwnedLayoutIds,
   suggestHuduContactFieldMap,
 } from './contactFieldMap';
 export type {
   HuduContactField,
   HuduSyncDirection,
   HuduDeactivationPolicy,
-  HuduConflictWinner,
+  HuduConflictResolution,
   HuduContactFieldMap,
   HuduContactSyncSettings,
 } from './contactFieldMap';
@@ -221,6 +231,9 @@ export {
   setHuduContactMappingRow,
   clearHuduContactMappingRow,
   confirmHuduContactMappingRow,
+  countHuduContactMappingRows,
+  getHuduContactMappingById,
+  isConflictedHuduContactMapping,
   isPendingHuduContactMapping,
   realignHuduContactMappingRealm,
   getHuduContactMappingRows,
@@ -244,16 +257,26 @@ export {
   huduKbRealm,
   setHuduKbMappingRow,
   clearHuduKbMappingRow,
+  countHuduKbMappingRows,
+  getHuduKbMappingById,
   getHuduKbMappingRows,
   getHuduKbMappingRealmsForDocuments,
+  isConflictedHuduKbMapping,
   updateHuduKbMappingMetadata,
   listMappedHuduArticleIds,
   resolveDocumentIdForHuduArticle,
 } from './kbMapping';
 export type { HuduKbMappingRow, HuduKbMappingMetadata } from './kbMapping';
 
-export { huduPayloadHash, resolveSyncWinner } from './syncFingerprint';
-export type { HuduSyncWinner } from './syncFingerprint';
+export {
+  huduPayloadHash,
+  resolveSyncWinner,
+  conflictDetectedPatch,
+  conflictClearedPatch,
+  conflictResolutionPatch,
+  isConflictPending,
+} from './syncFingerprint';
+export type { HuduSyncWinner, HuduSyncConflictMetadata } from './syncFingerprint';
 
 export {
   sanitizeArticleHtml,
