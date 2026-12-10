@@ -463,7 +463,8 @@
     "prdRefs": [
       "FR22"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Worker cancellation checkpoints implemented; UI cancellation remains NOT VERIFIED - missing provisioned browser slot (deferred to browser_check)."
   },
   {
     "id": "F047",
@@ -473,7 +474,8 @@
     "prdRefs": [
       "FR23"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F2: shared apply timeoutMs restored to one hour; only Temporal reads the new 13-hour workflowExecutionTimeoutMs budget. Runner expiry regression tests pass."
   },
   {
     "id": "F048",

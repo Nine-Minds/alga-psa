@@ -154,7 +154,8 @@
       "F045",
       "F046"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Prior native runtime evidence: SIGKILL after one committed identity; heartbeat timeout, activity attempt 2 completed six identities without duplicates. See SCRATCHPAD C11. UI cancellation not verified; no runtime rerun this round."
   },
   {
     "id": "T016",

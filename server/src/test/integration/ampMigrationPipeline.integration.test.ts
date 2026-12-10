@@ -180,7 +180,7 @@ async function applyMigrationThroughIsolatedTemporal(fixture: Fixture, migration
     await activities.initializeJobHandlersForWorker();
     const temporalRunner = await TemporalJobRunner.create({ address: environment.address, namespace: environment.namespace, taskQueue: 'alga-jobs' });
     runner = temporalRunner;
-    temporalRunner.registerHandler({ name: 'migration_apply', handler: async () => {}, timeoutMs: 13 * 60 * 60 * 1000 });
+    temporalRunner.registerHandler({ name: 'migration_apply', handler: async () => {}, timeoutMs: 60 * 60 * 1000, workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000 });
     await temporalRunner.start();
     const queuedAt = new Date().toISOString();
     await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'queued', queued_at: queuedAt });

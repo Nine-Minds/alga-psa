@@ -516,7 +516,8 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
+      timeoutMs: 60 * 60 * 1000, // preserve the Community pg-boss expiry
+      workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
   );

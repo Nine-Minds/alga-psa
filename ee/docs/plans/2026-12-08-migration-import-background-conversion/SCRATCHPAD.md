@@ -896,7 +896,7 @@ count and carry it on validation exceptions; worker messages preserve it while
 sending at most 200 findings. Native prepare and direct staging preserve the
 same total. No diagnostic array grows with source size.
 
-New diagnosticCounts tests exercise 1,200 duplicate notes, 600 invalid values
+New diagnosticCounts tests exercise 1,200 duplicate source rows, 600 invalid values
 plus 1,200 unresolved references, and connector rejection through the real
 conversionWorker.mjs entry. Together with T013: 6 passed. SDK: 58 passed.
 Prepare/runner focused tests: 23 passed; native-stager seam: 1 passed.
@@ -992,3 +992,49 @@ MigrationPlanner and clears it on rejection/re-stage in MigrationStager. This
 branch has neither the column migration nor those newer planner changes. A
 future merge must carry them into the relocated jobs modules; adding writes to
 this branch alone would reference a nonexistent column. No merge was attempted.
+
+
+## Review follow-up C11 — preserve CE expiry (2026-12-10, mc3)
+
+F2 fixed: migration_apply timeoutMs is one hour again. Both job-handler type
+surfaces now support workflowExecutionTimeoutMs, read only by TemporalJobRunner;
+apply sets that budget to 13 hours for its existing three four-hour activities.
+The runner uses the maximum of the default, declared timeout and workflow
+budget, preserving the existing never-shorten contract. PgBossJobRunner still
+reads only timeoutMs. Native integration registration uses the same split.
+The architecture guide describes both budgets. Four runner tests pass,
+including Temporal's 46800000ms workflow budget and pg-boss
+expireInSeconds of 3600.
+
+Prior verification artifacts inspected, not rerun in this follow-up:
+
+```
+C11_WORKER_KILLED {"oldPid":40547,"signal":"SIGKILL","committedIdentities":1,"state":"applying"}
+apply-history.log: attempt 2; timeoutType TIMEOUT_TYPE_HEARTBEAT
+C11_RESTART_RECOVERY_OK {"namespace":"amp-verify-mc3","taskQueue":"alga-jobs","newPid":40551,"identityCount":6,"counts":{"clients":2,"contacts":1,"tickets":1,"comments":1,"assets":1},"noServerExecution":true}
+Executing native migration handler:
+  handler: handleMigrationApplyJob
+  namespace: amp-verify-mc3; taskQueue: alga-jobs
+  stack: logNativeMigration -> job-activities.js -> invokeHandler
+         -> executeJobHandler -> Activity.execute
+```
+
+The prior evidence records the first identity preserved and no duplicate domain
+rows. forwarded-set.log contains neither migration_stage nor migration_apply.
+The earlier pg-boss runtime reached needs_configuration and completed six
+identities; this round's runner test additionally pins the restored expiry.
+
+**NOT VERIFIED - missing provisioned browser slot for UI cancellation.** The
+newer ledger defers interactive verification to browser_check. No browser or
+runtime service was started here. No attempt was made to repeat the existing
+1,195-test runtime round or monitor CI. SDK 58, connector parity/count 6,
+prepare/runner 23 and stager seam 1 passed locally; both migration typechecks,
+worker build and emitted-handler imports passed. T021's corrected DB run still
+needs the isolated slot, as recorded under C10.
+
+Operator proposals remain unexecuted: hosted storage/edition/direct-DB values,
+worker-node ephemeral disk review, and Mission Control storage-path fix are
+outside this repository. Hosted DB_HOST_ADMIN/DB_PORT_ADMIN remain a release
+prerequisite; no hosted environment was inspected or changed. The earlier
+cleanup.log confirms its disposable services were removed. This round cleaned
+its temporary test artifacts and created no infrastructure. Nothing was pushed.
