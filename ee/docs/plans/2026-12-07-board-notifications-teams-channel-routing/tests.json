@@ -68,7 +68,7 @@
   {
     "id": "T012",
     "description": "Unit/integration (S7): teamsChannelDiscovery lists Graph teams and channels, merges bot-installed teams_conversation_references, surfaces structured 403 missing-permission remediation, and teamsDiagnosticsActions executes sendTeamsTestChannelCardAction.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F022", "F026"]
   },
   {

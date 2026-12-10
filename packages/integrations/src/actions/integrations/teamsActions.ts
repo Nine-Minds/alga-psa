@@ -40,11 +40,21 @@ export type TeamsTestMessageResult =
       detail: string;
       deliveryId: null;
     };
+export type SendTeamsTestChannelCardInput = Parameters<EeTeamsDiagnosticsActions['sendTeamsTestChannelCardImpl']>[2];
+export type TeamsTestChannelCardResult =
+  | Awaited<ReturnType<EeTeamsDiagnosticsActions['sendTeamsTestChannelCardImpl']>>
+  | {
+      status: 'skipped';
+      reason: 'ee_unavailable';
+      detail: string;
+      providerMessageId: null;
+    };
 
 // F054-F056 live-validation results (typed via the EE impls through the /actions facade).
 export type TeamsGraphCredentialValidationResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsGraphCredentialsImpl']>>;
 export type TeamsGraphPermissionsProbeResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['probeTeamsGraphPermissionsImpl']>>;
 export type TeamsBotConnectorValidationResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsBotConnectorImpl']>>;
+export type TeamsChannelBotReadinessResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsChannelBotReadinessImpl']>>;
 
 // F060/F061 observability read pages.
 export type TeamsDeliveriesPage = Awaited<ReturnType<EeTeamsDiagnosticsActions['listTeamsDeliveriesImpl']>>;
@@ -690,6 +700,25 @@ export const sendTeamsTestMessage = withAuth(async (
   return actions.sendTeamsTestMessageImpl(user, { tenant }, input);
 });
 
+export const sendTeamsTestChannelCardAction = withAuth(async (
+  user,
+  { tenant },
+  input: SendTeamsTestChannelCardInput
+): Promise<TeamsTestChannelCardResult> => {
+  const availability = await getTeamsAvailability({ tenantId: tenant, userId: (user as any)?.user_id });
+  if (availability.enabled === false) {
+    return {
+      status: 'skipped',
+      reason: 'ee_unavailable',
+      detail: availability.message,
+      providerMessageId: null,
+    };
+  }
+
+  const actions = await loadEeTeamsActions();
+  return actions.sendTeamsTestChannelCardImpl(user, { tenant }, input);
+});
+
 // Thin CE-safe delegators to the EE live-validation actions. The availability
 // guard prevents loading the EE implementation when the release feature is off.
 export const validateTeamsGraphCredentials = withAuth(async (
@@ -732,6 +761,38 @@ export const validateTeamsBotConnector = withAuth(async (
 
   const actions = await loadEeTeamsActions();
   return actions.validateTeamsBotConnectorImpl(user, { tenant }, input);
+});
+
+export const validateTeamsChannelBotReadiness = withAuth(async (
+  user,
+  { tenant },
+  input: Record<string, never> = {}
+): Promise<TeamsChannelBotReadinessResult> => {
+  const availability = await getTeamsAvailability({ tenantId: tenant, userId: (user as any)?.user_id });
+  if (availability.enabled === false) {
+    return {
+      status: 'failed',
+      reason: 'feature_disabled',
+      message: availability.message,
+      checks: {
+        integrationActive: false,
+        channelBotEnabled: false,
+        botConnectorConfigured: false,
+        graphChannelDiscoveryGranted: false,
+        hasInstalledChannels: false,
+      },
+      permissions: [
+        { permission: 'Team.ReadBasic.All', granted: false },
+        { permission: 'Channel.ReadBasic.All', granted: false },
+      ],
+      missingPermissions: ['Team.ReadBasic.All', 'Channel.ReadBasic.All'],
+      installedChannelCount: 0,
+      remediationMessages: [availability.message],
+    };
+  }
+
+  const actions = await loadEeTeamsActions();
+  return actions.validateTeamsChannelBotReadinessImpl(user, { tenant }, input);
 });
 
 // F060/F061: delivery + audit log read delegators. Permission gating lives in the EE

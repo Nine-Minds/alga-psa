@@ -66,6 +66,7 @@ export * from './teams/resolveTeamsTabAuthState';
 export * from './teams/resolveTeamsTabDestination';
 export * from './teams/resolveTeamsTenantContext';
 export * from './teams/teamsAvailabilityResponses';
+export * from './teams/teamsChannelDiscovery';
 export * from './teams/teamsDeepLinks';
 
 export { getMicrosoftGraphBaseUrl } from './teams/microsoftEndpoints';

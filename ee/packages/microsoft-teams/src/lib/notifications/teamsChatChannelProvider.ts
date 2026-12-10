@@ -30,11 +30,14 @@ import {
   teamsBotCredentialGuidance,
 } from '../teams/bot/teamsBotCredentials';
 import {
-  TEAMS_CHANNEL_BOT_USER_ID,
   findTeamsConversationReferenceByConversationId,
   listTeamsChannelConversationReferences,
   type TeamsConversationReferenceRecord,
 } from '../teams/bot/teamsConversationReferences';
+import {
+  deduplicateTrustedChannelReferences,
+  discoverTeamsChannels,
+} from '../teams/teamsChannelDiscovery';
 import {
   computeTeamsDeliveryIdempotencyKey,
   writeTeamsDeliveryRow,
@@ -57,14 +60,6 @@ interface TeamsIntegrationChannelRow {
 
 function normalizeOptionalString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
-
-function stripTeamsChannelMessageId(conversationId: string | null): string | null {
-  if (!conversationId) {
-    return null;
-  }
-  const stripped = conversationId.replace(/;messageid=[^;]+/gi, '').trim();
-  return stripped.length > 0 ? stripped : null;
 }
 
 function parseJsonStringArray(value: unknown): string[] {
@@ -186,92 +181,8 @@ function mapEventKindToCategory(eventKind: ChatChannelEventKind): string {
   }
 }
 
-function resolveNormalizedChannelId(ref: TeamsConversationReferenceRecord): string | null {
-  return (
-    stripTeamsChannelMessageId(normalizeOptionalString(ref.channelId)) ||
-    stripTeamsChannelMessageId(normalizeOptionalString(ref.conversationId))
-  );
-}
-
-function parseTimestampMs(value: string | null): number {
-  if (!value) {
-    return 0;
-  }
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : 0;
-}
-
-function isPreferredChannelReference(
-  candidate: TeamsConversationReferenceRecord,
-  existing: TeamsConversationReferenceRecord
-): boolean {
-  const candidateCanonical = candidate.microsoftUserId === TEAMS_CHANNEL_BOT_USER_ID;
-  const existingCanonical = existing.microsoftUserId === TEAMS_CHANNEL_BOT_USER_ID;
-  if (candidateCanonical !== existingCanonical) {
-    return candidateCanonical;
-  }
-  return parseTimestampMs(candidate.lastActivityAt) > parseTimestampMs(existing.lastActivityAt);
-}
-
-function mergeChannelReferenceDisplayMetadata(
-  primary: TeamsConversationReferenceRecord,
-  secondary: TeamsConversationReferenceRecord
-): TeamsConversationReferenceRecord {
-  return {
-    ...primary,
-    teamId: primary.teamId ?? secondary.teamId,
-    teamAadGroupId: primary.teamAadGroupId ?? secondary.teamAadGroupId,
-    teamName: primary.teamName ?? secondary.teamName,
-    channelId: primary.channelId ?? secondary.channelId,
-    channelName: primary.channelName ?? secondary.channelName,
-    tenantIdAad: primary.tenantIdAad ?? secondary.tenantIdAad,
-  };
-}
-
-function deduplicateTrustedChannelReferences(
-  references: TeamsConversationReferenceRecord[]
-): Array<{ channelId: string; reference: TeamsConversationReferenceRecord }> {
-  const byChannelId = new Map<string, TeamsConversationReferenceRecord>();
-
-  for (const ref of references) {
-    if (ref.conversationType !== 'channel') {
-      continue;
-    }
-    if (!ref.serviceUrl || !isTrustedServiceUrl(ref.serviceUrl)) {
-      continue;
-    }
-    const channelId = resolveNormalizedChannelId(ref);
-    if (!channelId) {
-      continue;
-    }
-
-    const existing = byChannelId.get(channelId);
-    if (!existing) {
-      byChannelId.set(channelId, ref);
-      continue;
-    }
-
-    if (isPreferredChannelReference(ref, existing)) {
-      byChannelId.set(channelId, mergeChannelReferenceDisplayMetadata(ref, existing));
-    } else {
-      byChannelId.set(channelId, mergeChannelReferenceDisplayMetadata(existing, ref));
-    }
-  }
-
-  return Array.from(byChannelId.entries()).map(([channelId, reference]) => ({
-    channelId,
-    reference,
-  }));
-}
-
-function formatChannelDisplayName(ref: TeamsConversationReferenceRecord): string {
-  const teamName = normalizeOptionalString(ref.teamName);
-  const channelName = normalizeOptionalString(ref.channelName);
-  if (teamName && channelName) {
-    return `${teamName} / ${channelName}`;
-  }
-  return channelName || teamName || 'Teams channel';
-}
+const BOT_SETUP_REQUIRED_CHANNEL_HINT =
+  'Install the AlgaPSA app in this Microsoft Teams team before posting ticket cards to this channel.';
 
 async function resolveChannelReferenceForSend(
   tenantId: string,
@@ -434,22 +345,69 @@ export class MicrosoftTeamsChatChannelProvider implements ChatChannelProvider {
       };
     }
 
-    const references = await listTeamsChannelConversationReferences({ tenantId: scopedTenant });
-    const deduped = deduplicateTrustedChannelReferences(references);
-    const channels: ChatChannelOption[] = deduped
-      .map(({ channelId, reference }) => ({
-        provider: this.id,
-        channelId,
-        containerId: reference.teamId ?? reference.teamAadGroupId ?? null,
-        containerName: reference.teamName ?? null,
-        channelName: reference.channelName ?? null,
-        displayName: formatChannelDisplayName(reference),
-        ready: true,
-        readinessStatus: 'ready' as const,
-      }))
+    const discovery = await discoverTeamsChannels({ tenantId: scopedTenant });
+    const channels: ChatChannelOption[] = discovery.channels
+      .map((channel): ChatChannelOption => {
+        if (channel.botInstalled) {
+          return {
+            provider: this.id,
+            channelId: channel.channelId,
+            containerId: channel.teamId,
+            containerName: channel.teamName,
+            channelName: channel.channelName,
+            displayName: channel.displayName,
+            ready: true,
+            readinessStatus: 'ready',
+          };
+        }
+
+        return {
+          provider: this.id,
+          channelId: channel.channelId,
+          containerId: channel.teamId,
+          containerName: channel.teamName,
+          channelName: channel.channelName,
+          displayName: channel.displayName,
+          ready: false,
+          readinessStatus: 'setup_required',
+          readinessHint: BOT_SETUP_REQUIRED_CHANNEL_HINT,
+        };
+      })
       .sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }));
 
+    if (discovery.status === 'missing_permissions' && discovery.remediation) {
+      return {
+        provider: this.id,
+        displayName: this.displayName,
+        configured: true,
+        available: true,
+        channels,
+        remediationHint: {
+          code: discovery.remediation.code,
+          message: discovery.remediation.message,
+          settingsPath: discovery.remediation.settingsPath,
+          missingPermissions: discovery.remediation.missingPermissions,
+        },
+      };
+    }
+
     if (channels.length === 0) {
+      if (discovery.status === 'graph_error') {
+        return {
+          provider: this.id,
+          displayName: this.displayName,
+          configured: true,
+          available: true,
+          channels: [],
+          remediationHint: {
+            code: 'graph_error',
+            message:
+              'Unable to discover Microsoft Teams channels from Microsoft Graph right now. Verify Microsoft Teams integration settings or install the AlgaPSA app in a team and retry.',
+            settingsPath: TEAMS_INTEGRATION_SETTINGS_PATH,
+          },
+        };
+      }
+
       return {
         provider: this.id,
         displayName: this.displayName,
