@@ -4653,6 +4653,53 @@
             "cancel": "Annuleren",
             "save": "Contact aanmaken"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Legt Yeastar P-Series-gesprekken vast als interacties, toont de beller aan de technicus wiens toestel overgaat en belt vanuit AlgaPSA.",
+          "permission": "U hebt de systeeminstellingen-permissie nodig om de Yeastar-integratie te beheren.",
+          "copy": "Kopiëren",
+          "tierRequired": "Yeastar-telefonie vereist het Pro-abonnement.",
+          "pbx": {
+            "title": "PBX-API",
+            "help": "Maak in de PBX onder 'Integrations → API' een API-applicatie aan en plak hier de Client ID en het Client Secret. Opnames, de toestelkoppeling en bellen met één klik vereisen dat AlgaPSA het PBX-adres bereikt.",
+            "baseUrl": "PBX-adres",
+            "clientId": "Client-id",
+            "clientSecret": "Clientgeheim",
+            "replaceSecret": "Vervangen",
+            "save": "Gegevens opslaan",
+            "test": "Verbinding testen",
+            "clear": "Verwijderen",
+            "connected": "Verbonden",
+            "lastChecked": "Laatst gecontroleerd",
+            "notConnectedHint": "Verbind hierboven de PBX-API om deze functie te gebruiken.",
+            "unreachable": "AlgaPSA kon het PBX-adres niet bereiken. Gesprekken worden nog steeds via de webhook vastgelegd, maar opnames, de toestelkoppeling en bellen met één klik vereisen dat onze servers de PBX bereiken.",
+            "refused": "De PBX heeft deze gegevens geweigerd. Controleer de Client ID en het Client Secret van de API-applicatie."
+          },
+          "webhook": {
+            "title": "Gebeurtenissen pushen via webhook",
+            "help": "Voeg in de PBX onder 'Integrations → API' een Webhook Event Push toe met deze URL en de POST-methode, selecteer de gebeurtenissen 'Call Status Changed' en 'Call End Details', plak hieronder het door de PBX gegenereerde ondertekeningsgeheim en druk in de PBX op 'Test'.",
+            "url": "Webhook-URL",
+            "secret": "Ondertekeningsgeheim uit de PBX",
+            "save": "Ondertekeningsgeheim opslaan",
+            "verified": "Gecontroleerd",
+            "notVerified": "Nog niet gecontroleerd",
+            "verifiedAt": "Gecontroleerd",
+            "awaiting": "Wachten op de eerste ondertekende gebeurtenis van de PBX.",
+            "callStatusMonitor": "Kaarten tijdens het overgaan vereisen 'Call Status Monitor' op de PBX-trunks. Zonder die optie worden gesprekken na afloop nog steeds vastgelegd, maar ziet niemand de kaart voor het inkomende gesprek."
+          },
+          "extensions": {
+            "title": "Toestellen",
+            "sync": "Synchroniseren vanaf PBX",
+            "lastSync": "Laatste synchronisatie",
+            "empty": "Nog geen toestellen gesynchroniseerd.",
+            "emptyAfterSync": "De PBX heeft geen toestellen teruggegeven; controleer de rechten van de API-applicatie.",
+            "extension": "Toestel",
+            "pbxUser": "PBX-gebruiker",
+            "algaUser": "AlgaPSA-gebruiker",
+            "unmapped": "Niet gekoppeld",
+            "auto": "gekoppeld op e-mail"
+          }
         }
       },
       "subscriptionExpires": "Abonnement wordt vernieuwd vóór",

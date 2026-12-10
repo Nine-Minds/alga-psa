@@ -4653,6 +4653,53 @@
             "cancel": "Cancelar",
             "save": "Criar contato"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registra as chamadas do Yeastar P-Series como interações, mostra quem está ligando para o técnico cujo ramal está tocando e permite discar pelo AlgaPSA.",
+          "permission": "Você precisa da permissão de configurações do sistema para gerenciar a integração do Yeastar.",
+          "copy": "Copiar",
+          "tierRequired": "A telefonia Yeastar requer o plano Pro.",
+          "pbx": {
+            "title": "API do PBX",
+            "help": "Crie um aplicativo de API no PBX em «Integrations → API» e cole aqui o Client ID e o Client Secret dele. Gravações, o mapeamento de ramais e a discagem com um clique exigem que o AlgaPSA alcance o endereço do PBX.",
+            "baseUrl": "Endereço do PBX",
+            "clientId": "ID do cliente",
+            "clientSecret": "Segredo do cliente",
+            "replaceSecret": "Substituir",
+            "save": "Salvar credenciais",
+            "test": "Testar conexão",
+            "clear": "Remover",
+            "connected": "Conectado",
+            "lastChecked": "Última verificação",
+            "notConnectedHint": "Conecte a API do PBX acima para usar este recurso.",
+            "unreachable": "O AlgaPSA não conseguiu alcançar o endereço do PBX. As chamadas continuam sendo registradas pelo webhook, mas gravações, o mapeamento de ramais e a discagem com um clique exigem que nossos servidores alcancem o PBX.",
+            "refused": "O PBX recusou estas credenciais. Verifique o Client ID e o Client Secret do aplicativo de API."
+          },
+          "webhook": {
+            "title": "Envio de eventos por webhook",
+            "help": "No PBX, adicione um «Webhook Event Push» em «Integrations → API» com esta URL e o método POST, selecione os eventos «Call Status Changed» e «Call End Details», cole abaixo o segredo de assinatura gerado pelo PBX e pressione «Test» no PBX.",
+            "url": "URL do webhook",
+            "secret": "Segredo de assinatura do PBX",
+            "save": "Salvar segredo de assinatura",
+            "verified": "Verificado",
+            "notVerified": "Ainda não verificado",
+            "verifiedAt": "Verificado",
+            "awaiting": "Aguardando o primeiro evento assinado do PBX.",
+            "callStatusMonitor": "Os cartões em tempo real precisam do «Call Status Monitor» ativado nos troncos do PBX. Sem isso, as chamadas continuam sendo registradas ao terminar, mas ninguém vê o cartão de chamada recebida."
+          },
+          "extensions": {
+            "title": "Ramais",
+            "sync": "Sincronizar do PBX",
+            "lastSync": "Última sincronização",
+            "empty": "Nenhum ramal sincronizado ainda.",
+            "emptyAfterSync": "O PBX não retornou ramais; verifique as permissões do aplicativo de API.",
+            "extension": "Ramal",
+            "pbxUser": "Usuário do PBX",
+            "algaUser": "Usuário do AlgaPSA",
+            "unmapped": "Não mapeado",
+            "auto": "correspondido por e-mail"
+          }
         }
       },
       "subscriptionExpires": "A assinatura é renovada antes de",

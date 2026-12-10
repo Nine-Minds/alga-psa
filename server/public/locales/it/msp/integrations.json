@@ -4653,6 +4653,53 @@
             "cancel": "Annulla",
             "save": "Crea contatto"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registra le chiamate Yeastar P-Series come interazioni, mostra il chiamante al tecnico il cui interno sta squillando e consente di chiamare da AlgaPSA.",
+          "permission": "È necessaria l’autorizzazione alle impostazioni di sistema per gestire l’integrazione Yeastar.",
+          "copy": "Copia",
+          "tierRequired": "La telefonia Yeastar richiede il piano Pro.",
+          "pbx": {
+            "title": "API del centralino",
+            "help": "Crea un’applicazione API nel centralino in «Integrations → API», poi incolla qui il suo Client ID e il Client Secret. Registrazioni, associazione degli interni e click-to-call richiedono che AlgaPSA raggiunga l’indirizzo del centralino.",
+            "baseUrl": "Indirizzo del centralino",
+            "clientId": "ID client",
+            "clientSecret": "Segreto client",
+            "replaceSecret": "Sostituisci",
+            "save": "Salva credenziali",
+            "test": "Prova connessione",
+            "clear": "Rimuovi",
+            "connected": "Connesso",
+            "lastChecked": "Ultimo controllo",
+            "notConnectedHint": "Collega l'API del centralino qui sopra per usare questa funzione.",
+            "unreachable": "AlgaPSA non ha raggiunto l’indirizzo del centralino. Le chiamate continuano a essere registrate dal webhook, ma registrazioni, associazione degli interni e click-to-call richiedono che i nostri server raggiungano il centralino.",
+            "refused": "Il centralino ha rifiutato queste credenziali. Controlla il Client ID e il Client Secret dell’applicazione API."
+          },
+          "webhook": {
+            "title": "Invio eventi via webhook",
+            "help": "Nel centralino aggiungi un «Webhook Event Push» in «Integrations → API» con questo URL e il metodo POST, seleziona gli eventi «Call Status Changed» e «Call End Details», incolla qui sotto il segreto di firma generato dal centralino e premi «Test» nel centralino.",
+            "url": "URL del webhook",
+            "secret": "Segreto di firma del centralino",
+            "save": "Salva segreto di firma",
+            "verified": "Verificato",
+            "notVerified": "Non ancora verificato",
+            "verifiedAt": "Verificato",
+            "awaiting": "In attesa del primo evento firmato dal centralino.",
+            "callStatusMonitor": "Le schede in tempo reale richiedono «Call Status Monitor» attivo sui trunk del centralino. Senza quello le chiamate vengono registrate alla fine, ma nessuno vede la scheda della chiamata in arrivo."
+          },
+          "extensions": {
+            "title": "Interni",
+            "sync": "Sincronizza dal centralino",
+            "lastSync": "Ultima sincronizzazione",
+            "empty": "Nessun interno sincronizzato finora.",
+            "emptyAfterSync": "Il centralino non ha restituito interni; controlla i permessi dell’applicazione API.",
+            "extension": "Interno",
+            "pbxUser": "Utente del centralino",
+            "algaUser": "Utente AlgaPSA",
+            "unmapped": "Non associato",
+            "auto": "associato tramite e-mail"
+          }
         }
       },
       "subscriptionExpires": "L'abbonamento si rinnova entro",

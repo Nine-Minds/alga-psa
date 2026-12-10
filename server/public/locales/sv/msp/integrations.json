@@ -4653,6 +4653,53 @@
             "cancel": "Avbryt",
             "save": "Skapa kontakt"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registrerar Yeastar P-Series-samtal som interaktioner, visar uppringaren för den tekniker vars anknytning ringer och ringer upp från AlgaPSA.",
+          "permission": "Du behöver behörighet för systeminställningar för att hantera Yeastar-integrationen.",
+          "copy": "Kopiera",
+          "tierRequired": "Yeastar-telefoni kräver Pro-abonnemanget.",
+          "pbx": {
+            "title": "PBX-API",
+            "help": "Skapa en API-app i telefonväxeln under ”Integrations” → ”API” och klistra in dess Client ID och Client Secret här. Inspelningar, anknytningsmappningen och klicka-för-att-ringa kräver att AlgaPSA når PBX-adressen.",
+            "baseUrl": "PBX-adress",
+            "clientId": "Klient-ID",
+            "clientSecret": "Klienthemlighet",
+            "replaceSecret": "Ersätt",
+            "save": "Spara autentiseringsuppgifter",
+            "test": "Testa anslutning",
+            "clear": "Ta bort",
+            "connected": "Ansluten",
+            "lastChecked": "Senast kontrollerad",
+            "notConnectedHint": "Anslut PBX-API:et ovan för att använda funktionen.",
+            "unreachable": "AlgaPSA kunde inte nå PBX-adressen. Samtal registreras fortfarande via webhooken, men inspelningar, anknytningsmappningen och klicka-för-att-ringa kräver att våra servrar når telefonväxeln.",
+            "refused": "Telefonväxeln avvisade dessa uppgifter. Kontrollera API-appens Client ID och Client Secret."
+          },
+          "webhook": {
+            "title": "Händelseutskick via webhook",
+            "help": "Lägg till en Webhook Event Push i telefonväxeln under ”Integrations” → ”API” med den här URL:en och metoden POST, välj händelserna ”Call Status Changed” och ”Call End Details”, klistra in den signeringshemlighet som växeln skapade nedan och tryck på ”Test” i växeln.",
+            "url": "Webhook-URL",
+            "secret": "Signeringshemlighet från telefonväxeln",
+            "save": "Spara signeringshemlighet",
+            "verified": "Verifierad",
+            "notVerified": "Inte verifierad än",
+            "verifiedAt": "Verifierad",
+            "awaiting": "Väntar på den första signerade händelsen från telefonväxeln.",
+            "callStatusMonitor": "Kort i realtid kräver att ”Call Status Monitor” är aktiverat på växelns trunkar. Utan det registreras samtal fortfarande när de avslutas, men ingen ser kortet för inkommande samtal."
+          },
+          "extensions": {
+            "title": "Anknytningar",
+            "sync": "Synkronisera från PBX",
+            "lastSync": "Senaste synkronisering",
+            "empty": "Inga anknytningar har synkroniserats ännu.",
+            "emptyAfterSync": "Telefonväxeln returnerade inga anknytningar; kontrollera API-appens behörigheter.",
+            "extension": "Anknytning",
+            "pbxUser": "PBX-användare",
+            "algaUser": "AlgaPSA-användare",
+            "unmapped": "Inte mappad",
+            "auto": "matchad via e-post"
+          }
         }
       },
       "subscriptionExpires": "Prenumerationen förnyas före",
