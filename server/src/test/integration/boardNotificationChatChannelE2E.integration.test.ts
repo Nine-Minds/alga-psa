@@ -74,12 +74,27 @@ const hoisted = vi.hoisted(() => {
     sentEmails: [] as RecordedEmail[],
     sentPushMessages: [] as RecordedPushMessage[],
     pendingPushPromises: [] as Array<Promise<unknown>>,
+    pendingChatDeliveryPromises: [] as Array<Promise<unknown>>,
   };
 });
 
 // Wire the CE-to-EE chat channel seam to the real EE provider implementation.
 vi.mock('@alga-psa/ee-stubs/lib/notifications/chatChannelProviders', async () => {
   return await import('../../../../ee/server/src/lib/notifications/chatChannelProviders');
+});
+
+// Track fire-and-forget chat-channel delivery promises dispatched by subscribers so tests
+// can deterministically await completion (including writeTeamsDeliveryRow) before asserting DB state.
+vi.mock('@alga-psa/notifications/realtime/chatChannelDelivery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/notifications/realtime/chatChannelDelivery')>();
+  return {
+    ...actual,
+    deliverChatTicketCard: vi.fn((...args: Parameters<typeof actual.deliverChatTicketCard>) => {
+      const promise = actual.deliverChatTicketCard(...args);
+      hoisted.pendingChatDeliveryPromises.push(promise);
+      return promise;
+    }),
+  };
 });
 
 vi.mock('@alga-psa/core/features', async (importOriginal) => ({
@@ -214,9 +229,16 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
   let runBoardUnassignedEscalationSweep: typeof import('../../lib/notifications/boardUnassignedEscalationSweep')['runBoardUnassignedEscalationSweep'];
   let TicketModel: typeof import('../../../../shared/models/ticketModel')['TicketModel'];
 
-  async function flushPendingPushes(): Promise<void> {
-    if (hoisted.pendingPushPromises.length > 0) {
-      await Promise.allSettled(hoisted.pendingPushPromises.splice(0));
+  async function flushPendingDeliveries(): Promise<void> {
+    while (
+      hoisted.pendingPushPromises.length > 0 ||
+      hoisted.pendingChatDeliveryPromises.length > 0
+    ) {
+      const batch = [
+        ...hoisted.pendingPushPromises.splice(0),
+        ...hoisted.pendingChatDeliveryPromises.splice(0),
+      ];
+      await Promise.allSettled(batch);
     }
   }
 
@@ -384,6 +406,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
     hoisted.sentEmails.length = 0;
     hoisted.sentPushMessages.length = 0;
     hoisted.pendingPushPromises.length = 0;
+    hoisted.pendingChatDeliveryPromises.length = 0;
     botPosts = [];
 
     clearChatChannelProvidersForTest();
@@ -590,7 +613,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
       await inAppCreated(event);
       await emailCreated(event);
     });
-    await flushPendingPushes();
+    await flushPendingDeliveries();
     expect(botPosts).toHaveLength(0);
     expect(hoisted.sentPushMessages).toHaveLength(0);
     expect(boardRuleEmails()).toHaveLength(0);
@@ -606,7 +629,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
       await inAppCreated(event);
       await emailCreated(event);
     });
-    await flushPendingPushes();
+    await flushPendingDeliveries();
 
     expect(botPosts).toHaveLength(1);
     const createdCardAttachment = botPosts[0].body.activity?.attachments?.[0];
@@ -648,7 +671,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
       await inAppStatus(event);
       await emailStatus(event);
     });
-    await flushPendingPushes();
+    await flushPendingDeliveries();
 
     expect(botPosts).toHaveLength(2);
     const statusDeliveries = await scoped
@@ -695,7 +718,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
       await inAppComment(event);
       await emailComment(event);
     });
-    await flushPendingPushes();
+    await flushPendingDeliveries();
 
     expect(botPosts).toHaveLength(3);
     const replyDeliveries = await scoped
@@ -712,7 +735,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
       db,
       now: new Date('2026-12-10T10:20:00.000Z'),
     });
-    await flushPendingPushes();
+    await flushPendingDeliveries();
 
     expect(escalationResult.sentCount).toBe(1);
     expect(escalationResult.errorCount).toBe(0);
@@ -735,7 +758,7 @@ describe('T020: Board notification rules + Microsoft Teams chat channel E2E smok
       db,
       now: new Date('2026-12-10T10:45:00.000Z'),
     });
-    await flushPendingPushes();
+    await flushPendingDeliveries();
 
     expect(postAssignResult.sentCount).toBe(0);
     expect(botPosts).toHaveLength(4);
