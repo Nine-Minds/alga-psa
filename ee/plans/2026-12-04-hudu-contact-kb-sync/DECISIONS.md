@@ -418,6 +418,19 @@ phase that is switched on — contacts and KB included — and a phase whose
 direction sends to Hudu writes records there. Copy promising an assets-only
 import had an admin pressing a button that creates records in their Hudu.
 
+**And the permission follows the work.** Those two buttons are gated on `asset`
+create/update, which was the whole job when the engine only touched assets.
+Now the engine also creates contacts, creates documents and writes people and
+articles into Hudu — work that every contact/KB action gates on
+`system_settings` update. A caller without that permission therefore gets an
+**asset-scoped** run (`phases: { assets: true, contacts: false, kb: false }`):
+the asset phase they are entitled to, and nothing else. An admin who holds
+`system_settings` update passes no phase scope at all, so the full-run path and
+its stored summary are byte-identical to before. The finish toast reports only
+the phases the run actually covered (`summary.phases`), because a scoped-out
+phase carries the previous run's counters forward for the stored card and must
+not be read as this run's work.
+
 Pulled KB documents publish `DOCUMENT_UPDATED` so the search index picks them
 up. `Document.insert` and the block-content writes fire no events of their own
 — the same gap `clientNoteActions`/`contactNoteActions` close for notes — and

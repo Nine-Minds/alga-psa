@@ -95,6 +95,10 @@ export default function HuduSyncAutomationManager() {
    * prints. "Sync all" runs the contact and KB phases too, so a toast carrying
    * only the asset counters claimed "0 created" over a run that had just
    * created 40 contacts, and disagreed with the card it sat on top of.
+   *
+   * A phase this run did NOT cover (a caller without `system_settings` update
+   * gets an asset-scoped run) carries the previous run's counters forward for
+   * the stored card, so `phases` decides what this toast may claim.
    */
   const summaryText = useCallback(
     (data: NonNullable<HuduTenantSyncActionResult & { success: true }>['data']) => {
@@ -108,8 +112,8 @@ export default function HuduSyncAutomationManager() {
           failed: data.items_failed,
         }),
       ];
-      if (data.contacts) lines.push(contactLine(data.contacts));
-      if (data.kb) lines.push(kbLine(data.kb));
+      if (data.contacts && data.phases?.contacts !== false) lines.push(contactLine(data.contacts));
+      if (data.kb && data.phases?.kb !== false) lines.push(kbLine(data.kb));
       return lines.join(' — ');
     },
     [t, contactLine, kbLine]
