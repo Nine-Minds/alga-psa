@@ -10,9 +10,12 @@ const h = vi.hoisted(() => {
     assetClientId: 'x',
     readableClients: ['x'],
     assets: [{ asset_id: 'a1', client_id: 'x' }, { asset_id: 'a2', client_id: 'y' }],
-    countRow: { count: '1' } as { count: string },
+    countRow: { count: '1' } as { count: string } | undefined,
     rows: [] as any[],
     catalogUpdates: [] as any[],
+    /** Per-record kernel decision for asset:update, independent of coarse RBAC. */
+    updateAllowed: true,
+    syncCalls: [] as any[],
   };
 
   // Chainable recorder: every method records itself and returns the builder;
@@ -44,6 +47,8 @@ const h = vi.hoisted(() => {
 
   const knexMock: any = Object.assign((t: string) => makeBuilder(t), {
     raw: (sql: string) => ({ __raw: sql }),
+    // The write actions run inside one transaction; the recorder is the trx.
+    transaction: (fn: (trx: unknown) => unknown) => Promise.resolve(fn(knexMock)),
   });
 
   return { TENANT, calls, state, knexMock, makeBuilder, user: { user_id: 'u1', user_type: 'internal' } };
@@ -78,6 +83,25 @@ vi.mock('../lib/assetReadAuthorization', () => ({
   filterReadableAssets: vi.fn(async (_knex: any, _tenant: string, _ctx: any, assets: any[]) =>
     assets.filter((asset) => h.state.readableClients.includes(asset.client_id))
   ),
+  authorizeAssetsForAction: vi.fn(async (_knex: any, _tenant: string, _ctx: any, assets: any[]) =>
+    assets.map((asset) => ({
+      allowed: h.state.readableClients.includes(asset.client_id),
+      redactedFields: [],
+    }))
+  ),
+  isAssetActionAllowed: vi.fn(async () => h.state.updateAllowed),
+}));
+
+vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({
+  normalizeSoftwareName: (name: string) => name.trim().toLowerCase().replace(/[^\w\s.+-]/g, ''),
+  findOrCreateSoftwareCatalogEntry: vi.fn(async (_knex: any, _tenant: string, input: any) => {
+    h.state.syncCalls.push({ kind: 'catalog', input });
+    return 'sw-new';
+  }),
+  syncAssetSoftwareList: vi.fn(async (_knex: any, _tenant: string, assetId: string, items: any[], syncAt: Date, options: any) => {
+    h.state.syncCalls.push({ kind: 'sync', assetId, items, syncAt, options });
+    return { installed: items.length, uninstalled: 2, catalogCreated: 1, total_current: items.length };
+  }),
 }));
 
 import { hasPermission } from '@alga-psa/auth';
@@ -86,8 +110,11 @@ import {
   getAssetSoftwareSummary,
   getRecentSoftwareChanges,
   getClientSoftwareSummary,
+  markAssetSoftwareUninstalled,
+  replaceAssetSoftware,
   searchSoftwareFleetWide,
   updateSoftwareCatalogEntry,
+  upsertAssetSoftwareEntry,
 } from './softwareActions';
 
 const CLIENT = 'c1000000-0000-4000-8000-0000000000c1';
@@ -356,5 +383,145 @@ describe('fleet search and software catalog mutation authorization', () => {
       table: 'software_catalog',
       data: { category: 'Browser', is_managed: true, updated_at: expect.any(Date) },
     }]);
+  });
+});
+
+/**
+ * The three write paths. Each one locks the asset row, then makes the same
+ * decision `updateAsset` makes: coarse asset:update, the record's read
+ * decision (missing and unreadable are indistinguishable), then the record's
+ * update decision.
+ */
+describe('asset software writes', () => {
+  const ASSET = 'a1000000-0000-4000-8000-0000000000a1';
+
+  beforeEach(() => {
+    h.calls.length = 0;
+    h.state.permitted = true;
+    h.state.assetExists = true;
+    h.state.assetClientId = 'x';
+    h.state.clientExists = true;
+    h.state.readableClients = ['x'];
+    h.state.updateAllowed = true;
+    h.state.countRow = { count: '1' };
+    h.state.rows = [];
+    h.state.catalogUpdates = [];
+    h.state.syncCalls = [];
+    vi.mocked(hasPermission).mockClear();
+  });
+
+  const syncCall = () => h.state.syncCalls.find((call) => call.kind === 'sync');
+
+  it('requires the coarse asset:update permission for all three writers', async () => {
+    h.state.permitted = false;
+    const results = await Promise.all([
+      replaceAssetSoftware(ASSET, [{ name: 'Slack' }]),
+      upsertAssetSoftwareEntry(ASSET, { name: 'Slack' }),
+      markAssetSoftwareUninstalled(ASSET, 'sw1'),
+    ]);
+    expect(results.every((result: any) => result.permissionError?.includes('Permission denied'))).toBe(true);
+    expect(vi.mocked(hasPermission).mock.calls.every((call) => call[1] === 'asset' && call[2] === 'update')).toBe(true);
+    expect(h.state.syncCalls).toEqual([]);
+    expect(h.state.catalogUpdates).toEqual([]);
+  });
+
+  it('returns the same "not found" error for an unreadable asset and a missing one', async () => {
+    h.state.readableClients = [];
+    const unreadable: any = await replaceAssetSoftware(ASSET, [{ name: 'Slack' }]);
+    h.state.assetExists = false;
+    const missing: any = await replaceAssetSoftware(ASSET, [{ name: 'Slack' }]);
+    expect(unreadable.actionError).toMatch(/Asset not found/);
+    expect(missing).toEqual(unreadable);
+    expect(h.state.syncCalls).toEqual([]);
+  });
+
+  it('refuses a readable asset the caller may not update, for every writer', async () => {
+    h.state.updateAllowed = false;
+    const results = await Promise.all([
+      replaceAssetSoftware(ASSET, [{ name: 'Slack' }]),
+      upsertAssetSoftwareEntry(ASSET, { name: 'Slack' }),
+      markAssetSoftwareUninstalled(ASSET, 'sw1'),
+    ]);
+    expect(results.every((result: any) => result.permissionError?.includes('Cannot update assets'))).toBe(true);
+    expect(h.state.syncCalls).toEqual([]);
+    expect(h.state.catalogUpdates).toEqual([]);
+  });
+
+  it('locks the asset row before replacing the list', async () => {
+    await replaceAssetSoftware(ASSET, [{ name: 'Slack' }]);
+    const lockIndex = h.calls.findIndex((call) => call.method === 'forUpdate');
+    expect(lockIndex).toBeGreaterThan(-1);
+    expect(h.calls.slice(0, lockIndex).some((call) => call.method === 'insert' || call.method === 'update')).toBe(false);
+  });
+
+  it('replaces the list with explicit-null semantics and reports only accurate counts', async () => {
+    const result: any = await replaceAssetSoftware(ASSET, [
+      { name: 'Slack', version: null },
+      { name: 'Google Chrome' },
+    ]);
+
+    expect(syncCall()).toMatchObject({
+      assetId: ASSET,
+      options: { explicitNulls: true },
+      items: [{ name: 'Slack', version: null }, { name: 'Google Chrome' }],
+    });
+    // catalogCreated is deliberately not surfaced: it counts tenant catalog rows, not this asset's installs.
+    expect(result).toEqual({ installed: 2, uninstalled: 2, total_current: 2 });
+  });
+
+  it('keeps an omitted field out of the item it sends, so the stored value survives', async () => {
+    await replaceAssetSoftware(ASSET, [{ name: 'Slack' }]);
+    expect(Object.keys(syncCall().items[0])).toEqual(['name']);
+  });
+
+  it('normalizes a cleared version or install date to null', async () => {
+    await replaceAssetSoftware(ASSET, [{ name: 'Slack', version: '  ', install_date: '' }]);
+    expect(syncCall().items[0]).toEqual({ name: 'Slack', version: null, install_date: null });
+  });
+
+  it('inserts a new install for a title the asset does not have', async () => {
+    h.state.countRow = undefined;
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack', version: '4.2', install_date: '2026-10-15' });
+
+    const insert = h.calls.find((call) => call.method === 'insert');
+    expect(insert?.table).toBe('asset_software');
+    expect(insert?.args[0]).toMatchObject({
+      asset_id: ASSET,
+      software_id: 'sw-new',
+      version: '4.2',
+      install_date: '2026-10-15',
+      is_current: true,
+    });
+    expect(result).toEqual({ software_id: 'sw-new', installed: true });
+  });
+
+  it('updates only the fields the caller sent on a title the asset already has', async () => {
+    h.state.countRow = { count: '1' } as any;
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack', version: null });
+
+    const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
+    expect(update?.data).toMatchObject({ version: null, last_seen_at: expect.any(Date) });
+    expect(update?.data).not.toHaveProperty('install_date');
+    expect(result.software_id).toBe('sw-new');
+  });
+
+  it('rejects a name that normalizes to nothing instead of merging unrelated titles', async () => {
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: '???' });
+    expect(result.actionError ?? result.permissionError).toBeTruthy();
+    expect(h.calls.some((call) => call.method === 'insert')).toBe(false);
+  });
+
+  it('returns an error for an oversize field instead of letting the driver reject it', async () => {
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack', version: 'v'.repeat(101) });
+    expect(result.actionError).toContain('version');
+    expect(h.calls.some((call) => call.method === 'insert')).toBe(false);
+  });
+
+  it('marks a title uninstalled instead of deleting the row', async () => {
+    const result: any = await markAssetSoftwareUninstalled(ASSET, 'sw1');
+    const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
+    expect(update?.data).toEqual({ is_current: false, uninstalled_at: expect.any(Date) });
+    expect(h.calls.some((call) => call.method === 'del' || call.method === 'delete')).toBe(false);
+    expect(result).toEqual({ uninstalled: true });
   });
 });

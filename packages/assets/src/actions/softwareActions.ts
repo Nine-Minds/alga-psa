@@ -25,15 +25,28 @@ import {
   ClientSoftwareSummaryResponse,
   ClientSoftwareSummaryRow,
   IUserWithRoles,
+  MarkAssetSoftwareUninstalledResult,
+  ReplaceAssetSoftwareItem,
+  ReplaceAssetSoftwareResult,
+  UpsertAssetSoftwareEntryParams,
+  UpsertAssetSoftwareEntryResult,
   CLIENT_SOFTWARE_PAGE_SIZE,
   CLIENT_SOFTWARE_ASSET_PREVIEW_LIMIT,
 } from '@alga-psa/types';
 import type { Knex } from 'knex';
+import {
+  findOrCreateSoftwareCatalogEntry,
+  normalizeSoftwareName,
+  syncAssetSoftwareList,
+} from '@alga-psa/shared/rmm/softwareInventory';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
 import {
+  authorizeAssetsForAction,
   createAssetReadContext,
   filterReadableAssets,
+  isAssetActionAllowed,
   isAssetReadAllowed,
+  type AssetAuthUser,
 } from '../lib/assetReadAuthorization';
 
 function tenantScopedTable(knex: Knex, tenant: string, table: string): Knex.QueryBuilder<any, any> {
@@ -71,6 +84,87 @@ async function authorizeSoftwareAssetRead(
     asset_id: asset.asset_id,
     client_id: asset.client_id,
   });
+}
+
+/**
+ * Write boundary for the software of one asset — the decision `updateAsset`
+ * makes, in the caller's transaction: coarse asset:update, then the record's
+ * read decision (a missing and an unreadable asset are both 'Asset not found'),
+ * then the record's update decision. Returns the read decision's redacted
+ * fields so a response never echoes what this reader may not see.
+ */
+async function authorizeSoftwareAssetWrite(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  assetId: string
+): Promise<readonly string[]> {
+  if (!await hasPermission(user, 'asset', 'update', trx)) {
+    throw new Error('Permission denied: Cannot update assets');
+  }
+
+  const asset = await tenantScopedTable(trx, tenant, 'assets')
+    .where({ asset_id: assetId })
+    .first('asset_id', 'client_id');
+  if (!asset) throw new Error('Asset not found');
+
+  const context = await createAssetReadContext(trx, tenant, user as unknown as AssetAuthUser);
+  const [decision] = await authorizeAssetsForAction(trx, tenant, context, [asset], 'read');
+  if (!decision?.allowed) throw new Error('Asset not found');
+  if (!await isAssetActionAllowed(trx, tenant, context, asset, 'update')) {
+    throw new Error('Permission denied: Cannot update assets');
+  }
+
+  return decision.redactedFields ?? [];
+}
+
+/**
+ * Serializes software writers per asset. asset_software is keyed on
+ * (tenant, asset_id, software_id), so two concurrent full replacements of the
+ * same asset would otherwise race on insert. Cross-asset catalog races are
+ * unchanged: the catalog's unique index does not cover a NULL publisher
+ * (Postgres NULLs are distinct), exactly as before this write path existed.
+ */
+async function lockAssetForSoftwareWrite(
+  trx: Knex.Transaction,
+  tenant: string,
+  assetId: string
+): Promise<void> {
+  const locked = await tenantScopedTable(trx, tenant, 'assets')
+    .where({ asset_id: assetId })
+    .forUpdate()
+    .first('asset_id');
+  if (!locked) throw new Error('Asset not found');
+}
+
+/** DB column widths, so an oversize value is a returned error and never a driver exception. */
+const SOFTWARE_TEXT_LIMITS: ReadonlyArray<['name' | 'publisher' | 'version', number]> = [
+  ['name', 500],
+  ['publisher', 255],
+  ['version', 100],
+];
+
+/** An empty string from a form field means "no value", the same as an explicit null. */
+function emptyToNull(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** Only the keys the caller actually sent travel on, so an omitted field keeps the stored value. */
+function toSyncItem(item: ReplaceAssetSoftwareItem) {
+  const sync: {
+    name: string;
+    publisher?: string | null;
+    version?: string | null;
+    install_date?: string | null;
+    size_bytes?: number | null;
+  } = { name: item.name };
+  if (item.publisher !== undefined) sync.publisher = item.publisher;
+  if (item.version !== undefined) sync.version = emptyToNull(item.version);
+  if (item.install_date !== undefined) sync.install_date = emptyToNull(item.install_date);
+  if (item.size_bytes !== undefined) sync.size_bytes = item.size_bytes;
+  return sync;
 }
 
 function emptyAssetSoftwareSummary(): AssetSoftwareSummary {
@@ -545,6 +639,170 @@ export const updateSoftwareCatalogEntry = withAuth(async (
       return expected;
     }
     console.error('Error updating software catalog entry:', error);
+    throw error;
+  }
+});
+
+/**
+ * Replace the whole software list of one asset. Titles absent from `items` are
+ * marked uninstalled (never deleted, so their history survives); an empty list
+ * is valid and marks everything uninstalled. Requires asset:update on the record.
+ *
+ * Field semantics for a sent title: an OMITTED key keeps the stored value, an
+ * explicit null clears it. On an RMM-managed asset the provider's next sync
+ * runs this same replacement from the device's own list, so a manual change can
+ * be overwritten — the UI says so and the OpenAPI description repeats it.
+ */
+export const replaceAssetSoftware = withAuth(async (
+  user,
+  { tenant },
+  assetId: string,
+  items: ReplaceAssetSoftwareItem[],
+  syncTimestamp?: Date
+): Promise<ReplaceAssetSoftwareResult | AssetActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await knex.transaction(async (trx) => {
+      await lockAssetForSoftwareWrite(trx, tenant, assetId);
+      await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
+
+      const stats = await syncAssetSoftwareList(
+        trx,
+        tenant,
+        assetId,
+        items.map(toSyncItem),
+        syncTimestamp ?? new Date(),
+        { explicitNulls: true }
+      );
+
+      return {
+        installed: stats.installed,
+        uninstalled: stats.uninstalled,
+        total_current: stats.total_current,
+      };
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    console.error('Error replacing asset software:', error);
+    throw error;
+  }
+});
+
+/**
+ * Add one title to an asset, or edit the per-device fields of one it already
+ * has, without touching the rest of the list. `name` + `publisher` are the
+ * catalog identity: a different title is a different entry (remove + add), not
+ * a rename. A reinstall clears uninstalled_at and keeps the original
+ * first_seen_at. Requires asset:update on the record.
+ */
+export const upsertAssetSoftwareEntry = withAuth(async (
+  user,
+  { tenant },
+  assetId: string,
+  entry: UpsertAssetSoftwareEntryParams
+): Promise<UpsertAssetSoftwareEntryResult | AssetActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await knex.transaction(async (trx) => {
+      await lockAssetForSoftwareWrite(trx, tenant, assetId);
+      await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
+
+      const name = entry.name?.trim() ?? '';
+      // A title that normalizes away carries no catalog identity: it would
+      // merge unrelated software onto one catalog row.
+      if (!name || !normalizeSoftwareName(name)) throw new Error('Software name is required');
+      const tooLong = SOFTWARE_TEXT_LIMITS.find(([field, limit]) => (entry[field]?.length ?? 0) > limit);
+      if (tooLong) {
+        throw new Error(`Invalid input data: ${tooLong[0]} must be at most ${tooLong[1]} characters`);
+      }
+
+      const softwareId = await findOrCreateSoftwareCatalogEntry(trx, tenant, {
+        name,
+        publisher: emptyToNull(entry.publisher),
+      });
+
+      const now = new Date();
+      const existing = await tenantScopedTable(trx, tenant, 'asset_software')
+        .where({ asset_id: assetId, software_id: softwareId })
+        .first('version', 'install_date', 'size_bytes', 'is_current');
+
+      if (!existing) {
+        await tenantScopedTable(trx, tenant, 'asset_software').insert({
+          tenant,
+          asset_id: assetId,
+          software_id: softwareId,
+          version: emptyToNull(entry.version),
+          install_date: emptyToNull(entry.install_date),
+          size_bytes: entry.size_bytes ?? null,
+          first_seen_at: now,
+          last_seen_at: now,
+          is_current: true,
+        });
+        return { software_id: softwareId, installed: true };
+      }
+
+      // Omitted stays, an explicit null (or a cleared field) clears.
+      const patch: Record<string, unknown> = { last_seen_at: now };
+      if (entry.version !== undefined) patch.version = emptyToNull(entry.version);
+      if (entry.install_date !== undefined) patch.install_date = emptyToNull(entry.install_date);
+      if (entry.size_bytes !== undefined) patch.size_bytes = entry.size_bytes;
+      const reinstalled = !existing.is_current;
+      if (reinstalled) {
+        patch.is_current = true;
+        patch.uninstalled_at = null;
+      }
+
+      await tenantScopedTable(trx, tenant, 'asset_software')
+        .where({ asset_id: assetId, software_id: softwareId })
+        .update(patch);
+
+      return { software_id: softwareId, installed: reinstalled };
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    console.error('Error saving asset software entry:', error);
+    throw error;
+  }
+});
+
+/**
+ * Mark one title uninstalled on an asset. Never a hard delete: the row keeps
+ * its first_seen_at and gains uninstalled_at, so the install history and the
+ * recent-changes view stay intact. Requires asset:update on the record.
+ */
+export const markAssetSoftwareUninstalled = withAuth(async (
+  user,
+  { tenant },
+  assetId: string,
+  softwareId: string
+): Promise<MarkAssetSoftwareUninstalledResult | AssetActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await knex.transaction(async (trx) => {
+      await lockAssetForSoftwareWrite(trx, tenant, assetId);
+      await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
+
+      const updated = await tenantScopedTable(trx, tenant, 'asset_software')
+        .where({ asset_id: assetId, software_id: softwareId, is_current: true })
+        .update({ is_current: false, uninstalled_at: new Date() });
+
+      return { uninstalled: Number(updated) > 0 };
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    console.error('Error marking asset software uninstalled:', error);
     throw error;
   }
 });
