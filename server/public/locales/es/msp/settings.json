@@ -2670,7 +2670,12 @@
         "cleanPreflightRequired": "Solo se puede ejecutar un trabajo cuya validación previa no tenga errores. Ejecute primero la validación previa.",
         "schedulingFailed": "La programación del trabajo de migración finalizó sin devolver un ID de trabajo.",
         "sourceTypeNotAllowed": "Ese tipo de archivo no puede usarse como origen de migración. Suba archivos CSV, XLSX, JSON de OData o .amp.",
-        "uploadInterrupted": "La subida se interrumpió antes de terminar. Seleccione los archivos de nuevo y vuelva a intentarlo."
+        "uploadInterrupted": "La subida se interrumpió antes de terminar. Seleccione los archivos de nuevo y vuelva a intentarlo.",
+        "unresolvedConflicts": "Todos los conflictos de conciliación deben resolverse antes de ejecutar la migración.",
+        "stagedRecordNotFound": "No se encontró el registro preparado para migración.",
+        "invalidConflictResolution": "Resolución de conflicto no válida.",
+        "conflictResolutionState": "Las resoluciones de conflictos no pueden cambiar mientras la tarea está en estado {{state}}.",
+        "fieldOverrideState": "Las anulaciones de campo no pueden cambiar mientras la tarea está en estado {{state}}."
       },
       "carried": {
         "title": "Historial conservado",
@@ -2689,7 +2694,10 @@
           "runFailed": "No se pudo ejecutar la verificación previa.",
           "startMigration": "No se pudo iniciar la migración.",
           "downloadCsv": "No se pudo descargar el CSV de verificación previa.",
-          "downloadJson": "No se pudo descargar el JSON de verificación previa."
+          "downloadJson": "No se pudo descargar el JSON de verificación previa.",
+          "loadRecords": "No se pudieron cargar los registros preparados de conciliación.",
+          "resolveConflict": "No se pudo guardar la resolución del conflicto.",
+          "updateImporterWins": "No se pudo actualizar la anulación de campo."
         },
         "running": "Verificación previa en curso…",
         "runAgain": "Volver a ejecutar la verificación previa",
@@ -2719,7 +2727,101 @@
         "runMigration": "Ejecutar migración",
         "recordsAffected_one": "{{count}} registro afectado",
         "recordsAffected_other": "{{count}} registros afectados",
-        "sampleRecords": "Registros de muestra:"
+        "sampleRecords": "Registros de muestra:",
+        "blockedWithConflicts_one": "La migración no puede ejecutarse: primero debe resolverse {{count}} conflicto pendiente.",
+        "blockedWithConflicts_other": "La migración no puede ejecutarse: primero deben resolverse {{count}} conflictos pendientes.",
+        "outcomes": {
+          "conflict": "Conflictos",
+          "matched": "Coincidentes",
+          "new": "Nuevos",
+          "skipped": "Omitidos"
+        },
+        "matchKeys": {
+          "identity_mapping": "Ya migrado",
+          "serial": "Número de serie",
+          "mac": "Dirección MAC",
+          "asset_tag": "Etiqueta de activo",
+          "hostname_or_name": "Nombre de host / nombre",
+          "email": "Correo electrónico",
+          "name": "Nombre",
+          "name_and_address": "Nombre y dirección",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "Propiedad del RMM",
+          "importer_owned": "Propiedad del importador",
+          "fill_empty": "Rellenar vacíos"
+        },
+        "fieldResolution": {
+          "keep_existing": "Conservar existente",
+          "apply_incoming": "Usar entrante"
+        },
+        "fields": {
+          "name": "Nombre",
+          "serial_number": "Número de serie",
+          "manufacturer": "Fabricante",
+          "model": "Modelo",
+          "asset_tag": "Etiqueta de activo",
+          "purchase_date": "Fecha de compra",
+          "warranty_end_date": "Fin de garantía",
+          "purchase_cost": "Costo de compra",
+          "purchase_cost_currency": "Moneda de compra",
+          "order_number": "Número de pedido",
+          "vendor_id": "Proveedor",
+          "notes_document_id": "Documento de notas",
+          "location_id": "Ubicación",
+          "contact_name_id": "Contacto asignado",
+          "status": "Estado",
+          "url": "Sitio web",
+          "phone": "Teléfono",
+          "client_since": "Cliente desde",
+          "address_line2": "Dirección línea 2",
+          "state_province": "Estado / Provincia",
+          "postal_code": "Código postal",
+          "role": "Rol / Cargo",
+          "work_phone": "Teléfono laboral",
+          "mobile_phone": "Teléfono móvil",
+          "customAttribute": "Campo personalizado: {{name}}"
+        },
+        "records": {
+          "title": "Vista previa de conciliación",
+          "description": "Inspeccione cada registro preparado por resultado planificado, resuelva conflictos y elija anulaciones por campo antes de ejecutar la migración.",
+          "allEntities": "Todas las entidades",
+          "noConflicts": "No hay conflictos pendientes.",
+          "emptyGroup": "No hay registros preparados en este grupo.",
+          "columns": {
+            "record": "Registro",
+            "matchKey": "Clave de coincidencia",
+            "target": "Registro de destino",
+            "competingTargets": "Registros en conflicto",
+            "actions": "Acciones"
+          },
+          "stagedRecordBadge": "Registro preparado",
+          "tagClaimBadge": "Reserva de etiqueta",
+          "chooseTargetPlaceholder": "Elegir destino…",
+          "useTarget": "Usar destino",
+          "createNew": "Crear nuevo",
+          "skipRecord": "Omitir",
+          "resetResolution": "Restablecer resolución",
+          "resolvedMatched": "Resuelto: destino coincidente",
+          "resolvedCreateNew": "Resuelto: crear nuevo",
+          "resolvedSkipped": "Resuelto: omitido",
+          "fieldDifferencesCount_one": "{{count}} diferencia de campo",
+          "fieldDifferencesCount_other": "{{count}} diferencias de campo",
+          "diffColumns": {
+            "field": "Campo",
+            "existing": "Existente",
+            "incoming": "Entrante",
+            "ownership": "Propiedad",
+            "resolution": "Resolución",
+            "override": "Anulación"
+          },
+          "emptyValue": "Vacío",
+          "importerWins": "Gana el importador",
+          "showingCount": "Mostrando {{shown}} de {{total}}",
+          "loadMore": "Cargar más",
+          "loadingMore": "Cargando…"
+        }
       },
       "run": {
         "queued": "Migración en cola",
@@ -3139,8 +3241,8 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de ubicaciones sin los campos de dirección obligatorios: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
         "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0.",
-        "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Corrija los datos de origen antes de aplicar.",
-        "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Corrija los datos de origen antes de aplicar."
+        "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
+        "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar."
       },
       "failures": {
         "memoryLimit": "Esta importación necesitó más memoria de la que puede usar una conversión. Divida la exportación en archivos más pequeños y vuelva a intentarlo.",

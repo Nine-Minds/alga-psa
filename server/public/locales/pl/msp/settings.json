@@ -2678,7 +2678,12 @@
         "cleanPreflightRequired": "Można uruchomić tylko zadanie z pomyślną kontrolą wstępną. Najpierw przeprowadź kontrolę.",
         "schedulingFailed": "Planowanie zadania migracji zakończyło się bez zwrócenia identyfikatora zadania.",
         "sourceTypeNotAllowed": "Tego typu pliku nie można użyć jako źródła migracji. Prześlij pliki CSV, XLSX, JSON OData lub .amp.",
-        "uploadInterrupted": "Przesyłanie zostało przerwane przed zakończeniem. Wybierz pliki ponownie i spróbuj jeszcze raz."
+        "uploadInterrupted": "Przesyłanie zostało przerwane przed zakończeniem. Wybierz pliki ponownie i spróbuj jeszcze raz.",
+        "unresolvedConflicts": "Wszystkie konflikty uzgadniania muszą zostać rozwiązane przed uruchomieniem migracji.",
+        "stagedRecordNotFound": "Nie znaleziono przygotowanego rekordu migracji.",
+        "invalidConflictResolution": "Nieprawidłowe rozwiązanie konfliktu.",
+        "conflictResolutionState": "Nie można zmieniać rozwiązań konfliktów, gdy zadanie jest w stanie {{state}}.",
+        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2697,7 +2702,10 @@
           "runFailed": "Nie udało się uruchomić kontroli wstępnej.",
           "startMigration": "Nie udało się rozpocząć migracji.",
           "downloadCsv": "Nie udało się pobrać pliku CSV z wynikami kontroli wstępnej.",
-          "downloadJson": "Nie udało się pobrać pliku JSON z wynikami kontroli wstępnej."
+          "downloadJson": "Nie udało się pobrać pliku JSON z wynikami kontroli wstępnej.",
+          "loadRecords": "Nie udało się załadować przygotowanych rekordów uzgadniania.",
+          "resolveConflict": "Nie udało się zapisać rozwiązania konfliktu.",
+          "updateImporterWins": "Nie udało się zaktualizować nadpisania pola."
         },
         "running": "Trwa kontrola wstępna…",
         "runAgain": "Uruchom ponownie kontrolę wstępną",
@@ -2731,7 +2739,105 @@
         "recordsAffected_other": "Dotyczy {{count}} rekordu",
         "recordsAffected_few": "Dotyczy {{count}} rekordów",
         "recordsAffected_many": "Dotyczy {{count}} rekordów",
-        "sampleRecords": "Przykładowe rekordy:"
+        "sampleRecords": "Przykładowe rekordy:",
+        "blockedWithConflicts_one": "Nie można uruchomić migracji: najpierw należy rozwiązać {{count}} nierozwiązany konflikt.",
+        "blockedWithConflicts_few": "Nie można uruchomić migracji: najpierw należy rozwiązać {{count}} nierozwiązane konflikty.",
+        "blockedWithConflicts_many": "Nie można uruchomić migracji: najpierw należy rozwiązać {{count}} nierozwiązanych konfliktów.",
+        "blockedWithConflicts_other": "Nie można uruchomić migracji: najpierw należy rozwiązać {{count}} nierozwiązanych konfliktów.",
+        "outcomes": {
+          "conflict": "Konflikty",
+          "matched": "Dopasowane",
+          "new": "Nowe",
+          "skipped": "Pominięte"
+        },
+        "matchKeys": {
+          "identity_mapping": "Już zmigrowano",
+          "serial": "Numer seryjny",
+          "mac": "Adres MAC",
+          "asset_tag": "Tag zasobu",
+          "hostname_or_name": "Nazwa hosta / nazwa",
+          "email": "E-mail",
+          "name": "Nazwa",
+          "name_and_address": "Nazwa i adres",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "Zarządzane przez RMM",
+          "importer_owned": "Zarządzane przez importer",
+          "fill_empty": "Uzupełnij puste"
+        },
+        "fieldResolution": {
+          "keep_existing": "Zachowaj istniejącą",
+          "apply_incoming": "Użyj przychodzącej"
+        },
+        "fields": {
+          "name": "Nazwa",
+          "serial_number": "Numer seryjny",
+          "manufacturer": "Producent",
+          "model": "Model",
+          "asset_tag": "Tag zasobu",
+          "purchase_date": "Data zakupu",
+          "warranty_end_date": "Koniec gwarancji",
+          "purchase_cost": "Koszt zakupu",
+          "purchase_cost_currency": "Waluta zakupu",
+          "order_number": "Numer zamówienia",
+          "vendor_id": "Dostawca",
+          "notes_document_id": "Dokument notatek",
+          "location_id": "Lokalizacja",
+          "contact_name_id": "Przypisany kontakt",
+          "status": "Status",
+          "url": "Strona internetowa",
+          "phone": "Telefon",
+          "client_since": "Klient od",
+          "address_line2": "Adres linia 2",
+          "state_province": "Województwo / Region",
+          "postal_code": "Kod pocztowy",
+          "role": "Rola / Stanowisko",
+          "work_phone": "Telefon służbowy",
+          "mobile_phone": "Telefon komórkowy",
+          "customAttribute": "Pole niestandardowe: {{name}}"
+        },
+        "records": {
+          "title": "Podgląd uzgadniania",
+          "description": "Sprawdź każdy przygotowany rekord według planowanego wyniku, rozwiąż konflikty i wybierz nadpisania pól przed uruchomieniem migracji.",
+          "allEntities": "Wszystkie encje",
+          "noConflicts": "Brak nierozwiązanych konfliktów.",
+          "emptyGroup": "Brak przygotowanych rekordów w tej grupie.",
+          "columns": {
+            "record": "Rekord",
+            "matchKey": "Klucz dopasowania",
+            "target": "Rekord docelowy",
+            "competingTargets": "Konfliktujące rekordy",
+            "actions": "Akcje"
+          },
+          "stagedRecordBadge": "Przygotowany rekord",
+          "tagClaimBadge": "Rezerwacja tagu",
+          "chooseTargetPlaceholder": "Wybierz cel…",
+          "useTarget": "Użyj celu",
+          "createNew": "Utwórz nowy",
+          "skipRecord": "Pomiń",
+          "resetResolution": "Resetuj rozwiązanie",
+          "resolvedMatched": "Rozwiązano: dopasowano cel",
+          "resolvedCreateNew": "Rozwiązano: utwórz nowy",
+          "resolvedSkipped": "Rozwiązano: pominięto",
+          "fieldDifferencesCount_one": "{{count}} różnica pola",
+          "fieldDifferencesCount_few": "{{count}} różnice pól",
+          "fieldDifferencesCount_many": "{{count}} różnic pól",
+          "fieldDifferencesCount_other": "{{count}} różnic pól",
+          "diffColumns": {
+            "field": "Pole",
+            "existing": "Istniejąca",
+            "incoming": "Przychodząca",
+            "ownership": "Własność",
+            "resolution": "Rozwiązanie",
+            "override": "Nadpisanie"
+          },
+          "emptyValue": "Puste",
+          "importerWins": "Importer wygrywa",
+          "showingCount": "Wyświetlanie {{shown}} z {{total}}",
+          "loadMore": "Załaduj więcej",
+          "loadingMore": "Ładowanie…"
+        }
       },
       "run": {
         "queued": "Migracja w kolejce",
@@ -3151,8 +3257,8 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Rekordy lokalizacji bez wymaganych pól adresowych: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
-        "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Popraw dane źródłowe przed zastosowaniem.",
-        "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Popraw dane źródłowe przed zastosowaniem."
+        "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
+        "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem."
       },
       "failures": {
         "memoryLimit": "Ten import wymagał więcej pamięci, niż może zająć jedna konwersja. Podziel eksport na mniejsze pliki i spróbuj ponownie.",

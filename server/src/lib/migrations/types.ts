@@ -216,6 +216,67 @@ export interface MigrationConflictCandidate {
   displayName?: string;
 }
 
+/** Operator conflict resolution persisted on `migration_staged_records.conflict_resolution`. */
+export type MigrationConflictResolution =
+  | { action: 'match'; targetEntityType: string; targetEntityId: string }
+  | { action: 'create_new' }
+  | { action: 'skip' };
+
+/** Field difference hydrated with human-readable display values for the preflight preview UI. */
+export interface MigrationPreflightFieldDifference extends MigrationPlannedFieldDifference {
+  existingDisplayValue: string | null;
+  incomingDisplayValue: string | null;
+}
+
+/** Conflict candidate hydrated with human-readable disambiguating metadata (never raw UUIDs). */
+export interface MigrationPreflightConflictCandidate extends MigrationConflictCandidate {
+  displayName: string;
+  subtitle?: string | null;
+  /** Whether this candidate is an existing tenant row the operator can choose as a match target. */
+  selectable: boolean;
+}
+
+/** One staged record hydrated for the dry-run preflight preview UI. */
+export interface MigrationPreflightRecord {
+  migrationStagedRecordId: string;
+  entityType: AmpEntityType;
+  packageRecordId: string;
+  sourceRecordId: string;
+  recordLabel: string;
+  recordSubtitle: string | null;
+  plannedOutcome: MigrationPlannedOutcome;
+  plannedMatchKey: MigrationMatchKey | null;
+  plannedTargetEntityType: string | null;
+  plannedTargetEntityId: string | null;
+  targetDisplayName: string | null;
+  targetSubtitle: string | null;
+  conflictCandidates: MigrationPreflightConflictCandidate[];
+  conflictResolution: MigrationConflictResolution | null;
+  fieldDifferences: MigrationPreflightFieldDifference[];
+  importerWinsFields: string[];
+  validationState: string;
+  validationErrors: Array<{ code: string; message: string }>;
+}
+
+/** Paginated preflight preview records with outcome totals for the UI tabs. */
+export interface MigrationPreflightRecordsResult {
+  records: MigrationPreflightRecord[];
+  totalCount: number;
+  /** Outcome totals scoped to the active entityType filter (or job-wide when unfiltered). */
+  outcomeCounts: MigrationOutcomeCountTotals;
+  /** Job-wide outcome totals across all entity types (used to gate Apply on zero conflicts). */
+  jobOutcomeCounts: MigrationOutcomeCountTotals;
+  entityTypes: AmpEntityType[];
+  hasMore: boolean;
+}
+
+/** Result returned after updating per-field importer-wins overrides on a staged record. */
+export interface SetMigrationImporterWinsResult {
+  migrationStagedRecordId: string;
+  importerWinsFields: string[];
+  fieldDifferences: MigrationPreflightFieldDifference[];
+}
+
 export interface MigrationOutcomeCountTotals {
   matched: number;
   new: number;

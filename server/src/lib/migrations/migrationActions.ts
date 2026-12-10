@@ -16,14 +16,23 @@ import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
+  loadMigrationPreflightRecords,
+  saveMigrationConflictResolution,
+  saveMigrationRecordImporterWinsFields,
+  type LoadMigrationPreflightRecordsOptions,
+} from './migrationPreflightService';
+import {
+  type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
   type MigrationJobDetails,
   type MigrationJobSummary,
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
+  type MigrationPreflightRecordsResult,
   type MigrationSkipProvenance,
   type PreflightResult,
+  type SetMigrationImporterWinsResult,
 } from './types';
 
 async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: string; userId: string }> {
@@ -291,6 +300,14 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
     throw new Error('Only a job with a clean preflight can run. Preflight it first.');
   }
 
+  const unresolvedConflict = await db
+    .table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId, planned_outcome: 'conflict' })
+    .first('migration_staged_record_id');
+  if (unresolvedConflict) {
+    throw new Error('All reconciliation conflicts must be resolved before running the migration.');
+  }
+
   // AMP apply must use the same edition-aware runner that registers its worker
   // handler. The legacy JobService always enqueues through pg-boss, which can
   // be consumed by an unrelated CE worker in an enterprise deployment.
@@ -381,6 +398,47 @@ export async function getMigrationPreflightReport(
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
+}
+
+export async function getMigrationPreflightRecords(
+  migrationJobId: string,
+  options: LoadMigrationPreflightRecordsOptions = {}
+): Promise<MigrationPreflightRecordsResult> {
+  const { tenant } = await requirePermission('read');
+  const { knex } = await createTenantKnex(tenant);
+  return loadMigrationPreflightRecords(knex, tenant, migrationJobId, options);
+}
+
+export async function resolveMigrationConflict(
+  migrationJobId: string,
+  migrationStagedRecordId: string,
+  resolution: MigrationConflictResolution | null
+): Promise<PreflightResult> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return saveMigrationConflictResolution(
+    knex,
+    tenant,
+    migrationJobId,
+    migrationStagedRecordId,
+    resolution
+  );
+}
+
+export async function setMigrationRecordImporterWinsFields(
+  migrationJobId: string,
+  migrationStagedRecordId: string,
+  importerWinsFields: string[]
+): Promise<SetMigrationImporterWinsResult> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return saveMigrationRecordImporterWinsFields(
+    knex,
+    tenant,
+    migrationJobId,
+    migrationStagedRecordId,
+    importerWinsFields
+  );
 }
 
 export async function getMigrationRetainedHistory(migrationJobId: string) {

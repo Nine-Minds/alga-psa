@@ -2670,7 +2670,12 @@
         "cleanPreflightRequired": "Endast ett jobb med godkänd förkontroll kan köras. Kör förkontrollen först.",
         "schedulingFailed": "Schemaläggningen av migreringsjobbet slutfördes utan att returnera ett jobb-ID.",
         "sourceTypeNotAllowed": "Den filtypen kan inte användas som migreringskälla. Ladda upp CSV-, XLSX-, OData-JSON- eller .amp-filer.",
-        "uploadInterrupted": "Uppladdningen avbröts innan den var klar. Välj filerna igen och försök på nytt."
+        "uploadInterrupted": "Uppladdningen avbröts innan den var klar. Välj filerna igen och försök på nytt.",
+        "unresolvedConflicts": "Alla avstämningskonflikter måste lösas innan migreringen kan köras.",
+        "stagedRecordNotFound": "Förberedd migreringspost hittades inte.",
+        "invalidConflictResolution": "Ogiltig konfliktlösning.",
+        "conflictResolutionState": "Konfliktlösningar kan inte ändras medan jobbet är i läget {{state}}.",
+        "fieldOverrideState": "Fältåsidosättningar kan inte ändras medan jobbet är i läget {{state}}."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -2689,7 +2694,10 @@
           "runFailed": "Det gick inte att köra förkontrollen.",
           "startMigration": "Det gick inte att starta migreringen.",
           "downloadCsv": "Det gick inte att ladda ner förkontrollens CSV-fil.",
-          "downloadJson": "Det gick inte att ladda ner förkontrollens JSON-fil."
+          "downloadJson": "Det gick inte att ladda ner förkontrollens JSON-fil.",
+          "loadRecords": "Kunde inte läsa in förberedda avstämningsposter.",
+          "resolveConflict": "Kunde inte spara konfliktlösningen.",
+          "updateImporterWins": "Kunde inte uppdatera fältåsidosättningen."
         },
         "running": "Förkontroll pågår…",
         "runAgain": "Kör förkontrollen igen",
@@ -2719,7 +2727,101 @@
         "runMigration": "Kör migrering",
         "recordsAffected_one": "{{count}} post berörs",
         "recordsAffected_other": "{{count}} poster berörs",
-        "sampleRecords": "Exempel på poster:"
+        "sampleRecords": "Exempel på poster:",
+        "blockedWithConflicts_one": "Migreringen kan inte köras: {{count}} olöst konflikt måste lösas först.",
+        "blockedWithConflicts_other": "Migreringen kan inte köras: {{count}} olösta konflikter måste lösas först.",
+        "outcomes": {
+          "conflict": "Konflikter",
+          "matched": "Matchade",
+          "new": "Nya",
+          "skipped": "Överhoppade"
+        },
+        "matchKeys": {
+          "identity_mapping": "Redan migrerad",
+          "serial": "Serienummer",
+          "mac": "MAC-adress",
+          "asset_tag": "Tillgångstagg",
+          "hostname_or_name": "Värdnamn / namn",
+          "email": "E-post",
+          "name": "Namn",
+          "name_and_address": "Namn och adress",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-ägd",
+          "importer_owned": "Importörägd",
+          "fill_empty": "Fyll tomma"
+        },
+        "fieldResolution": {
+          "keep_existing": "Behåll befintligt",
+          "apply_incoming": "Använd inkommande"
+        },
+        "fields": {
+          "name": "Namn",
+          "serial_number": "Serienummer",
+          "manufacturer": "Tillverkare",
+          "model": "Modell",
+          "asset_tag": "Tillgångstagg",
+          "purchase_date": "Inköpsdatum",
+          "warranty_end_date": "Garantislut",
+          "purchase_cost": "Inköpskostnad",
+          "purchase_cost_currency": "Inköpsvaluta",
+          "order_number": "Ordernummer",
+          "vendor_id": "Leverantör",
+          "notes_document_id": "Anteckningsdokument",
+          "location_id": "Plats",
+          "contact_name_id": "Tilldelad kontakt",
+          "status": "Status",
+          "url": "Webbplats",
+          "phone": "Telefon",
+          "client_since": "Kund sedan",
+          "address_line2": "Adressrad 2",
+          "state_province": "Län / Region",
+          "postal_code": "Postnummer",
+          "role": "Roll / Titel",
+          "work_phone": "Arbetstelefon",
+          "mobile_phone": "Mobiltelefon",
+          "customAttribute": "Anpassat fält: {{name}}"
+        },
+        "records": {
+          "title": "Förhandsgranskning av avstämning",
+          "description": "Granska varje förberedd post efter planerat utfall, lös konflikter och välj fältåsidosättningar innan migreringen körs.",
+          "allEntities": "Alla entiteter",
+          "noConflicts": "Inga olösta konflikter.",
+          "emptyGroup": "Inga förberedda poster i denna grupp.",
+          "columns": {
+            "record": "Post",
+            "matchKey": "Matchningsnyckel",
+            "target": "Målpost",
+            "competingTargets": "Konkurrerande poster",
+            "actions": "Åtgärder"
+          },
+          "stagedRecordBadge": "Förberedd post",
+          "tagClaimBadge": "Taggreservation",
+          "chooseTargetPlaceholder": "Välj mål…",
+          "useTarget": "Använd mål",
+          "createNew": "Skapa ny",
+          "skipRecord": "Hoppa över",
+          "resetResolution": "Återställ lösning",
+          "resolvedMatched": "Löst: matchat mål",
+          "resolvedCreateNew": "Löst: skapa ny",
+          "resolvedSkipped": "Löst: överhoppad",
+          "fieldDifferencesCount_one": "{{count}} fältskillnad",
+          "fieldDifferencesCount_other": "{{count}} fältskillnader",
+          "diffColumns": {
+            "field": "Fält",
+            "existing": "Befintligt",
+            "incoming": "Inkommande",
+            "ownership": "Ägarskap",
+            "resolution": "Lösning",
+            "override": "Åsidosättning"
+          },
+          "emptyValue": "Tomt",
+          "importerWins": "Importören vinner",
+          "showingCount": "Visar {{shown}} av {{total}}",
+          "loadMore": "Läs in fler",
+          "loadingMore": "Läser in…"
+        }
       },
       "run": {
         "queued": "Migreringen har köats",
@@ -3139,8 +3241,8 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Platsposter som saknar obligatoriska adressfält: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
         "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0.",
-        "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Korrigera källdata innan du tillämpar.",
-        "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Korrigera källdata innan du tillämpar."
+        "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
+        "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning."
       },
       "failures": {
         "memoryLimit": "Den här importen behövde mer minne än en konvertering får använda. Dela upp exporten i mindre filer och försök igen.",

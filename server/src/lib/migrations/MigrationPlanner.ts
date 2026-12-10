@@ -781,7 +781,7 @@ export class MigrationPlanner {
         issues.push({
           severity: 'blocking',
           code: 'ASSET_TAG_CONFLICT',
-          message: `${blocked.count} ${entityType} record(s) have a conflicting asset tag; fix the source data before applying.`,
+          message: `${blocked.count} ${entityType} record(s) have a conflicting asset tag; resolve them before applying.`,
           entityType,
           recordCount: blocked.count,
           sampleRecordIds: blocked.sample,
@@ -801,7 +801,7 @@ export class MigrationPlanner {
         issues.push({
           severity: 'blocking',
           code: 'RECONCILIATION_CONFLICT',
-          message: `${blocked.count} ${entityType} record(s) have reconciliation conflicts; fix the source data before applying.`,
+          message: `${blocked.count} ${entityType} record(s) have reconciliation conflicts; resolve them before applying.`,
           entityType,
           recordCount: blocked.count,
           sampleRecordIds: blocked.sample,
