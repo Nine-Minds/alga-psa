@@ -2670,7 +2670,12 @@
         "cleanPreflightRequired": "Nur ein Job mit fehlerfreier Vorabprüfung kann ausgeführt werden. Führen Sie zuerst die Vorabprüfung durch.",
         "schedulingFailed": "Die Planung des Migrationsjobs wurde ohne Rückgabe einer Job-ID abgeschlossen.",
         "sourceTypeNotAllowed": "Dieser Dateityp kann nicht als Migrationsquelle verwendet werden. Laden Sie CSV-, XLSX-, OData-JSON- oder .amp-Dateien hoch.",
-        "uploadInterrupted": "Der Upload wurde vor dem Abschluss unterbrochen. Wählen Sie die Dateien erneut aus und versuchen Sie es noch einmal."
+        "uploadInterrupted": "Der Upload wurde vor dem Abschluss unterbrochen. Wählen Sie die Dateien erneut aus und versuchen Sie es noch einmal.",
+        "unresolvedConflicts": "Alle Abgleichkonflikte müssen behoben werden, bevor die Migration gestartet werden kann.",
+        "stagedRecordNotFound": "Bereitgestellter Migrationsdatensatz wurde nicht gefunden.",
+        "invalidConflictResolution": "Ungültige Konfliktlösung.",
+        "conflictResolutionState": "Konfliktlösungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
+        "fieldOverrideState": "Feldüberschreibungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -2689,7 +2694,10 @@
           "runFailed": "Die Vorprüfung konnte nicht ausgeführt werden.",
           "startMigration": "Die Migration konnte nicht gestartet werden.",
           "downloadCsv": "Die CSV-Datei der Vorprüfung konnte nicht heruntergeladen werden.",
-          "downloadJson": "Die JSON-Datei der Vorprüfung konnte nicht heruntergeladen werden."
+          "downloadJson": "Die JSON-Datei der Vorprüfung konnte nicht heruntergeladen werden.",
+          "loadRecords": "Bereitgestellte Abgleichdatensätze konnten nicht geladen werden.",
+          "resolveConflict": "Konfliktlösung konnte nicht gespeichert werden.",
+          "updateImporterWins": "Feldüberschreibung konnte nicht aktualisiert werden."
         },
         "running": "Vorprüfung läuft…",
         "runAgain": "Vorprüfung erneut ausführen",
@@ -2719,7 +2727,101 @@
         "runMigration": "Migration ausführen",
         "recordsAffected_one": "{{count}} Datensatz betroffen",
         "recordsAffected_other": "{{count}} Datensätze betroffen",
-        "sampleRecords": "Beispieldatensätze:"
+        "sampleRecords": "Beispieldatensätze:",
+        "blockedWithConflicts_one": "Die Migration kann nicht ausgeführt werden: {{count}} ungelöster Konflikt muss zuerst behoben werden.",
+        "blockedWithConflicts_other": "Die Migration kann nicht ausgeführt werden: {{count}} ungelöste Konflikte müssen zuerst behoben werden.",
+        "outcomes": {
+          "conflict": "Konflikte",
+          "matched": "Zugeordnet",
+          "new": "Neu",
+          "skipped": "Übersprungen"
+        },
+        "matchKeys": {
+          "identity_mapping": "Bereits migriert",
+          "serial": "Seriennummer",
+          "mac": "MAC-Adresse",
+          "asset_tag": "Asset-Tag",
+          "hostname_or_name": "Hostname / Name",
+          "email": "E-Mail",
+          "name": "Name",
+          "name_and_address": "Name & Adresse",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-verwaltet",
+          "importer_owned": "Importer-verwaltet",
+          "fill_empty": "Leer auffüllen"
+        },
+        "fieldResolution": {
+          "keep_existing": "Vorhandenen behalten",
+          "apply_incoming": "Importwert verwenden"
+        },
+        "fields": {
+          "name": "Name",
+          "serial_number": "Seriennummer",
+          "manufacturer": "Hersteller",
+          "model": "Modell",
+          "asset_tag": "Asset-Tag",
+          "purchase_date": "Kaufdatum",
+          "warranty_end_date": "Garantieende",
+          "purchase_cost": "Kaufpreis",
+          "purchase_cost_currency": "Kaufwährung",
+          "order_number": "Bestellnummer",
+          "vendor_id": "Lieferant",
+          "notes_document_id": "Notizdokument",
+          "location_id": "Standort",
+          "contact_name_id": "Zugewiesener Kontakt",
+          "status": "Status",
+          "url": "Website",
+          "phone": "Telefon",
+          "client_since": "Kunde seit",
+          "address_line2": "Adresszeile 2",
+          "state_province": "Bundesland / Region",
+          "postal_code": "Postleitzahl",
+          "role": "Rolle / Titel",
+          "work_phone": "Telefon (geschäftlich)",
+          "mobile_phone": "Mobiltelefon",
+          "customAttribute": "Benutzerdefiniertes Feld: {{name}}"
+        },
+        "records": {
+          "title": "Abgleichvorschau",
+          "description": "Prüfen Sie jeden bereitgestellten Datensatz nach geplantem Ergebnis, lösen Sie Konflikte und wählen Sie Feldüberschreibungen vor dem Start.",
+          "allEntities": "Alle Entitäten",
+          "noConflicts": "Keine ungelösten Konflikte.",
+          "emptyGroup": "Keine bereitgestellten Datensätze in dieser Gruppe.",
+          "columns": {
+            "record": "Datensatz",
+            "matchKey": "Abgleichschlüssel",
+            "target": "Zieldatensatz",
+            "competingTargets": "Konkurrierende Datensätze",
+            "actions": "Aktionen"
+          },
+          "stagedRecordBadge": "Bereitgestellter Datensatz",
+          "tagClaimBadge": "Tag-Reservierung",
+          "chooseTargetPlaceholder": "Ziel auswählen…",
+          "useTarget": "Ziel verwenden",
+          "createNew": "Neu erstellen",
+          "skipRecord": "Überspringen",
+          "resetResolution": "Lösung zurücksetzen",
+          "resolvedMatched": "Gelöst: Ziel zugeordnet",
+          "resolvedCreateNew": "Gelöst: neu erstellen",
+          "resolvedSkipped": "Gelöst: übersprungen",
+          "fieldDifferencesCount_one": "{{count}} Feldunterschied",
+          "fieldDifferencesCount_other": "{{count}} Feldunterschiede",
+          "diffColumns": {
+            "field": "Feld",
+            "existing": "Vorhanden",
+            "incoming": "Eingehend",
+            "ownership": "Hoheit",
+            "resolution": "Verhalten",
+            "override": "Überschreibung"
+          },
+          "emptyValue": "Leer",
+          "importerWins": "Import gewinnt",
+          "showingCount": "{{shown}} von {{total}} angezeigt",
+          "loadMore": "Mehr laden",
+          "loadingMore": "Wird geladen…"
+        }
       },
       "run": {
         "queued": "Migration in Warteschlange",
@@ -3139,8 +3241,8 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Standortdatensätze mit fehlenden Pflichtadressfeldern: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
         "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
-        "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Korrigieren Sie die Quelldaten vor dem Anwenden.",
-        "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Korrigieren Sie die Quelldaten vor dem Anwenden."
+        "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
+        "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung."
       },
       "failures": {
         "memoryLimit": "Dieser Import benötigte mehr Speicher, als eine Konvertierung verwenden darf. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",

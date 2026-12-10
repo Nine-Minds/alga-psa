@@ -2,12 +2,91 @@ import type { AssetTypeField } from '@alga-psa/types';
 import { coerceAttributeValue } from '@alga-psa/assets/lib/assetTypeAttributes';
 import { normalizeAssetTag } from '@alga-psa/shared/services/assetNumbering';
 import type {
+  MigrationConflictResolution,
   MigrationFieldOwnership,
   MigrationFieldResolution,
   MigrationPlannedFieldDifference,
 } from './types';
 
 export const RMM_OWNED_ASSET_FIELDS = new Set(['name', 'serial_number', 'manufacturer', 'model']);
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuidString(value: unknown): value is string {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
+
+/** Expected native target entity type for reconcilable AMP staged entity types. */
+export function expectedTargetEntityTypeForStagedEntity(entityType: string): string | null {
+  switch (entityType) {
+    case 'organizations':
+      return 'client';
+    case 'locations':
+      return 'client_location';
+    case 'contacts':
+      return 'contact';
+    case 'assets':
+      return 'asset';
+    case 'products':
+      return 'product';
+    default:
+      return null;
+  }
+}
+
+export function parseConflictResolution(raw: unknown): MigrationConflictResolution | null {
+  if (!raw) return null;
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const obj = value as Record<string, unknown>;
+  if (obj.action === 'skip') {
+    return { action: 'skip' };
+  }
+  if (obj.action === 'create_new') {
+    return { action: 'create_new' };
+  }
+  if (obj.action === 'match') {
+    const targetEntityType = asNonEmptyString(obj.targetEntityType);
+    const targetEntityId = asNonEmptyString(obj.targetEntityId);
+    if (targetEntityType && targetEntityId && isUuidString(targetEntityId)) {
+      return {
+        action: 'match',
+        targetEntityType,
+        targetEntityId,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Recompute `resolution` on persisted `planned_field_differences` when
+ * `importer_wins_fields` changes, using the exact same rules as
+ * `pushTextFieldDiff` in `reconciliationEnrichment.ts`.
+ */
+export function applyImporterWinsToFieldDifferences(
+  differences: readonly MigrationPlannedFieldDifference[],
+  importerWinsFields: ReadonlySet<string>
+): MigrationPlannedFieldDifference[] {
+  return differences.map((diff) => {
+    if (diff.existingValue === null || diff.existingValue === undefined || diff.ownership === 'importer_owned') {
+      return { ...diff, resolution: 'apply_incoming' };
+    }
+    return {
+      ...diff,
+      resolution: importerWinsFields.has(diff.field) ? 'apply_incoming' : 'keep_existing',
+    };
+  });
+}
 
 export interface ExistingAssetEnrichmentRow {
   asset_id: string;

@@ -43,6 +43,7 @@ import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
 import {
   assetTagClaimsRequired,
   claimAssetTag,
+  effectiveAssetTagSql,
   normalizeAssetTag,
 } from '@alga-psa/shared/services/assetNumbering';
 import {
@@ -73,6 +74,7 @@ import {
 } from '../reconciliationEnrichment';
 import {
   skuMatchWarning,
+  type MigrationConflictResolution,
   type MigrationMatchKey,
   type MigrationPlannedFieldDifference,
   type MigrationPlannedOutcome,
@@ -123,6 +125,7 @@ export interface StagedApplierMetadata {
   plannedTargetEntityType?: string | null;
   plannedTargetEntityId?: string | null;
   importerWinsFields?: string[];
+  conflictResolution?: MigrationConflictResolution | null;
 }
 
 export interface EntityApplier {
@@ -986,6 +989,45 @@ export class AssetMigrationApplier implements EntityApplier {
     }
 
     const suppliedTag = extractSuppliedAssetTag(payload);
+    // When an operator resolved a conflict as `create_new`, check whether the
+    // supplied asset_tag still collides with an existing asset, durable claim,
+    // or non-skipped sibling staged asset. If so, allocate a fresh tenant tag
+    // instead of failing with a unique constraint error.
+    let effectiveSuppliedTag: string | null = suppliedTag;
+    if (suppliedTag && staged?.conflictResolution?.action === 'create_new') {
+      const normalizedTag = normalizeAssetTag(suppliedTag);
+      if (normalizedTag) {
+        const db = tenantDb(trx, context.tenant);
+        const siblingTagSql =
+          "COALESCE(NULLIF(translate(btrim(payload ->> 'asset_tag', E' \\t\\r\\n'), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), ''), NULLIF(translate(btrim(payload ->> 'tag', E' \\t\\r\\n'), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), ''))";
+        const [existingAsset, existingClaim, siblingCollision] = await Promise.all([
+          db
+            .table('assets')
+            .whereRaw(`${effectiveAssetTagSql()} = ?`, [normalizedTag])
+            .first('asset_id'),
+          db
+            .table('asset_tag_claims')
+            .where({ normalized_tag: normalizedTag })
+            .first('owner_id'),
+          staged.migrationStagedRecordId
+            ? db
+                .table('migration_staged_records')
+                .where({ migration_job_id: context.migrationJobId, entity_type: 'assets' })
+                .whereNot({ migration_staged_record_id: staged.migrationStagedRecordId })
+                .where((qb) => qb.whereNull('planned_outcome').orWhereNot('planned_outcome', 'skipped'))
+                .whereRaw(`${siblingTagSql} = ?`, [normalizedTag])
+                .first('migration_staged_record_id')
+            : Promise.resolve(undefined),
+        ]);
+        if (existingAsset || existingClaim || siblingCollision) {
+          effectiveSuppliedTag = null;
+          assigneeWarnings.push(
+            `Supplied asset tag "${suppliedTag}" collided with another asset; a fresh tenant asset tag was allocated.`
+          );
+        }
+      }
+    }
+
     const purchaseExt = extractPurchaseExtensionFields(payload);
     let validatedVendorId: string | undefined;
     if (purchaseExt.vendor_id) {
@@ -1000,8 +1042,9 @@ export class AssetMigrationApplier implements EntityApplier {
       asset_type: assetTypeSlug,
       client_id: clientId,
       // FR-K K6: keep a supplied AMP asset_tag (or legacy tag) verbatim; when
-      // omitted/blank, prepareAssetIdentity allocates from the tenant sequence.
-      ...(suppliedTag ? { asset_tag: suppliedTag } : {}),
+      // omitted/blank (or cleared after conflict create_new), prepareAssetIdentity
+      // allocates from the tenant sequence.
+      ...(effectiveSuppliedTag ? { asset_tag: effectiveSuppliedTag } : {}),
       name: record.name,
       // FR-B2: keep the source lifecycle state when the tenant has a status
       // with that slug or label; otherwise fall back to `active`.
@@ -1364,13 +1407,35 @@ export class ProductMigrationApplier implements EntityApplier {
   readonly entityType = 'products' as const;
   readonly targetEntityType = 'product';
 
-  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+  async apply(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    payload: Record<string, unknown>,
+    staged?: StagedApplierMetadata
+  ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpProductRecord;
     const name = record.name?.trim();
     if (!name) throw new Error('Product has no name.');
 
     const sku = normalizeProductSku(record.sku);
-    if (sku) {
+
+    if (staged?.plannedOutcome === 'matched' && staged.plannedTargetEntityId) {
+      const existing = await tenantDb(trx, context.tenant)
+        .table<{ service_id: string; service_name: string; item_kind: string }>('service_catalog')
+        .where({ service_id: staged.plannedTargetEntityId, item_kind: 'product' })
+        .first('service_id', 'service_name');
+      if (!existing) {
+        throw new Error(`Matched product ${staged.plannedTargetEntityId} was not found in this tenant.`);
+      }
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: existing.service_id,
+        matchedExisting: true,
+        ...(sku ? { warnings: [skuMatchWarning(existing.service_name, sku)] } : {}),
+      };
+    }
+
+    if (sku && staged?.plannedOutcome !== 'new') {
       const existing = await findProductBySkuCore(trx, context.tenant, sku);
       if (existing) {
         return {
@@ -1398,10 +1463,25 @@ export class ProductMigrationApplier implements EntityApplier {
       ? await resolveMoneyCurrency(trx, context.tenant, record.cost_currency, assumed, 'Cost')
       : record.cost_currency || (await requireTenantCurrency(trx, context.tenant));
 
+    let effectiveSku: string | null = sku;
+    const warnings: string[] = [];
+    if (sku && staged?.conflictResolution?.action === 'create_new') {
+      const exactCollision = await tenantDb(trx, context.tenant)
+        .table('service_catalog')
+        .where({ item_kind: 'product', sku })
+        .first('service_id');
+      if (exactCollision) {
+        effectiveSku = null;
+        warnings.push(
+          `Supplied product SKU "${sku}" collided with an existing product; the product was created without that SKU.`
+        );
+      }
+    }
+
     const created = await createProductCore(trx, context.tenant, {
       service_name: name,
       custom_service_type_id: serviceTypeId,
-      sku,
+      sku: effectiveSku,
       description: record.description ?? null,
       // LEVERAGE: friction product-category-free-text — service_catalog.category_id points at a
       // service category taxonomy the import must not mutate, so the source category lands in the
@@ -1414,7 +1494,11 @@ export class ProductMigrationApplier implements EntityApplier {
       ...(hasPrice ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
     });
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.serviceId };
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.serviceId,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 

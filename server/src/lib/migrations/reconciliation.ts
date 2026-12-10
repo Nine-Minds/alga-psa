@@ -19,8 +19,10 @@ import {
   computeContactEnrichment,
   computeLocationEnrichment,
   computeOrganizationEnrichment,
+  expectedTargetEntityTypeForStagedEntity,
   extractAssetAssigneeRef,
   extractSuppliedAssetTag,
+  parseConflictResolution,
   parseImporterWinsFields,
   parseJsonObject,
   type ExistingAssetEnrichmentRow,
@@ -31,6 +33,7 @@ import {
 import {
   MIGRATION_PHASE_ORDER,
   type MigrationConflictCandidate,
+  type MigrationConflictResolution,
   type MigrationJobConfiguration,
   type MigrationMatchKey,
   type MigrationOutcomeCountTotals,
@@ -53,6 +56,7 @@ export interface StagedReconciliationDecision {
   targetEntityType: string | null;
   targetEntityId: string | null;
   conflictCandidates: MigrationConflictCandidate[];
+  conflictResolution: MigrationConflictResolution | null;
   fieldDifferences: MigrationPlannedFieldDifference[];
 }
 
@@ -71,6 +75,7 @@ interface StagedRecordRow {
   payload: unknown;
   custom_field_values: unknown;
   importer_wins_fields?: unknown;
+  conflict_resolution?: unknown;
 }
 
 interface IdentityMappingHit {
@@ -260,32 +265,34 @@ async function loadIdentityMappingsForJob(
 async function loadClientsByNormalizedName(
   knex: Knex,
   tenant: string
-): Promise<Map<string, TargetCandidate[]>> {
+): Promise<{ byName: Map<string, TargetCandidate[]>; existingIds: Set<string> }> {
   const db = tenantDb(knex, tenant);
   const rows = await db
     .table<{ client_id: string; client_name: string | null }>('clients')
     .whereNull('merged_into_client_id')
     .select('client_id', 'client_name');
 
-  const map = new Map<string, TargetCandidate[]>();
+  const byName = new Map<string, TargetCandidate[]>();
+  const existingIds = new Set<string>();
   for (const row of rows) {
+    existingIds.add(row.client_id);
     const key = normalizeText(row.client_name);
     if (!key) continue;
-    const list = map.get(key) ?? [];
+    const list = byName.get(key) ?? [];
     list.push({
       entityType: 'client',
       entityId: row.client_id,
       ...(row.client_name ? { displayName: row.client_name } : {}),
     });
-    map.set(key, list);
+    byName.set(key, list);
   }
-  return map;
+  return { byName, existingIds };
 }
 
 async function loadLocationsByClientId(
   knex: Knex,
   tenant: string
-): Promise<Map<string, LocationIndexEntry[]>> {
+): Promise<{ byClient: Map<string, LocationIndexEntry[]>; existingIds: Set<string> }> {
   const db = tenantDb(knex, tenant);
   const rows = await db
     .table<{
@@ -307,9 +314,11 @@ async function loadLocationsByClientId(
       'postal_code'
     );
 
-  const map = new Map<string, LocationIndexEntry[]>();
+  const byClient = new Map<string, LocationIndexEntry[]>();
+  const existingIds = new Set<string>();
   for (const row of rows) {
-    const list = map.get(row.client_id) ?? [];
+    existingIds.add(row.location_id);
+    const list = byClient.get(row.client_id) ?? [];
     list.push({
       locationId: row.location_id,
       ...(row.location_name ? { displayName: row.location_name } : {}),
@@ -319,15 +328,15 @@ async function loadLocationsByClientId(
       normCountryCode: normalizeLocationField(row.country_code),
       normPostalCode: normalizeLocationField(row.postal_code),
     });
-    map.set(row.client_id, list);
+    byClient.set(row.client_id, list);
   }
-  return map;
+  return { byClient, existingIds };
 }
 
 async function loadContactsByClientAndEmail(
   knex: Knex,
   tenant: string
-): Promise<Map<string, Map<string, TargetCandidate>>> {
+): Promise<{ byClientEmail: Map<string, Map<string, TargetCandidate>>; existingIds: Set<string> }> {
   const db = tenantDb(knex, tenant);
 
   const additionalQuery = db.table('contact_additional_email_addresses as caea');
@@ -341,7 +350,6 @@ async function loadContactsByClientAndEmail(
         full_name: string | null;
         email: string | null;
       }>('contacts')
-      .whereNotNull('client_id')
       .select('contact_name_id', 'client_id', 'full_name', 'email'),
     additionalQuery
       .whereNotNull('c.client_id')
@@ -362,7 +370,8 @@ async function loadContactsByClientAndEmail(
     >,
   ]);
 
-  const map = new Map<string, Map<string, TargetCandidate>>();
+  const byClientEmail = new Map<string, Map<string, TargetCandidate>>();
+  const existingIds = new Set<string>();
   const add = (
     clientId: string | null,
     rawEmail: string | null,
@@ -373,10 +382,10 @@ async function loadContactsByClientAndEmail(
     const email = normalizeText(rawEmail);
     if (!email) return;
     const compositeKey = `${clientId}\0${email}`;
-    let targets = map.get(compositeKey);
+    let targets = byClientEmail.get(compositeKey);
     if (!targets) {
       targets = new Map<string, TargetCandidate>();
-      map.set(compositeKey, targets);
+      byClientEmail.set(compositeKey, targets);
     }
     if (!targets.has(contactId)) {
       targets.set(contactId, {
@@ -388,6 +397,7 @@ async function loadContactsByClientAndEmail(
   };
 
   for (const row of primaryRows) {
+    existingIds.add(row.contact_name_id);
     add(row.client_id, row.email, row.contact_name_id, row.full_name);
   }
   for (const row of additionalRows) {
@@ -399,35 +409,36 @@ async function loadContactsByClientAndEmail(
     );
   }
 
-  return map;
+  return { byClientEmail, existingIds };
 }
 
 async function loadProductsBySku(
   knex: Knex,
   tenant: string
-): Promise<Map<string, TargetCandidate[]>> {
+): Promise<{ bySku: Map<string, TargetCandidate[]>; existingIds: Set<string> }> {
   const db = tenantDb(knex, tenant);
   const rows = await db
     .table<{ service_id: string; service_name: string | null; sku: string | null; item_kind: string }>('service_catalog')
     .where('item_kind', 'product')
-    .whereNotNull('sku')
     .select('service_id', 'service_name', 'sku');
 
-  const map = new Map<string, TargetCandidate[]>();
+  const bySku = new Map<string, TargetCandidate[]>();
+  const existingIds = new Set<string>();
   for (const row of rows) {
+    existingIds.add(row.service_id);
     if (typeof row.sku !== 'string') continue;
     // Matches Postgres btrim(sku) exactly as findProductBySkuCore does.
     const trimmed = row.sku.replace(/^ +| +$/g, '');
     if (!trimmed) continue;
-    const list = map.get(trimmed) ?? [];
+    const list = bySku.get(trimmed) ?? [];
     list.push({
       entityType: 'product',
       entityId: row.service_id,
       ...(row.service_name ? { displayName: row.service_name } : {}),
     });
-    map.set(trimmed, list);
+    bySku.set(trimmed, list);
   }
-  return map;
+  return { bySku, existingIds };
 }
 
 async function loadAssetTagClaims(
@@ -524,6 +535,10 @@ function applyIntraBatchAssetTagCollisions(
   const byTag = new Map<string, StagedReconciliationDecision[]>();
   for (const decision of assetDecisions) {
     if (decision.outcome === 'skipped') continue;
+    // An operator who chose `create_new` on a colliding asset tag opts into
+    // allocating a fresh tenant sequence tag at apply time, so this record
+    // does not compete for the supplied tag.
+    if (decision.conflictResolution?.action === 'create_new') continue;
     const rawTag = extractSuppliedAssetTag(decision.payload);
     if (!rawTag) continue;
     const normalized = normalizeAssetTag(rawTag);
@@ -876,7 +891,8 @@ export async function computeReconciliationPlan(
         'namespace',
         'payload',
         'custom_field_values',
-        'importer_wins_fields'
+        'importer_wins_fields',
+        'conflict_resolution'
       ),
     loadIdentityMappingsForJob(knex, tenant, migrationJobId),
   ]);
@@ -884,7 +900,11 @@ export async function computeReconciliationPlan(
   const stagedByEntity = new Map<string, StagedRecordRow[]>();
   const stagedMetaById = new Map<
     string,
-    { customFieldValues: Record<string, unknown>; importerWinsFields: ReadonlySet<string> }
+    {
+      customFieldValues: Record<string, unknown>;
+      importerWinsFields: ReadonlySet<string>;
+      conflictResolution: MigrationConflictResolution | null;
+    }
   >();
   for (const row of stagedRows) {
     const list = stagedByEntity.get(row.entity_type) ?? [];
@@ -893,6 +913,7 @@ export async function computeReconciliationPlan(
     stagedMetaById.set(row.migration_staged_record_id, {
       customFieldValues: parseJsonObject(row.custom_field_values),
       importerWinsFields: parseImporterWinsFields(row.importer_wins_fields),
+      conflictResolution: parseConflictResolution(row.conflict_resolution),
     });
   }
 
@@ -903,36 +924,73 @@ export async function computeReconciliationPlan(
   const hasProducts = (stagedByEntity.get('products')?.length ?? 0) > 0;
 
   const [
-    clientsByName,
-    locationsByClient,
-    contactsByClientEmail,
+    clientsIndex,
+    locationsIndex,
+    contactsIndex,
     assetIndex,
     assetTagClaims,
-    productsBySku,
+    productsIndex,
   ] = await Promise.all([
     hasOrganizations || hasContacts
       ? loadClientsByNormalizedName(knex, tenant)
-      : Promise.resolve(new Map<string, TargetCandidate[]>()),
+      : Promise.resolve({ byName: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
     hasLocations
       ? loadLocationsByClientId(knex, tenant)
-      : Promise.resolve(new Map<string, LocationIndexEntry[]>()),
+      : Promise.resolve({ byClient: new Map<string, LocationIndexEntry[]>(), existingIds: new Set<string>() }),
     hasContacts
       ? loadContactsByClientAndEmail(knex, tenant)
-      : Promise.resolve(new Map<string, Map<string, TargetCandidate>>()),
+      : Promise.resolve({ byClientEmail: new Map<string, Map<string, TargetCandidate>>(), existingIds: new Set<string>() }),
     hasAssets ? loadAssetMatchIndex(knex, tenant) : Promise.resolve(null),
     hasAssets
       ? loadAssetTagClaims(knex, tenant)
       : Promise.resolve(new Map<string, AssetTagClaimEntry>()),
     hasProducts
       ? loadProductsBySku(knex, tenant)
-      : Promise.resolve(new Map<string, TargetCandidate[]>()),
+      : Promise.resolve({ bySku: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
   ]);
+
+  const clientsByName = clientsIndex.byName;
+  const locationsByClient = locationsIndex.byClient;
+  const contactsByClientEmail = contactsIndex.byClientEmail;
+  const productsBySku = productsIndex.bySku;
+
+  const targetRowExists = (entityType: string, targetEntityType: string, targetEntityId: string): boolean => {
+    const expected = expectedTargetEntityTypeForStagedEntity(entityType);
+    if (!expected || targetEntityType !== expected) return false;
+    switch (entityType) {
+      case 'organizations':
+        return clientsIndex.existingIds.has(targetEntityId);
+      case 'locations':
+        return locationsIndex.existingIds.has(targetEntityId);
+      case 'contacts':
+        return contactsIndex.existingIds.has(targetEntityId);
+      case 'assets':
+        return Boolean(assetIndex?.assetsById.has(targetEntityId));
+      case 'products':
+        return productsIndex.existingIds.has(targetEntityId);
+      default:
+        return false;
+    }
+  };
 
   // Propagates resolved package_record_id -> existing target id to downstream entities.
   const plannedOrgClientIdByPackageRecordId = new Map<string, string>();
   const plannedLocationIdByPackageRecordId = new Map<string, string>();
   const plannedContactIdByPackageRecordId = new Map<string, string>();
   const plannedDocumentIdByPackageRecordId = new Map<string, string>();
+
+  const propagatePlannedTarget = (entityType: string, packageRecordId: string, targetEntityId: string | null) => {
+    if (!targetEntityId) return;
+    if (entityType === 'organizations') {
+      plannedOrgClientIdByPackageRecordId.set(packageRecordId, targetEntityId);
+    } else if (entityType === 'locations') {
+      plannedLocationIdByPackageRecordId.set(packageRecordId, targetEntityId);
+    } else if (entityType === 'contacts') {
+      plannedContactIdByPackageRecordId.set(packageRecordId, targetEntityId);
+    } else if (entityType === 'documents') {
+      plannedDocumentIdByPackageRecordId.set(packageRecordId, targetEntityId);
+    }
+  };
 
   const decisions: StagedReconciliationDecision[] = [];
   const decisionsByEntity = new Map<string, StagedReconciliationDecision[]>();
@@ -954,6 +1012,7 @@ export async function computeReconciliationPlan(
       const payload = parseJsonObject(row.payload);
       const meta = stagedMetaById.get(row.migration_staged_record_id);
       const customFieldValues = meta?.customFieldValues ?? {};
+      const conflictResolution = meta?.conflictResolution ?? null;
       const identityHit = identityMappings.get(row.migration_staged_record_id);
 
       let result: Pick<
@@ -969,132 +1028,199 @@ export async function computeReconciliationPlan(
           targetEntityId: identityHit.targetEntityId,
           conflictCandidates: [],
         };
-        if (entityType === 'organizations' && identityHit.targetEntityId) {
-          plannedOrgClientIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
-        } else if (entityType === 'locations' && identityHit.targetEntityId) {
-          plannedLocationIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
-        } else if (entityType === 'contacts' && identityHit.targetEntityId) {
-          plannedContactIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
-        } else if (entityType === 'documents' && identityHit.targetEntityId) {
-          plannedDocumentIdByPackageRecordId.set(row.package_record_id, identityHit.targetEntityId);
-        }
-      } else if (entityType === 'organizations') {
-        const normName = normalizeText(payload.name);
-        const matched = normName ? clientsByName.get(normName) ?? [] : [];
-        result = resolveUniqueOrConflict('name', matched) ?? newDecisionBase();
-        if (result.outcome === 'matched' && result.targetEntityId) {
-          plannedOrgClientIdByPackageRecordId.set(row.package_record_id, result.targetEntityId);
-        }
-      } else if (entityType === 'locations') {
-        const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
-        const clientId = orgPkgId ? plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null : null;
-        const normName = normalizeLocationField(payload.name);
-        const normAddr1 = normalizeLocationField(payload.address_line1);
-
-        if (clientId && normName && normAddr1) {
-          const normCity = normalizeLocationField(payload.city);
-          const normCountry = normalizeLocationField(payload.country_code);
-          const normPostal = normalizeLocationField(payload.postal_code);
-          const candidates = (locationsByClient.get(clientId) ?? [])
-            .filter((loc) => {
-              if (loc.normName !== normName) return false;
-              if (loc.normAddressLine1 !== normAddr1) return false;
-              if (normCity && loc.normCity !== normCity) return false;
-              if (normCountry && loc.normCountryCode !== normCountry) return false;
-              if (normPostal && loc.normPostalCode && loc.normPostalCode !== normPostal) return false;
-              return true;
-            })
-            .map<TargetCandidate>((loc) => ({
-              entityType: 'client_location',
-              entityId: loc.locationId,
-              ...(loc.displayName ? { displayName: loc.displayName } : {}),
-            }));
-          result = resolveUniqueOrConflict('name_and_address', candidates) ?? newDecisionBase();
-          if (result.outcome === 'matched' && result.targetEntityId) {
-            plannedLocationIdByPackageRecordId.set(row.package_record_id, result.targetEntityId);
-          }
-        } else {
-          result = newDecisionBase();
-        }
-      } else if (entityType === 'contacts') {
-        const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
-        let clientId: string | null = null;
-        if (orgPkgId) {
-          clientId = plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null;
-        } else {
-          const carriedClientName = readCarriedClientName(payload);
-          if (carriedClientName) {
-            const nameKey = normalizeText(carriedClientName);
-            const matches = nameKey ? clientsByName.get(nameKey) ?? [] : [];
-            clientId = matches.length === 1 ? matches[0].entityId : defaultClientId;
-          } else {
-            clientId = defaultClientId;
-          }
-        }
-
-        const normEmail = normalizeText(payload.email);
-        if (clientId && normEmail) {
-          const matchedMap = contactsByClientEmail.get(`${clientId}\0${normEmail}`);
-          const candidates = matchedMap ? [...matchedMap.values()] : [];
-          result = resolveUniqueOrConflict('email', candidates) ?? newDecisionBase();
-          if (result.outcome === 'matched' && result.targetEntityId) {
-            plannedContactIdByPackageRecordId.set(row.package_record_id, result.targetEntityId);
-          }
-        } else {
-          result = newDecisionBase();
-        }
-      } else if (entityType === 'assets') {
-        const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
-        const clientId = orgPkgId
-          ? plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null
-          : defaultClientId;
-        const candidate = extractStagedAssetCandidate(payload, customFieldValues, clientId);
-        const match = assetIndex ? matchAssetFromIndex(assetIndex, candidate) : null;
-        if (match?.outcome === 'matched') {
-          result = {
-            outcome: 'matched',
-            matchKey: match.matchKey,
-            targetEntityType: 'asset',
-            targetEntityId: match.assetId,
-            conflictCandidates: [],
-          };
-        } else if (match?.outcome === 'conflict') {
-          result = {
-            outcome: 'conflict',
-            matchKey: match.matchKey,
-            targetEntityType: null,
-            targetEntityId: null,
-            conflictCandidates: match.candidates,
-          };
-        } else {
-          result = newDecisionBase();
-        }
-
-        // Check supplied asset_tag against existing assets and durable tag claims.
-        const tagConflictCandidates = detectExternalAssetTagCollision(
-          candidate.assetTag ?? null,
-          result.outcome,
-          result.targetEntityId,
-          assetIndex,
-          assetTagClaims
-        );
-        if (tagConflictCandidates) {
-          result = {
-            outcome: 'conflict',
-            matchKey: 'asset_tag',
-            targetEntityType: null,
-            targetEntityId: null,
-            conflictCandidates: tagConflictCandidates,
-          };
-        }
-      } else if (entityType === 'products') {
-        const normalizedSku = normalizeProductSku(
-          typeof payload.sku === 'string' ? payload.sku : null
-        );
-        const matched = normalizedSku ? productsBySku.get(normalizedSku) ?? [] : [];
-        result = resolveUniqueOrConflict('sku', matched) ?? newDecisionBase();
+        propagatePlannedTarget(entityType, row.package_record_id, identityHit.targetEntityId);
       } else {
-        result = newDecisionBase();
+        // Evaluate automatic reconciliation first so we retain the match key
+        // and fallback candidates even when an operator resolution is applied.
+        let assetCandidate: AssetMatchCandidate | null = null;
+        if (entityType === 'organizations') {
+          const normName = normalizeText(payload.name);
+          const matched = normName ? clientsByName.get(normName) ?? [] : [];
+          result = resolveUniqueOrConflict('name', matched) ?? newDecisionBase();
+        } else if (entityType === 'locations') {
+          const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
+          const clientId = orgPkgId ? plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null : null;
+          const normName = normalizeLocationField(payload.name);
+          const normAddr1 = normalizeLocationField(payload.address_line1);
+
+          if (clientId && normName && normAddr1) {
+            const normCity = normalizeLocationField(payload.city);
+            const normCountry = normalizeLocationField(payload.country_code);
+            const normPostal = normalizeLocationField(payload.postal_code);
+            const candidates = (locationsByClient.get(clientId) ?? [])
+              .filter((loc) => {
+                if (loc.normName !== normName) return false;
+                if (loc.normAddressLine1 !== normAddr1) return false;
+                if (normCity && loc.normCity !== normCity) return false;
+                if (normCountry && loc.normCountryCode !== normCountry) return false;
+                if (normPostal && loc.normPostalCode && loc.normPostalCode !== normPostal) return false;
+                return true;
+              })
+              .map<TargetCandidate>((loc) => ({
+                entityType: 'client_location',
+                entityId: loc.locationId,
+                ...(loc.displayName ? { displayName: loc.displayName } : {}),
+              }));
+            result = resolveUniqueOrConflict('name_and_address', candidates) ?? newDecisionBase();
+          } else {
+            result = newDecisionBase();
+          }
+        } else if (entityType === 'contacts') {
+          const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
+          let clientId: string | null = null;
+          if (orgPkgId) {
+            clientId = plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null;
+          } else {
+            const carriedClientName = readCarriedClientName(payload);
+            if (carriedClientName) {
+              const nameKey = normalizeText(carriedClientName);
+              const matches = nameKey ? clientsByName.get(nameKey) ?? [] : [];
+              clientId = matches.length === 1 ? matches[0].entityId : defaultClientId;
+            } else {
+              clientId = defaultClientId;
+            }
+          }
+
+          const normEmail = normalizeText(payload.email);
+          if (clientId && normEmail) {
+            const matchedMap = contactsByClientEmail.get(`${clientId}\0${normEmail}`);
+            const candidates = matchedMap ? [...matchedMap.values()] : [];
+            result = resolveUniqueOrConflict('email', candidates) ?? newDecisionBase();
+          } else {
+            result = newDecisionBase();
+          }
+        } else if (entityType === 'assets') {
+          const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
+          const clientId = orgPkgId
+            ? plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null
+            : defaultClientId;
+          assetCandidate = extractStagedAssetCandidate(payload, customFieldValues, clientId);
+          const match = assetIndex ? matchAssetFromIndex(assetIndex, assetCandidate) : null;
+          if (match?.outcome === 'matched') {
+            result = {
+              outcome: 'matched',
+              matchKey: match.matchKey,
+              targetEntityType: 'asset',
+              targetEntityId: match.assetId,
+              conflictCandidates: [],
+            };
+          } else if (match?.outcome === 'conflict') {
+            result = {
+              outcome: 'conflict',
+              matchKey: match.matchKey,
+              targetEntityType: null,
+              targetEntityId: null,
+              conflictCandidates: match.candidates,
+            };
+          } else {
+            result = newDecisionBase();
+          }
+
+          // Check supplied asset_tag against existing assets and durable tag claims
+          // unless the operator explicitly resolved as create_new (fresh tag) or skip.
+          if (conflictResolution?.action !== 'create_new' && conflictResolution?.action !== 'skip') {
+            const tagConflictCandidates = detectExternalAssetTagCollision(
+              assetCandidate.assetTag ?? null,
+              result.outcome,
+              result.targetEntityId,
+              assetIndex,
+              assetTagClaims
+            );
+            if (tagConflictCandidates) {
+              result = {
+                outcome: 'conflict',
+                matchKey: 'asset_tag',
+                targetEntityType: null,
+                targetEntityId: null,
+                conflictCandidates: tagConflictCandidates,
+              };
+            }
+          }
+        } else if (entityType === 'products') {
+          const normalizedSku = normalizeProductSku(
+            typeof payload.sku === 'string' ? payload.sku : null
+          );
+          const matched = normalizedSku ? productsBySku.get(normalizedSku) ?? [] : [];
+          result = resolveUniqueOrConflict('sku', matched) ?? newDecisionBase();
+        } else {
+          result = newDecisionBase();
+        }
+
+        // Honour persisted operator conflict resolution after identity mapping check.
+        if (conflictResolution) {
+          if (conflictResolution.action === 'skip') {
+            result = {
+              outcome: 'skipped',
+              matchKey: null,
+              targetEntityType: null,
+              targetEntityId: null,
+              conflictCandidates: [],
+            };
+          } else if (conflictResolution.action === 'create_new') {
+            result = {
+              outcome: 'new',
+              matchKey: null,
+              targetEntityType: null,
+              targetEntityId: null,
+              conflictCandidates: [],
+            };
+          } else if (conflictResolution.action === 'match') {
+            const exists = targetRowExists(
+              entityType,
+              conflictResolution.targetEntityType,
+              conflictResolution.targetEntityId
+            );
+            if (!exists) {
+              // Fail fast: target row was deleted or is incompatible — fall back to conflict
+              // so apply never runs against a missing row.
+              const fallbackCandidates: MigrationConflictCandidate[] =
+                result.outcome === 'conflict'
+                  ? result.conflictCandidates
+                  : result.outcome === 'matched' && result.targetEntityType && result.targetEntityId
+                    ? [{ entityType: result.targetEntityType, entityId: result.targetEntityId }]
+                    : [];
+              result = {
+                outcome: 'conflict',
+                matchKey: result.matchKey,
+                targetEntityType: null,
+                targetEntityId: null,
+                conflictCandidates: fallbackCandidates,
+              };
+            } else {
+              result = {
+                outcome: 'matched',
+                matchKey: result.matchKey,
+                targetEntityType: conflictResolution.targetEntityType,
+                targetEntityId: conflictResolution.targetEntityId,
+                conflictCandidates: [],
+              };
+              // If the operator matched an asset OTHER than the owner of the supplied
+              // colliding asset_tag, surface the tag collision cleanly so apply cannot fail.
+              if (entityType === 'assets' && assetCandidate) {
+                const tagConflictCandidates = detectExternalAssetTagCollision(
+                  assetCandidate.assetTag ?? null,
+                  'matched',
+                  result.targetEntityId,
+                  assetIndex,
+                  assetTagClaims
+                );
+                if (tagConflictCandidates) {
+                  result = {
+                    outcome: 'conflict',
+                    matchKey: 'asset_tag',
+                    targetEntityType: null,
+                    targetEntityId: null,
+                    conflictCandidates: tagConflictCandidates,
+                  };
+                }
+              }
+            }
+          }
+        }
+
+        if (result.outcome === 'matched' && result.targetEntityId) {
+          propagatePlannedTarget(entityType, row.package_record_id, result.targetEntityId);
+        }
       }
 
       const decision: StagedReconciliationDecision = {
@@ -1103,6 +1229,7 @@ export async function computeReconciliationPlan(
         packageRecordId: row.package_record_id,
         payload,
         ...result,
+        conflictResolution,
         fieldDifferences: [],
       };
       decisions.push(decision);

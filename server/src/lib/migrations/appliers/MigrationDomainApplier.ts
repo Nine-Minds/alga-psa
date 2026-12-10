@@ -15,7 +15,7 @@ import {
   type MigrationMatchKey,
   type MigrationPlannedOutcome,
 } from '../types';
-import { parseImporterWinsFields } from '../reconciliationEnrichment';
+import { parseConflictResolution, parseImporterWinsFields } from '../reconciliationEnrichment';
 import { ApplierContext } from './context';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import type { EntityApplier, StagedApplierMetadata } from './entityAppliers';
@@ -259,6 +259,7 @@ export class MigrationDomainApplier {
               plannedTargetEntityType: (staged.planned_target_entity_type as string | null | undefined) ?? null,
               plannedTargetEntityId: (staged.planned_target_entity_id as string | null | undefined) ?? null,
               importerWinsFields: [...parseImporterWinsFields(staged.importer_wins_fields)],
+              conflictResolution: parseConflictResolution(staged.conflict_resolution),
             };
             const quiet = context.targetPolicies?.pauseDispatch && ['organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets'].includes(entityType);
             // A savepoint rolls back partial domain writes and clears a failed SQL transaction before

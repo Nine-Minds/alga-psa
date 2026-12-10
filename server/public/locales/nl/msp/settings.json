@@ -2670,7 +2670,12 @@
         "cleanPreflightRequired": "Alleen een taak met een geslaagde voorafgaande controle kan worden uitgevoerd. Voer eerst de controle uit.",
         "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven.",
         "sourceTypeNotAllowed": "Dit bestandstype kan niet als migratiebron worden gebruikt. Upload CSV-, XLSX-, OData-JSON- of .amp-bestanden.",
-        "uploadInterrupted": "De upload is voor het einde onderbroken. Selecteer de bestanden opnieuw en probeer het nog eens."
+        "uploadInterrupted": "De upload is voor het einde onderbroken. Selecteer de bestanden opnieuw en probeer het nog eens.",
+        "unresolvedConflicts": "Alle afstemmingsconflicten moeten worden opgelost voordat de migratie kan worden gestart.",
+        "stagedRecordNotFound": "Klaargezet migratierecord niet gevonden.",
+        "invalidConflictResolution": "Ongeldige conflictoplossing.",
+        "conflictResolutionState": "Conflictoplossingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
+        "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -2689,7 +2694,10 @@
           "runFailed": "De voorcontrole kon niet worden uitgevoerd.",
           "startMigration": "De migratie kon niet worden gestart.",
           "downloadCsv": "Het CSV-bestand van de voorcontrole kon niet worden gedownload.",
-          "downloadJson": "Het JSON-bestand van de voorcontrole kon niet worden gedownload."
+          "downloadJson": "Het JSON-bestand van de voorcontrole kon niet worden gedownload.",
+          "loadRecords": "Kan klaargezette afstemmingsrecords niet laden.",
+          "resolveConflict": "Kan conflictoplossing niet opslaan.",
+          "updateImporterWins": "Kan veldoverschrijving niet bijwerken."
         },
         "running": "Voorcontrole wordt uitgevoerd…",
         "runAgain": "Voorcontrole opnieuw uitvoeren",
@@ -2719,7 +2727,101 @@
         "runMigration": "Migratie uitvoeren",
         "recordsAffected_one": "{{count}} betrokken record",
         "recordsAffected_other": "{{count}} betrokken records",
-        "sampleRecords": "Voorbeeldrecords:"
+        "sampleRecords": "Voorbeeldrecords:",
+        "blockedWithConflicts_one": "De migratie kan niet worden uitgevoerd: {{count}} onopgelost conflict moet eerst worden opgelost.",
+        "blockedWithConflicts_other": "De migratie kan niet worden uitgevoerd: {{count}} onopgeloste conflicten moeten eerst worden opgelost.",
+        "outcomes": {
+          "conflict": "Conflicten",
+          "matched": "Gekoppeld",
+          "new": "Nieuw",
+          "skipped": "Overgeslagen"
+        },
+        "matchKeys": {
+          "identity_mapping": "Al gemigreerd",
+          "serial": "Serienummer",
+          "mac": "MAC-adres",
+          "asset_tag": "Asset-tag",
+          "hostname_or_name": "Hostnaam / naam",
+          "email": "E-mail",
+          "name": "Naam",
+          "name_and_address": "Naam & adres",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-beheerd",
+          "importer_owned": "Import-beheerd",
+          "fill_empty": "Leeg aanvullen"
+        },
+        "fieldResolution": {
+          "keep_existing": "Bestaande behouden",
+          "apply_incoming": "Inkomende gebruiken"
+        },
+        "fields": {
+          "name": "Naam",
+          "serial_number": "Serienummer",
+          "manufacturer": "Fabrikant",
+          "model": "Model",
+          "asset_tag": "Asset-tag",
+          "purchase_date": "Aankoopdatum",
+          "warranty_end_date": "Einddatum garantie",
+          "purchase_cost": "Aankoopprijs",
+          "purchase_cost_currency": "Aankoopvaluta",
+          "order_number": "Bestelnummer",
+          "vendor_id": "Leverancier",
+          "notes_document_id": "Notitiedocument",
+          "location_id": "Locatie",
+          "contact_name_id": "Toegewezen contactpersoon",
+          "status": "Status",
+          "url": "Website",
+          "phone": "Telefoon",
+          "client_since": "Klant sinds",
+          "address_line2": "Adresregel 2",
+          "state_province": "Provincie / Regio",
+          "postal_code": "Postcode",
+          "role": "Functie / Rol",
+          "work_phone": "Werktelefoon",
+          "mobile_phone": "Mobiele telefoon",
+          "customAttribute": "Aangepast veld: {{name}}"
+        },
+        "records": {
+          "title": "Afstemmingsvoorbeeld",
+          "description": "Bekijk elk klaargezet record per geplande uitkomst, los conflicten op en kies veldoverschrijvingen voordat u de migratie start.",
+          "allEntities": "Alle entiteiten",
+          "noConflicts": "Geen onopgeloste conflicten.",
+          "emptyGroup": "Geen klaargezette records in deze groep.",
+          "columns": {
+            "record": "Record",
+            "matchKey": "Koppelsleutel",
+            "target": "Doelrecord",
+            "competingTargets": "Concurrerende records",
+            "actions": "Acties"
+          },
+          "stagedRecordBadge": "Klaargezet record",
+          "tagClaimBadge": "Tag-claim",
+          "chooseTargetPlaceholder": "Kies doel…",
+          "useTarget": "Doel gebruiken",
+          "createNew": "Nieuw aanmaken",
+          "skipRecord": "Overslaan",
+          "resetResolution": "Oplossing herstellen",
+          "resolvedMatched": "Opgelost: doel gekoppeld",
+          "resolvedCreateNew": "Opgelost: nieuw aanmaken",
+          "resolvedSkipped": "Opgelost: overgeslagen",
+          "fieldDifferencesCount_one": "{{count}} veldverschil",
+          "fieldDifferencesCount_other": "{{count}} veldverschillen",
+          "diffColumns": {
+            "field": "Veld",
+            "existing": "Bestaand",
+            "incoming": "Inkomend",
+            "ownership": "Eigenaarschap",
+            "resolution": "Toepassing",
+            "override": "Overschrijving"
+          },
+          "emptyValue": "Leeg",
+          "importerWins": "Import wint",
+          "showingCount": "{{shown}} van {{total}} weergegeven",
+          "loadMore": "Meer laden",
+          "loadingMore": "Laden…"
+        }
       },
       "run": {
         "queued": "Migratie in wachtrij",
@@ -3139,8 +3241,8 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
         "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
-        "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Corrigeer de brongegevens voordat u toepast.",
-        "ASSET_TAG_CONFLICT": "Records met conflicterende assettags ({{entity}}): {{count}}. Corrigeer de brongegevens voordat u toepast."
+        "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
+        "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast."
       },
       "failures": {
         "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",

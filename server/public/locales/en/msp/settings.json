@@ -2670,7 +2670,12 @@
         "cleanPreflightRequired": "Only a job with a clean preflight can run. Preflight it first.",
         "schedulingFailed": "Migration job scheduling completed without returning a job id.",
         "sourceTypeNotAllowed": "That file type cannot be used as a migration source. Upload CSV, XLSX, OData JSON or .amp files.",
-        "uploadInterrupted": "The upload was interrupted before it finished. Select the files again and retry."
+        "uploadInterrupted": "The upload was interrupted before it finished. Select the files again and retry.",
+        "unresolvedConflicts": "All reconciliation conflicts must be resolved before running the migration.",
+        "stagedRecordNotFound": "Staged migration record not found.",
+        "invalidConflictResolution": "Invalid conflict resolution.",
+        "conflictResolutionState": "Conflict resolutions cannot change while the job is {{state}}.",
+        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}."
       },
       "carried": {
         "title": "History retained",
@@ -2689,7 +2694,10 @@
           "runFailed": "Preflight failed to run.",
           "startMigration": "Failed to start the migration.",
           "downloadCsv": "Failed to download the preflight CSV.",
-          "downloadJson": "Failed to download the preflight JSON."
+          "downloadJson": "Failed to download the preflight JSON.",
+          "loadRecords": "Failed to load staged reconciliation records.",
+          "resolveConflict": "Failed to save conflict resolution.",
+          "updateImporterWins": "Failed to update field override."
         },
         "running": "Preflight running…",
         "runAgain": "Run preflight again",
@@ -2719,7 +2727,101 @@
         "runMigration": "Run migration",
         "recordsAffected_one": "{{count}} record affected",
         "recordsAffected_other": "{{count}} records affected",
-        "sampleRecords": "Sample records:"
+        "sampleRecords": "Sample records:",
+        "blockedWithConflicts_one": "The migration cannot run: {{count}} unresolved conflict must be resolved first.",
+        "blockedWithConflicts_other": "The migration cannot run: {{count}} unresolved conflicts must be resolved first.",
+        "outcomes": {
+          "conflict": "Conflicts",
+          "matched": "Matched",
+          "new": "New",
+          "skipped": "Skipped"
+        },
+        "matchKeys": {
+          "identity_mapping": "Already migrated",
+          "serial": "Serial number",
+          "mac": "MAC address",
+          "asset_tag": "Asset tag",
+          "hostname_or_name": "Hostname / name",
+          "email": "Email",
+          "name": "Name",
+          "name_and_address": "Name & address",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-owned",
+          "importer_owned": "Importer-owned",
+          "fill_empty": "Fill empty"
+        },
+        "fieldResolution": {
+          "keep_existing": "Keep existing",
+          "apply_incoming": "Use incoming"
+        },
+        "fields": {
+          "name": "Name",
+          "serial_number": "Serial number",
+          "manufacturer": "Manufacturer",
+          "model": "Model",
+          "asset_tag": "Asset tag",
+          "purchase_date": "Purchase date",
+          "warranty_end_date": "Warranty end date",
+          "purchase_cost": "Purchase cost",
+          "purchase_cost_currency": "Purchase currency",
+          "order_number": "Order number",
+          "vendor_id": "Vendor",
+          "notes_document_id": "Notes document",
+          "location_id": "Location",
+          "contact_name_id": "Assigned contact",
+          "status": "Status",
+          "url": "Website",
+          "phone": "Phone",
+          "client_since": "Client since",
+          "address_line2": "Address line 2",
+          "state_province": "State / Province",
+          "postal_code": "Postal code",
+          "role": "Role / Title",
+          "work_phone": "Work phone",
+          "mobile_phone": "Mobile phone",
+          "customAttribute": "Custom field: {{name}}"
+        },
+        "records": {
+          "title": "Reconciliation preview",
+          "description": "Inspect each staged record by planned outcome, resolve conflicts, and choose per-field overrides before running the migration.",
+          "allEntities": "All entities",
+          "noConflicts": "No unresolved conflicts.",
+          "emptyGroup": "No staged records in this group.",
+          "columns": {
+            "record": "Record",
+            "matchKey": "Match key",
+            "target": "Target record",
+            "competingTargets": "Competing records",
+            "actions": "Actions"
+          },
+          "stagedRecordBadge": "Staged record",
+          "tagClaimBadge": "Tag claim",
+          "chooseTargetPlaceholder": "Choose target…",
+          "useTarget": "Use target",
+          "createNew": "Create new",
+          "skipRecord": "Skip",
+          "resetResolution": "Reset resolution",
+          "resolvedMatched": "Resolved: matched target",
+          "resolvedCreateNew": "Resolved: create new",
+          "resolvedSkipped": "Resolved: skipped",
+          "fieldDifferencesCount_one": "{{count}} field difference",
+          "fieldDifferencesCount_other": "{{count}} field differences",
+          "diffColumns": {
+            "field": "Field",
+            "existing": "Existing",
+            "incoming": "Incoming",
+            "ownership": "Ownership",
+            "resolution": "Resolution",
+            "override": "Override"
+          },
+          "emptyValue": "Empty",
+          "importerWins": "Importer wins",
+          "showingCount": "Showing {{shown}} of {{total}}",
+          "loadMore": "Load more",
+          "loadingMore": "Loading…"
+        }
       },
       "run": {
         "queued": "Migration queued",
@@ -3139,8 +3241,8 @@
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Location records missing required address fields: {{count}}.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0.",
-        "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Fix the source data before applying.",
-        "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Fix the source data before applying."
+        "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.",
+        "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying."
       },
       "failures": {
         "memoryLimit": "This import needed more memory than one conversion may use. Split the export into smaller files and try again.",

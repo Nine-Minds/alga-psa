@@ -11,8 +11,12 @@ import {
 } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import type {
   MigrationEntityProgress,
+  MigrationFieldOwnership,
+  MigrationFieldResolution,
   MigrationJobState,
+  MigrationMatchKey,
   MigrationOutcomeClaim,
+  MigrationPlannedOutcome,
   MigrationSkipProvenance,
 } from '@/lib/migrations/types';
 
@@ -402,7 +406,19 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
   'Migration job scheduling completed without returning a job id.': {
     key: 'importExport.migration.errors.schedulingFailed',
     defaultValue: 'Migration job scheduling completed without returning a job id.',
-  }
+  },
+  'All reconciliation conflicts must be resolved before running the migration.': {
+    key: 'importExport.migration.errors.unresolvedConflicts',
+    defaultValue: 'All reconciliation conflicts must be resolved before running the migration.',
+  },
+  'Staged migration record not found': {
+    key: 'importExport.migration.errors.stagedRecordNotFound',
+    defaultValue: 'Staged migration record not found.',
+  },
+  'Invalid conflict resolution.': {
+    key: 'importExport.migration.errors.invalidConflictResolution',
+    defaultValue: 'Invalid conflict resolution.',
+  },
 };
 
 /** Keep error state untranslated so existing errors follow locale changes. */
@@ -426,6 +442,8 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
     { pattern: /^Configuration cannot change while the job is (\w+)\.$/, key: 'configurationState', defaultValue: 'Configuration cannot change while the job is {{state}}.' },
     { pattern: /^Job in state (\w+) cannot be preflighted\.$/, key: 'preflightState', defaultValue: 'A job in state {{state}} cannot be preflighted.' },
     { pattern: /^Job in state (\w+) cannot be cancelled\.$/, key: 'cancelState', defaultValue: 'A job in state {{state}} cannot be cancelled.' },
+    { pattern: /^Conflict resolutions cannot change while the job is (\w+)\.$/, key: 'conflictResolutionState', defaultValue: 'Conflict resolutions cannot change while the job is {{state}}.' },
+    { pattern: /^Field overrides cannot change while the job is (\w+)\.$/, key: 'fieldOverrideState', defaultValue: 'Field overrides cannot change while the job is {{state}}.' },
   ];
   for (const entry of stateErrors) {
     const match = error.message.match(entry.pattern);
@@ -842,10 +860,121 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Location records missing required address fields: {{count}}.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
-  RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Fix the source data before applying.',
-  ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Fix the source data before applying.',
+  RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
+  ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
 };
+
+export const MIGRATION_MATCH_KEY_LABELS: Record<MigrationMatchKey, string> = {
+  identity_mapping: 'Already migrated',
+  serial: 'Serial number',
+  mac: 'MAC address',
+  asset_tag: 'Asset tag',
+  hostname_or_name: 'Hostname / name',
+  email: 'Email',
+  name: 'Name',
+  name_and_address: 'Name & address',
+  sku: 'SKU',
+};
+
+export function migrationMatchKeyLabel(
+  matchKey: MigrationMatchKey | null | undefined,
+  translate: MigrationTranslate
+): string | null {
+  if (!matchKey || !Object.hasOwn(MIGRATION_MATCH_KEY_LABELS, matchKey)) return null;
+  return translate(`importExport.migration.preflight.matchKeys.${matchKey}`, {
+    defaultValue: MIGRATION_MATCH_KEY_LABELS[matchKey],
+  });
+}
+
+export const MIGRATION_OUTCOME_LABELS: Record<MigrationPlannedOutcome, string> = {
+  conflict: 'Conflicts',
+  matched: 'Matched',
+  new: 'New',
+  skipped: 'Skipped',
+};
+
+export function migrationOutcomeLabel(
+  outcome: MigrationPlannedOutcome,
+  translate: MigrationTranslate
+): string {
+  return translate(`importExport.migration.preflight.outcomes.${outcome}`, {
+    defaultValue: MIGRATION_OUTCOME_LABELS[outcome],
+  });
+}
+
+export const MIGRATION_FIELD_OWNERSHIP_LABELS: Record<MigrationFieldOwnership, string> = {
+  rmm_owned: 'RMM-owned',
+  importer_owned: 'Importer-owned',
+  fill_empty: 'Fill empty',
+};
+
+export function migrationFieldOwnershipLabel(
+  ownership: MigrationFieldOwnership,
+  translate: MigrationTranslate
+): string {
+  return translate(`importExport.migration.preflight.fieldOwnership.${ownership}`, {
+    defaultValue: MIGRATION_FIELD_OWNERSHIP_LABELS[ownership],
+  });
+}
+
+export const MIGRATION_FIELD_RESOLUTION_LABELS: Record<MigrationFieldResolution, string> = {
+  keep_existing: 'Keep existing',
+  apply_incoming: 'Use incoming',
+};
+
+export function migrationFieldResolutionLabel(
+  resolution: MigrationFieldResolution,
+  translate: MigrationTranslate
+): string {
+  return translate(`importExport.migration.preflight.fieldResolution.${resolution}`, {
+    defaultValue: MIGRATION_FIELD_RESOLUTION_LABELS[resolution],
+  });
+}
+
+const MIGRATION_DIFF_FIELD_LABELS: Record<string, string> = {
+  name: 'Name',
+  serial_number: 'Serial number',
+  manufacturer: 'Manufacturer',
+  model: 'Model',
+  asset_tag: 'Asset tag',
+  purchase_date: 'Purchase date',
+  warranty_end_date: 'Warranty end date',
+  purchase_cost: 'Purchase cost',
+  purchase_cost_currency: 'Purchase currency',
+  order_number: 'Order number',
+  vendor_id: 'Vendor',
+  notes_document_id: 'Notes document',
+  location_id: 'Location',
+  contact_name_id: 'Assigned contact',
+  status: 'Status',
+  url: 'Website',
+  phone: 'Phone',
+  client_since: 'Client since',
+  address_line2: 'Address line 2',
+  state_province: 'State / Province',
+  postal_code: 'Postal code',
+  role: 'Role / Title',
+  work_phone: 'Work phone',
+  mobile_phone: 'Mobile phone',
+};
+
+export function migrationDiffFieldLabel(field: string, translate: MigrationTranslate): string {
+  if (Object.hasOwn(MIGRATION_DIFF_FIELD_LABELS, field)) {
+    return translate(`importExport.migration.preflight.fields.${field}`, {
+      defaultValue: MIGRATION_DIFF_FIELD_LABELS[field],
+    });
+  }
+  if (field.startsWith('attributes.')) {
+    const key = field.slice('attributes.'.length).replace(/_/g, ' ').trim();
+    const formatted = key ? key.charAt(0).toUpperCase() + key.slice(1) : field;
+    return translate('importExport.migration.preflight.fields.customAttribute', {
+      defaultValue: 'Custom field: {{name}}',
+      name: formatted,
+    });
+  }
+  return field;
+}
 const COUNTED_DIAGNOSTICS = new Set([
   'PRODUCT_SKU_MATCHES_EXISTING',
   'VENDOR_PRODUCT_UNRESOLVED',
