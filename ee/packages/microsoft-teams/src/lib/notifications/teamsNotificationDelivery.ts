@@ -1,9 +1,14 @@
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { getSSORegistry } from '@alga-psa/auth';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import type { IUserWithRoles } from '@alga-psa/types';
+import type {
+  ChatChannelEventKind,
+  ChatTicketCardPayload,
+} from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import {
   buildNotificationDeliveredPayload,
   buildNotificationFailedPayload,
@@ -12,7 +17,16 @@ import {
 import { fetchMicrosoftGraphAppToken } from '../graphAuth';
 import { getMicrosoftGraphBaseUrl } from '../teams/microsoftEndpoints';
 import { buildTeamsNotificationDeepLinkFromPsaUrl } from '../teams/teamsDeepLinks';
-import type { TeamsNotificationCategory } from '../teams/teamsShared';
+import {
+  TEAMS_ALLOWED_ACTIONS,
+  type TeamsAllowedAction,
+  type TeamsNotificationCategory,
+} from '../teams/teamsShared';
+import {
+  loadChatTicketCardContext,
+  type ChatTicketCardContext,
+} from '../teams/teamsPsaData';
+import { buildProactiveTicketChannelCard } from '../teams/bot/teamsAdaptiveCards';
 import { sendBotActivity, type SendBotActivityInput } from '../teams/bot/teamsBotConnector';
 import { getLatestTeamsConversationReferenceImpl } from '../teams/bot/teamsConversationReferences';
 import {
@@ -38,6 +52,7 @@ interface TeamsIntegrationRow {
   enabled_capabilities: unknown;
   notification_categories: unknown;
   notification_channels: unknown;
+  allowed_actions?: unknown;
   app_id: string | null;
   package_metadata: unknown;
 }
@@ -109,6 +124,13 @@ const SLA_RISK_TEMPLATE_NAMES = new Set([
   'sla-warning',
   'sla-breach',
 ]);
+
+const STATUS_CHANGE_TEMPLATE_NAMES = new Set([
+  'ticket-status-changed',
+  'ticket-board-status-entered',
+]);
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function normalizeErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message || 'Unknown error';
@@ -575,6 +597,9 @@ export async function deliverTeamsNotificationImpl(
     return deliverTeamsBotDmNotification({
       notification,
       category,
+      knex,
+      enabledCapabilities,
+      allowedActions: integration.allowed_actions,
       recipientLink,
       teamsDeepLink,
       psaUrl,
@@ -599,6 +624,9 @@ export async function deliverTeamsNotificationImpl(
     await deliverTeamsBotDmNotification({
       notification,
       category,
+      knex,
+      enabledCapabilities,
+      allowedActions: integration.allowed_actions,
       recipientLink,
       teamsDeepLink,
       psaUrl,
@@ -842,9 +870,227 @@ function buildTeamsBotDmNotificationActivity(params: {
   };
 }
 
+function parseTeamsAllowedActions(value: unknown): TeamsAllowedAction[] {
+  let parsed = value;
+  if (typeof parsed === 'string') {
+    const trimmed = parsed.trim();
+    if (!trimmed) {
+      return [];
+    }
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+
+  const allowedSet = new Set<string>(TEAMS_ALLOWED_ACTIONS);
+  const result: TeamsAllowedAction[] = [];
+  const seen = new Set<string>();
+  for (const entry of parsed) {
+    if (typeof entry !== 'string') {
+      continue;
+    }
+    const normalized = entry.trim();
+    if (allowedSet.has(normalized) && !seen.has(normalized)) {
+      seen.add(normalized);
+      result.push(normalized as TeamsAllowedAction);
+    }
+  }
+
+  return result;
+}
+
+function extractTicketIdFromNotification(notification: TeamsNotificationInput): string | null {
+  if (notification.metadata && typeof notification.metadata === 'object') {
+    const fromCamel = normalizeString(notification.metadata.ticketId);
+    if (fromCamel) {
+      return fromCamel;
+    }
+    const fromSnake = normalizeString(notification.metadata.ticket_id);
+    if (fromSnake) {
+      return fromSnake;
+    }
+  }
+
+  const link = normalizeString(notification.link);
+  if (!link) {
+    return null;
+  }
+
+  const match = link.match(/\/msp\/tickets\/([^/?#]+)/i);
+  if (!match?.[1]) {
+    return null;
+  }
+
+  try {
+    return normalizeString(decodeURIComponent(match[1])) || null;
+  } catch {
+    return normalizeString(match[1]) || null;
+  }
+}
+
+function mapNotificationToChatEventKind(
+  notification: TeamsNotificationInput,
+  category: TeamsNotificationCategory
+): ChatChannelEventKind {
+  if (category === 'new_ticket') {
+    return 'ticket_created';
+  }
+  if (category === 'customer_reply') {
+    return 'customer_reply';
+  }
+  if (category === 'escalation') {
+    return 'unassigned_escalation';
+  }
+
+  const templateName = normalizeString(notification.template_name).toLowerCase();
+  if (STATUS_CHANGE_TEMPLATE_NAMES.has(templateName) || templateName.includes('status')) {
+    return 'status_entered';
+  }
+
+  return 'ticket_created';
+}
+
+async function buildActionableTicketBotDmActivity(params: {
+  notification: TeamsNotificationInput;
+  category: TeamsNotificationCategory;
+  knex: any;
+  enabledCapabilities: string[];
+  allowedActions: unknown;
+  conversationId: string;
+  teamsDeepLink: string;
+  psaUrl: string;
+}): Promise<TeamsBotDmActivity | null> {
+  const { notification, category } = params;
+  const ticketId = extractTicketIdFromNotification(notification);
+  if (!ticketId || !UUID_PATTERN.test(ticketId)) {
+    return null;
+  }
+
+  let actorUser: IUserWithRoles | null = null;
+  if (typeof getUserWithRoles === 'function') {
+    try {
+      actorUser = (await getUserWithRoles(notification.user_id, notification.tenant)) ?? null;
+    } catch (error) {
+      logger.warn('[TeamsNotificationDelivery] Failed to resolve recipient user for Bot DM ticket card; continuing without actorUser narrowing', {
+        notificationId: notification.internal_notification_id,
+        tenant: notification.tenant,
+        userId: notification.user_id,
+        error: normalizeErrorMessage(error),
+      });
+      actorUser = null;
+    }
+  }
+
+  let cardContext: ChatTicketCardContext | null = null;
+  try {
+    cardContext = await loadChatTicketCardContext({
+      tenantId: notification.tenant,
+      ticketId,
+      knex: params.knex,
+      ...(actorUser ? { actorUser } : {}),
+    });
+  } catch (error) {
+    logger.warn('[TeamsNotificationDelivery] Failed to load live ticket context for Bot DM card; falling back to link card', {
+      notificationId: notification.internal_notification_id,
+      tenant: notification.tenant,
+      ticketId,
+      error: normalizeErrorMessage(error),
+    });
+    return null;
+  }
+
+  if (!cardContext) {
+    return null;
+  }
+
+  const eventKind = mapNotificationToChatEventKind(notification, category);
+  const allowedActions = params.enabledCapabilities.includes('personal_bot')
+    ? parseTeamsAllowedActions(params.allowedActions)
+    : [];
+  const openUrl = params.teamsDeepLink || params.psaUrl;
+  const idempotencyKey = `dm:${notification.internal_notification_id}`;
+  const ctxTicket = cardContext.ticket;
+  const ticketNumber = normalizeString(ctxTicket.ticketNumber) || 'Ticket';
+  const ticketTitle =
+    normalizeString(ctxTicket.title) || normalizeString(notification.title) || 'Untitled ticket';
+  const messageText = normalizeString(notification.message);
+  const commentAuthor =
+    normalizeString(notification.metadata?.authorName) ||
+    normalizeString(notification.metadata?.contactName) ||
+    normalizeString(ctxTicket.contactName) ||
+    'Customer';
+
+  const payload: ChatTicketCardPayload = {
+    eventKind,
+    tenantId: notification.tenant,
+    ticket: {
+      ticketId: ctxTicket.ticketId,
+      ticketNumber,
+      title: ticketTitle,
+      descriptionExcerpt: ctxTicket.description,
+      url: openUrl,
+      boardId: ctxTicket.boardId,
+      boardName: ctxTicket.boardName,
+      statusId: ctxTicket.statusId,
+      statusName: ctxTicket.statusName,
+      isClosed: ctxTicket.statusIsClosed,
+      priorityId: ctxTicket.priorityId,
+      priorityName: ctxTicket.priorityName,
+      clientId: ctxTicket.clientId,
+      clientName: ctxTicket.clientName,
+      contactId: ctxTicket.contactId,
+      contactName: ctxTicket.contactName,
+      assignedTo: ctxTicket.assignedTo,
+      assignedToName: ctxTicket.assignedToName,
+      assignedTeamId: ctxTicket.assignedTeamId,
+      createdAt: ctxTicket.enteredAt,
+      updatedAt: ctxTicket.updatedAt,
+    },
+    ...(eventKind === 'customer_reply' && messageText
+      ? {
+          comment: {
+            authorDisplayName: commentAuthor,
+            authorType: 'client' as const,
+            body: messageText,
+            excerpt: messageText,
+            isInternal: false,
+          },
+        }
+      : {}),
+    destination: {
+      provider: 'microsoft_teams',
+      channelId: params.conversationId,
+    },
+    dedupeKey: idempotencyKey,
+  };
+
+  const card = buildProactiveTicketChannelCard({
+    payload,
+    context: cardContext,
+    allowedActions,
+    openUrl,
+    idempotencyKey,
+  });
+
+  return {
+    type: 'message',
+    text: normalizeString(notification.title) || `${ticketNumber} — ${ticketTitle}`,
+    attachments: [card as unknown as TeamsBotDmCardAttachment],
+  };
+}
+
 async function deliverTeamsBotDmNotification(params: {
   notification: TeamsNotificationInput;
   category: TeamsNotificationCategory;
+  knex: any;
+  enabledCapabilities: string[];
+  allowedActions: unknown;
   recipientLink: TeamsRecipientLink;
   teamsDeepLink: string;
   psaUrl: string;
@@ -874,11 +1120,22 @@ async function deliverTeamsBotDmNotification(params: {
   }
 
   try {
-    const activity = buildTeamsBotDmNotificationActivity({
-      notification,
-      teamsDeepLink: params.teamsDeepLink,
-      psaUrl: params.psaUrl,
-    });
+    const activity =
+      (await buildActionableTicketBotDmActivity({
+        notification,
+        category,
+        knex: params.knex,
+        enabledCapabilities: params.enabledCapabilities,
+        allowedActions: params.allowedActions,
+        conversationId: conversationReference.conversationId,
+        teamsDeepLink: params.teamsDeepLink,
+        psaUrl: params.psaUrl,
+      })) ??
+      buildTeamsBotDmNotificationActivity({
+        notification,
+        teamsDeepLink: params.teamsDeepLink,
+        psaUrl: params.psaUrl,
+      });
 
     const sendResult = await sendBotActivity({
       tenant: notification.tenant,

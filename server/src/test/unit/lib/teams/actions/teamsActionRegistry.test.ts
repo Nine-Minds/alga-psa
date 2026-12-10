@@ -523,6 +523,7 @@ describe('teamsActionRegistry', () => {
       ticketId: 'ticket-1',
       tenantId: 'tenant-1',
       actorUserId: 'user-1',
+      user: expect.objectContaining({ user_id: 'user-1' }),
       commentText: 'Captured from Teams',
       isInternal: true,
       metadata: {
@@ -534,6 +535,7 @@ describe('teamsActionRegistry', () => {
       ticketId: 'ticket-1',
       tenantId: 'tenant-1',
       actorUserId: 'user-1',
+      user: expect.objectContaining({ user_id: 'user-1' }),
       commentText: 'Customer-ready reply from Teams',
       isInternal: false,
       metadata: {
@@ -1136,6 +1138,101 @@ describe('teamsActionRegistry', () => {
       expect(second.success).toBe(true);
       expect(second.metadata.idempotentReplay).toBe(false);
       expect(teamsPsaDataMocks.updateTeamsTicketAssignee).toHaveBeenCalledTimes(2);
+    });
+
+    it('supports channel_bot surfaceCapability for add_note and reply_to_contact on channel_bot-only tenants and fails closed when disabled (S17)', async () => {
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue(
+        buildIntegrationState({
+          enabledCapabilities: ['channel_bot'],
+          allowedActions: ['add_note', 'reply_to_contact'],
+        })
+      );
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({
+        ticket_id: 'ticket-1',
+        ticket_number: 'T-204',
+        title: 'Channel comment ticket',
+      } as any);
+      teamsPsaDataMocks.addTeamsTicketComment.mockResolvedValue(undefined);
+
+      const user = buildUser();
+      const noteResult = await executeTeamsAction({
+        actionId: 'add_note',
+        surface: 'bot',
+        surfaceCapability: 'channel_bot',
+        tenantId: 'tenant-1',
+        user,
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { note: 'Internal triage update from channel card' },
+      });
+
+      expect(noteResult).toMatchObject({
+        success: true,
+        actionId: 'add_note',
+        surface: 'bot',
+      });
+      expect(teamsPsaDataMocks.addTeamsTicketComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ticketId: 'ticket-1',
+          tenantId: 'tenant-1',
+          actorUserId: 'user-1',
+          user,
+          commentText: 'Internal triage update from channel card',
+          isInternal: true,
+        })
+      );
+
+      const replyResult = await executeTeamsAction({
+        actionId: 'reply_to_contact',
+        surface: 'bot',
+        surfaceCapability: 'channel_bot',
+        tenantId: 'tenant-1',
+        user,
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { reply: 'Customer-facing update from channel card' },
+      });
+
+      expect(replyResult).toMatchObject({
+        success: true,
+        actionId: 'reply_to_contact',
+        surface: 'bot',
+      });
+      expect(teamsPsaDataMocks.addTeamsTicketComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ticketId: 'ticket-1',
+          tenantId: 'tenant-1',
+          actorUserId: 'user-1',
+          user,
+          commentText: 'Customer-facing update from channel card',
+          isInternal: false,
+        })
+      );
+
+      // Fails closed when channel_bot is disabled even if personal_bot is enabled.
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue(
+        buildIntegrationState({
+          enabledCapabilities: ['personal_bot'],
+          allowedActions: ['add_note', 'reply_to_contact'],
+        })
+      );
+      for (const [actionId, input] of [
+        ['add_note', { note: 'Should not post' }],
+        ['reply_to_contact', { reply: 'Should not reply' }],
+      ] as const) {
+        const blocked = await executeTeamsAction({
+          actionId,
+          surface: 'bot',
+          surfaceCapability: 'channel_bot',
+          tenantId: 'tenant-1',
+          user,
+          target: { entityType: 'ticket', ticketId: 'ticket-1' },
+          input,
+        });
+        expect(blocked).toMatchObject({
+          success: false,
+          actionId,
+          error: { code: 'capability_disabled' },
+        });
+      }
     });
   });
 });
