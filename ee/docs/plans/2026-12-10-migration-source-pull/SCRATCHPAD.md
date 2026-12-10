@@ -98,3 +98,129 @@ removed:
 - The migration UI's error mapping matches on server error messages, which
   production builds mask. PR #4724 made the masked case legible; the pull API
   should return codes, as the upload API does, and not repeat the pattern.
+
+## Decisions from the owner (2026-12-10)
+
+1. Connections are saved, not deleted after the pull. Reasons given: a Temporal
+   retry needs the credential again, and re-pulls for delta imports are wanted.
+   The dialog must say explicitly where credentials are stored.
+   - The request said "hashed". A hash cannot be presented to the source, so
+     the PRD specifies encrypted-at-rest in the tenant secret provider and
+     tells the UI copy not to say "hashed". Flag this in review.
+   - Delta already works at the import end: the connectors document that
+     previously imported records are skipped, not updated, when the source
+     account key is kept. Pull again relies on that; it does not add update
+     semantics.
+2. ConnectWise over SQL only; the form asks for every login input.
+3. Publish outbound addresses in the instructions (see the egress finding).
+4. Filtering in phase 1: pull since a date, and exclude boards.
+5. Private-address setting is built now.
+6. No ceiling on pull size or duration.
+
+## Egress finding (2026-12-10)
+
+- Worker deployment: no node selector, no egress gateway in the cluster.
+- Two worker pods on two nodes each reported a different public address,
+  repeatably, so outbound traffic is NAT'd per node.
+- Nodes have private addresses; the public ones were observed from inside the
+  pods, not read from node metadata. Only two nodes were sampled, so the full
+  set and whether it is one contiguous block are not established.
+- Follow-up the same day: sampled one pod on nine of eleven nodes. Nine
+  distinct public addresses across four unrelated address blocks; five nodes
+  share one /26-sized neighbourhood, the rest are scattered. There is no single
+  range to publish, and whether any block is allocated to us (rather than to
+  the hosting provider's other customers) is not known. Two nodes had no pod
+  that could be sampled.
+- Consequence: "the" outbound address is a set that changes with scheduling.
+  It must be fixed (egress gateway or pinned pull workers) before a customer is
+  asked to allowlist anything. Remaining open question in the PRD.
+
+## Why a review step
+
+Filtering by board needs the list of boards, which only exists after
+connecting. That forces a pause between check and pull. The same pause is where
+the counts are shown and where the conversion limits are compared, so a pull
+that cannot be converted is stopped before it copies anything.
+
+## Why parts
+
+Object storage cannot append. One object per feed means a retry rewrites the
+whole feed and a large feed can pass the storage file limit (500 MiB). Bounded
+part objects make resume trivial (the checkpoint is "next part, from this
+position") and remove the size bound from the pull. The cost is an assembly
+step in `migration_prepare`: for CSV, parts after the first drop their header;
+for OData JSON, the `value` arrays are merged while streaming.
+
+## Size facts that shape the limits
+
+- One real source: about 167,000 tickets and 540,000 ticket notes; the notes
+  file was 162 MB as CSV, the whole set 280 MB.
+- `AMP_LIMITS.rowsPerEntity` is 500,000 and `rowsPerPackage` 2,000,000 today;
+  C08 (streaming conversion) and C09 (raised limits) of the background
+  conversion plan are not implemented.
+- Converting a 57 MB set used about 800 MB of memory; the 280 MB set failed
+  with `Invalid string length` after 1.5 GB.
+- First real MSP Manager pull: about 10,000 records in 337 requests, roughly
+  15 minutes at 30 records per request. A 500,000-record account at that rate
+  is on the order of half a day, which is why there is an idle timeout and no
+  total limit.
+- One response body was 724 KB raw; text over 64 KiB is now shortened by the
+  converter (PR #4724).
+
+## Referential closure under filtering
+
+With PR #4724 a reference to a row the converter skipped is handled, but a
+reference to a row that was never in the files is still left for the validator
+and rejects the package. A since-filtered pull that fetched comments by their
+own date would produce exactly that. Hence FR11: comments follow the selected
+tickets, never their own date.
+
+## Outbound address helper (decided 2026-12-10)
+
+- Owner's call: do not pin workers or add an egress gateway. Show the operator
+  the address to allowlist at the moment they connect; if a deployment moves
+  the worker mid-import, that is accepted.
+- The address that matters is the pull runner's (the Temporal worker in EE),
+  not the web server's. The dialog is rendered by the web server, so the
+  runners have to publish their addresses somewhere the web server can read:
+  a small heartbeat table or the existing Redis.
+- With two worker replicas either pod can pick up a job, so the tab shows every
+  live runner's address, not one.
+- A pod cannot see its NAT address from inside; it has to ask an endpoint
+  outside the cluster. A request to our own hosted site would hairpin inside
+  the cluster and report the wrong thing. The endpoint is a deployment setting.
+- The review step splits the job into two activities, which can run on
+  different pods. The check passing from one address does not prove the pull
+  will leave from the same one; FR34c covers the case.
+
+## Egress proxy (prepared 2026-12-10, not applied)
+
+- Lives in the cluster configuration repository under `pull-egress-proxy/`,
+  with a README covering design, security model, setup, verification and what
+  was and was not tested.
+- Squid, CONNECT tunnels only, basic authentication, private destinations
+  refused, two pods pinned by node label, ClusterIP service on port 3128 in the
+  worker's namespace.
+- Its configuration was run locally in a container: authenticated tunnels to
+  port 443 and to a non-standard port succeeded; no credentials gave 407; plain
+  GET and private, loopback, metadata and service-network destinations gave
+  403. No SQL Server connection has been made through it.
+- What the product needs from this plan: FR34e and FR34f. The proxy answers
+  407 for bad proxy credentials and 403 for a refused destination; map those.
+- The worker reaches the proxy in clear text inside the cluster (the proxy pod
+  has no mesh sidecar). The proxy password is exposed on that hop; the
+  customer's credentials are not, since they travel inside the TLS tunnel.
+
+## For the implementer
+
+- All six commit groups are in scope for one run; see "Implementation scope"
+  at the top of the PRD. Phase boundaries are not stopping points.
+- Local Node is 20 and lacks `node:sqlite`; run the migration and connector
+  suites with `npx -y node@22 <repo>/node_modules/vitest/vitest.mjs run`.
+- After locale changes run `node scripts/generate-pseudo-locales.cjs` and
+  `node scripts/validate-translations.cjs`, then the server suites under
+  `src/test/unit/i18n` and `src/test/unit/app/themeContract.test.ts`.
+- Upload error copy keys must live under `importExport.migration.errors.*`
+  (enforced by `migrationUploadErrors.test.ts`).
+- The migration UI must receive failure codes from the API, not parse error
+  messages: production builds replace thrown server error text.
