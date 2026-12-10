@@ -11,6 +11,7 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
+import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
@@ -602,6 +603,34 @@ describe('AMP migration pipeline integration', () => {
     }
     await db?.destroy().catch(() => undefined);
   }, HOOK_TIMEOUT);
+
+  it('T021 stages through the native worker prepare entry with identical rows and validation', async () => {
+    const fixture = await createFixture();
+    const packagePath = buildPackage('native-staging-mc3');
+    const baselineId = await createJob(fixture);
+    const baseline = await new MigrationStager(db, fixture.tenantId).stage(baselineId, packagePath);
+    await runWithTenant(fixture.tenantId, async () => {
+      const stored = await StorageService.uploadStream(fixture.tenantId, fs.createReadStream(packagePath), 'native-staging-mc3.amp', {
+        size: fs.statSync(packagePath).size, mime_type: 'application/vnd.alga.amp+zip', uploaded_by_id: fixture.ownerUserId, origin: 'system-artifact',
+      });
+      const jobId = await createJob(fixture);
+      try {
+        await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).update({ state: 'uploaded', source_type: 'amp', source_file_id: stored.file_id, source_file_ids: JSON.stringify([stored.file_id]) });
+        await handleMigrationPrepareJob(uuidv4(), { tenantId: fixture.tenantId, userId: fixture.ownerUserId, migrationJobId: jobId });
+        const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).first();
+        expect(job.state).toBe('needs_configuration');
+        expect(await stagedCountsByEntity(fixture.tenantId, jobId)).toEqual(baseline.stagedCounts);
+        const records = (id: string) => tenantTable(fixture.tenantId, 'migration_staged_records').where({ migration_job_id: id }).select('entity_type', 'package_record_id', 'payload').orderBy(['entity_type', 'package_record_id']);
+        expect(await records(jobId)).toEqual(await records(baselineId));
+        expect(typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest).toEqual(baseline.validation.manifest);
+        await handleMigrationPrepareJob(uuidv4(), { tenantId: fixture.tenantId, userId: fixture.ownerUserId, migrationJobId: jobId });
+        expect(await records(jobId)).toEqual(await records(baselineId));
+      } finally {
+        await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).update({ source_file_id: null });
+        await StorageService.deleteFile(stored.file_id, fixture.ownerUserId);
+      }
+    });
+  }, 180_000);
 
   it.runIf(process.env.AMP_LARGE_PACKAGE_DB_TEST === '1')('T018 stores and stages a converted package beyond the former size and row caps', async () => {
     const fixture = await createFixture();

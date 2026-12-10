@@ -24,8 +24,7 @@ import {
   handleMigrationPrepareJob,
   MigrationPrepareJobData,
 } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
-import { handleMigrationStageJob, MigrationStageJobData } from './handlers/migrationStageHandler';
-import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -504,22 +503,6 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
-    },
-    registerOpts
-  );
-
-  // Staging a validated package into Postgres. Separate from preparation so
-  // Enterprise can convert in the Temporal worker and still stage against the
-  // server's database graph; the validation result it trusts is bound to the
-  // package checksum.
-  JobHandlerRegistry.register<MigrationStageJobData & BaseJobData>(
-    {
-      name: MIGRATION_STAGE_JOB,
-      handler: async (jobId, data) => {
-        await handleMigrationStageJob(jobId, data);
-      },
-      retry: { maxAttempts: 3 },
-      timeoutMs: 1800000, // 30 minutes for a large package's batched inserts
     },
     registerOpts
   );

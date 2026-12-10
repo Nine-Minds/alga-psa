@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(__dirname, 'assetActions.ts'), 'utf8');
+const core = readFileSync(resolve(__dirname, '../lib/assetCreateCore.ts'), 'utf8');
 
 function sourceBetween(start: string, end: string): string {
     const startIndex = source.indexOf(start);
@@ -20,8 +21,8 @@ describe('asset update/detail tenant-scoped query contract', () => {
             'export async function updateAssetRecord',
             'export const updateAsset',
         );
-        const detailSection = sourceBetween(
-            'async function getAssetWithExtensions',
+        const detailSection = core + sourceBetween(
+            'export const getAssetRelationships',
             'export const createAssetRelationship',
         );
 

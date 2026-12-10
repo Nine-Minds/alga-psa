@@ -36,7 +36,7 @@ import {
   carriedTimestamp,
   recordSourceTicketNumber,
 } from './carriedHistory';
-import { createAssetInTransaction } from '@alga-psa/assets/actions';
+import { createAssetInTransaction } from '@alga-psa/assets/lib/assetCreateCore';
 // LEVERAGE: pattern asset-attribute-coercion — same coercion used by planner validation.
 import { coerceAttributeValue } from '@alga-psa/assets/lib/assetTypeAttributes';
 import {

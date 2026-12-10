@@ -43,6 +43,14 @@ describe('migration_prepare portability', () => {
     expect(graph.length).toBeGreaterThan(5);
   });
 
+  it('includes native staging and the asset creation library without server actions', () => {
+    expect(graph).toContain('src/lib/migrations/MigrationStager.ts');
+    const core = readFileSync(resolve(packageRoot, '../assets/src/lib/assetCreateCore.ts'), 'utf8');
+    expect(core).not.toMatch(/['"]use server['"]/);
+    expect(core).not.toMatch(/from ['"](?:next\/|.*\/actions)/);
+    expect(core).toContain('export async function createAssetInTransaction');
+  });
+
   it('never imports the Next server tree', () => {
     for (const file of graph) {
       for (const specifier of specifiers(file)) {

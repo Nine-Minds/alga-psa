@@ -797,3 +797,33 @@ T018 DB run, real needs_configuration transition, upload-session refusal in a
 running slot, and FR31 production-image 2 CPU/2 GiB limit confirmation. Existing
 upload-session policy tests remain the source-size coverage. No operator action
 or shared infrastructure was touched.
+
+## C10 — native staging (2026-12-10, mc3)
+
+Extracted asset creation and its shared helpers into assets/lib/assetCreateCore;
+the server action delegates. Migrated MigrationStager and shared migration types
+into jobs/lib/migrations with server re-export barrels. Added worker dependency
+metadata and clients path mappings. Native prepare stages the same local file
+using its thread validation result, with no forwarded payload/checksum hand-off.
+Deleted migration_stage handler, name, registry entry and worker forwarding.
+Inspecting shares the prepare claim freshness predicate and heartbeat; stale
+inspecting and sweep-failed jobs can restart from sources and stage idempotently.
+
+Verification: worker `npm run build:ts -w temporal-workflows` passes. Plain Node
+import of `dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js` prints
+`Native prepare/stager dist import OK`. Focused preparation/stager/reclamation
+and portability tests pass; asset creation/update behavior: **67 passed**.
+Portability coverage includes the staging module and library/action boundary.
+Updated extraction-sensitive tenant-scoping contracts. T021 is added to the DB
+pipeline suite and compares rows, manifest and repeated entry-point delivery.
+
+Forwarded-registration diff: removed
+`registerForwardedJobHandler(MIGRATION_STAGE_JOB, { strict: true })`.
+`migration_prepare` remains registered natively and self-tenanted in EE; CE uses
+the same handler under pg-boss. The abandoned-preparation sweep still records
+its existing failure reason after 15 minutes, and failed jobs remain claimable.
+
+**NOT VERIFIED — missing isolated Postgres and provisioned Temporal worker,
+namespace and application:** T021 DB execution, real staging logs/stack on
+`alga-jobs`, absence of server staging activity in a live EE import, and CE
+runtime flow. Static registration and module loading are not runtime evidence.

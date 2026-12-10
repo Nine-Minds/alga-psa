@@ -140,23 +140,10 @@ describe('migration_prepare in the Temporal worker', () => {
     })).toEqual({ success: false, error: 'Redis unavailable' });
   });
 
-  it('still forwards staging, which writes through the server', async () => {
-    await initializeJobHandlersForWorker();
-    const tenantId = randomUUID();
-    const jobId = randomUUID();
-    mocks.publish.mockResolvedValue(undefined);
-
-    expect(await executeJobHandler({
-      jobName: 'migration_stage',
-      jobId,
-      tenantId,
-      jobExecutionId: randomUUID(),
-      data: { tenantId, migrationJobId: randomUUID(), packageSha256: 'a'.repeat(64) },
-    })).toEqual({ success: true });
-
-    expect(mocks.publish).toHaveBeenCalledOnce();
-    expect(mocks.publish.mock.calls[0][1]).toEqual({ strict: true });
-    expect(mocks.prepare).not.toHaveBeenCalled();
+  it('removes the forwarded staging job because prepare stages in-process', () => {
+    const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
+    expect(source).not.toContain('registerForwardedJobHandler(MIGRATION_STAGE_JOB');
+    expect(source).not.toContain("const MIGRATION_STAGE_JOB");
   });
 
   it('loads the handler from @alga-psa/jobs, not the Next server tree', () => {

@@ -47,7 +47,6 @@ const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
-const MIGRATION_STAGE_JOB = 'migration_stage';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
@@ -337,10 +336,6 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
     throw error;
   }
-  // Staging the validated package is still the server's work in phase 1: it
-  // writes through the server's migration graph and trusts the validation
-  // result the prepare job bound to the package checksum.
-  registerForwardedJobHandler(MIGRATION_STAGE_JOB, { strict: true });
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The

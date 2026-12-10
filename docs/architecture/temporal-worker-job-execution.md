@@ -182,3 +182,16 @@ AMP imports allow 5,000,000 rows per entity and 20,000,000 per package; workspac
 export remains capped at 500,000 per entity. Storage policy bounds uploaded
 sources and stored packages (500 MiB by default), inside the unchanged 1 GiB
 format ceiling. Larger row limits do not authorize larger storage uploads.
+
+### Native AMP staging
+
+`migration_prepare` now converts, validates and stages in the Temporal worker
+in EE, and in the pg-boss host in CE. `MigrationStager` and its shared types live
+in `@alga-psa/jobs/lib/migrations`; server paths are compatibility barrels.
+There is no `migration_stage` job or forwarded validation payload. Prepare uses
+the validated local file and stamps both converting and inspecting states;
+retries may reclaim stale inspection and restage under the staging lock.
+
+For a worktree worker started at the repository root, set
+`STORAGE_LOCAL_BASE_PATH=<worktree>/server/tmp/storage` so it uses the store the
+server writes. Hosted storage values remain an operator deployment action.
