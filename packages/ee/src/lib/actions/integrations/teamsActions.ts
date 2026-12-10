@@ -10,13 +10,15 @@ type TeamsNotificationCategory =
   | 'customer_reply'
   | 'approval_request'
   | 'escalation'
-  | 'sla_risk';
+  | 'sla_risk'
+  | 'new_ticket';
 type TeamsAllowedAction =
   | 'assign_ticket'
   | 'add_note'
   | 'reply_to_contact'
   | 'log_time'
-  | 'approval_response';
+  | 'approval_response'
+  | 'change_status';
 
 interface TeamsIntegrationStatusResponse {
   success: boolean;
@@ -70,7 +72,7 @@ const DEFAULT_EXECUTION_STATE: TeamsIntegrationExecutionState = {
   selectedProfileId: null,
   installStatus: 'not_configured',
   enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
-  allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+  allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response', 'change_status'],
   appId: null,
   packageMetadata: null,
   defaultMeetingOrganizerUpn: null,

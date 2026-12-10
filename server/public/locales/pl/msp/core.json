@@ -111,10 +111,14 @@
     "ticketsCustomer": "Zgłoszenia klientów",
     "profile": "Profil",
     "signOut": "Wyloguj się",
-    "coManaged": "IT w współzarządzaniu",
+    "coManaged": "IT we współzarządzaniu",
     "coManagedArchive": "Archiwum współzarządzania",
+    "coManagedSla": "Mapowanie priorytetów SLA",
+    "coManagedExport": "Eksport przestrzeni roboczej",
     "coManagedAdministration": "Dostęp i administracja",
-    "assetsAudits": "Audyty lokalizacji"
+    "assetsAudits": "Audyty lokalizacji",
+    "serviceRequestsManage": "Zarządzaj zgłoszeniami",
+    "serviceRequestsSubmit": "Prześlij w imieniu…"
   },
   "sidebar": {
     "backToMain": "Powrót do głównego",
@@ -212,6 +216,10 @@
         "product": {
           "label": "Produkt",
           "description": "Dodaj nowy produkt do katalogu"
+        },
+        "serviceRequest": {
+          "label": "Zgłoszenie usługi",
+          "description": "Prześlij zgłoszenie usługi dla kontaktu klienta"
         }
       }
     },
@@ -237,6 +245,7 @@
       "descriptionPlaceholder": "Podaj, czego oczekiwałeś, co się stało oraz którego klienta lub której faktury to dotyczy.",
       "replyTo": "Odpowiedzi trafią na adres {{email}}",
       "success": "Wysłano do pomocy technicznej Nine Minds. Odpowiedzi trafią na adres {{email}}.",
+      "successWithTicket": "Wysłano do pomocy technicznej Nine Minds jako zgłoszenie {{ticketNumber}}. Odpowiedzi trafią na adres {{email}}.",
       "submit": "Wyślij do Nine Minds",
       "sending": "Wysyłanie…",
       "cancel": "Anuluj",
@@ -869,5 +878,22 @@
     "loading": "Ładowanie obszaru roboczego…",
     "navigation": "Obszar roboczy klienta",
     "passwordError": "Nie można sprawdzić stanu hasła. Odśwież tę stronę."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Połączenie przychodzące",
+      "unknownCaller": "Nieznany dzwoniący",
+      "noNumber": "Brak identyfikatora dzwoniącego",
+      "extension": "Dzwoni numer wewnętrzny {{dn}}",
+      "openTickets": "Otwarte zgłoszenia",
+      "recentInteractions": "Ostatnie interakcje",
+      "openContact": "Otwórz kontakt",
+      "openClient": "Otwórz klienta",
+      "newTicket": "Nowe zgłoszenie",
+      "createContact": "Utwórz kontakt",
+      "dismiss": "Zamknij",
+      "answer": "Odbierz",
+      "answerFailed": "Centrala nie mogła odebrać połączenia"
+    }
   }
 }

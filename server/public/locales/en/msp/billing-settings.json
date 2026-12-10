@@ -955,7 +955,8 @@
       "edit": "Edit",
       "restore": "Restore",
       "archive": "Archive",
-      "delete": "Delete"
+      "delete": "Delete",
+      "printLabel": "Print label"
     },
     "bulk": {
       "selectedCount": "{{count}} selected",
@@ -964,7 +965,8 @@
       "actions": {
         "archive": "Archive",
         "restore": "Restore",
-        "delete": "Delete"
+        "delete": "Delete",
+        "printLabels": "Print labels"
       },
       "deleteDialog": {
         "title": "Delete Products Permanently",
@@ -1200,6 +1202,11 @@
         "kit": "Kit",
         "createsAsset": "Creates asset on delivery",
         "defaultAssetType": "Default asset type",
+        "defaultAssetOwnership": "Default asset ownership",
+        "assetOwnershipClient": "Client-owned",
+        "assetOwnershipMsp": "MSP-owned",
+        "specDefaults": "Default specs for delivered assets",
+        "specDefaultsHint": "Applied when a delivered serialized unit automatically creates its asset.",
         "reorderPoint": "Reorder Point",
         "reorderQuantity": "Reorder Quantity",
         "kitPricingMode": "Kit Pricing Mode",

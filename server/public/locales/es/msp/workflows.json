@@ -741,6 +741,7 @@
       "pauseTitle": "Activo: los eventos nuevos inician ejecuciones. Haga clic para pausarlo.",
       "pausedBadge": "En pausa",
       "activeBadge": "Activo",
+      "autoPausedTitle": "En pausa automática tras {{rate}}% de fallos ({{failed}} de {{finished}} ejecuciones). Haga clic para activarlo.",
       "runPausedReason": "En pausa: reanude el flujo de trabajo para ejecutarlo.",
       "pauseTitleDate": "Activo: las ejecuciones se inician en las fechas que vigila este flujo de trabajo. Haga clic para pausarlo.",
       "resumeTitleDate": "En pausa: las fechas vigiladas no inician ejecuciones. Haga clic para activarlo.",
@@ -1100,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar o reanudar mantenimiento",
         "description": "Pausar o reanudar un plan de mantenimiento."
+      },
+      "assets.find": {
+        "label": "Buscar activos",
+        "description": "Seleccione los dispositivos que cumplen una condición: parches pendientes, parches fallidos, estado del agente, última conexión obsoleta, tiempo desde el último reinicio, garantía, uso del disco o estado del antivirus."
       }
     },
     "validation": {
@@ -1287,6 +1292,10 @@
           "label": "Ticket",
           "description": "Acciones de ticket"
         },
+        "asset": {
+          "label": "Activo",
+          "description": "Seleccione los dispositivos que cumplen una condición, como parches pendientes o una última conexión obsoleta."
+        },
         "contact": {
           "label": "Contacto",
           "description": "Acciones de contacto"
@@ -1314,6 +1323,10 @@
         "crm": {
           "label": "CRM",
           "description": "Acciones de CRM"
+        },
+        "activities": {
+          "label": "Actividades",
+          "description": "Resuelva los grupos de actividades de los usuarios y archive en ellos actividades como tickets."
         },
         "transform": {
           "label": "Transformar",
@@ -1395,6 +1408,7 @@
       "autoPauseFailureRate": "Pausa automática por tasa de fallos",
       "failureRateThreshold": "Umbral de tasa de fallos",
       "minRunsBeforeAutoPause": "Ejecuciones mínimas antes de pausa automática",
+      "autoPausedNotice": "En pausa automática tras {{rate}}% de fallos ({{failed}} de {{finished}} ejecuciones).",
       "resizeHint": "Arrastre para cambiar el tamaño. Haga doble clic para ensanchar o estrechar."
     },
     "trigger": {

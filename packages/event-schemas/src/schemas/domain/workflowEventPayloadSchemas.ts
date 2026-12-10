@@ -10,6 +10,7 @@ import {
   quoteSupersededEventPayloadSchema,
   quoteCancelledEventPayloadSchema,
 } from './quoteEventSchemas';
+import { serviceRequestSubmittedEventPayloadSchema } from './serviceRequestEventSchemas';
 import type { ZodType } from 'zod';
 import {
   emailProviderConnectedEventPayloadSchema,
@@ -94,6 +95,7 @@ import {
   paymentFailedEventPayloadSchema,
   paymentRecordedEventPayloadSchema,
   paymentRefundedEventPayloadSchema,
+  paymentReversedEventPayloadSchema,
   recurringBillingRunCompletedEventPayloadSchema,
   recurringBillingRunFailedEventPayloadSchema,
   recurringBillingRunStartedEventPayloadSchema,
@@ -323,6 +325,7 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.PaymentApplied.v1': paymentAppliedEventPayloadSchema,
   'payload.PaymentFailed.v1': paymentFailedEventPayloadSchema,
   'payload.PaymentRefunded.v1': paymentRefundedEventPayloadSchema,
+  'payload.PaymentReversed.v1': paymentReversedEventPayloadSchema,
   'payload.CreditNoteCreated.v1': creditNoteCreatedEventPayloadSchema,
   'payload.CreditNoteApplied.v1': creditNoteAppliedEventPayloadSchema,
   'payload.CreditNoteVoided.v1': creditNoteVoidedEventPayloadSchema,
@@ -444,6 +447,9 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.InventoryTransferReceived.v1': inventoryTransferReceivedEventPayloadSchema,
   'payload.InventoryCountSubmitted.v1': inventoryCountSubmittedEventPayloadSchema,
   'payload.InventoryCountApproved.v1': inventoryCountApprovedEventPayloadSchema,
+
+  // Service Requests
+  'payload.ServiceRequestSubmitted.v1': serviceRequestSubmittedEventPayloadSchema,
 };
 
 export type WorkflowEventPayloadSchemaRef = keyof typeof workflowEventPayloadSchemas;

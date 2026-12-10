@@ -110,7 +110,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
       [serviceId, 'CAD', '1000', '1970-01-01', 0, null, expect.any(String)],
       [serviceId, 'EUR', '800', '1970-01-01', 1, null, expect.any(String)],
     ]);
-    const firstUploadResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');
+    const firstUploadResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/price-books') && !response.url().includes('/inspect') && response.request().method() === 'POST');
     await page.locator('#price-book-import-upload').click();
     const firstUploadBody = await (await firstUploadResponsePromise).json();
 
@@ -154,7 +154,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     await page.locator('#price-book-effective-date').press('Tab');
     await page.locator('#price-book-import-inspect').click();
     await expect(page.locator('[data-automation-id="price-book-import-mapping-table"]')).toBeVisible({ timeout: 30_000 });
-    const retryResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');
+    const retryResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/price-books') && !response.url().includes('/inspect') && response.request().method() === 'POST');
     await page.locator('#price-book-import-upload').click();
     const retryBody = await (await retryResponsePromise).json();
     expect(retryBody.migrationJobId).toBe(firstUploadBody.migrationJobId);

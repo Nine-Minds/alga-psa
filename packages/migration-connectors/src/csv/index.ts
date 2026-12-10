@@ -15,8 +15,8 @@ export type {
 } from './convert';
 export { buildEntityRows, CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './engine';
 export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput } from './engine';
-export { parseSpreadsheet } from './parse';
-export type { ParsedSheet } from './parse';
+export { parseSpreadsheet, parseXlsxSheets } from './parse';
+export type { ParsedSheet, ParsedWorksheet } from './parse';
 export {
   inferSpreadsheetMapping,
   inferPriceBookMapping,

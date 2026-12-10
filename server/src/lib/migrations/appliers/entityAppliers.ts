@@ -1,6 +1,11 @@
-import type { Knex } from 'knex';
+import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
+import { upsertSearchDoc } from '@alga-psa/search/upsert';
+import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   type AmpAssetRecord,
@@ -21,14 +26,30 @@ import {
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
-import { createLocation } from '@alga-psa/clients/models';
-import { queueContactCreated } from '@alga-psa/clients/lib/contactEvents';
+import { createLocation, replaceContactLocations } from '@alga-psa/clients/models';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
-import { ContactModel } from '@alga-psa/shared/models/contactModel';
-import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
+import {
+  HISTORICAL_COMMENT_ERROR_PREFIX,
+  HISTORICAL_TICKET_ERROR_PREFIX,
+  TicketModel,
+} from '@alga-psa/shared/models/ticketModel';
+import {
+  carriedCommentAuthor,
+  carriedSourceNumber,
+  carriedTimestamp,
+  recordSourceTicketNumber,
+} from './carriedHistory';
 import { createAssetInTransaction } from '@alga-psa/assets/actions';
 // LEVERAGE: pattern asset-attribute-coercion — same coercion used by planner validation.
 import { coerceAttributeValue } from '@alga-psa/assets/lib/assetTypeAttributes';
+import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
+import {
+  assetTagClaimsRequired,
+  claimAssetTag,
+  effectiveAssetTagSql,
+  normalizeAssetTag,
+} from '@alga-psa/shared/services/assetNumbering';
 import {
   createProductCore,
   findProductBySkuCore,
@@ -51,7 +72,31 @@ import {
 } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import type { ApplierContext } from './context';
-import { CATALOG_PRICE_ALREADY_EFFECTIVE, CATALOG_PRICE_OUTCOME_PREFIX, SKU_MATCH_WARNING_PREFIX } from '../types';
+import {
+  asNonEmptyString,
+  computeAssetEnrichment,
+  computeContactEnrichment,
+  computeLocationEnrichment,
+  computeOrganizationEnrichment,
+  extractAssetAssigneeRef,
+  extractPurchaseExtensionFields,
+  extractSuppliedAssetTag,
+  parseImporterWinsFields,
+  parseJsonObject,
+  type ExistingAssetEnrichmentRow,
+  type ExistingClientEnrichmentRow,
+  type ExistingContactEnrichmentRow,
+  type ExistingLocationEnrichmentRow,
+} from '../reconciliationEnrichment';
+import {
+  CATALOG_PRICE_ALREADY_EFFECTIVE,
+  CATALOG_PRICE_OUTCOME_PREFIX,
+  skuMatchWarning,
+  type MigrationConflictResolution,
+  type MigrationMatchKey,
+  type MigrationPlannedFieldDifference,
+  type MigrationPlannedOutcome,
+} from '../types';
 
 export interface AppliedTarget {
   targetEntityType: string;
@@ -90,6 +135,17 @@ async function resolveImportedAssetStatus(
   return match?.slug ?? 'active';
 }
 
+export interface StagedApplierMetadata {
+  migrationStagedRecordId?: string;
+  customFieldValues: Record<string, unknown>;
+  plannedOutcome?: MigrationPlannedOutcome | null;
+  plannedMatchKey?: MigrationMatchKey | null;
+  plannedTargetEntityType?: string | null;
+  plannedTargetEntityId?: string | null;
+  importerWinsFields?: string[];
+  conflictResolution?: MigrationConflictResolution | null;
+}
+
 export interface EntityApplier {
   readonly entityType: AmpEntityType;
   readonly targetEntityType: string;
@@ -97,8 +153,21 @@ export interface EntityApplier {
     trx: Knex.Transaction,
     context: ApplierContext,
     payload: Record<string, unknown>,
-    staged?: { customFieldValues: Record<string, unknown> }
+    staged?: StagedApplierMetadata
   ): Promise<AppliedTarget>;
+}
+
+async function persistAppliedFieldDifferences(
+  trx: Knex.Transaction,
+  tenant: string,
+  stagedRecordId: string | undefined,
+  differences: readonly MigrationPlannedFieldDifference[]
+): Promise<void> {
+  if (!stagedRecordId) return;
+  await tenantDb(trx, tenant)
+    .table('migration_staged_records')
+    .where({ migration_staged_record_id: stagedRecordId })
+    .update({ planned_field_differences: JSON.stringify(differences) });
 }
 
 /** Leading calendar date of an AMP timestamp, or undefined if it has none. */
@@ -119,8 +188,43 @@ export class OrganizationMigrationApplier implements EntityApplier {
   async apply(
     trx: Knex.Transaction,
     context: ApplierContext,
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
+    staged?: StagedApplierMetadata
   ): Promise<AppliedTarget> {
+    if (staged?.plannedOutcome === 'matched' && staged.plannedTargetEntityId) {
+      const db = tenantDb(trx, context.tenant);
+      const existing = await db
+        .table<ExistingClientEnrichmentRow>('clients')
+        .where({ client_id: staged.plannedTargetEntityId })
+        .forUpdate()
+        .first('client_id', 'client_name', 'url', 'client_since', 'properties');
+      if (!existing) {
+        throw new Error(`Matched client ${staged.plannedTargetEntityId} was not found in this tenant.`);
+      }
+      const plan = computeOrganizationEnrichment(
+        existing,
+        payload,
+        parseImporterWinsFields(staged.importerWinsFields)
+      );
+      const updates: Record<string, unknown> = { ...plan.columnUpdates };
+      if (plan.mergedProperties) {
+        updates.properties = JSON.stringify(plan.mergedProperties);
+      }
+      if (Object.keys(updates).length > 0) {
+        await db
+          .table('clients')
+          .where({ client_id: existing.client_id })
+          .update({ ...updates, updated_at: trx.fn.now() });
+      }
+      await persistAppliedFieldDifferences(
+        trx,
+        context.tenant,
+        staged.migrationStagedRecordId,
+        plan.differences
+      );
+      return { targetEntityType: this.targetEntityType, targetEntityId: existing.client_id };
+    }
+
     const record = payload as unknown as AmpOrganizationRecord;
     const client = await ClientModel.createClient({
       client_name: record.name,
@@ -162,8 +266,49 @@ export class LocationMigrationApplier implements EntityApplier {
   async apply(
     trx: Knex.Transaction,
     context: ApplierContext,
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
+    staged?: StagedApplierMetadata
   ): Promise<AppliedTarget> {
+    if (staged?.plannedOutcome === 'matched' && staged.plannedTargetEntityId) {
+      const db = tenantDb(trx, context.tenant);
+      const existing = await db
+        .table<ExistingLocationEnrichmentRow>('client_locations')
+        .where({ location_id: staged.plannedTargetEntityId })
+        .forUpdate()
+        .first(
+          'location_id',
+          'client_id',
+          'location_name',
+          'address_line2',
+          'state_province',
+          'postal_code',
+          'phone'
+        );
+      if (!existing) {
+        throw new Error(
+          `Matched client location ${staged.plannedTargetEntityId} was not found in this tenant.`
+        );
+      }
+      const plan = computeLocationEnrichment(
+        existing,
+        payload,
+        parseImporterWinsFields(staged.importerWinsFields)
+      );
+      if (Object.keys(plan.columnUpdates).length > 0) {
+        await db
+          .table('client_locations')
+          .where({ location_id: existing.location_id })
+          .update({ ...plan.columnUpdates, updated_at: trx.fn.now() });
+      }
+      await persistAppliedFieldDifferences(
+        trx,
+        context.tenant,
+        staged.migrationStagedRecordId,
+        plan.differences
+      );
+      return { targetEntityType: this.targetEntityType, targetEntityId: existing.location_id };
+    }
+
     const record = payload as unknown as AmpLocationRecord;
     const clientId = await context.resolveReference(
       trx,
@@ -210,7 +355,7 @@ function countryNameForCode(countryCode: string): string | null {
   }
 }
 
-/** Contacts via ContactModel.createContact (transaction-scoped). */
+/** Contacts via the actor create command, as the user who started the run (transaction-scoped). */
 export class ContactMigrationApplier implements EntityApplier {
   readonly entityType = 'contacts' as const;
   readonly targetEntityType = 'contact';
@@ -218,10 +363,143 @@ export class ContactMigrationApplier implements EntityApplier {
   async apply(
     trx: Knex.Transaction,
     context: ApplierContext,
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
+    staged?: StagedApplierMetadata
   ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpContactRecord;
     const warnings: string[] = [];
+
+    if (staged?.plannedOutcome === 'matched' && staged.plannedTargetEntityId) {
+      const db = tenantDb(trx, context.tenant);
+      const existingRow = await db
+        .table<{ contact_name_id: string; client_id: string | null; role: string | null }>('contacts')
+        .where({ contact_name_id: staged.plannedTargetEntityId })
+        .forUpdate()
+        .first('contact_name_id', 'client_id', 'role');
+      if (!existingRow) {
+        throw new Error(`Matched contact ${staged.plannedTargetEntityId} was not found in this tenant.`);
+      }
+
+      const [phoneRows, locationRows] = await Promise.all([
+        db
+          .table<{
+            contact_name_id: string;
+            canonical_type: string | null;
+            phone_number: string;
+            is_default: boolean;
+            display_order: number;
+          }>('contact_phone_numbers')
+          .where({ contact_name_id: existingRow.contact_name_id })
+          .select('canonical_type', 'phone_number', 'is_default', 'display_order'),
+        db
+          .table<{ contact_name_id: string; location_id: string; is_primary: boolean }>('contact_locations')
+          .where({ contact_name_id: existingRow.contact_name_id })
+          .select('location_id', 'is_primary'),
+      ]);
+
+      const existingContact: ExistingContactEnrichmentRow = {
+        contact_name_id: existingRow.contact_name_id,
+        client_id: existingRow.client_id,
+        role: existingRow.role,
+        hasWorkPhone: phoneRows.some((p) => p.canonical_type === 'work'),
+        workPhone: phoneRows.find((p) => p.canonical_type === 'work')?.phone_number ?? null,
+        hasMobilePhone: phoneRows.some((p) => p.canonical_type === 'mobile'),
+        mobilePhone: phoneRows.find((p) => p.canonical_type === 'mobile')?.phone_number ?? null,
+        hasLocation: locationRows.length > 0,
+        primaryLocationId:
+          locationRows.find((l) => l.is_primary)?.location_id ?? locationRows[0]?.location_id ?? null,
+      };
+
+      let resolvedLocationId: string | null = null;
+      if (record.location_package_record_id) {
+        const candidateLocationId = await context.resolveReference(
+          trx,
+          'locations',
+          record.location_package_record_id
+        );
+        if (!candidateLocationId) {
+          warnings.push(
+            JSON.stringify({
+              code: 'CONTACT_LOCATION_NOT_APPLIED',
+              context: { locationId: record.location_package_record_id },
+            })
+          );
+        } else if (existingRow.client_id) {
+          const validLoc = await db
+            .table('client_locations')
+            .where({ location_id: candidateLocationId, client_id: existingRow.client_id })
+            .first('location_id');
+          if (validLoc) {
+            resolvedLocationId = candidateLocationId;
+          }
+        }
+      }
+
+      const plan = computeContactEnrichment({
+        existing: existingContact,
+        payload,
+        customFieldValues: staged.customFieldValues ?? {},
+        importerWinsFields: parseImporterWinsFields(staged.importerWinsFields),
+        resolvedLocationId,
+      });
+
+      if (plan.applyRole !== null) {
+        await db
+          .table('contacts')
+          .where({ contact_name_id: existingRow.contact_name_id })
+          .update({ role: plan.applyRole, updated_at: trx.fn.now() });
+      }
+
+      let hasDefaultPhone = phoneRows.some((p) => p.is_default);
+      let nextOrder = phoneRows.reduce((max, p) => Math.max(max, Number(p.display_order ?? 0) + 1), 0);
+      if (plan.addWorkPhone) {
+        await db.table('contact_phone_numbers').insert({
+          tenant: context.tenant,
+          contact_phone_number_id: randomUUID(),
+          contact_name_id: existingRow.contact_name_id,
+          phone_number: plan.addWorkPhone,
+          canonical_type: 'work',
+          is_default: !hasDefaultPhone,
+          display_order: nextOrder++,
+        });
+        hasDefaultPhone = true;
+      }
+      if (plan.addMobilePhone) {
+        await db.table('contact_phone_numbers').insert({
+          tenant: context.tenant,
+          contact_phone_number_id: randomUUID(),
+          contact_name_id: existingRow.contact_name_id,
+          phone_number: plan.addMobilePhone,
+          canonical_type: 'mobile',
+          is_default: !hasDefaultPhone,
+          display_order: nextOrder++,
+        });
+      }
+
+      if (plan.addPrimaryLocationId) {
+        await replaceContactLocations(
+          trx,
+          context.tenant,
+          existingRow.contact_name_id,
+          [{ location_id: plan.addPrimaryLocationId, is_primary: true }],
+          { createdBy: context.actorUserId }
+        );
+      }
+
+      await persistAppliedFieldDifferences(
+        trx,
+        context.tenant,
+        staged.migrationStagedRecordId,
+        plan.differences
+      );
+
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: existingRow.contact_name_id,
+        ...(warnings.length > 0 ? { warnings } : {}),
+      };
+    }
+
     const carriedClientName = readCarriedClientName(record);
 
     let clientId: string | null = null;
@@ -273,20 +551,53 @@ export class ContactMigrationApplier implements EntityApplier {
       throw new Error('Contact has no email address; the contact model requires one.');
     }
 
-    const contact = await ContactModel.createContact(
-      {
+    let locationId: string | null = null;
+    if (record.location_package_record_id) {
+      locationId = await context.resolveReference(trx, 'locations', record.location_package_record_id);
+      // The site may have been skipped by conversion or have failed to apply.
+      // The contact itself is complete, so it is imported without the site and
+      // its outcome says which site was lost — losing the contact (and every
+      // other contact at that site) is worse than losing one reference.
+      if (!locationId) {
+        warnings.push(JSON.stringify({
+          code: 'CONTACT_LOCATION_NOT_APPLIED',
+          context: { locationId: record.location_package_record_id },
+        }));
+      }
+    }
+    // AMP carries additional source phone columns as custom fields. Preserve
+    // mobile numbers in the normal contact phone model, without creating users.
+    const mobile = Object.entries(staged?.customFieldValues ?? {}).find(([name]) =>
+      ['phonemobile', 'mobilephone', 'mobile'].includes(name.toLowerCase().replace(/[^a-z]/g, '')))?.[1];
+    const mobilePhone = typeof mobile === 'string' || typeof mobile === 'number' ? String(mobile).trim() : '';
+    const phoneNumbers = [
+      ...(record.phone ? [{ phone_number: record.phone, canonical_type: 'work' as const, is_default: true }] : []),
+      ...(mobilePhone ? [{ phone_number: mobilePhone, canonical_type: 'mobile' as const, is_default: !record.phone }] : []),
+    ];
+
+    // The run's user creates the contact through the one command (RBAC, record-create scope, scope-projected
+    // duplicate check, one `contact.created`). The per-record savepoint is a knex savepoint, so a failed record
+    // unwinds its queued event with it; the command's default publisher is therefore the only one. A refusal
+    // throws and surfaces as this record's failure outcome.
+    const actor = await context.contactCreateActor(trx);
+    const contact = await createContactAs(trx, {
+      tenant: context.tenant,
+      actor,
+      input: {
         full_name: fullName,
         email: record.email,
         client_id: clientId ?? undefined,
         role: record.title ?? undefined,
-        phone_numbers: record.phone
-          ? [{ phone_number: record.phone, is_default: true }]
-          : undefined,
+        phone_numbers: phoneNumbers.length ? phoneNumbers : undefined,
       },
-      context.tenant,
-      trx
-    );
-    queueContactCreated(trx, context.tenant, contact as any);
+    });
+
+    if (locationId) {
+      // The shared writer enforces tenant and owning-client consistency. This
+      // shares the contact's savepoint and identity-ledger transaction.
+      await replaceContactLocations(trx, context.tenant, contact.contact_name_id,
+        [{ location_id: locationId, is_primary: true }], { createdBy: actor.user_id });
+    }
 
     return {
       targetEntityType: this.targetEntityType,
@@ -359,43 +670,128 @@ export class TicketMigrationApplier implements EntityApplier {
       locationId = resolved ?? undefined;
     }
 
-    const statusId = record.status_name ? ticketConfig.statusMapping[record.status_name] : undefined;
+    const statusId = record.status_name ? ticketConfig.statusMapping[record.status_name] : ticketConfig.defaultStatusId ?? undefined;
     if (record.status_name && !statusId) {
       throw new Error(`Source status "${record.status_name}" is not mapped.`);
     }
     const priorityId = record.priority_name
       ? ticketConfig.priorityMapping[record.priority_name]
-      : undefined;
+      : ticketConfig.defaultPriorityId ?? undefined;
     if (record.priority_name && !priorityId) {
       throw new Error(`Source priority "${record.priority_name}" is not mapped.`);
     }
 
-    const created = await TicketModel.createTicket(
-      {
-        title: record.title,
-        description: record.description ?? undefined,
-        board_id: ticketConfig.boardId,
-        status_id: statusId,
-        priority_id: priorityId,
-        client_id: clientId,
-        contact_id: contactId,
-        location_id: locationId,
-        assigned_to: ticketConfig.defaultAssigneeId ?? undefined,
-        entered_by: context.actorUserId,
-        source: 'migration',
-        closed_at: record.closed_at ?? undefined,
-        is_closed: Boolean(record.closed_at),
-        attributes: record.category_name ? { source_category: record.category_name } : undefined,
-      },
-      context.tenant,
-      trx,
-      {},
-      silentTicketCreation('data migration'),
-      undefined,
-      context.actorUserId
-    );
+    const category = (record.category_name && ticketConfig.categoryMapping?.[record.category_name]) || { categoryId: ticketConfig.defaultCategoryId, subcategoryId: ticketConfig.defaultSubcategoryId };
+    // Recheck the selected values after preflight, without traversing every
+    // source mapping again for every ticket in a large migration. The run
+    // caches each distinct combination, so this is four queries per
+    // combination rather than per record.
+    const boardErrors = await context.boardSelectionErrors(trx, {
+      boardId: ticketConfig.boardId, defaultRequesterClientId: clientId,
+      statusMapping: {}, priorityMapping: {}, defaultStatusId: statusId,
+      defaultPriorityId: priorityId, defaultCategoryId: category.categoryId,
+      defaultSubcategoryId: category.subcategoryId,
+    });
+    if (boardErrors.length) throw new Error(boardErrors.join(' '));
+    const warnings: string[] = [];
+    const baseInput = {
+      title: record.title,
+      description: record.description ?? undefined,
+      board_id: ticketConfig.boardId,
+      status_id: statusId,
+      priority_id: priorityId,
+      category_id: category.categoryId ?? undefined,
+      subcategory_id: category.subcategoryId ?? undefined,
+      client_id: clientId,
+      contact_id: contactId,
+      location_id: locationId,
+      assigned_to: ticketConfig.defaultAssigneeId ?? undefined,
+      entered_by: context.actorUserId,
+      source: 'migration',
+      closed_at: record.closed_at ?? undefined,
+      is_closed: Boolean(record.closed_at),
+      attributes: record.category_name ? { source_category: record.category_name } : undefined,
+    };
+    // The source's own opening (and closure) time, so an imported ticket does
+    // not claim it was raised at import time. `silentTicketCreation` below is
+    // what the model requires before it will backdate: no SLA start, no
+    // TICKET_CREATED, no notifications.
+    const enteredAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
+    const closedAt = carriedTimestamp(record.closed_at) ?? record.closed_at?.trim();
+    const historical = enteredAt
+      ? { entered_at: enteredAt, ...(closedAt ? { closed_at: closedAt } : {}) }
+      : undefined;
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.ticket_id };
+    const create = (input: typeof baseInput & { historical?: { entered_at: string; closed_at?: string } }) =>
+      TicketModel.createTicket(
+        input,
+        context.tenant,
+        trx,
+        // Keep the import's R6 default policy; explicit selections were checked above.
+        { boardFieldPolicy: 'fallback' },
+        silentTicketCreation('data migration'),
+        undefined,
+        context.actorUserId
+      );
+
+    let created: Awaited<ReturnType<typeof create>>;
+    let backdated = false;
+    if (historical) {
+      // A record whose dates break the model's invariants (future date,
+      // entered_at after closed_at, a closed status with no closure time, an
+      // open status carrying one) must not cost the operator the ticket: it is
+      // imported without the backdate and the outcome says so.
+      const savepoint = `amp_ticket_${randomUUID().replace(/-/g, '')}`;
+      await trx.raw(`SAVEPOINT ${savepoint}`);
+      try {
+        created = await create({ ...baseInput, historical });
+        await trx.raw(`RELEASE SAVEPOINT ${savepoint}`);
+        backdated = true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith(HISTORICAL_TICKET_ERROR_PREFIX)) throw error;
+        await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        warnings.push(
+          'TICKET_SOURCE_DATES_UNUSABLE'
+        );
+        created = await create(baseInput);
+      }
+    } else {
+      created = await create(baseInput);
+    }
+
+    // A ticket imported already closed never passed through the close-rule
+    // gates; record the bypass on boards that have gates enabled. Only the
+    // backdated path actually closes the ticket, so a date that fell back
+    // leaves an open ticket and nothing to record.
+    // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the REST import (TicketService) and the CSV import (ticketImportActions.ts)
+    if (backdated && historical?.closed_at) {
+      await auditCloseRulesBypassIfGated(
+        trx,
+        context.tenant,
+        created.ticket_id,
+        ticketConfig.boardId,
+        'import',
+        { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.actorUserId },
+        TICKET_ACTIVITY_SOURCE.SYSTEM,
+      );
+    }
+
+    const sourceNumber = carriedSourceNumber(record.source_ticket_number);
+    if (sourceNumber) {
+      warnings.push(...(await recordSourceTicketNumber(trx, context, created.ticket_id, sourceNumber, record.external_identifier_namespace)));
+    }
+
+    // Silent imports bypass event subscribers. Index in the ledger transaction
+    // so a committed ticket is immediately searchable without emitting events.
+    const searchDoc = await ticketIndexer.loadOne(trx, context.tenant, created.ticket_id);
+    if (searchDoc) await upsertSearchDoc(trx, searchDoc);
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.ticket_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 
@@ -427,22 +823,73 @@ export class TicketCommentMigrationApplier implements EntityApplier {
       contactId = await context.resolveReference(trx, 'contacts', record.author_package_record_id);
     }
 
-    const created = await TicketModel.createComment(
-      {
-        ticket_id: ticketId,
-        content: record.body,
-        is_internal: record.is_internal === 1,
-        author_type: contactId ? 'contact' : 'system',
-        contact_id: contactId ?? undefined,
-      },
-      context.tenant,
-      trx,
-      undefined,
-      undefined,
-      context.actorUserId
-    );
+    const warnings: string[] = [];
+    // A source author with no tenant contact still has a name. It is kept as
+    // retained collaboration attribution ("Name (Organization)"), never by
+    // creating or guessing an Alga user. Only a genuinely author-less note
+    // stays a system comment.
+    const authorName = typeof record.author_name === 'string' ? record.author_name.trim() : '';
+    const attribution = !contactId && authorName
+      ? await carriedCommentAuthor(trx, context, authorName, record.author_organization ?? null)
+      : undefined;
+    if (record.author_package_record_id && !contactId) {
+      warnings.push(attribution ? 'COMMENT_AUTHOR_CONTACT_UNRESOLVED' : 'COMMENT_AUTHOR_UNAVAILABLE');
+    }
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.comment_id };
+    const createdAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
+    const commentInput = {
+      ticket_id: ticketId,
+      content: record.body,
+      is_internal: record.is_internal === 1,
+      author_type: contactId ? ('contact' as const) : attribution ? ('internal' as const) : ('system' as const),
+      contact_id: contactId ?? undefined,
+      // Silence belongs to the import, not to the stamp: a package with no
+      // comment dates, and the fallback below when a date cannot be carried,
+      // must be as quiet as a backdated one.
+      imported: true as const,
+      ...(attribution ? { retained_attribution: attribution } : {}),
+    };
+    // No eventPublisher: an imported comment is silent — no
+    // TICKET_COMMENT_ADDED, no notifications, no SLA first response, and no
+    // response-state change (so no TICKET_RESPONSE_STATE_CHANGED webhook).
+    const create = (createdAtIso?: string) =>
+      TicketModel.createComment(
+        { ...commentInput, ...(createdAtIso ? { historical: { created_at: createdAtIso } } : {}) },
+        context.tenant,
+        trx,
+        undefined,
+        undefined,
+        context.actorUserId
+      );
+
+    let created: Awaited<ReturnType<typeof create>>;
+    if (createdAt) {
+      // A stamp the model refuses (in the future, or before the ticket was
+      // opened) must not cost the operator the comment: it is imported
+      // un-backdated and the outcome says so.
+      const savepoint = `amp_comment_${randomUUID().replace(/-/g, '')}`;
+      await trx.raw(`SAVEPOINT ${savepoint}`);
+      try {
+        created = await create(createdAt);
+        await trx.raw(`RELEASE SAVEPOINT ${savepoint}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith(HISTORICAL_COMMENT_ERROR_PREFIX)) throw error;
+        await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        warnings.push(
+          'COMMENT_SOURCE_DATE_UNUSABLE'
+        );
+        created = await create();
+      }
+    } else {
+      created = await create();
+    }
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.comment_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 
@@ -458,10 +905,15 @@ export class AssetMigrationApplier implements EntityApplier {
     trx: Knex.Transaction,
     context: ApplierContext,
     payload: Record<string, unknown>,
-    staged?: { customFieldValues: Record<string, unknown> }
+    staged?: StagedApplierMetadata
   ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpAssetRecord;
     const assetConfig = context.configuration.assets;
+
+    if (staged?.plannedOutcome === 'matched' && staged.plannedTargetEntityId) {
+      return this.enrichMatchedAsset(trx, context, payload, record, staged);
+    }
+
     if (!assetConfig) {
       throw new Error('Asset configuration is missing; preflight must pass before applying.');
     }
@@ -532,11 +984,12 @@ export class AssetMigrationApplier implements EntityApplier {
     // unassigned, and the row says so.
     const assigneeWarnings: string[] = [];
     let assigneeContactId: string | null = null;
-    if (record.assignee_external_identifier) {
+    const assigneeRef = extractAssetAssigneeRef(payload);
+    if (assigneeRef) {
       assigneeContactId = await context.resolveReference(
         trx,
         'contacts',
-        record.assignee_external_identifier
+        assigneeRef
       );
 
       if (assigneeContactId) {
@@ -546,19 +999,70 @@ export class AssetMigrationApplier implements EntityApplier {
           .first('contact_name_id');
         if (!contact) {
           assigneeWarnings.push(
-            `Assignee "${record.assignee_external_identifier}" is not a contact of this client; the asset was imported unassigned.`
+            `Assignee "${assigneeRef}" is not a contact of this client; the asset was imported unassigned.`
           );
           assigneeContactId = null;
         }
       }
     }
 
+    const suppliedTag = extractSuppliedAssetTag(payload);
+    // When an operator resolved a conflict as `create_new`, check whether the
+    // supplied asset_tag still collides with an existing asset, durable claim,
+    // or non-skipped sibling staged asset. If so, allocate a fresh tenant tag
+    // instead of failing with a unique constraint error.
+    let effectiveSuppliedTag: string | null = suppliedTag;
+    if (suppliedTag && staged?.conflictResolution?.action === 'create_new') {
+      const normalizedTag = normalizeAssetTag(suppliedTag);
+      if (normalizedTag) {
+        const db = tenantDb(trx, context.tenant);
+        const siblingTagSql =
+          "COALESCE(NULLIF(translate(btrim(payload ->> 'asset_tag', E' \\t\\r\\n'), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), ''), NULLIF(translate(btrim(payload ->> 'tag', E' \\t\\r\\n'), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), ''))";
+        const [existingAsset, existingClaim, siblingCollision] = await Promise.all([
+          db
+            .table('assets')
+            .whereRaw(`${effectiveAssetTagSql()} = ?`, [normalizedTag])
+            .first('asset_id'),
+          db
+            .table('asset_tag_claims')
+            .where({ normalized_tag: normalizedTag })
+            .first('owner_id'),
+          staged.migrationStagedRecordId
+            ? db
+                .table('migration_staged_records')
+                .where({ migration_job_id: context.migrationJobId, entity_type: 'assets' })
+                .whereNot({ migration_staged_record_id: staged.migrationStagedRecordId })
+                .where((qb) => qb.whereNull('planned_outcome').orWhereNot('planned_outcome', 'skipped'))
+                .whereRaw(`${siblingTagSql} = ?`, [normalizedTag])
+                .first('migration_staged_record_id')
+            : Promise.resolve(undefined),
+        ]);
+        if (existingAsset || existingClaim || siblingCollision) {
+          effectiveSuppliedTag = null;
+          assigneeWarnings.push(
+            `Supplied asset tag "${suppliedTag}" collided with another asset; a fresh tenant asset tag was allocated.`
+          );
+        }
+      }
+    }
+
+    const purchaseExt = extractPurchaseExtensionFields(payload);
+    let validatedVendorId: string | undefined;
+    if (purchaseExt.vendor_id) {
+      const vendor = await tenantDb(trx, context.tenant)
+        .table('vendors')
+        .where({ vendor_id: purchaseExt.vendor_id })
+        .first('vendor_id');
+      if (vendor) validatedVendorId = purchaseExt.vendor_id;
+    }
+
     const assetInput = {
       asset_type: assetTypeSlug,
       client_id: clientId,
-      // The source record id is an import identity, not a physical label.
-      // AMP currently has no physical-tag field, so creation allocates from
-      // the shared tenant sequence while serial_number remains explicit.
+      // FR-K K6: keep a supplied AMP asset_tag (or legacy tag) verbatim; when
+      // omitted/blank (or cleared after conflict create_new), prepareAssetIdentity
+      // allocates from the tenant sequence.
+      ...(effectiveSuppliedTag ? { asset_tag: effectiveSuppliedTag } : {}),
       name: record.name,
       // FR-B2: keep the source lifecycle state when the tenant has a status
       // with that slug or label; otherwise fall back to `active`.
@@ -567,6 +1071,11 @@ export class AssetMigrationApplier implements EntityApplier {
       contact_name_id: assigneeContactId,
       serial_number: record.serial_number ?? undefined,
       purchase_date: record.purchase_date ?? undefined,
+      warranty_end_date: record.warranty_ends_on ?? undefined,
+      ...(purchaseExt.purchase_cost !== undefined ? { purchase_cost: purchaseExt.purchase_cost } : {}),
+      ...(purchaseExt.purchase_cost_currency ? { purchase_cost_currency: purchaseExt.purchase_cost_currency } : {}),
+      ...(purchaseExt.order_number ? { order_number: purchaseExt.order_number } : {}),
+      ...(validatedVendorId ? { vendor_id: validatedVendorId } : {}),
       // Manufacturer and model are first-class columns (FR-A4), not attributes.
       manufacturer: record.manufacturer ?? null,
       model: record.model ?? null,
@@ -581,10 +1090,275 @@ export class AssetMigrationApplier implements EntityApplier {
       { requireCustomAttributes: false, assignmentSource: 'import' }
     );
 
+    if (record.notes_document_package_record_id) {
+      const notesDocumentId = await context.resolveReference(
+        trx,
+        'documents',
+        record.notes_document_package_record_id
+      );
+      if (notesDocumentId) {
+        await tenantDb(trx, context.tenant)
+          .table('assets')
+          .where({ asset_id: asset.asset_id })
+          .update({ notes_document_id: notesDocumentId, updated_at: trx.fn.now() });
+      }
+    }
+
     return {
       targetEntityType: this.targetEntityType,
       targetEntityId: asset.asset_id,
       ...(assigneeWarnings.length > 0 ? { warnings: assigneeWarnings } : {}),
+    };
+  }
+
+  private async enrichMatchedAsset(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    payload: Record<string, unknown>,
+    record: AmpAssetRecord,
+    staged: StagedApplierMetadata
+  ): Promise<AppliedTarget> {
+    const db = tenantDb(trx, context.tenant);
+    const existing = await db
+      .table<ExistingAssetEnrichmentRow>('assets')
+      .where({ asset_id: staged.plannedTargetEntityId! })
+      .forUpdate()
+      .first(
+        'asset_id',
+        'client_id',
+        'asset_type',
+        'name',
+        'asset_tag',
+        'asset_tag_normalized',
+        'asset_tag_managed',
+        'serial_number',
+        'manufacturer',
+        'model',
+        'status',
+        'location_id',
+        'location',
+        'contact_name_id',
+        'purchase_date',
+        'warranty_end_date',
+        'purchase_cost',
+        'purchase_cost_currency',
+        'order_number',
+        'vendor_id',
+        'notes_document_id',
+        'attributes',
+        'rmm_provider',
+        'rmm_device_id'
+      );
+    if (!existing) {
+      throw new Error(`Matched asset ${staged.plannedTargetEntityId} was not found in this tenant.`);
+    }
+
+    const warnings: string[] = [];
+
+    let resolvedLocationId: string | null = null;
+    let resolvedLocationName: string | null = null;
+    if (record.location_package_record_id) {
+      const candidateLocId = await context.resolveReference(
+        trx,
+        'locations',
+        record.location_package_record_id
+      );
+      if (candidateLocId) {
+        const loc = await db
+          .table<{ location_id: string; client_id: string; location_name: string | null }>('client_locations')
+          .where({ location_id: candidateLocId, client_id: existing.client_id })
+          .first('location_id', 'location_name');
+        if (loc) {
+          resolvedLocationId = loc.location_id;
+          resolvedLocationName = loc.location_name ?? null;
+        }
+      }
+    }
+
+    let resolvedAssigneeContactId: string | null = null;
+    const assigneeRef = extractAssetAssigneeRef(payload);
+    if (assigneeRef) {
+      const candidateContactId = await context.resolveReference(trx, 'contacts', assigneeRef);
+      if (candidateContactId) {
+        const contact = await db
+          .table('contacts')
+          .where({ contact_name_id: candidateContactId, client_id: existing.client_id })
+          .whereNot({ contact_kind: 'shared_mailbox' })
+          .first('contact_name_id');
+        if (contact) {
+          resolvedAssigneeContactId = candidateContactId;
+        } else {
+          warnings.push(
+            `Assignee "${assigneeRef}" is not a contact of this client; the asset assignee was not changed.`
+          );
+        }
+      }
+    }
+
+    let resolvedNotesDocumentId: string | null = null;
+    if (record.notes_document_package_record_id) {
+      resolvedNotesDocumentId = await context.resolveReference(
+        trx,
+        'documents',
+        record.notes_document_package_record_id
+      );
+    }
+
+    const resolvedStatusSlug = asNonEmptyString(record.status)
+      ? await resolveImportedAssetStatus(trx, context.tenant, record.status)
+      : null;
+
+    const targetTypeFields = await context.assetTypeFields(trx, existing.asset_type);
+    const assetConfig = context.configuration.assets;
+    const mappedSlug =
+      record.asset_type_name &&
+      assetConfig?.assetTypeMapping &&
+      Object.prototype.hasOwnProperty.call(assetConfig.assetTypeMapping, record.asset_type_name)
+        ? assetConfig.assetTypeMapping[record.asset_type_name]
+        : undefined;
+    const customFieldMappings = assetConfig?.customFieldMapping ?? {};
+    const sourceMapping =
+      (Object.prototype.hasOwnProperty.call(customFieldMappings, existing.asset_type)
+        ? customFieldMappings[existing.asset_type]
+        : undefined) ??
+      (mappedSlug && Object.prototype.hasOwnProperty.call(customFieldMappings, mappedSlug)
+        ? customFieldMappings[mappedSlug]
+        : undefined) ??
+      {};
+
+    // Validate any mapped custom fields present on the target asset's registered type.
+    for (const [sourceName, targetKey] of Object.entries(sourceMapping)) {
+      const sourceValue =
+        staged.customFieldValues &&
+        Object.prototype.hasOwnProperty.call(staged.customFieldValues, sourceName)
+          ? staged.customFieldValues[sourceName]
+          : undefined;
+      if (
+        sourceValue === undefined ||
+        sourceValue === null ||
+        (typeof sourceValue === 'string' && sourceValue.trim() === '')
+      ) {
+        continue;
+      }
+      const field = targetTypeFields.find((candidate) => candidate.key === targetKey);
+      if (!field) continue;
+      const coerced = coerceAttributeValue(field, sourceValue);
+      if (coerced.ok === false) {
+        const valueDescription =
+          typeof sourceValue === 'string' ? sourceValue : JSON.stringify(sourceValue) ?? '[value]';
+        throw new Error(`Custom asset field "${sourceName}" value "${valueDescription}" ${coerced.reason}.`);
+      }
+    }
+
+    const plan = computeAssetEnrichment({
+      existing,
+      payload,
+      customFieldValues: staged.customFieldValues ?? {},
+      importerWinsFields: parseImporterWinsFields(staged.importerWinsFields),
+      customFieldMapping: sourceMapping,
+      targetTypeFields,
+      resolvedLocationId,
+      resolvedAssigneeContactId,
+      resolvedStatusSlug,
+      resolvedNotesDocumentId,
+    });
+
+    const assetUpdates: Record<string, unknown> = { ...plan.applyBaseFields };
+    if (typeof assetUpdates.vendor_id === 'string') {
+      const vendor = await db
+        .table('vendors')
+        .where({ vendor_id: assetUpdates.vendor_id })
+        .first('vendor_id');
+      if (!vendor) {
+        delete assetUpdates.vendor_id;
+      }
+    }
+
+    if (plan.applyAssetTag) {
+      await claimAssetTag(trx, {
+        tenant: context.tenant,
+        assetTag: plan.applyAssetTag,
+        ownerKind: 'asset',
+        ownerId: existing.asset_id,
+      });
+      assetUpdates.asset_tag = plan.applyAssetTag;
+      assetUpdates.asset_tag_normalized = normalizeAssetTag(plan.applyAssetTag);
+      assetUpdates.asset_tag_legacy_exempt = false;
+      assetUpdates.asset_tag_managed = await assetTagClaimsRequired(trx, context.tenant);
+    }
+
+    if (Object.keys(plan.applyCustomAttributes).length > 0) {
+      const mergedAttributes = {
+        ...parseJsonObject(existing.attributes),
+        ...plan.applyCustomAttributes,
+      };
+      assetUpdates.attributes = JSON.stringify(mergedAttributes);
+    }
+
+    if (plan.applyNotesDocumentId) {
+      assetUpdates.notes_document_id = plan.applyNotesDocumentId;
+    }
+
+    if (plan.applyLocationId) {
+      assetUpdates.location_id = plan.applyLocationId;
+      if (!asNonEmptyString(existing.location) && resolvedLocationName) {
+        assetUpdates.location = resolvedLocationName;
+      }
+    }
+
+    if (plan.applyStatus) {
+      assetUpdates.status = plan.applyStatus;
+    }
+
+    const now = new Date().toISOString();
+    const updatedFields = Object.keys(assetUpdates);
+    if (updatedFields.length > 0) {
+      await db
+        .table('assets')
+        .where({ asset_id: existing.asset_id })
+        .update({ ...assetUpdates, updated_at: now });
+
+      const historyChanges: Record<string, unknown> = {
+        source: 'import',
+        enrichment: true,
+        ...plan.applyBaseFields,
+        ...(plan.applyAssetTag ? { asset_tag: plan.applyAssetTag } : {}),
+        ...(Object.keys(plan.applyCustomAttributes).length > 0
+          ? { attributes: plan.applyCustomAttributes }
+          : {}),
+        ...(plan.applyNotesDocumentId ? { notes_document_id: plan.applyNotesDocumentId } : {}),
+        ...(plan.applyLocationId ? { location_id: plan.applyLocationId } : {}),
+        ...(plan.applyStatus ? { status: plan.applyStatus } : {}),
+      };
+
+      await db.table('asset_history').insert({
+        tenant: context.tenant,
+        asset_id: existing.asset_id,
+        changed_by: context.actorUserId,
+        change_type: 'updated',
+        changes: historyChanges,
+        changed_at: now,
+      });
+    }
+
+    if (plan.applyAssigneeContactId) {
+      await setAssetAssignee(trx, context.tenant, existing.asset_id, plan.applyAssigneeContactId, {
+        actorUserId: context.actorUserId,
+        source: 'import',
+      });
+    }
+
+    await persistAppliedFieldDifferences(
+      trx,
+      context.tenant,
+      staged.migrationStagedRecordId,
+      plan.differences
+    );
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: existing.asset_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
     };
   }
 }
@@ -651,13 +1425,35 @@ export class ProductMigrationApplier implements EntityApplier {
   readonly entityType = 'products' as const;
   readonly targetEntityType = 'product';
 
-  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+  async apply(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    payload: Record<string, unknown>,
+    staged?: StagedApplierMetadata
+  ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpProductRecord;
     const name = record.name?.trim();
     if (!name) throw new Error('Product has no name.');
 
     const sku = normalizeProductSku(record.sku);
-    if (sku) {
+
+    if (staged?.plannedOutcome === 'matched' && staged.plannedTargetEntityId) {
+      const existing = await tenantDb(trx, context.tenant)
+        .table<{ service_id: string; service_name: string; item_kind: string }>('service_catalog')
+        .where({ service_id: staged.plannedTargetEntityId, item_kind: 'product' })
+        .first('service_id', 'service_name');
+      if (!existing) {
+        throw new Error(`Matched product ${staged.plannedTargetEntityId} was not found in this tenant.`);
+      }
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: existing.service_id,
+        matchedExisting: true,
+        ...(sku ? { warnings: [skuMatchWarning(existing.service_name, sku)] } : {}),
+      };
+    }
+
+    if (sku && staged?.plannedOutcome !== 'new') {
       const existing = await findProductBySkuCore(trx, context.tenant, sku);
       if (existing) {
         return {
@@ -665,7 +1461,7 @@ export class ProductMigrationApplier implements EntityApplier {
           targetEntityId: existing.service_id,
           matchedExisting: true,
           warnings: [
-            `${SKU_MATCH_WARNING_PREFIX}Matched existing product "${existing.service_name}" by SKU ${sku}; it was left unchanged.`,
+            skuMatchWarning(existing.service_name, sku),
             ...inactiveMatchWarning(record.is_active),
           ],
         };
@@ -691,10 +1487,25 @@ export class ProductMigrationApplier implements EntityApplier {
       ? await resolveMoneyCurrency(trx, context.tenant, record.cost_currency, assumed, 'Cost')
       : record.cost_currency || (await requireTenantCurrency(trx, context.tenant));
 
+    let effectiveSku: string | null = sku;
+    const warnings: string[] = [];
+    if (sku && staged?.conflictResolution?.action === 'create_new') {
+      const exactCollision = await tenantDb(trx, context.tenant)
+        .table('service_catalog')
+        .where({ item_kind: 'product', sku })
+        .first('service_id');
+      if (exactCollision) {
+        effectiveSku = null;
+        warnings.push(
+          `Supplied product SKU "${sku}" collided with an existing product; the product was created without that SKU.`
+        );
+      }
+    }
+
     const created = await createProductCore(trx, context.tenant, {
       service_name: name,
       custom_service_type_id: serviceTypeId,
-      sku,
+      sku: effectiveSku,
       description: record.description ?? null,
       // LEVERAGE: friction product-category-free-text — service_catalog.category_id points at a
       // service category taxonomy the import must not mutate, so the source category lands in the
@@ -707,7 +1518,11 @@ export class ProductMigrationApplier implements EntityApplier {
       ...(hasPrice && !context.configuration.priceBook ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
     });
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.serviceId };
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.serviceId,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 
@@ -1085,6 +1900,7 @@ export class VendorProductMigrationApplier implements EntityApplier {
 }
 
 export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
+  ...WORKSPACE_APPLIERS,
   organizations: new OrganizationMigrationApplier(),
   locations: new LocationMigrationApplier(),
   contacts: new ContactMigrationApplier(),

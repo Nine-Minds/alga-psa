@@ -111,3 +111,21 @@ export async function getPortalDomainByHostname(knex: Knex, domain: string): Pro
 
   return record ? mapRow(record) : null;
 }
+
+/**
+ * The active domain whose platform-issued `canonical_host` (`<tenant prefix>.portal.<base>`,
+ * not stored in `domain`) is exactly `host`. Equality, never a pattern: `host` comes from a
+ * request and decides redirects and trust.
+ */
+export async function getActivePortalDomainByCanonicalHost(
+  knex: Knex,
+  host: string
+): Promise<PortalDomain | null> {
+  const record = await tenantDb(knex, PORTAL_DOMAIN_HOSTNAME_DISCOVERY_TENANT)
+    .unscoped<PortalDomainRecord>(PORTAL_DOMAIN_TABLE, PORTAL_DOMAIN_HOSTNAME_DISCOVERY_REASON)
+    .whereRaw('lower(canonical_host) = ?', [normalizeHostname(host)])
+    .andWhere({ status: 'active' })
+    .first();
+
+  return record ? mapRow(record) : null;
+}

@@ -3,9 +3,15 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from './acl';
 import type { SearchObjectType } from '@alga-psa/types';
+import { restrictTicketOriginSearch } from './sql';
 
 const MAX_SEARCH_QUERY_CHARS = 200;
 const IDENTIFIER_QUERY_PATTERN = /^[A-Z]+-?\d+$/i;
+// LEVERAGE: pattern search-identifier-derivation — same partial first-chunk identifier derivation as
+// shared/ticketClients/searchIdentifier.ts (list searches). Global search also keeps this for
+// `normalized`/`isIdentifierLike` semantics, and its LIKE q.identifier || '%' still widens a full
+// hyphenated number (ALGA-2026-0002826 -> alga-2026%). Left unchanged here; migrate when global search
+// semantics are revisited.
 const IDENTIFIER_TOKEN_PATTERN = /\b[A-Z]+-?\d+\b/i;
 const HEADLINE_START_SENTINEL = '__SEARCH_MARK_START__';
 const HEADLINE_STOP_SENTINEL = '__SEARCH_MARK_STOP__';
@@ -289,7 +295,10 @@ function matchedRelationSql(
   const aclPredicate = options.acl
     ? aclPredicateSql(options.acl)
     : { sql: 'TRUE', bindings: [] };
-  const searchIndex = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
+  const searchIndex = restrictTicketOriginSearch(
+    scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex),
+    options.acl?.canSearchTicketOrigins === true,
+  );
 
   return {
     sql: `

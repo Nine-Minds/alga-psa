@@ -81,7 +81,6 @@ describe('preflightMigrationJob failure recovery', () => {
     await expect(preflightMigrationJob('job-1')).resolves.toMatchObject({ state: 'ready' });
     expect(mocks.preflight).toHaveBeenCalledOnce();
   });
-
   it('re-preflights an unpublished failed price book without clearing its durable ledger', async () => {
     mocks.first.mockResolvedValue({
       migration_job_id: 'job-retry', price_book_id: 'book-1', price_book_currency_code: 'USD', state: 'failed', job_id: 'runner-attempt-previous', updated_at: new Date(),
@@ -98,5 +97,12 @@ describe('preflightMigrationJob failure recovery', () => {
     });
     expect(mocks.update).toHaveBeenNthCalledWith(2, { state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: 'database-now' });
     expect(mocks.preflight).toHaveBeenCalledOnce();
+  });
+
+  it('allows a failed dispatch to be preflighted again with its saved configuration', async () => {
+    mocks.first.mockResolvedValue({ migration_job_id: 'job-1', state: 'failed', updated_at: new Date(), configuration: '{}' });
+    mocks.preflight.mockResolvedValue({ state: 'ready', issues: [], plan: [], preflightedAt: 'now' });
+    await expect(preflightMigrationJob('job-1')).resolves.toMatchObject({ state: 'ready' });
+    expect(mocks.preflight).toHaveBeenCalledWith('job-1', { reservationUpdatedAt: 'database-now' });
   });
 });

@@ -428,6 +428,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   { table: 'checklist_templates', label: 'checklist template' },
   { table: 'ticket_templates', label: 'ticket template' },
   { table: 'ticket_materials', label: 'ticket material' },
+  { table: 'ticket_fixed_fee_services', label: 'ticket fixed-fee service' },
   { table: 'project_materials', label: 'project material' },
   { table: 'survey_invitations', label: 'survey invitation' },
   { table: 'survey_responses', label: 'survey response' },
@@ -531,6 +532,12 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
  */
 export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: string }> = [
   {
+    table: 'co_managed_seat_trials',
+    reason:
+      'Live arrangements block the merge. The retained trial claim keeps the original client identity '
+      + 'to match its arrangement and preserve the sponsor’s trial history.',
+  },
+  {
     table: 'co_managed_seat_arrangements',
     reason:
       'Live seat arrangements block the merge through SOURCE_HAS_CO_MANAGEMENT. Ended arrangements '
@@ -540,6 +547,14 @@ export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: str
   {
     table: 'tenant_companies',
     reason: "The tenant's own client record. SOURCE_IS_TENANT_DEFAULT refuses the merge instead.",
+  },
+  {
+    table: 'checkouts',
+    reason:
+      'Dark checkout ledger (asset checkout parity S1): nothing reads it yet, and moving it would add a '
+      + '"checkout" count to the merge preview. Asset checkouts take their owner from assets.client_id, '
+      + 'which the merge moves; the plan routes merge through the checkout engine (F011), which re-keys '
+      + 'the ledger and any rows left on a merged-away client.',
   },
   {
     table: 'client_plan_bundles',

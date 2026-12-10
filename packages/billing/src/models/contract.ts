@@ -1,3 +1,4 @@
+import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 /**
  * @alga-psa/billing - Contract Model
  *
@@ -261,6 +262,13 @@ const Contract = {
       await contractTable(knexOrTrx, tenant, 'project_billing_configs')
         .where({ contract_id: contractId })
         .update({ contract_id: null });
+      // ticket_materials (tenant, contract_id) FK is NO ACTION on Citus / PG < 15.
+      // Only contract_id is nulled: billing_mode stays (contract is optional for
+      // 'contract_covered') and tenant stays intact.
+      // LEVERAGE: pattern contract-unlink — 4th explicit "null the FK before deleting the contract" site (quotes, opportunities, project_billing_configs, ticket_materials)
+      await contractTable(knexOrTrx, tenant, 'ticket_materials')
+        .where({ contract_id: contractId })
+        .update({ contract_id: null });
 
       // Delete the contract itself
       const deleted = await contractTable(knexOrTrx, tenant, 'contracts')
@@ -342,11 +350,55 @@ const Contract = {
           'c.client_id',
           'c.client_name',
           'owner.client_name as owner_client_name',
+          'owner.billing_cycle as owner_client_billing_cycle',
           'cc.start_date',
           'cc.end_date',
           'template.template_name as template_contract_name'
         )
         .orderBy('cc.created_at', 'desc');
+
+      // What each listed contract actually bills on: client-cadence lines
+      // follow the owning client's billing cycle, contract-cadence lines their
+      // own frequency, and the contract-level billing_frequency is a value the
+      // engine never reads — the list has to show the same cadence the
+      // contract's header does. Grouped on its own rather than as a SELECT-list
+      // EXISTS, which Citus refuses on a distributed table.
+      //
+      // Only lines that can bill: the engine's eligibility (see
+      // whereLiveRecurringContractLine) excludes an inactive line, so counting
+      // its frequency here would print "Mixed" for a contract whose invoices
+      // carry one cadence.
+      const listedContractIds = [...new Set((rows as Array<{ contract_id: string }>).map((row) => row.contract_id))];
+      const lineCadenceRows = listedContractIds.length === 0
+        ? []
+        : (await db.table('contract_lines')
+          .whereIn('contract_id', listedContractIds)
+          .where('is_active', true)
+          .groupBy('contract_id', 'cadence_owner', 'billing_frequency')
+          .select('contract_id', 'cadence_owner', 'billing_frequency')
+          .count({ total: 'contract_line_id' })) as Array<{
+            contract_id: string;
+            cadence_owner: string | null;
+            billing_frequency: string | null;
+            total: number | string;
+          }>;
+      const contractCadenceLineCounts = new Map<string, number>();
+      const clientCadenceLineCounts = new Map<string, number>();
+      const contractCadenceFrequencies = new Map<string, string[]>();
+      for (const row of lineCadenceRows) {
+        const total = Number(row.total ?? 0);
+        if ((row.cadence_owner ?? 'client') === 'contract') {
+          contractCadenceLineCounts.set(row.contract_id, (contractCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+          const frequency = canonicalCadenceName(row.billing_frequency);
+          if (frequency) {
+            const frequencies = contractCadenceFrequencies.get(row.contract_id) ?? [];
+            if (!frequencies.includes(frequency)) frequencies.push(frequency);
+            contractCadenceFrequencies.set(row.contract_id, frequencies);
+          }
+        } else {
+          clientCadenceLineCounts.set(row.contract_id, (clientCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+        }
+      }
 
       const tenantToday = await getTenantLocalToday(knexOrTrx, tenant);
       return rows.map((row: any) => {
@@ -363,6 +415,9 @@ const Contract = {
           status: assignmentStatus,
           assignment_status: assignmentStatus,
           contract_header_status: row.contract_header_status ?? row.status,
+          contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0,
+          client_cadence_line_count: clientCadenceLineCounts.get(row.contract_id) ?? 0,
+          contract_cadence_billing_frequencies: contractCadenceFrequencies.get(row.contract_id) ?? [],
         };
       });
     } catch (error) {

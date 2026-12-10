@@ -45,14 +45,93 @@ describe('buildLabelModel', () => {
     expect(templateAstSchema.safeParse({ ...base, metadata: { templateName: 'Invoice' } }).success).toBe(true);
   });
 
-  it('T-sens: the binding catalog exposes only view-model fields and never a full serial or ids', () => {
+  it('T-sens: the catalog exposes worksheet fields and explicit contact fields without exposing record ids', () => {
     const paths = Object.values(LABEL_TEMPLATE_VALUE_BINDINGS).map((b) => (b as { path: string }).path).sort();
     expect(paths).toEqual([
-      'clientName', 'code128Value', 'custodyLocation', 'detail', 'display.assetLine', 'display.rmaReturnByLine', 'display.rmaTicketLine', 'display.sequenceLine', 'display.serialLine',
-      'identifier', 'nextAction', 'rma.shipping', 'rma.statusLabel', 'secondaryIdentifier', 'sequence.n', 'sequence.total', 'serialSuffix', 'tenantClient.brandText',
-      'tenantClient.logoUrl', 'tenantClient.name', 'title', 'url',
+      'assetSerialNumber', 'clientName', 'code128Value', 'contactEmail', 'contactName', 'contactPhone', 'custodyLocation', 'detail', 'display.assetLine',
+      'display.productForLine', 'display.rmaReturnByLine', 'display.rmaTicketLine', 'display.sequenceLine', 'display.serialLine', 'identifier', 'linkedAsset.cpuLine',
+      'linkedAsset.manufacturer', 'linkedAsset.model', 'linkedAsset.name', 'linkedAsset.osLine', 'linkedAsset.ramLine', 'linkedAsset.storageLine', 'nextAction',
+      'product.categoryLabel', 'product.manufacturer', 'product.manufacturerBarcode', 'product.priceLine', 'product.sku', 'product.storageLocation',
+      'product.unitOfMeasure', 'product.vendor', 'rma.shipping', 'rma.statusLabel', 'secondaryIdentifier', 'sequence.n', 'sequence.total', 'serialSuffix',
+      'tenantClient.brandText', 'tenantClient.logoUrl', 'tenantClient.name', 'ticketDescription', 'ticketDescriptionRichText', 'title', 'url',
     ]);
-    expect(paths.some((p) => /serial$|recordId|email|phone/i.test(p) && p !== 'serialSuffix')).toBe(false);
+    // assetSerialNumber is the only full serial; it is gated to full-page worksheets (tested below).
+    const allowedSerialPaths = new Set(['serialSuffix', 'assetSerialNumber']);
+    const allowedContactPaths = new Set(['contactEmail', 'contactPhone']);
+    expect(paths.some((p) => /serial(Number)?$|recordId|email|phone/i.test(p)
+      && !allowedSerialPaths.has(p) && !allowedContactPaths.has(p))).toBe(false);
+  });
+
+  it('provides the full serial, description and asset specifications only to full-page ticket worksheets before evaluation', () => {
+    const linkedAsset = {
+      assetId: 'asset-1', name: 'Desktop', manufacturer: 'Make', model: 'Model',
+      osLine: 'OS', cpuLine: 'CPU', ramLine: '16 GB', storageLine: '512 GB',
+    };
+    const withDetails = {
+      ...vm,
+      assetSerialNumber: '1234567',
+      ticketDescription: 'First line\nSecond line',
+      ticketDescriptionRichText: [{ type: 'paragraph', content: [{ type: 'text', text: 'First line' }] }],
+      linkedAsset,
+    };
+    expect(buildLabelModel(withDetails, tenant)).toMatchObject({
+      assetSerialNumber: null,
+      ticketDescription: null,
+      ticketDescriptionRichText: null,
+      linkedAsset: null,
+    });
+    expect(buildLabelModel(withDetails, tenant, [], { worksheet: true })).toMatchObject({
+      assetSerialNumber: '1234567',
+      ticketDescription: 'First line\nSecond line',
+      ticketDescriptionRichText: withDetails.ticketDescriptionRichText,
+      linkedAsset,
+      url: vm.url,
+    });
+    expect(buildLabelModel({ ...withDetails, labelClass: 'asset-identity' }, tenant, [], { worksheet: true }))
+      .toMatchObject({ assetSerialNumber: null, ticketDescription: null, ticketDescriptionRichText: null, linkedAsset: null });
+  });
+
+  it('hides individual worksheet spec lines and drops the whole asset block when every spec line is hidden', () => {
+    const linkedAsset = {
+      assetId: 'asset-1', name: 'Desktop', manufacturer: 'Make', model: 'Model',
+      osLine: 'OS', cpuLine: 'CPU', ramLine: '16 GB', storageLine: '512 GB',
+    };
+    const withAsset = { ...vm, assetSerialNumber: '1234567', linkedAsset };
+    expect(buildLabelModel(withAsset, tenant, ['assetCpu', 'assetRam'], { worksheet: true })).toMatchObject({
+      linkedAsset: { assetId: 'asset-1', name: 'Desktop', manufacturer: 'Make', model: 'Model', osLine: 'OS', cpuLine: null, ramLine: null, storageLine: '512 GB' },
+    });
+    // The source view model is never mutated.
+    expect(withAsset.linkedAsset).toEqual(linkedAsset);
+    const specFields = ['assetName', 'assetManufacturer', 'assetModel', 'assetOs', 'assetCpu', 'assetRam', 'assetStorage'] as const;
+    expect(buildLabelModel(withAsset, tenant, [...specFields], { worksheet: true }).linkedAsset).toBeNull();
+    // A hideable spec field is a no-op on an ordinary tag, which never carries the block.
+    expect(buildLabelModel(withAsset, tenant, [...specFields]).linkedAsset).toBeNull();
+  });
+
+  it.each([
+    [['assetSerialNumber'], null, 'Description'],
+    [['serialSuffix'], '1234567', 'Description'],
+    [['ticketDescription'], '1234567', null],
+    [['detail'], '1234567', 'Description'],
+  ] as const)('each worksheet field is hidden only by its own setting: %s', (hidden, serial, description) => {
+    const model = buildLabelModel(
+      {
+        ...vm,
+        assetSerialNumber: '1234567',
+        ticketDescription: 'Description',
+        ticketDescriptionRichText: [{ type: 'paragraph', content: [{ type: 'text', text: 'Description' }] }],
+      },
+      tenant,
+      hidden,
+      { worksheet: true },
+    );
+    expect(model.assetSerialNumber).toBe(serial);
+    expect(model.ticketDescription).toBe(description);
+    if (description === null) {
+      expect(model.ticketDescriptionRichText).toBeNull();
+    } else {
+      expect(model.ticketDescriptionRichText).not.toBeNull();
+    }
   });
 
   it('C5: an RMA tag derives its return-by and ticket lines; other classes get none', () => {
@@ -69,6 +148,41 @@ describe('buildLabelModel', () => {
     expect(display?.rmaTicketLine).toBe('Ticket TIC-1');
     expect(buildLabelModel({ ...rma, rma: { statusLabel: null, returnBy: null, shipping: null, ticketNumber: null } }, tenant).display?.rmaReturnByLine).toBeNull();
     expect(buildLabelModel(vm, tenant).display).not.toHaveProperty('rmaReturnByLine');
+  });
+
+  it('a product label hides price, storage location and the For line unless the template shows them', () => {
+    const product: LabelViewModel = {
+      ...vm,
+      labelClass: 'product-identity',
+      entityType: 'product',
+      url: 'https://x.test/msp/inventory/stock?productId=r1',
+      identifier: 'FTS-00064',
+      code128Value: 'FTS-00064',
+      title: 'UniFi 6 Pro',
+      clientName: null,
+      product: {
+        sku: 'FTS-00064', manufacturerBarcode: '0810084691234', manufacturer: 'Ubiquiti', vendor: 'Pax8',
+        categoryLabel: 'Network hardware', unitOfMeasure: 'each', priceLine: 'USD 189.00',
+        storageLocation: 'Main Warehouse', forLine: 'Emerald City Dental \u00b7 SO-00042',
+      },
+    };
+    const shown = buildLabelModel(product, tenant);
+    expect(shown.product).toMatchObject({ priceLine: 'USD 189.00', storageLocation: 'Main Warehouse' });
+    expect(shown.display?.productForLine).toBe('For Emerald City Dental \u00b7 SO-00042');
+
+    const hidden = buildLabelModel(product, tenant, [
+      'productPrice', 'productStorageLocation', 'productForLine', 'productManufacturerBarcode',
+      'productVendor', 'productCategory', 'productUnitOfMeasure',
+    ]);
+    expect(hidden.product).toMatchObject({
+      sku: 'FTS-00064', priceLine: null, storageLocation: null, forLine: null,
+      manufacturerBarcode: null, vendor: null, categoryLabel: null, unitOfMeasure: null,
+    });
+    // The SKU is the identity: it is never hideable, and the derived For line goes with its source.
+    expect(hidden.identifier).toBe('FTS-00064');
+    expect(hidden.display?.productForLine).toBeNull();
+    // Other classes carry no product sub-object at all.
+    expect(buildLabelModel(vm, tenant)).not.toHaveProperty('product');
   });
 
   it('C6: a staging box shows its position as "Box n of m"; other classes have no position line', () => {

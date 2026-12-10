@@ -104,7 +104,7 @@ export const MSP_ROUTE_RULES: readonly RouteRule[] = [
   {
     // The customer's own upgrade-to-PSA screen. psa stays allowed so the post-upgrade "completed" screen and its
     // "Open AlgaPSA" button still render after the tenant flips to psa; the page's
-    // requireCapabilityForPage('co-managed', …, 'serves') keeps flag-off / no-entitlement tenants at 404.
+    // requireCapabilityForPage('co-managed', …, 'serves') keeps non-participating tenants at 404.
     group: 'msp_co_managed_upgrade',
     staticPrefixes: ['/msp/co-management/upgrade'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'allowed' },
@@ -211,6 +211,13 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
 
 export const API_RULES: readonly ApiRule[] = [
   {
+    // The storefront and platform operators authenticate with the master-tenant gate in each route.
+    group: 'api_billing_catalog',
+    staticPrefixes: ['/api/v1/billing-catalog'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
     // Bearer-link quote review belongs to billing, outside the public v1 API.
     group: 'api_public_quote',
     staticPrefixes: ['/api/quote'],
@@ -310,6 +317,9 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/email/oauth',
       '/api/email/imap',
       '/api/v1/users',
+      // Client portal invitations follow the client portal itself, which every
+      // product serves: the contacts and users they invite are already here.
+      '/api/v1/portal-invitations',
       '/api/v1/teams',
       '/api/v1/interactions',
       '/api/v1/interaction-types',
@@ -352,6 +362,7 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/v1/contracts',
       '/api/v1/contract-lines',
       '/api/v1/services',
+      '/api/v1/service-requests',
       '/api/v1/service-types',
       '/api/v1/products',
       '/api/v1/accounting-exports',

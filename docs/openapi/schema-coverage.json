@@ -1465,17 +1465,7 @@
     "canonical_schemas": []
   },
   {
-    "route_path": "/api/migrations/spreadsheet",
-    "edition": "CE",
-    "methods": [
-      "POST"
-    ],
-    "controller_file": "",
-    "schema_imports": [],
-    "canonical_schemas": []
-  },
-  {
-    "route_path": "/api/migrations/upload",
+    "route_path": "/api/migrations/jobs",
     "edition": "CE",
     "methods": [
       "POST"

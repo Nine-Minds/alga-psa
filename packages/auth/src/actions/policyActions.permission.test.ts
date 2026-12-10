@@ -14,12 +14,32 @@ const withTransactionMock = vi.fn();
 // here they allow everything so the authorization decision stands alone.
 const assertUserRoleFloorMock = vi.fn(async (..._args: any[]): Promise<any> => ({ ok: true }));
 
+// contacts.is_client_admin is re-derived from the roles by this shared helper;
+// its own decision table is covered in packages/db (clientPortalAdminFlag.test.ts).
+const syncContactClientAdminFlagMock = vi.fn(async (..._args: any[]) => undefined);
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: () => createTenantKnexMock(),
   tenantDb: (conn: any) => ({ table: (table: string) => conn(table) }),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   assertUserRoleFloor: (...args: any[]) => assertUserRoleFloorMock(...args),
   isUserRoleFloorRejected: (result: any) => result?.ok === false,
+  syncContactClientAdminFlag: (...args: any[]) => syncContactClientAdminFlagMock(...args),
+  // Stand-ins for the shared role writes: the same statements against the
+  // caller's transaction followed by the flag sync, so this suite keeps
+  // asserting the writer's own sequence. The helpers themselves are covered by
+  // packages/db/src/lib/userRoleWrites.test.ts.
+  addUserRoles: async (trx: any, tenant: string, userId: string, roleIds: string[]) => {
+    const rows = roleIds.map((role_id: string) => ({ tenant, user_id: userId, role_id }));
+    const written = rows.length > 0 ? await trx('user_roles').insert(rows).returning('*') : [];
+    await syncContactClientAdminFlagMock(trx, tenant, userId);
+    return written;
+  },
+  removeUserRoles: async (trx: any, tenant: string, userId: string, roleIds: string[]) => {
+    const deleted = await trx('user_roles').where({ user_id: userId }).whereIn('role_id', roleIds).del();
+    await syncContactClientAdminFlagMock(trx, tenant, userId);
+    return deleted;
+  },
   // The seat-technician guard has its own suite; these tests pin the writer's own behaviour.
   assertSeatTechnicianWrite: async () => undefined,
   isSeatTechnicianGuardError: () => false,
@@ -72,7 +92,7 @@ function buildAssignTrx(user: any, role: any, insertSpy: (...args: any[]) => any
 function buildRemoveTrx(role: any, delSpy: (...args: any[]) => any) {
   return (table: string) => {
     if (table === 'roles') return { where: () => ({ first: async () => role }) };
-    if (table === 'user_roles') return { where: () => ({ del: delSpy }) };
+    if (table === 'user_roles') return { where: () => ({ del: delSpy, whereIn: () => ({ del: delSpy }) }) };
     throw new Error(`Unexpected table: ${table}`);
   };
 }
@@ -124,6 +144,40 @@ describe('policyActions authorization', () => {
       await expect(assignRoleToUser('target-2', 'role-client')).resolves.toMatchObject({ role_id: 'role-client' });
       expect(insertSpy).toHaveBeenCalledTimes(1);
     });
+
+    // alga-2026-0003317: contacts.is_client_admin is a mirror of the portal
+    // 'Admin' role, so every role write re-derives it in its own transaction.
+    it('re-derives the portal admin flag in the same transaction as the insert', async () => {
+      setPerms({ userUpdate: false, clientUpdate: true });
+      const insertSpy = vi.fn();
+      let seenTrx: any;
+      withTransactionMock.mockImplementation(async (_db: any, cb: (trx: any) => Promise<unknown>) => {
+        seenTrx = buildAssignTrx(CLIENT_USER, CLIENT_ROLE, insertSpy);
+        return cb(seenTrx);
+      });
+
+      const { assignRoleToUser } = await import('./policyActions');
+
+      await assignRoleToUser('target-2', 'role-client');
+
+      expect(syncContactClientAdminFlagMock).toHaveBeenCalledWith(seenTrx, 'tenant-1', 'target-2');
+      expect(insertSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        syncContactClientAdminFlagMock.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('leaves the portal admin flag alone when the assignment is refused', async () => {
+      setPerms({ userUpdate: false, clientUpdate: false });
+      withTransactionMock.mockImplementation(async (_db: any, cb: (trx: any) => Promise<unknown>) =>
+        cb(buildAssignTrx(CLIENT_USER, CLIENT_ROLE, vi.fn()))
+      );
+
+      const { assignRoleToUser } = await import('./policyActions');
+
+      await assignRoleToUser('target-2', 'role-client');
+
+      expect(syncContactClientAdminFlagMock).not.toHaveBeenCalled();
+    });
   });
 
   describe('removeRoleFromUser', () => {
@@ -154,6 +208,38 @@ describe('policyActions authorization', () => {
 
       await expect(removeRoleFromUser('target-1', 'role-admin')).resolves.toBeUndefined();
       expect(delSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-derives the portal admin flag in the same transaction as the delete', async () => {
+      setPerms({ userUpdate: true });
+      const delSpy = vi.fn(async () => 1);
+      let seenTrx: any;
+      withTransactionMock.mockImplementation(async (_db: any, cb: (trx: any) => Promise<unknown>) => {
+        seenTrx = buildRemoveTrx(CLIENT_ROLE, delSpy);
+        return cb(seenTrx);
+      });
+
+      const { removeRoleFromUser } = await import('./policyActions');
+
+      await removeRoleFromUser('target-2', 'role-client');
+
+      expect(syncContactClientAdminFlagMock).toHaveBeenCalledWith(seenTrx, 'tenant-1', 'target-2');
+      expect(delSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        syncContactClientAdminFlagMock.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('leaves the portal admin flag alone when the removal is refused', async () => {
+      setPerms({ userUpdate: false, clientUpdate: false });
+      withTransactionMock.mockImplementation(async (_db: any, cb: (trx: any) => Promise<unknown>) =>
+        cb(buildRemoveTrx(CLIENT_ROLE, vi.fn(async () => 1)))
+      );
+
+      const { removeRoleFromUser } = await import('./policyActions');
+
+      await removeRoleFromUser('target-2', 'role-client');
+
+      expect(syncContactClientAdminFlagMock).not.toHaveBeenCalled();
     });
   });
 });

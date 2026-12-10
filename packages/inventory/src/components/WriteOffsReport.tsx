@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -16,7 +16,12 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { writeOffReport, type WriteOffReportData, type WriteOffRow, type WriteOffByUser } from '../actions';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 
 /**
  * Owner's write-off review (Sam review P2): every adjustment, retirement, and count
@@ -26,24 +31,118 @@ import { writeOffReport, type WriteOffReportData, type WriteOffRow, type WriteOf
 
 const dateInputValue = (iso: string): string => iso.slice(0, 10);
 
-export function WriteOffsReport({ initialData }: { initialData: WriteOffReportData | null }) {
+type InventoryTranslator = ReturnType<typeof useTranslation>['t'];
+
+/** The period's write-offs as CSV: the three totals, the per-user split, then every event. */
+export function buildWriteOffsCsv(data: WriteOffReportData, t: InventoryTranslator): CsvDocument {
+  const movementLabel = (row: WriteOffRow): string =>
+    row.count_session_id
+      ? t('writeOffs.badges.countCorrection', 'Count correction')
+      : row.movement_type === 'retire'
+        ? t('writeOffs.badges.retired', 'Retired')
+        : t('writeOffs.badges.adjustment', 'Adjustment');
+
+  return {
+    filename: csvFilename(['write-offs', dateInputValue(data.from), dateInputValue(data.to)]),
+    sections: [
+      {
+        title: t('writeOffs.title', 'Write-offs & adjustments'),
+        headers: [
+          t('writeOffs.columns.writtenOff', 'Written off'),
+          t('writeOffs.columns.foundAdded', 'Found / added'),
+          t('writeOffs.columns.net', 'Net'),
+        ],
+        rows: [[data.total_losses_cents, data.total_gains_cents, data.net_cents]],
+      },
+      {
+        title: t('writeOffs.byUser', 'By user'),
+        headers: [
+          t('writeOffs.columns.user', 'User'),
+          t('writeOffs.columns.events', 'Events'),
+          t('writeOffs.columns.writtenOff', 'Written off'),
+          t('writeOffs.columns.foundAdded', 'Found / added'),
+          t('writeOffs.columns.net', 'Net'),
+        ],
+        rows: data.by_user.map((row) => [
+          row.name || row.user_id || t('common.unknown', 'Unknown'),
+          row.events,
+          Number(row.losses_cents),
+          Number(row.gains_cents),
+          Number(row.net_cents),
+        ]),
+      },
+      {
+        title: t('writeOffs.eventsTitle', 'Events'),
+        headers: [
+          t('writeOffs.columns.when', 'When'),
+          t('writeOffs.columns.product', 'Product'),
+          t('writeOffs.columns.location', 'Location'),
+          t('writeOffs.columns.type', 'Type'),
+          t('writeOffs.columns.qty', 'Qty'),
+          t('writeOffs.columns.value', 'Value'),
+          t('writeOffs.columns.reason', 'Reason'),
+          t('writeOffs.columns.by', 'By'),
+        ],
+        rows: data.rows.map((row) => [
+          row.created_at,
+          [row.service_name, row.serial_number].filter(Boolean).join(' · '),
+          row.location_name ?? '',
+          movementLabel(row),
+          Number(row.quantity_delta),
+          Number(row.value_cents),
+          row.reason ?? '',
+          row.performed_by_name || row.performed_by || '',
+        ]),
+      },
+    ],
+  };
+}
+
+export function WriteOffsReport({
+  initialData,
+  initialNoAccess,
+  hostedRange,
+}: {
+  initialData: WriteOffReportData | null;
+  /**
+   * The catalogued refusal the page already met, where it did.
+   *
+   * Standalone this component is handed its first payload by the server, so a refusal there has to
+   * travel with it — otherwise the page renders an empty shell and the reason is only in a server log.
+   */
+  initialNoAccess?: string | null;
+} & HostedReportProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const [data, setData] = useState<WriteOffReportData | null>(initialData);
-  const [from, setFrom] = useState(initialData ? dateInputValue(initialData.from) : '');
-  const [to, setTo] = useState(initialData ? dateInputValue(initialData.to) : '');
+  const [noAccess, setNoAccess] = useState<string | null>(initialNoAccess ?? null);
+  const [ownFrom, setOwnFrom] = useState(initialData ? dateInputValue(initialData.from) : '');
+  const [ownTo, setOwnTo] = useState(initialData ? dateInputValue(initialData.to) : '');
   const [loading, setLoading] = useState(false);
+  // Hosted in the reports hub: the window, the heading and the export buttons are the hub's.
+  const hosted = hostedRange !== undefined;
+  const from = hostedRange ? hostedRange.from : ownFrom;
+  const to = hostedRange ? hostedRange.to : ownTo;
   const currencyCode = data?.currency_code ?? initialData?.currency_code ?? 'USD';
 
   const run = useCallback(async () => {
     setLoading(true);
     try {
       const result = await writeOffReport({ from: from || null, to: to || null });
+      // A refusal from the report catalog stands in place of the report, with its own sentence, rather
+      // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
+      // toast, so the pickers that caused it are still on screen to correct.
+      if (isReportAccessRefusal(result)) {
+        setData(null);
+        setNoAccess(getErrorMessage(result));
+        return;
+      }
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setData(null);
         toast.error(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setData(result);
     } catch (e: any) {
       toast.error(e?.message || t('writeOffs.runFailed', "Couldn't run the write-off report."));
@@ -51,6 +150,16 @@ export function WriteOffsReport({ initialData }: { initialData: WriteOffReportDa
       setLoading(false);
     }
   }, [from, to, t]);
+
+  // Mount only matters when hosted: standalone the page arrives with its data and "Run" applies a window.
+  useEffect(() => {
+    if (hosted) void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hostedRange?.from, hostedRange?.to]);
+
+  useRegisterReportCsv(
+    useMemo(() => (data ? () => buildWriteOffsCsv(data, t) : null), [data, t]),
+  );
 
   const userColumns: ColumnDefinition<WriteOffByUser>[] = [
     { title: t('writeOffs.columns.user', 'User'), dataIndex: 'name', render: (v: any, rec) => v || rec.user_id || t('common.unknown', 'Unknown') },
@@ -157,8 +266,17 @@ export function WriteOffsReport({ initialData }: { initialData: WriteOffReportDa
     { key: 'by', header: t('writeOffs.columns.by', 'By'), render: (row) => row.performed_by_name || row.performed_by || t('common.emptyValue', '—') },
   ];
 
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="write-offs-page">
+        <InventoryReportNoAccess id="write-offs-no-access" message={noAccess} />
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6 space-y-4" id="write-offs-page">
+    <div className={hosted ? 'space-y-4' : 'p-6 space-y-4'} id="write-offs-page">
+      {hosted ? null : (
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold">{t('writeOffs.title', 'Write-offs & adjustments')}</h1>
@@ -169,11 +287,11 @@ export function WriteOffsReport({ initialData }: { initialData: WriteOffReportDa
         <div className="flex items-end gap-2">
           <div>
             <Label className="block mb-1" htmlFor="write-offs-from">{t('common.from', 'From')}</Label>
-            <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(from)} onChange={(date) => setFrom(dateToString(date))} />
+            <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
           </div>
           <div>
             <Label className="block mb-1" htmlFor="write-offs-to">{t('common.to', 'To')}</Label>
-            <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(to)} onChange={(date) => setTo(dateToString(date))} />
+            <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
           </div>
           <Button id="write-offs-run" onClick={run} disabled={loading}>
             {loading ? t('common.running', 'Running…') : t('common.run', 'Run')}
@@ -181,6 +299,7 @@ export function WriteOffsReport({ initialData }: { initialData: WriteOffReportDa
           <PrintButton id="write-offs-print" variant="outline" disabled={!data || loading} />
         </div>
       </div>
+      )}
 
       {data && (
         <>

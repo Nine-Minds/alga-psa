@@ -212,6 +212,10 @@ export const ROUTE_NAMESPACES = {
   '/msp': ['common', 'msp/core', 'msp/dashboard', 'msp/keyboard-shortcuts'],
   '/msp/dashboard': ['common', 'msp/core', 'msp/dashboard'],
   '/msp/surveys': ['common', 'msp/core', 'msp/surveys'],
+  // The survey response form is designed in the shared form builder, whose own
+  // copy ships in msp/service-requests; without it preloaded the designer's
+  // first paint shows raw keys for every call site that has no defaultValue.
+  '/msp/surveys/settings': ['common', 'msp/core', 'msp/surveys', 'msp/service-requests'],
   '/msp/schedule': ['common', 'msp/core', 'msp/schedule', 'features/tickets', 'msp/time-entry', 'features/documents'],
   '/msp/knowledge-base': ['common', 'msp/core', 'features/documents', 'msp/knowledge-base'],
   '/msp/documents': ['common', 'msp/core', 'features/documents'],
@@ -223,13 +227,17 @@ export const ROUTE_NAMESPACES = {
   '/msp/tickets': ['common', 'msp/core', 'msp/settings', 'features/tickets', 'msp/time-entry', 'msp/user-activities', 'msp/schedule', 'features/documents'],
   '/msp/projects': ['common', 'msp/core', 'features/projects', 'features/tickets', 'msp/time-entry', 'msp/user-activities', 'msp/schedule', 'features/documents'],
   '/msp/billing/credits': ['common', 'msp/core', 'features/billing', 'msp/credits', 'features/documents'],
-  '/msp/reports': ['common', 'msp/core', 'msp/reports'],
+  // The hub mounts every catalogued report in its own detail pane, so it needs the namespaces those
+  // components translate through as well as its own: billing (contract/profitability/spend), SLA
+  // (msp/settings, where the dashboard's cards, charts and tables live), opportunities, surveys for
+  // CSAT and features/inventory for the margin, write-off and ghost-usage reports.
+  '/msp/reports': ['common', 'msp/core', 'msp/reports', 'msp/settings', 'features/billing', 'msp/billing', 'msp/opportunities', 'msp/surveys', 'features/inventory'],
   '/msp/billing': ['common', 'msp/core', 'features/billing', 'msp/quotes', 'msp/reports', 'msp/billing', 'msp/contract-lines', 'msp/contracts', 'msp/invoicing', 'msp/billing-settings'],
   '/msp/quote-approvals': ['common', 'msp/core', 'features/billing', 'msp/quotes'],
   '/msp/quote-document-templates': ['common', 'msp/core', 'features/billing', 'msp/quotes'],
   '/msp/inventory': ['common', 'msp/core', 'features/inventory'],
   // These routes can open ticket details, including the shared SLA badge.
-  '/msp/clients': ['common', 'msp/core', 'msp/clients', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/billing', 'features/documents'],
+  '/msp/clients': ['common', 'msp/core', 'msp/clients', 'msp/licensing', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/billing', 'features/documents'],
   // msp/dashboard carries the shared "Good morning" greeting used by the queue.
   '/msp/opportunities': ['common', 'msp/core', 'msp/opportunities', 'msp/dashboard', 'features/documents'],
   '/msp/contacts': ['common', 'msp/core', 'msp/contacts', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents'],
@@ -246,16 +254,17 @@ export const ROUTE_NAMESPACES = {
   '/msp/time-entry': ['common', 'msp/core', 'msp/settings', 'msp/time-entry', 'features/tickets', 'features/documents'],
   '/msp/time-sheet-approvals': ['common', 'msp/core', 'msp/time-entry'],
   '/msp/time-management': ['common', 'msp/core', 'msp/time-entry'],
-  '/msp/service-requests': ['common', 'msp/core', 'features/tickets', 'msp/service-requests', 'features/documents'],
+  '/msp/service-requests': ['common', 'msp/core', 'features/tickets', 'msp/service-requests', 'client-portal/service-requests', 'features/documents'],
   '/msp/settings/extensions': ['common', 'msp/core', 'msp/settings', 'msp/extensions'],
   '/msp/settings/opportunities': ['common', 'msp/core', 'msp/settings', 'msp/opportunities', 'features/documents'],
+  // The SLA dashboard tab mounts the reports hub's SlaDashboardView, which translates through msp/reports.
+  '/msp/settings/sla': ['common', 'msp/core', 'msp/settings', 'msp/reports', 'features/tickets'],
   '/msp/settings': ['common', 'msp/core', 'msp/settings', 'msp/extensions', 'msp/keyboard-shortcuts', 'msp/admin', 'msp/email-providers', 'features/projects', 'features/tickets', 'msp/billing-settings', 'msp/service-catalog', 'features/billing', 'msp/calendar', 'msp/integrations', 'features/documents'],
   '/msp/profile': ['common', 'msp/core', 'msp/settings', 'msp/profile', 'msp/calendar', 'msp/schedule'],
   '/msp/security-settings': ['common', 'msp/core', 'msp/settings', 'msp/profile'],
   '/msp/platform-updates': ['common', 'msp/core', 'msp/profile'],
   '/msp/extensions': ['common', 'msp/core', 'msp/extensions'],
   '/msp/licenses': ['common', 'msp/core', 'msp/licensing', 'msp/settings'],
-  // Departure and the MSP archive; the rest of the co-managed screens keep their defaultValue fallbacks.
   '/msp/co-managed': ['common', 'msp/core', 'msp/licensing', 'msp/co-managed-lifecycle'],
   '/msp/co-management': ['common', 'msp/core', 'msp/licensing', 'msp/co-managed-lifecycle'],
   '/msp/account': ['common', 'msp/core', 'msp/account', 'msp/licensing', 'msp/settings'],
@@ -264,12 +273,25 @@ export const ROUTE_NAMESPACES = {
   '/msp/credentials': ['common', 'msp/core', 'msp/credentials'],
 } as const;
 
+const DIRECTORY_LIST_NAMESPACES = {
+  '/msp/clients': ['common', 'msp/core', 'msp/clients'],
+  '/msp/contacts': ['common', 'msp/core', 'msp/contacts', 'msp/clients'],
+} as const;
+
+export function isDirectoryListRoute(pathname: string): boolean {
+  return Object.hasOwn(DIRECTORY_LIST_NAMESPACES, pathname);
+}
+
 /**
  * Resolve namespaces for a given route, preferring exact match, then longest prefix match.
  */
 export function getNamespacesForRoute(pathname: string): string[] {
   if (!pathname) {
     return ['common'];
+  }
+
+  if (isDirectoryListRoute(pathname)) {
+    return [...DIRECTORY_LIST_NAMESPACES[pathname as keyof typeof DIRECTORY_LIST_NAMESPACES]];
   }
 
   if (Object.prototype.hasOwnProperty.call(ROUTE_NAMESPACES, pathname)) {

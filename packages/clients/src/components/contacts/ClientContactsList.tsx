@@ -1,24 +1,38 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import type { IContact, IClientWithLocation } from '@alga-psa/types';
-import { getContactsByClient, searchContactListIds } from '@alga-psa/clients/actions';
+import {
+  getContactsByClient,
+  getPortalInvitationStatesForClient,
+  searchContactListIds,
+} from '@alga-psa/clients/actions';
+import { getContactPortalPermissions } from '@alga-psa/auth/actions';
+import { isValidEmail } from '@alga-psa/validation';
+import type {
+  PortalInvitationState,
+  PortalInvitationStateTarget,
+} from '@alga-psa/portal-shared/types';
 import { contactMatchesPhoneDigits, phoneSearchDigits } from '../../lib/contactSearchMatch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Eye, ExternalLink, MoreVertical, Pen } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
+import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
 import { useContactQuickViewDrawer } from './bento/useContactQuickViewDrawer';
 import { useContactEditDrawer } from './bento/useContactEditDrawer';
 import QuickAddContact from './QuickAddContact';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import BulkPortalInvitationDialog, { type BulkPortalInvitationTarget } from './BulkPortalInvitationDialog';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ClientContactsListProps {
   clientId: string;
@@ -40,6 +54,7 @@ const addIdToContacts = (contacts: IContact[]): ContactWithId[] => {
 
 const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, client }) => {
   const { t } = useTranslation('msp/contacts');
+  const { formatDate } = useFormatters();
   const [contacts, setContacts] = useState<ContactWithId[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +65,20 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
   const [locationFilter, setLocationFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [indexedSearchContactIds, setIndexedSearchContactIds] = useState<Set<string> | null>(null);
+  const [selectedContactIds, setSelectedContactIds] = useState<Set<string>>(new Set());
+  const [invitationTarget, setInvitationTarget] = useState<BulkPortalInvitationTarget | null>(null);
+  // Each contact's standing with the portal, so a rollout can be read off this
+  // list: 'all' leaves the list alone, the rest narrow it to who needs chasing.
+  // `null` is "this reader cannot see invitation state", which hides the column
+  // rather than claiming nobody was ever invited.
+  const [invitationStates, setInvitationStates] = useState<
+    Map<string, { state: PortalInvitationState; expiresAt: string | null; contactInactive: boolean; emailConflict: boolean }> | null
+  >(null);
+  const [invitationFilter, setInvitationFilter] = useState<'all' | 'expired' | 'pending' | 'open'>('all');
+  // False until the check resolves, so the invite affordances never flash in
+  // for a reader who would only meet a server refusal. Same gate the contact's
+  // own Portal tab uses.
+  const [canInvite, setCanInvite] = useState(false);
   const openContactQuickView = useContactQuickViewDrawer();
   const openContactEdit = useContactEditDrawer();
 
@@ -83,12 +112,45 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     fetchContacts();
   }, [clientId, statusFilter, t]);
 
+  useEffect(() => {
+    let isCancelled = false;
+    getContactPortalPermissions()
+      .then((permissions) => {
+        if (!isCancelled) setCanInvite(Boolean(permissions?.canInvite));
+      })
+      .catch((err) => console.error('Error checking portal invitation permission:', err));
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  const refreshInvitationStates = useCallback(() => {
+    getPortalInvitationStatesForClient(clientId)
+      .then((rows) => setInvitationStates(rows === null ? null : new Map(
+        rows.map((row) => [row.contactId, {
+          state: row.state,
+          expiresAt: row.expiresAt,
+          contactInactive: row.contactInactive,
+          emailConflict: row.emailConflict,
+        }]),
+      )))
+      .catch((err) => {
+        console.error('Error loading portal invitation states:', err);
+        setInvitationStates(null);
+      });
+  }, [clientId]);
+
+  useEffect(() => {
+    refreshInvitationStates();
+  }, [refreshInvitationStates]);
+
   // Re-run the list query so a contact moved to another client drops out of
   // this list as soon as the drawer saves.
   const refreshContacts = () => {
     getContactsByClient(clientId, statusFilter)
       .then(data => setContacts(addIdToContacts(data)))
       .catch(err => console.error('Error refreshing contacts after drawer save:', err));
+    refreshInvitationStates();
   };
 
   const handleQuickView = (contact: IContact) => {
@@ -173,22 +235,185 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
   }, [contacts, t]);
 
   const locationFilteredContacts = useMemo(() => {
-    if (locationFilter === 'all') return filteredContacts;
-    if (locationFilter === 'remote') {
-      return filteredContacts.filter((contact) => contact.work_arrangement === 'remote');
+    const byLocation = locationFilter === 'all'
+      ? filteredContacts
+      : locationFilter === 'remote'
+        ? filteredContacts.filter((contact) => contact.work_arrangement === 'remote')
+        : locationFilter === 'none'
+          ? filteredContacts.filter((contact) => (contact.locations ?? []).length === 0)
+          : filteredContacts.filter((contact) =>
+            (contact.locations ?? []).some((location) => location.location_id === locationFilter));
+
+    if (invitationFilter === 'all' || !invitationStates) return byLocation;
+    // Same classification the resend acts on, and the resend is aimed at the
+    // rows this leaves on screen, so what the MSP filtered to is what the batch
+    // mails.
+    const wanted: PortalInvitationState[] = invitationFilter === 'open'
+      ? ['expired', 'pending']
+      : [invitationFilter];
+    return byLocation.filter((contact) => {
+      const state = invitationStates.get(contact.contact_name_id)?.state;
+      return state !== undefined && wanted.includes(state);
+    });
+  }, [filteredContacts, locationFilter, invitationFilter, invitationStates]);
+
+  /** The states a "Resend" from here would act on; the filter names the set. */
+  const resendStates: PortalInvitationStateTarget[] = invitationFilter === 'pending'
+    ? ['pending']
+    : invitationFilter === 'open'
+      ? ['expired', 'pending']
+      : ['expired'];
+
+  // Every active filter applies to the resend target. Deactivated contacts are
+  // excluded because their invitations cannot be used; the dialog explains any
+  // other skipped recipients in the target.
+  const resendContacts = useMemo(
+    () => (invitationStates
+      ? locationFilteredContacts
+        .filter((contact) => {
+          const entry = invitationStates.get(contact.contact_name_id);
+          return entry !== undefined
+            && !entry.contactInactive
+            && (resendStates as string[]).includes(entry.state);
+        })
+      : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locationFilteredContacts, invitationStates, resendStates.join(',')],
+  );
+
+  // Match the dialog's eligibility checks before offering an action that would
+  // have no recipients. Keep the full target so mixed batches explain skips.
+  const hasResendRecipients = resendContacts.some((contact) =>
+    !contact.is_inactive
+    && contact.contact_kind !== 'shared_mailbox'
+    && isValidEmail(contact.email)
+    && !invitationStates?.get(contact.contact_name_id)?.emailConflict
+  );
+
+  const invitationStateCell = (contactId: string): React.ReactNode => {
+    const entry = invitationStates?.get(contactId);
+    if (!entry || entry.state === 'none') {
+      return (
+        <span className="text-[rgb(var(--color-text-400))]">
+          {t('clientContactsList.invitation.none', { defaultValue: 'Not invited' })}
+        </span>
+      );
     }
-    if (locationFilter === 'none') {
-      return filteredContacts.filter((contact) => (contact.locations ?? []).length === 0);
+    if (entry.state === 'active_user') {
+      return t('clientContactsList.invitation.activeUser', { defaultValue: 'Active portal user' });
     }
-    return filteredContacts.filter((contact) =>
-      (contact.locations ?? []).some((location) => location.location_id === locationFilter));
-  }, [filteredContacts, locationFilter]);
+    if (entry.state === 'inactive_user') {
+      return (
+        <span className="text-[rgb(var(--color-text-400))]">
+          {t('clientContactsList.invitation.inactiveUser', { defaultValue: 'Inactive portal user' })}
+        </span>
+      );
+    }
+    // An invitation on a deactivated contact is refused at use time, so the
+    // cell says it cannot be used rather than counting down to an expiry.
+    if (entry.contactInactive) {
+      return (
+        <span className="text-[rgb(var(--color-text-400))]">
+          {t('clientContactsList.invitation.contactInactive', {
+            defaultValue: 'Invitation unusable (contact inactive)',
+          })}
+        </span>
+      );
+    }
+    if (entry.state === 'pending') {
+      return t('clientContactsList.invitation.pendingUntil', {
+        defaultValue: 'Pending until {{date}}',
+        // The app's own language and date format, like every other date on the
+        // contacts screens — not the browser's.
+        date: entry.expiresAt ? formatDate(entry.expiresAt) : '',
+      });
+    }
+    return (
+      <span className="text-[rgb(var(--color-status-warning))]">
+        {t('clientContactsList.invitation.expired', { defaultValue: 'Invitation expired' })}
+      </span>
+    );
+  };
+
+  // Select-all covers exactly what the filters left on screen, so the header
+  // box never quietly ticks a contact the user cannot see.
+  const selectedOnScreen = useMemo(
+    () => locationFilteredContacts.filter((contact) => selectedContactIds.has(contact.contact_name_id)),
+    [locationFilteredContacts, selectedContactIds],
+  );
+  const allOnScreenSelected = locationFilteredContacts.length > 0
+    && selectedOnScreen.length === locationFilteredContacts.length;
+
+  const toggleContactSelection = (contactId: string, selected: boolean) => {
+    setSelectedContactIds((previous) => {
+      const next = new Set(previous);
+      if (selected) next.add(contactId); else next.delete(contactId);
+      return next;
+    });
+  };
+
+  const toggleSelectAllOnScreen = (selected: boolean) => {
+    setSelectedContactIds((previous) => {
+      const next = new Set(previous);
+      for (const contact of locationFilteredContacts) {
+        if (selected) next.add(contact.contact_name_id); else next.delete(contact.contact_name_id);
+      }
+      return next;
+    });
+  };
+
+  // The selection column exists only to feed the bulk invitation, so it is
+  // gated on the same permission as the buttons it serves.
+  const selectColumn: ColumnDefinition<IContact>[] = canInvite ? [
+    {
+      title: (
+        <Checkbox
+          id="client-contacts-select-all"
+          checked={allOnScreenSelected}
+          indeterminate={selectedOnScreen.length > 0 && !allOnScreenSelected}
+          onChange={(e) => toggleSelectAllOnScreen(e.target.checked)}
+          aria-label={t('clientContactsList.actions.selectAll', { defaultValue: 'Select all contacts' })}
+        />
+      ),
+      dataIndex: 'contact_name_id',
+      id: 'select',
+      width: '3%',
+      sortable: false,
+      render: (value, record): React.ReactNode => (
+        <Checkbox
+          id={`client-contacts-select-${record.contact_name_id}`}
+          checked={selectedContactIds.has(record.contact_name_id)}
+          onChange={(e) => toggleContactSelection(record.contact_name_id, e.target.checked)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={t('clientContactsList.actions.selectContact', {
+            defaultValue: 'Select {{name}}',
+            name: record.full_name,
+          })}
+        />
+      ),
+    },
+  ] : [];
+
+  // A rollout is run from this list, so who still owes the portal a visit
+  // belongs on the row rather than inside each contact's Portal tab — but only
+  // for a reader the server actually tells.
+  const invitationColumn: ColumnDefinition<IContact>[] = invitationStates ? [
+    {
+      title: t('clientContactsList.table.portalInvitation', { defaultValue: 'Portal invitation' }),
+      dataIndex: 'contact_name_id',
+      id: 'portal-invitation',
+      width: '15%',
+      sortable: false,
+      render: (value, record): React.ReactNode => invitationStateCell(record.contact_name_id),
+    },
+  ] : [];
 
   const columns: ColumnDefinition<IContact>[] = [
+    ...selectColumn,
     {
       title: t('clientContactsList.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
-      width: '40%',
+      width: '30%',
       render: (value, record): React.ReactNode => (
         <div className="flex items-center">
           <ContactAvatar
@@ -198,20 +423,22 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             size="sm"
             className="mr-2"
           />
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => handleContactClick(record)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleContactClick(record);
-              }
+          {/* Plain click keeps Quick View, so the client context survives;
+              modified and middle clicks fall through to the browser and open
+              the full contact page (in a new tab when asked for). */}
+          <Link
+            id={`client-contact-name-link-${record.contact_name_id}`}
+            href={`/msp/contacts/${record.contact_name_id}`}
+            prefetch={false}
+            onClick={(e) => {
+              if (!isPlainLeftClick(e)) return;
+              e.preventDefault();
+              handleContactClick(record);
             }}
             className="text-blue-600 hover:underline cursor-pointer"
           >
             {record.full_name}
-          </div>
+          </Link>
           {record.contact_kind === 'shared_mailbox' && <span className="ml-2 rounded-full border px-2 py-0.5 text-xs">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</span>}
         </div>
       ),
@@ -232,6 +459,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
+    ...invitationColumn,
     {
       title: t('clientContactsList.table.location', { defaultValue: 'Location' }),
       // The nested name, so the table sorts the column by it rather than by the object.
@@ -262,7 +490,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         defaultValue: 'Phone number'
       }),
       dataIndex: 'default_phone_number',
-      width: '18%',
+      width: '15%',
       render: (value, record): React.ReactNode =>
         <PhoneText value={record.default_phone_number || record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.phone_number} extension={record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.extension} defaultCountry={client.location_country_code} fallback={t('common.states.na', { defaultValue: 'N/A' })} />,
     },
@@ -397,24 +625,103 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             onValueChange={setLocationFilter}
             options={locationFilterOptions}
           />
+          {invitationStates && <CustomSelect
+            id="contact-invitation-state-filter"
+            value={invitationFilter}
+            onValueChange={(value) => {
+              setInvitationFilter(value as 'all' | 'expired' | 'pending' | 'open');
+              setCurrentPage(1);
+            }}
+            options={[
+              {
+                value: 'all',
+                label: t('clientContactsList.filter.allInvitationStates', {
+                  defaultValue: 'Any invitation state',
+                }),
+              },
+              {
+                value: 'expired',
+                label: t('clientContactsList.filter.invitationExpired', {
+                  defaultValue: 'Expired invitations',
+                }),
+              },
+              {
+                value: 'pending',
+                label: t('clientContactsList.filter.invitationPending', {
+                  defaultValue: 'Pending invitations',
+                }),
+              },
+              {
+                value: 'open',
+                label: t('clientContactsList.filter.invitationExpiredOrPending', {
+                  defaultValue: 'Expired or pending',
+                }),
+              },
+            ]}
+          />}
           {/* W7 (roast gap): a client with dozens of contacts had no search. */}
-          <Input
+          <SearchInput
             id="client-contacts-search"
             placeholder={t('clientContactsList.filter.searchPlaceholder', { defaultValue: 'Search contacts...' })}
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-            className="h-[38px] text-sm"
+            onClear={() => { setSearchTerm(''); setCurrentPage(1); }}
+            className="h-[38px] text-sm w-full"
             containerClassName="w-[220px]"
           />
         </div>
-        <Button
-          id="add-new-contact-btn"
-          onClick={() => setIsQuickAddContactOpen(true)}
-        >
-          {t('clientContactsList.actions.addNewContact', {
-            defaultValue: 'Add contact'
-          })}
-        </Button>
+        <div className="flex items-center gap-2">
+          {canInvite && selectedContactIds.size > 0 && (
+            <Button
+              id="invite-selected-contacts-btn"
+              variant="secondary"
+              onClick={() => setInvitationTarget({ mode: 'selected', contactIds: [...selectedContactIds] })}
+            >
+              {t('clientContactsList.actions.inviteSelected', {
+                defaultValue: 'Invite to portal ({{selected}})',
+                selected: selectedContactIds.size
+              })}
+            </Button>
+          )}
+          {canInvite && invitationStates && selectedContactIds.size === 0 && hasResendRecipients && (
+            <Button
+              id="resend-portal-invitations-btn"
+              variant="secondary"
+              onClick={() => setInvitationTarget({
+                mode: 'invitationState',
+                states: resendStates,
+                contactIds: resendContacts.map((contact) => contact.contact_name_id),
+              })}
+            >
+              {resendStates.length > 1
+                ? t('clientContactsList.actions.resendOpen', {
+                  defaultValue: 'Resend expired or pending',
+                })
+                : resendStates[0] === 'pending'
+                  ? t('clientContactsList.actions.resendPending', { defaultValue: 'Resend pending' })
+                  : t('clientContactsList.actions.resendExpired', { defaultValue: 'Resend expired' })}
+            </Button>
+          )}
+          {canInvite && (
+            <Button
+              id="invite-all-eligible-contacts-btn"
+              variant="secondary"
+              onClick={() => setInvitationTarget({ mode: 'allEligible' })}
+            >
+              {t('clientContactsList.actions.inviteAllEligible', {
+                defaultValue: 'Invite all eligible'
+              })}
+            </Button>
+          )}
+          <Button
+            id="add-new-contact-btn"
+            onClick={() => setIsQuickAddContactOpen(true)}
+          >
+            {t('clientContactsList.actions.addNewContact', {
+              defaultValue: 'Add contact'
+            })}
+          </Button>
+        </div>
       </div>
       <DataTable
         id="client-contacts-list"
@@ -436,6 +743,20 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         }}
         selectedClientId={clientId}
       />
+      {invitationTarget && (
+        <BulkPortalInvitationDialog
+          isOpen
+          clientId={clientId}
+          target={invitationTarget}
+          statusFilter={statusFilter}
+          contacts={contacts}
+          onClose={() => setInvitationTarget(null)}
+          onSent={() => {
+            setSelectedContactIds(new Set());
+            refreshContacts();
+          }}
+        />
+      )}
     </div>
   );
 };

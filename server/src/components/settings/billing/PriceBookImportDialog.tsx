@@ -119,7 +119,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     const generation = ++responseGeneration.current;
     setBusy(true); setError(null);
     try {
-      const response = await fetch('/api/migrations/spreadsheet/inspect', { method: 'POST', headers: headerFor(), body: file });
+      const response = await fetch('/api/migrations/price-books/inspect', { method: 'POST', headers: headerFor(), body: file });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? 'AMP_SPREADSHEET_FAILED');
       if (generation !== responseGeneration.current) return;
@@ -136,7 +136,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     const generation = ++responseGeneration.current;
     setBusy(true); setError(null);
     try {
-      const response = await fetch('/api/migrations/spreadsheet', {
+      const response = await fetch('/api/migrations/price-books', {
         method: 'POST',
         headers: headerFor({
           'x-amp-import-profile': 'price_book',

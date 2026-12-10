@@ -6,6 +6,12 @@ const CONTRACT_CADENCE_ROLLOUT_BLOCK_MESSAGE =
 
 const createTenantKnex = vi.fn();
 let currentTrx: any;
+let ownerCycle: string | undefined;
+const permits = vi.fn();
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits }),
+}));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
@@ -13,6 +19,9 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
+    // The client-cadence frequency lookup joins contracts -> clients; this mock
+    // surface answers it with "no owner client", so no frequency rule applies.
+    tenantJoin: () => undefined,
   }),
 }));
 
@@ -114,6 +123,13 @@ const makeTrx = () => {
   const contractLineServicesInsert = vi.fn(async () => []);
 
   const trx: any = vi.fn((table: string) => {
+    if (table === 'contracts' || table === 'client_contracts') {
+      return {
+        where: vi.fn().mockReturnThis(),
+        first: vi.fn(async () => ({ owner_client_id: 'owner-client' })),
+        select: vi.fn(async () => [{ client_id: 'assigned-client' }]),
+      };
+    }
     if (table === 'contract_lines') {
       return contractLinesBuilder;
     }
@@ -122,6 +138,15 @@ const makeTrx = () => {
       return {
         insert: contractLineServicesInsert,
       };
+    }
+
+    // Owning-client billing cycle lookup: unowned here, so the client-cadence
+    // frequency rule has nothing to normalize against.
+    if (table === 'contracts as ct') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => ownerCycle ? { contract_id: 'contract-1', billing_cycle: ownerCycle } : undefined);
+      return builder;
     }
 
     throw new Error(`Unexpected table access: ${table}`);
@@ -140,6 +165,8 @@ const makeTrx = () => {
 describe('contract line cadence_owner action persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    ownerCycle = undefined;
+    permits.mockReset().mockResolvedValue(true);
     vi.mocked(hasPermission).mockReturnValue(true);
     const { trx } = makeTrx();
     currentTrx = trx;
@@ -164,6 +191,113 @@ describe('contract line cadence_owner action persistence', () => {
       enable_proration: false,
       billing_cycle_alignment: 'start',
     });
+  });
+
+  it.each(['custom', 'generic', 'preset'].flatMap((path) =>
+    ['owner-client', 'assigned-client'].map((deniedClient) => ({ path, deniedClient })),
+  ))('denies $path creation for $deniedClient before reading its cycle or writing', async ({ path, deniedClient }) => {
+    ownerCycle = 'monthly';
+    permits.mockImplementation(async (_resource, clientId) => clientId !== deniedClient);
+    presetFindById.mockResolvedValue({
+      preset_id: 'preset-1', preset_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: 'quarterly', cadence_owner: 'client',
+    });
+    const input = {
+      contract_line_name: 'Support', contract_line_type: 'Fixed' as const,
+      billing_frequency: 'quarterly', cadence_owner: 'client' as const,
+      services: [{ service_id: 'svc-1', quantity: 1 }],
+    };
+    let result;
+    if (path === 'generic') {
+      const { createContractLine } = await import('../src/actions/contractLineAction');
+      result = await createContractLine({ ...input, contract_id: 'contract-1', tenant: 'tenant-1' } as any);
+    } else {
+      const { createCustomContractLine, copyPresetToContractLine } = await import('../src/actions/contractLinePresetActions');
+      result = path === 'custom'
+        ? await createCustomContractLine('contract-1', input)
+        : await copyPresetToContractLine('contract-1', 'preset-1');
+    }
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      permissionError: 'Permission denied: Contract line is outside your client scope.',
+      messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+    });
+    expect(permits).toHaveBeenCalledWith('client', deniedClient);
+    expect(currentTrx.mock.calls.flat()).not.toContain('contracts as ct');
+    expect(contractLineCreate).not.toHaveBeenCalled();
+    expect(fixedConfigUpsert).not.toHaveBeenCalled();
+    expect(syncRecurringServicePeriods).not.toHaveBeenCalled();
+    expect(analyticsCapture).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['quarterly', 'choice-required', true],
+    ['weekly', 'unsupported', false],
+    ['bi-weekly', 'unsupported', false],
+  ])('returns a serializable %s preset refusal before any write', async (frequency, status, supported) => {
+    ownerCycle = 'monthly';
+    presetFindById.mockResolvedValue({
+      preset_id: 'preset-1', preset_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: frequency, cadence_owner: 'client',
+    });
+    presetFixedConfigGetByPresetId.mockResolvedValue({ base_rate: 90000 });
+    const { copyPresetToContractLine } = await import('../src/actions/contractLinePresetActions');
+    const { isClientCadenceFrequencyActionError } = await import('../src/lib/billing/clientCadenceFrequencyActionError');
+    const result = JSON.parse(JSON.stringify(await copyPresetToContractLine('contract-1', 'preset-1')));
+    expect(isClientCadenceFrequencyActionError(result)).toBe(true);
+    expect(result).toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED', status,
+      authoredFrequency: frequency, authoredRate: 90000, clientBillingCycle: 'monthly',
+      contractCadenceSupported: supported, choiceRequired: supported,
+      resolutions: supported ? ['contract-cadence', 'client-period'] : ['client-period'],
+      messageKey: expect.any(String),
+    });
+    expect(contractLineCreate).not.toHaveBeenCalled();
+    expect(fixedConfigUpsert).not.toHaveBeenCalled();
+    expect(syncRecurringServicePeriods).not.toHaveBeenCalled();
+    expect(permits.mock.calls).toEqual([['client', 'assigned-client'], ['client', 'owner-client']]);
+  });
+
+  it('allows scoped generic creation and leaves unattached authoring without a client lookup', async () => {
+    const { createContractLine } = await import('../src/actions/contractLineAction');
+    ownerCycle = 'monthly';
+    const input = {
+      contract_line_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: 'monthly', cadence_owner: 'client', tenant: 'tenant-1',
+    } as const;
+    await createContractLine({ ...input, contract_id: 'contract-1' } as any);
+    expect(permits.mock.calls).toEqual([['client', 'assigned-client'], ['client', 'owner-client']]);
+    expect(contractLineCreate).toHaveBeenCalledWith(currentTrx, expect.objectContaining({ billing_frequency: 'monthly' }));
+
+    permits.mockClear();
+    currentTrx.mockClear();
+    contractLineCreate.mockClear();
+    await createContractLine(input as any);
+    expect(permits).not.toHaveBeenCalled();
+    expect(currentTrx).not.toHaveBeenCalled();
+    expect(contractLineCreate).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an explicit zero rate in the typed preset choice', async () => {
+    ownerCycle = 'monthly';
+    presetFindById.mockResolvedValue({
+      preset_id: 'preset-1', preset_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: 'quarterly', cadence_owner: 'client',
+    });
+    const { copyPresetToContractLine } = await import('../src/actions/contractLinePresetActions');
+    expect(await copyPresetToContractLine('contract-1', 'preset-1', { base_rate: 0 }))
+      .toMatchObject({ status: 'choice-required', authoredRate: 0 });
+    expect(contractLineCreate).not.toHaveBeenCalled();
+  });
+
+  it.each(['weekly', 'bi-weekly'])('refuses an unsupported %s custom contract-cadence line before writing', async (frequency) => {
+    const { createCustomContractLine } = await import('../src/actions/contractLinePresetActions');
+    const result = await createCustomContractLine('contract-1', {
+      contract_line_name: 'Unsupported', contract_line_type: 'Fixed',
+      billing_frequency: frequency, cadence_owner: 'contract', base_rate: 90000,
+      services: [{ service_id: 'svc-1', quantity: 1 }],
+    });
+    expect(result).toMatchObject({ actionError: expect.stringContaining('is not supported yet') });
+    expect(contractLineCreate).not.toHaveBeenCalled();
   });
 
   it('T106 and T233: createCustomContractLine persists explicit client cadence_owner and defaults missing cadence and timing values to the shared recurring authoring policy', async () => {

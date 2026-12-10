@@ -955,7 +955,8 @@
       "edit": "Modificare",
       "restore": "Ripristinare",
       "archive": "Archivio",
-      "delete": "Eliminare"
+      "delete": "Eliminare",
+      "printLabel": "Stampa etichetta"
     },
     "bulk": {
       "selectedCount": "{{count}} selezionati",
@@ -964,7 +965,8 @@
       "actions": {
         "archive": "Archivia",
         "restore": "Ripristina",
-        "delete": "Elimina"
+        "delete": "Elimina",
+        "printLabels": "Stampa etichette"
       },
       "deleteDialog": {
         "title": "Elimina i prodotti in modo permanente",
@@ -1200,6 +1202,11 @@
         "kit": "Kit",
         "createsAsset": "Crea un asset alla consegna",
         "defaultAssetType": "Tipo di asset predefinito",
+        "defaultAssetOwnership": "Proprietà predefinita dell'asset",
+        "assetOwnershipClient": "Di proprietà del cliente",
+        "assetOwnershipMsp": "Di proprietà dell'MSP",
+        "specDefaults": "Specifiche predefinite per gli asset consegnati",
+        "specDefaultsHint": "Applicato quando un'unità serializzata consegnata crea automaticamente il proprio asset.",
         "reorderPoint": "Punto di riordino",
         "reorderQuantity": "Quantità di riordino",
         "kitPricingMode": "Modalità prezzo kit",

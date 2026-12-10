@@ -330,7 +330,8 @@
       "loadFailed": "No se pudieron cargar las plantillas de listas de verificación",
       "retry": "Reintentar"
     },
-    "audits": "Auditorías"
+    "audits": "Auditorías",
+    "submitServiceRequest": "Enviar solicitud de servicio"
   },
   "clientCommandCenter": {
     "cards": {
@@ -751,7 +752,9 @@
       "periods": "Se reconstruirán {{count}} período(s) de cargo próximos en {{lines}} línea(s) de contrato para ajustarse al nuevo calendario.",
       "from": "Reconstruido a partir del {{date}}.",
       "billedPreserved": "Los cargos ya facturados se conservan y no cambiarán.",
-      "confirmHint": "Elija «Confirmar y guardar» para aplicar."
+      "confirmHint": "Elija «Confirmar y guardar» para aplicar.",
+      "perPeriodRates": "{{count}} línea(s) de contrato se facturan por período de facturación del cliente. Su tarifa no se prorratea: cada una cobrará ahora su importe completo en cada período {{cycle}}.",
+      "perPeriodExample": "Por ejemplo, una línea de {{amount}} cobrará {{amount}} en cada período {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1043,7 @@
   "clientQuickView": {
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
+    "contactsLoadError": "Error al cargar los contactos del cliente",
     "unknownError": "algo salió mal"
   },
   "clientServiceOverlapMatrix": {

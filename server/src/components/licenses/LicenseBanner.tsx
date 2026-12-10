@@ -7,7 +7,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { getLicenseStatus } from '@/lib/actions/licenseManagementActions';
-import type { LicenseStatus } from '@/lib/actions/licenseManagementActions';
+import type { LicenseStatus, LicenseStatusResult } from '@/lib/actions/licenseManagementActions';
 
 /** Dispatched on window after a license change so the banner refetches its status. */
 export const LICENSE_STATUS_CHANGED_EVENT = 'license-status-changed';
@@ -29,7 +29,7 @@ export function notifyLicenseStatusChanged(): void {
  * Intentionally uses the server action for licensing status rather than
  * TierContext so it remains accurate regardless of session freshness.
  */
-export default function LicenseBanner() {
+export default function LicenseBanner({ initialStatus }: { initialStatus?: Promise<LicenseStatusResult | null> } = {}) {
   const { t } = useTranslation('common');
   const { formatDate } = useFormatters();
   const router = useRouter();
@@ -38,7 +38,10 @@ export default function LicenseBanner() {
 
   useEffect(() => {
     let cancelled = false;
+    // A fetch started after the seed was requested is newer than the seed; a late seed must not overwrite it.
+    let fetched = false;
     const load = () => {
+      fetched = true;
       getLicenseStatus()
         .then((result) => {
           if (!cancelled && !isActionPermissionError(result)) {
@@ -47,13 +50,22 @@ export default function LicenseBanner() {
         })
         .catch(() => {});
     };
-    load();
+    if (initialStatus) {
+      // The server already read the status for this render; only fetch when it could not be seeded.
+      void initialStatus.then((seed) => {
+        if (cancelled || fetched) return;
+        if (!seed) load(); // the shell could not read it: ask again
+        else if (!isActionPermissionError(seed)) setStatus(seed); // a permission answer is final: no banner
+      }).catch(() => { if (!cancelled && !fetched) load(); });
+    } else {
+      load();
+    }
     window.addEventListener(LICENSE_STATUS_CHANGED_EVENT, load);
     return () => {
       cancelled = true;
       window.removeEventListener(LICENSE_STATUS_CHANGED_EVENT, load);
     };
-  }, []);
+  }, [initialStatus]);
 
   if (!status?.selfHostMode || dismissed) return null;
 

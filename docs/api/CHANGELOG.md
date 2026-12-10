@@ -2,6 +2,328 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-08 — Ticket webhooks carry `ticket_origin` and `source`
+
+**Affected:** outbound ticket webhooks (`ticket.*` events), `payload_fields.ticket`, `event_filter` conditions; workflow action `tickets.find`
+
+Ticket webhook payloads now say how a ticket entered the system, so an integration can tell a portal or email ticket from one an MSP user or an API client opened without fetching the ticket.
+
+**Changes:**
+
+- New ticket payload fields: `ticket_origin` (`internal`, `client_portal`, `inbound_email`, `api` or `recurring`) and `source` (a free-form label recorded by the code path that created the ticket, such as `web_app` or `recurring_ticket`). Both can be `null`.
+- Both are selectable in `payload_fields.ticket` and are valid `event_filter` condition fields.
+- The workflow `tickets.find` action now returns `source` and `assigned_team_id` for each ticket. In co-managed deliveries `assigned_team_id` is redacted under the same rules as the other assignment fields.
+- See "Ticket Origin" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
+## 2026-12-07 — Client billing fields need billing permissions on the REST client endpoints
+
+**Affected endpoints:** `GET /api/v1/clients`, `GET /api/v1/clients/{id}`, `POST /api/v1/clients`, `PUT /api/v1/clients/{id}`, `GET /api/v1/clients/stats`
+
+Before this change, a caller with `client:read`/`client:update` could change billing settings and could infer hidden billing values without any billing permission. Read access and write access to a client's billing fields are now checked separately: `billing:read` to see them, `billing:update` to change them.
+
+The billing fields are `billing_type`, `payment_terms`, `billing_cycle`, `credit_limit`, `credit_balance`, `preferred_payment_method`, `auto_invoice`, `invoice_delivery_method`, `invoice_template_id`, `billing_contact_id` and `billing_email`.
+
+**Changes:**
+
+- `PUT /api/v1/clients/{id}` refuses with `403 FORBIDDEN` when the body contains any persisted billing field and the caller lacks `billing:update`. The check is based on presence, not on whether the value changes: sending the stored value again, or an explicit `null`, still counts as a billing write. Nothing is written when the request is refused.
+- The responses of `POST` and `PUT` omit the billing fields when the caller lacks `billing:read`, the same as the read endpoints already did.
+- `GET /api/v1/clients` refuses with `403 FORBIDDEN` when a caller without `billing:read` filters by `billing_cycle`, `credit_balance_min`, `credit_balance_max` or `has_credit_limit`, or sorts by a billing field. The request is refused instead of having the filter ignored, so page membership and totals cannot reveal hidden values. Non-billing filters and sorts still work.
+- `GET /api/v1/clients/stats` always returns the ordinary counts. Without `billing:read`, the response leaves out `clients_by_billing_cycle`, `total_credit_balance` and `average_credit_balance`, and those aggregates are not computed. The three keys are now optional in the response schema.
+
+## 2026-12-07 — Time entry REST endpoints enforce full read scope and lifecycle rules
+
+**Affected endpoints:** `/api/v1/time-entries` (list, `{id}`, `search`, `stats`, `export`, `approve`, `request-changes`, `bulk`, create, update, delete), `/api/v1/time-sheets/{id}/approve`, `/api/v1/time-sheets/{id}/request-changes`, `/api/v1/time-sheets/bulk`
+
+The REST time-entry surface now uses the same authorization core as the web app. Before this change, some endpoints checked a narrower set of rules or dropped the API key context.
+
+**Changes:**
+
+- **Reads follow the full `time_entry:read` rules.** List, count, get-by-id, search, statistics and export return only entries the caller may read under their authorization bundle rules. These include own and managed entries, assigned work, client-scoped templates, denials for closed bundles, API-key assignments and field projection. Totals in `stats` and rows in `export` are computed over that same scope.
+- **Mutations are authorized per entry.** Create, update, delete, bulk changes, `approve` and `request-changes` check the caller's rights on each entry (owner, managed delegation and bundle rules) instead of relying only on the route permission. In `approve` and `request-changes`, an entry the caller may not act on is reported as failed in the per-entry results.
+- **Destination work item must be readable.** Creating an entry, or moving one to a different ticket or project task, requires read access to that work item. When saving the entry would also change staffing on the work item, the matching `ticket:update` or project task update permission is required as well.
+- **Delete guards.** An invoiced entry is never deleted. An entry on a time sheet can be deleted only while the sheet is `DRAFT` or `CHANGES_REQUESTED`. A standalone entry can be deleted only while the entry itself is in one of those states.
+- **API key context.** Requests made with an API key are authorized as that key, including its acting principal, on every time-entry and time-sheet service call.
+
+## 2026-12-07 — Manual invoice currency is resolved, not defaulted to USD; draft billing-profile changes re-resolve terms
+
+**Affected endpoints:** `POST /api/v1/invoices/manual`, `PUT /api/v1/invoices/{id}`
+
+Manual invoices created over REST used to fall back to `USD` when no currency was supplied, and changing a draft's billing profile over REST or in the web app left the old profile's due date, payment method and charge attribution in place.
+
+**Changes:**
+
+- `POST /api/v1/invoices/manual` accepts an optional `currency_code` (3 uppercase letters). The currency is resolved in this order: `currency_code`, then the client's `default_currency_code`, then the tenant's `default_billing_settings.default_currency_code`. The hard-coded `USD` fallback is removed from both the insert and the response. When none of the three is set, the request is refused with `400 VALIDATION_ERROR` and no invoice is created. The web app's manual invoice action uses the same resolver.
+- Changing `billing_profile_id` on a draft with `PUT /api/v1/invoices/{id}` re-resolves billing terms from the new profile (`null` clears back to the client default profile): `due_date` and `payment_method` are recalculated unless the same request supplies them explicitly. Charges that follow the header profile are re-pointed to the new profile, except when the same request replaces `items`.
+
+## 2026-12-06 — Dated mid-period quantity true-ups on contract line services
+
+**Affected endpoint:** `PUT /api/v1/contract-lines/{id}/services/{serviceId}`
+
+The endpoint can now record a dated, quantity-only change inside an unbilled service period, using the same proration as the web app: a one-time charge or credit from the effective date through the period end, with the new standing quantity starting at the period end. Integrations such as license-quantity syncs can supply the effective date instead of waiting for the next boundary.
+
+**Changes:**
+
+- New optional request fields: `allow_mid_period`, `mid_period_effective_date`, `effective_period_start`, `expected_version`, `idempotency_key`. Requests without `allow_mid_period: true` behave as before.
+- Mid-period requests are quantity-only. `custom_rate`, `type_config`, `rate_tiers` and `user_type_rates` are rejected with `400 VALIDATION_ERROR`.
+- New error codes: `422 MID_PERIOD_DATE_NOT_ELIGIBLE`, `422 MID_PERIOD_BOUNDARY_MISMATCH`, `422 TRUE_UP_NOT_ELIGIBLE`, `409 REVISION_EXISTS`, `409 REVISION_VERSION_CONFLICT`, `409 IDEMPOTENCY_KEY_REUSED`. Failed requests leave billing state unchanged.
+- A touched draft invoice is recalculated in the same transaction.
+- Full request, retry and conflict rules: `docs/api/contract-line-mid-period-true-ups.md`.
+
+## 2026-12-06 — Co-managed Seat Technician role is system-managed
+
+**Affected endpoints:** `/api/v1/roles` and its sub-resources (create, update, delete, bulk, clone, permissions), and user role assignment
+
+The co-managed **Seat Technician** role is now owned by the co-managed seat lifecycle (`roles.managed_by = 'co-managed-seat'`) and can no longer be changed through general role administration.
+
+**Changes:**
+
+- Role responses include a read-only `managed_by` field (`null` for ordinary roles). A managed role is listed only for tenants currently served by its capability.
+- Renaming, deleting or changing the permissions of a managed role, assigning it to or removing it from users, and creating or renaming a role into its reserved name are refused with `409` and `code` `MANAGED_ROLE_DEFINITION`, `MANAGED_ROLE_GRANTS`, `MANAGED_ROLE_MEMBERSHIP` or `MANAGED_ROLE_IDENTITY_RESERVED`. In bulk role operations this refusal is returned as-is instead of the generic conflict error.
+- A pre-existing hand-made role named "Seat Technician" stays unmanaged and editable. See `docs/security/permissions-system.md` for the ownership model.
+
+## 2026-12-01 — Ticket team assignment follows one rule on every write path
+
+**Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
+
+Team assignment used to be applied only by `PUT`/`DELETE /api/v1/tickets/{id}/team`. Other writes changed `assigned_to` and the additional agents directly, so a ticket's team could go stale. The same team rule now runs on REST, the web app, inbound webhook updates, CSV import, bundle propagation, co-managed handoffs, Teams sync and user deactivation.
+
+**Changes:**
+
+- `PUT /api/v1/tickets/{id}` now accepts `assigned_team_id` (uuid or `null`). `POST /api/v1/tickets` already accepted it and now applies the same rule.
+- Supplying a team keeps an explicit or existing `assigned_to`. Otherwise the team lead becomes the assignee. Active team members are added as additional agents.
+- A team without a lead is refused with `400` ("The selected team does not have a team lead"). An unknown team returns `404`.
+- `"assigned_team_id": null` clears the team and keeps the assignee and additional agents.
+- **Behavior change:** setting `assigned_to` to `null` without supplying `assigned_team_id` in the same request now also removes the team and all additional agents. Send the team id alongside the cleared assignee to keep the team.
+- An explicit `assigned_team_id` on create takes precedence over the board's default-assignee routing.
+- A bundled child whose master syncs updates refuses a team-only patch that would fill its locked assignee, the same as a direct `assigned_to` change.
+- `TICKET_ASSIGNED` is published from REST and inbound-webhook writes when the write supplies a team, carrying `assignedTeamId`. On REST it suppresses contact and internal notifications, because `TICKET_UPDATED` already notifies the resolved assignee and resources.
+
+## 2026-12-01 — Board kind, per-board ITIL categories and board type switch
+
+**Affected endpoints:** `POST /api/v1/boards`, `PUT /api/v1/boards/{id}`, `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`, `POST /api/v1/tickets/from-asset`
+
+Board create, update, delete and type switch now run through the same lifecycle as the settings screen. The board-field rules are described in full in `docs/itil/itil-integration.md`.
+
+**Changes:**
+
+- `category_type` and `priority_type` must be equal (`custom` or `itil`). A create or update that would leave them different is refused with `400`. A board that already holds a mixed pair keeps accepting other edits.
+- Changing both kinds on `PUT /api/v1/boards/{id}` is a board type switch. Switching to `itil` seeds the ITIL priorities if missing and the board's own copy of the standard categories. Switching to `custom` requires at least one custom ticket priority. The board's default priority is re-settled for the new kind. No ticket, inbound default, template, schedule or SLA assignment changes.
+- Every ITIL board created over REST gets its own copy of the 35 standard categories and, on AlgaPSA tenants, the "ITIL Standard" SLA policy if the tenant has none (assigned unless the board already has a policy). Previously categories were shared tenant-wide and only the first ITIL board worked correctly.
+- `display_itil_impact` and `display_itil_urgency` are still accepted on board create and update for compatibility but are no longer persisted.
+- Ticket writes check that `category_id` belongs to the ticket's board and `subcategory_id` is its child, and refuse a mismatch with `400`. A standard category id from another ITIL board is translated to this board's copy first. The checks only run when the write changes the priority, category, subcategory or board.
+
+## 2026-11-28 — Invoice finalize and apply-credit derive status from recorded payments
+
+**Affected endpoints:** `POST /api/v1/invoices/{id}/finalize`, `POST /api/v1/invoices/{id}/credit`
+
+Finalizing used to set status `sent` every time, even when the invoice already had payments recorded. Payments stay on an invoice when it is unfinalized, so an invoice that was paid, unfinalized, edited and finalized again lost its payment status.
+
+**Changes:**
+
+- Finalize sets the status from net recorded payments (payments less refunds): `sent` when nothing is paid, `partially_applied` when `total_amount - credit_applied - net_paid` is still above 0, `paid` when that balance is 0 or less. Credit alone never yields `paid`. The finalize engine is shared with the MSP app, so both produce the same status.
+- Apply credit no longer overwrites the status written while the credit was applied. It derives the status the same way and computes the balance due from total, credit and net payments. `INVOICE_STATUS_CHANGED` is published only when the derived status differs from the status before the credit was applied, and a prepaid replenishment invoice is settled when the derived status is `paid`.
+- `draft`, `cancelled` and `void` are never replaced by a payment status.
+- A one-time migration re-derives the status of existing finalized invoices in `sent`, `paid` or `partially_applied` that have recorded payments, so `GET` and list responses for those invoices may show a different `status` after upgrade. Drafts, cancelled and void invoices are not changed.
+
+## 2026-11-27 — `GET /api/v1/assets/stats` reports asset value per currency
+
+**Affected endpoint:** `GET /api/v1/assets/stats`
+
+Asset value used to be one number added up across every asset regardless of currency, and the published schema described it as a sum of a `purchase_price` column that does not exist.
+
+**Changes:**
+
+- New `asset_value_by_currency`: an object keyed by ISO currency code. Each value is the sum of `purchase_cost` for readable assets in that currency. An asset with no `purchase_cost_currency` is counted under the tenant's default currency. Assets with no `purchase_cost` are not counted, and the object is `{}` when no asset has a cost. Amounts in different currencies are never added together.
+- `total_asset_value` is now present only when every valued asset uses the same currency, together with new `total_asset_value_currency`. A tenant with no valued assets gets `0` in its default currency. **Inventories with more than one currency no longer receive `total_asset_value`.** Read `asset_value_by_currency` instead.
+- All three value fields are omitted (not reported as partial totals) when `purchase_cost` or `purchase_cost_currency` is redacted or closed to the caller for any readable asset.
+- The OpenAPI schema now matches what the endpoint returns. The statistics object is `data` itself, with no nested `data` and no `_links`. The schema also documents `deployed_assets`, and `assets_by_client` includes every client.
+
+## 2026-11-27 — `GET /api/v1/software/search` works with API keys
+
+**Affected endpoint:** `GET /api/v1/software/search`
+
+Calls authenticated with `x-api-key` always failed with `500`, because the route did not pass the key's identity to the search action. Session callers were not affected.
+
+**Changes:**
+
+- API-key callers now get `200` with the paginated results. The search runs as the key's user, requires `asset:read`, and applies record-level read authorization.
+- Missing or invalid credentials return `401`, and a co-managed workspace still awaiting acceptance returns `409` (`CO_MANAGED_NOT_ACTIVE`). Both use the standard `{ "error": { "code", "message" } }` body. A caller without `asset:read` gets `403`, and invalid parameters get `400`, with the route's existing `{ "error": "<message>" }` body. Other failures are still `500`.
+- `limit` is documented as 1–100, matching what the route already enforced (the schema said 200). `limit=101` or more returns `400`.
+
+## 2026-11-24 — Portal invitations: resend by invitation state, configurable validity
+
+**Affected endpoints:** `POST /api/v1/clients/{id}/portal-invitations`, `POST /api/v1/portal-invitations/bulk`
+
+Invitations used to live for a fixed 24 hours, which made a rollout a manual chase. The validity is now a tenant setting (default 7 days, clamped to 1–30) and a batch can be aimed at the contacts whose invitation lapsed instead of listing their ids.
+
+**Changes:**
+
+- New optional `invitation_states`: an array of `expired` and/or `pending`, selecting the contacts of the client whose *latest* invitation is in one of those states. One of `contact_ids`, `all_eligible: true` or `invitation_states` is still required. Combined with `contact_ids` it narrows that list; combined with `all_eligible` it wins, because it is the narrower chase-up set.
+- Resending to a contact that already holds an unused, unexpired invitation now extends that invitation to the full validity and keeps the same token, so the link in the earlier email stays usable and matches the expiry the new email states. A resend to a different primary mailbox revokes and replaces the token, even if the previous address remains additional, preserving delivery provenance when that address is later removed.
+- Invitation lifetime comes from the tenant's client portal settings (default 7 days). The setting itself is not exposed over REST — client portal settings have no API surface — so it is read and written in the MSP app only.
+- New per-contact `error_code` values in `results`: `CONTACT_INACTIVE` (the contact is deactivated, so a link mailed to it could never be used), `INVITATION_STATE_MISMATCH` (an explicitly listed contact is no longer in the state the batch was aimed at) and `RATE_LIMITED` (previously reported as `INVITATION_FAILED`). A deactivated contact that used to come back `sent` now comes back `skipped` with `CONTACT_INACTIVE`.
+- Only the latest invitation may be renewed or verified. A newer used or revoked row cannot expose an older usable token; superseded links show as revoked in history. Concurrent sends serialize on the contact.
+- A token is also refused at use time when the contact was deactivated or when the address the invitation was sent to is none of the contact's addresses any more — its primary one or any of its additional ones, the same set that decides whose address an incoming email is. A link sitting in an address the MSP kept on the contact therefore still works; resending repairs the rest. Lapsed invitations are now retained for 90 days instead of being deleted on the next completed setup, so they stay visible as expired.
+- `POST /api/v1/portal-invitations/bulk` also accepts optional `invitation_states` alongside required `contact_ids`, with the same validation, narrowing and per-contact mismatch result.
+
+## 2026-11-21 — Board team default, Admin team creation and category trees
+
+**Affected endpoints:** `PUT /api/v1/boards/{id}`, `GET /api/v1/boards/{id}`, `POST /api/v1/teams`, `GET /api/v1/categories/ticket/tree`, `GET /api/v1/categories/ticket/tree/{boardId}`, and the role, permission, team and metadata routes
+
+Three REST calls failed for administrator API keys even though the same actions worked in the app.
+
+**Changes:**
+
+- Board update accepts `default_assigned_team_id` (a team id, or `null` to clear it), and board responses return it. The update schema did not accept the field before.
+- An API key belonging to an Admin can now create teams. The REST permissions behind the team, role, permission and metadata routes (`team:create`, `role:*`, `permission:*`, `metadata:read`) are now in the permission catalog, and a migration adds them to every tenant's Admin role. Existing custom role grants are left as they are. Keys whose user lacks the permission still get `403`.
+- Both category tree routes return `200` with the category hierarchy. The unscoped route returns the tenant's ticket categories, and the `{boardId}` route returns only that board's categories. Both used to fail with `500`.
+- If a request hits a database column the server expects but does not have, the response is `500` with `error.code` `INTERNAL_CONFIGURATION` and a fixed message instead of `INTERNAL_ERROR`. Outside production, `error.details` names the table and column.
+
+## 2026-11-20 — Attaching a non-template contract line returns `400`, not `500`
+
+**Affected endpoints:** `POST /api/v1/contracts/{contractId}/contract-lines`, and contract creation that passes lines in the same call
+
+The attach endpoint copies a line that belongs to a contract template onto the contract; it does not move an existing line. Passing the id of an ordinary (non-template) contract line used to fail with an opaque `500`.
+
+**Changes:**
+
+- An existing contract line that is not a contract-template line returns `400 VALIDATION_ERROR`, with a message naming the line id.
+- An id that does not exist at all still returns `404`.
+- The same translation applies when lines are supplied while creating a contract.
+
+## 2026-11-20 — `POST /api/v1/users/bulk/create` and `PUT /api/v1/users/bulk/deactivate` work as documented
+
+**Affected endpoints:** `POST /api/v1/users/bulk/create`, `PUT /api/v1/users/bulk/deactivate`
+
+Both routes were wired to the single-user handlers. Bulk create validated against the single-user schema, so it created at most one user, and bulk deactivate failed on the literal path segment `bulk`, so it could not be used. Both now have their own handlers and request schemas.
+
+**Changes:**
+
+- Bulk create takes `users` (1–100 single-user create bodies) and optional `options`. A single-user body is rejected with `400`. Omitting `options` gives the same defaults as sending `{}`: `skip_invalid: true`, `send_welcome_email: true`, `force_password_reset: false`, `dry_run: false`.
+- The batch runs in one transaction with a savepoint per user. With `skip_invalid: true` a rejected user rolls back only its own rows and is listed in `errors` by `index`; with `skip_invalid: false` the whole batch rolls back. Users created earlier in a batch are visible to later ones.
+- `dry_run: true` validates every entry and returns the summary without opening a transaction.
+- `force_password_reset` now sets the account's must-change-password preference. `send_welcome_email` now sends each new account a password-setup link after the batch commits, so a mail failure never undoes an account.
+- A duplicate email that stops the batch returns `409` (as single-user create does) instead of `500`. A seat-limit refusal still returns `403 LICENSE_LIMIT_REACHED`. Success returns `201` with `total_processed`, `successful`, `failed`, `errors` and `results`.
+- New users can no longer be given a role from the other portal, for example an MSP role on a client-portal user. This applies to single and bulk create.
+- Bulk deactivate takes `user_ids` (1–100) and `deactivate` (default `true`; `false` reactivates). Reactivating internal users is checked against the seat limit, and an over-limit request fails as a whole.
+
+## 2026-11-19 — Bulk client portal invitations
+
+**New endpoints:** `POST /api/v1/clients/{id}/portal-invitations`, `POST /api/v1/portal-invitations/bulk`
+
+Integrations could only invite one contact at a time. Both endpoints send invitations one by one, so a bad address or a contact the caller may not invite never blocks the rest of the batch.
+
+**Changes:**
+
+- `POST /clients/{id}/portal-invitations` takes `contact_ids` (1–500) or `all_eligible: true` (every active contact of the client with no portal user yet). One is required; `all_eligible` is ignored when `contact_ids` is given. Ids that do not belong to the client in the path are skipped.
+- `POST /portal-invitations/bulk` takes `contact_ids` (1–500) across any clients; each contact is authorized against its own client.
+- Both require `user:invite`. Explicit ids are checked against the caller's client scope the same way as "all eligible", and a contact outside that scope is reported as not found.
+- The response is always `200` with `total`, `sent`, `skipped`, `failed` and a per-contact `results` array (`contact_id`, `email`, `status` of `sent`/`skipped`/`failed`, `invitation_id`, `error_code`, `message`). Skips cover missing or invalid email, an existing portal user, a shared mailbox, or a contact outside the client.
+- `400` for an empty target set (`NO_TARGETS_SELECTED`), more than 500 contacts (`BATCH_LIMIT_EXCEEDED`), an invalid payload, or a tenant not configured to send invitations. `403` when the caller lacks `user:invite`.
+- Both routes are marked `x-chat-approval-required`, so the AI assistant and MCP clients must get approval before calling them.
+
+## 2026-11-19 — `DELETE /api/v1/contacts/{id}` checks dependencies
+
+**Affected endpoint:** `DELETE /api/v1/contacts/{id}`
+
+The REST delete removed the contact row without the dependency check or the cleanup that the MSP app runs. A contact with a portal user could be deleted, leaving an account that could neither sign in nor be invited again.
+
+**Changes:**
+
+- A contact with dependent records (portal user, tickets, interactions, documents, survey records, asset links and similar) is no longer deleted. The call returns `409 CONFLICT` with `details.code`, `details.dependencies` and `details.alternatives`.
+- A successful delete now runs the same cascade as the MSP app: phone numbers, additional email addresses, comments, portal invitations, asset and group links, RMM mapping, notes document and Entra reconciliation entries.
+- Portal accounts already orphaned this way are recovered rather than blocked: inviting or creating a portal user for a contact with the same email relinks the existing account to that contact.
+
+## 2026-11-18 — `POST /api/v1/tickets` applies board default user and team
+
+**Affected endpoint:** `POST /api/v1/tickets`
+
+Tickets created over REST used to ignore the board's default assignment and arrived unassigned, while the same board routed Quick Add and inbound-email tickets to its default user or team. Board-default routing now runs once in the shared ticket-creation path, so REST, Quick Add, and inbound email resolve assignment the same way.
+
+**Changes:**
+
+- New optional body field `assigned_team_id` (uuid or `null`). `assigned_to` now also accepts `null`.
+- An **omitted** field is filled from the board: omitted `assigned_to` takes the board's default user; the board's default team is applied only when **both** `assigned_to` and `assigned_team_id` are omitted. Applying the default team uses the normal team-assignment semantics: the team lead becomes the primary assignee when none was resolved, and team members are added as additional agents.
+- An **explicit** value always wins. A user id or team id is stored as sent. An explicit `null` keeps that field empty, and an explicit `assigned_to` (including `null`) also suppresses the board's default team, so a team lead never replaces the requested assignee.
+- Sending only `assigned_team_id` still lets the board's default user fill the omitted `assigned_to`.
+- Stale defaults soft-fail: a default user who is no longer a valid assignee, or a default team that no longer exists or has no lead, is skipped and the ticket is still created (`201`).
+- Assignment events published after creation carry the persisted assignee.
+
+**Migration note:** Integrations that relied on REST-created tickets landing unassigned on a board with a default assignment must now send `"assigned_to": null` (and, if needed, `"assigned_team_id": null`).
+
+## 2026-11-15 — Client billing profiles over REST (read-only)
+
+**New endpoints:** `GET /api/v1/clients/{id}/billing-profiles`, `GET /api/v1/clients/{id}/billing-profiles/{profileId}`
+
+Before this, an integration could manage a billing profile's contacts but could not list a client's billing profiles or read their settings. You can now read them, which is also how you discover `billing_profile_id` values. Nothing can be created, updated or deleted through these endpoints, and the client detail response is unchanged.
+
+**Changes:**
+
+- Both endpoints require `client:read`, not a separate billing-profile permission.
+- The list includes inactive profiles. The default profile comes first, then the rest by name, then by `billing_profile_id`.
+- A profile that belongs to another client returns `404`, never `403`.
+- Each profile carries its invoicing settings: bill-to name and location, billing contact and email, tax exemption and certificate, tax ID, PO number and whether a PO is required, invoice delivery method and template, billing cycle, payment terms, preferred payment method, plus `is_default`, `is_system_managed_default`, `is_active` and `bills_separately`. A `null` setting means the profile inherits it from the client; it is returned as stored, not resolved.
+- `bill_to_location_name`, `billing_contact_name` and `invoice_template_name` are display names for the matching IDs. Each is `null` when its ID is unset, and `invoice_template_name` is also `null` when the referenced template has since been deleted.
+
+## 2026-11-15 — Admin API keys can call `/meta`, `/roles` and `/webhooks`; webhook calls are tenant-scoped
+
+**Affected endpoints:** `/api/v1/meta/*`, `/api/v1/roles*`, `/api/v1/webhooks*`
+
+These routes checked the permissions `metadata`, `role` and `webhook`, but those permissions did not exist, so every caller got `403`, including an MSP Admin API key. They now exist and are granted by default to the MSP Admin role only. Admin keys get `200`; other roles still get `403` unless you add the permission to them.
+
+**Changes:**
+
+- New permissions: `metadata:read`; `role:read|create|update|delete`; and `webhook:read|create|update|delete|test|trigger|retry|verify|analytics|export|bulk_update|manage_security|manage_subscriptions|system_settings`. A migration adds them to every existing tenant's Admin role. Technician and Manager gain nothing.
+- `metadata:read` also exists on co-managed seats, since `/api/v1/meta` is reachable there. The roles and webhooks routes are not available on co-managed seats.
+- Every webhook operation is now scoped to the caller's tenant. A webhook ID from another tenant returns `404`. Deleting a webhook removes its deliveries and its signing secret. Before this change, delete did not filter by tenant.
+- `GET /webhooks/{id}/deliveries` returns `404` for an unknown webhook. Test sends are recorded as deliveries with `is_test`.
+- `PUT /webhooks/{id}` persists only fields that have a column. Event types are stored on the webhook's `event_types`.
+- Webhook templates are not implemented. `GET /webhooks/templates` returns `200` with an empty list, and `GET /webhooks/templates/{id}` returns `404`. `POST /webhooks/templates`, `PUT` and `DELETE /webhooks/templates/{id}`, and `POST /webhooks/templates/{id}/create` return `501 NOT_IMPLEMENTED`.
+- Still `403` for every caller, including Admin: `/api/v1/rbac/permissions`, and endpoints that check the `category`, `country` or `search` permissions. These permissions are not declared yet.
+
+## 2026-11-14 — Recurring ticket definitions over REST (and MCP)
+
+**New endpoints:** `GET|POST /api/v1/tickets/recurring`, `POST /api/v1/tickets/recurring/preview`, `GET|PUT|DELETE /api/v1/tickets/recurring/{definitionId}`, `POST /api/v1/tickets/recurring/{definitionId}/pause`, `POST /api/v1/tickets/recurring/{definitionId}/resume`, `GET /api/v1/tickets/recurring/{definitionId}/upcoming`, `GET /api/v1/tickets/recurring/{definitionId}/occurrences`, `POST /api/v1/tickets/recurring/{definitionId}/clients`, `PUT|DELETE /api/v1/tickets/recurring/{definitionId}/clients/{clientId}`, `POST /api/v1/tickets/recurring/{definitionId}/clients/{clientId}/pause|resume`
+
+Recurring ticket schedules ("definitions") were UI-only. They can now be created, maintained and monitored over REST, and the same 15 operations are registered for the MCP integration, so an automation can set up "renew the APNs certificate every year for these clients" without opening the UI. A definition pairs a ticket template (which supplies the ticket content) with a recurrence rule, timing and a list of clients; one ticket is generated per client per occurrence.
+
+**Changes:**
+
+- `POST /tickets/recurring` creates a definition; `PUT /tickets/recurring/{definitionId}` is a **full replace** (omitted fields return to their defaults). The body is the same contract the UI uses: `name`, `ticket_template_id`, `overrides`, `status_id`, `assigned_to`, `assigned_team_id`, `additional_agent_ids`, `recurrence`, `start_date`, `create_time`, `due_time`, `lead_days`, `non_business_day_policy`, `open_previous_policy`, `notify_client_on_create` and `is_active`.
+- `DELETE /tickets/recurring/{definitionId}` **archives** the definition (`204`); there is no unarchive. Writes to an archived definition return `409`.
+- `GET /tickets/recurring` lists definitions, filtered by `status` (`active`, `paused`, `archived`, `all`; default `all`) and `search` (name substring), with `page`/`limit` paging.
+- `POST /tickets/recurring/{definitionId}/pause` and `/resume` stop and restart generation for the whole schedule; the per-client variants under `/clients/{clientId}/pause|resume` do the same for one client.
+- `GET /tickets/recurring/{definitionId}/upcoming` returns the next five due dates plus `definition_status`, so callers can tell that a paused schedule's dates will not actually fire. `POST /tickets/recurring/preview` computes dates for an unsaved draft. Both return five dates, even for a yearly rule, unless the rule ends sooner.
+- `GET /tickets/recurring/{definitionId}/occurrences` is the run history: one row per generation attempt, filtered by `status` (`created`, `skipped`, `missed`, `failed`) and `client_id`. An unknown definition returns `404` rather than an empty page.
+- Clients: `POST .../clients` adds clients with a `{ "client_ids": [...] }` body (up to 100); `PUT .../clients/{clientId}` sets that client's `overrides`, `contact_id`, `location_id` and `asset_ids`; `DELETE .../clients/{clientId}` removes the client from the schedule but keeps its occurrence history. `{clientId}` is the client's `client_id`; a client that is not on this definition returns `404`, while an unknown client named in the add-clients body returns `400`.
+- Permissions: the `recurring_ticket` resource (`read`, `create`, `update`, `delete`; client management uses `update`). Because a definition decides the board, status and assignment of tickets it will create, any write that sets those fields or adds clients is also authorized as `ticket:create` for each affected client before anything is written; a refusal is `403`.
+
+## 2026-11-14 — Documentation links on ticket templates
+
+**Affected endpoints:** `POST /api/v1/tickets/templates`, `GET|PUT /api/v1/tickets/templates/{templateId}`, `POST /api/v1/tickets/templates/{templateId}/instantiate`
+
+Ticket templates can now carry documentation links (for example Hudu articles or runbooks in another system), and every ticket created from the template gets a copy of those links. This applies to tickets from `instantiate`, from recurring schedules, and from the UI.
+
+**Changes:**
+
+- Template bodies accept an optional `links` array (up to 50). Each entry has `system` (a built-in key such as `hudu`, or a custom system key), `external_id`, and optional `realm`, `url` (http/https), `title` and `metadata`. There is no `relationship` field: template links are always copied onto tickets as **reference** links, hidden from the client portal by default. `PUT` replaces the stored list.
+- Duplicate links (same `system` and `external_id`) in one template are rejected with `400`.
+- Copied links appear in `GET /tickets/{id}/external-links` like any other reference link, and emit `TICKET_EXTERNAL_LINK_ADDED`. Editing the template later does not change links already copied onto existing tickets.
+- `hudu` is a new built-in external system. It has no URL template, because each tenant runs its own Hudu host, so a `url` must be supplied.
+- Reference links are now unique per ticket rather than per tenant: several tickets (for example every ticket from one recurring schedule) can cite the same external record. Origin and mirror links remain unique per external record across the tenant.
+
+## 2026-11-14 — Row-level denials return 404 and redacted fields are omitted
+
+**Affected endpoints:** project, ticket, quote and asset reads under `/api/v1/projects`, `/api/v1/tickets`, `/api/v1/quotes` and `/api/v1/assets`, including their sub-resources (ticket documents, comments, materials and agents; asset custody, notes, software, RMM data and summary; project links; inventory lookup), list, search, export and stats endpoints, and the records returned by writes.
+
+Previously these endpoints checked whether a record could be read but then returned it whole, ignoring field-level redaction decided by the caller's authorization policy. Responses are now projected through the same authorization decision the UI uses.
+
+**Changes:**
+
+- A single-record read that the caller's policy denies or suppresses for that specific record now returns **`404 Not Found`**, so the response no longer confirms that the record exists. A caller that lacks the RBAC permission altogether still gets `403`. Integrations that treated `403` as "exists but hidden" should handle `404` instead.
+- Fields hidden by the policy are left out of the record. Display values derived from a hidden field (for example a name resolved from a hidden ID) are returned as `null`, and nested records are projected with their own rules.
+- Lists, search, export and stats apply the projection to each row before paging and aggregation: suppressed rows are not returned and not counted in totals, filters and searches on a hidden field match nothing, and stats omit aggregates computed from hidden fields.
+
 ## 2026-11-13 — Role floors: every user keeps a role, every tenant keeps an MSP Admin
 
 **Affected endpoints:** `POST /api/v1/users`, `PUT /api/v1/users/{id}` (deactivation), `DELETE /api/v1/users/{id}`, and `POST|PUT|DELETE /api/v1/users/{id}/roles`
@@ -17,6 +339,138 @@ A tenant could previously lock itself out by removing roles, deactivating or del
 - To change a user's only role, assign the new role first and then remove the old one, or replace the set in one `PUT /users/{id}/roles` call with a non-empty `role_ids`.
 - To hand MSP Admin to someone else, grant it to the new admin before removing it from, deactivating, or deleting the old one.
 
+## 2026-11-09 — Inbound webhook receiver: `429 evaluator_busy` and mapping limits
+
+**Affected endpoint:** `POST /api/inbound/{tenantSlug}/{webhookSlug}`
+
+The workflow expression engine evaluates inbound webhook idempotency expressions and field mappings. It now has hard resource limits and a shared admission queue, so a flood of requests or one runaway expression can no longer exhaust the server. Senders can see two new receiver responses.
+
+**Changes:**
+
+- **`429` with `Retry-After`.** When every expression slot is busy and the request cannot get one in time, the receiver returns `429` with body `{"error": "evaluator_busy"}`, plus `delivery_id` once the delivery has been recorded. This error is retryable. Senders should wait the number of seconds in `Retry-After` and resend the same payload. A `429` delivery is recorded as failed, so the duplicate check does not block the retry, even when it carries the same idempotency key.
+- **Per-delivery mapping budget.** All expression work for one delivery, including idempotency-key extraction and every field mapping, is capped at about 3 seconds of CPU time and 15 seconds of elapsed time. Each single evaluation is also capped (250 ms CPU, 2 s elapsed). A delivery that exceeds a cap returns `400` with `{"error": "mapping_failed"}` and is recorded as a failed delivery. Retrying it does not help; simplify the mapping instead.
+- **Expression size limits.** Workflow and mapping expressions are now limited to 8 KB of source, 1,024 syntax nodes, nesting depth 64, 4,096 evaluation steps, 4,096 items for range expressions, 4 MB of intermediate data and 256 KB of output. Expressions over these limits are rejected when a workflow is validated or published. At runtime they fail like any other expression error. The old configurable wall-clock timeout for expressions was removed.
+
+Self-hosted operators can tune the shared admission queue with `WORKFLOW_EVAL_MAX_CONCURRENCY` (default 6, range 1–64) and `WORKFLOW_EVAL_QUEUE_TIMEOUT_MS` (default 2000).
+
+## 2026-11-09 — Quote status can no longer be set with PUT; new cancel command
+
+**Affected endpoints:** `PUT /api/v1/quotes/{id}`, new `POST /api/v1/quotes/{id}/cancel`
+
+`PUT /api/v1/quotes/{id}` used to accept a `status` field. A caller with only `billing:update` could therefore move a quote from `pending_approval` to `approved` or `sent` and skip the `/approve` route, which requires `quotes:approve` and applies the self-approval policy. Quote status is now changed only through the named lifecycle commands, each with its own permission check and activity row.
+
+**Changes:**
+
+- `PUT /quotes/{id}` no longer accepts `status`, and the request body is now strict. A body that contains `status`, or any other unknown field, returns `400 VALIDATION_ERROR` (`unrecognized_keys`) and nothing is written, including the other fields in the same request. This applies to every role. Editable fields such as `title` or `po_number` behave as before.
+- To change status, use the command for that transition: `/submit-for-approval`, `/approve`, `/send`, or the new `/cancel`.
+- `POST /quotes/{id}/cancel` cancels a quote. It takes an optional `reason` (up to 2000 characters) and requires `billing:update`. A quote can be cancelled from `draft`, `pending_approval`, `approved`, `sent`, `accepted`, `rejected` or `expired`. Cancelling an already-cancelled quote returns `200` and changes nothing. Cancelling a `converted`, `superseded` or `archived` quote returns `409`. A successful cancel records `status_changed` and `cancelled` entries in `GET /quotes/{id}/activities`.
+
+**Migration note:** If an integration cancels quotes with `PUT {"status": "cancelled"}`, switch it to `POST /quotes/{id}/cancel`. Any integration that sends `status` on `PUT` now gets `400`.
+
+## 2026-11-09 — Bulk invoice operations limited to finalize and cancel
+
+**Affected endpoint:** `POST /api/v1/financial/bulk/invoices`
+
+The bulk invoice endpoint now runs each invoice through the same service operation and permission checks as the single-invoice endpoints. Before this change, the bulk path wrote invoice status directly and bypassed those checks.
+
+**Changes:**
+
+- `operation` accepts only `finalize` and `cancel`. Any other value returns `400` before an invoice is processed.
+  - `finalize` runs the normal finalize operation and requires `invoice:finalize`.
+  - `cancel` voids each invoice through the normal void operation. When an accounting integration is connected, the void also requires `accounting_integrations:remote_mutate`.
+- The caller also needs `invoice:update`. `invoice:update` and the operation's permission are checked once, before any invoice in the batch is processed; `accounting_integrations:remote_mutate` is checked per invoice when it is voided.
+- `send` was removed. Requests with `operation: "send"`, including those that pass `email_addresses`, now fail validation. Bulk invoice email will return once it uses the same recipient delivery as single invoices. Until then, send invoices one at a time.
+- `apply_credit` is still unsupported, because the earlier bulk command reported success without applying credit. Apply credit per invoice with `POST /api/v1/invoices/{id}/credit`.
+- `invoice_ids` must contain 1 to 50 IDs. Each invoice is processed independently. Each entry in `results` reports `success` and `error`, plus an `outcome` of `finalized` or `voided` when the operation succeeds.
+
+## 2026-11-09 — Time-sheet status changes through PUT follow the approval rules
+
+**Affected endpoint:** `PUT /api/v1/time-sheets/{id}`
+
+`PUT /time-sheets/{id}` used to write `approval_status` like an ordinary field, so a technician could approve their own time sheet through the API. `approval_status` is now derived state. When a `PUT` carries a different `approval_status`, the change goes through the same transition rules as `/submit`, `/approve` and `/request-changes`, in the same transaction as the other fields.
+
+**Changes:**
+
+- `SUBMITTED` is allowed from `DRAFT` or `CHANGES_REQUESTED`, only by the sheet's owner, and only when the sheet has at least one time entry.
+- `APPROVED` is allowed from `SUBMITTED` and requires `time_sheet:approve`. It sets `approved_at` and `approved_by` and approves the sheet's entries.
+- `CHANGES_REQUESTED` is allowed from `SUBMITTED` and requires a non-blank `change_reason`. Without one, the request returns `400` before anything is written.
+- Any other target status returns `409`. A refused transition returns `403`, `400` or `409` and rolls back every field in the request, not just the status.
+- Acting on another user's time sheet requires `time_sheet:manage`, and so does any change to an `APPROVED` sheet. `time_sheet:update` covers only the caller's own sheets. Holding `time_sheet:approve` alone does not allow a status change through `PUT` on someone else's sheet; use `/approve` or `/request-changes` instead.
+
+## 2026-11-08 — Time-sheet write endpoints fixed; submission and approval notes become a history
+
+**Affected endpoints:** `POST /api/v1/time-sheets`, `PUT /api/v1/time-sheets/{id}`, `POST /api/v1/time-sheets/{id}/submit`, `/approve`, `/request-changes`, `/reverse-approval`, `GET /api/v1/time-sheets/{id}`, `/search`, `/export`
+
+The time-sheet submit, approve, request-changes and reverse-approval endpoints wrote `submission_notes` and `approval_notes` columns that do not exist on `time_sheets`, so those steps failed over REST with `500`. (`POST` and `PUT` were already fixed on 2026-10-27.) All of them now persist correctly. Notes written along the way are kept as a per-sheet history instead of a single overwritten field.
+
+**Changes:**
+
+- **Notes history.** `submission_notes` on `/submit`, `approval_notes` on `/approve`, `change_reason` and `detailed_feedback` on `/request-changes`, and `reversal_reason` on `/reverse-approval` are each stored as a separate history entry. `GET /time-sheets/{id}` returns them as a `notes` array. Each entry has `note_id`, `kind` (`submission`, `approval`, `request_changes`, `reverse_approval` or `legacy`), `note`, `detail`, `created_by`, `user_name` and `created_at`. Approval notes, change requests and reversals are also posted as approver comments.
+- **Removed fields.** `notes` sent on `POST` or `PUT /time-sheets` is ignored and is no longer returned on a time sheet; `created_at` and `updated_at` are no longer returned either, because the table has no such columns. Existing `time_sheets.notes` values are migrated into the history as `kind: "legacy"`.
+- **Guarded status changes.** `/submit` and `PUT` with `approval_status` follow the same lifecycle rules as the UI; see the 2026-11-09 entry for the details.
+- **Search** now matches the `query` against the owner name and note history text (`fields=user_name,note`).
+- **Export** returns every matching time sheet instead of stopping at 25 rows. Its array filters (`approval_statuses`, `user_ids`, `period_ids`, `fields`) accept repeated keys or comma-separated values, like search.
+
+**Migration note:** Stop sending `notes` on create or update; send `submission_notes` on submit instead. Read the latest reviewer feedback from the `notes` history on `GET /time-sheets/{id}`.
+
+## 2026-11-08 — Ticket API: historical `entered_at` and comment `created_at` for imports
+
+**Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`, `PUT /api/v1/tickets/{id}/status`, `POST /api/v1/tickets/{id}/comments`
+
+Migrating ticket history from another PSA used to stamp every imported ticket and comment with the time of the import, and fire the same SLA timers, notifications, webhooks and workflows as live work. The ticket API now accepts the original timestamps and records the data silently as history.
+
+**Changes:**
+
+- `POST /tickets` accepts `entered_at`, an ISO 8601 datetime with an explicit offset (`Z` or `+hh:mm`; date-only values are rejected) that is not in the future. Supplying it marks the ticket as a **historical import**: it is stored with that open date and `source=api_import`, no SLA clock starts, and `TICKET_CREATED` is not published, so no notifications, webhooks or workflows run.
+- A historical ticket can be imported already closed with `closed_at` and optional `closed_by` (defaults to the API user). Both require `entered_at`. `closed_at` is required for a closed status, rejected for an open one, and must satisfy `entered_at <= closed_at <= now`. The ticket is stored closed without firing `TICKET_CLOSED`.
+- `POST /tickets/{id}/comments` accepts a historical `created_at` (same format rules, not before the ticket's `entered_at`, and for a reply not before its parent comment). The comment keeps that timestamp and publishes nothing: no `TICKET_COMMENT_ADDED`, notifications, webhooks, workflows, SLA first response or response-state change. It cannot be combined with `scheduled_publish_at`, `scheduled_publish_tz`, `cc` or `bcc` (`400`).
+- `PUT /tickets/{id}` accepts `entered_at` to correct an existing ticket's open date. The value must not be in the future or later than the ticket's closure or earliest comment. A correction that changes only `entered_at` does not publish `TICKET_UPDATED` or change SLA state; the original creation audit timestamp is kept.
+- `closed_at` on `PUT /tickets/{id}/status` is honored when that status change closes the ticket and must not be in the future or before `entered_at`. Unlike a historical create, this still fires `TICKET_CLOSED`; use the notification suppression flags to silence it.
+- Historical writes require an internal MSP user with `ticket:create` (tickets) or `ticket:update` (comments and corrections). Client-portal callers get `403`.
+- The ticket CSV import uses the same path, so imported tickets get their historical dates at insert time rather than being rewritten afterwards.
+
+## 2026-11-08 — Ticket priority must match the board's priority type
+
+**Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`, `POST /api/v1/tickets/from-asset`
+
+Each board uses either ITIL priorities or custom priorities (its `priority_type`). The API previously accepted any priority on any board, so integrations could create tickets whose priority the board's UI could not display or edit. Ticket writes now validate the priority against the effective board.
+
+**Changes:**
+
+- Creating a ticket with an ITIL priority on a custom-priority board, or a custom priority on an ITIL board, returns `400 VALIDATION_ERROR` on `priority_id`. The message names both, in the form "Priority ‘<priority>’ is an ITIL priority but board ‘<board>’ uses custom priorities" (or the reverse).
+- On update, the check runs whenever `board_id` or `priority_id` changes, including an explicit `null`. Moving a ticket to a board of the other type while it keeps an incompatible priority is refused, so send a compatible `priority_id` in the same request. An update that changes neither field, or re-sends the stored values, still succeeds on an older ticket whose pair already mismatches.
+- Ticket templates and recurring schedules apply the same rule. A template or schedule whose priority no longer matches its effective board is refused on save, and a recurring occurrence that would generate a mismatched ticket fails instead of creating it.
+
+## 2026-11-08 — Opportunity stage evidence can cite an interaction or document
+
+**Affected endpoint:** `POST /api/v1/opportunities/{id}/evidence`
+
+A qualification declaration can now point at the record that supports it, such as the call where the budget was confirmed or the proposal that was sent, so reviewers can see why a stage was reached.
+
+**Changes:**
+
+- The request body accepts optional `refType` (`interaction` or `document`) and `refId` (UUID). Send both or neither; sending only one returns `400`.
+- The cited source must belong to the opportunity: an interaction linked to the deal, or a document attached to it. A source from another deal or tenant returns `400`.
+- A citation is context only. It does not advance the opportunity's stage, and omitting it keeps the previous request shape.
+- A new declaration replaces the active user declaration for the same checkpoint. If the cited interaction or document is later deleted, the evidence entry stays and is shown as **Source removed** in the app.
+
+## 2026-11-07 — Contracts API: client assignment on create, full CRUD, and assignment routes
+
+**Affected endpoints:** `POST /api/v1/contracts`; new `GET|PUT|PATCH|DELETE /api/v1/contracts/{contractId}`; new `GET|POST /api/v1/contracts/{contractId}/assignments` and `GET|PUT|PATCH|DELETE /api/v1/contracts/{contractId}/assignments/{clientContractId}`
+
+A contract only shows up in **Billing > Client Contracts** when it has a client assignment (a `client_contracts` row). The old `POST /contracts` wrote the contract header alone, so contracts created over REST existed but were invisible in the product. The contracts API now creates contracts the way the UI wizard does and exposes the assignment as its own sub-resource.
+
+**Changes:**
+
+- `POST /contracts` now **requires** `client_id` and `start_date` (missing either returns `400`). In one transaction it writes the contract header, the client assignment, and any contract lines passed in the optional `lines` array (`contract_line_id`, optional `custom_rate`, `display_order`; up to 100). If any line is invalid, nothing is written. The body also accepts the assignment terms the wizard stores: `billing_profile_id`, `renewal_mode` (`none`/`manual`/`auto`), `notice_period_days`, `renewal_term_months`, `use_tenant_renewal_defaults`, the `renewal_ticket_*` and `renewal_due_date_action_policy` settings, and `po_required`/`po_number`/`po_amount`. `start_date` and `end_date` accept a full ISO datetime or a plain `YYYY-MM-DD`.
+- `GET /contracts/{contractId}` returns the contract with its assignments and contract lines (`404` if unknown).
+- `PUT /contracts/{contractId}` (and its alias `PATCH`) updates header fields only: `contract_name`, `contract_description`, `billing_frequency`, `status`, `is_active`. The body is strict, so sending `client_id` or `owner_client_id` returns `400`; ownership is not editable, matching the UI. The UI's rules apply: a system-managed contract returns `422`, and invoiced or expired restrictions return `409`.
+- `DELETE /contracts/{contractId}` returns `204`, or `409` when invoices reference the contract, `422` for a system-managed default contract, and `404` when it does not exist.
+- **Assignments:** `POST /contracts/{contractId}/assignments` assigns an existing contract to its owning client (`client_id` defaults to, and must equal, the owner). A second assignment returns `409` with the existing `client_contract_id`. `PUT`/`PATCH` on an assignment updates dates, renewal and PO terms; `is_active: true` activates a draft assignment **and** its contract header, like **Set to Active** in the UI. `DELETE` on an assignment returns `204`, or `409` when invoices reference it (end it with an update instead).
+- **HATEOAS links** in contract responses now point at real routes. Links no longer double the path (`/contracts/contracts/{id}`), and no `patch` link is advertised where no PATCH route exists. `/contract-lines` item links also resolve.
+
+**Migration note:** Contracts created through the old API without a client assignment are still invisible in the UI. Repair each one with `POST /api/v1/contracts/{contractId}/assignments` (with a `start_date`); it then appears under **Billing > Client Contracts**. Update any client that relied on `client_id` being the only required field to also send `start_date`.
+
 ## 2026-11-03 — Ticket templates over REST (and MCP)
 
 **New endpoints:** `GET|POST /api/v1/tickets/templates`, `GET|PUT|DELETE /api/v1/tickets/templates/{templateId}`, `POST /api/v1/tickets/templates/{templateId}/instantiate`
@@ -30,6 +484,18 @@ Ticket templates (title, description, board, category, priority, ITIL values, ta
 - `POST /tickets/templates/{templateId}/instantiate` creates one ticket and returns it in the same shape as `POST /tickets`. Body: `client_id` (required), `contact_name_id`, `location_id`, `asset_ids`, `assigned_to`, `status_id`, `due_date`, `suppressContactNotifications`, `suppressInternalNotifications`. The ticket gets the template's tags, custom fields and checklist items and records `created_from_template_id`. Title tokens (`{{client}}`, `{{contact}}`, `{{due_date}}`, `{{month}}`, `{{year}}`) are filled in from the request.
 - Templates can now be bound to one client: `client_id` on a template is `null` (every client) or one client UUID. `GET /tickets/templates?client_id=…` returns that client's templates plus the tenant-wide ones, and instantiating a client-bound template for a different client is refused with `400`. Deleting a client deactivates and detaches its templates; merging clients moves them to the surviving client.
 - Permissions: `ticket_template:read` to list and read, `create`/`update`/`delete` for the writes, and `ticket:create` plus `ticket_template:read` to instantiate. Internal (MSP) callers only — the endpoints are not part of the client-portal API.
+
+## 2026-11-02 — Tag assignment response fields corrected
+
+**Affected endpoints:** `GET /api/v1/tags/{id}`, `GET /api/v1/tags/entity/{entityType}/{entityId}`, `POST /api/v1/tags/entity/{entityType}/{entityId}`, and `PUT /api/v1/tags/entity/{entityType}/{entityId}`
+
+Tag assignment responses no longer include `board_id` or `created_by`. Those values are not required to identify or display an assignment. This removes both fields from the public assignment response and removes their use in REST assignment read-back; the reduced-schema test specifically verifies behavior when `tag_definitions.board_id` is absent. `created_by` remains used by the mapping write and UI authorization paths. Assignment responses continue to include `tag_id`, `tag_text`, `tagged_id`, `tagged_type`, `background_color`, `text_color`, `tenant`, and `created_at` when available.
+
+**Compatibility and versioning decision:** This removes response fields and is a breaking change for clients that consume either field. The endpoint path remains under `/api/v1`; this correction ships with the `1.7.0` server release (version bump from `1.6.17`). Integrations must stop depending on `board_id` and `created_by` in assignment responses. The OpenAPI contract now describes the narrowed assignment shape.
+
+The implementation also uses the same schema-safe assignment projection for entity GET, GET-by-ID, POST read-back, and PUT replacement. PUT replacement remains atomic on insertion or read-back failure.
+
+This verifies tolerance of the exercised reduced schema. It does not identify the original undefined column reported by YourColo or establish that the customer incident is resolved; deployment evidence is still required.
 
 ## 2026-10-28 — Duplicate time sheets blocked per user and period
 

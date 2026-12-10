@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -14,11 +14,15 @@ import {
   preflightMigrationJob,
 } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails, PreflightIssue, PreflightResult } from '@/lib/migrations/types';
+import MigrationCarriedSummary from './MigrationCarriedSummary';
+import MigrationPreflightRecordsSection from './MigrationPreflightRecordsSection';
 import {
   downloadTextFile,
   formatMigrationTimestamp,
   migrationEntityLabel,
-  migrationErrorMessage,
+  migrationDiagnosticMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
 } from './migrationUi';
 
 interface MigrationPreflightPanelProps {
@@ -33,18 +37,21 @@ interface MigrationPreflightPanelProps {
  * blocking issues always disable the run button.
  */
 const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflightPanelProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t, i18n } = useTranslation('msp/settings');
   const [report, setReport] = useState<PreflightResult | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   const [isPreflighting, setIsPreflighting] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<MigrationDisplayError | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [jobConflictCount, setJobConflictCount] = useState<number | null>(null);
+  const [isRecordActionBusy, setIsRecordActionBusy] = useState(false);
+  const [recordsRefreshCounter, setRecordsRefreshCounter] = useState(0);
+
+  useEffect(() => {
+    setJobConflictCount(null);
+  }, [details.migrationJobId, details.preflightedAt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +66,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.preflight.errors.loadReport', { defaultValue: 'Failed to load the preflight report.' })));
+          setLoadError({ error, key: 'importExport.migration.preflight.errors.loadReport', defaultValue: 'Failed to load the preflight report.' });
         }
       })
       .finally(() => {
@@ -79,14 +86,26 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     try {
       const result = await preflightMigrationJob(details.migrationJobId);
       setReport(result);
+      setJobConflictCount(null);
+      setRecordsRefreshCounter((count) => count + 1);
       await onStateChanged();
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.runFailed', { defaultValue: 'Preflight failed to run.' })));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.runFailed', defaultValue: 'Preflight failed to run.' });
       await onStateChanged();
     } finally {
       setIsPreflighting(false);
     }
-  }, [details.migrationJobId, onStateChanged, t]);
+  }, [details.migrationJobId, onStateChanged]);
+
+  const handleConflictResolved = useCallback(
+    async (nextReport: PreflightResult) => {
+      setReport(nextReport);
+      setJobConflictCount(null);
+      setActionError(null);
+      await onStateChanged();
+    },
+    [onStateChanged]
+  );
 
   const handleRunMigration = useCallback(async () => {
     setIsExecuting(true);
@@ -95,11 +114,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       await executeMigrationJob(details.migrationJobId);
       await onStateChanged();
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.startMigration', { defaultValue: 'Failed to start the migration.' })));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.startMigration', defaultValue: 'Failed to start the migration.' });
     } finally {
       setIsExecuting(false);
     }
-  }, [details.migrationJobId, onStateChanged, t]);
+  }, [details.migrationJobId, onStateChanged]);
 
   const handleDownloadCsv = useCallback(async () => {
     setIsDownloading(true);
@@ -108,11 +127,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       const csv = await getMigrationReportCsv(details.migrationJobId, 'preflight');
       downloadTextFile(`preflight-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadCsv', { defaultValue: 'Failed to download the preflight CSV.' })));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.downloadCsv', defaultValue: 'Failed to download the preflight CSV.' });
     } finally {
       setIsDownloading(false);
     }
-  }, [details.migrationJobId, t]);
+  }, [details.migrationJobId]);
 
   const handleDownloadJson = useCallback(async () => {
     setIsDownloading(true);
@@ -125,11 +144,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
         'application/json'
       );
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadJson', { defaultValue: 'Failed to download the preflight JSON.' })));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.downloadJson', defaultValue: 'Failed to download the preflight JSON.' });
     } finally {
       setIsDownloading(false);
     }
-  }, [details.migrationJobId, t]);
+  }, [details.migrationJobId]);
 
   const blockingIssues = useMemo(
     () => (report?.issues ?? []).filter((issue) => issue.severity === 'blocking'),
@@ -140,8 +159,24 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     [report]
   );
 
+  const reportConflictCount = useMemo(
+    () => (report?.plan ?? []).reduce((sum, item) => sum + (item.conflicts ?? 0), 0),
+    [report]
+  );
+  const unresolvedConflictCount = jobConflictCount ?? reportConflictCount;
+
   const isPreflightRunning = isPreflighting || details.state === 'preflighting';
-  const canRunMigration = details.state === 'ready' && !isExecuting && !isPreflightRunning;
+  const canEditResolutions =
+    ['needs_configuration', 'ready', 'blocked', 'failed'].includes(details.state) &&
+    !isPreflightRunning &&
+    !isExecuting;
+  const canRunMigration =
+    details.state === 'ready' &&
+    unresolvedConflictCount === 0 &&
+    blockingIssues.length === 0 &&
+    !isExecuting &&
+    !isPreflightRunning &&
+    !isRecordActionBusy;
 
   return (
     <div className="space-y-6">
@@ -174,12 +209,12 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
 
       {actionError && (
         <Alert variant="destructive">
-          <AlertDescription>{actionError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(actionError, t)}</AlertDescription>
         </Alert>
       )}
       {loadError && (
         <Alert variant="destructive">
-          <AlertDescription>{loadError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
         </Alert>
       )}
 
@@ -198,7 +233,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
               <h4 className="text-sm font-medium text-foreground">
                 {t('importExport.migration.preflight.plan', { defaultValue: 'Plan' })}
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {t('importExport.migration.preflight.preflightedAt', { defaultValue: 'Preflighted {{timestamp}}', timestamp: formatMigrationTimestamp(report.preflightedAt) })}
+                  {t('importExport.migration.preflight.preflightedAt', { defaultValue: 'Preflighted {{timestamp}}', timestamp: formatMigrationTimestamp(report.preflightedAt, i18n.language) })}
                 </span>
               </h4>
               <div className="flex gap-2">
@@ -229,38 +264,64 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                     <TableHead>{t('importExport.migration.preflight.columns.entity', { defaultValue: 'Entity' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.staged', { defaultValue: 'Staged' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toCreate', { defaultValue: 'To create' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.matched', { defaultValue: 'Matched' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip (already migrated)' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.conflicts', { defaultValue: 'Conflicts' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.blocked', { defaultValue: 'Blocked' })}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {report.plan.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
                         {t('importExport.migration.preflight.noStagedRecords', { defaultValue: 'The package staged no records.' })}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    report.plan.map((entityPlan) => (
-                      <TableRow key={entityPlan.entityType}>
-                        <TableCell className="font-medium text-foreground">
-                          {migrationEntityLabel(entityPlan.entityType)}
-                        </TableCell>
-                        <TableCell className="text-right">{entityPlan.stagedCount}</TableCell>
-                        <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
-                        <TableCell className="text-right">{entityPlan.toSkipIdentityMapped}</TableCell>
-                        <TableCell
-                          className={`text-right ${entityPlan.blocked > 0 ? 'font-medium text-destructive' : ''}`}
-                        >
-                          {entityPlan.blocked}
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    report.plan.map((entityPlan) => {
+                      const matchedCount = entityPlan.matched ?? 0;
+                      const conflictCount = entityPlan.conflicts ?? 0;
+                      return (
+                        <TableRow key={entityPlan.entityType}>
+                          <TableCell className="font-medium text-foreground">
+                            {migrationEntityLabel(entityPlan.entityType, t)}
+                          </TableCell>
+                          <TableCell className="text-right">{entityPlan.stagedCount}</TableCell>
+                          <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
+                          <TableCell className="text-right">{matchedCount}</TableCell>
+                          <TableCell className="text-right">{entityPlan.toSkipIdentityMapped}</TableCell>
+                          <TableCell
+                            className={`text-right ${conflictCount > 0 ? 'font-medium text-destructive' : ''}`}
+                          >
+                            {conflictCount}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right ${entityPlan.blocked > 0 ? 'font-medium text-destructive' : ''}`}
+                          >
+                            {entityPlan.blocked}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
             </div>
           </div>
+
+          <MigrationCarriedSummary carried={report.carried} />
+
+          {report.plan.length > 0 && (
+            <MigrationPreflightRecordsSection
+              migrationJobId={details.migrationJobId}
+              canEdit={canEditResolutions}
+              initialConflictCount={reportConflictCount}
+              refreshToken={`${report.preflightedAt ?? ''}:${recordsRefreshCounter}`}
+              onConflictResolved={handleConflictResolved}
+              onJobConflictCountChange={setJobConflictCount}
+              onActionBusyChange={setIsRecordActionBusy}
+            />
+          )}
 
           <IssueList
             title={t('importExport.migration.preflight.blockingIssues', { defaultValue: 'Blocking issues ({{count}})', count: blockingIssues.length })}
@@ -276,14 +337,21 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       )}
 
       <div className="flex flex-col items-end gap-2 border-t border-border pt-4">
-        {details.state === 'blocked' && (
+        {unresolvedConflictCount > 0 ? (
+          <p className="text-sm text-destructive" data-testid="amp-preflight-conflicts-blocking-message">
+            {t('importExport.migration.preflight.blockedWithConflicts', {
+              defaultValue: 'The migration cannot run: {{count}} unresolved conflict must be resolved first.',
+              count: unresolvedConflictCount,
+            })}
+          </p>
+        ) : details.state === 'blocked' ? (
           <p className="text-sm text-destructive">
             {blockingIssues.length > 0
               ? t('importExport.migration.preflight.blockedWithIssues', { defaultValue: 'The migration cannot run: {{count}} blocking issues must be resolved first.', count: blockingIssues.length })
               : t('importExport.migration.preflight.blockedNoPreflight', { defaultValue: 'The migration cannot run until a preflight passes without blocking issues.' })}
           </p>
-        )}
-        {details.state === 'needs_configuration' && (
+        ) : null}
+        {details.state === 'needs_configuration' && unresolvedConflictCount === 0 && (
           <p className="text-sm text-muted-foreground">
             {t('importExport.migration.preflight.needsConfiguration', { defaultValue: 'The migration can run once a preflight of the saved configuration passes.' })}
           </p>
@@ -334,7 +402,7 @@ const IssueList = ({
               </Badge>
               {issue.entityType && (
                 <Badge variant="outline" size="sm">
-                  {migrationEntityLabel(issue.entityType)}
+                  {migrationEntityLabel(issue.entityType, t)}
                 </Badge>
               )}
               {typeof issue.recordCount === 'number' && (
@@ -343,7 +411,11 @@ const IssueList = ({
                 </span>
               )}
             </div>
-            <p className="mt-1 break-words text-sm text-foreground">{issue.message}</p>
+            <p className="mt-1 break-words text-sm text-foreground">
+              {/* Diagnostics with no copy of their own fall back to the message
+                  code the server sent (TICKET_SOURCE_DATES_UNUSABLE, BOARD_*). */}
+              {migrationDiagnosticMessage(issue, t)}
+            </p>
             {issue.sampleRecordIds && issue.sampleRecordIds.length > 0 && (
               <p className="mt-1 break-all text-xs text-muted-foreground">
                 {t('importExport.migration.preflight.sampleRecords', { defaultValue: 'Sample records:' })} {issue.sampleRecordIds.join(', ')}

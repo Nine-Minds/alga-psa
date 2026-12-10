@@ -241,7 +241,10 @@
       "settings": {
         "title": "Enquête-instellingen"
       },
-      "title": "Enquêtes"
+      "title": "Enquêtes",
+      "formBuilder": {
+        "title": "Antwoordformulier enquête"
+      }
     },
     "tickets": {
       "export": {
@@ -452,6 +455,12 @@
       "title": "Serviceaanvragen",
       "detail": {
         "fallbackTitle": "Serviceaanvraag"
+      },
+      "formBuilder": {
+        "title": "Formulierbouwer"
+      },
+      "submit": {
+        "title": "Serviceaanvraag indienen"
       }
     },
     "technicianDispatch": {

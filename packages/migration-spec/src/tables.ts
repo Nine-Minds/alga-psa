@@ -1,5 +1,6 @@
+import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
 /**
- * AMP v1 table allowlist.
+ * AMP v2 table allowlist.
  *
  * A conforming package contains only these tables. The manifest table holds
  * exactly one row; entity tables hold canonical records; auxiliary tables hold
@@ -14,15 +15,17 @@ export const AMP_ENTITY_TABLES = [
   'ticket_comments',
   'assets',
   'products',
-  'services',
   'catalog_prices',
   'vendor_products',
+  ...AMP_WORKSPACE_TABLES,
 ] as const;
 
 export const AMP_AUXILIARY_TABLES = [
   'external_identifiers',
   'custom_field_values',
   'package_diagnostics',
+  'attachments',
+  'exclusions',
 ] as const;
 
 export const AMP_MANIFEST_TABLE = 'amp_manifest' as const;
@@ -52,6 +55,7 @@ export const AMP_ENTITY_IDENTITY_COLUMNS = [
  * tables carry any other column, and treat a missing column as a schema error.
  */
 export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, [...AMP_ENTITY_IDENTITY_COLUMNS, ...Object.keys(workspaceFields(table))]])) as unknown as Record<(typeof AMP_WORKSPACE_TABLES)[number], readonly string[]>,
   amp_manifest: [
     'format_version',
     'package_id',
@@ -63,6 +67,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'export_started_at',
     'export_completed_at',
     'content_sha256',
+    'attachments_sha256',
     'capabilities_json',
   ],
   organizations: [...AMP_ENTITY_IDENTITY_COLUMNS, 'name', 'website', 'phone'],
@@ -90,6 +95,12 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
   ],
   tickets: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'board_package_record_id',
+    'status_package_record_id',
+    'priority_package_record_id',
+    'category_package_record_id',
+    'assignee_package_record_id',
+
     'organization_package_record_id',
     'location_package_record_id',
     'requester_package_record_id',
@@ -99,12 +110,25 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'priority_name',
     'category_name',
     'closed_at',
+    // Additive in 2.1: the source system's human ticket number (never Alga's
+    // own `ticket_number`, which stays under model control). Carried so a tech
+    // or client quoting the old number still finds the ticket.
+    'source_ticket_number',
   ],
   ticket_comments: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
     'ticket_package_record_id',
     'author_package_record_id',
     'body',
+    'author_historical_package_record_id',
+    'author_name',
+    'author_organization',
+    'publication_state',
+    'scheduled_at',
+    'published_at',
+    'thread_package_record_id',
+    'author_person_package_record_id',
+    'parent_package_record_id',
     'is_internal',
   ],
   assets: [
@@ -113,10 +137,20 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'location_package_record_id',
     'name',
     'asset_type_name',
+    'tag',
+    'warranty_ends_on',
+    'assignee_package_record_id',
+    'notes_document_package_record_id',
+    'status',
+    'assignee_external_identifier',
     'serial_number',
     'manufacturer',
     'model',
     'purchase_date',
+    // Additive in 2.1: canonical physical asset tag preserved verbatim on import
+    // instead of allocating a fresh sequence tag. Legacy `tag` remains accepted
+    // and resolves as `asset_tag ?? tag`.
+    'asset_tag',
   ],
   products: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -128,16 +162,6 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'price_currency',
     'cost_minor',
     'cost_currency',
-    'description',
-    'is_active',
-  ],
-  services: [
-    ...AMP_ENTITY_IDENTITY_COLUMNS,
-    'name',
-    'sku',
-    'service_type_name',
-    'category_name',
-    'unit_of_measure',
     'description',
     'is_active',
   ],
@@ -186,6 +210,12 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'entity_type',
     'entity_package_record_id',
   ],
+  attachments: [
+    'package_record_id', 'entity_type', 'entity_package_record_id', 'sha256', 'size', 'media_type', 'file_name',
+  ],
+  exclusions: [
+    'package_record_id', 'entity_type', 'entity_package_record_id', 'reason', 'detail',
+  ],
 } as const;
 
 /**
@@ -194,8 +224,9 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
  */
 export const AMP_ENTITY_REFERENCES: Record<
   AmpEntityType,
-  ReadonlyArray<{ column: string; targetTable: AmpEntityType; required: boolean }>
+  ReadonlyArray<{ column: string; targetTable: AmpEntityType; required: boolean; deferred?: boolean }>
 > = {
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, field]) => field.kind === 'reference').map(([column, field]) => ({ column, targetTable: field.target as AmpEntityType, required: Boolean(field.required), deferred: Boolean(field.deferred) }))])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Array<{ column: string; targetTable: AmpEntityType; required: boolean; deferred?: boolean }>>,
   organizations: [],
   locations: [
     { column: 'organization_package_record_id', targetTable: 'organizations', required: true },
@@ -205,20 +236,30 @@ export const AMP_ENTITY_REFERENCES: Record<
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
   ],
   tickets: [
+    { column: 'board_package_record_id', targetTable: 'work_boards', required: false },
+    { column: 'status_package_record_id', targetTable: 'work_statuses', required: false },
+    { column: 'priority_package_record_id', targetTable: 'work_priorities', required: false },
+    { column: 'category_package_record_id', targetTable: 'work_categories', required: false },
+    { column: 'assignee_package_record_id', targetTable: 'people', required: false },
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
     { column: 'requester_package_record_id', targetTable: 'contacts', required: false },
   ],
   ticket_comments: [
+    { column: 'author_historical_package_record_id', targetTable: 'historical_people', required: false },
+    { column: 'thread_package_record_id', targetTable: 'conversation_threads', required: false },
+    { column: 'author_person_package_record_id', targetTable: 'people', required: false },
+    { column: 'parent_package_record_id', targetTable: 'ticket_comments', required: false },
     { column: 'ticket_package_record_id', targetTable: 'tickets', required: true },
     { column: 'author_package_record_id', targetTable: 'contacts', required: false },
   ],
   assets: [
+    { column: 'assignee_package_record_id', targetTable: 'contacts', required: false },
+    { column: 'notes_document_package_record_id', targetTable: 'documents', required: false },
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
   ],
   products: [],
-  services: [],
   catalog_prices: [
     { column: 'product_package_record_id', targetTable: 'products', required: false },
     { column: 'service_package_record_id', targetTable: 'services', required: false },
@@ -235,7 +276,7 @@ export const AMP_DIAGNOSTIC_SEVERITIES = ['info', 'warning'] as const;
 
 /**
  * Reserved `extension_json` key carrying the source client/company name from a
- * single-sheet contacts import. AMP v1 contacts have no client-name column and
+ * single-sheet contacts import. AMP contacts have no client-name column and
  * references must resolve inside the package, so the name travels as bounded
  * data and the contacts applier resolves it against existing tenant clients.
  */
@@ -260,3 +301,13 @@ export const AMP_ASSUMED_CURRENCY_EXTENSION_KEY = '__assumed_currency';
  */
 export const AMP_PRICE_TEXT_EXTENSION_KEY = '__price_text';
 export const AMP_PRICE_ERROR_EXTENSION_KEY = '__price_error';
+
+/** Business-bearing rows protected by the canonical content digest. */
+export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers'] as const;
+
+/** Polymorphic association targets are canonical records, never other association edges. */
+export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => entity !== 'asset_links' && entity !== 'document_links');
+export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, { typeColumn: string; idColumn: string; targetTables: readonly AmpEntityType[] }>> = {
+  document_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
+  asset_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
+};

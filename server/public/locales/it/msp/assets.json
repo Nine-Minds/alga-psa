@@ -147,7 +147,8 @@
       "viewDetails": "Visualizza i dettagli",
       "editAsset": "Modifica asset",
       "createTicket": "Crea ticket",
-      "refreshData": "Aggiorna i dati"
+      "refreshData": "Aggiorna i dati",
+      "fullAdd": "Aggiunta completa"
     },
     "table": {
       "name": "Nome",
@@ -164,7 +165,9 @@
       "assignedTo": "Assegnato a",
       "manufacturer": "Produttore",
       "model": "Modello",
-      "group": "Gruppo"
+      "group": "Gruppo",
+      "importSource": "Origine importazione",
+      "moreImportSources": "+{{count}} altri"
     },
     "metrics": {
       "totalAssets": {
@@ -195,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Cerca per nome, tag o numero di serie",
+      "searchPlaceholder": "Cerca per nome, tag, numero di serie o ID di origine",
       "reset": "Reimposta",
       "status": "Stato",
       "type": "Tipo",
@@ -227,13 +230,16 @@
         "missing": "Ultimo audit: mancante",
         "never": "Mai sottoposto ad audit",
         "stale": "Nessun audit negli ultimi 90 giorni"
-      }
+      },
+      "sourceIdPlaceholder": "ID di origine",
+      "sourceIdLabel": "Filtra per ID di origine"
     },
     "activeFilters": {
       "status": "Stato: {{value}}",
       "type": "Tipo: {{value}}",
       "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}"
+      "agent": "Agente: {{value}}",
+      "sourceId": "ID di origine: {{value}}"
     },
     "types": {
       "workstation": "Stazione di lavoro",
@@ -252,7 +258,8 @@
       "agent_status": "stato di agente",
       "client_name": "nome del cliente",
       "location": "posizione",
-      "actions": "azioni"
+      "actions": "azioni",
+      "import_source": "origine importazione"
     },
     "print": {
       "title": "Asset",
@@ -417,7 +424,8 @@
       "assignedTo": "Assegnato a",
       "group": "Gruppo",
       "groupSharedWorkspace": "{{name}} · postazione condivisa",
-      "groupBundle": "{{name}} · pacchetto"
+      "groupBundle": "{{name}} · pacchetto",
+      "importedFrom": "Importato da"
     },
     "typeDetails": {
       "workstation": "Dettagli della postazione di lavoro",
@@ -1825,6 +1833,9 @@
     "antivirus": "Antivirus",
     "pendingPatches": "Patch in sospeso",
     "failedPatches": "Patch non riuscite",
+    "vulnerabilities": "Vulnerabilità",
+    "vulnerabilitiesCritical": "{{count}} critiche",
+    "vulnerabilitiesOther": "+{{count}} altre",
     "lastScan": "Ultima scansione",
     "agentVersion": "Agente",
     "noRelated": "Non collegato ad altri asset.",
@@ -1865,7 +1876,8 @@
     "sharedWorkspace": "Postazione condivisa",
     "sharedWorkspaceValue": "{{name}} · {{count}} persone",
     "billingProfile": "Profilo di fatturazione",
-    "lastAudited": "Ultimo audit"
+    "lastAudited": "Ultimo audit",
+    "importedFrom": "Importato da"
   },
   "assetTimeline": {
     "title": "Cronologia",
@@ -1995,6 +2007,10 @@
       "tagAlreadyExists": "Questa etichetta del bene è già in uso o riservata. Scansionala per trovare il bene esistente oppure inserisci un’altra etichetta.",
       "notFoundRefresh": "Asset non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "ticketNotFound": "Ticket non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
+      "teamLeadNotFound": "Il team selezionato non ha un responsabile. Scegliere un altro team o assegnare prima un responsabile.",
+      "teamNotFound": "Team non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
+      "assigneeInvalid": "Non è possibile assegnare uno o più agenti selezionati. Scegli agenti interni attivi e riprova.",
+      "assigneeOutOfScope": "Questo lascerebbe un tecnico IT del cliente su attività fuori dal suo ambito. Questi tecnici lavorano solo sui ticket del proprio cliente, nelle bacheche condivise con loro.",
       "alreadyLinkedToTicket": "Questo asset è già collegato al ticket.",
       "clientNotFound": "Cliente non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "maintenanceNotFound": "Pianificazione della manutenzione non trovata. Potrebbe essere stata eliminata. Aggiornare la pagina e riprovare.",
@@ -2470,6 +2486,7 @@
   },
   "scanLookup": {
     "title": "Scansiona tag asset",
+    "help": "Scansiona un'etichetta stampata con un lettore di codici a barre oppure inserisci il tag esattamente come stampato. Si aprirà la scheda di acquisizione corrispondente.",
     "input": "Scansiona o inserisci un tag",
     "loading": "Ricerca in corso…",
     "find": "Trova asset",
@@ -2484,13 +2501,14 @@
   },
   "labelFirstIntake": {
     "start": "Acquisizione con etichetta preliminare",
-    "title": "Avvia acquisizione con etichetta preliminare",
     "help": "Crea una scheda asset permanente con i dati minimi, quindi stampa due copie della sua etichetta. Scansiona una delle copie in seguito per completare la stessa scheda.",
     "client": "Cliente",
     "clientRequired": "Scegli un cliente per continuare.",
     "createFailed": "Impossibile creare la scheda di acquisizione.",
     "name": "Breve descrizione (facoltativa)",
     "creating": "Creazione in corso…",
-    "createPrint": "Crea e stampa la coppia"
+    "createPrint": "Crea e stampa la coppia",
+    "modePrint": "Stampa nuove etichette",
+    "modeResume": "Riprendi da un'etichetta"
   }
 }

@@ -113,8 +113,12 @@
     "signOut": "Logga ut",
     "coManaged": "Samförvaltad IT",
     "coManagedArchive": "Arkiv för samförvaltning",
+    "coManagedSla": "SLA-prioritetsmappningar",
+    "coManagedExport": "Exportera arbetsyta",
     "coManagedAdministration": "Åtkomst och administration",
-    "assetsAudits": "Platsgranskningar"
+    "assetsAudits": "Platsgranskningar",
+    "serviceRequestsManage": "Hantera förfrågningar",
+    "serviceRequestsSubmit": "Skicka in på uppdrag av…"
   },
   "marketing": {
     "dialogs": {
@@ -569,6 +573,10 @@
         "product": {
           "label": "Produkt",
           "description": "Lägg till en ny produkt i din katalog"
+        },
+        "serviceRequest": {
+          "label": "Servicebegäran",
+          "description": "Skicka in en servicebegäran för en kundkontakt"
         }
       }
     },
@@ -594,6 +602,7 @@
       "descriptionPlaceholder": "Ange vad du förväntade dig, vad som hände och vilken kund eller faktura det gäller.",
       "replyTo": "Svar skickas till {{email}}",
       "success": "Skickat till Nine Minds support. Svar skickas till {{email}}.",
+      "successWithTicket": "Skickat till Nine Minds support som ärende {{ticketNumber}}. Svar skickas till {{email}}.",
       "submit": "Skicka till Nine Minds",
       "sending": "Skickar…",
       "cancel": "Avbryt",
@@ -869,5 +878,22 @@
     "loading": "Läser in arbetsytan…",
     "navigation": "Kundens arbetsyta",
     "passwordError": "Det gick inte att kontrollera lösenordsstatus. Läs in sidan igen."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Inkommande samtal",
+      "unknownCaller": "Okänd uppringare",
+      "noNumber": "Dolt nummer",
+      "extension": "Ringer anknytning {{dn}}",
+      "openTickets": "Öppna ärenden",
+      "recentInteractions": "Senaste interaktioner",
+      "openContact": "Öppna kontakt",
+      "openClient": "Öppna kund",
+      "newTicket": "Nytt ärende",
+      "createContact": "Skapa kontakt",
+      "dismiss": "Avfärda",
+      "answer": "Svara",
+      "answerFailed": "PBX kunde inte besvara samtalet"
+    }
   }
 }

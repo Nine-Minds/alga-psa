@@ -2081,6 +2081,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "true",
+      "A4",
       "minutes",
       "Urgent",
       "Standard",
@@ -2098,6 +2100,7 @@
       "Conversation",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "Datto RMM",
       "mention",
       ",",
@@ -2159,6 +2162,7 @@
       "ID",
       "IMAP",
       "IMEI",
+      "Impacts",
       "Interactions",
       "internal_cost, margin",
       "iOS",
@@ -2291,7 +2295,12 @@
       "Date *",
       "Vertical",
       "Horizontal",
-      "Direction"
+      "Direction",
+      "MacBook Air 13\"",
+      "Dell Latitude 5450",
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "Action1"
     ],
     "caseInsensitive": [
       "api",

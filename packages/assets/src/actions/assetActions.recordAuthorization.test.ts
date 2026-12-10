@@ -118,6 +118,14 @@ const h = vi.hoisted(() => {
         if (typeof copy.attributes === 'string') copy.attributes = JSON.parse(copy.attributes);
         return copy;
       });
+      if (this.table === 'ticket_resources') {
+        for (const resource of incoming) {
+          if (resource.assigned_to === resource.additional_user_id || !dbState.tickets.some(ticket =>
+            ticket.tenant === resource.tenant && ticket.ticket_id === resource.ticket_id && ticket.assigned_to === resource.assigned_to)) {
+            throw new Error('ticket_resources assignment constraint violation');
+          }
+        }
+      }
       this.rows.push(...incoming);
       const result: any = Promise.resolve(incoming);
       result.returning = () => Promise.resolve(incoming);
@@ -126,8 +134,18 @@ const h = vi.hoisted(() => {
 
     update(patch: Row) {
       const rows = this.filtered();
+      if (this.table === 'tickets' && 'assigned_to' in patch) {
+        for (const ticket of rows) {
+          if (ticket.assigned_to !== patch.assigned_to && dbState.ticket_resources.some(resource =>
+            resource.tenant === ticket.tenant && resource.ticket_id === ticket.ticket_id && resource.assigned_to === ticket.assigned_to)) {
+            throw new Error('ticket_resources composite foreign key violation');
+          }
+        }
+      }
       for (const row of rows) Object.assign(row, patch);
-      return Promise.resolve(rows.length);
+      return Object.assign(Promise.resolve(rows.length), {
+        returning: async () => rows.map(row => ({ ...row })),
+      });
     }
 
     delete() {
@@ -199,7 +217,9 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: h.knexMock, tenant: h.TENANT })),
-  withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => cb(h.knexMock)),
+  withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => h.knexMock.transaction(cb)),
+  recordTicketAssigneeChange: vi.fn(),
+  releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
   resolveEffectiveTimeZone: vi.fn(async () => 'UTC'),
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => conn(t).where({ tenant }),
@@ -257,9 +277,23 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
 vi.mock('@alga-psa/authorization/pagination', () => ({ buildAuthorizationAwarePage: vi.fn() }));
 vi.mock('../lib/assetFactsService', () => ({ listAvailableAssetFactsForAsset: vi.fn(async () => []) }));
 
+vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
+vi.mock('@shared/lib/tickets/ticketLifecycleEvents', async importOriginal => ({
+  ...await importOriginal<any>(),
+  captureTicketTransitionSnapshot: async () => ({}),
+  publishTicketTransitionsAfterCommit: vi.fn(),
+}));
+vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({
+  WorkflowEventPublisher: class { publishTicketUpdated = vi.fn(); },
+}));
 
-import { updateAsset, deleteAsset, createAssetRelationship } from './assetActions';
+import { updateAsset, deleteAsset, createAssetRelationship, setOccurrenceTicketAssignee } from './assetActions';
 import { associateDocumentWithAsset, removeDocumentFromAsset } from './assetDocumentActions';
+import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
+import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { assignTeamToTicketCore, removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 
 function seedAsset(): Row {
   const row: Row = {
@@ -280,6 +314,85 @@ beforeEach(() => {
   h.kernel.requests.length = 0;
   h.kernel.denied.clear();
   vi.clearAllMocks();
+  vi.mocked(assertHumanWorkAssignee).mockReset().mockResolvedValue(undefined);
+});
+
+describe('maintenance reassignment after a team assignment', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const ticketId = id(1), teamId = id(2), lead = id(3), member = id(4), support = id(5), next = id(6), occurrenceId = id(7);
+
+  async function assignLinkedTicketTeam() {
+    seedAsset();
+    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, asset_id: ASSET_ID, ticket_id: ticketId }];
+    h.dbState.tickets = [{ tenant: TENANT, ticket_id: ticketId, assigned_to: null, assigned_team_id: null }];
+    h.dbState.ticket_resources = [];
+    h.dbState.teams = [{ tenant: TENANT, team_id: teamId, manager_id: lead }];
+    // The in-memory join exposes users.is_inactive on each membership row.
+    h.dbState.team_members = [lead, member].map(user_id => ({ tenant: TENANT, team_id: teamId, user_id, is_inactive: false }));
+    // The team arrives through the shared core, as every ticket writer now does.
+    // (@alga-psa/assets may not import @alga-psa/tickets: tickets -> inventory ->
+    // assets. The webhook writer's own path is covered in packages/tickets.)
+    await assignTeamToTicketCore(h.knexMock, TENANT, lead, ticketId, teamId);
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
+    expect(h.dbState.ticket_resources).toEqual([expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' })]);
+    h.dbState.ticket_resources.push({ tenant: TENANT, ticket_id: ticketId, assigned_to: lead, additional_user_id: support, role: 'support' });
+    vi.mocked(recordTicketAssigneeChange).mockClear();
+  }
+
+  // Runs the real assignment core, maintenance action, model and resource
+  // finalizer. The fixture enforces the immediate composite FK/check;
+  // it is not a PostgreSQL integration test.
+  it.each([next, member, support])('re-keys resources and absorbs a promoted additional agent (%s)', async principal => {
+    await assignLinkedTicketTeam();
+    expect(await setOccurrenceTicketAssignee(occurrenceId, principal)).toBeUndefined();
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: principal, updated_by: h.mockUser.user_id });
+    expect(h.dbState.ticket_resources).toEqual([
+      { additional_user_id: member, role: 'team_member' },
+      { additional_user_id: support, role: 'support' },
+    ].filter(resource => resource.additional_user_id !== principal).map(resource => expect.objectContaining({ ...resource, assigned_to: principal })));
+    expect(recordTicketAssigneeChange).toHaveBeenCalledExactlyOnceWith(h.knexMock, TENANT, ticketId);
+
+    await removeTeamFromTicketCore(h.knexMock, TENANT, h.mockUser.user_id, ticketId, { mode: 'remove_all' });
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: principal });
+    expect(h.dbState.ticket_resources).toEqual(principal === support ? [] : [expect.objectContaining({ assigned_to: principal, additional_user_id: support, role: 'support' })]);
+  });
+
+  it('drops the team when maintenance clears a team-owned principal', async () => {
+    await assignLinkedTicketTeam();
+    await setOccurrenceTicketAssignee(occurrenceId, next);
+    await setOccurrenceTicketAssignee(occurrenceId, null);
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: null });
+    expect(h.dbState.ticket_resources).toEqual([]);
+  });
+
+  it.each(['invalid', 'seat_out_of_scope'] as const)('returns a localized %s refusal and leaves assignment/resources intact', async reason => {
+    await assignLinkedTicketTeam();
+    const before = structuredClone(h.dbState);
+    vi.mocked(assertHumanWorkAssignee).mockRejectedValueOnce(new HumanWorkAssigneeInvalidError([next], reason));
+    expect(await setOccurrenceTicketAssignee(occurrenceId, next)).toMatchObject({
+      messageKey: `msp/assets:errors.asset.${reason === 'seat_out_of_scope' ? 'assigneeOutOfScope' : 'assigneeInvalid'}`,
+      actionError: expect.any(String),
+    });
+    expect(h.dbState).toEqual(before);
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+  });
+
+  it('still refuses maintenance assignment without asset update authorization', async () => {
+    await assignLinkedTicketTeam();
+    const before = structuredClone(h.dbState);
+    h.kernel.denied.add('asset:update');
+    expect(await setOccurrenceTicketAssignee(occurrenceId, next)).toMatchObject({ permissionError: 'Permission denied: Cannot update assets' });
+    expect(h.dbState).toEqual(before);
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+  });
+
+  it('can clear a principal even if its team has lost its lead', async () => {
+    await assignLinkedTicketTeam();
+    h.dbState.teams[0].manager_id = null;
+    expect(await setOccurrenceTicketAssignee(occurrenceId, null)).toBeUndefined();
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(h.dbState.ticket_resources).toEqual([]);
+  });
 });
 
 describe('asset mutations are authorized with their own action (alga-2026-0002940)', () => {

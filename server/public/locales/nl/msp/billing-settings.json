@@ -955,7 +955,8 @@
       "edit": "Bewerking",
       "restore": "Herstellen",
       "archive": "Archief",
-      "delete": "Verwijderen"
+      "delete": "Verwijderen",
+      "printLabel": "Label afdrukken"
     },
     "bulk": {
       "selectedCount": "{{count}} geselecteerd",
@@ -964,7 +965,8 @@
       "actions": {
         "archive": "Archiveren",
         "restore": "Herstellen",
-        "delete": "Verwijderen"
+        "delete": "Verwijderen",
+        "printLabels": "Labels afdrukken"
       },
       "deleteDialog": {
         "title": "Producten definitief verwijderen",
@@ -1200,6 +1202,11 @@
         "kit": "Kit",
         "createsAsset": "Maakt asset aan bij levering",
         "defaultAssetType": "Standaard assettype",
+        "defaultAssetOwnership": "Standaard eigendom van asset",
+        "assetOwnershipClient": "Eigendom van klant",
+        "assetOwnershipMsp": "Eigendom van MSP",
+        "specDefaults": "Standaardspecificaties voor geleverde assets",
+        "specDefaultsHint": "Wordt toegepast wanneer een geleverde serialized eenheid automatisch zijn asset aanmaakt.",
         "reorderPoint": "Bestelpunt",
         "reorderQuantity": "Bestelhoeveelheid",
         "kitPricingMode": "Kitprijsmodus",

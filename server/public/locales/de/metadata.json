@@ -239,7 +239,13 @@
       "detail": {
         "fallbackTitle": "Serviceanfrage"
       },
-      "title": "Serviceanfragen"
+      "title": "Serviceanfragen",
+      "formBuilder": {
+        "title": "Formular-Editor"
+      },
+      "submit": {
+        "title": "Serviceanfrage einreichen"
+      }
     },
     "surveys": {
       "dashboard": {
@@ -257,7 +263,10 @@
       "settings": {
         "title": "Umfrageeinstellungen"
       },
-      "title": "Umfragen"
+      "title": "Umfragen",
+      "formBuilder": {
+        "title": "Umfrage-Antwortformular"
+      }
     },
     "tickets": {
       "export": {

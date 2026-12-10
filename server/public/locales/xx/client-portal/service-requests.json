@@ -17,7 +17,19 @@
     "datePlaceholder": "⟦Şḗŀḗƈŧ ḓȧŧḗ⟧",
     "optionLabel": "⟦Ȯƥŧīȯƞ {{index}}⟧",
     "submit": "⟦Şŭƀḿīŧ Řḗʠŭḗşŧ⟧",
-    "requiredField": "⟦Ŧħīş ƒīḗŀḓ īş řḗʠŭīřḗḓ.⟧"
+    "requiredField": "⟦Ŧħīş ƒīḗŀḓ īş řḗʠŭīřḗḓ.⟧",
+    "validation": {
+      "type": "⟦Ŧħīş ȧƞşẇḗř īş ƞȯŧ īƞ ŧħḗ ḗẋƥḗƈŧḗḓ ƒȯřḿ.⟧",
+      "pattern": "⟦Ŧħīş ȧƞşẇḗř īş ƞȯŧ īƞ ŧħḗ ḗẋƥḗƈŧḗḓ ƒȯřḿ.⟧",
+      "minLength": "⟦Ŭşḗ ȧŧ ŀḗȧşŧ {{minLength}} ƈħȧřȧƈŧḗřş.⟧",
+      "maxLength": "⟦Ŭşḗ {{maxLength}} ƈħȧřȧƈŧḗřş ȯř ƒḗẇḗř.⟧",
+      "min": "⟦Ḗƞŧḗř {{min}} ȯř ḿȯřḗ.⟧",
+      "max": "⟦Ḗƞŧḗř {{max}} ȯř ŀḗşş.⟧",
+      "minDate": "⟦Ƥīƈķ {{minDate}} ȯř ŀȧŧḗř.⟧",
+      "maxDate": "⟦Ƥīƈķ {{maxDate}} ȯř ḗȧřŀīḗř.⟧",
+      "minSelected": "⟦Ƥīƈķ ȧŧ ŀḗȧşŧ {{minSelected}}.⟧",
+      "maxSelected": "⟦Ƥīƈķ {{maxSelected}} ȧŧ ḿȯşŧ.⟧"
+    }
   },
   "myRequests": {
     "title": "⟦Ḿẏ Řḗʠŭḗşŧş⟧",
@@ -35,7 +47,8 @@
     "statuses": {
       "pending": "⟦Ƥḗƞḓīƞɠ⟧",
       "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
-      "failed": "⟦Ƒȧīŀḗḓ⟧"
+      "failed": "⟦Ƒȧīŀḗḓ⟧",
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
     },
     "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧"
   },
@@ -54,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "⟦Řḗʠŭḗşŧ şŭƀḿīŧŧḗḓ⟧",
       "service_request_submission_execution_succeeded": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƈȯḿƥŀḗŧḗḓ⟧",
-      "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧"
+      "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧",
+      "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧"
     },
     "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧"
   },

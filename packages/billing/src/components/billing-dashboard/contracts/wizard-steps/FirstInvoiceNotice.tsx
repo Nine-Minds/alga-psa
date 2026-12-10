@@ -137,12 +137,18 @@ function describeFirstInvoice(
       });
     case 'client_arrears':
       if (result.startsMidPeriod) {
+        // The covered range is the client period CLIPPED to the start date, so
+        // the period itself has to be named: on a quarterly client, "covers
+        // 12/01 – 12/31" next to an unnamed period that ends 12/31 reads like a
+        // plain month, and the two dates look like they contradict each other.
         return t('wizardFirstInvoice.client.arrearsPartial', {
           date,
+          cycleStart: formatYmd(result.schedulePeriodStart),
+          cycleEnd: formatYmd(result.schedulePeriodEndInclusive),
           periodStart: formatYmd(result.servicePeriodStart),
           periodEnd: formatYmd(result.servicePeriodEndInclusive),
           defaultValue:
-            "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends. Because the start date falls partway through that period, it covers {{periodStart}} – {{periodEnd}}.",
+            "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ({{cycleStart}} – {{cycleEnd}}) ends. Because the start date falls partway through that period, the first invoice covers {{periodStart}} – {{periodEnd}} only.",
         });
       }
       return t('wizardFirstInvoice.client.arrears', {

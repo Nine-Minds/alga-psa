@@ -29,6 +29,8 @@ export interface CsvConversionDiagnostic {
   severity: 'info' | 'warning';
   code: string;
   message: string;
+  /** Structured context for translated browser diagnostics; message remains useful to CLI callers. */
+  params?: Record<string, string | number>;
   entityType?: AmpEntityType;
   sourceRow?: number;
 }
@@ -54,6 +56,8 @@ export interface EntityRowsInput {
   /** Source column header -> canonical AMP column. */
   mapping: Record<string, string>;
   transformValue?: CsvValueTransform;
+  /** Connector-selected source metadata stored as extensions instead of custom fields. */
+  extensionColumns?: readonly string[];
   /**
    * ISO 4217 code whose minor-unit exponent is used for a money cell whose
    * currency cell is blank (the tenant's currency, resolved by the caller).
@@ -116,7 +120,7 @@ const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at'];
  * one are skipped with a diagnostic instead of producing an invalid package.
  * Mirrors the validator's required-text rules (spec `NOT NULL` columns).
  */
-const REQUIRED_TEXT_COLUMNS: Record<AmpEntityType, readonly string[]> = {
+const REQUIRED_TEXT_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
   organizations: ['name'],
   locations: ['name'],
   // Contacts must be applicable: email is always required, and at least one
@@ -150,11 +154,11 @@ interface BuiltRecord {
 function requiredColumns(entityType: AmpEntityType): string[] {
   // Catalog price rows may reach the price-book planner without an item key;
   // it reports the source-row error there instead of dropping it in conversion.
-  if (entityType === 'catalog_prices') return [...REQUIRED_TEXT_COLUMNS[entityType]];
+  if (entityType === 'catalog_prices') return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? [])];
   const references = AMP_ENTITY_REFERENCES[entityType]
     .filter((reference) => reference.required)
     .map((reference) => reference.column);
-  return [...REQUIRED_TEXT_COLUMNS[entityType], ...references];
+  return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? []), ...references];
 }
 
 function isEmptyValue(value: unknown): boolean {
@@ -220,7 +224,7 @@ export function buildEntityRows(
     // Name every header that did not map, once per file, so the operator can
     // see a dropped client column before apply instead of after.
     for (const header of input.headers) {
-      if (Object.prototype.hasOwnProperty.call(mapping, header)) {
+      if (Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
         continue;
       }
       diagnostics.push({
@@ -228,6 +232,7 @@ export function buildEntityRows(
         code: 'CSV_UNMAPPED_COLUMN',
         message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
         entityType,
+        params: { feed: label, column: header },
       });
     }
 
@@ -235,13 +240,15 @@ export function buildEntityRows(
 
     input.rows.forEach((row, index) => {
       const sourceRow = index + 1;
-      const warn = (code: string, message: string): void => {
+      let diagnosticColumn = '';
+      const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
           severity: 'warning',
           code,
           message: `${label} row ${sourceRow}: ${message}`,
           entityType,
           sourceRow,
+          params: { feed: label, column: diagnosticColumn, ...params },
         });
       };
 
@@ -267,6 +274,7 @@ export function buildEntityRows(
       const leftover = new Map<string, string>();
       let carriedClientName: string | undefined;
       for (const [header, value] of values) {
+        diagnosticColumn = header;
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
         if (!target) {
           leftover.set(header, value);
@@ -417,7 +425,8 @@ export function buildEntityRows(
         const missingColumns = anyOfMissing && anyOf ? [...missing, ...anyOf] : missing;
         warn(
           'CSV_MISSING_REQUIRED',
-          `required column(s) ${missingColumns.join(', ')} are missing; the row was skipped.`
+          `required column(s) ${missingColumns.join(', ')} are missing; the row was skipped.`,
+          { columns: missingColumns.join(', ') }
         );
         return;
       }
@@ -435,7 +444,7 @@ export function buildEntityRows(
       record.external_identifier_namespace = namespace;
 
       for (const [header, value] of leftover) {
-        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(header)) continue;
+        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(header) || input.extensionColumns?.includes(header)) continue;
         const valueJson = JSON.stringify(value);
         if (Buffer.byteLength(valueJson, 'utf8') > AMP_LIMITS.extensionJsonBytes) {
           warn('CSV_CUSTOM_FIELD_TOO_LARGE', `unmapped column "${header}" exceeds the ${AMP_LIMITS.extensionJsonBytes}-byte custom field value limit and was dropped.`);
@@ -449,7 +458,7 @@ export function buildEntityRows(
           value_json: valueJson,
         });
       }
-      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(key)));
+      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(key) || input.extensionColumns?.includes(key)));
       if (assumedCurrency !== undefined) {
         extensionValues.set(AMP_ASSUMED_CURRENCY_EXTENSION_KEY, assumedCurrency);
       }
@@ -477,6 +486,7 @@ export function buildEntityRows(
           `${label}: source_record_id was not mapped for ${derivedRowIds} row(s); ` +
           '1-based data row numbers were used. Keep this export file unchanged so the derived ids stay stable.',
         entityType,
+        params: { feed: label, count: derivedRowIds },
       });
     }
   }
@@ -554,6 +564,7 @@ function rewriteReferences(
               `any ${reference.targetTable} source_record_id; the value was left as-is.`,
             entityType,
             sourceRow,
+            params: { feed: label, column: reference.column, value, target: reference.targetTable },
           });
         }
       }

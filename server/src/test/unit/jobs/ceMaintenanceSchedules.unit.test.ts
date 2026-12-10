@@ -92,13 +92,15 @@ describe('CE maintenance schedule catalog', () => {
   it('schedules the sub-daily jobs at their cron cadence', () => {
     expect(cronOf('auto-close-tickets')).toBe('*/15 * * * *');
     expect(cronOf('sla-timer')).toBe('*/5 * * * *');
+    expect(cronOf('board-unassigned-escalation-sweep')).toBe('*/5 * * * *');
     expect(cronOf('email-webhook-maintenance')).toBe('0 4 * * *');
   });
 
-  it('fires 4x/hour for auto-close-tickets and 12x/hour for sla-timer in UTC', () => {
+  it('fires 4x/hour for auto-close-tickets and 12x/hour for sla-timer and board-unassigned-escalation-sweep in UTC', () => {
     const [s, e] = ['2026-01-01T00:00:00Z', '2026-01-01T01:00:00Z'];
     expect(firesBetween(cronOf('auto-close-tickets')!, s, e)).toBe(4);
     expect(firesBetween(cronOf('sla-timer')!, s, e)).toBe(12);
+    expect(firesBetween(cronOf('board-unassigned-escalation-sweep')!, s, e)).toBe(12);
   });
 
   it('every entry fires at least once a day', () => {
@@ -111,8 +113,8 @@ describe('CE maintenance schedule catalog', () => {
     for (const jobName of CE_SHARED_MAINTENANCE_JOBS) {
       expect(cronOf(jobName)).toBe(MAINTENANCE_FANOUT_SCHEDULES.find((s) => s.jobName === jobName)?.cron);
     }
-    // The co-managed SLA observation job is a CE global maintenance schedule contributed by its descriptor.
-    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 1);
+    // The co-managed SLA observation and schedule reminder descriptors contribute a global schedule each.
+    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 2);
     expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
@@ -160,9 +162,29 @@ describe('convergeCeMaintenanceSchedules', () => {
     expect(runner.scheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout', '*/5 * * * *', expect.objectContaining({
       scheduleId: 'maintenance-fanout:sla-timer', timezone: 'UTC', data: { jobName: 'sla-timer' }, queuePolicy: 'stately', expireInSeconds: 3600,
     }));
+    expect(runner.scheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout', '*/5 * * * *', expect.objectContaining({
+      scheduleId: 'maintenance-fanout:board-unassigned-escalation-sweep',
+      timezone: 'UTC',
+      data: { jobName: 'board-unassigned-escalation-sweep' },
+      queuePolicy: 'stately',
+      expireInSeconds: 3600,
+    }));
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledTimes(1);
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout:obsolete');
     expect(result.removed).toEqual(['maintenance-fanout:obsolete']);
+  });
+
+  it('converges one global pg-boss schedule for reminders every minute', async () => {
+    const runner = fakeRunner('pgboss');
+    await convergeCeMaintenanceSchedules(runner as any, {});
+    const schedules = runner.scheduleGlobalRecurringJob.mock.calls.filter(
+      ([, , options]) => options.scheduleId === 'maintenance-fanout:schedule-reminder-scan',
+    );
+    expect(schedules).toEqual([['maintenance-fanout', '* * * * *', expect.objectContaining({
+      timezone: 'UTC',
+      data: { jobName: 'schedule-reminder-scan' },
+    })]]);
+    expect(isKnownMaintenanceJob(schedules[0][2].data.jobName)).toBe(true);
   });
 });
 

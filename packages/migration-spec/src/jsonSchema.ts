@@ -1,11 +1,14 @@
+import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
 import {
   AMP_ENTITY_TABLES,
+  AMP_AUXILIARY_TABLES,
   AMP_TABLE_COLUMNS,
   AMP_ENTITY_IDENTITY_COLUMNS,
   AMP_DIAGNOSTIC_SEVERITIES,
   type AmpEntityType,
 } from './tables';
 import { AMP_LIMITS } from './limits';
+import { AMP_EXCLUSION_REASONS } from './types';
 
 /**
  * JSON Schema (draft 2020-12) for value/semantic validation of package rows.
@@ -73,6 +76,10 @@ const ENTITY_BASE_PROPERTIES = {
 } as const;
 
 const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = {
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.fromEntries(Object.entries(workspaceFields(table)).map(([column, field]) => {
+    const types: Record<string, unknown> = { text: BOUNDED_TEXT, json: EXTENSION_JSON, timestamp: RFC3339_UTC, date: DATE_ONLY, reference: NULLABLE_OPAQUE_ID, flag: FLAG, integer: { type: ['integer', 'null'] }, number: { type: ['number', 'null'] } };
+    return [column, field.required ? { ...(types[field.kind] as object), type: field.kind === 'reference' || field.kind === 'text' ? 'string' : field.kind === 'integer' ? 'integer' : 'string', minLength: 1 } : types[field.kind]];
+  }))])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Record<string, unknown>>,
   organizations: {
     name: REQUIRED_TEXT,
     website: BOUNDED_TEXT,
@@ -99,6 +106,11 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     title: BOUNDED_TEXT,
   },
   tickets: {
+    board_package_record_id: NULLABLE_OPAQUE_ID,
+    status_package_record_id: NULLABLE_OPAQUE_ID,
+    priority_package_record_id: NULLABLE_OPAQUE_ID,
+    category_package_record_id: NULLABLE_OPAQUE_ID,
+    assignee_package_record_id: NULLABLE_OPAQUE_ID,
     organization_package_record_id: NULLABLE_OPAQUE_ID,
     location_package_record_id: NULLABLE_OPAQUE_ID,
     requester_package_record_id: NULLABLE_OPAQUE_ID,
@@ -108,11 +120,21 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     priority_name: BOUNDED_TEXT,
     category_name: BOUNDED_TEXT,
     closed_at: RFC3339_UTC,
+    source_ticket_number: BOUNDED_TEXT,
   },
   ticket_comments: {
     ticket_package_record_id: OPAQUE_ID,
     author_package_record_id: NULLABLE_OPAQUE_ID,
     body: REQUIRED_TEXT,
+    author_historical_package_record_id: NULLABLE_OPAQUE_ID,
+    author_name: BOUNDED_TEXT,
+    author_organization: BOUNDED_TEXT,
+    publication_state: { type: ['string', 'null'], enum: ['draft', 'scheduled', 'published', 'cancelled', null] },
+    scheduled_at: RFC3339_UTC,
+    published_at: RFC3339_UTC,
+    thread_package_record_id: NULLABLE_OPAQUE_ID,
+    author_person_package_record_id: NULLABLE_OPAQUE_ID,
+    parent_package_record_id: NULLABLE_OPAQUE_ID,
     is_internal: { type: ['integer', 'null'], enum: [0, 1, null] },
   },
   assets: {
@@ -120,6 +142,13 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     location_package_record_id: NULLABLE_OPAQUE_ID,
     name: REQUIRED_TEXT,
     asset_type_name: BOUNDED_TEXT,
+    tag: BOUNDED_TEXT,
+    asset_tag: BOUNDED_TEXT,
+    warranty_ends_on: DATE_ONLY,
+    assignee_package_record_id: NULLABLE_OPAQUE_ID,
+    notes_document_package_record_id: NULLABLE_OPAQUE_ID,
+    status: BOUNDED_TEXT,
+    assignee_external_identifier: BOUNDED_TEXT,
     serial_number: BOUNDED_TEXT,
     manufacturer: BOUNDED_TEXT,
     model: BOUNDED_TEXT,
@@ -134,15 +163,6 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     price_currency: CURRENCY_CODE,
     cost_minor: MINOR_UNITS,
     cost_currency: CURRENCY_CODE,
-    description: BOUNDED_TEXT,
-    is_active: FLAG,
-  },
-  services: {
-    name: REQUIRED_TEXT,
-    sku: BOUNDED_TEXT,
-    service_type_name: BOUNDED_TEXT,
-    category_name: BOUNDED_TEXT,
-    unit_of_measure: BOUNDED_TEXT,
     description: BOUNDED_TEXT,
     is_active: FLAG,
   },
@@ -180,7 +200,7 @@ function requiredColumns(table: AmpEntityType): string[] {
 function entityRowSchema(table: AmpEntityType): Record<string, unknown> {
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: `https://spec.algapsa.com/amp/v1/${table}.json`,
+    $id: `https://spec.algapsa.com/amp/v2/${table}.json`,
     type: 'object',
     properties: { ...ENTITY_BASE_PROPERTIES, ...ENTITY_EXTRA_PROPERTIES[table] },
     required: requiredColumns(table),
@@ -198,7 +218,7 @@ export const AMP_ENTITY_ROW_SCHEMAS: Record<AmpEntityType, Record<string, unknow
 /** Row schema for the manifest table. */
 export const AMP_MANIFEST_SCHEMA: Record<string, unknown> = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
-  $id: 'https://spec.algapsa.com/amp/v1/amp_manifest.json',
+  $id: 'https://spec.algapsa.com/amp/v2/amp_manifest.json',
   type: 'object',
   properties: {
     format_version: { type: 'string', pattern: '^\\d+\\.\\d+\\.\\d+$' },
@@ -211,6 +231,7 @@ export const AMP_MANIFEST_SCHEMA: Record<string, unknown> = {
     export_started_at: RFC3339_UTC,
     export_completed_at: RFC3339_UTC,
     content_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    attachments_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
     capabilities_json: EXTENSION_JSON,
   },
   required: [
@@ -221,6 +242,7 @@ export const AMP_MANIFEST_SCHEMA: Record<string, unknown> = {
     'producer_version',
     'source_system',
     'content_sha256',
+    'attachments_sha256',
   ],
   additionalProperties: false,
 };
@@ -229,7 +251,7 @@ export const AMP_MANIFEST_SCHEMA: Record<string, unknown> = {
 export const AMP_AUXILIARY_ROW_SCHEMAS: Record<string, Record<string, unknown>> = {
   external_identifiers: {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: 'https://spec.algapsa.com/amp/v1/external_identifiers.json',
+    $id: 'https://spec.algapsa.com/amp/v2/external_identifiers.json',
     type: 'object',
     properties: {
       package_record_id: OPAQUE_ID,
@@ -243,7 +265,7 @@ export const AMP_AUXILIARY_ROW_SCHEMAS: Record<string, Record<string, unknown>> 
   },
   custom_field_values: {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: 'https://spec.algapsa.com/amp/v1/custom_field_values.json',
+    $id: 'https://spec.algapsa.com/amp/v2/custom_field_values.json',
     type: 'object',
     properties: {
       package_record_id: OPAQUE_ID,
@@ -257,7 +279,7 @@ export const AMP_AUXILIARY_ROW_SCHEMAS: Record<string, Record<string, unknown>> 
   },
   package_diagnostics: {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: 'https://spec.algapsa.com/amp/v1/package_diagnostics.json',
+    $id: 'https://spec.algapsa.com/amp/v2/package_diagnostics.json',
     type: 'object',
     properties: {
       package_record_id: OPAQUE_ID,
@@ -270,6 +292,36 @@ export const AMP_AUXILIARY_ROW_SCHEMAS: Record<string, Record<string, unknown>> 
     required: ['package_record_id', 'severity', 'code', 'message'],
     additionalProperties: false,
   },
+  attachments: {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: 'https://spec.algapsa.com/amp/v2/attachments.json',
+    type: 'object',
+    properties: {
+      package_record_id: OPAQUE_ID,
+      entity_type: { type: 'string', enum: [...AMP_ENTITY_TABLES] },
+      entity_package_record_id: OPAQUE_ID,
+      sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+      size: { type: 'integer', minimum: 0, maximum: AMP_LIMITS.attachmentBytes },
+      media_type: BOUNDED_TEXT,
+      file_name: BOUNDED_TEXT,
+    },
+    required: ['package_record_id', 'entity_type', 'entity_package_record_id', 'sha256', 'size'],
+    additionalProperties: false,
+  },
+  exclusions: {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: 'https://spec.algapsa.com/amp/v2/exclusions.json',
+    type: 'object',
+    properties: {
+      package_record_id: OPAQUE_ID,
+      entity_type: { type: ['string', 'null'], enum: [...AMP_ENTITY_TABLES, null] },
+      entity_package_record_id: NULLABLE_OPAQUE_ID,
+      reason: { type: 'string', enum: [...AMP_EXCLUSION_REASONS] },
+      detail: REQUIRED_TEXT,
+    },
+    required: ['package_record_id', 'reason', 'detail'],
+    additionalProperties: false,
+  },
 };
 
 /** Sanity guard: schemas and column allowlists must agree. */
@@ -277,6 +329,15 @@ for (const table of AMP_ENTITY_TABLES) {
   const schemaColumns = Object.keys(
     (AMP_ENTITY_ROW_SCHEMAS[table] as { properties: Record<string, unknown> }).properties
   ).sort();
+  const specColumns = [...AMP_TABLE_COLUMNS[table]].sort();
+  if (JSON.stringify(schemaColumns) !== JSON.stringify(specColumns)) {
+    throw new Error(`AMP JSON Schema for ${table} disagrees with AMP_TABLE_COLUMNS`);
+  }
+}
+for (const table of AMP_AUXILIARY_TABLES) {
+  const schema = AMP_AUXILIARY_ROW_SCHEMAS[table];
+  if (!schema) throw new Error(`AMP JSON Schema is missing auxiliary table ${table}`);
+  const schemaColumns = Object.keys((schema as { properties: Record<string, unknown> }).properties).sort();
   const specColumns = [...AMP_TABLE_COLUMNS[table]].sort();
   if (JSON.stringify(schemaColumns) !== JSON.stringify(specColumns)) {
     throw new Error(`AMP JSON Schema for ${table} disagrees with AMP_TABLE_COLUMNS`);

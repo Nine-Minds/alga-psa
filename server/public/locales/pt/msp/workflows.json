@@ -741,6 +741,7 @@
       "pauseTitle": "Ativo: novos eventos iniciam execuções. Clique para pausar.",
       "pausedBadge": "Pausado",
       "activeBadge": "Ativo",
+      "autoPausedTitle": "Pausado automaticamente após {{rate}}% de falhas ({{failed}} de {{finished}} execuções). Clique para ativá-lo.",
       "runPausedReason": "Pausado: retome o fluxo de trabalho para executá-lo.",
       "pauseTitleDate": "Ativo: as execuções começam nas datas que este fluxo de trabalho monitora. Clique para pausar.",
       "resumeTitleDate": "Pausado: as datas monitoradas não iniciam execuções. Clique para ativá-lo.",
@@ -1046,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar ou retomar manutenção",
         "description": "Pause ou retome um plano de manutenção."
+      },
+      "assets.find": {
+        "label": "Pesquisar ativos",
+        "description": "Selecione os dispositivos que atendem a uma condição: patches pendentes, patches com falha, status do agente, última conexão desatualizada, tempo desde a última reinicialização, garantia, uso do disco ou status do antivírus."
       }
     },
     "validation": {
@@ -1165,6 +1170,10 @@
           "label": "Ticket",
           "description": "Ações de tickets"
         },
+        "asset": {
+          "label": "Ativo",
+          "description": "Selecione os dispositivos que atendem a uma condição, como patches pendentes ou uma última conexão desatualizada."
+        },
         "contact": {
           "label": "Contato",
           "description": "Ações de contato"
@@ -1192,6 +1201,10 @@
         "crm": {
           "label": "CRM",
           "description": "Ações de CRM"
+        },
+        "activities": {
+          "label": "Atividades",
+          "description": "Resolva os grupos de atividades dos usuários e arquive nelas atividades como tickets."
         },
         "transform": {
           "label": "Transformar",
@@ -1273,6 +1286,7 @@
       "autoPauseFailureRate": "Pausa automática na taxa de falha",
       "failureRateThreshold": "Limite de taxa de falha",
       "minRunsBeforeAutoPause": "Mínimo de execuções antes da pausa automática",
+      "autoPausedNotice": "Pausado automaticamente após {{rate}}% de falhas ({{failed}} de {{finished}} execuções).",
       "resizeHint": "Arraste para redimensionar. Clique duas vezes para alargar ou estreitar."
     },
     "trigger": {

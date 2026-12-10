@@ -104,6 +104,8 @@
       "@alga-psa/predicates/*": ["packages/predicates/src/*"],
       "@alga-psa/formatting": ["packages/formatting/src"],
       "@alga-psa/formatting/*": ["packages/formatting/src/*"],
+      "@alga-psa/forms": ["packages/forms/src"],
+      "@alga-psa/forms/*": ["packages/forms/src/*"],
       "@alga-psa/agent-tooling": ["packages/agent-tooling/src"],
       "@alga-psa/agent-tooling/*": ["packages/agent-tooling/src/*"],
       "@alga-psa/documents": ["packages/documents/src"],

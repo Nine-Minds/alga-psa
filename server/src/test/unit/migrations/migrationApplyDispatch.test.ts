@@ -21,11 +21,13 @@ const mocks = vi.hoisted(() => ({
   getJobRunner: vi.fn(),
   scheduleJob: vi.fn(),
   updateCalls: [] as Array<{ where: Record<string, unknown>; values: Record<string, unknown>; matched: boolean }>,
+  failNextLinkUpdate: false,
 }));
 
 let jobRow: MockJobRow;
 let fakeNowMs: number;
 let nowSequence: number;
+let unresolvedConflict: Record<string, unknown> | undefined;
 
 function nextDbTimestamp(): string {
   nowSequence += 1;
@@ -81,11 +83,17 @@ function makeQueryBuilder(tableName: string) {
       return builder;
     },
     async first() {
-      if (tableName === 'migration_staged_records') return null;
+      if (tableName === 'migration_staged_records') {
+        return whereRecord.planned_outcome === 'conflict' ? unresolvedConflict : null;
+      }
       if (!filters.every((fn) => fn(jobRow))) return undefined;
       return includeDbNow ? { ...jobRow, db_now: new Date(fakeNowMs).toISOString() } : { ...jobRow };
     },
     update(values: Record<string, unknown>) {
+      if (mocks.failNextLinkUpdate && 'job_id' in values) {
+        mocks.failNextLinkUpdate = false;
+        return Promise.reject(new Error('Database unavailable'));
+      }
       const matched = tableName === 'migration_jobs' && filters.every((fn) => fn(jobRow));
       const resolvedValues: Record<string, unknown> = {};
       if (matched) {
@@ -121,6 +129,8 @@ describe('executeMigrationJob dispatch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.updateCalls.length = 0;
+    mocks.failNextLinkUpdate = false;
+    unresolvedConflict = undefined;
     fakeNowMs = Date.parse('2026-12-07T12:00:00.000Z');
     nowSequence = 0;
     jobRow = {
@@ -146,6 +156,17 @@ describe('executeMigrationJob dispatch', () => {
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
 
+  it('rejects dispatch when unresolved reconciliation conflicts remain', async () => {
+    unresolvedConflict = { migration_staged_record_id: 'staged-conflict-1' };
+
+    await expect(executeMigrationJob('migration-1')).rejects.toThrow(
+      'All reconciliation conflicts must be resolved before running the migration.'
+    );
+
+    expect(mocks.scheduleJob).not.toHaveBeenCalled();
+    expect(jobRow.state).toBe('ready');
+  });
+
   it('schedules the migration payload and records/returns the runner job ID', async () => {
     mocks.scheduleJob.mockResolvedValue({ jobId: 'runner-job-42', externalId: 'temporal-workflow-42' });
 
@@ -157,23 +178,25 @@ describe('executeMigrationJob dispatch', () => {
       tenantId: 'tenant-1',
       metadata: { user_id: 'user-1', migrationJobId: 'migration-1' },
       migrationJobId: 'migration-1',
+      migrationQueuedAt: expect.any(String),
       userId: 'user-1',
     });
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
-      { state: 'queued', queued_at: 'database-now', updated_at: 'database-now' },
+      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { job_id: 'runner-job-42', updated_at: 'database-now' },
     ]);
     expect(jobRow.job_id).toBe('runner-job-42');
+    expect(mocks.tenantDb).toHaveBeenCalledWith(expect.anything(), 'tenant-1');
   });
 
-  it('leaves the migration unqueued when runner scheduling fails', async () => {
+  it('marks the migration failed when runner scheduling fails', async () => {
     mocks.scheduleJob.mockRejectedValue(new Error('Temporal unavailable'));
 
     await expect(executeMigrationJob('migration-1')).rejects.toThrow('Temporal unavailable');
 
     expect(mocks.scheduleJob).toHaveBeenCalledOnce();
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
-      { state: 'queued', queued_at: 'database-now', updated_at: 'database-now' },
+      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { state: 'failed', error: 'Temporal unavailable', updated_at: 'database-now' },
     ]);
     expect(jobRow.state).toBe('failed');
@@ -189,11 +212,79 @@ describe('executeMigrationJob dispatch', () => {
     await expect(executeMigrationJob('migration-1')).resolves.toEqual({ jobId: 'runner-job-43' });
 
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
-      { state: 'queued', queued_at: 'database-now', updated_at: 'database-now' },
+      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { job_id: 'runner-job-43', updated_at: 'database-now' },
     ]);
     expect(jobRow.state).toBe('applying');
     expect(jobRow.job_id).toBe('runner-job-43');
+  });
+
+  it('queues before dispatch and preserves a fast worker completion', async () => {
+    mocks.scheduleJob.mockImplementation(async () => {
+      expect(jobRow.state).toBe('queued');
+      jobRow.state = 'completed';
+      return { jobId: 'fast-worker-job' };
+    });
+
+    await expect(executeMigrationJob('migration-1')).resolves.toEqual({ jobId: 'fast-worker-job' });
+
+    expect(jobRow).toMatchObject({ state: 'completed', job_id: 'fast-worker-job' });
+  });
+
+  it('dispatches only once when two callers read the same ready migration', async () => {
+    mocks.scheduleJob.mockResolvedValue({ jobId: 'single-job' });
+
+    const results = await Promise.allSettled([
+      executeMigrationJob('migration-1'),
+      executeMigrationJob('migration-1'),
+    ]);
+
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
+    expect(mocks.scheduleJob).toHaveBeenCalledOnce();
+    expect(jobRow).toMatchObject({ state: 'queued', job_id: 'single-job' });
+  });
+
+  it('does not reset a worker state when dispatch reports an error after starting it', async () => {
+    mocks.scheduleJob.mockImplementation(async () => {
+      jobRow.state = 'applying';
+      throw new Error('Dispatch acknowledgement failed');
+    });
+
+    await expect(executeMigrationJob('migration-1')).rejects.toThrow('Dispatch acknowledgement failed');
+
+    expect(jobRow.state).toBe('applying');
+  });
+
+  it('marks failed when scheduling returns no job id', async () => {
+    mocks.scheduleJob.mockResolvedValue({});
+
+    await expect(executeMigrationJob('migration-1')).rejects.toThrow('without returning a job id');
+
+    expect(jobRow.state).toBe('failed');
+  });
+
+  it('does not overwrite a newer run when the old dispatch returns late', async () => {
+    mocks.scheduleJob.mockImplementation(async () => {
+      jobRow.queued_at = new Date(Date.parse(jobRow.queued_at!) + 1).toISOString();
+      jobRow.job_id = 'newer-run';
+      return { jobId: 'older-run' };
+    });
+
+    await executeMigrationJob('migration-1');
+
+    expect(jobRow.job_id).toBe('newer-run');
+  });
+
+  it('does not restore readiness if linking a dispatched job fails', async () => {
+    mocks.scheduleJob.mockImplementation(async () => {
+      mocks.failNextLinkUpdate = true;
+      return { jobId: 'dispatched-job' };
+    });
+
+    await expect(executeMigrationJob('migration-1')).rejects.toThrow('Database unavailable');
+
+    expect(jobRow.state).toBe('queued');
   });
 
   it('retries a failed ordinary AMP dispatch on the same reviewed job without re-saving configuration', async () => {
@@ -209,7 +300,7 @@ describe('executeMigrationJob dispatch', () => {
     expect(mocks.scheduleJob).toHaveBeenCalledTimes(2);
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
       { state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: 'database-now' },
-      { state: 'queued', queued_at: 'database-now', updated_at: 'database-now' },
+      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { job_id: 'runner-job-retry', updated_at: 'database-now' },
     ]);
     expect(jobRow.state).toBe('queued');

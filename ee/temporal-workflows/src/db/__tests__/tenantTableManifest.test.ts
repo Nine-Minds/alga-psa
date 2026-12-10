@@ -38,10 +38,30 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 628 unique ordered names', () => {
+  it('has 647 unique ordered names, including board notification rule escalations before rules', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(628);
-    expect(new Set(order).size).toBe(628);
+    expect(order).toHaveLength(647);
+    expect(new Set(order).size).toBe(647);
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    // The tables survive this release for N-1 (blue/green) compatibility, so tenant deletion must still clear them.
+    for (const retired of ['portable_workspace_activations', 'portable_restore_suspensions', 'portable_workspace_restores', 'portable_workspace_restore_uploads']) {
+      expect(order).toContain(retired);
+    }
+    expect(order.indexOf('portable_workspace_activations')).toBeLessThan(order.indexOf('portable_workspace_restores'));
+    expect(order).toContain('migration_staged_attachments');
+    expect(order.indexOf('migration_staged_attachments')).toBeLessThan(order.indexOf('migration_jobs'));
+  });
+
+  it('deletes stopwatch session entry links before their sessions and time entries', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    expect(order).toContain('time_tracking_session_entries');
+    expect(order.indexOf('time_tracking_session_entries')).toBeLessThan(order.indexOf('time_tracking_sessions'));
+    expect(order.indexOf('time_tracking_session_entries')).toBeLessThan(order.indexOf('time_entries'));
   });
 
   it('deletes asset numbering dependents before assets and their immutable claims', () => {

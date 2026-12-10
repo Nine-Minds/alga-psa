@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   inserts: [] as Array<{ table: string; row: any }>,
   updates: [] as Array<{ table: string; row: any }>,
   existing: undefined as any,
+  sheet: undefined as any,
   resolveTimeEntryContract: vi.fn(async () => ({ contractLineId: 'line-1', source: 'auto_unique_service' })),
   reconcile: vi.fn(async () => ({ prepaidBlockUsage: undefined })),
 }));
@@ -16,7 +17,15 @@ const h = vi.hoisted(() => ({
 function builder(table: string) {
   const b: any = {
     where: () => b, orWhere: () => b, forUpdate: () => b, select: () => b,
-    first: async () => (table === 'time_entries' ? h.existing : table === 'tickets' ? { assigned_to: null } : undefined),
+    first: async () => (
+      table === 'time_entries'
+        ? h.existing
+        : table === 'time_sheets'
+          ? h.sheet
+          : table === 'tickets'
+            ? { assigned_to: null }
+            : undefined
+    ),
     insert: (row: any) => { h.inserts.push({ table, row }); return { returning: async () => [row] }; },
     update: (row: any) => {
       h.updates.push({ table, row });
@@ -35,7 +44,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   recordTicketAssigneeChange: vi.fn(),
   recalculateProjectTaskActualHoursForEntryChange: vi.fn(),
 }));
-vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(), assertWorkItemParentAllowed: vi.fn() }));
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(), assertWorkItemParentAllowed: vi.fn(), RecordCreateDeniedError: class extends Error {} }));
+vi.mock('../timeEntryAuthorization', () => ({
+  authorizeTimeEntryMutation: vi.fn(async () => ({ allowed: true, reasons: [] })),
+  assertTimeEntryWorkItemAccess: vi.fn(async () => ({})),
+  canStaffTicketOnTimeEntry: vi.fn(async () => true),
+  canStaffProjectTaskOnTimeEntry: vi.fn(async () => true),
+}));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({
   assertHumanWorkAssignee: vi.fn(), assertHumanWorkOwner: vi.fn(), timeEntryWorkItem: vi.fn(),
 }));
@@ -47,7 +62,7 @@ vi.mock('../../actions/timeEntryChangeRequestActions', () => ({ markTimeEntryCha
 vi.mock('../timeEntryContract', () => ({ resolveTimeEntryContract: h.resolveTimeEntryContract }));
 vi.mock('../timeEntryBillingAllocations', () => ({ reconcileTimeEntryBillingAllocations: h.reconcile }));
 
-import { persistTimeEntry } from '../timeEntryWriteCore';
+import { assertTimeEntryDeletableInTrx, persistTimeEntry } from '../timeEntryWriteCore';
 
 const actor: any = { user_id: 'user-1' };
 const base = {
@@ -60,7 +75,7 @@ const insertedEntry = () => h.inserts.find((i) => i.table === 'time_entries')!.r
 
 describe('persistTimeEntry operational mode', () => {
   beforeEach(() => {
-    h.inserts.length = 0; h.updates.length = 0; h.existing = undefined;
+    h.inserts.length = 0; h.updates.length = 0; h.existing = undefined; h.sheet = undefined;
     h.resolveTimeEntryContract.mockClear(); h.reconcile.mockClear();
   });
 
@@ -110,4 +125,37 @@ describe('persistTimeEntry operational mode', () => {
       expect(h.reconcile).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe('assertTimeEntryDeletableInTrx operational vs commercial approval lifecycle', () => {
+  beforeEach(() => {
+    h.existing = undefined;
+    h.sheet = undefined;
+  });
+
+  it('allows deleting an operational entry on a DRAFT sheet or standalone even when approval_status is APPROVED', async () => {
+    h.sheet = { approval_status: 'DRAFT' };
+    h.existing = { entry_id: 'op-1', time_sheet_id: 'sheet-1', billing_mode: 'operational', approval_status: 'APPROVED', invoiced: false };
+    await expect(assertTimeEntryDeletableInTrx({} as any, 't', 'op-1')).resolves.toMatchObject({ entry_id: 'op-1' });
+
+    h.sheet = undefined;
+    h.existing = { entry_id: 'op-2', time_sheet_id: null, billing_mode: 'operational', approval_status: 'APPROVED', invoiced: false };
+    await expect(assertTimeEntryDeletableInTrx({} as any, 't', 'op-2')).resolves.toMatchObject({ entry_id: 'op-2' });
+  });
+
+  it('still blocks deleting an APPROVED or SUBMITTED commercial entry', async () => {
+    h.sheet = { approval_status: 'DRAFT' };
+    h.existing = { entry_id: 'com-1', time_sheet_id: 'sheet-1', billing_mode: 'commercial', approval_status: 'APPROVED', invoiced: false };
+    await expect(assertTimeEntryDeletableInTrx({} as any, 't', 'com-1')).rejects.toThrow('Cannot delete approved time entries');
+
+    h.sheet = undefined;
+    h.existing = { entry_id: 'com-2', time_sheet_id: null, billing_mode: 'commercial', approval_status: 'SUBMITTED', invoiced: false };
+    await expect(assertTimeEntryDeletableInTrx({} as any, 't', 'com-2')).rejects.toThrow('Time entry is not editable');
+  });
+
+  it('still blocks deleting an invoiced operational entry', async () => {
+    h.existing = { entry_id: 'op-inv', time_sheet_id: null, billing_mode: 'operational', approval_status: 'DRAFT', invoiced: true };
+    await expect(assertTimeEntryDeletableInTrx({} as any, 't', 'op-inv'))
+      .rejects.toThrow('This time entry has already been invoiced and cannot be deleted.');
+  });
 });

@@ -12,7 +12,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { parseCalendarDateTime } from '@alga-psa/core';
 import {
   convertRecurrenceLinesToPattern,
-  convertRecurrencePatternToRRULE,
+  convertRecurrencePatternToLines,
   isUnsupportedRecurrence,
 } from './recurrenceConverter';
 
@@ -32,6 +32,8 @@ export async function mapScheduleEntryToExternalEvent(
     entry.scheduled_end instanceof Date ? entry.scheduled_end : new Date(entry.scheduled_end);
 
   const isAllDay = entry.is_all_day === true;
+  const pattern = entry.is_recurring ? entry.recurrence_pattern : undefined;
+  const timeZone = pattern?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const attendees = entry.assigned_user_ids
     .map((userId) => {
@@ -45,17 +47,7 @@ export async function mapScheduleEntryToExternalEvent(
     })
     .filter((attendee): attendee is NonNullable<typeof attendee> => attendee !== null);
 
-  let recurrence: string[] | undefined;
-  if (entry.recurrence_pattern && entry.is_recurring) {
-    try {
-      const rrule = convertRecurrencePatternToRRULE(entry.recurrence_pattern);
-      if (rrule) {
-        recurrence = [rrule];
-      }
-    } catch (error) {
-      console.error('Failed to convert recurrence pattern to RRULE:', error);
-    }
-  }
+  const recurrence = pattern ? convertRecurrencePatternToLines(pattern, isAllDay, startDate) : undefined;
 
   const extendedProperties = {
     private: {
@@ -92,13 +84,13 @@ export async function mapScheduleEntryToExternalEvent(
       ? { date: formatDateOnly(startDate), timeZone: 'UTC' }
       : {
           dateTime: startDate.toISOString(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timeZone,
         },
     end: isAllDay
       ? { date: formatDateOnly(endDate), timeZone: 'UTC' }
       : {
           dateTime: endDate.toISOString(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timeZone,
         },
     status,
     visibility: entry.is_private ? ('private' as const) : ('default' as const),

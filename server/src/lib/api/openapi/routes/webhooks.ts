@@ -1,6 +1,10 @@
 import type { ZodTypeAny } from 'zod';
 import { WEBHOOK_EVENT_NAMES, webhookEventsForEntity } from '../../../webhooks/eventRegistry';
-import { WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
+import {
+  EVENT_FILTER_DESCRIPTIONS,
+  EVENT_FILTER_OPERATORS,
+} from '../../../webhooks/eventFilter';
+import { WEBHOOK_PAYLOAD_ENTITIES, WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ApiResponseSpec } from '../types';
 
@@ -121,6 +125,41 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       `Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ${payloadFieldDescription}.`,
     );
 
+  const EventFilterCondition = registry.registerSchema(
+    'WebhookEventFilterConditionV1',
+    zOpenApi.object({
+      field: zOpenApi.string().min(1).describe(EVENT_FILTER_DESCRIPTIONS.conditionField),
+      operator: zOpenApi
+        .enum(EVENT_FILTER_OPERATORS as unknown as [string, ...string[]])
+        .describe(EVENT_FILTER_DESCRIPTIONS.conditionOperator),
+      value: zOpenApi.unknown().describe(EVENT_FILTER_DESCRIPTIONS.conditionValue),
+    }),
+  );
+
+  const EventFilter = registry.registerSchema(
+    'WebhookEventFilterV1',
+    zOpenApi
+      .object({
+        entity_types: zOpenApi
+          .array(zOpenApi.enum(WEBHOOK_PAYLOAD_ENTITIES as unknown as [string, ...string[]]))
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
+        entity_ids: zOpenApi
+          .array(zOpenApi.string().guid())
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.entityIds),
+        conditions: zOpenApi
+          .array(EventFilterCondition)
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.conditions),
+        tags: zOpenApi
+          .array(zOpenApi.string().min(1))
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.tags),
+      })
+      .describe(EVENT_FILTER_DESCRIPTIONS.filter),
+  );
+
   const CreateWebhookBody = registry.registerSchema(
     'CreateWebhookBodyV1',
     zOpenApi.object({
@@ -133,7 +172,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       payload_format: zOpenApi.enum(['json', 'xml', 'form_data', 'custom']).optional(),
       content_type: zOpenApi.string().optional(),
       custom_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).optional(),
-      event_filter: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
+      event_filter: EventFilter.optional(),
       payload_fields: PayloadFieldsByEntity.optional(),
       payload_transformation: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
       retry_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
@@ -260,7 +299,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       payload_format: zOpenApi.enum(['json', 'xml', 'form_data', 'custom']).optional(),
       content_type: zOpenApi.string().optional(),
       custom_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).nullable(),
-      event_filter: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
+      event_filter: EventFilter.nullable().optional(),
       payload_fields: PayloadFieldsByEntity.optional(),
       payload_transformation: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       retry_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
@@ -638,6 +677,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       updated_at: zOpenApi.string().datetime().nullable().optional(),
       closed_at: zOpenApi.string().datetime().nullable().optional(),
       due_date: zOpenApi.string().nullable().optional(),
+      ticket_origin: zOpenApi.string().nullable().optional(),
+      source: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)

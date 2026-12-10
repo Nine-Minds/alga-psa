@@ -1,0 +1,726 @@
+# Scratchpad — Migration import off the web process
+
+## Incident (2026-12-08)
+
+- 57 MB six-file ConnectWise set (~21k tickets, ~46k notes) posted to
+  `/api/migrations/spreadsheet` on a production web pod.
+- Proxy log: `POST /api/migrations/spreadsheet 503 UC upstream_reset_before_response_started`,
+  58.7 MB received, 135.9 s.
+- Pod events: `Liveness probe failed ... context deadline exceeded` then
+  `Container failed liveness probe, will be restarted`; last state exit 137.
+- Probe: period 30 s, timeout 10 s, failure threshold 3. The app logged nothing
+  for ~2 minutes before the kill, i.e. the event loop was blocked.
+- Earlier 280 MB attempt only logged `Request body exceeded 100MB for
+  /api/migrations/spreadsheet` and was rejected by the declared-size check
+  before conversion.
+- Web pod logs rotate within minutes at production volume; use Loki for
+  anything older.
+
+## Why it blocks
+
+- `packages/migration-connectors/src/csv/parse.ts`: `readFile(path, 'utf8')`
+  then one `Papa.parse` call over the whole string.
+- `connectwise/index.ts` `withDuplicatedColumns` copies every row.
+- `csv/convert.ts` `runConversion`: builds all entity rows in memory, writes via
+  `AmpPackageBuilder`, then `validateAmpPackage` scans the file.
+- `packages/migration-sdk/src/sqlite.ts`: `node:sqlite` `DatabaseSync`.
+- `server/src/lib/migrations/MigrationStager.ts` `stage`: validates again
+  (sync), then reads 500-row batches with async inserts between them.
+
+## Limits found
+
+- Dialog: `MAX_MIGRATION_PACKAGE_BYTES` = `AMP_LIMITS.packageBytes` = 1 GB.
+- Routes: `AMP_MAX_PACKAGE_BYTES` = 250 MB (body and converted package).
+- Proxy: `proxyClientMaxBodySize: '100mb'` in `server/next.config.mjs`; comment
+  says not to raise it, chunked session API is the route for larger files.
+  Mirrored as `NEXT_PROXY_MAX_BODY_BYTES` in `packages/storage/src/ingest/bufferedCap.ts`.
+- `AMP_LIMITS`: 500,000 rows per entity, 2,000,000 per package, 64 KiB text.
+- `AMP_RETENTION`: abandoned package 24 h, source package 30 d, report 90 d.
+
+## Existing pieces to reuse
+
+- Chunked uploads: `packages/documents/src/lib/uploadSessionClient.ts` (browser),
+  `documentUploadSessions.ts` (server), routes under
+  `server/src/app/api/documents/uploads`. Completion currently always creates a
+  document and runs document authorization.
+- `StorageService.uploadStream(..., { origin: 'system-artifact' })` already
+  stores AMP packages outside the document type allowlist.
+- Job scheduling: `getJobRunner()` / `initializeJobRunner()`; `migration_apply`
+  is registered in `server/src/lib/jobs/registerAllHandlers.ts` and, for
+  Temporal, forwarded to the server in
+  `ee/temporal-workflows/src/activities/job-activities.ts`
+  (`registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true })`,
+  `SERVER_JOB_EXECUTION_TIMEOUT_MS` = 9 min).
+- Apply is already batched (25 per transaction), resumable through the ledger.
+
+## Decisions
+
+- Conversion runs in a worker thread regardless of job runner. Reason: pg-boss
+  handlers run in the server process, and a blocked Temporal worker cannot
+  heartbeat; the thread makes the job safe in any host.
+- Enterprise target is native execution in the Temporal worker so conversion
+  memory leaves the web pods entirely.
+- No dynamic imports for the new code paths.
+- Stopgap cap is the first implementation step of this plan.
+- Staging stays on the server; it trusts the job's validation result bound to
+  the package checksum.
+- Streaming conversion is in scope; output must match the current converter.
+- Apply moves into the Temporal worker in Enterprise.
+- `document_upload_sessions.purpose`; document code passes `document` explicitly.
+- Row limits are raised (proposed 5M rows per entity, 20M per package) after
+  streaming lands. File and package size stay at the 500 MiB storage upload
+  limit for now; no separate ceiling for migration files.
+- Thresholds come from a local benchmark that is part of the plan.
+- Staging moves into the worker too, as phase 2 with Apply.
+- Work lands as 11 commit groups (see PRD "Commit Groups"; `commitGroup` on each
+  feature and test), not one commit per feature.
+
+## Shipped separately (PR #4680, `fix/migration-upload-limits`)
+
+- `MAX_MIGRATION_UPLOAD_BYTES` (= proxy cap) shared by dialog and both routes.
+- Spreadsheet route returns `AMP_LIMIT_EXCEEDED` for oversize.
+- `AmpConnectorValidationError` carries validator diagnostics; route returns
+  `AMP_PACKAGE_REJECTED` with up to 200 findings; dialog lists them.
+- Locale keys `errors.tooLarge` (states the limit) and `errors.packageRejected`.
+  Upload error copy must live under `importExport.migration.errors.*`
+  (`migrationUploadErrors.test.ts` enforces it).
+- The in-request conversion cap is not there; it is the first step of this plan.
+
+## Runtime facts checked 2026-12-08
+
+- Production Temporal worker pods: Node v22.23.5, `require('node:sqlite')` works.
+- Worker image is built from `ee/temporal-workflows/Dockerfile`
+  (`FROM node:22-bookworm`); referenced by `docker-compose.ee.yaml`,
+  `scripts/deploy.sh` and the e2e workflow. `Dockerfile.production`
+  (`node:20-bullseye`) is referenced nowhere.
+- Production web pods: Node v26.1.0.
+- Local dev on Node 20: six conversion tests in
+  `migrationSpreadsheetRoute.test.ts` fail with "node:sqlite is unavailable
+  (Node >= 22.3 required)".
+- Worker `package.json` has no `@alga-psa/migration-*`, `storage`, `assets`,
+  `inventory` or `clients` dependency.
+
+## How the worker thread loads the connectors (settled in C05)
+
+The blocker below is resolved, and not by any of the three options it listed.
+Node's own type stripping loads these sources once two small things are true:
+
+1. **No non-erasable syntax.** Strip-only mode (the stable, unflagged kind in
+   Node 22.18+ and 26) refuses parameter properties. There were exactly four,
+   found with `tsc --erasableSyntaxOnly`: `AmpPackageBuilder`,
+   `AmpPackageStructureError`, `ZipFormatError` and
+   `AmpConnectorValidationError`. Each became a declared field and an
+   assignment. `@alga-psa/core/formatters` has one too but resolves to its
+   built `dist` at runtime, so it does not matter.
+2. **A resolver for the extensionless relative imports.**
+   `packages/migration-connectors/worker/extensionlessResolve.mjs` is a 20-line
+   `resolve` hook that retries a missing relative specifier with `.ts` and as a
+   directory index. `registerSourceLoader.mjs` registers it, and the thread is
+   started with `execArgv: ['--import', <that file>]` — hooks are not inherited
+   across the boundary, so each thread registers its own.
+
+No `tsx`, no experimental flag, no second build of the three packages, and the
+same `.mjs` entry (`worker/conversionWorker.mjs`) runs in every host: the
+compiled Temporal worker, a CE `next start` server and a vitest run all resolve
+it on disk from `packages/`, which both images carry.
+
+Verified: `packages/migration-connectors` tests (76, including the C01
+benchmark smoke, which now drives the production thread instead of its own
+tsx-dependent copy — `benchmarkConversionWorker.mjs` is gone), and
+`server/src/test/unit/migrations/conversionWorkerThread.test.ts`, which runs a
+real conversion in the thread, watches a 50 ms timer throughout it, and trips a
+16 MB ceiling to see `memory_limit`.
+
+## What C06 removed, and where its coverage went
+
+The body-carrying routes are gone (`/api/migrations/spreadsheet`,
+`/api/migrations/upload`) and with them three suites that drove them:
+`migrationSpreadsheetRoute.test.ts`, `migrationsRoutesBehavior.test.ts` and
+`ampUploadRoutes.contract.test.ts`. What they asserted, and where it lives now:
+
+- Route-shaped refusals (headers, declared sizes, body truncation, the C02
+  stopgap): gone with the routes. The job-creation endpoint has its own refusal
+  tests (`migrationJobCreationRoute.test.ts`), and file-set validation is the
+  same `validateConnectWiseFiles`/`validateMspManagerFiles` code either way.
+- Connector semantics (MSP Manager and ConnectWise conversions, reference
+  preservation, source-account isolation, identity stability): these are the
+  connectors' own behaviour and are covered in `packages/migration-connectors`
+  (8 files, 76 tests) plus the real thread conversion in
+  `conversionWorkerThread.test.ts`.
+- Namespace derivation from the uploaded bytes and the fixed AMP MIME type on
+  the stored package: asserted in `migrationPrepareHandler.test.ts`.
+- The dialog's own behaviour: rewritten in `migrationUploadSource.test.tsx`
+  against the session client.
+
+Worth adding when an integration environment is at hand: a DB-level prepare run
+(storage + Postgres) that replaces what the route tests used to prove end to
+end.
+
+## Test shapes in C05
+
+T004 and T006–T008/T011 are specified as DB integration in the plan and ship as
+unit tests over the real modules (fake knex, real package files, real thread):
+this round had no provisioned integration database, and the existing
+`ampMigrationPipeline.integration.test.ts` already covers staging against
+Postgres. T009/T010 are real integration tests of the thread. The DB-level
+prepare pipeline (storage + Postgres end to end) is still worth adding when an
+integration environment is at hand; the descriptions in `tests.json` say what
+each test actually is.
+
+## The worker thread needs a loadable build (found while implementing C01)
+
+C05 assumes a worker thread can be pointed at the conversion code. It cannot,
+not as the packages ship today, and this is the thing to settle before C05
+starts.
+
+- `node -e "import('@alga-psa/migration-connectors')"` on Node 22.23 and 25
+  gets as far as `src/index.ts` — type stripping loads it — and then fails
+  `ERR_MODULE_NOT_FOUND` on `./framework`. Every relative import in
+  `migration-connectors`, `-sdk` and `-spec` is extensionless, which Node ESM
+  does not resolve for any extension, `.ts` included.
+- A worker thread does not inherit its parent's module customization hooks, so
+  even under `tsx` a `.ts` worker entry fails the same way. The benchmark's
+  worker is therefore a plain `.mjs` that imports the loader it is handed in
+  `workerData` before it imports the connector. That works for a benchmark; it
+  is not a production answer, because a `next start` web pod has no `tsx`.
+- So each host needs something different: the Temporal worker compiles these
+  packages into `dist` through its tsconfig paths and `tsc-alias --resolve-full-paths`
+  (which is what gives the emitted JS its extensions), and could run a compiled
+  worker entry. The Next server has no such build, and webpack will not emit a
+  worker entry file.
+- The ways out, roughly: give the three packages a real build and have the
+  worker entry import `dist`; or rewrite their relative imports with explicit
+  extensions (`allowImportingTsExtensions` + `rewriteRelativeImportExtensions`,
+  TS 5.7 has both) so plain Node can load the sources directly; or run
+  conversion in a child process in CE and keep worker threads for the Temporal
+  worker only. The first is the smallest change to the packages and the largest
+  to the images; the second touches every import in three packages but nothing
+  else; the third leaves CE's event loop as it is today.
+- Nothing in C01–C04 depends on this. C05's F019/F020 do, entirely.
+
+## Where the plan stands (end of the C05–C07 round)
+
+Shipped: C01–C07. Phase 1 is complete except for streaming conversion and the
+raised limits, which are its last two groups.
+
+- **C08 (streaming conversion)** not started. It is the largest remaining piece:
+  `AmpPackageBuilder.write` takes all rows at once, so incremental writes mean
+  reworking the builder and the zip writer as well as `csv/parse.ts` and
+  `csv/engine.ts`, with byte-for-byte parity over the existing fixtures. The
+  `convert-stream` benchmark stage already exists and reports itself
+  unavailable, so the measurement is ready the moment it lands.
+- **C09 (raised row limits)** deliberately not started: it depends on C08 by
+  measurement, not just by order. At the measured 203 rows/s and 5.4 KB/row,
+  5,000,000 rows of one entity would need about 6.8 hours and 27 GB of heap, so
+  raising the limit before conversion streams would advertise an import that
+  cannot finish.
+- **C10/C11 (phase 2: worker-loadable staging, native apply)** not started.
+  C05's hand-off (the forwarded `migration_stage` job) is what C10 removes, and
+  the appliers' `@alga-psa/assets/actions` import is still the one server-action
+  dependency in the way.
+
+What that deferral costs, stated plainly so nobody reads this branch as the
+whole plan. Four of the PRD's acceptance criteria are **not** met yet:
+
+- "A source with more than 500,000 rows of one entity imports as one package" —
+  `AMP_LIMITS.rowsPerEntity` is still 500,000 (C09).
+- "Converting a multi-hundred-megabyte export keeps worker memory within the
+  configured ceiling" — at 5.4 KB of heap per source row, a 500 MiB CSV wants
+  about 27 GB against a 768 MB ceiling, so it cannot be converted (C08). Since
+  the fifth review round such a selection is **refused before it is uploaded**
+  (`MAX_CONVERTIBLE_SOURCE_BYTES`, 64 MiB) rather than failing with
+  `memory_limit` after the bytes have moved. Everything at or near the
+  incident's shape (57 MB, 76,700 rows, 568 MB peak) does convert, which is
+  what this branch set out to fix.
+- "In Enterprise no web pod runs conversion, validation, staging or apply" —
+  conversion and validation are native in the worker (C07); staging is still a
+  forwarded `migration_stage` job and apply is still forwarded (C10/C11).
+- The 250 MB `AMP_MAX_PACKAGE_BYTES` went away with the routes that used it, so
+  a stored package is already bounded by the 500 MiB storage upload limit alone
+  (part of F052). `docs/reference/amp/security.md` is still accurate because the
+  row limits have not moved; C09 is what changes both.
+
+## Review round (defects found after C05–C07, all fixed)
+
+- **Conversion notes were produced and discarded.** The thread returned
+  `conversionDiagnostics` and the handler dropped them, so an operator was no
+  longer told about a skipped row, an unresolved reference or a column carried
+  as a custom field — and the 13 `importExport.migration.conversion.*` strings
+  in every locale had no reader. They are persisted now as the job's
+  `conversion` report (bounded, with the count behind the bound, which the
+  thread also reports) and rendered by `MigrationJobDetail` through the same
+  translation map the dialog used.
+- **Abandoned uploads were swept by nothing.** The dialog commits every file
+  before it asks for a job, so a refusal from job creation left bytes with no
+  job row, no document row and no sweeper: `expireUploadSessions` only touches
+  `active`/`completing`, and `cleanupMigrationSources` walks `migration_jobs`.
+  `cleanupOrphanedMigrationUploads` now walks completed `migration-source`
+  sessions whose file no job names, after `AMP_RETENTION.abandonedPackageHours`
+  so a job still being created is never raced, and clears `file_id` as its
+  marker.
+- **The empty-package refusal was lost on the `.amp` path.** Only the converted
+  branch checked for importable rows. Both branches now ask
+  `requireImportableRecords` of the thread's row counts, so the host still
+  never opens a package to answer it. `MigrationStager.hasImportableRecords`
+  stays as the integration suite's package-shape helper and has no production
+  caller.
+- **Nothing serialized two prepare attempts.** `converting` must stay claimable
+  for a dead host's job, but a live attempt could be claimed beside itself —
+  pg-boss re-queues a job past its 15-minute default expiry. Two attempts hash
+  differently (`package_id: randomUUID()`, `created_at: now`), so the first
+  one's staging would re-hash the second one's bytes and fail with
+  `checksum_mismatch`. An attempt now stamps `updated_at` every minute and only
+  a claim unstamped for five may be taken over.
+- **The 4-hour activity timeout was unreachable.** `TemporalJobRunner`
+  hard-coded `workflowExecutionTimeout: '1h'`, so the workflow was terminated
+  while its activity kept writing to `migration_jobs` and the runner's `jobs`
+  row stayed `processing` with no reconciler. Both runners now read the
+  handler's declared `timeoutMs` — Temporal as the workflow budget for all
+  attempts, pg-boss as `expireInSeconds` — with the previous values as floors,
+  so no other job is cut shorter than it is today.
+
+## Second review round (five defects, all fixed)
+
+- **A prebuilt `.amp` package could not be uploaded at all** — the regression
+  this branch introduced. The dialog's first source option is one choice for two
+  source types ("AMP package or generic CSV/XLSX"), its file input accepts
+  `.amp`, but the body it posted always said `sourceType: 'generic'`, and
+  `validateFileSet` only accepts a `.amp` name under `amp`. Every package was
+  refused with `AMP_SPREADSHEET_INVALID` ("that spreadsheet could not be read")
+  *after* its bytes were committed to storage, where they waited for the orphan
+  sweep, and the handler's whole `.amp` branch was unreachable from the product.
+  `migrationSourceTypeForSelection` (in `lib/migrations/types.ts`) now derives
+  the type from the file; the dialog calls it and the job endpoint's own test
+  drives its output through the route, so the two halves are joined by a test
+  rather than by hope.
+- **A job could sit in `converting` forever.** The handler records a reason for
+  every failure it survives, but a host killed between the claim and the answer
+  records nothing: in EE nothing re-delivers before the activity's four-hour
+  timeout, and once both attempts are spent nothing re-delivers at all. No
+  maintenance sweep looked at `converting`, `reconcileMigrationRunnerFailure`
+  only looks at `queued`/`applying` (and a prepare job never fills
+  `migration_jobs.job_id`, which is what that reconciler reads), and both
+  screens poll transient states indefinitely — a permanent spinner.
+  `reclaimAbandonedPreparations` now fails a `converting` job whose claim has
+  gone unstamped for `PREPARE_ABANDONED_MS` (three takeover windows: a live
+  attempt stamps fifteen times inside it), from the existing
+  `recover-file-uploads` sweep, which runs every five minutes. New reason code
+  `preparation_abandoned`, translated in all eleven locales. The sources are
+  kept, so a later delivery or a re-upload can still convert them, and because
+  the attempt's own final transition is not state-guarded, a slow attempt that
+  wakes up and finishes still writes its own outcome over the sweep's.
+  Cancelling from `converting` is deliberately still refused: the conversion is
+  a worker thread on another host with no cancellation channel, so a cancel
+  would only disagree with the attempt that is still running.
+- **The declared two prepare attempts were inert in EE.** `executeJobHandler`
+  returns `{ success: false }`, which fails the *workflow*, not the activity, so
+  the `maximumAttempts: 2` policy the prepare workflow declares never applied —
+  while CE's pg-boss retried the same codes. The quote-finalization special case
+  became `ACTIVITY_RETRYING_JOBS`, which `migration_prepare` joined: it rethrows
+  only `source_missing` / `conversion_timeout` /
+  `conversion_worker_unavailable` and records every terminal failure itself.
+- **`GET /api/migrations/export` lost all of its coverage.** The deleted
+  `migrationsRoutesBehavior.test.ts` also pinned the untouched export route (the
+  AMP-2 ZIP content type/length/disposition, the temp-package dispose, the 403).
+  Those claims live in `migrationsExportRoute.test.ts` now, with a session-less
+  caller added.
+- **One refusal landed in two states.** A connector validates its own output and
+  raises `AmpConnectorValidationError`, so the thread reported `package_rejected`
+  and the handler's catch wrote `failed`, while the `.amp` and spreadsheet paths
+  return an invalid validation and write `rejected`. An over-limit ConnectWise
+  export read as "Failed" and an over-limit spreadsheet as "Rejected" for the
+  same cause; the acceptance criterion says Rejected. Both now write `rejected`
+  with the validator's findings, and the thread reports the count behind its
+  200-finding bound on the failure message too, so a raised refusal can say what
+  it left out.
+
+## Third review round (one defect: the worker imported OSS server code)
+
+C07 registered `migration_prepare` natively in the Temporal worker but left the
+handler in `server/src/lib/jobs/handlers/`, imported through the worker
+tsconfig's `@/*` → `../server/src/*` mapping. That type-checks, the worker's own
+build succeeds, and every test on the branch passed — while
+`ee/temporal-workflows/dist/server/src/lib/jobs/handlers/` proved the build was
+compiling the Next.js server tree into the EE worker's dist, which
+`docs/architecture/temporal-worker-job-execution.md` and
+`eePackagesRelocationAudit.contract.test.ts` both forbid. The audit test failed
+deterministically; nothing in this plan had asked for an exception.
+
+Fixed by the pattern the same file already uses for `kbArticleImportHandler`:
+the handler moved to `@alga-psa/jobs/handlers/migrationPrepareHandler`, and the
+eleven conversion helpers it needs
+(`conversionWorker`, `conversionThresholds`, `migrationFailure`,
+`migrationJobNames`, `migrationSourceFiles`, `packageFile`, `preparationClaim`,
+`spreadsheetNamespace`, `mspManagerUpload`, `connectWiseUpload`,
+`migrationUploadErrors`) to `@alga-psa/jobs/lib/migrations/`, unchanged. Nothing
+in that graph reaches outside `@alga-psa/*` and `node:*`, which is what made the
+move mechanical.
+
+- The source-type vocabulary the handler branches on was the one piece still in
+  the server's UI-facing `lib/migrations/types.ts`. Only the three members moved
+  (`sourceTypes.ts`); the barrel re-exports them, so the dialog, the endpoint
+  and `migrationSourceTypeForSelection` keep reading one list.
+- No path-alias config changed: `@alga-psa/jobs/*` → `packages/jobs/src/*`
+  already resolves `@alga-psa/jobs/lib/migrations/…` in tsconfig.base, the
+  server tsconfig, both server vitest alias sets and the worker tsconfig, the
+  same way `@alga-psa/jobs/lib/forwardedJobCompletion` does. The package gained
+  the matching `./lib/migrations/*` export and tsup entry, plus the
+  `@alga-psa/inventory` / `migration-sdk` / `migration-spec` dependencies the
+  handler brought with it.
+- The two Dockerfile load guards now import
+  `dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js` — the layout
+  `kbArticleImportHandler` already compiles to.
+- Tests keep the handler's suites where the migration suites live (server lane,
+  specifiers updated), and two new guards pin the boundary itself: the prepare
+  graph in the package names no server-tree module
+  (`migrationPrepareHandlerPortability.contract.test.ts`), and the worker's
+  activity module imports the handler from the package
+  (`migration-apply-forwarding.test.ts`). Both fail on a `@/…` import that
+  type-checks.
+
+## Fourth review round (the worker had no file store)
+
+C07 moved conversion into the Temporal worker but moved only the **code**. The
+worker is its own deployment with its own environment, and
+`packages/storage/src/config/storage.ts` resolves the provider from that
+environment alone: `STORAGE_DEFAULT_PROVIDER` (`local` when unset, rooted at
+`STORAGE_LOCAL_BASE_PATH` or `<cwd>/tmp/storage`), with `EDITION=enterprise`
+additionally required before `StorageProviderFactory` will build the s3
+provider. Neither `docker-compose.ee.yaml`'s `temporal-worker` (no storage env,
+no `files_data` mount, unlike `server` and `workflow-worker`) nor the hosted
+values (`STORAGE_S3_*` but no provider and no edition) set them. So in
+Enterprise — the deployment this plan exists to fix — prepare claimed the job,
+`downloadMigrationSources` looked for the uploaded sources in an empty
+directory inside the worker container, and every import ended `failed` /
+`source_missing` telling the operator to upload their files again.
+
+What this round changed:
+
+- `docker-compose.ee.yaml`: the worker now gets `EDITION`,
+  `STORAGE_DEFAULT_PROVIDER`, `STORAGE_LOCAL_BASE_PATH`, the `STORAGE_S3_*`
+  pass-through and the shared `files_data:/data/files` mount — the same shape
+  `docker-compose.e2e-emulators.yaml`'s worker already had, and the reason that
+  stack's EE job could have caught this.
+- The hosted values live in `nm-kube-config/temporal-worker`, outside this
+  repository, so they are an **operator step**, now written down in the PRD's
+  Rollout section and in `docs/architecture/temporal-worker-job-execution.md`
+  ("A native job that touches tenant files needs storage env"), with the
+  `EDITION=enterprise` half spelled out: `STORAGE_DEFAULT_PROVIDER=s3` alone
+  makes the factory throw "S3 storage provider is only available in Enterprise
+  Edition".
+- Diagnosis no longer depends on someone remembering this. Every storage read
+  failure in prepare names the store it looked in
+  (`describeStorageTarget`, `@alga-psa/jobs/lib/migrations/storageTarget`), so
+  the failure details read `provider=local basePath=/app/ee/temporal-workflows/tmp/storage`
+  instead of only "no longer available", and
+  `initializeJobHandlersForWorker` warns at boot when no provider was set (and
+  when s3 was asked for without the edition).
+- `migrationStorageTarget.test.ts` pins both halves: the failure text, and the
+  compose service's provider/edition/base-path/volume — the base path asserted
+  equal to the `server` service's, in the style of `storageLimitDefaults.test.ts`.
+
+Deliberately not done: making an unset provider refuse the job outright. A
+self-hosted EE stack on the local provider with a shared volume is a legitimate
+configuration where the default works, so a hard refusal would break working
+deployments; the boot warning plus the named store is what distinguishes
+misconfiguration from a deleted upload.
+
+Also this round: the two deleted body-carrying routes were still advertised in
+`docs/openapi/route-inventory.json`/`.csv` and `schema-coverage.json`, which
+feed `server/src/lib/api/openapi/backfill.ts` and therefore the three published
+`sdk/docs/openapi/*.json` specs. The inventory is surgically corrected (the two
+removed, `/api/migrations/jobs` added in the generator's own shape and sort
+order, rather than regenerating it and adding ~50 unrelated placeholder paths)
+and the specs regenerated from it with `npm run generate:openapi`, which is the
+artifact the drift gate checks.
+
+## Fifth review round (five defects, and a merge that had to happen here)
+
+**`origin/main` is merged into the branch now (42 commits).** The branch was
+behind, and two of main's files are ones this branch deletes
+(`/api/migrations/spreadsheet` and its test), so the merge produced
+modify/delete conflicts that someone else would otherwise have resolved — and
+resolving them by taking the deletions silently drops **main's single-workbook
+upload** (`8e7e3922be`, landed the same afternoon): a lone
+`MSPManager-Export.xlsx` would have gone back to `AMP_MSP_FEED_UNKNOWN`,
+"Unrecognized files", with the operator's bytes already committed. Git's rename
+detection carried main's rule into the relocated validator in
+`@alga-psa/jobs`; it is kept, adapted to the `FileSetBounds` signature, and the
+dialog hint arrived with the merge in all eleven locales. The job path needed
+nothing else: `conversionFor` already downloads each validated file under the
+connector's own canonical name, which for this case is `workbook.xlsx`, and
+`readWorkbookFeeds` claims any `.xlsx` in the directory not named after a feed.
+
+The merge also exposed a defect neither side had on its own: main's
+`MspManagerMissingFeedsError` declares its field as a **constructor parameter
+property**, and the conversion thread loads this package's sources through
+Node's type *stripping* (`registerSourceLoader.mjs`), where that syntax raises
+`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and takes the whole connector graph with
+it. Every background conversion failed after the merge — caught by the probe in
+`conversionWorkerThread.test.ts` and the `convert-worker` stage of the benchmark
+smoke test, both of which went red. The field is declared and assigned instead,
+with the rule written next to it: no parameter properties, enums or namespaces
+anywhere under `packages/migration-connectors/src`.
+
+The five findings:
+
+1. **The dialog advertised a limit conversion does not have.** It read the
+   storage policy (500 MB per file) while the 768 MB thread ceiling tops out
+   near 85 MB of ConnectWise-shaped CSV, so an 80–300 MB export uploaded for
+   minutes and then failed `memory_limit` — worse than before this branch,
+   where an oversized input was refused before any byte moved. New
+   `MAX_CONVERTIBLE_SOURCE_BYTES` = 64 MiB bounds any selection that has to be
+   converted: 8.75 MB of heap per MB of source (433.9 MB for 47.3 MB) over a
+   ~20 MB floor puts the ceiling at ~85 MB, 64 MiB is that with a margin for
+   denser rows, and the incident's own 57 MB export is inside it. Enforced at
+   the endpoint (`AMP_CONVERSION_SIZE_EXCEEDED`, before a row exists) and in the
+   dialog (before the upload), with a prebuilt `.amp` package — validated, not
+   converted — left on the storage limit alone. This is a **deliberate
+   deviation from FR27** ("no separate ceiling is introduced") for as long as
+   C08 is deferred; C08 is what removes it.
+2. **Nothing bounded concurrency.** `workerConfig.ts` allows ten concurrent
+   activities per worker and each native prepare may hold a 768 MB thread on a
+   2 CPU / 2 GiB pod, so three imports together would OOM-kill the worker and
+   every unrelated job on it (PRD Open Question 3). The answer:
+   `conversionSlots.ts` allows one conversion per process
+   (`MIGRATION_CONVERSION_CONCURRENCY` raises it), the gate is taken before the
+   job is claimed, and a host with no free slot **reschedules the job five
+   minutes out** rather than waiting inside its activity — waiting there would
+   hold one of those ten slots for the length of a conversion. The bound lives
+   with the job, so CE's pg-boss host gets it too.
+3. **`inspecting` had no reconciler.** `reclaimAbandonedPreparations` swept only
+   `converting`; a job whose `migration_stage` delivery was lost sat in
+   `inspecting` forever (the prepare attempt had already returned success, and
+   the trusted validation result travelled in that delivery, so it can never be
+   re-staged). `inspecting` is swept on the same window now, and the stage
+   handler stamps `updated_at` every minute while it writes so a large
+   package's batched inserts are not mistaken for a dead host. One failure code
+   for both halves (`preparation_abandoned` — one operator action, "upload the
+   files again"), with the stored detail naming which half stopped.
+4. **Storage internals reached the tenant.** `storageTarget.ts` put
+   `basePath=…`/`bucket=…` into `migration_jobs.error`, which the job detail
+   renders verbatim to any tenant user with `import_export:manage`.
+   `describeStorageTarget` now returns the provider alone and the new
+   `storageTargetDetails` adds the path or bucket for the host's log, which is
+   logged at both storage read sites, so diagnosis is unchanged.
+5. (The workbook regression above, which the reviewer rated fail-level.)
+
+Not changed, deliberately: the precise `AMP_MSP_FEED_MISSING` answer main's
+route gave for a workbook that lacks feeds. A lone workbook's contents are
+unknown until it is parsed, which now happens in the background, so the job
+fails with `conversion_failed` and the connector's message — which names the
+missing feeds — in Failure details, the same convention every other connector
+refusal on this branch already uses.
+
+C08–C11 remain deferred, with the accounting above unchanged.
+
+## Sixth review round (one defect: the ceiling was void under a host heap flag)
+
+`resourceLimits.maxOldGenerationSizeMb` is a *constraint*, and V8 takes the
+process-global `--max-old-space-size` over any constraint — so on a host started
+with that flag the 768 MB conversion ceiling did not exist at all. Measured on
+the worker image's own runtime (`node:22-bookworm`, v22.23.5, `--cpus=2
+--memory=2g`): a thread started with `maxOldGenerationSizeMb: 16` is
+`ERR_WORKER_OUT_OF_MEMORY` on a clean host, and with
+`NODE_OPTIONS=--max-old-space-size=4096` it allocates past a gigabyte until the
+container is **OOM-killed, exit 137** — the incident shape, moved from the web
+pod to the worker. Hosts carrying the flag today: `Dockerfile.dev` (4096),
+`server/package.json`'s `test` script (4096), the CI server-unit shard (8192).
+The one test that would have caught it was disabled by the same flag.
+
+The flag cannot be set per thread (`execArgv` refuses it with
+`ERR_WORKER_INVALID_EXEC_ARGV`), but it can be taken out of effect while the
+thread's isolate is created: V8 reads it when it configures a heap, and the
+host's own heap was configured at startup. `runConversionTask` parses the flag
+once at load — `process.execArgv` first, then `NODE_OPTIONS`, and deliberately
+not re-read per call, because a process that later sets `NODE_OPTIONS` for the
+children it spawns would otherwise have a flag *installed* and the ceiling of
+every other thread it starts voided — sets `--max-old-space-size=0` before
+`new Worker()`, and restores it on `online`, refcounted so concurrent
+conversions cannot restore it early. Verified on v22.23.5 through the real
+`execArgv` loader: a 768 MB ceiling gives a 792 MB thread heap with no flag,
+with `NODE_OPTIONS=4096`, and with `--max-old-space-size=8192` on the command
+line, while the host keeps its own 1048 / 4120 / 8216 MB in the three cases.
+
+Backstop, because that leans on V8 behaviour: the thread compares its own
+`heap_size_limit` against `workerData.heapCeilingMb` — `heapCeilingAllowanceMb`
+= 1.5× the ceiling + 256 MB, because the young generation adds a runtime-chosen
+24 MB on Node 22.23 and 192 MB on 25.8, constant across ceilings from 16 to
+1024 MB — and refuses with `memory_limit` **before reading a row** when the
+ceiling is not in effect. A future Node that stops honouring the suspension
+fails the job loudly instead of OOM-killing the host.
+
+Tests (`conversionWorkerThread.test.ts`, five now): the flagged-host case puts
+the flag into effect itself with `setFlagsFromString`, asserts that a plain
+thread asking for 16 MB really is handed the host's 4 GB (the hazard, proven
+rather than assumed), then asserts the conversion still fails `memory_limit`
+*through V8's ceiling* — by message, so a regression to the backstop is visible
+rather than silently green — and that the host's own heap limit is unchanged
+afterwards. Green with the flag and without it; red with the suspension removed,
+checked both ways. The fifth test forces the backstop with
+`heapCeilingAllowanceMb: 8`.
+
+Not changed: `benchmarkConversion.ts`'s `convert-worker` stage starts the entry
+itself, so its `--memory-mb` ceiling is still void on a flagged host — measure
+ceiling behaviour on a host with no `--max-old-space-size`.
+
+Release notes this branch still owes its operator (both unchanged by this
+round, neither fixable in code here):
+
+- the hosted Temporal worker needs `STORAGE_DEFAULT_PROVIDER` and `EDITION` set
+  in `nm-kube-config`, or every EE import ends `failed` / `source_missing`;
+- migration `20261208140000`'s `down` deletes every `migration_jobs` row with a
+  null `package_sha256`, so a rollback discards the jobs the new flow created.
+
+## Limits: why they exist and what raising them touches
+
+- `packages/migration-spec/src/limits.ts` calls them security limits: a package
+  is untrusted input, and the reader, builder and validator all enforce them
+  (zip entry counts, expanded size, rows). They stay as ceilings; values rise.
+- Documented in `docs/reference/amp/security.md` and `spec.md`.
+- `server/src/lib/migrations/workspaceExport.ts` uses `rowsPerEntity` as the
+  bound for an export it loads into memory, so the export side needs its own
+  bound when the import limit rises.
+- Storage: `DEFAULT_MAX_FILE_SIZE_BYTES` is 500 MiB (`STORAGE_S3_MAX_FILE_SIZE`
+  overrides). Upload sessions and `StorageService.uploadStream` enforce it.
+  Decision: migration sources and packages live within it for now.
+- Route constant `AMP_MAX_PACKAGE_BYTES` (250 MB) caps the converted package
+  today.
+
+## Production worker capacity (checked 2026-12-08)
+
+- Temporal worker: 2 replicas, limits 2 CPU / 2 GiB, requests 500m / 768 MiB.
+- `/tmp` is on the node's overlay disk (33 GB free, 85% used at the time).
+- Web pods: limits 8 CPU / 16 GiB.
+
+## Measuring thresholds locally
+
+Possible, with one caveat: local CPUs differ from production, so apply a margin.
+
+- Needs Node >= 22.3 (`node:sqlite`). Run inside the worker image
+  (`ee/temporal-workflows/Dockerfile`, `docker-compose.ee.yaml`) rather than the
+  host, with `--cpus=2 --memory=2g` to mirror production.
+- Event-loop blocking: `perf_hooks.monitorEventLoopDelay()` max/p99 while the
+  stage runs. The budget is the liveness probe: 10 s timeout, 30 s period, 3
+  failures.
+- Memory: peak RSS and heap (`process.memoryUsage()`, or the worker thread's
+  `resourceLimits` to find the size that trips a given ceiling).
+- Inputs: generated ConnectWise-shaped CSVs at several row counts, plus the
+  known 57 MB shape (~21k tickets, ~46k notes) that blocked for over two minutes
+  in production.
+
+## Benchmark results (C01, measured 2026-12-08)
+
+Script: `packages/migration-connectors/scripts/benchmarkConversion.ts`
+(`npm run benchmark:conversion -w @alga-psa/migration-connectors -- --scale 0.1`).
+Every stage runs in its own child process, so `process.resourceUsage().maxRSS`
+is that stage's own peak. `--scale 1` is the incident shape; `--scale 0.1` is a
+tenth of it.
+
+Reproduce under the production worker's Node and limits — `node:22-bookworm` is
+the base of `ee/temporal-workflows/Dockerfile` and its Node (22.23.5) matches
+the worker pods, so the image itself does not have to be built:
+
+```bash
+docker run --rm --cpus=2 --memory=2g -v "$PWD:/repo" -w /repo node:22-bookworm \
+  sh -c 'npm i -g --silent tsx@4 && \
+         tsx packages/migration-connectors/scripts/benchmarkConversion.ts --scale 0.1'
+```
+
+`--scale 0.1` (4.7 MB of source over six files, 7,670 AMP rows), node v22.23.5,
+linux/arm64, 2 CPU / 2 GiB:
+
+| stage | wall ms | loop max ms | loop util | peak RSS MB | heap MB |
+| --- | --- | --- | --- | --- | --- |
+| generate | 36 | 10 | 0.874 | 105.8 | 24.4 |
+| convert-inline | 35,730 | 63 | **1.000** | 188.2 | 60.1 |
+| convert-worker | 37,745 | 18 | **0.001** | 226.4 | 19.6 |
+| validate | 840 | 0 | 1.000 | 172.2 | 46.3 |
+| stage-read | 65 | 0 | 1.000 | 120.6 | 23.5 |
+
+`--scale 1`, the incident shape (47.3 MB over six files, 76,700 AMP rows),
+same image and limits:
+
+| stage | wall ms | loop max ms | loop util | peak RSS MB | heap MB |
+| --- | --- | --- | --- | --- | --- |
+| generate | 265 | 10 | 0.827 | 111.1 | 26.8 |
+| convert-inline | 377,071 | 349 | **1.000** | 567.7 | 433.9 |
+| convert-worker | 430,207 | 95 | **0.001** | 628.8 | 18.7 |
+| validate | 6,745 | 6,749 | 1.000 | 483.4 | 319.5 |
+| stage-read | 653 | 656 | 1.000 | 133.5 | 23.9 |
+
+What the numbers say:
+
+- **Conversion owns the loop.** Utilization is 1.000 for the whole 35.7 s, and
+  for the whole 6.3 minutes at the incident shape. `monitorEventLoopDelay` alone
+  hides this (max 63 ms, 349 ms): each `node:sqlite` write is shorter than the
+  histogram's resolution, so a long run of short blocks reports as a responsive
+  loop. Utilization is the metric to watch; the stage is bracketed by two loop
+  turns so a wholly synchronous stage cannot report 0.
+- **The worker thread works.** Same conversion, 5.6 % more wall time at the
+  small shape and 14 % at the incident shape, and the host thread's utilization
+  drops from 1.000 to 0.001 with a 95 ms worst tick — a health check is answered
+  throughout. This is the FR10/FR16 evidence.
+- **Rate, and it is linear.** 0.132 MB/s and 215 rows/s at a tenth of the
+  incident; 0.125 MB/s and 203 rows/s at the incident itself. The incident's
+  8-CPU web pod managed 57 MB in about 120 s = 0.475 MB/s, so this container is
+  3.8x slower than a web pod. That gap is the margin for the stopgap.
+- **Memory.** About 5.4 KB of heap per source row above a ~20 MB floor
+  (433.9 MB at 76,700 rows; 60.1 MB at 7,670). Peak RSS reaches 568 MB for the
+  incident shape, so conversion in a web pod is also a memory cost that grows
+  with the input, exactly as NFR2 says it must not.
+- **Validation blocks too**, just far less: 88 µs per row, 6.7 s for the
+  incident shape at utilization 1.000 — enough on its own to miss a liveness
+  probe, which is why validation joins conversion in the worker thread rather
+  than staying behind. Reading the package back in staging batches costs 653 ms,
+  under 0.2 % of conversion. Staging's real cost is its database writes, which
+  this script deliberately does not measure.
+
+Thresholds derived from this, as constants in
+`packages/jobs/src/lib/migrations/conversionThresholds.ts`:
+
+- `MAX_IN_REQUEST_CONVERSION_BYTES` = 1 MiB was the FR24 stopgap: 8.4 s at the
+  container's rate, 2.2 s at the web pod's; both inside the liveness probe's
+  10 s timeout, with the 3.8x rate gap as the margin. It went away with the
+  body-carrying routes in C06, so the constant no longer exists — the number is
+  kept here because it is what the measurement justified.
+- `CONVERSION_WORKER_MEMORY_LIMIT_MB` = 768. At 5.4 KB/row that carries about
+  140,000 rows — roughly twice the incident's 76,700 — and leaves the worker
+  pod's 2 GiB for the host thread, SQLite's page cache and a second job.
+- Consequence for FR25: at 203 rows/s and 5.4 KB/row, 5,000,000 rows would need
+  about 6.8 hours and 27 GB of heap. The raised row limits are unreachable
+  without streaming conversion, which is why C09 follows C08.
+- `convert-stream` reports itself unavailable until C08 lands.
+
+Still to measure: the size that actually trips a given `resourceLimits` ceiling.
+The run that was meant to do it (`--scale 1 --stages convert-worker
+--memory-mb 256`) used a fresh temporary directory with no generated input, so
+it failed on the missing files rather than on memory. Pass the same `--dir` as
+the generating run, or include `generate` in `--stages`.
+
+## Apply dependencies (for the native-apply phase)
+
+`server/src/lib/migrations/appliers/*` (~1,800 lines) import:
+
+- already in the worker: `@alga-psa/db`, `shared` (ticket/contact/client models,
+  ticket lifecycle helpers), `search` (ticket indexer, upsert), `event-bus`
+  publishers, `workflow-streams`, `core`, `types`
+- not in the worker: `@alga-psa/storage` (`fileUploadTransaction`,
+  `StorageProviderFactory`), `@alga-psa/inventory/lib/*`,
+  `@alga-psa/assets/lib/*`, `@alga-psa/clients/models`
+- server-action entry point: `@alga-psa/assets/actions` (one import)
+- server-local: `../types`, `../MigrationLedger`, `../workspaceMapping`,
+  `../workspaceExport`, `../ticketBoardConfiguration`
+
+The appliers and their server-local helpers have to move into a package, or be
+compiled into the worker, for the worker to run them.
+
+## Commands
+
+```bash
+# pod restart reason and events
+kubectl get pod -n msp <pod> -o jsonpath='{range .status.containerStatuses[*]}{.name}{" "}{.lastState.terminated.reason}{" "}{.lastState.terminated.exitCode}{"\n"}{end}'
+kubectl get events -n msp --field-selector involvedObject.name=<pod> --sort-by=.lastTimestamp
+# proxy-side view of the request
+kubectl logs -n msp <pod> -c istio-proxy --since=20m | grep api/migrations
+```

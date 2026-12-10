@@ -1,3 +1,4 @@
+import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -8,9 +9,13 @@ import type {
   MigrationOutcomeSummary,
   MigrationSkipProvenance,
   PreflightResult,
+  PreflightCarriedSummary,
 } from './types';
-import { CATALOG_PRICE_OUTCOME_PREFIX, SKU_MATCH_WARNING_PREFIX } from './types';
+import { CATALOG_PRICE_OUTCOME_PREFIX, isSkuMatchWarning } from './types';
 import { sourceRowOf } from './catalogPricePlan';
+
+/** Ledger rows per round trip while counting retained history. */
+export const RETAINED_HISTORY_BATCH = 2000;
 
 /**
  * Builds operator-facing reports from the plan and the outcome ledger. All
@@ -150,6 +155,65 @@ export class MigrationReportService {
     })).sort((a, b) => a.sourceRow - b.sourceRow || (a.currency ?? '').localeCompare(b.currency ?? ''));
   }
 
+  /**
+   * Count persisted history, never the plan's promises. Failed rows contribute
+   * nothing.
+   *
+   * An import is as large as the history it carries, so this never reads a
+   * staged record's body: the projection keeps only the five values the count
+   * compares, and the scan walks the ledger in keyset batches so a
+   * million-comment job costs the same memory as a three-comment one.
+   */
+  async getRetainedHistory(migrationJobId: string): Promise<PreflightCarriedSummary> {
+    const total: PreflightCarriedSummary = { ticketsWithCreatedAt: 0, ticketsWithClosedAt: 0,
+      ticketsWithSourceNumber: 0, commentsWithCreatedAt: 0, commentsWithResolvableAuthor: 0 };
+    let cursor: string | null = null;
+    for (;;) {
+      const rows = await this.retainedHistoryBatch(migrationJobId, cursor);
+      const batch = summarizeRetainedHistory(rows);
+      for (const key of Object.keys(total) as Array<keyof PreflightCarriedSummary>) total[key] += batch[key];
+      if (rows.length < RETAINED_HISTORY_BATCH) return total;
+      cursor = rows[rows.length - 1].migration_staged_record_id as string;
+    }
+  }
+
+  private async retainedHistoryBatch(
+    migrationJobId: string,
+    cursor: string | null
+  ): Promise<Array<Record<string, unknown>>> {
+    const db = tenantDb(this.knex, this.tenant);
+    const query = db.table('migration_record_outcomes as o')
+      .join('migration_staged_records as s', function () {
+        this.on('s.tenant', 'o.tenant').andOn('s.migration_staged_record_id', 'o.migration_staged_record_id');
+      })
+      .leftJoin('tickets as t', function () {
+        this.on('t.tenant', 'o.tenant').andOn('t.ticket_id', 'o.target_entity_id').andOnVal('s.entity_type', 'tickets');
+      })
+      .leftJoin('external_entity_links as l', function () {
+        this.on('l.tenant', 'o.tenant').andOn('l.entity_id', 't.ticket_id')
+          .andOnVal('l.entity_type', 'ticket').andOnVal('l.relationship', 'origin');
+      })
+      .leftJoin('comments as c', function () {
+        this.on('c.tenant', 'o.tenant').andOn('c.comment_id', 'o.target_entity_id').andOnVal('s.entity_type', 'ticket_comments');
+      })
+      .where('o.migration_job_id', migrationJobId)
+      .whereIn('s.entity_type', ['tickets', 'ticket_comments'])
+      .distinctOn('o.migration_staged_record_id')
+      .orderBy('o.migration_staged_record_id').orderBy('o.attempt', 'desc').orderBy('o.created_at', 'desc')
+      .limit(RETAINED_HISTORY_BATCH)
+      .select('o.migration_staged_record_id', 's.entity_type', 'o.action',
+        // Only the carried values, never the ticket description or comment body.
+        this.knex.raw(`jsonb_build_object(
+          'created_at', s.payload ->> 'created_at',
+          'closed_at', s.payload ->> 'closed_at',
+          'source_ticket_number', s.payload ->> 'source_ticket_number',
+          'author_package_record_id', s.payload ->> 'author_package_record_id',
+          'author_name', s.payload ->> 'author_name') as payload`),
+        this.knex.raw('t.entered_at::text as entered_at'), this.knex.raw('t.closed_at::text as closed_at'),
+        'l.external_id', this.knex.raw('c.created_at::text as comment_created_at'), 'c.contact_id', 'c.actor_display_name');
+    return cursor ? query.where('o.migration_staged_record_id', '>', cursor) : query;
+  }
+
   async getOutcomeSummary(migrationJobId: string): Promise<MigrationOutcomeSummary[]> {
     const db = tenantDb(this.knex, this.tenant);
     const rows = await db
@@ -243,6 +307,9 @@ export class MigrationReportService {
       targetEntityType: row.target_entity_type,
       targetEntityId: row.target_entity_id,
       errors: typeof row.errors === 'string' ? JSON.parse(row.errors) : (row.errors ?? []),
+      // A record that applied but lost something (a source date the model
+      // refused, a source number already claimed) says so here.
+      warnings: this.parseWarnings(row.warnings),
       createdAt: new Date(row.created_at).toISOString(),
       claimedBy: this.claimFor(row, migrationJobId, currentPackageSha256),
     }));
@@ -332,7 +399,7 @@ export class MigrationReportService {
       migrationJobId: String(row.claimed_by_job_id as string),
       sourceFileName: (row.claimed_by_source_file_name as string | null) ?? null,
       samePackage: this.samePackage(row, currentJobId, currentPackageSha256),
-      matchReason: this.parseWarnings(row.warnings).some((w) => w.startsWith(SKU_MATCH_WARNING_PREFIX))
+      matchReason: this.parseWarnings(row.warnings).some(isSkuMatchWarning)
         ? ('sku_match' as const)
         : null,
     };
@@ -358,4 +425,26 @@ export class MigrationReportService {
       ...rows.map((row) => headers.map((header) => escape(row[header])).join(',')),
     ].join('\n');
   }
+}
+
+/** Compare instants rather than timestamp spellings (UTC and offsets are equivalent). */
+export function summarizeRetainedHistory(rows: Array<Record<string, any>>): PreflightCarriedSummary {
+  const result: PreflightCarriedSummary = { ticketsWithCreatedAt: 0, ticketsWithClosedAt: 0,
+    ticketsWithSourceNumber: 0, commentsWithCreatedAt: 0, commentsWithResolvableAuthor: 0 };
+  const sameDate = (source: unknown, saved: unknown) => Boolean(source && saved)
+    && compareHistoricalTimestamps(source as string, saved as string | Date) === 0;
+  for (const row of rows) {
+    if (row.action === 'failed') continue;
+    const source = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    if (row.entity_type === 'tickets') {
+      if (sameDate(source.created_at, row.entered_at)) result.ticketsWithCreatedAt++;
+      if (sameDate(source.closed_at, row.closed_at)) result.ticketsWithClosedAt++;
+      if (source.source_ticket_number?.trim() && source.source_ticket_number.trim() === row.external_id) result.ticketsWithSourceNumber++;
+    } else {
+      if (sameDate(source.created_at, row.comment_created_at)) result.commentsWithCreatedAt++;
+      if (row.comment_created_at && ((source.author_package_record_id && row.contact_id)
+        || (source.author_name?.trim() && source.author_name.trim() === row.actor_display_name))) result.commentsWithResolvableAuthor++;
+    }
+  }
+  return result;
 }

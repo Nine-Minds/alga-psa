@@ -31,6 +31,14 @@ export const BUILT_IN_EXTERNAL_SYSTEM_KEY_PATTERN = /^[a-z0-9_]+$/;
 export const CUSTOM_EXTERNAL_SYSTEM_KEY_PREFIX = 'custom:';
 export const CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN = /^custom:[a-z0-9_]+$/;
 
+/**
+ * Built-in system an importer records a migrated record's original identity
+ * under: `realm` is the source system (the manifest's `source_system`) and
+ * `external_id` is the number the source PSA showed a human. The source system
+ * and account namespace in `external_parent_id` scope its unique identity.
+ */
+export const PSA_IMPORT_EXTERNAL_SYSTEM_KEY = 'psa_import';
+
 export interface ExternalSystemActor {
   id?: string | null;
   handle?: string | null;
@@ -42,12 +50,18 @@ export interface ExternalSystemDefinition {
   /** Registry key: a built-in key or `custom:<slug>`. */
   key: string;
   label: string;
+  /** Built-in label in the features/tickets namespace, when localized. */
+  labelKey?: string;
   /** lucide icon export name; the UI resolves it to a component. */
   icon: string;
-  /** `{realm}` and `{external_id}` placeholders. Absent means a URL is required. */
+  /** `{realm}` and `{external_id}` placeholders. Absent requires a URL unless allowTextIdentity is set. */
   urlTemplate?: string;
+  /** Retained identities can remain useful after the source system is retired. */
+  allowTextIdentity?: boolean;
   /** Human label for the realm field, e.g. 'Repository', 'Server'. */
   realmLabel?: string;
+  /** Built-in realm label in the features/tickets namespace. */
+  realmLabelKey?: string;
   /** How an origin link for this system maps to the ticket origin badge. */
   originCategory: TicketOriginDisplay;
 }
@@ -111,6 +125,18 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     originCategory: 'other',
   },
   {
+    // No urlTemplate: a migrated ticket's old number is a label, not a
+    // reachable address — the source PSA is usually switched off by then.
+    key: PSA_IMPORT_EXTERNAL_SYSTEM_KEY,
+    allowTextIdentity: true,
+    label: 'Previous PSA',
+    labelKey: 'externalLinks.previousPsa',
+    icon: 'ArrowLeftRight',
+    realmLabel: 'Source system',
+    realmLabelKey: 'externalLinks.fields.sourceSystem',
+    originCategory: 'other',
+  },
+  {
     key: 'generic',
     label: 'External Reference',
     icon: 'Link',
@@ -131,7 +157,9 @@ export interface ITenantExternalSystem {
 /** Deliberately excludes internal link identifiers, actor data, and metadata. */
 export interface PortalTicketExternalLink {
   label: string;
-  url: string;
+  labelKey?: string;
+  externalId?: string;
+  url: string | null;
 }
 
 export interface IExternalEntityLink {

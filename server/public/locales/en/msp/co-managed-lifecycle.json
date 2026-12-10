@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Loading…",
+    "loading": "Loading archives…",
     "denied": "You do not have permission to view this archive.",
     "empty": "No archives yet. One is created when a relationship ends.",
     "unknownClient": "Unnamed client",
@@ -59,7 +59,34 @@
       "integrityFailed": "Source attachment failed integrity verification"
     },
     "retentionFailuresHeading": "Attachments not retained",
-    "retentionFailed": "Attachment not retained: {{reason}}"
+    "retentionFailed": "Attachment not retained: {{reason}}",
+    "title": "Co-managed archive",
+    "description": "A read-only record of co-managed relationships that have ended: what was shared with each client, kept after access closes.",
+    "backToOverview": "Co-managed IT",
+    "backToList": "All archives",
+    "opening": "Opening…",
+    "loadingMore": "Loading…",
+    "emptyTitle": "No archives yet",
+    "notRetainedHeading": "Not included in this archive",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Comment",
+      "privateConversation": "Private comment",
+      "handoff": "Escalation",
+      "time": "Time entry",
+      "workAudit": "Change",
+      "workSnapshot": "Snapshot"
+    },
+    "recordSubtitle": "Archived {{sealed}} · Records up to {{date}} · Read-only",
+    "untitledTicket": "Ticket",
+    "groupCount_one": "{{count}} record",
+    "groupCount_other": "{{count}} records",
+    "recordSubtitleSameDay": "Archived {{sealed}} · Read-only",
+    "missingTitle": "Archive record not found",
+    "missing": "This archive record does not exist or is not available to this workspace.",
+    "loadError": "The archive could not be loaded. Reload the page to try again."
   },
   "seatEnd": {
     "title": "End the seat arrangement for {{name}}?",

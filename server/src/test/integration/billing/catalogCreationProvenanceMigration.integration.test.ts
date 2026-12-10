@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 
-const migration = require('../../../../migrations/20261204130000_catalog_creation_provenance.cjs');
+const migration = require('../../../../migrations/20261210120700_catalog_creation_provenance.cjs');
 
 let db: Knex;
 

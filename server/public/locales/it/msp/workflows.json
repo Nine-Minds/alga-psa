@@ -741,6 +741,7 @@
       "pauseTitle": "Attivo: i nuovi eventi avviano esecuzioni. Fai clic per metterlo in pausa.",
       "pausedBadge": "In pausa",
       "activeBadge": "Attivo",
+      "autoPausedTitle": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}). Fai clic per attivarlo.",
       "runPausedReason": "In pausa: riprendi il workflow per eseguirlo.",
       "pauseTitleDate": "Attivo: le esecuzioni partono nelle date osservate da questo workflow. Fai clic per metterlo in pausa.",
       "resumeTitleDate": "In pausa: le date osservate non avviano esecuzioni. Fai clic per attivarlo.",
@@ -1100,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {
@@ -1287,6 +1292,10 @@
           "label": "Ticket",
           "description": "Azioni ticket"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Seleziona i dispositivi che soddisfano una condizione, ad esempio patch in sospeso o un ultimo collegamento non recente."
+        },
         "contact": {
           "label": "Contatto",
           "description": "Azioni contatto"
@@ -1314,6 +1323,10 @@
         "crm": {
           "label": "CRM",
           "description": "Azioni CRM"
+        },
+        "activities": {
+          "label": "Attività",
+          "description": "Risolvi i gruppi di attività degli utenti e archivia al loro interno attività come i ticket."
         },
         "transform": {
           "label": "Trasforma",
@@ -1395,6 +1408,7 @@
       "autoPauseFailureRate": "Pausa automatica sul tasso di errore",
       "failureRateThreshold": "Soglia del tasso di errore",
       "minRunsBeforeAutoPause": "Esecuzioni minime prima della pausa automatica",
+      "autoPausedNotice": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}).",
       "resizeHint": "Trascina per ridimensionare. Fai doppio clic per allargare o restringere."
     },
     "trigger": {

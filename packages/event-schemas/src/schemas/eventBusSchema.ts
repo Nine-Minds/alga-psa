@@ -10,6 +10,7 @@ import {
   quoteSupersededEventPayloadSchema,
   quoteCancelledEventPayloadSchema,
 } from './domain/quoteEventSchemas';
+import { serviceRequestSubmittedEventPayloadSchema } from './domain/serviceRequestEventSchemas';
 import { z } from 'zod';
 import { collaborationActorPayloadIssue, collaborationActorReferenceSchema } from './collaborationActorSchemas';
 import { actorTypeSchema } from './domain/commonEventPayloadSchemas';
@@ -74,6 +75,7 @@ import {
   paymentFailedEventPayloadSchema,
   paymentRecordedEventPayloadSchema,
   paymentRefundedEventPayloadSchema,
+  paymentReversedEventPayloadSchema,
   prepaidBalanceAlertScanRequestedEventPayloadSchema,
   prepaidBlockUsageChangedEventPayloadSchema,
   recurringBillingRunCompletedEventPayloadSchema,
@@ -145,6 +147,7 @@ import {
   surveyReminderSentEventPayloadSchema,
   surveyResponseReceivedEventPayloadSchema,
   surveySentEventPayloadSchema,
+  workflowInAppNotificationCreatedEventPayloadSchema,
 } from './domain/communicationsEventSchemas';
 import {
   externalMappingChangedEventPayloadSchema,
@@ -366,6 +369,7 @@ const CORE_EVENT_TYPES = [
   'PAYMENT_APPLIED',
   'PAYMENT_FAILED',
   'PAYMENT_REFUNDED',
+  'PAYMENT_REVERSED',
   'CREDIT_NOTE_CREATED',
   'CREDIT_NOTE_APPLIED',
   'CREDIT_NOTE_VOIDED',
@@ -468,6 +472,7 @@ const CORE_EVENT_TYPES = [
   'SERVICE_REQUEST_SUBMISSION_CREATED',
   'SERVICE_REQUEST_SUBMISSION_UPDATED',
   'SERVICE_REQUEST_SUBMISSION_DELETED',
+  'SERVICE_REQUEST_SUBMITTED',
   'SERVICE_REQUEST_DEFINITION_CREATED',
   'SERVICE_REQUEST_DEFINITION_UPDATED',
   'SERVICE_REQUEST_DEFINITION_DELETED',
@@ -496,6 +501,8 @@ const CORE_EVENT_TYPES = [
   'NOTIFICATION_DELIVERED',
   'NOTIFICATION_FAILED',
   'NOTIFICATION_READ',
+  // Workflow in-app notification created in worker runtime; server subscriber broadcasts & pushes
+  'WORKFLOW_IN_APP_NOTIFICATION_CREATED',
 
   // Surveys/CSAT (legacy + domain expansion)
   'SURVEY_INVITATION_SENT',
@@ -1443,6 +1450,7 @@ export const CorePayloadSchemas = {
   PAYMENT_APPLIED: paymentAppliedEventPayloadSchema,
   PAYMENT_FAILED: paymentFailedEventPayloadSchema,
   PAYMENT_REFUNDED: paymentRefundedEventPayloadSchema,
+  PAYMENT_REVERSED: paymentReversedEventPayloadSchema,
   CREDIT_NOTE_CREATED: creditNoteCreatedEventPayloadSchema,
   CREDIT_NOTE_APPLIED: creditNoteAppliedEventPayloadSchema,
   CREDIT_NOTE_VOIDED: creditNoteVoidedEventPayloadSchema,
@@ -1545,6 +1553,7 @@ export const CorePayloadSchemas = {
   SERVICE_REQUEST_SUBMISSION_CREATED: ServiceRequestSubmissionEventPayloadSchema,
   SERVICE_REQUEST_SUBMISSION_UPDATED: ServiceRequestSubmissionEventPayloadSchema,
   SERVICE_REQUEST_SUBMISSION_DELETED: ServiceRequestSubmissionEventPayloadSchema,
+  SERVICE_REQUEST_SUBMITTED: serviceRequestSubmittedEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_CREATED: ServiceRequestDefinitionEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_UPDATED: ServiceRequestDefinitionEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_DELETED: ServiceRequestDefinitionEventPayloadSchema,
@@ -1573,6 +1582,7 @@ export const CorePayloadSchemas = {
   NOTIFICATION_DELIVERED: notificationDeliveredEventPayloadSchema,
   NOTIFICATION_FAILED: notificationFailedEventPayloadSchema,
   NOTIFICATION_READ: notificationReadEventPayloadSchema,
+  WORKFLOW_IN_APP_NOTIFICATION_CREATED: workflowInAppNotificationCreatedEventPayloadSchema,
 
   // Surveys/CSAT (legacy + domain expansion)
   SURVEY_INVITATION_SENT: SurveyInvitationSentPayloadSchema,
@@ -1788,6 +1798,7 @@ export type InventoryTransferDispatchedEvent = z.infer<typeof EventSchemas.INVEN
 export type InventoryTransferReceivedEvent = z.infer<typeof EventSchemas.INVENTORY_TRANSFER_RECEIVED>;
 export type InventoryCountSubmittedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_SUBMITTED>;
 export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_APPROVED>;
+export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
 
 export type Event =
   {

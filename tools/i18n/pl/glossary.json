@@ -2216,9 +2216,12 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "A4",
+      "{{width}} × {{height}} mm",
       ",",
       "3CX",
       "Acme IT Solutions",
@@ -2366,7 +2369,15 @@
       "Plan",
       "Workflow",
       "status",
-      "{{actor}} • {{eventType}}"
+      "{{actor}} • {{eventType}}",
+      "MacBook Air 13\"",
+      "Dell Latitude 5450",
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}.",
+      "Action1",
+      "Region",
+      "Region: {{region}}"
     ],
     "caseInsensitive": [
       "api",

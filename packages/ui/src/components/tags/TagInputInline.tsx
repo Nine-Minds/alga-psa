@@ -14,6 +14,7 @@ interface TagInputInlineProps {
   id?: string;
   existingTags: ITag[];
   currentTags: ITag[];
+  onOpen?: () => void;
   onAddTag: (tagText: string) => Promise<void>;
   placeholder?: string;
   className?: string;
@@ -27,6 +28,7 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
   existingTags,
   currentTags,
   onAddTag,
+  onOpen,
   placeholder,
   className = '',
   size = 'md',
@@ -115,7 +117,10 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
       <Button
         id={`${id}-button`}
         type="button"
-        onClick={() => setIsEditing(true)}
+        onClick={() => {
+            setIsEditing(true);
+            onOpen?.();
+          }}
         className={`text-gray-500 hover:text-gray-700 ${sizeConfig.buttonClass}`}
         variant="icon"
         size="icon"

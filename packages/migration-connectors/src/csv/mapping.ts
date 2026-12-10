@@ -9,8 +9,8 @@ import { parseSpreadsheet } from './parse';
 type AliasTable = Record<string, string>;
 
 /**
- * Asset aliases, keyed by normalized header. Preserves the legacy asset
- * spellings; the dead `asset tag` entry is deliberately not carried over.
+ * Asset aliases, keyed by normalized header. Preserves legacy asset spellings
+ * and maps `asset_tag` / `asset tag` onto the canonical `asset_tag` column.
  */
 const ASSET_ALIASES: AliasTable = {
   asset_type: 'asset_type_name',
@@ -18,6 +18,7 @@ const ASSET_ALIASES: AliasTable = {
   hostname: 'name',
   serial_number: 'serial_number',
   serial: 'serial_number',
+  asset_tag: 'asset_tag',
 };
 
 /**
@@ -204,6 +205,25 @@ const CATALOG_PRICE_ALIASES: AliasTable = {
   rate: 'rate_minor',
 };
 
+/**
+ * Ticket aliases. The source system's own number is a different thing from
+ * Alga's `ticket_number` (which stays under model control), so the familiar
+ * spellings resolve to `source_ticket_number`.
+ */
+const TICKET_ALIASES: AliasTable = {
+  ticket_number: 'source_ticket_number',
+  ticket_no: 'source_ticket_number',
+  ticket_id: 'source_ticket_number',
+  number: 'source_ticket_number',
+  case_number: 'source_ticket_number',
+  subject: 'title',
+  summary: 'title',
+  description: 'description',
+  status: 'status_name',
+  priority: 'priority_name',
+  category: 'category_name',
+};
+
 const ENTITY_ALIASES: Partial<Record<AmpEntityType, AliasTable>> = {
   assets: ASSET_ALIASES,
   contacts: CONTACT_ALIASES,
@@ -211,6 +231,7 @@ const ENTITY_ALIASES: Partial<Record<AmpEntityType, AliasTable>> = {
   products: PRODUCT_ALIASES,
   services: SERVICE_ALIASES,
   catalog_prices: CATALOG_PRICE_ALIASES,
+  tickets: TICKET_ALIASES,
   vendor_products: VENDOR_PRODUCT_ALIASES,
 };
 

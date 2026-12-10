@@ -6,6 +6,9 @@ export {
   AMP_ENTITY_IDENTITY_COLUMNS,
   AMP_TABLE_COLUMNS,
   AMP_ENTITY_REFERENCES,
+  AMP_CONTENT_TABLES,
+  AMP_LINK_TARGETS,
+  AMP_POLYMORPHIC_REFERENCES,
   AMP_DIAGNOSTIC_SEVERITIES,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
@@ -23,6 +26,7 @@ export type { AmpLimits } from './limits';
 export {
   AMP_FORMAT_VERSION,
   AMP_COMPATIBILITY,
+  AMP_ADDITIVE_COLUMNS,
   parseFormatVersion,
   isSupportedFormatVersion,
   unsupportedVersionReason,
@@ -35,6 +39,8 @@ export {
   AMP_MANIFEST_SCHEMA,
   AMP_AUXILIARY_ROW_SCHEMAS,
 } from './jsonSchema';
+export { AMP_EXCLUSION_REASONS } from './types';
+export type { AmpExclusionReason } from './types';
 
 export type {
   AmpManifest,
@@ -52,6 +58,8 @@ export type {
   AmpExternalIdentifierRecord,
   AmpCustomFieldValueRecord,
   AmpPackageDiagnosticRecord,
+  AmpAttachmentRecord,
+  AmpExclusionRecord,
   AmpEntityRecordMap,
   AmpEntityRecord,
   AmpRecord,
@@ -59,3 +67,9 @@ export type {
   AmpAuxiliaryRows,
   AmpPackageRows,
 } from './types';
+
+export { AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
+export type { AmpWorkspaceEntity, WorkspaceField } from './workspace';
+export { orderAmpRecords } from './graph';
+export { AMP_CONTENT_COLUMNS, ampContentUri, parseAmpContentUri } from './content';
+export type { AmpContentReference } from './content';
