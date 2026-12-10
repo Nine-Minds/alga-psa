@@ -482,7 +482,7 @@
     "prdRefs": [
       "FR25"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F049",
@@ -492,7 +492,7 @@
     "prdRefs": [
       "FR26"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F050",
@@ -522,7 +522,7 @@
     "prdRefs": [
       "FR28"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F053",
@@ -532,7 +532,7 @@
     "prdRefs": [
       "FR25"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F054",

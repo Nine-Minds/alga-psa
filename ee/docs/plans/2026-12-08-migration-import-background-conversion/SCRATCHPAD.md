@@ -762,3 +762,38 @@ and dialog: **24 passed**. SDK and connector TypeScript checks passed.
 **NOT VERIFIED — missing provisioned mc3 application/Temporal namespace/worker
 and Postgres.** No real import, taskQueue/namespace logs or production-image
 2 CPU/2 GiB evidence can be claimed. No browser or operator environment used.
+
+## C09 — raised limits (2026-12-10, mc3)
+
+Set import limits to the approved 5,000,000 rows/entity and 20,000,000/package;
+format packageBytes stays 1 GiB. Workspace export has its own 500,000-row bound.
+Updated the security reference. The former 250 MB route cap was already absent
+in the phase-1 base: `rg AMP_MAX_PACKAGE_BYTES packages/jobs server/src/lib/migrations
+server/src/app/api/migrations` has no matches. The prepare handler calls
+`validateSystemArtifact(size)` before `StorageService.uploadStream`.
+
+Post-C08 local benchmark (Node 25.8.1, macOS; clean NODE_OPTIONS):
+`node --import tsx packages/migration-connectors/scripts/benchmarkConversion.ts
+--scale 4 --companies 500001 --stages generate,convert-stream
+--dir <worktree>/.amp-limits-benchmark-mc3 --memory-mb 768 --json`
+
+```
+generate: ok (217.3 MB over 6 files), 1040 ms
+convert-stream: ok (802001 rows), 70634 ms, peak RSS 692 MB, final heap 55.8 MB
+```
+
+Compared with 306,800 rows at 639.7 MB RSS/62.1 MB final heap, this supports
+keeping the proposed row ceilings without raising the thread heap. The 1 GiB
+format and 500 MiB default storage ceilings still bound disk artifacts. This is
+not confirmation of maximum-capacity throughput or disk headroom in production.
+T017's real 500,001-row package passes (14.74 seconds); count-boundary probes
+exercise rejection at both new ceilings. T019 export-bound regression passes.
+T018's opt-in `AMP_LARGE_PACKAGE_DB_TEST=1` integration writes a CSV, converts
+more than 500k rows to >250 MiB, stores/downloads/stages it and checks storage
+policy refusal. The handler unit test pins `package_too_large` from policy.
+
+**NOT VERIFIED — missing isolated Postgres/storage/application/Temporal slot:**
+T018 DB run, real needs_configuration transition, upload-session refusal in a
+running slot, and FR31 production-image 2 CPU/2 GiB limit confirmation. Existing
+upload-session policy tests remain the source-size coverage. No operator action
+or shared infrastructure was touched.

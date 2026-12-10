@@ -9,7 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 
-import { tenantDb } from '@alga-psa/db';
+import { StorageService } from '@alga-psa/storage/StorageService';
+import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
+import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertSpreadsheets, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
@@ -599,6 +602,35 @@ describe('AMP migration pipeline integration', () => {
     }
     await db?.destroy().catch(() => undefined);
   }, HOOK_TIMEOUT);
+
+  it.runIf(process.env.AMP_LARGE_PACKAGE_DB_TEST === '1')('T018 stores and stages a converted package beyond the former size and row caps', async () => {
+    const fixture = await createFixture();
+    const source = path.join(packageDir, 'large-mc3.csv');
+    const outputPath = path.join(packageDir, 'large-mc3.amp');
+    const out = fs.createWriteStream(source);
+    out.write('id,name\n');
+    for (let offset = 0; offset < 500_001; offset += 500) {
+      const batch = Array.from({ length: Math.min(500, 500_001 - offset) }, (_, n) => `${offset + n},${'Organization '.repeat(40)}\n`).join('');
+      if (!out.write(batch)) await new Promise<void>(resolve => out.once('drain', resolve));
+    }
+    await new Promise<void>((resolve, reject) => { out.once('error', reject); out.end(resolve); });
+    const converted = await convertSpreadsheets({ outputPath, namespace: `large:${fixture.tenantId}`, sourceSystem: 'csv', files: [{ entityType: 'organizations', path: source, mapping: { id: 'source_record_id', name: 'name' } }] }, packageDir);
+    expect(converted.valid).toBe(true);
+    const size = fs.statSync(outputPath).size;
+    const { maxFileSize } = await getUploadPolicy();
+    expect(size).toBeGreaterThan(250 * 1024 * 1024);
+    expect(size).toBeLessThan(maxFileSize);
+    await expect(validateSystemArtifact(maxFileSize + 1)).rejects.toThrow();
+    await runWithTenant(fixture.tenantId, async () => {
+      const stored = await StorageService.uploadStream(fixture.tenantId, fs.createReadStream(outputPath), 'large-mc3.amp', { size, mime_type: 'application/vnd.alga.amp+zip', uploaded_by_id: fixture.ownerUserId, origin: 'system-artifact' });
+      try {
+        const jobId = await createJob(fixture);
+        await withPackageFile(stored.file_id, packagePath => new MigrationStager(db, fixture.tenantId).stage(jobId, packagePath));
+        expect(await stagedCountsByEntity(fixture.tenantId, jobId)).toEqual({ organizations: 500_001 });
+        expect((await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: jobId }).first()).state).toBe('needs_configuration');
+      } finally { await StorageService.deleteFile(stored.file_id, fixture.ownerUserId); }
+    });
+  }, 900_000);
 
   it('stages, preflights ready, and applies every entity once', async () => {
     const fixture = await createFixture();

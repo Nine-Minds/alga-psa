@@ -203,6 +203,17 @@ describe('migration_prepare', () => {
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
   });
 
+  it('T018 records package_too_large when storage policy refuses the converted artifact', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    const { validateSystemArtifact } = await import('@alga-psa/storage/config/storage');
+    vi.mocked(validateSystemArtifact).mockRejectedValueOnce(new Error('Storage size limit exceeded'));
+    await runPrepare();
+    expect(hoisted.job).toMatchObject({ state: 'failed', failure_code: 'package_too_large' });
+    expect(hoisted.uploadStream).not.toHaveBeenCalled();
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
   it('persists the conversion notes of an accepted package, bounded, with their true count', async () => {
     hoisted.job = connectWiseJob('uploaded');
     const notes = Array.from({ length: 250 }, (_, index) => ({
