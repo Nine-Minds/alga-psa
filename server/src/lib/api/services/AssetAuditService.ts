@@ -4,7 +4,8 @@
  * The lifecycle lives in @alga-psa/assets so the MSP web surfaces and the v1
  * REST API drive the same code (packages cannot import server internals). This
  * adapter only translates the package's refusal codes into the API
- * middleware's NotFoundError / ConflictError, so v1 responses are unchanged.
+ * middleware's NotFoundError / ConflictError / ForbiddenError, so v1 responses
+ * map cleanly to HTTP status codes.
  */
 
 import { ServiceContext } from '@alga-psa/db';
@@ -16,7 +17,7 @@ import {
 } from '@alga-psa/assets/lib/audits/service';
 import { isAssetAuditError } from '@alga-psa/assets/lib/audits/errors';
 import type { AssetAuditListFilters, AssetAuditRecord } from '@alga-psa/types';
-import { ConflictError, NotFoundError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError } from '../middleware/apiMiddleware';
 import type { CreateAssetAuditData, MarkAssetAuditItemData } from '../schemas/assetAudit';
 
 export type {
@@ -34,7 +35,13 @@ async function mapErrors<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (isAssetAuditError(error)) {
-      throw error.code === 'conflict' ? new ConflictError(error.message) : new NotFoundError(error.message);
+      if (error.code === 'conflict') {
+        throw new ConflictError(error.message);
+      }
+      if (error.code === 'permission_denied') {
+        throw new ForbiddenError(error.message);
+      }
+      throw new NotFoundError(error.message);
     }
     throw error;
   }
