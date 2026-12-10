@@ -55,6 +55,8 @@ export type TeamsGraphCredentialValidationResult = Awaited<ReturnType<EeTeamsDia
 export type TeamsGraphPermissionsProbeResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['probeTeamsGraphPermissionsImpl']>>;
 export type TeamsBotConnectorValidationResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsBotConnectorImpl']>>;
 export type TeamsChannelBotReadinessResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsChannelBotReadinessImpl']>>;
+export type TeamsDiagnosticChannelsResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['listTeamsDiagnosticChannelsImpl']>>;
+export type TeamsDiagnosticChannel = TeamsDiagnosticChannelsResult['channels'][number];
 
 // F060/F061 observability read pages.
 export type TeamsDeliveriesPage = Awaited<ReturnType<EeTeamsDiagnosticsActions['listTeamsDeliveriesImpl']>>;
@@ -698,6 +700,25 @@ export const sendTeamsTestMessage = withAuth(async (
 
   const actions = await loadEeTeamsActions();
   return actions.sendTeamsTestMessageImpl(user, { tenant }, input);
+});
+
+export const listTeamsDiagnosticChannels = withAuth(async (
+  user,
+  { tenant },
+  input: Record<string, never> = {}
+): Promise<TeamsDiagnosticChannelsResult> => {
+  const availability = await getTeamsAvailability({ tenantId: tenant, userId: (user as any)?.user_id });
+  if (availability.enabled === false) {
+    return {
+      status: 'profile_not_ready',
+      channels: [],
+      remediation: null,
+      errorMessage: availability.message,
+    };
+  }
+
+  const actions = await loadEeTeamsActions();
+  return actions.listTeamsDiagnosticChannelsImpl(user, { tenant }, input);
 });
 
 export const sendTeamsTestChannelCardAction = withAuth(async (

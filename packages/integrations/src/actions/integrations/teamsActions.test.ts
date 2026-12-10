@@ -183,6 +183,7 @@ vi.mock('./providerReadiness', () => ({
 import {
   getTeamsIntegrationExecutionState,
   getTeamsIntegrationStatus,
+  listTeamsDiagnosticChannels,
   runTeamsDiagnostics,
   saveTeamsIntegrationSettings,
   sendTeamsTestChannelCardAction,
@@ -289,6 +290,7 @@ describe('Teams integration actions', () => {
       channelId: '19:chan-ce@thread.tacv2',
     });
     const channelReadiness = await validateTeamsChannelBotReadiness();
+    const diagnosticChannels = await listTeamsDiagnosticChannels();
     expect(channelCard).toEqual({
       status: 'skipped',
       reason: 'ee_unavailable',
@@ -300,6 +302,12 @@ describe('Teams integration actions', () => {
       reason: 'feature_disabled',
       message: 'Microsoft Teams integration is only available in Enterprise Edition.',
       installedChannelCount: 0,
+    });
+    expect(diagnosticChannels).toEqual({
+      status: 'profile_not_ready',
+      channels: [],
+      remediation: null,
+      errorMessage: 'Microsoft Teams integration is only available in Enterprise Edition.',
     });
     expect(hasPermissionMock).not.toHaveBeenCalled();
   });

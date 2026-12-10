@@ -3893,7 +3893,11 @@
           "saveChanges": "Zapisz zmiany",
           "saveDraft": "Zapisz wersję roboczą",
           "saving": "Zapisywanie...",
-          "teamsActive": "Teams aktywne"
+          "teamsActive": "Teams aktywne",
+          "changeStatus": {
+            "label": "Zmień status",
+            "description": "Zezwalaj na szybkie akcje zmiany statusu zgłoszenia."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3901,7 +3905,7 @@
             "label": "Powiadomienia o aktywności"
           },
           "channelBot": {
-            "description": "Zezwalaj botowi na odpowiadanie, gdy zostanie wspomniany przez @ w kanałach zespołu. Odpowiedzi bota (w tym szczegóły zgłoszenia) są widoczne dla wszystkich członków kanału.",
+            "description": "Zezwalaj botowi odpowiadać na @wzmianki i publikować proaktywne interaktywne karty zgłoszeń na kanałach zespołu. Wiadomości kanału i szczegóły zgłoszeń są widoczne dla każdego członka kanału.",
             "label": "Bot w kanale"
           },
           "groupChatBot": {
@@ -3996,6 +4000,10 @@
           "slaRisk": {
             "description": "Powiadamiaj techników, gdy osiągane są progi ryzyka SLA.",
             "label": "Ryzyko SLA"
+          },
+          "newTicket": {
+            "label": "Nowe zgłoszenia",
+            "description": "Powiadamiaj techników o utworzeniu nowych zgłoszeń."
           }
         },
         "package": {
@@ -4101,6 +4109,48 @@
             "userLinkage": "Połącz swoje konto Microsoft w ustawieniach profilu.",
             "conversationReference": "Otwórz bota AlgaPSA w Teams i wyślij mu najpierw dowolną wiadomość, a następnie spróbuj ponownie.",
             "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny."
+          },
+          "channelReadiness": {
+            "title": "Gotowość kanałów i testowa karta zgłoszenia",
+            "description": "Zweryfikuj konfigurację bota kanału i uprawnienia Graph do wykrywania kanałów, a następnie wyślij testową interaktywną kartę zgłoszenia na kanał Teams.",
+            "check": "Sprawdź gotowość kanałów",
+            "checking": "Sprawdzanie...",
+            "error": "Nie udało się sprawdzić gotowości kanałów Teams",
+            "channelBotEnabled": "Bot kanału włączony",
+            "channelBotDisabled": "Bot kanału wyłączony",
+            "installedChannels": "{{count}} zainstalowanych kanałów",
+            "noInstalledChannels": "Brak zainstalowanych kanałów",
+            "permissionsTitle": "Uprawnienia Graph do wykrywania kanałów",
+            "remediationTitle": "Następne kroki"
+          },
+          "channelTest": {
+            "loadChannels": "Załaduj kanały",
+            "refreshChannels": "Odśwież kanały",
+            "loadingChannels": "Ładowanie kanałów...",
+            "channelLabel": "Docelowy kanał Teams",
+            "channelPlaceholder": "Wybierz kanał Teams",
+            "unnamedChannel": "Kanał Teams",
+            "sendButton": "Wyślij testową kartę zgłoszenia",
+            "sending": "Wysyłanie...",
+            "botInstalledBadge": "Bot zainstalowany",
+            "notInstalledBadge": "Aplikacja nie jest zainstalowana",
+            "notInstalledHint": "Zainstaluj aplikację AlgaPSA Teams w tym zespole przed publikowaniem proaktywnych kart zgłoszeń na tym kanale.",
+            "empty": "Nie znaleziono jeszcze żadnych kanałów Teams. Zainstaluj aplikację AlgaPSA w zespole lub przyznaj uprawnienia Team.ReadBasic.All i Channel.ReadBasic.All, a następnie odśwież kanały.",
+            "errors": {
+              "loadChannels": "Nie udało się załadować kanałów Microsoft Teams",
+              "sendCard": "Nie udało się wysłać testowej karty zgłoszenia Teams"
+            },
+            "result": {
+              "sent": "Wysłano testową kartę zgłoszenia Teams.",
+              "sentToChannel": "Wysłano testową kartę zgłoszenia Teams na kanał {{channel}}.",
+              "failed": "Wysyłanie testowej karty zgłoszenia Teams nie powiodło się.",
+              "integrationInactive": "Aktywuj integrację Teams przed wysłaniem testowej karty zgłoszenia.",
+              "capabilityDisabled": "Włącz funkcję bota kanału przed wysłaniem testowej karty zgłoszenia.",
+              "missingChannelId": "Wybierz kanał Teams przed wysłaniem testowej karty zgłoszenia.",
+              "duplicateDelivery": "Testowa karta zgłoszenia została pominięta jako duplikat.",
+              "eeUnavailable": "Integracja Microsoft Teams jest dostępna tylko w wersji Enterprise Edition.",
+              "skipped": "Testowa karta zgłoszenia Teams została pominięta."
+            }
           }
         },
         "meetings": {
@@ -4148,7 +4198,8 @@
             "permissionGranted": "Przyznano",
             "permissionMissing": "Brak",
             "bot": "Zweryfikuj łącznik Bot Framework",
-            "botOk": "Poświadczenia Bot Framework są prawidłowe ({{appId}})."
+            "botOk": "Poświadczenia Bot Framework są prawidłowe ({{appId}}).",
+            "channelDiscoveryTitle": "Uprawnienia wykrywania kanałów (dla powiadomień na kanałach Teams)"
           },
           "activationBlocked": "Zweryfikuj powyższy profil Microsoft przed aktywacją Teams.",
           "step": {
@@ -4222,7 +4273,8 @@
             "customer_reply": "Odpowiedź klienta",
             "approval_request": "Prośba o zatwierdzenie",
             "escalation": "Eskalacja",
-            "sla_risk": "Ryzyko SLA"
+            "sla_risk": "Ryzyko SLA",
+            "new_ticket": "Nowe zgłoszenie"
           }
         },
         "auditLog": {

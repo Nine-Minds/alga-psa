@@ -127,6 +127,7 @@ import {
   validateTeamsChannelBotReadinessImpl,
 } from '@alga-psa/ee-microsoft-teams/lib/actions/integrations/teamsSetupValidationActions';
 import {
+  listTeamsDiagnosticChannelsImpl,
   sendTeamsTestChannelCardImpl,
 } from '@alga-psa/ee-microsoft-teams/lib/actions/integrations/teamsDiagnosticsActions';
 import { TEAMS_CHANNEL_BOT_USER_ID } from '@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsConversationReferences';
@@ -657,6 +658,92 @@ describe('T012: Teams channel_bot readiness validation & test channel card actio
         providerMessageId: null,
       });
       expect(hoisted.sendTicketCardMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listTeamsDiagnosticChannelsImpl', () => {
+    it('enforces Teams settings permissions and blocks client-portal users', async () => {
+      hoisted.state.hasPermission = false;
+      await expect(
+        listTeamsDiagnosticChannelsImpl(ADMIN_USER, { tenant: TENANT })
+      ).rejects.toThrow('Forbidden');
+
+      hoisted.state.hasPermission = true;
+      await expect(
+        listTeamsDiagnosticChannelsImpl(CLIENT_USER, { tenant: TENANT })
+      ).rejects.toThrow('Forbidden');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('returns an inert profile_not_ready result with empty channels when Teams availability is disabled', async () => {
+      hoisted.state.availability = {
+        enabled: false,
+        reason: 'ce_unavailable',
+        message: 'Microsoft Teams integration is only available in Enterprise Edition.',
+      };
+
+      const result = await listTeamsDiagnosticChannelsImpl(ADMIN_USER, { tenant: TENANT });
+      expect(result).toEqual({
+        status: 'profile_not_ready',
+        channels: [],
+        remediation: null,
+        errorMessage: 'Microsoft Teams integration is only available in Enterprise Edition.',
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('delegates to discoverTeamsChannels and merges Graph channels with bot-installed channel references', async () => {
+      hoisted.state.channelReferences = [makeTrustedChannelRef('19:chan-1@thread.tacv2')];
+      fetchMock
+        .mockResolvedValueOnce(
+          tokenResponse(mintJwt({ roles: ['Team.ReadBasic.All', 'Channel.ReadBasic.All'] }))
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ value: [{ id: 'team-1', displayName: 'Service Desk' }] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              value: [
+                { id: '19:chan-1@thread.tacv2', displayName: 'Triage', membershipType: 'standard' },
+                { id: '19:chan-2@thread.tacv2', displayName: 'Escalations', membershipType: 'standard' },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+
+      const result = await listTeamsDiagnosticChannelsImpl(ADMIN_USER, { tenant: TENANT });
+      expect(result).toEqual({
+        status: 'ok',
+        channels: [
+          {
+            channelId: '19:chan-2@thread.tacv2',
+            teamId: 'team-1',
+            teamName: 'Service Desk',
+            channelName: 'Escalations',
+            displayName: 'Service Desk / Escalations',
+            membershipType: 'standard',
+            botInstalled: false,
+            source: 'graph',
+          },
+          {
+            channelId: '19:chan-1@thread.tacv2',
+            teamId: 'team-1',
+            teamName: 'Service Desk',
+            channelName: 'Triage',
+            displayName: 'Service Desk / Triage',
+            membershipType: 'standard',
+            botInstalled: true,
+            source: 'graph_and_bot',
+          },
+        ],
+        remediation: null,
+        errorMessage: null,
+      });
     });
   });
 });

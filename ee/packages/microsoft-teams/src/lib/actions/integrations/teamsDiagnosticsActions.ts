@@ -31,7 +31,13 @@ import {
 } from '../../teams/bot/teamsBotCredentials';
 import type { TeamsBotResponseActivity } from '../../teams/bot/teamsBotHandler';
 import { getTeamsAvailability } from '../../teams/teamsAvailability';
-import { normalizeTeamsDisplayLabel } from '../../teams/teamsChannelDiscovery';
+import {
+  discoverTeamsChannels,
+  normalizeTeamsDisplayLabel,
+  type DiscoverTeamsChannelsResult,
+  type TeamsChannelDiscoveryRemediation,
+  type TeamsDiscoveredChannel,
+} from '../../teams/teamsChannelDiscovery';
 import { resolveTeamsRecordingsWebhookUrl } from '../../meetings/artifactSubscriptions';
 
 type TeamsTestMessageSkipReason =
@@ -1096,6 +1102,36 @@ export async function sendTeamsTestChannelCardImpl(
   };
 }
 
+export type {
+  DiscoverTeamsChannelsResult,
+  TeamsChannelDiscoveryRemediation,
+  TeamsDiscoveredChannel,
+};
+
+export async function listTeamsDiagnosticChannelsImpl(
+  user: unknown,
+  { tenant }: { tenant: string },
+  _input: Record<string, never> = {}
+): Promise<DiscoverTeamsChannelsResult> {
+  await assertCanManageTeamsSettings(user as any);
+
+  const availability = await getTeamsAvailability({
+    tenantId: tenant,
+    userId: normalizeString((user as any)?.user_id),
+  });
+  if (availability.enabled === false) {
+    return {
+      status: 'profile_not_ready',
+      channels: [],
+      remediation: null,
+      errorMessage: availability.message,
+    };
+  }
+
+  return discoverTeamsChannels({ tenantId: tenant });
+}
+
+export const listTeamsDiagnosticChannels = withAuth(listTeamsDiagnosticChannelsImpl);
 export const sendTeamsTestMessage = withAuth(sendTeamsTestMessageImpl);
 export const sendTeamsTestChannelCardAction = withAuth(sendTeamsTestChannelCardImpl);
 export const runTeamsDiagnostics = withAuth(runTeamsDiagnosticsImpl);
