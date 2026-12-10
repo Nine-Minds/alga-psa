@@ -60,7 +60,7 @@
   {
     "id": "F008",
     "description": "Engine validates holders by item ownership: client-owned items accept contact, location and client holders of the item's client only; MSP-owned items accept contact, location and client holders of any client; user holders must be active MSP users; contacts not shared mailboxes; asset holders same client with no self or cycle",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A4"
     ]
@@ -68,7 +68,7 @@
   {
     "id": "F009",
     "description": "Engine resolves the effective contact through asset-holder chains and keeps assets.contact_name_id equal to it for the asset and every asset held by it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A5"
     ]
