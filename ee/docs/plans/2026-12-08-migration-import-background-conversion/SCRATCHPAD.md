@@ -1115,3 +1115,85 @@ Added the requested deployment caveat to the architecture guide: an old
 inspecting job with only a migration_stage delivery cannot be serviced after
 that handler is removed; without a prepare retry it is swept as abandoned and
 requires re-upload. Drain those in-flight preparations before deployment.
+
+## Review F2 — C11 follow-up (2026-12-10, mc3)
+
+Removed the all-payload self-reference branch from apply. A scratch SQLite graph
+is populated from 500-row keyset pages, using only IDs/edges; its FIFO dependency
+queue yields at most 25 IDs, then fetches only those staged payloads. The ledger
+still controls target creation in the same transactions. Cancel/interruption
+checks run while populating the graph and between ordered batches, and finally
+closes/removes the scratch DB on success, failure or early iterator return.
+Also paged the three later full-payload passes (deferred references, attachment
+owners, content rewriting) at 25 records and capped the reference cache at
+1,000 entries. Otherwise a large comment import would still exhaust memory
+after its primary entity pass. Native registration, heartbeat/retry policy,
+lock session and CE expiry remain unchanged.
+
+Focused server checks: 52 distinct tests passed across history planning, ordered
+staging, reference-cache eviction, apply lock, dispatch, preflight recovery and
+board-selection caching. The 1,201-comment test has parent IDs after children,
+asserts every SQL payload read has a bound, excludes another tenant, replays
+order after an interrupted iterator, and checks cancellation before graph load
+finishes. This is not a substitute for the DB ledger integration test. Worker
+build/alias rewriting and plain Node imports of both native handlers passed.
+
+Ran the emitted disk queue directly with Node 25.8.1 under
+`node --max-old-space-size=768 --input-type=module`: 1,500,000 comment IDs, half
+roots and half children, appended in batches of 500, consumed in batches of 25.
+Both indexes and queue use the production SQLite configuration. Sampled after
+every append/take; results in `.verification-mc3/review-order-memory.log`:
+
+```
+rows=1500000 batch=25 peakHeap=137777464 peakRss=447660032 wallMs=30710
+```
+
+This **graph-only microbenchmark** did not run in a 2 CPU/2 GiB container and
+neither queried Postgres nor performed domain writes. It is not FR31 or T015
+runtime verification. To reproduce after `npm run build:ts -w temporal-workflows`,
+run from the worktree root (the DB is removed on exit):
+
+```sh
+mkdir -p .verification-mc3/review-tmp
+TMPDIR="$PWD/.verification-mc3/review-tmp" node --max-old-space-size=768 --input-type=module <<'JS'
+import { openWritableDatabase } from './ee/temporal-workflows/dist/packages/migration-sdk/src/sqlite.js';
+import { SqliteRecordOrder } from './ee/temporal-workflows/dist/packages/migration-sdk/src/recordOrder.js';
+import { rmSync } from 'node:fs';
+const path = '.verification-mc3/review-tmp/order-mc3.sqlite';
+const db = openWritableDatabase(path), order = new SqliteRecordOrder(db);
+const count = 1500000, started = Date.now();
+let peakHeap = 0, peakRss = 0, processed = 0;
+const id = n => `comment-${String(n).padStart(7, '0')}`;
+const sample = () => { const m = process.memoryUsage(); peakHeap = Math.max(peakHeap, m.heapUsed); peakRss = Math.max(peakRss, m.rss); };
+try {
+  for (let base = 0; base < count; base += 500) {
+    order.append(Array.from({ length: 500 }, (_, offset) => ({ id: id(base + offset), parents: base + offset < count / 2 ? [] : [id(base + offset - count / 2)] })));
+    sample();
+  }
+  order.begin();
+  for (;;) { const batch = order.take(25); if (!batch.length) break; processed += batch.length; sample(); }
+  if (processed !== count) throw new Error(`Lost records: ${processed}`);
+  console.log({ rows: count, batch: 25, peakHeap, peakRss, wallMs: Date.now() - started });
+} finally { db.close(); rmSync(path, { force: true }); }
+JS
+```
+
+Prior runtime evidence (read, not rerun): `.verification-mc3/current/evidence.log`
+records worker PID 53361 killed after one committed identity, followed by PID
+53387 on activity attempt 2 after TIMEOUT_TYPE_HEARTBEAT, with six identities
+and clients=2, contacts=1, tickets=1, comments=1, assets=1. Namespace
+amp-verify-mc3, taskQueue alga-jobs; no server execution. CE pg-boss also completed.
+**NOT VERIFIED - missing provisioned Postgres/Temporal slot for current T015,
+full-scale preflight/apply memory and SIGKILL resume; missing browser slot for
+UI cancellation.** No browser, localhost:3000, external service or operator
+configuration was touched. No containers/databases were created; all new test
+and benchmark scratch data was removed. Nothing was pushed.
+
+Plan accounting: all original C08–C11 code/test artifacts and phase 1 route
+removals were already implemented. This round addresses review F1–F5, updates
+features/tests notes without treating implemented flags as runtime passes, and
+adds the deployment-window release note. Operator proposals (hosted storage,
+edition/direct-DB values, ephemeral disk review and Mission Control storage-path
+fix) remain unexecuted as requested. Full provisioned verification remains the
+explicit outstanding step; the existing organization-only benchmark cannot be
+represented as a measured full-scale ticket/comment preflight/apply result.

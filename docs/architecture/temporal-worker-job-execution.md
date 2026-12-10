@@ -231,6 +231,14 @@ and identity ledger entry shares a transaction; redelivery skips those records.
 Terminal errors are recorded by the handler and do not receive interruption
 retries. Exhausted workflows still reach `reconcileMigrationRunnerFailure`.
 User cancellation remains the persisted `cancel_requested_at` batch checkpoint.
+Self-referencing entities (including comment replies) are ordered through a
+disk-backed dependency queue built from 500-row pages; apply fetches at most
+25 payloads at a time. Cancellation is checked during graph construction too.
+Deferred references, attachment ownership and content finalization also use
+25-row pages. The reference cache retains at most 1,000 lookups; evicted entries
+resolve through the durable ledger again. Scratch ordering data is removed when
+the iterator finishes or is interrupted, with the existing temporary-directory
+sweep covering process death.
 CE invokes the same handler without activity cancellation options under pg-boss.
 
 Native apply needs `DB_HOST_ADMIN` and `DB_PORT_ADMIN` for the direct lock

@@ -436,7 +436,8 @@
     "prdRefs": [
       "FR21"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F2: self-reference ordering is disk-backed; apply and finalization payloads use 25-row pages, graph construction uses 500-row pages, and reference caching is capped at 1000 entries. Native registration and heartbeat policy unchanged."
   },
   {
     "id": "F044",
@@ -456,7 +457,8 @@
     "prdRefs": [
       "FR22"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review F2: bounded ordering replays deterministically after interruption; target writes and identity transactions unchanged. Prior slot SIGKILL recovery remains recorded; current full runtime retry is NOT VERIFIED - missing provisioned slot."
   },
   {
     "id": "F046",
@@ -467,7 +469,7 @@
       "FR22"
     ],
     "implemented": true,
-    "verificationNote": "Worker cancellation checkpoints implemented; UI cancellation remains NOT VERIFIED - missing provisioned browser slot (deferred to browser_check)."
+    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing provisioned browser slot."
   },
   {
     "id": "F047",

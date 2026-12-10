@@ -101,6 +101,8 @@ export class ApplierContext {
       return cached;
     }
 
+    // References are revisited through the durable ledger after eviction.
+    if (this.referenceCache.size >= 1000) this.referenceCache.clear();
     const db = tenantDb(trx, this.tenant);
     const staged = await db
       .table('migration_staged_records')

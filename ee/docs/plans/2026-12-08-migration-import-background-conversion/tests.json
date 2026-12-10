@@ -155,7 +155,7 @@
       "F046"
     ],
     "implemented": true,
-    "verificationNote": "Prior native runtime evidence: SIGKILL after one committed identity; heartbeat timeout, activity attempt 2 completed six identities without duplicates. See SCRATCHPAD C11. UI cancellation not verified; no runtime rerun this round."
+    "verificationNote": "Review F2: ordered-staging cancellation/replay and reference-cache regressions pass; lock/dispatch/preflight recovery/cache suites pass. 1500000-node graph microbenchmark at 768 MiB: peak sampled heap 137777464 bytes, RSS 447660032 bytes. Graph-only, not domain apply. Prior SIGKILL ledger recovery is in .verification-mc3/current/evidence.log. NOT VERIFIED - missing provisioned Postgres/Temporal/browser slot for this revision."
   },
   {
     "id": "T016",
