@@ -619,8 +619,53 @@ describe('T012: teamsChannelDiscovery & MicrosoftTeamsChatChannelProvider.listCh
       }),
       expect.objectContaining({
         channelId: rawIdChannel,
+        teamName: null,
+        channelName: null,
         displayName: 'Teams channel',
         botInstalled: true,
+      }),
+    ]);
+  });
+
+  it('does not let a raw thread ID on a canonical reference shadow a human-readable name from a secondary reference', async () => {
+    const channelId = '19:chan-merged@thread.tacv2';
+    hoisted.state.references = [
+      makeBotRef({
+        microsoftUserId: TEAMS_CHANNEL_BOT_USER_ID,
+        conversationId: channelId,
+        channelId,
+        teamName: '19:team-raw@thread.tacv2',
+        channelName: channelId,
+      }),
+      makeBotRef({
+        microsoftUserId: 'aad-user-secondary',
+        conversationId: `${channelId};messageid=42`,
+        channelId,
+        teamName: 'Service Desk',
+        channelName: 'Escalations',
+      }),
+    ];
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'graph-token' }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          value: [],
+          // Embedded credentials on same origin must also be ignored
+          '@odata.nextLink': 'https://user:pass@graph.microsoft.com/v1.0/groups?$skiptoken=bad',
+        })
+      );
+
+    const result = await discoverTeamsChannels({ tenantId: TENANT });
+    expect(result.status).toBe('ok');
+    expect(result.channels).toEqual([
+      expect.objectContaining({
+        channelId,
+        teamName: 'Service Desk',
+        channelName: 'Escalations',
+        displayName: 'Service Desk / Escalations',
+        botInstalled: true,
+        source: 'bot_reference',
       }),
     ]);
   });

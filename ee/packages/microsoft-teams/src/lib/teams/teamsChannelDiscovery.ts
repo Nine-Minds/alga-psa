@@ -146,6 +146,16 @@ function isPreferredChannelReference(
   return parseTimestampMs(candidate.lastActivityAt) > parseTimestampMs(existing.lastActivityAt);
 }
 
+const RAW_TEAMS_THREAD_ID_PATTERN = /^19:[^/\s]+@thread\.(tacv2|skype)(?:;.*)?$/i;
+
+function normalizeDisplayLabel(value: string | null | undefined): string | null {
+  const normalized = normalizeOptionalString(value);
+  if (!normalized || RAW_TEAMS_THREAD_ID_PATTERN.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
 function mergeChannelReferenceDisplayMetadata(
   primary: TeamsConversationReferenceRecord,
   secondary: TeamsConversationReferenceRecord
@@ -157,12 +167,12 @@ function mergeChannelReferenceDisplayMetadata(
       normalizeOptionalString(primary.teamAadGroupId) ??
       normalizeOptionalString(secondary.teamAadGroupId),
     teamName:
-      normalizeOptionalString(primary.teamName) ?? normalizeOptionalString(secondary.teamName),
+      normalizeDisplayLabel(primary.teamName) ?? normalizeDisplayLabel(secondary.teamName),
     channelId:
       normalizeOptionalString(primary.channelId) ?? normalizeOptionalString(secondary.channelId),
     channelName:
-      normalizeOptionalString(primary.channelName) ??
-      normalizeOptionalString(secondary.channelName),
+      normalizeDisplayLabel(primary.channelName) ??
+      normalizeDisplayLabel(secondary.channelName),
     tenantIdAad:
       normalizeOptionalString(primary.tenantIdAad) ??
       normalizeOptionalString(secondary.tenantIdAad),
@@ -203,16 +213,6 @@ export function deduplicateTrustedChannelReferences(
     channelId,
     reference,
   }));
-}
-
-const RAW_TEAMS_THREAD_ID_PATTERN = /^19:[^/\s]+@thread\.(tacv2|skype)(?:;.*)?$/i;
-
-function normalizeDisplayLabel(value: string | null | undefined): string | null {
-  const normalized = normalizeOptionalString(value);
-  if (!normalized || RAW_TEAMS_THREAD_ID_PATTERN.test(normalized)) {
-    return null;
-  }
-  return normalized;
 }
 
 export function formatTeamsChannelDisplayName(
@@ -291,8 +291,8 @@ function buildBotFallbackChannels(
 ): TeamsDiscoveredChannel[] {
   return sortDiscoveredChannels(
     botRefs.map(({ channelId, reference }) => {
-      const teamName = normalizeOptionalString(reference.teamName);
-      const channelName = normalizeOptionalString(reference.channelName);
+      const teamName = normalizeDisplayLabel(reference.teamName);
+      const channelName = normalizeDisplayLabel(reference.channelName);
       return {
         channelId,
         teamId: normalizeOptionalString(reference.teamId) ?? normalizeOptionalString(reference.teamAadGroupId),
@@ -323,8 +323,9 @@ function mergeDiscoveredAndBotChannels(
       continue;
     }
     const botRef = botByChannelId.get(entry.channelId) ?? null;
-    const teamName = entry.teamName ?? normalizeOptionalString(botRef?.teamName);
-    const channelName = entry.channelName ?? normalizeOptionalString(botRef?.channelName);
+    const teamName = normalizeDisplayLabel(entry.teamName) ?? normalizeDisplayLabel(botRef?.teamName);
+    const channelName =
+      normalizeDisplayLabel(entry.channelName) ?? normalizeDisplayLabel(botRef?.channelName);
     const teamId =
       normalizeOptionalString(entry.teamId) ??
       normalizeOptionalString(botRef?.teamId) ??
@@ -346,8 +347,8 @@ function mergeDiscoveredAndBotChannels(
     if (mergedByChannelId.has(channelId)) {
       continue;
     }
-    const teamName = normalizeOptionalString(reference.teamName);
-    const channelName = normalizeOptionalString(reference.channelName);
+    const teamName = normalizeDisplayLabel(reference.teamName);
+    const channelName = normalizeDisplayLabel(reference.channelName);
     mergedByChannelId.set(channelId, {
       channelId,
       teamId: normalizeOptionalString(reference.teamId) ?? normalizeOptionalString(reference.teamAadGroupId),
@@ -370,7 +371,12 @@ function resolveTrustedNextLink(nextLink: unknown, expectedOrigin: string): stri
   }
   try {
     const parsed = new URL(candidate);
-    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.origin !== expectedOrigin) {
+    if (
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.origin !== expectedOrigin ||
+      parsed.username ||
+      parsed.password
+    ) {
       logger.warn('[TeamsChannelDiscovery] Ignoring Microsoft Graph @odata.nextLink with untrusted origin', {
         expectedOrigin,
         receivedOrigin: parsed.origin,
