@@ -292,8 +292,17 @@
       "title": "Submissions",
       "empty": "No submissions yet for this definition.",
       "viewDetail": "View Detail",
+      "cancel": "Cancel request",
+      "delete": "Delete",
       "detailTitle": "Submission Detail",
       "submissionId": "Submission ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pending",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
       "requesterUser": "Requester User",
       "client": "Client",
       "contact": "Contact",
@@ -308,10 +317,20 @@
       "historyTitle": "History",
       "historyEmpty": "No history recorded for this submission.",
       "historyActor": "by {{actor}}",
+      "deleteDialog": {
+        "title": "Delete submission",
+        "message": "\"{{name}}\" will be permanently removed, along with its attachments and mapping runs. The requester will no longer see it. This cannot be undone.",
+        "confirm": "Delete submission"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "This request has a Stripe checkout in flight and must stay so the payment can be matched to it. Cancel the request instead.",
+        "licenseOrderLicenseIssued": "This request holds the issued license details and must stay. Cancel the request instead."
+      },
       "historyOperations": {
         "service_request_submission_created": "Submission created",
         "service_request_submission_execution_succeeded": "Execution succeeded",
         "service_request_submission_execution_failed": "Execution failed",
+        "service_request_submission_cancelled": "Submission cancelled",
         "service_request_submission_mapping_applied": "Answer mapping applied",
         "service_request_submission_mapping_field_applied": "Mapped field updated",
         "service_request_submission_mapping_field_failed": "Mapped field failed"
@@ -489,7 +508,9 @@
       "formBehaviorConfigUpdated": "Form behavior config updated",
       "visibilityConfigUpdated": "Visibility config updated",
       "audienceUpdated": "Audience updated",
-      "definitionDeleted": "Service request form deleted"
+      "definitionDeleted": "Service request form deleted",
+      "submissionCancelled": "Submission cancelled",
+      "submissionDeleted": "Submission deleted"
     },
     "error": {
       "loadFailed": "Failed to load service requests",
@@ -514,7 +535,9 @@
       "visibilityInvalid": "Invalid visibility JSON",
       "saveAllPartial": "Some sections couldn't be saved: {{sections}}",
       "audienceSaveFailed": "Failed to update audience",
-      "deleteFailed": "Failed to delete service request form"
+      "deleteFailed": "Failed to delete service request form",
+      "submissionCancelFailed": "Failed to cancel submission",
+      "submissionDeleteFailed": "Failed to delete submission"
     }
   },
   "designer": {

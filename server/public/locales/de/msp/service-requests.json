@@ -292,8 +292,17 @@
       "title": "Einreichungen",
       "empty": "Noch keine Einreichungen für diese Definition.",
       "viewDetail": "Details anzeigen",
+      "cancel": "Anfrage abbrechen",
+      "delete": "Löschen",
       "detailTitle": "Einreichungsdetails",
       "submissionId": "Einreichungs-ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "Ausstehend",
+        "succeeded": "Erfolgreich",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen"
+      },
       "requesterUser": "Anfragender Benutzer",
       "client": "Kunde",
       "contact": "Kontakt",
@@ -308,10 +317,20 @@
       "historyTitle": "Verlauf",
       "historyEmpty": "Für diese Einreichung wurde kein Verlauf aufgezeichnet.",
       "historyActor": "von {{actor}}",
+      "deleteDialog": {
+        "title": "Einreichung löschen",
+        "message": "„{{name}}“ wird mit allen Anhängen und Zuordnungsläufen dauerhaft entfernt. Die anfragende Person sieht die Einreichung dann nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+        "confirm": "Einreichung löschen"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Für diese Anfrage läuft ein Stripe-Checkout. Sie muss erhalten bleiben, damit die Zahlung ihr zugeordnet werden kann. Brechen Sie die Anfrage stattdessen ab.",
+        "licenseOrderLicenseIssued": "Diese Anfrage enthält die Daten der ausgestellten Lizenz und muss erhalten bleiben. Brechen Sie die Anfrage stattdessen ab."
+      },
       "historyOperations": {
         "service_request_submission_created": "Einreichung erstellt",
         "service_request_submission_execution_succeeded": "Ausführung erfolgreich",
         "service_request_submission_execution_failed": "Ausführung fehlgeschlagen",
+        "service_request_submission_cancelled": "Einreichung abgebrochen",
         "service_request_submission_mapping_applied": "Antwortzuordnung angewendet",
         "service_request_submission_mapping_field_applied": "Zugeordnetes Feld aktualisiert",
         "service_request_submission_mapping_field_failed": "Zugeordnetes Feld fehlgeschlagen"
@@ -489,7 +508,9 @@
       "formBehaviorConfigUpdated": "Formularverhalten-Konfiguration aktualisiert",
       "visibilityConfigUpdated": "Sichtbarkeitskonfiguration aktualisiert",
       "audienceUpdated": "Zielgruppe aktualisiert",
-      "definitionDeleted": "Service-Request-Formular gelöscht"
+      "definitionDeleted": "Service-Request-Formular gelöscht",
+      "submissionCancelled": "Einreichung abgebrochen",
+      "submissionDeleted": "Einreichung gelöscht"
     },
     "error": {
       "loadFailed": "Serviceanfragen konnten nicht geladen werden",
@@ -514,7 +535,9 @@
       "visibilityInvalid": "Ungültiges Sichtbarkeits-JSON",
       "saveAllPartial": "Einige Abschnitte konnten nicht gespeichert werden: {{sections}}",
       "audienceSaveFailed": "Zielgruppe konnte nicht aktualisiert werden",
-      "deleteFailed": "Service-Request-Formular konnte nicht gelöscht werden"
+      "deleteFailed": "Service-Request-Formular konnte nicht gelöscht werden",
+      "submissionCancelFailed": "Einreichung konnte nicht abgebrochen werden",
+      "submissionDeleteFailed": "Einreichung konnte nicht gelöscht werden"
     }
   },
   "designer": {

@@ -159,7 +159,8 @@
           "_default": "Solicitud de servicio: {{name}}",
           "pending": "Solicitud de servicio enviada: {{name}}",
           "succeeded": "Solicitud de servicio cumplida: {{name}}",
-          "failed": "Solicitud de servicio fallida: {{name}}"
+          "failed": "Solicitud de servicio fallida: {{name}}",
+          "cancelled": "Solicitud de servicio cancelada: {{name}}"
         },
         "appointment": {
           "_default": "Cita: {{name}}",

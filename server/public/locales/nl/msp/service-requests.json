@@ -292,8 +292,17 @@
       "title": "Inzendingen",
       "empty": "Nog geen inzendingen voor deze definitie.",
       "viewDetail": "Details bekijken",
+      "cancel": "Verzoek annuleren",
+      "delete": "Verwijderen",
       "detailTitle": "Inzendingsdetails",
       "submissionId": "Inzending-ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "In behandeling",
+        "succeeded": "Geslaagd",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd"
+      },
       "requesterUser": "Aanvragende gebruiker",
       "client": "Klant",
       "contact": "Contact",
@@ -308,10 +317,20 @@
       "historyTitle": "Geschiedenis",
       "historyEmpty": "Geen geschiedenis vastgelegd voor deze inzending.",
       "historyActor": "door {{actor}}",
+      "deleteDialog": {
+        "title": "Inzending verwijderen",
+        "message": "‘{{name}}’ wordt definitief verwijderd, samen met de bijlagen en toewijzingsruns. De aanvrager ziet de inzending niet meer. Dit kan niet ongedaan worden gemaakt.",
+        "confirm": "Inzending verwijderen"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Deze aanvraag heeft een Stripe-betaling in behandeling en moet bewaard blijven, zodat de betaling eraan kan worden gekoppeld. Annuleer de aanvraag in plaats daarvan.",
+        "licenseOrderLicenseIssued": "Deze aanvraag bevat de gegevens van de uitgegeven licentie en moet bewaard blijven. Annuleer de aanvraag in plaats daarvan."
+      },
       "historyOperations": {
         "service_request_submission_created": "Inzending aangemaakt",
         "service_request_submission_execution_succeeded": "Uitvoering geslaagd",
         "service_request_submission_execution_failed": "Uitvoering mislukt",
+        "service_request_submission_cancelled": "Inzending geannuleerd",
         "service_request_submission_mapping_applied": "Antwoordtoewijzing toegepast",
         "service_request_submission_mapping_field_applied": "Toegewezen veld bijgewerkt",
         "service_request_submission_mapping_field_failed": "Toegewezen veld mislukt"
@@ -489,7 +508,9 @@
       "formBehaviorConfigUpdated": "Configuratie formuliergedrag bijgewerkt",
       "visibilityConfigUpdated": "Zichtbaarheidsconfiguratie bijgewerkt",
       "audienceUpdated": "Doelgroep bijgewerkt",
-      "definitionDeleted": "Serviceaanvraagformulier verwijderd"
+      "definitionDeleted": "Serviceaanvraagformulier verwijderd",
+      "submissionCancelled": "Inzending geannuleerd",
+      "submissionDeleted": "Inzending verwijderd"
     },
     "error": {
       "loadFailed": "Serviceaanvragen konden niet worden geladen",
@@ -514,7 +535,9 @@
       "visibilityInvalid": "Ongeldige JSON voor zichtbaarheid",
       "saveAllPartial": "Sommige secties konden niet worden opgeslagen: {{sections}}",
       "audienceSaveFailed": "Doelgroep bijwerken mislukt",
-      "deleteFailed": "Serviceaanvraagformulier verwijderen mislukt"
+      "deleteFailed": "Serviceaanvraagformulier verwijderen mislukt",
+      "submissionCancelFailed": "Inzending annuleren mislukt",
+      "submissionDeleteFailed": "Inzending verwijderen mislukt"
     }
   },
   "designer": {

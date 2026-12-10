@@ -292,8 +292,17 @@
       "title": "Przesłane zgłoszenia",
       "empty": "Brak przesłanych zgłoszeń dla tej definicji.",
       "viewDetail": "Zobacz szczegóły",
+      "cancel": "Anuluj zgłoszenie",
+      "delete": "Usuń",
       "detailTitle": "Szczegóły przesłanego zgłoszenia",
       "submissionId": "ID przesłanego zgłoszenia",
+      "status": "Status",
+      "statuses": {
+        "pending": "Oczekuje",
+        "succeeded": "Zakończone",
+        "failed": "Nieudane",
+        "cancelled": "Anulowane"
+      },
       "requesterUser": "Zgłaszający użytkownik",
       "client": "Klient",
       "contact": "Kontakt",
@@ -308,10 +317,20 @@
       "historyTitle": "Historia",
       "historyEmpty": "Brak zarejestrowanej historii dla tego zgłoszenia.",
       "historyActor": "przez {{actor}}",
+      "deleteDialog": {
+        "title": "Usuń przesłane zgłoszenie",
+        "message": "„{{name}}” zostanie trwale usunięte wraz z załącznikami i przebiegami mapowania. Osoba zgłaszająca przestanie je widzieć. Tej operacji nie można cofnąć.",
+        "confirm": "Usuń przesłane zgłoszenie"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "To zgłoszenie ma trwającą płatność Stripe i musi zostać zachowane, aby można było do niego dopasować płatność. Zamiast tego anuluj zgłoszenie.",
+        "licenseOrderLicenseIssued": "To zgłoszenie zawiera dane wydanej licencji i musi zostać zachowane. Zamiast tego anuluj zgłoszenie."
+      },
       "historyOperations": {
         "service_request_submission_created": "Zgłoszenie utworzone",
         "service_request_submission_execution_succeeded": "Wykonanie powiodło się",
         "service_request_submission_execution_failed": "Wykonanie nie powiodło się",
+        "service_request_submission_cancelled": "Zgłoszenie anulowane",
         "service_request_submission_mapping_applied": "Zastosowano mapowanie odpowiedzi",
         "service_request_submission_mapping_field_applied": "Zaktualizowano zmapowane pole",
         "service_request_submission_mapping_field_failed": "Zmapowane pole nie powiodło się"
@@ -491,7 +510,9 @@
       "formBehaviorConfigUpdated": "Zaktualizowano konfigurację zachowania formularza",
       "visibilityConfigUpdated": "Zaktualizowano konfigurację widoczności",
       "audienceUpdated": "Odbiorcy zaktualizowani",
-      "definitionDeleted": "Formularz zgłoszenia usługi został usunięty"
+      "definitionDeleted": "Formularz zgłoszenia usługi został usunięty",
+      "submissionCancelled": "Przesłane zgłoszenie zostało anulowane",
+      "submissionDeleted": "Przesłane zgłoszenie zostało usunięte"
     },
     "error": {
       "loadFailed": "Nie udało się wczytać zgłoszeń serwisowych",
@@ -516,7 +537,9 @@
       "visibilityInvalid": "Nieprawidłowy JSON widoczności",
       "saveAllPartial": "Nie udało się zapisać niektórych sekcji: {{sections}}",
       "audienceSaveFailed": "Nie udało się zaktualizować odbiorców",
-      "deleteFailed": "Nie udało się usunąć formularza zgłoszenia usługi"
+      "deleteFailed": "Nie udało się usunąć formularza zgłoszenia usługi",
+      "submissionCancelFailed": "Nie udało się anulować przesłanego zgłoszenia",
+      "submissionDeleteFailed": "Nie udało się usunąć przesłanego zgłoszenia"
     }
   },
   "designer": {

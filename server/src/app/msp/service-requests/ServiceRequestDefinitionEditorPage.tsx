@@ -7,6 +7,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { Eye, PencilRuler, Trash2 } from 'lucide-react';
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
 import {
+  cancelServiceRequestDefinitionSubmissionAction,
+  deleteServiceRequestDefinitionSubmissionAction,
   getServiceRequestDefinitionSubmissionDetailAction,
   getServiceRequestDefinitionEditorDataAction,
   getServiceRequestTicketRoutingBoardDataAction,
@@ -27,6 +29,7 @@ import {
 } from './actions';
 import { DeleteServiceRequestDefinitionDialog } from './DeleteServiceRequestDefinitionDialog';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -75,6 +78,7 @@ import {
   normalizeBasicFormSchema,
   type BasicFormField,
 } from '../../../lib/service-requests/formSchema';
+import type { ServiceRequestSubmissionDeleteBlockedReasonCode } from '../../../lib/service-requests/providers/contracts';
 import {
   findUnknownServiceRequestTemplateTokens,
   getServiceRequestTemplateFields,
@@ -141,7 +145,7 @@ interface DefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: string | Date;
@@ -263,6 +267,36 @@ function translateValidationError(error: string, t: TFunction): string {
   return error;
 }
 
+/**
+ * A provider's refusal to lose a submission arrives as a code plus English prose. The map is
+ * a total Record over the union, so a new refusal cannot ship without a translated message;
+ * the server's English only shows if a locale file is missing the key.
+ */
+const SUBMISSION_DELETE_BLOCKED_KEY_MAP: Record<ServiceRequestSubmissionDeleteBlockedReasonCode, string> = {
+  LICENSE_ORDER_CHECKOUT_IN_FLIGHT: 'licenseOrderCheckoutInFlight',
+  LICENSE_ORDER_LICENSE_ISSUED: 'licenseOrderLicenseIssued',
+};
+
+function translateSubmissionDeleteBlocked(
+  result: { blockedReasonCode?: ServiceRequestSubmissionDeleteBlockedReasonCode; blockedReason?: string },
+  t: TFunction
+): string | null {
+  const mapped = result.blockedReasonCode
+    ? SUBMISSION_DELETE_BLOCKED_KEY_MAP[result.blockedReasonCode]
+    : undefined;
+  if (mapped) {
+    return t(`editor.submissions.deleteBlockedReasons.${mapped}`, {
+      defaultValue: result.blockedReason ?? '',
+    });
+  }
+  return result.blockedReason ?? null;
+}
+
+/** The submission's execution status in the reader's language; an unknown value reads as itself. */
+function submissionStatusLabel(status: string, t: TFunction): string {
+  return t(`editor.submissions.statuses.${status}`, { defaultValue: status });
+}
+
 function buildItilImpactOptions(t: TFunction): SelectOption[] {
   return ['1', '2', '3', '4', '5'].map((value) => ({
     value,
@@ -300,6 +334,9 @@ export default function ServiceRequestDefinitionEditorPage() {
   const [submissions, setSubmissions] = useState<DefinitionSubmissionRow[]>([]);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [selectedSubmissionDetail, setSelectedSubmissionDetail] = useState<DefinitionSubmissionDetail | null>(null);
+  // The submission whose lifecycle mutation is in flight, so only its own buttons go quiet.
+  const [submissionActionId, setSubmissionActionId] = useState<string | null>(null);
+  const [submissionPendingDelete, setSubmissionPendingDelete] = useState<DefinitionSubmissionRow | null>(null);
   const [workflowIdInput, setWorkflowIdInput] = useState('');
   const [workflowInputMappingText, setWorkflowInputMappingText] = useState('{}');
   const [basicsInput, setBasicsInput] = useState({
@@ -501,6 +538,61 @@ export default function ServiceRequestDefinitionEditorPage() {
         );
         setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
       }
+    }
+  };
+
+  const refreshSubmissionsList = async () => {
+    const definitionSubmissions = await listServiceRequestDefinitionSubmissionsAction(definitionId);
+    setSubmissions(definitionSubmissions as DefinitionSubmissionRow[]);
+  };
+
+  const handleCancelSubmission = async (submissionId: string) => {
+    setSubmissionActionId(submissionId);
+    try {
+      await cancelServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
+      toast.success(t('messages.success.submissionCancelled'));
+      await refreshSubmissionsList();
+      if (selectedSubmissionId === submissionId) {
+        const detail = await getServiceRequestDefinitionSubmissionDetailAction(
+          definitionId,
+          submissionId
+        );
+        setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
+      }
+    } catch (error) {
+      console.error('Failed to cancel service request submission', error);
+      toast.error(t('messages.error.submissionCancelFailed'));
+    } finally {
+      setSubmissionActionId(null);
+    }
+  };
+
+  const handleDeleteSubmission = async (submissionId: string) => {
+    setSubmissionActionId(submissionId);
+    try {
+      const result = await deleteServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
+      if (!result.deleted) {
+        // The provider that executed it refuses to lose the row, or it is already gone.
+        toast.error(
+          translateSubmissionDeleteBlocked(result, t) ?? t('messages.error.submissionDeleteFailed')
+        );
+        setSubmissionPendingDelete(null);
+        await refreshSubmissionsList();
+        return;
+      }
+      toast.success(t('messages.success.submissionDeleted'));
+      setSubmissionPendingDelete(null);
+      // The detail panel describes a row that no longer exists; drop it before reloading.
+      if (selectedSubmissionId === submissionId) {
+        setSelectedSubmissionDetail(null);
+        setSelectedSubmissionId(null);
+      }
+      await refreshSubmissionsList();
+    } catch (error) {
+      console.error('Failed to delete service request submission', error);
+      toast.error(t('messages.error.submissionDeleteFailed'));
+    } finally {
+      setSubmissionActionId(null);
     }
   };
 
@@ -1605,32 +1697,80 @@ export default function ServiceRequestDefinitionEditorPage() {
                   <div className="text-[rgb(var(--color-text-600))]">
                     {t('editor.submissions.submittedAtStatus', {
                       date: formatDate(new Date(submission.submitted_at), { dateStyle: 'medium', timeStyle: 'short' }),
-                      status: submission.execution_status,
+                      status: submissionStatusLabel(submission.execution_status, t),
                     })}
                   </div>
                 </div>
-                <Button
-                  id={`service-request-submission-detail-${submission.submission_id}`}
-                  variant="outline"
-                  onClick={async () => {
-                    const detail = await getServiceRequestDefinitionSubmissionDetailAction(
-                      definitionId,
-                      submission.submission_id
-                    );
-                    setSelectedSubmissionId(submission.submission_id);
-                    setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
-                  }}
-                >
-                  {t('editor.submissions.viewDetail')}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    id={`service-request-submission-detail-${submission.submission_id}`}
+                    variant="outline"
+                    onClick={async () => {
+                      const detail = await getServiceRequestDefinitionSubmissionDetailAction(
+                        definitionId,
+                        submission.submission_id
+                      );
+                      setSelectedSubmissionId(submission.submission_id);
+                      setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
+                    }}
+                  >
+                    {t('editor.submissions.viewDetail')}
+                  </Button>
+                  {submission.execution_status !== 'cancelled' && (
+                    <Button
+                      id={`service-request-submission-cancel-${submission.submission_id}`}
+                      variant="outline"
+                      disabled={submissionActionId === submission.submission_id}
+                      onClick={() => handleCancelSubmission(submission.submission_id)}
+                    >
+                      {t('editor.submissions.cancel')}
+                    </Button>
+                  )}
+                  <Button
+                    id={`service-request-submission-delete-${submission.submission_id}`}
+                    variant="destructive"
+                    disabled={submissionActionId === submission.submission_id}
+                    onClick={() => setSubmissionPendingDelete(submission)}
+                  >
+                    {t('editor.submissions.delete')}
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
         )}
         {selectedSubmissionDetail && (
           <div className="rounded border p-3 bg-[rgb(var(--color-border-100))] space-y-2">
-            <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
+              <div className="flex items-center gap-2">
+                {selectedSubmissionDetail.execution_status !== 'cancelled' && (
+                  <Button
+                    id={`service-request-submission-cancel-detail-${selectedSubmissionDetail.submission_id}`}
+                    variant="outline"
+                    size="sm"
+                    disabled={submissionActionId === selectedSubmissionDetail.submission_id}
+                    onClick={() => handleCancelSubmission(selectedSubmissionDetail.submission_id)}
+                  >
+                    {t('editor.submissions.cancel')}
+                  </Button>
+                )}
+                <Button
+                  id={`service-request-submission-delete-detail-${selectedSubmissionDetail.submission_id}`}
+                  variant="destructive"
+                  size="sm"
+                  disabled={submissionActionId === selectedSubmissionDetail.submission_id}
+                  onClick={() => setSubmissionPendingDelete(selectedSubmissionDetail)}
+                >
+                  {t('editor.submissions.delete')}
+                </Button>
+              </div>
+            </div>
             <FieldRow label={t('editor.submissions.submissionId')} value={selectedSubmissionDetail.submission_id} />
+            <FieldRow
+              label={t('editor.submissions.status')}
+              value={submissionStatusLabel(selectedSubmissionDetail.execution_status, t)}
+            />
             <FieldRow
               label={t('editor.submissions.formVersion')}
               value={t('editor.submissions.formVersionValue', {
@@ -1811,6 +1951,24 @@ export default function ServiceRequestDefinitionEditorPage() {
         onClose={() => setIsDeleteDialogOpen(false)}
         onDeleted={() => router.push('/msp/service-requests')}
         onArchived={() => reloadDefinitionEditorState(data.definitionId)}
+      />
+      <ConfirmationDialog
+        id="service-request-submission-delete-dialog"
+        isOpen={submissionPendingDelete !== null}
+        onClose={() => setSubmissionPendingDelete(null)}
+        onConfirm={() => {
+          if (!submissionPendingDelete) return;
+          return handleDeleteSubmission(submissionPendingDelete.submission_id);
+        }}
+        title={t('editor.submissions.deleteDialog.title')}
+        message={t('editor.submissions.deleteDialog.message', {
+          name: submissionPendingDelete?.request_name ?? '',
+        })}
+        confirmLabel={t('editor.submissions.deleteDialog.confirm')}
+        isConfirming={
+          submissionPendingDelete !== null &&
+          submissionActionId === submissionPendingDelete.submission_id
+        }
       />
     </div>
   );
