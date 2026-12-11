@@ -337,6 +337,30 @@ describe('two calls from the same number ten minutes apart', () => {
     expect(createdTickets.count).toBe(1);
   });
 
+  it('a claim is consumed once, even by a call two minutes later', async () => {
+    const firstStart = new Date('2026-12-11T11:00:00.000Z');
+    const secondStart = new Date('2026-12-11T11:02:00.000Z');
+
+    const claim = await openCallTicketClaim({
+      tenantId: tenant,
+      provider: PROVIDER,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      ringAt: firstStart.toISOString(),
+      knex: db,
+    });
+    const handMadeTicket = await makeTicket();
+    await settleCallTicketClaim({ tenantId: tenant, claimId: claim.claim_id, ticketId: handMadeTicket, knex: db });
+
+    const first = await ingest(canonical({ startedAt: firstStart.toISOString(), endedAt: firstStart.toISOString() }));
+    const second = await ingest(canonical({ startedAt: secondStart.toISOString(), endedAt: secondStart.toISOString() }));
+
+    expect((await callRecord(first.callRecordId)).ticket_id).toBe(handMadeTicket);
+    // Inside the window, but the claim has already done its job.
+    expect((await callRecord(second.callRecordId)).ticket_id).toBeNull();
+  });
+
   it('refuses to guess when two claims could fit one call', async () => {
     const ringAt = new Date('2026-12-11T09:00:00.000Z').toISOString();
     for (const _ of [0, 1]) {

@@ -253,13 +253,28 @@ export async function matchCallTicketClaim(
     return Math.abs(ringAt - startedAt) <= CLAIM_CALL_WINDOW_MS;
   });
 
-  if (eligible.length === 0) return null;
+  // Consumed once. A claim whose ticket is already on a call record has done
+  // its job; without this, two calls from one number minutes apart would both
+  // be filed on the ticket the technician wrote for the first.
+  const unconsumed: CallTicketClaimRow[] = [];
+  for (const row of eligible) {
+    if (row.ticket_id) {
+      const already = await db.table('telephony_call_records')
+        .where({ ticket_id: row.ticket_id })
+        .first('call_record_id');
+      if (already) continue;
+    }
+    unconsumed.push(row);
+  }
+
+  if (unconsumed.length === 0) return null;
   if (input.userId) {
-    const mine = eligible.filter((row) => row.user_id === input.userId);
+    const mine = unconsumed.filter((row) => row.user_id === input.userId);
     if (mine.length === 1) return mine[0];
     if (mine.length > 1) return null;
   }
-  return eligible.length === 1 ? eligible[0] : null;
+  // Two claims could fit: do not guess. The automatic ticket is the safe answer.
+  return unconsumed.length === 1 ? unconsumed[0] : null;
 }
 
 /**

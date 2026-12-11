@@ -31,6 +31,7 @@ import {
   updateContact,
 } from '@alga-psa/clients/actions/contact-actions/contactActions';
 import { addTicketCommentWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 export interface CallCardPartyResult {
   success: boolean;
@@ -188,8 +189,8 @@ export const saveCallerNumberToContact = withAuth(async (
     ] as any,
   } as any);
 
-  if (result && typeof result === 'object' && 'error' in result) {
-    return { success: false, error: String((result as { error: unknown }).error) };
+  if (isActionMessageError(result) || isActionPermissionError(result)) {
+    return { success: false, error: getErrorMessage(result) };
   }
   return { success: true };
 });
@@ -273,14 +274,14 @@ export const linkCallToTicket = withAuth(async (
   const notes = (input.notes ?? '').trim();
   if (notes) {
     const comment = await addTicketCommentWithCache(input.ticketId, notes, true, false);
-    if (comment && typeof comment === 'object' && 'error' in comment) {
+    if (isActionMessageError(comment) || isActionPermissionError(comment)) {
       // The link is done; say that the notes did not make it so the agent can
       // copy them rather than lose them.
       logger.warn('[Telephony] Call linked to a ticket but the notes were refused', {
         tenant,
         ticketId: input.ticketId,
       });
-      return { success: false, error: String((comment as { error: unknown }).error), claimId: claim.claim_id };
+      return { success: false, error: getErrorMessage(comment), claimId: claim.claim_id };
     }
   }
 
