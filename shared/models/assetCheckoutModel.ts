@@ -982,8 +982,39 @@ export async function checkOut(
         })
         .returning('*');
 
+      const checkout = mapCheckoutRow(insertedRow);
+      const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
+      const checkedOutPayload = buildAssetCheckedOutPayload({
+        checkoutId: checkout.checkout_id,
+        itemKind: checkout.item_kind,
+        itemId: checkout.item_id,
+        clientId: checkout.client_id,
+        quantity: checkout.quantity,
+        holderKind: checkout.holder_kind,
+        holderId: checkout.holder_id,
+        holderName: resolvedHolder.displayName,
+        expectedCheckinAt: checkout.expected_checkin_at,
+        source: checkout.source,
+        acceptanceState: checkout.acceptance_state,
+        checkedOutAt: checkout.checked_out_at,
+        checkedOutByUserId: checkout.checked_out_by,
+        note: checkout.checkout_note,
+      });
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_OUT',
+            payload: checkedOutPayload,
+            ctx: checkoutCtx,
+            idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+          }),
+        `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} license=${license.license_id}`,
+      );
+
       return {
-        checkout: mapCheckoutRow(insertedRow),
+        checkout,
         previousCheckout: null,
       };
     });
@@ -1345,8 +1376,47 @@ export async function checkIn(
         })
         .returning('*');
 
+      const closedCheckout = mapCheckoutRow(closedRow);
+      const holderName = await resolveHolderDisplayName(
+        trx,
+        tenant,
+        closedCheckout.holder_kind,
+        closedCheckout.holder_id,
+      );
+
+      const checkedInAt = closedCheckout.checked_in_at ?? now;
+      const checkInCtx = checkoutEventCtx(tenant, checkedInAt, actorUserId);
+      const checkedInPayload = buildAssetCheckedInPayload({
+        checkoutId: closedCheckout.checkout_id,
+        itemKind: closedCheckout.item_kind,
+        itemId: closedCheckout.item_id,
+        clientId: closedCheckout.client_id,
+        quantity: closedCheckout.quantity,
+        holderKind: closedCheckout.holder_kind,
+        holderId: closedCheckout.holder_id,
+        holderName,
+        expectedCheckinAt: closedCheckout.expected_checkin_at,
+        source: closedCheckout.source,
+        acceptanceState: closedCheckout.acceptance_state,
+        checkedInAt,
+        checkedInByUserId: closedCheckout.checked_in_by,
+        note: closedCheckout.checkin_note,
+      });
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_IN',
+            payload: checkedInPayload,
+            ctx: checkInCtx,
+            idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+          }),
+        `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} license=${license.license_id}`,
+      );
+
       return {
-        checkout: mapCheckoutRow(closedRow),
+        checkout: closedCheckout,
         status: null,
         previousStatus: null,
         locationId: null,
