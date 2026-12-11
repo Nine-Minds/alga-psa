@@ -3,12 +3,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { toCalendarDateString } from '@alga-psa/core';
 import type { AssetSoftwareDisplayItem, SoftwareCategory } from '@alga-psa/types';
 import { localizedActionErrorText } from '../../actions/assetActionErrors';
+import { calendarDateToLocalDate } from '../../lib/calendarDate';
 
 /** Catalog category sentinel for "no category"; CustomSelect values are strings. */
 const UNCATEGORIZED = '__none__';
@@ -241,23 +244,22 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             <Label htmlFor="asset-software-dialog-install-date">
               {t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' })}
             </Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="asset-software-dialog-install-date"
-                type="date"
-                value={installDate}
-                onChange={(event) => setInstallDate(event.target.value)}
-              />
-              <Button
-                id="asset-software-dialog-clear-install-date"
-                variant="outline"
-                size="sm"
-                onClick={() => setInstallDate('')}
-                disabled={isSubmitting || installDate === ''}
-              >
-                {t('softwareInventoryTab.dialog.clear', { defaultValue: 'Clear' })}
-              </Button>
-            </div>
+            {/*
+              The shared picker, as every other date field in this package has
+              it. It speaks `Date`, so the stored day crosses as local midnight
+              and is read back from local calendar parts, never shifting west of
+              UTC; `clearable` is the clear affordance, so no button of its own.
+            */}
+            <DatePicker
+              id="asset-software-dialog-install-date"
+              label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' })}
+              placeholder={t('softwareInventoryTab.dialog.installDatePlaceholder', { defaultValue: 'Select a date' })}
+              clearable
+              disabled={isSubmitting}
+              className="w-full"
+              value={calendarDateToLocalDate(installDate)}
+              onChange={(date) => setInstallDate(date ? toCalendarDateString(date) ?? '' : '')}
+            />
           </div>
 
           <p className="text-xs text-[rgb(var(--color-text-500))]">

@@ -19,6 +19,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({
     formatDate: (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
   }),
+  // The shared DatePicker reads the active locale from this context to name the
+  // months; with no provider above it there is none, as on any drawer.
+  useOptionalI18n: () => null,
 }));
 const swrMutate = vi.fn(async () => undefined);
 // A miniature SWR, so the tab's real write-access probe runs instead of being
@@ -304,18 +307,60 @@ describe('SoftwareInventoryTab write controls', () => {
     expect(swrMutate).toHaveBeenCalledWith(['asset', 'a1', 'software-summary']);
   });
 
-  it('clears the install date through the explicit clear control', async () => {
+  /**
+   * The install date is the shared DatePicker, not a bare `<input type="date">`:
+   * it shows the stored day in the tenant's own date shape (the unset-country
+   * default is US-style) rather than whatever the browser's native control
+   * decides, and it is typeable over a calendar panel like every other date
+   * field in this package.
+   */
+  it('shows the stored install date in the shared picker', async () => {
     getAssetSoftware.mockResolvedValue(list([{ ...chrome, install_date: '2026-10-15' }]));
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
     fireEvent.click(await screen.findByText('Edit'));
     await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
-    expect((document.getElementById('asset-software-dialog-install-date') as HTMLInputElement).value).toBe('2026-10-15');
 
-    fireEvent.click(document.getElementById('asset-software-dialog-clear-install-date')!);
+    const field = document.getElementById('asset-software-dialog-install-date') as HTMLInputElement;
+    expect(field.getAttribute('type')).toBe('text');
+    expect(field).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(field.value).toBe('10/15/2026');
+  });
+
+  it('clears the install date by emptying the picker', async () => {
+    getAssetSoftware.mockResolvedValue(list([{ ...chrome, install_date: '2026-10-15' }]));
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+
+    const field = document.getElementById('asset-software-dialog-install-date') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', expect.objectContaining({ install_date: null }));
+  });
+
+  /**
+   * The day the user picks is the day that is stored. The picker speaks `Date`,
+   * so a careless `toISOString()` on either side of it would send the previous
+   * day from any zone west of UTC (alga0002283); the calendar-string helpers
+   * this dialog uses read and write local calendar parts instead.
+   */
+  it('stores the picked day without shifting it by timezone', async () => {
+    getAssetSoftware.mockResolvedValue(list([{ ...chrome, install_date: '2026-10-15' }]));
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+
+    const field = document.getElementById('asset-software-dialog-install-date') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '01/01/2026' } });
+    fireEvent.blur(field);
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', expect.objectContaining({ install_date: '2026-01-01' }));
   });
 
   /**
