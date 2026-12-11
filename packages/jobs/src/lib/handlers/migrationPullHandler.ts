@@ -63,9 +63,15 @@ export interface MigrationPullJobData extends Record<string, unknown> {
 export const PULL_HEARTBEAT_MS = 30 * 1000;
 
 /**
- * Nothing stored for this long and the pull is given up on (FR25). A pull has
- * no total limit — a 500,000-record account takes most of a day — so this
- * replaces one: progress, not duration, is what says it is still working.
+ * Nothing heard from the source for this long and the pull is given up on
+ * (FR25). A pull has no total limit — a 500,000-record account takes most of a
+ * day — so this replaces one: progress, not duration, is what says it is still
+ * working.
+ *
+ * What counts as progress is a batch arriving, not a part being stored. A feed
+ * reports every page it receives, and a part may take many pages to fill; a
+ * watch that waited for the part would abort the largest feed of the largest
+ * account, which is the one case this exists to see through.
  */
 export const PULL_IDLE_MS = 15 * 60 * 1000;
 
@@ -306,14 +312,14 @@ interface PullContextOptions {
  * What the puller is given: a signal, a logger that cannot print a credential,
  * a checkpoint store on the job row, and a throttled progress callback.
  */
-function pullContext(options: PullContextOptions): PullContext & { lastStoredAt: () => number } {
+function pullContext(options: PullContextOptions): PullContext & { lastProgressAt: () => number } {
   const { knex, tenant, migrationJobId, secrets, controller } = options;
   const db = () => tenantDb(knex, tenant);
   let progress: MigrationPullProgress = options.progress
     ? { ...options.progress, phase: 'pulling', startedAt: options.progress.startedAt ?? new Date().toISOString() }
     : { phase: 'pulling', feeds: [], startedAt: new Date().toISOString() };
   let lastWrite = 0;
-  let lastStoredAt = Date.now();
+  let lastProgressAt = Date.now();
 
   const write = async (force: boolean): Promise<void> => {
     const now = Date.now();
@@ -344,16 +350,21 @@ function pullContext(options: PullContextOptions): PullContext & { lastStoredAt:
       },
       save: async (checkpoint: PullCheckpoint) => {
         progress = { ...progress, checkpoint };
+        lastProgressAt = Date.now();
         // A checkpoint is the one thing that must not be throttled away: it is
         // what a restart reads.
         await write(true);
       },
     },
     onProgress: async (feed: PullFeedProgress) => {
+      // A report at all is the source answering, so it is what the idle watch
+      // reads. Not a growing count: a batch whose records the options filter
+      // out — every comment of an excluded board — stores nothing and is still
+      // a round trip the source answered.
+      lastProgressAt = Date.now();
       const feeds = [...progress.feeds];
       const index = feeds.findIndex((candidate) => candidate.feed === feed.feed);
       const existing: MigrationPullFeedStatus | undefined = index >= 0 ? feeds[index] : undefined;
-      if (feed.received > (existing?.received ?? 0)) lastStoredAt = Date.now();
       const updated: MigrationPullFeedStatus = {
         feed: feed.feed,
         fileName: feed.fileName,
@@ -368,17 +379,17 @@ function pullContext(options: PullContextOptions): PullContext & { lastStoredAt:
       progress = { ...progress, feeds };
       await write(feed.state === 'stored');
     },
-    lastStoredAt: () => lastStoredAt,
+    lastProgressAt: () => lastProgressAt,
   };
 }
 
-/** Abort a pull that has stored nothing for the idle period (FR25). */
+/** Abort a pull the source has told nothing for the idle period (FR25). */
 function watchForIdleness(
-  context: { lastStoredAt: () => number },
+  context: { lastProgressAt: () => number },
   controller: AbortController,
 ): { stop: () => void } {
   const timer = setInterval(() => {
-    if (Date.now() - context.lastStoredAt() > PULL_IDLE_MS) controller.abort();
+    if (Date.now() - context.lastProgressAt() > PULL_IDLE_MS) controller.abort();
   }, Math.min(PULL_IDLE_MS, 60 * 1000));
   timer.unref?.();
   return { stop: () => clearInterval(timer) };

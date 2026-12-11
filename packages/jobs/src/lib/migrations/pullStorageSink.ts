@@ -161,8 +161,13 @@ class StoragePullFeedWriter implements PullFeedWriter {
     // An estimate, not the serialized length: it decides when to flush, and
     // measuring it exactly would mean serializing every batch twice.
     this.bufferedBytes += Buffer.byteLength(JSON.stringify(records), 'utf8');
-    if (this.bufferedBytes < this.partBytes) return { flushedPart: null, storedRecords: this.stored };
-    return { flushedPart: await this.flush(), storedRecords: this.stored };
+    if (this.bufferedBytes < this.partBytes) {
+      // Buffered, not stored: reported so the job row's received count — and
+      // the idle watch that reads it — move with the source, not with the
+      // part boundary.
+      return { flushedPart: null, storedRecords: this.stored, bufferedRecords: this.buffered.length };
+    }
+    return { flushedPart: await this.flush(), storedRecords: this.stored, bufferedRecords: 0 };
   }
 
   async close(): Promise<PullFeedStored> {

@@ -165,9 +165,36 @@ describe('the storage sink a pull writes through', () => {
     expect(worstGap).toBeLessThan(250);
   });
 
-  it('defaults to a part size no single object can outgrow', () => {
-    // 64 MiB: an object store's file limit is 500 MiB, and a part has to stay
-    // well inside it even when a batch arrives on top of a nearly full part.
-    expect(PULL_PART_BYTES).toBe(64 * 1024 * 1024);
+  it('reports the records of the open part as received before it is stored', async () => {
+    const store = fakeStore();
+    const sink = new PullStorageSink({
+      // The real default: a batch of this size is nowhere near filling a part,
+      // which is the case a long feed spends most of its time in.
+      tenant: 'tenant-1', userId: 'user-1', migrationJobId: 'job-1', store,
+    });
+    const writer = await sink.openFeed(feed, 1);
+
+    const first = await writer.write(batch(0, 5));
+    const second = await writer.write(batch(5, 5));
+
+    // Nothing is stored yet — and the pull can still say the source handed over
+    // ten records, which is what keeps the idle watch and the job page honest
+    // while the first part fills.
+    expect([first.flushedPart, second.flushedPart]).toEqual([null, null]);
+    expect([first.storedRecords, second.storedRecords]).toEqual([0, 0]);
+    expect([first.bufferedRecords, second.bufferedRecords]).toEqual([5, 10]);
+    expect(sink.storedParts()).toEqual([]);
+
+    // The flush moves them from buffered to stored, and nothing is counted twice.
+    const stored = await writer.close();
+    expect(stored.records).toBe(10);
+    expect(sink.storedParts()).toHaveLength(1);
+  });
+
+  it('defaults to a part size that bounds the open part\'s memory', () => {
+    // 8 MiB of record text is a batch's worth of parsed objects (NFR1), is the
+    // most a restart re-downloads, and stays far inside an object store's own
+    // 500 MiB file limit even when a batch lands on a nearly full part.
+    expect(PULL_PART_BYTES).toBe(8 * 1024 * 1024);
   });
 });

@@ -205,8 +205,23 @@ export interface PullFeedDescriptor {
   filteredByBoards?: boolean;
 }
 
-/** Bytes a single part object may reach before the next batch opens a new one. */
-export const PULL_PART_BYTES = 64 * 1024 * 1024;
+/**
+ * Bytes a single part object may reach before the next batch opens a new one.
+ *
+ * Three things ride on this number, and they all want it small:
+ *
+ *  - **Memory.** The open part's records are held until it flushes, and in
+ *    Community the pull runs inside the web process (NFR1/NFR3). Eight
+ *    mebibytes of record text is some tens of megabytes of parsed objects —
+ *    a batch's worth, which is what NFR1 asks for. Sixty-four was hundreds.
+ *  - **Resume granularity.** A checkpoint is only saved when a part flushes
+ *    (FR24), so the bound is also how much of a feed a restart re-downloads.
+ *  - **Progress.** A part that takes an hour to fill is an hour in which the
+ *    job row's stored counts do not move.
+ *
+ * It stays far inside an object store's own file limit either way.
+ */
+export const PULL_PART_BYTES = 8 * 1024 * 1024;
 
 export interface PullFeedWriteResult {
   /**
@@ -217,6 +232,13 @@ export interface PullFeedWriteResult {
   flushedPart: number | null;
   /** Records in flushed parts so far. */
   storedRecords: number;
+  /**
+   * Records held in the open part, not stored yet. They have arrived from the
+   * source, so they count as received and they are what says a feed whose
+   * first part is still filling is alive; they are never counted into a
+   * checkpoint, which may only point past what is stored.
+   */
+  bufferedRecords: number;
 }
 
 export interface PullFeedWriter {

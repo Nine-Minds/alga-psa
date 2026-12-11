@@ -76,8 +76,10 @@ class MemoryFeedWriter implements PullFeedWriter {
   async write(records: readonly Record<string, unknown>[]): Promise<PullFeedWriteResult> {
     this.buffered.push(...records);
     this.bufferedBytes += Buffer.byteLength(JSON.stringify(records), 'utf8');
-    if (this.bufferedBytes < this.partBytes) return { flushedPart: null, storedRecords: this.stored };
-    return { flushedPart: this.flush(), storedRecords: this.stored };
+    if (this.bufferedBytes < this.partBytes) {
+      return { flushedPart: null, storedRecords: this.stored, bufferedRecords: this.buffered.length };
+    }
+    return { flushedPart: this.flush(), storedRecords: this.stored, bufferedRecords: 0 };
   }
 
   async close(): Promise<PullFeedStored> {

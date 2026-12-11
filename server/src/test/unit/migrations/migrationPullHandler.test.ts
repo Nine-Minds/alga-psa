@@ -396,6 +396,48 @@ describe('migration_pull: the pulling phase', () => {
     expect(hoisted.job.failure_code).toBe('source_pull_stalled');
   });
 
+  it('sees a feed through while its first part is still filling', async () => {
+    vi.useFakeTimers();
+    const { PULL_IDLE_MS } = await import('@alga-psa/jobs/handlers/migrationPullHandler');
+    fakePuller({
+      pull: async (_options, sink, context) => {
+        // The real sink at its real part size, so these pages stay buffered —
+        // which is where the largest feed of the largest account spends its
+        // first hour. Nothing is stored, and the pull is still working.
+        const writer = await sink.openFeed(FEEDS[1], 1);
+        const first = await writer.write([{ Id: 'TicketsView-1' }]);
+        expect(first.flushedPart).toBeNull();
+        for (let page = 0; page < 6; page += 1) {
+          // Later pages hold only records the options leave out — an excluded
+          // board's comments — so the stored count does not move either. The
+          // source is answering all the same, and that is what is watched.
+          const result = await writer.write([]);
+          await context.onProgress({
+            feed: FEEDS[1].feed,
+            fileName: FEEDS[1].fileName,
+            atSource: null,
+            selected: null,
+            received: result.storedRecords + result.bufferedRecords,
+            parts: 0,
+            state: 'pulling',
+          });
+          await vi.advanceTimersByTimeAsync(PULL_IDLE_MS / 2);
+        }
+        if (context.signal.aborted) throw new Error('the idle watch stopped a feed that was still arriving');
+        await writer.close();
+      },
+    });
+    await run('pull');
+    vi.useRealTimers();
+
+    // Three idle periods of pages later the part is stored and the job is on
+    // its way to conversion, rather than failed as stalled.
+    expect(hoisted.uploaded.map((part) => part.name)).toEqual(['TicketsView.json.part0001']);
+    expect(JSON.parse(hoisted.uploaded[0].body).value).toHaveLength(1);
+    expect(hoisted.job.state).toBe('uploaded');
+    expect(hoisted.job.failure_code).toBeFalsy();
+  });
+
   it('removes the stored parts when the operator cancels, and leaves the job cancelled', async () => {
     fakePuller({
       pull: async (_options, sink) => {

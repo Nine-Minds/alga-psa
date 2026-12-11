@@ -505,6 +505,29 @@ package, not from memory —
   source from a database source, and say the CLI never connects to an *Alga*
   database.
 
+## What the second review found (2026-12-11)
+
+- **The idle watch was reading the wrong thing, and it would have killed the
+  one pull that matters most.** It compared "now" with the last time a feed's
+  *received* count grew, and that count only counted records in *flushed*
+  parts. A part flushed at 64 MiB, which on the measured request rate is an
+  hour or more of ticket pages, so the largest feed of the largest account —
+  the 167,000-ticket one — was aborted at minute fifteen and reported as "the
+  source system did not answer". Worse, no part had flushed, so no checkpoint
+  existed, so **Try again** found nothing resumable and started the same
+  fifteen minutes over, forever. Every test used a part size of 1–256 KiB and
+  the CLI's directory sink flushes on every write, which is why nothing saw it.
+  Three changes: a sink now reports `bufferedRecords` beside `storedRecords`,
+  so a record that has arrived is received even before its part is stored and
+  the checkpoint still only counts the stored; the watch is bumped by a
+  progress report *at all*, not by a growing count, because a batch whose
+  records the options filter out (an excluded board's comments) is still the
+  source answering; and `PULL_PART_BYTES` is 8 MiB rather than 64, which bounds
+  the open part's memory to a batch's worth (NFR1 — it runs in the web process
+  in Community) and makes the part boundary the resume granularity FR24 asks
+  for. Covered by a handler test that spends three idle periods on pages that
+  store nothing and still finishes the job.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new

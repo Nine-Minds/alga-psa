@@ -274,7 +274,10 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
             }),
             onBatch: async (rows, lastKey) => {
               const result = await writer.write(rows as PullSqlRow[] as Record<string, unknown>[]);
-              received = receivedBefore + result.storedRecords;
+              const storedRecords = receivedBefore + result.storedRecords;
+              // Received is every row the query has handed over, stored or
+              // still in the open part; the checkpoint counts only the stored.
+              received = storedRecords + result.bufferedRecords;
               if (result.flushedPart !== null) {
                 parts = result.flushedPart;
                 // Only a flushed part moves the position: the last key of a
@@ -284,7 +287,7 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
                   feed: feed.feed,
                   nextPart: parts + 1,
                   position: String(lastKey),
-                  records: received,
+                  records: storedRecords,
                   address: session.address,
                 });
               }

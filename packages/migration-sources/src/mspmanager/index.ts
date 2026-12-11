@@ -307,7 +307,10 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
             })
             : batch;
           const result = await writer.write(keep);
-          received = receivedBefore + result.storedRecords;
+          const storedRecords = receivedBefore + result.storedRecords;
+          // Received is what the source has handed over, stored or still in the
+          // open part; the checkpoint below counts only what is stored.
+          received = storedRecords + result.bufferedRecords;
           if (result.flushedPart !== null) {
             parts = result.flushedPart;
             // Only a flushed part may move the checkpoint: a position past
@@ -318,7 +321,7 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
               feed: feed.feed,
               nextPart: parts + 1,
               position: String(skip),
-              records: received,
+              records: storedRecords,
             });
           }
           await context.onProgress(progressOf(feed, received, parts, 'pulling'));

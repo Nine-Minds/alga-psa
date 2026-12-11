@@ -87,7 +87,9 @@ class DirectoryFeedWriter implements PullFeedWriter {
   }
 
   async write(records: readonly Record<string, unknown>[]): Promise<PullFeedWriteResult> {
-    if (records.length === 0) return { flushedPart: null, storedRecords: this.records };
+    // Nothing is ever buffered here: a batch is written to the file as it
+    // arrives, so every record this sink has seen is a stored one.
+    if (records.length === 0) return { flushedPart: null, storedRecords: this.records, bufferedRecords: 0 };
     if (!this.opened) {
       if (this.feed.format === 'odata-json') await this.push('{\n  "value": [');
       else await this.push(`${(this.feed.columns ?? []).join(',')}\n`);
@@ -98,13 +100,13 @@ class DirectoryFeedWriter implements PullFeedWriter {
         await this.push(`${this.records === 0 ? '\n    ' : ',\n    '}${JSON.stringify(record)}`);
         this.records += 1;
       }
-      return { flushedPart: 1, storedRecords: this.records };
+      return { flushedPart: 1, storedRecords: this.records, bufferedRecords: 0 };
     }
     // `serializePullPart` with a part number above one omits the header, which
     // is what an append wants: the header went out when the feed opened.
     await this.push(serializePullPart(this.feed, records, 2));
     this.records += records.length;
-    return { flushedPart: 1, storedRecords: this.records };
+    return { flushedPart: 1, storedRecords: this.records, bufferedRecords: 0 };
   }
 
   async close(): Promise<PullFeedStored> {
