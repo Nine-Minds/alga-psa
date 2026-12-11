@@ -11,6 +11,8 @@ vi.mock('@alga-psa/db', () => {
   const knex = { transaction: (fn: any) => h.transaction(fn), fn: { now: () => 'now' }, raw: vi.fn() };
   return {
     createTenantKnex: async () => ({ knex }),
+    registerAfterCommit: vi.fn(),
+    withTransaction: (conn: any, cb: (tx: any) => Promise<any>) => conn.transaction(cb),
     tenantDb: (_conn: unknown, tenant: string) => ({ table: (table: string) => {
       const record = { tenant, table, filters: [] as Record<string, unknown>[], patch: undefined as any };
       h.queries.push(record);
