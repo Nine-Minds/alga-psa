@@ -66,4 +66,26 @@ describe('service-requests locale keys for the visibility help', () => {
       expect(text, locale).not.toContain('does not equal');
     }
   });
+  it.each(LOCALES)('%s help points to "Only show this when…" and no longer to "Show when…"', (locale) => {
+    const data = load(locale);
+    const staleLabel = (get(data, 'editor.form.visibility.title') as string).replace(/…$/, '');
+    const label = (get(data, 'formBuilder.inspector.onlyShowWhen') as string).replace(/…$/, '');
+    expect(staleLabel.length).toBeGreaterThan(0);
+    const keys = [
+      ...['whatItIs', 'edition', 'timing', 'ruleEarlier', 'ruleHidden', 'examples.showWhen.title', 'examples.hideWhen.title']
+        .map((suffix) => `editor.execution.advanced.help.${suffix}`),
+      'editor.form.visibility.advancedJsonHelp',
+    ];
+    for (const key of keys) {
+      const text = get(data, key) as string;
+      expect(text, `${locale}:${key}`).not.toContain(staleLabel);
+      expect(text, `${locale}:${key}`).not.toContain('Show when');
+    }
+    // The pseudo-locales re-encode the words, so the label can only be matched verbatim in real locales.
+    const verbatim = locale === 'xx' || locale === 'yy' ? [] : ['editor.execution.advanced.help.whatItIs', 'editor.execution.advanced.help.edition', 'editor.form.visibility.advancedJsonHelp'];
+    for (const key of verbatim) {
+      expect(get(data, key), `${locale}:${key}`).toContain(label);
+    }
+    if (verbatim.length) expect(get(data, 'editor.execution.advanced.help.whatItIs')).toContain('contextDefaults');
+  });
 });

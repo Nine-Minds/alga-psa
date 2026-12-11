@@ -3,6 +3,7 @@ import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../..
 import { computeVisibleFieldKeys, parseVisibilityRules } from '../../../lib/service-requests/formVisibility';
 import { resolveSubmissionVisibility } from '../../../lib/service-requests/submissionService';
 import { ADVANCED_FORM_BEHAVIOR_EXAMPLES } from './advancedFormBehaviorExamples';
+import { adoptLegacyVisibilityRules } from './form-builder/legacyVisibilityRules';
 
 const context = { requesterUserId: 'user-1', clientId: 'client-1', contactId: 'contact-1' };
 const byId = (id: string) => ADVANCED_FORM_BEHAVIOR_EXAMPLES.find((example) => example.id === id)!.config;
@@ -81,6 +82,40 @@ describe('advanced form behavior help examples', () => {
       expect(result.initialValues).toEqual({ client_reference: 'client-1' });
       expect(result.visible).not.toContain('client_reference');
       expect(result.kept).toEqual({});
+    });
+  });
+  describe('Form Studio adoption (the form builder takes over what it can express)', () => {
+    const field = (key: string, type: string) => ({ key, type, label: key, required: false }) as any;
+    const forms: Record<string, any[]> = {
+      showWhen: [field('reason', 'select'), field('tell_us_more', 'short-text')],
+      hideWhen: [field('i_am_end_user', 'checkbox'), field('company', 'short-text')],
+      clientScoped: [field('site_code', 'short-text'), field('client_reference', 'short-text')],
+    };
+
+    it.each(['showWhen', 'hideWhen', 'clientScoped'])(
+      '%s: every visibility rule moves onto its field and leaves the config',
+      (id) => {
+        const adoption = adoptLegacyVisibilityRules(forms[id] as any, byId(id));
+        expect(adoption.unadoptedRules).toEqual([]);
+        const rules = (byId(id).visibilityRules as Array<{ fieldKey: string }>);
+        for (const rule of rules) {
+          const element = adoption.elements.find((el) => el.key === rule.fieldKey)!;
+          expect(element.visibleWhen).toHaveLength(1);
+        }
+        expect(adoption.remainingConfig).not.toHaveProperty('visibilityRules');
+      }
+    );
+
+    it('clientScoped: contextDefaults stay in the config because only the JSON panel edits them', () => {
+      const adoption = adoptLegacyVisibilityRules(forms.clientScoped as any, byId('clientScoped'));
+      expect(adoption.remainingConfig).toEqual({ contextDefaults: { client_reference: '{{clientId}}' } });
+    });
+
+    it('a rule whose source is a later field is not adopted and stays in the config', () => {
+      const config = { visibilityRules: [{ fieldKey: 'reason', source: 'tell_us_more', operator: 'has-value' }] };
+      const adoption = adoptLegacyVisibilityRules(forms.showWhen as any, config);
+      expect(adoption.unadoptedRules).toHaveLength(1);
+      expect(adoption.remainingConfig).toBeNull();
     });
   });
 });
