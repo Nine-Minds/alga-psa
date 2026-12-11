@@ -29,6 +29,7 @@ import { billingPeriodEnd, coManagedSnapshotFromStripe, isCoManagedSubscription,
 import { CoManagedPurchaseBlockedError } from './coManagedPurchaseErrors';
 import {
   StripeOwnershipError,
+  bindStripeCustomerId,
   selectOwnedCustomer,
   stripeMetadataClaimsOtherTenant,
   stripeMetadataTenant,
@@ -494,6 +495,59 @@ export class StripeService {
       .first();
 
     if (customer) {
+      const stripeCustomerId = customer.stripe_customer_external_id;
+      const binding = stripeCustomerId
+        ? await tenantDb(knex, tenantId)
+            .unscoped('stripe_customer_bindings', 'Verify the global owner of an existing Stripe customer mapping')
+            .where({ stripe_customer_external_id: stripeCustomerId })
+            .first()
+        : undefined;
+
+      if (!binding || binding.tenant !== tenantId) {
+        const err = new StripeOwnershipError(
+          'already_bound',
+          tenantId,
+          stripeCustomerId ? [stripeCustomerId] : [],
+          !binding
+            ? 'Existing Stripe customer mapping has no global ownership binding.'
+            : `Existing Stripe customer mapping belongs to this tenant but its binding names tenant ${binding.tenant}.`,
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
+      let response: Stripe.Response<Stripe.Customer | Stripe.DeletedCustomer> | Stripe.Customer | Stripe.DeletedCustomer;
+      try {
+        response = await this.stripe.customers.retrieve(stripeCustomerId);
+      } catch (cause) {
+        const err = new StripeOwnershipError(
+          'not_owned', tenantId, [stripeCustomerId],
+          `Could not retrieve the existing Stripe customer to verify ownership: ${String(cause)}`,
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
+      if (response.deleted) {
+        const err = new StripeOwnershipError(
+          'customer_deleted', tenantId, [stripeCustomerId], 'The mapped Stripe customer has been deleted.',
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
+      const remoteCustomer = response as Stripe.Customer;
+      if (remoteCustomer.id !== stripeCustomerId || stripeMetadataTenant(remoteCustomer) !== tenantId) {
+        const err = new StripeOwnershipError(
+          'not_owned', tenantId, [stripeCustomerId],
+          remoteCustomer.id !== stripeCustomerId
+            ? 'Stripe returned a different customer id for the existing mapping.'
+            : 'Stripe customer metadata does not name this tenant.',
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
       logger.info(`[StripeService] Customer found in database for tenant ${tenantId}`);
       return customer;
     }
@@ -600,34 +654,14 @@ export class StripeService {
     return customer;
   }
 
-  /**
-   * Claim a Stripe customer id for a tenant in the global binding table.
-   * Idempotent for the same tenant; throws StripeOwnershipError('already_bound')
-   * when another tenant holds it. Must run in the same transaction as the
-   * stripe_customers write.
-   */
+  /** Claim the id globally before the stripe_customers write; see bindStripeCustomerId. */
   private async bindStripeCustomerId(trx: Knex | Knex.Transaction, tenantId: string, stripeCustomerId: string): Promise<void> {
-    const claimed = await tenantDb(trx, tenantId).table('stripe_customer_bindings')
-      .insert({ stripe_customer_external_id: stripeCustomerId, tenant: tenantId })
-      .onConflict('stripe_customer_external_id')
-      .ignore()
-      .returning('stripe_customer_external_id');
-    if (claimed.length > 0) return;
-
-    const existing = await tenantDb(trx, tenantId)
-      .unscoped('stripe_customer_bindings', 'Global uniqueness check: which tenant already holds this Stripe customer id')
-      .where({ stripe_customer_external_id: stripeCustomerId })
-      .first();
-    if (existing?.tenant === tenantId) return;
-
-    const err = new StripeOwnershipError(
-      'already_bound',
-      tenantId,
-      [stripeCustomerId],
-      `Stripe customer is already bound to tenant ${existing?.tenant ?? 'unknown'}.`,
-    );
-    logger.warn(`[StripeService] Refusing Stripe customer import: ${err.detail}`);
-    throw err;
+    try {
+      await bindStripeCustomerId(trx, tenantId, stripeCustomerId);
+    } catch (err) {
+      if (err instanceof StripeOwnershipError) logger.warn(`[StripeService] Refusing Stripe customer import: ${err.detail}`);
+      throw err;
+    }
   }
 
   /**
