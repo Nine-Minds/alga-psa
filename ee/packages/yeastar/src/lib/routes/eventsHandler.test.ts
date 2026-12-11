@@ -54,9 +54,14 @@ import { setYeastarTokenStore, type YeastarTokenStore } from '../pbx/token';
 import { handleYeastarEvents } from './eventsHandler';
 import type { YeastarRouteDeps } from './deps';
 
-/** The shared key/value store, in memory for the dial-memory cases. */
+/**
+ * The shared key/value store, in memory for the dial-memory cases. The lock
+ * primitive is the real one (take it once, until released or expired), because
+ * that is what bounds the extension refresh.
+ */
 function memoryStore(): YeastarTokenStore {
   const values = new Map<string, string>();
+  const locks = new Map<string, number>();
   return {
     get: async (key) => values.get(key) ?? null,
     setWithTtl: async (key, value) => {
@@ -65,8 +70,14 @@ function memoryStore(): YeastarTokenStore {
     del: async (key) => {
       values.delete(key);
     },
-    acquireLock: async () => true,
-    releaseLock: async () => undefined,
+    acquireLock: async (key, ttlMs) => {
+      if ((locks.get(key) ?? 0) > Date.now()) return false;
+      locks.set(key, Date.now() + ttlMs);
+      return true;
+    },
+    releaseLock: async (key) => {
+      locks.delete(key);
+    },
   };
 }
 
@@ -319,14 +330,30 @@ describe('handleYeastarEvents', () => {
     expect(fresh.enqueueExtensionRefresh).not.toHaveBeenCalled();
   });
 
-  it('F015: a failed refresh enqueue never fails the delivery', async () => {
+  it('F015: a stale map asks for one refresh however many deliveries arrive', async () => {
+    // The sync stamp only moves when a sync succeeds, and a monitored trunk
+    // pushes four events per call: without a claim, a PBX that stopped
+    // answering would be asked again by every delivery, forever.
+    seedRow({ config: { extensionsSyncedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() } });
+    const deps = makeDeps();
+    for (let i = 0; i < 5; i += 1) {
+      expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(200);
+    }
+    expect(deps.enqueueExtensionRefresh).toHaveBeenCalledTimes(1);
+    expect(deps.enqueueCanonicalCall).toHaveBeenCalledTimes(5);
+  });
+
+  it('F015: a failed refresh enqueue never fails the delivery and frees the claim', async () => {
     seedRow({ config: { extensionsSyncedAt: null } });
-    const deps = makeDeps({
-      enqueueExtensionRefresh: vi.fn(async () => {
-        throw new Error('job runner down');
-      }),
+    const failing = vi.fn(async () => {
+      throw new Error('job runner down');
     });
+    const deps = makeDeps({ enqueueExtensionRefresh: failing });
     expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(200);
     expect(deps.enqueueCanonicalCall).toHaveBeenCalledTimes(1);
+
+    // Nothing was queued, so the next delivery is allowed to try again.
+    expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(200);
+    expect(failing).toHaveBeenCalledTimes(2);
   });
 });

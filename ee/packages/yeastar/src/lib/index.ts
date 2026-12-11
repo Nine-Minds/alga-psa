@@ -9,6 +9,7 @@ export * from './emulatorMode';
 export * from './events';
 export * from './numbers';
 export * from './extensions';
+export * from './extensionRefresh';
 export * from './dial';
 export * from './dialMemory';
 export * from './recordings';

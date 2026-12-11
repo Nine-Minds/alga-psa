@@ -2,6 +2,10 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from '@alga-psa/db';
 import { resolveTenantPhoneCountryCode } from '@alga-psa/telephony';
 import { applyYeastarDialedNumber } from '../dialMemory';
+import {
+  claimYeastarExtensionRefresh,
+  releaseYeastarExtensionRefresh,
+} from '../extensionRefresh';
 import { resolveYeastarWebhookSecret } from '../pbx/connection';
 import {
   getYeastarProviderConfig,
@@ -120,13 +124,22 @@ export async function handleYeastarEvents(
   // the extension map; nothing here waits on the refresh. A PBX connection we
   // have never verified would only fail the job on every delivery.
   if (loaded.config.pbx.status === 'connected' && isYeastarExtensionSyncDue(loaded.config)) {
-    try {
-      await deps.enqueueExtensionRefresh({ tenantId });
-    } catch (error) {
-      logger.warn('[Yeastar] Could not enqueue the extension refresh', {
-        tenantId,
-        error: error instanceof Error ? error.message : String(error),
-      });
+    // One refresh per tenant per interval, claimed before the enqueue: the
+    // stored stamp only moves on success, so without the claim a PBX that has
+    // stopped answering would be asked again by every delivery (four per call)
+    // for as long as it keeps pushing.
+    if (await claimYeastarExtensionRefresh(tenantId)) {
+      try {
+        await deps.enqueueExtensionRefresh({ tenantId });
+      } catch (error) {
+        // Nothing was queued, so hand the claim back instead of letting the
+        // tenant wait a day for it to lapse.
+        await releaseYeastarExtensionRefresh(tenantId);
+        logger.warn('[Yeastar] Could not enqueue the extension refresh', {
+          tenantId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
   }
 

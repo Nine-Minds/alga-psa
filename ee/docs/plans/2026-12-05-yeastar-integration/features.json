@@ -13,7 +13,7 @@
   { "id": "F012", "description": "Events are gated (edition, tier, active provider), enqueued, and answered 200 without waiting for processing", "implemented": true },
   { "id": "F013", "description": "CE build: route answers 501 through the telephony CE stub", "implemented": true },
   { "id": "F014", "description": "30012 maps to CanonicalCallRecord (direction from type and status, numbers, times, durations) and ingests idempotently per call_id; internal calls skipped", "implemented": true },
-  { "id": "F015", "description": "Extension map: extension/list matched to Alga internal users by email; refreshed on activate and daily", "implemented": true },
+  { "id": "F015", "description": "Extension map: extension/list matched to Alga internal users by email; refreshed on a successful connection test, on Sync from PBX, and at most once a day from a webhook delivery (claimed in the shared store, so a PBX that stopped answering costs one failed refresh a day, not one per delivery)", "implemented": true },
   { "id": "F016", "description": "30011 extension member states broadcast ringing/connected/ended incoming-call card events to the mapped user with caller match, open tickets and recent interactions", "implemented": true },
   { "id": "F017", "description": "Recording fetcher: recording/download then download_resource_url, stored as a recording artifact through the artifact sweep; unreachable PBX marks the artifact unavailable without failing the call", "implemented": true },
   { "id": "F018", "description": "Dial server action: call/dial with the current user's mapped extension, permission-checked, records a call intent for ticket attribution", "implemented": true },
