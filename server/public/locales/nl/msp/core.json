@@ -922,7 +922,15 @@
       "interactionType": "Type",
       "interactionDate": "Wanneer",
       "interactionNotes": "Notities",
-      "interactionOpenTicket": "Ticket openen"
+      "interactionOpenTicket": "Ticket openen",
+      "errors": {
+        "noContactPermission": "U hebt geen rechten om contactpersonen te bekijken.",
+        "contactUnavailable": "Die contactpersoon is niet voor u beschikbaar.",
+        "clientUnavailable": "Die klant is niet voor u beschikbaar.",
+        "pickParty": "Kies een contactpersoon of klant voor dit gesprek.",
+        "badNumber": "Dat is geen telefoonnummer dat wij kunnen opslaan.",
+        "ticketUnavailable": "Dat ticket is niet voor u beschikbaar."
+      }
     },
     "quickCall": {
       "heading": "Dit gesprek vastleggen",
@@ -951,7 +959,17 @@
       "ambiguous": "Meer dan één record heeft dit nummer. Wie belt er?",
       "unmatched": "We kennen dit nummer niet. Zoek de beller hieronder.",
       "searchLabel": "Contactpersoon of klant zoeken",
-      "searchPlaceholder": "Naam of klant"
+      "searchPlaceholder": "Naam of klant",
+      "timeService": "Dienst voor de tijdregistratie",
+      "serviceRequired": "Kies een dienst voor de tijd die u registreert, of zet de minuten op 0.",
+      "errors": {
+        "noTicketPermission": "U hebt geen rechten om tickets te maken.",
+        "claimElsewhere": "Dit gesprek wordt elders behandeld. Laad het gesprek opnieuw en probeer het nogmaals.",
+        "ticketUnavailable": "Dat ticket is niet langer voor u beschikbaar.",
+        "ticketNotCreated": "Het ticket kon niet worden gemaakt.",
+        "noTimePermission": "U hebt geen rechten om tijd te registreren. Het ticket is zonder tijdregistratie opgeslagen.",
+        "noTimePeriod": "Geen enkele periode dekt {{date}}. Het ticket is zonder tijdregistratie opgeslagen."
+      }
     }
   }
 }

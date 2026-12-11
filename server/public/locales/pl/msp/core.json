@@ -922,7 +922,15 @@
       "interactionType": "Typ",
       "interactionDate": "Kiedy",
       "interactionNotes": "Notatki",
-      "interactionOpenTicket": "Otwórz zgłoszenie"
+      "interactionOpenTicket": "Otwórz zgłoszenie",
+      "errors": {
+        "noContactPermission": "Nie masz uprawnień do przeglądania kontaktów.",
+        "contactUnavailable": "Ten kontakt nie jest dla Ciebie dostępny.",
+        "clientUnavailable": "Ten klient nie jest dla Ciebie dostępny.",
+        "pickParty": "Wybierz kontakt lub klienta dla tego połączenia.",
+        "badNumber": "To nie jest numer telefonu, który możemy zapisać.",
+        "ticketUnavailable": "To zgłoszenie nie jest dla Ciebie dostępne."
+      }
     },
     "quickCall": {
       "heading": "Zapisz tę rozmowę",
@@ -951,7 +959,17 @@
       "ambiguous": "Ten numer mają różne rekordy. Kto dzwoni?",
       "unmatched": "Nie rozpoznajemy tego numeru. Znajdź dzwoniącego poniżej.",
       "searchLabel": "Znajdź kontakt lub klienta",
-      "searchPlaceholder": "Nazwa lub klient"
+      "searchPlaceholder": "Nazwa lub klient",
+      "timeService": "Usługa dla wpisu czasu",
+      "serviceRequired": "Wybierz usługę dla rejestrowanego czasu lub ustaw minuty na 0.",
+      "errors": {
+        "noTicketPermission": "Nie masz uprawnień do tworzenia zgłoszeń.",
+        "claimElsewhere": "To połączenie jest obsługiwane w innym miejscu. Odśwież połączenie i spróbuj ponownie.",
+        "ticketUnavailable": "To zgłoszenie nie jest już dla Ciebie dostępne.",
+        "ticketNotCreated": "Nie udało się utworzyć zgłoszenia.",
+        "noTimePermission": "Nie masz uprawnień do rejestrowania czasu. Zgłoszenie zapisano bez wpisu czasu.",
+        "noTimePeriod": "Żaden okres rozliczeniowy nie obejmuje {{date}}. Zgłoszenie zapisano bez wpisu czasu."
+      }
     }
   }
 }

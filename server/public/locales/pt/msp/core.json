@@ -922,7 +922,15 @@
       "interactionType": "Tipo",
       "interactionDate": "Quando",
       "interactionNotes": "Notas",
-      "interactionOpenTicket": "Abrir ticket"
+      "interactionOpenTicket": "Abrir ticket",
+      "errors": {
+        "noContactPermission": "Você não tem permissão para ver contatos.",
+        "contactUnavailable": "Esse contato não está disponível para você.",
+        "clientUnavailable": "Esse cliente não está disponível para você.",
+        "pickParty": "Escolha um contato ou um cliente para esta chamada.",
+        "badNumber": "Esse não é um número de telefone que possamos salvar.",
+        "ticketUnavailable": "Esse ticket não está disponível para você."
+      }
     },
     "quickCall": {
       "heading": "Registrar esta chamada",
@@ -951,7 +959,17 @@
       "ambiguous": "Mais de um registro compartilha este número. Quem está ligando?",
       "unmatched": "Não reconhecemos este número. Encontre quem ligou abaixo.",
       "searchLabel": "Buscar um contato ou cliente",
-      "searchPlaceholder": "Nome ou cliente"
+      "searchPlaceholder": "Nome ou cliente",
+      "timeService": "Serviço para o lançamento de tempo",
+      "serviceRequired": "Escolha um serviço para o tempo que está registrando ou defina os minutos como 0.",
+      "errors": {
+        "noTicketPermission": "Você não tem permissão para criar tickets.",
+        "claimElsewhere": "Esta chamada está sendo tratada em outro lugar. Recarregue a chamada e tente novamente.",
+        "ticketUnavailable": "Esse ticket não está mais disponível para você.",
+        "ticketNotCreated": "Não foi possível criar o ticket.",
+        "noTimePermission": "Você não tem permissão para registrar tempo. O ticket foi salvo sem lançamento de tempo.",
+        "noTimePeriod": "Nenhum período abrange {{date}}. O ticket foi salvo sem lançamento de tempo."
+      }
     }
   }
 }

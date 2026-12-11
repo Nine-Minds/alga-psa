@@ -922,7 +922,15 @@
       "interactionType": "Type",
       "interactionDate": "Quand",
       "interactionNotes": "Notes",
-      "interactionOpenTicket": "Ouvrir le ticket"
+      "interactionOpenTicket": "Ouvrir le ticket",
+      "errors": {
+        "noContactPermission": "Vous n'avez pas l'autorisation de consulter les contacts.",
+        "contactUnavailable": "Ce contact ne vous est pas accessible.",
+        "clientUnavailable": "Ce client ne vous est pas accessible.",
+        "pickParty": "Choisissez un contact ou un client pour cet appel.",
+        "badNumber": "Ce n'est pas un numéro de téléphone que nous pouvons enregistrer.",
+        "ticketUnavailable": "Ce ticket ne vous est pas accessible."
+      }
     },
     "quickCall": {
       "heading": "Consigner cet appel",
@@ -951,7 +959,17 @@
       "ambiguous": "Plusieurs fiches partagent ce numéro. Qui appelle ?",
       "unmatched": "Ce numéro est inconnu. Recherchez l'appelant ci-dessous.",
       "searchLabel": "Rechercher un contact ou un client",
-      "searchPlaceholder": "Nom ou client"
+      "searchPlaceholder": "Nom ou client",
+      "timeService": "Service pour la saisie de temps",
+      "serviceRequired": "Choisissez un service pour le temps saisi, ou mettez les minutes à 0.",
+      "errors": {
+        "noTicketPermission": "Vous n'avez pas l'autorisation de créer des tickets.",
+        "claimElsewhere": "Cet appel est traité ailleurs. Rechargez l'appel et réessayez.",
+        "ticketUnavailable": "Ce ticket ne vous est plus accessible.",
+        "ticketNotCreated": "Le ticket n'a pas pu être créé.",
+        "noTimePermission": "Vous n'avez pas l'autorisation de saisir du temps. Le ticket a été enregistré sans saisie de temps.",
+        "noTimePeriod": "Aucune période ne couvre {{date}}. Le ticket a été enregistré sans saisie de temps."
+      }
     }
   }
 }

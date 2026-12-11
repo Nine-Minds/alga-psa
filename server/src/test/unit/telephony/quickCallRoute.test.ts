@@ -17,6 +17,10 @@ const routeSource = fs.readFileSync(
   'utf8',
 );
 const middlewareSource = fs.readFileSync(path.join(repoRoot, 'server/src/middleware.ts'), 'utf8');
+const formSource = fs.readFileSync(
+  path.join(repoRoot, 'server/src/components/telephony/QuickCallTicketForm.tsx'),
+  'utf8',
+);
 
 describe('/msp/call', () => {
   it('lives under the msp segment, so the layout and middleware enforce sign-in', () => {
@@ -52,6 +56,22 @@ describe('/msp/call', () => {
     expect(routeSource).toContain('matchCallParty');
     expect(routeSource).toContain('resolveReadableScope');
     expect(routeSource).toContain('parseQuickCallNumber');
+  });
+
+  it('the form it renders claims the call only when the technician asked for the screen', () => {
+    // A claim is a row, and for a link carrying a call id it also defers that
+    // call's automatic ticket — so rendering the form from a bare link must not
+    // write one either. The card's "New ticket" sets `claim=1`; everything else
+    // waits for the first keystroke (`touch` → `ensureClaim`).
+    expect(routeSource).toContain('claimOnOpen={quickCallClaimsOnOpen(first(params.claim))}');
+    expect(formSource).toContain('if (!claimOnOpen) return;');
+    expect(formSource).toContain('const touch = () => {');
+    // The only unconditional claim is inside save, where a write is the point.
+    const mountEffect = formSource.slice(
+      formSource.indexOf('React.useEffect(() => {\n    if (!claimOnOpen)'),
+      formSource.indexOf('const touch'),
+    );
+    expect(mountEffect).toContain('void ensureClaim();');
   });
 
   it('refuses to name a caller the technician may not see', () => {

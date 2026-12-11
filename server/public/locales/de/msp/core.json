@@ -922,7 +922,15 @@
       "interactionType": "Typ",
       "interactionDate": "Wann",
       "interactionNotes": "Notizen",
-      "interactionOpenTicket": "Ticket öffnen"
+      "interactionOpenTicket": "Ticket öffnen",
+      "errors": {
+        "noContactPermission": "Sie haben keine Berechtigung, Kontakte zu lesen.",
+        "contactUnavailable": "Dieser Kontakt steht Ihnen nicht zur Verfügung.",
+        "clientUnavailable": "Dieser Kunde steht Ihnen nicht zur Verfügung.",
+        "pickParty": "Wählen Sie einen Kontakt oder einen Kunden für diesen Anruf.",
+        "badNumber": "Das ist keine Telefonnummer, die wir speichern können.",
+        "ticketUnavailable": "Dieses Ticket steht Ihnen nicht zur Verfügung."
+      }
     },
     "quickCall": {
       "heading": "Anruf dokumentieren",
@@ -951,7 +959,17 @@
       "ambiguous": "Mehrere Datensätze haben diese Nummer. Wer ruft an?",
       "unmatched": "Diese Nummer ist unbekannt. Suchen Sie den Anrufer unten.",
       "searchLabel": "Kontakt oder Kunden suchen",
-      "searchPlaceholder": "Name oder Kunde"
+      "searchPlaceholder": "Name oder Kunde",
+      "timeService": "Leistung für den Zeiteintrag",
+      "serviceRequired": "Wählen Sie eine Leistung für die erfasste Zeit oder setzen Sie die Minuten auf 0.",
+      "errors": {
+        "noTicketPermission": "Sie haben keine Berechtigung, Tickets zu erstellen.",
+        "claimElsewhere": "Dieser Anruf wird an anderer Stelle bearbeitet. Laden Sie den Anruf neu und versuchen Sie es erneut.",
+        "ticketUnavailable": "Dieses Ticket steht Ihnen nicht mehr zur Verfügung.",
+        "ticketNotCreated": "Das Ticket konnte nicht erstellt werden.",
+        "noTimePermission": "Sie haben keine Berechtigung, Zeit zu erfassen. Das Ticket wurde ohne Zeiteintrag gespeichert.",
+        "noTimePeriod": "Kein Zeitraum umfasst {{date}}. Das Ticket wurde ohne Zeiteintrag gespeichert."
+      }
     }
   }
 }

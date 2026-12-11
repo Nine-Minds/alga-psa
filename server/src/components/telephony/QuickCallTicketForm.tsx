@@ -19,6 +19,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketFormData } from '@alga-psa/tickets/actions/ticketFormActions';
+import { getTicketStatuses } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import {
   incomingCallElapsedMs,
   incomingCallStorageKey,
@@ -48,6 +49,12 @@ export interface QuickCallPrefill {
   talkMinutes?: number | null;
 }
 
+/** An hourly service the time entry may be booked to. */
+export interface QuickCallTimeService {
+  id: string;
+  name: string;
+}
+
 export interface QuickCallTicketFormProps {
   prefill: QuickCallPrefill;
   formData: TicketFormData;
@@ -55,7 +62,25 @@ export interface QuickCallTicketFormProps {
   currentUserId: string;
   /** Rendered only when the technician may log time. */
   canLogTime: boolean;
-  closedStatusId?: string | null;
+  /** Hourly services the time entry may use; empty hides the picker. */
+  timeServices?: QuickCallTimeService[];
+  /** The client's (or tenant's) configured default, as the time dialog resolves it. */
+  defaultTimeServiceId?: string | null;
+  /** Commercial time needs a service; a seat technician's operational time must not carry one. */
+  timeServiceRequired?: boolean;
+  /**
+   * True when the technician got here by asking for this screen (the card's
+   * "New ticket"), which is what claims the call. Merely opening the softphone
+   * link writes nothing until they touch the form.
+   */
+  claimOnOpen?: boolean;
+}
+
+interface BoardStatus {
+  status_id: string;
+  name: string;
+  is_closed?: boolean;
+  is_default?: boolean;
 }
 
 export function QuickCallTicketForm({
@@ -64,16 +89,17 @@ export function QuickCallTicketForm({
   tenant,
   currentUserId,
   canLogTime,
-  closedStatusId,
+  timeServices = [],
+  defaultTimeServiceId,
+  timeServiceRequired = false,
+  claimOnOpen = false,
 }: QuickCallTicketFormProps) {
   const { t } = useTranslation('msp/core');
   const router = useRouter();
 
   const boards = formData.boards ?? [];
-  const statuses = formData.statuses ?? [];
   const priorities = formData.priorities ?? [];
   const defaultBoard = boards.find((board) => (board as any).is_default) ?? boards[0];
-  const defaultStatus = statuses.find((status) => !(status as any).is_closed) ?? statuses[0];
   const defaultPriority = priorities[0];
 
   const [title, setTitle] = React.useState(
@@ -86,18 +112,30 @@ export function QuickCallTicketForm({
   );
   const [description, setDescription] = React.useState(prefill.notes ?? '');
   const [boardId, setBoardId] = React.useState<string>((defaultBoard as any)?.board_id ?? '');
-  const [statusId, setStatusId] = React.useState<string>((defaultStatus as any)?.status_id ?? '');
+  // Statuses belong to a board, not to the tenant: both the status picker and
+  // the status "Save and close" uses come from the selected board's own set.
+  const [statuses, setStatuses] = React.useState<BoardStatus[]>([]);
+  const [statusId, setStatusId] = React.useState<string>('');
   const [priorityId, setPriorityId] = React.useState<string>((defaultPriority as any)?.priority_id ?? '');
   const [assignedTo, setAssignedTo] = React.useState<string>(currentUserId);
   // A missed call has no talk time, so it never offers hours to log.
   const [timeMinutes, setTimeMinutes] = React.useState<string>(
     prefill.direction === 'missed' ? '0' : String(Math.max(0, prefill.talkMinutes ?? 0)),
   );
+  const [timeServiceId, setTimeServiceId] = React.useState<string>(
+    defaultTimeServiceId && timeServices.some((service) => service.id === defaultTimeServiceId)
+      ? defaultTimeServiceId
+      : '',
+  );
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [ticket, setTicket] = React.useState<{ id: string; number?: string } | null>(null);
   const [completed, setCompleted] = React.useState<QuickCallStep[]>([]);
   const claimId = React.useRef<string | null>(null);
+  const claiming = React.useRef<Promise<void> | null>(null);
+  const claimTried = React.useRef(false);
+
+  const closedStatusId = statuses.find((status) => status.is_closed)?.status_id ?? null;
 
   /**
    * Notes and talk time come from the card this form was opened from, through
@@ -121,12 +159,52 @@ export function QuickCallTicketForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill.callId, tenant, currentUserId]);
 
-  // Opening the form claims the call, so the automatic ticket the hangup would
-  // make stands down while the technician writes this one. Opening the *link*
-  // never writes anything else: no ticket, no interaction.
+  // The selected board's statuses, and a status that belongs to it.
   React.useEffect(() => {
     let active = true;
+    if (!boardId) {
+      setStatuses([]);
+      setStatusId('');
+      return () => {
+        active = false;
+      };
+    }
     void (async () => {
+      try {
+        const loaded = (await getTicketStatuses(boardId)) as BoardStatus[];
+        if (!active) return;
+        setStatuses(loaded ?? []);
+        const open = (loaded ?? []).filter((status) => !status.is_closed);
+        const next = open.find((status) => status.is_default) ?? open[0] ?? (loaded ?? [])[0] ?? null;
+        setStatusId((current) =>
+          (loaded ?? []).some((status) => status.status_id === current) ? current : next?.status_id ?? '',
+        );
+      } catch {
+        if (active) setStatuses([]);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [boardId]);
+
+  /**
+   * Claims the call for the ticket the technician is about to write, so the
+   * automatic ticket the hangup would make stands down while they type. Called
+   * once, at the first sign the technician is actually writing this one —
+   * opening the link alone must create nothing at all.
+   */
+  const ensureClaim = React.useCallback(async (force = false) => {
+    if (claimId.current) return;
+    if (claiming.current) {
+      await claiming.current;
+      return;
+    }
+    // One attempt per form while typing (a read-only workspace refuses the
+    // write, and a claim per keystroke would be absurd); saving tries again.
+    if (claimTried.current && !force) return;
+    claimTried.current = true;
+    claiming.current = (async () => {
       const result = await openQuickCallClaim({
         provider: prefill.provider ?? null,
         callId: prefill.callId ?? null,
@@ -137,7 +215,6 @@ export function QuickCallTicketForm({
         ringAt: prefill.ringAt ?? null,
         source: prefill.callId ? 'card' : 'link',
       });
-      if (!active) return;
       claimId.current = result.claimId ?? null;
       if (result.existingTicketId) {
         setTicket({ id: result.existingTicketId });
@@ -148,17 +225,47 @@ export function QuickCallTicketForm({
         );
       }
     })();
-    return () => {
-      active = false;
-    };
+    try {
+      await claiming.current;
+    } finally {
+      claiming.current = null;
+    }
     // The claim belongs to the call, not to the render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefill.callId, prefill.numberE164]);
+  }, [prefill.callId, prefill.numberE164, prefill.provider]);
+
+  // Arriving from the card's "New ticket" *is* the technician saying they are
+  // writing this one, so that claims at once — the hangup may land while they
+  // are still reading the screen. A bare link waits for their first keystroke.
+  React.useEffect(() => {
+    if (!claimOnOpen) return;
+    void ensureClaim();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claimOnOpen, prefill.callId]);
+
+  /** Any edit means the technician is writing this ticket: claim the call. */
+  const touch = () => {
+    void ensureClaim();
+  };
 
   const save = async (closing: boolean) => {
+    const minutes = completed.includes('time') ? 0 : Number(timeMinutes) || 0;
+    // Only when there is something to choose: a tenant with no hourly service
+    // gets the time path's own refusal instead of an impossible instruction.
+    if (minutes > 0 && timeServiceRequired && timeServices.length > 0 && !timeServiceId) {
+      // Said before anything is written, rather than creating the ticket and
+      // losing the minutes to a validation the time entry would refuse.
+      setError(
+        t('telephony.quickCall.serviceRequired', {
+          defaultValue: 'Choose a service for the time you are logging, or set the minutes to 0.',
+        }),
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
+      await ensureClaim(true);
       const result = await saveQuickCallTicket({
         claimId: claimId.current,
         provider: prefill.provider ?? null,
@@ -175,7 +282,8 @@ export function QuickCallTicketForm({
         priorityId,
         assignedTo,
         // A step already done is not redone on a retry.
-        timeMinutes: completed.includes('time') ? 0 : Number(timeMinutes) || 0,
+        timeMinutes: minutes,
+        timeServiceId: timeServiceId || null,
         closeStatusId: closing ? closedStatusId ?? null : null,
       });
 
@@ -230,7 +338,15 @@ export function QuickCallTicketForm({
           <label htmlFor="quick-call-title" className="mb-1 block text-sm font-medium">
             {t('telephony.quickCall.title', { defaultValue: 'Title' })}
           </label>
-          <Input id="quick-call-title" value={title} required onChange={(event) => setTitle(event.target.value)} />
+          <Input
+            id="quick-call-title"
+            value={title}
+            required
+            onChange={(event) => {
+              touch();
+              setTitle(event.target.value);
+            }}
+          />
         </div>
 
         <div>
@@ -241,7 +357,10 @@ export function QuickCallTicketForm({
             id="quick-call-description"
             rows={5}
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={(event) => {
+              touch();
+              setDescription(event.target.value);
+            }}
           />
         </div>
 
@@ -250,21 +369,30 @@ export function QuickCallTicketForm({
             id="quick-call-board"
             label={t('telephony.quickCall.board', { defaultValue: 'Board' })}
             value={boardId}
-            onValueChange={setBoardId}
+            onValueChange={(value) => {
+              touch();
+              setBoardId(value);
+            }}
             options={boards.map((board: any) => ({ value: board.board_id, label: board.board_name }))}
           />
           <CustomSelect
             id="quick-call-status"
             label={t('telephony.quickCall.status', { defaultValue: 'Status' })}
             value={statusId}
-            onValueChange={setStatusId}
-            options={statuses.map((status: any) => ({ value: status.status_id, label: status.name }))}
+            onValueChange={(value) => {
+              touch();
+              setStatusId(value);
+            }}
+            options={statuses.map((status) => ({ value: status.status_id, label: status.name }))}
           />
           <CustomSelect
             id="quick-call-priority"
             label={t('telephony.quickCall.priority', { defaultValue: 'Priority' })}
             value={priorityId}
-            onValueChange={setPriorityId}
+            onValueChange={(value) => {
+              touch();
+              setPriorityId(value);
+            }}
             options={priorities.map((priority: any) => ({
               value: priority.priority_id,
               label: priority.priority_name,
@@ -277,7 +405,10 @@ export function QuickCallTicketForm({
             id="quick-call-assigned-to"
             label={t('telephony.quickCall.assignedTo', { defaultValue: 'Assigned to' })}
             value={assignedTo}
-            onValueChange={setAssignedTo}
+            onValueChange={(value) => {
+              touch();
+              setAssignedTo(value);
+            }}
             options={(formData.users ?? []).map((user: any) => ({
               value: user.user_id,
               label: [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username,
@@ -293,7 +424,10 @@ export function QuickCallTicketForm({
                 type="number"
                 min={0}
                 value={timeMinutes}
-                onChange={(event) => setTimeMinutes(event.target.value)}
+                onChange={(event) => {
+                  touch();
+                  setTimeMinutes(event.target.value);
+                }}
               />
               <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
                 {t('telephony.quickCall.timeFromCall', {
@@ -301,6 +435,18 @@ export function QuickCallTicketForm({
                 })}
               </p>
             </div>
+          )}
+          {canLogTime && timeServices.length > 0 && (
+            <CustomSelect
+              id="quick-call-time-service"
+              label={t('telephony.quickCall.timeService', { defaultValue: 'Service for the time entry' })}
+              value={timeServiceId}
+              onValueChange={(value) => {
+                touch();
+                setTimeServiceId(value);
+              }}
+              options={timeServices.map((service) => ({ value: service.id, label: service.name }))}
+            />
           )}
         </div>
       </div>

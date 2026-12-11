@@ -922,7 +922,15 @@
       "interactionType": "Type",
       "interactionDate": "When",
       "interactionNotes": "Notes",
-      "interactionOpenTicket": "Open ticket"
+      "interactionOpenTicket": "Open ticket",
+      "errors": {
+        "noContactPermission": "You do not have permission to read contacts.",
+        "contactUnavailable": "That contact is not available to you.",
+        "clientUnavailable": "That client is not available to you.",
+        "pickParty": "Pick a contact or a client for this call.",
+        "badNumber": "That is not a phone number we can store.",
+        "ticketUnavailable": "That ticket is not available to you."
+      }
     },
     "quickCall": {
       "heading": "Log this call",
@@ -951,7 +959,17 @@
       "ambiguous": "More than one record shares this number. Who is calling?",
       "unmatched": "We do not recognise this number. Find the caller below.",
       "searchLabel": "Find a contact or client",
-      "searchPlaceholder": "Name or client"
+      "searchPlaceholder": "Name or client",
+      "timeService": "Service for the time entry",
+      "serviceRequired": "Choose a service for the time you are logging, or set the minutes to 0.",
+      "errors": {
+        "noTicketPermission": "You do not have permission to create tickets.",
+        "claimElsewhere": "This call is being handled elsewhere. Reload the call and try again.",
+        "ticketUnavailable": "That ticket is no longer available to you.",
+        "ticketNotCreated": "The ticket could not be created.",
+        "noTimePermission": "You do not have permission to log time. The ticket was saved without a time entry.",
+        "noTimePeriod": "No time period covers {{date}}. The ticket was saved without a time entry."
+      }
     }
   }
 }

@@ -3,14 +3,21 @@ import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getSession } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex } from '@alga-psa/db';
 import { resolveReadableScope } from '@alga-psa/authorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { getTicketFormData } from '@alga-psa/tickets/actions/ticketFormActions';
+import {
+  fetchServicesForTimeEntry,
+  resolveDefaultTicketTimeEntryService,
+} from '@alga-psa/scheduling/actions/timeEntryActions';
+import { resolveTimeEntryMode, serviceRequiredForTimeEntry } from '@alga-psa/scheduling/lib/timeEntryMode';
 import { matchCallParty, resolveTenantPhoneCountryCode } from '@alga-psa/telephony';
 import { normalizeToE164 } from '@alga-psa/telephony/lib/phoneNumbers';
 import {
   parseQuickCallDirection,
   parseQuickCallNumber,
+  quickCallClaimsOnOpen,
 } from '@alga-psa/telephony/lib/quickCallRoute';
 import { createIncomingCallLookups } from '@alga-psa/telephony/services/incomingCallPayload';
 import type { IncomingCallCandidate } from '@alga-psa/telephony/types';
@@ -147,14 +154,14 @@ export default async function QuickCallPage({
     );
   }
 
-  const [formData, closedStatus] = await Promise.all([
-    getTicketFormData(client.id),
-    tenantDb(knex, tenant)
-      .table('statuses')
-      .where({ status_type: 'ticket', is_closed: true })
-      .orderBy('order_number', 'asc')
-      .first('status_id'),
-  ]);
+  const formData = await getTicketFormData(client.id);
+  // The time entry needs a service wherever time is billable, and the quick
+  // screen resolves it exactly as the ticket's own time dialog does: the
+  // client's configured default, then the tenant's, validated against the
+  // hourly catalog. A seat technician's time is operational and carries none.
+  const time = canLogTime
+    ? await resolveQuickCallTimeOptions({ knex, tenant, user, clientId: client.id })
+    : { services: [], defaultServiceId: null, serviceRequired: false };
 
   return (
     <QuickCallTicketForm
@@ -177,9 +184,60 @@ export default async function QuickCallPage({
       tenant={tenant}
       currentUserId={user.id}
       canLogTime={canLogTime}
-      closedStatusId={closedStatus?.status_id ?? null}
+      timeServices={time.services}
+      defaultTimeServiceId={time.defaultServiceId}
+      timeServiceRequired={time.serviceRequired}
+      claimOnOpen={quickCallClaimsOnOpen(first(params.claim))}
     />
   );
+}
+
+/**
+ * The hourly services and the default one, plus whether a service is required
+ * at all. Read-only, like everything else this route does.
+ */
+async function resolveQuickCallTimeOptions(input: {
+  knex: any;
+  tenant: string;
+  user: { id: string };
+  clientId: string;
+}): Promise<{
+  services: Array<{ id: string; name: string }>;
+  defaultServiceId: string | null;
+  serviceRequired: boolean;
+}> {
+  const empty = { services: [], defaultServiceId: null, serviceRequired: false };
+  try {
+    const mode = await resolveTimeEntryMode(
+      input.knex,
+      input.tenant,
+      input.user.id,
+      new RequestLocalAuthorizationCache(),
+    );
+    // A seat technician's entry is operational: a commercial field on it is
+    // refused by the write core, so the picker is not offered either.
+    if (!serviceRequiredForTimeEntry({ participates: mode === 'operational', mode })) {
+      return empty;
+    }
+    const [services, resolved] = await Promise.all([
+      fetchServicesForTimeEntry('ticket'),
+      resolveDefaultTicketTimeEntryService({ clientId: input.clientId }),
+    ]);
+    const offered = Array.isArray(services)
+      ? services.map((service) => ({ id: service.id, name: service.name }))
+      : [];
+    const defaultServiceId =
+      resolved && typeof resolved === 'object' && 'serviceId' in resolved ? resolved.serviceId ?? null : null;
+    return {
+      services: offered,
+      defaultServiceId: offered.some((service) => service.id === defaultServiceId) ? defaultServiceId : null,
+      serviceRequired: true,
+    };
+  } catch {
+    // The ticket matters more than the time entry: a failure here leaves the
+    // form without the time section's service, never without the form.
+    return empty;
+  }
 }
 
 export const dynamic = 'force-dynamic';

@@ -922,7 +922,15 @@
       "interactionType": "Typ",
       "interactionDate": "När",
       "interactionNotes": "Anteckningar",
-      "interactionOpenTicket": "Öppna ärendet"
+      "interactionOpenTicket": "Öppna ärendet",
+      "errors": {
+        "noContactPermission": "Du har inte behörighet att läsa kontakter.",
+        "contactUnavailable": "Den kontakten är inte tillgänglig för dig.",
+        "clientUnavailable": "Den kunden är inte tillgänglig för dig.",
+        "pickParty": "Välj en kontakt eller en kund för det här samtalet.",
+        "badNumber": "Det är inte ett telefonnummer som vi kan lagra.",
+        "ticketUnavailable": "Det ärendet är inte tillgängligt för dig."
+      }
     },
     "quickCall": {
       "heading": "Logga samtalet",
@@ -951,7 +959,17 @@
       "ambiguous": "Fler än en post har det här numret. Vem ringer?",
       "unmatched": "Vi känner inte igen numret. Hitta uppringaren nedan.",
       "searchLabel": "Hitta en kontakt eller kund",
-      "searchPlaceholder": "Namn eller kund"
+      "searchPlaceholder": "Namn eller kund",
+      "timeService": "Tjänst för tidsposten",
+      "serviceRequired": "Välj en tjänst för tiden du registrerar, eller sätt minuterna till 0.",
+      "errors": {
+        "noTicketPermission": "Du har inte behörighet att skapa ärenden.",
+        "claimElsewhere": "Det här samtalet hanteras någon annanstans. Ladda om samtalet och försök igen.",
+        "ticketUnavailable": "Det ärendet är inte längre tillgängligt för dig.",
+        "ticketNotCreated": "Ärendet kunde inte skapas.",
+        "noTimePermission": "Du har inte behörighet att registrera tid. Ärendet sparades utan tidspost.",
+        "noTimePeriod": "Ingen tidsperiod täcker {{date}}. Ärendet sparades utan tidspost."
+      }
     }
   }
 }

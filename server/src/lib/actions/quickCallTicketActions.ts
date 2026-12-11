@@ -33,6 +33,9 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 export interface QuickCallClaimResult {
   success: boolean;
   error?: string;
+  /** Translation key for `error`, resolved by the action boundary. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   claimId?: string;
   /** Set when the automatic ticket already won this call: use it, do not add another. */
   existingTicketId?: string | null;
@@ -43,6 +46,9 @@ export type QuickCallStep = 'ticket' | 'call' | 'time' | 'close';
 export interface QuickCallSaveResult {
   success: boolean;
   error?: string;
+  /** Translation key for `error`, resolved by the action boundary. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   /** Present as soon as the ticket exists, even when a later step failed. */
   ticketId?: string;
   ticketNumber?: string;
@@ -79,8 +85,35 @@ function isClientPortalUser(user: { user_type?: string }): boolean {
   return user?.user_type === 'client';
 }
 
-function actionError(value: unknown): string | null {
-  return isActionMessageError(value) || isActionPermissionError(value) ? getErrorMessage(value) : null;
+/** A keyed failure, so `withAuth` can answer in the technician's own language. */
+interface QuickCallFailure {
+  error: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
+}
+
+const failure = (
+  error: string,
+  messageKey?: string,
+  messageParams?: Record<string, string | number>,
+): QuickCallFailure => ({ error, ...(messageKey ? { messageKey } : {}), ...(messageParams ? { messageParams } : {}) });
+
+/**
+ * A nested action's refusal, with its own translation key carried through: the
+ * ticket, time-entry and close paths all key their messages, and this screen
+ * renders them, so dropping the key here would be the one English sentence on
+ * a translated page.
+ */
+function actionError(value: unknown): QuickCallFailure | null {
+  if (!isActionMessageError(value) && !isActionPermissionError(value)) return null;
+  const keyed = value as { messageKey?: unknown; messageParams?: unknown };
+  return {
+    error: getErrorMessage(value),
+    ...(typeof keyed.messageKey === 'string' ? { messageKey: keyed.messageKey } : {}),
+    ...(keyed.messageParams && typeof keyed.messageParams === 'object'
+      ? { messageParams: keyed.messageParams as Record<string, string | number> }
+      : {}),
+  };
 }
 
 /**
@@ -107,7 +140,13 @@ export const openQuickCallClaim = withAuth(async (
   }
   const { knex } = await createTenantKnex();
   if (!(await hasPermission(user as any, 'ticket', 'create', knex))) {
-    return { success: false, error: 'Permission denied: Cannot create ticket' };
+    return {
+      success: false,
+      ...failure(
+        'You do not have permission to create tickets.',
+        'msp/core:telephony.quickCall.errors.noTicketPermission',
+      ),
+    };
   }
 
   const telephony = await import('@alga-psa/telephony');
@@ -171,24 +210,20 @@ export const cancelQuickCallClaim = withAuth(async (
   return { success: true };
 });
 
+/**
+ * The journaled call this claim is for, through the shared claim-matching rule
+ * — which knows that most providers' card call id is not the id the hangup
+ * journals under, and that a claim's call is only one inside the call window.
+ */
 async function callRecordForClaim(
   knex: any,
   tenant: string,
-  claim: { provider: string; provider_call_id: string | null; phone_number_e164: string | null },
+  claim: Parameters<
+    typeof import('@alga-psa/telephony').findCallRecordForClaim
+  >[0]['claim'],
 ): Promise<{ call_record_id: string } | null> {
-  const query = tenantDb(knex, tenant).table('telephony_call_records').where({ provider: claim.provider });
-  if (claim.provider_call_id) {
-    query.where({ provider_call_id: claim.provider_call_id });
-  } else if (claim.phone_number_e164) {
-    query.where((builder: any) =>
-      builder
-        .where({ caller_number_e164: claim.phone_number_e164 })
-        .orWhere({ callee_number_e164: claim.phone_number_e164 }));
-  } else {
-    return null;
-  }
-  const row = await query.orderBy('created_at', 'desc').first('call_record_id');
-  return row ?? null;
+  const { findCallRecordForClaim } = await import('@alga-psa/telephony');
+  return findCallRecordForClaim({ knex, tenantId: tenant, claim });
 }
 
 /**
@@ -210,7 +245,13 @@ export const saveQuickCallTicket = withAuth(async (
 
   const claim = input.claimId ? await telephony.getCallTicketClaim(tenant, input.claimId, knex) : null;
   if (input.claimId && (!claim || claim.user_id !== (user as any).user_id)) {
-    return { success: false, error: 'This call is being handled elsewhere. Reload the call and try again.' };
+    return {
+      success: false,
+      ...failure(
+        'This call is being handled elsewhere. Reload the call and try again.',
+        'msp/core:telephony.quickCall.errors.claimElsewhere',
+      ),
+    };
   }
 
   // Step 1 — the ticket. A claim that already carries one (a retry, a second
@@ -228,7 +269,14 @@ export const saveQuickCallTicket = withAuth(async (
       });
       ticketNumber = (existing as { ticket_number?: string }).ticket_number;
     } catch {
-      return { success: false, error: 'That ticket is no longer available to you.', failedStep: 'ticket' };
+      return {
+        success: false,
+        ...failure(
+          'That ticket is no longer available to you.',
+          'msp/core:telephony.quickCall.errors.ticketUnavailable',
+        ),
+        failedStep: 'ticket',
+      };
     }
   } else {
     const form = new FormData();
@@ -244,7 +292,12 @@ export const saveQuickCallTicket = withAuth(async (
     const created = await addTicket(form);
     const createError = actionError(created);
     if (createError || !created || !('ticket_id' in (created as object))) {
-      return { success: false, error: createError ?? 'The ticket could not be created.', failedStep: 'ticket' };
+      return {
+        success: false,
+        ...(createError
+          ?? failure('The ticket could not be created.', 'msp/core:telephony.quickCall.errors.ticketNotCreated')),
+        failedStep: 'ticket',
+      };
     }
     ticketId = (created as { ticket_id: string }).ticket_id;
     ticketNumber = (created as { ticket_number?: string }).ticket_number;
@@ -286,7 +339,7 @@ export const saveQuickCallTicket = withAuth(async (
     const comment = await addTicketCommentWithCache(ticketId, notes, true, false);
     const commentError = actionError(comment);
     if (commentError) {
-      return { success: false, error: commentError, ticketId, ticketNumber, completed, failedStep: 'call' };
+      return { success: false, ...commentError, ticketId, ticketNumber, completed, failedStep: 'call' };
     }
   }
 
@@ -297,7 +350,10 @@ export const saveQuickCallTicket = withAuth(async (
     if (!(await hasPermission(user as any, 'time_entry', 'create', knex))) {
       return {
         success: false,
-        error: 'Permission denied: Cannot log time. The ticket was saved without a time entry.',
+        ...failure(
+          'You do not have permission to log time. The ticket was saved without a time entry.',
+          'msp/core:telephony.quickCall.errors.noTimePermission',
+        ),
         ticketId,
         ticketNumber,
         completed,
@@ -307,10 +363,15 @@ export const saveQuickCallTicket = withAuth(async (
     const startedAt = input.timeStartedAt ? new Date(input.timeStartedAt) : new Date(Date.now() - minutes * 60_000);
     const endedAt = new Date(startedAt.getTime() + minutes * 60_000);
     const sheet = await resolveTimeSheet(tenant, user as any, startedAt);
-    const sheetError = actionError(sheet);
-    if (sheetError) {
-      return { success: false, error: sheetError, ticketId, ticketNumber, completed, failedStep: 'time' };
+    if ('failure' in sheet) {
+      return { success: false, ...sheet.failure, ticketId, ticketNumber, completed, failedStep: 'time' };
     }
+
+    // The service the time is booked to: the form resolves the client's (or
+    // tenant's) configured default the same way the ticket's time dialog does,
+    // because a commercial time entry without one is refused on save.
+    const serviceId = input.timeServiceId
+      ?? (await resolveTimeEntryService(tenant, input.clientId, startedAt));
 
     const saved = await saveTimeEntry({
       work_item_id: ticketId,
@@ -321,12 +382,12 @@ export const saveQuickCallTicket = withAuth(async (
       notes: notes || input.title,
       user_id: (user as any).user_id,
       approval_status: 'DRAFT',
-      ...(input.timeServiceId ? { service_id: input.timeServiceId } : {}),
-      ...(sheet ? { time_sheet_id: (sheet as { id: string }).id } : {}),
+      ...(serviceId ? { service_id: serviceId } : {}),
+      ...(sheet.sheetId ? { time_sheet_id: sheet.sheetId } : {}),
     } as any);
     const timeError = actionError(saved);
     if (timeError) {
-      return { success: false, error: timeError, ticketId, ticketNumber, completed, failedStep: 'time' };
+      return { success: false, ...timeError, ticketId, ticketNumber, completed, failedStep: 'time' };
     }
     completed.push('time');
   }
@@ -337,7 +398,7 @@ export const saveQuickCallTicket = withAuth(async (
     const closed = await updateTicketWithCache(ticketId, { status_id: input.closeStatusId } as any);
     const closeError = actionError(closed);
     if (closeError) {
-      return { success: false, error: closeError, ticketId, ticketNumber, completed, failedStep: 'close' };
+      return { success: false, ...closeError, ticketId, ticketNumber, completed, failedStep: 'close' };
     }
     completed.push('close');
   }
@@ -345,8 +406,12 @@ export const saveQuickCallTicket = withAuth(async (
   return { success: true, ticketId, ticketNumber, completed };
 });
 
-/** The technician's own sheet for the call's day, or the action error explaining why not. */
-async function resolveTimeSheet(tenant: string, user: { user_id: string }, startedAt: Date): Promise<unknown> {
+/** The technician's own sheet for the call's day, or why there cannot be one. */
+async function resolveTimeSheet(
+  tenant: string,
+  user: { user_id: string },
+  startedAt: Date,
+): Promise<{ sheetId: string | null } | { failure: QuickCallFailure }> {
   const { knex } = await createTenantKnex();
   const workDate = startedAt.toISOString().slice(0, 10);
   const period = await tenantDb(knex, tenant).table('time_periods')
@@ -354,7 +419,47 @@ async function resolveTimeSheet(tenant: string, user: { user_id: string }, start
     .andWhere('end_date', '>=', workDate)
     .first('period_id');
   if (!period) {
-    return { message: `No time period covers ${workDate}. The ticket was saved without a time entry.` };
+    return {
+      failure: failure(
+        `No time period covers ${workDate}. The ticket was saved without a time entry.`,
+        'msp/core:telephony.quickCall.errors.noTimePeriod',
+        { date: workDate },
+      ),
+    };
   }
-  return fetchOrCreateTimeSheet(user.user_id, period.period_id);
+  const sheet = await fetchOrCreateTimeSheet(user.user_id, period.period_id);
+  const sheetError = actionError(sheet);
+  if (sheetError) return { failure: sheetError };
+  return { sheetId: (sheet as { id?: string } | null)?.id ?? null };
+}
+
+/**
+ * The configured default service for this client's ticket time, when the form
+ * did not send one (an older client, or a technician who never touched the
+ * picker). Null when nothing validates — the save then fails with the time
+ * path's own "select a service" message rather than writing a bad entry.
+ */
+async function resolveTimeEntryService(
+  tenant: string,
+  clientId: string,
+  startedAt: Date,
+): Promise<string | null> {
+  try {
+    const { resolveDefaultTicketTimeEntryService } = await import(
+      '@alga-psa/scheduling/actions/timeEntryActions'
+    );
+    const resolved = await resolveDefaultTicketTimeEntryService({
+      clientId,
+      effectiveDate: startedAt.toISOString(),
+    });
+    return resolved && typeof resolved === 'object' && 'serviceId' in resolved
+      ? (resolved as { serviceId: string | null }).serviceId ?? null
+      : null;
+  } catch (error) {
+    logger.info('[Telephony] No default time entry service for the quick call screen', {
+      tenant,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 }
