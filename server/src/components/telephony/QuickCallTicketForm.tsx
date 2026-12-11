@@ -25,6 +25,7 @@ import {
   incomingCallStorageKey,
   incomingCallTimePrefillMinutes,
   parseStoredIncomingCalls,
+  quickCallMinutesToLog,
 } from '@alga-psa/telephony/lib/incomingCallCard';
 import type { QuickCallStep } from '@/lib/actions/quickCallTicketActions';
 import {
@@ -126,9 +127,10 @@ export function QuickCallTicketForm({
     getBoardDefaultPriorityId(defaultBoard, priorities),
   );
   const [assignedTo, setAssignedTo] = React.useState<string>(currentUserId);
-  // A missed call has no talk time, so it never offers hours to log.
+  // A missed call has no talk time, so it never offers hours to log — and a
+  // technician who may not log time is never holding minutes they cannot see.
   const [timeMinutes, setTimeMinutes] = React.useState<string>(
-    prefill.direction === 'missed' ? '0' : String(Math.max(0, prefill.talkMinutes ?? 0)),
+    !canLogTime || prefill.direction === 'missed' ? '0' : String(Math.max(0, prefill.talkMinutes ?? 0)),
   );
   const [timeServiceId, setTimeServiceId] = React.useState<string>(
     defaultTimeServiceId && timeServices.some((service) => service.id === defaultTimeServiceId)
@@ -167,7 +169,7 @@ export function QuickCallTicketForm({
     }
     // Nothing from a card whose `ended` never arrived: its timer sits at the 4 h
     // ceiling, which is not talk time, and this prefills a billable entry (plan D).
-    const minutes = incomingCallTimePrefillMinutes(card);
+    const minutes = canLogTime ? incomingCallTimePrefillMinutes(card) : 0;
     if (minutes > 0) {
       setTimeMinutes((current) => (Number(current) > 0 ? current : String(minutes)));
     }
@@ -275,7 +277,11 @@ export function QuickCallTicketForm({
   };
 
   const save = async (closing: boolean) => {
-    const minutes = completed.includes('time') ? 0 : Number(timeMinutes) || 0;
+    const minutes = quickCallMinutesToLog({
+      canLogTime,
+      alreadyLogged: completed.includes('time'),
+      minutes: timeMinutes,
+    });
     // Only when there is something to choose: a tenant with no hourly service
     // gets the time path's own refusal instead of an impossible instruction.
     if (minutes > 0 && timeServiceRequired && timeServices.length > 0 && !timeServiceId) {

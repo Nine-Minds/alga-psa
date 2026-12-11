@@ -241,6 +241,27 @@ export function incomingCallTimePrefillMinutes(
   return Math.round(incomingCallElapsedMs(card, now) / 60_000);
 }
 
+/**
+ * The minutes a quick-call save may actually send.
+ *
+ * One rule, asked by the form rather than inferred in three places. A
+ * technician without the time-entry permission never sends any: their time
+ * section is not rendered, so minutes they can neither see nor clear would be
+ * refused *after* the ticket exists — leaving a ticket that can never be
+ * closed from that screen. The screen works without the time part instead.
+ * Minutes an earlier attempt already filed are likewise not sent twice.
+ */
+export function quickCallMinutesToLog(input: {
+  canLogTime: boolean;
+  /** An earlier attempt of this save already filed the time entry. */
+  alreadyLogged: boolean;
+  minutes: string | number | null | undefined;
+}): number {
+  if (!input.canLogTime || input.alreadyLogged) return 0;
+  const minutes = Number(input.minutes);
+  return Number.isFinite(minutes) ? Math.max(0, Math.round(minutes)) : 0;
+}
+
 export function patchIncomingCall(
   current: readonly IncomingCallCardEntry[],
   key: string,

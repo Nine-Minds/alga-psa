@@ -12,6 +12,7 @@ import {
   parseStoredIncomingCalls,
   patchIncomingCall,
   pruneIncomingCalls,
+  quickCallMinutesToLog,
   reduceIncomingCalls,
   serializeIncomingCalls,
   STORED_CALL_MAX_AGE_MS,
@@ -229,6 +230,35 @@ describe('the in-call timer', () => {
 
     it('offers nothing from a call that never connected', () => {
       expect(incomingCallTimePrefillMinutes(ringOnly, now + 60 * 60_000)).toBe(0);
+    });
+  });
+
+  /**
+   * What the form actually sends. The permission gate has to live here rather
+   * than only in the rendering: a technician who may not log time has no
+   * minutes input to clear, so sending the call's talk time would create the
+   * ticket, then refuse the time — and never reach the close of "Save and
+   * close". The screen must work without the time part.
+   */
+  describe('the minutes a quick call save sends', () => {
+    it('sends nothing at all for a technician who may not log time', () => {
+      expect(quickCallMinutesToLog({ canLogTime: false, alreadyLogged: false, minutes: '7' })).toBe(0);
+    });
+
+    it('sends the minutes on the form for a technician who may', () => {
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: false, minutes: '7' })).toBe(7);
+    });
+
+    it('does not file the same minutes twice when an earlier attempt logged them', () => {
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: true, minutes: '7' })).toBe(0);
+    });
+
+    it('treats an emptied or nonsense field as no time, never as a refusal', () => {
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: false, minutes: '' })).toBe(0);
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: false, minutes: 'abc' })).toBe(0);
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: false, minutes: null })).toBe(0);
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: false, minutes: '-5' })).toBe(0);
+      expect(quickCallMinutesToLog({ canLogTime: true, alreadyLogged: false, minutes: '2.6' })).toBe(3);
     });
   });
 });

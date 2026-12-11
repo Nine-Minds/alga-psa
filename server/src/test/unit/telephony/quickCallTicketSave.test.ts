@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
   claim: null as any,
   /** Whether the party the browser sent is one this technician may name. */
   partyAllowed: true,
+  /** Whether this technician holds time_entry:create. */
+  timePermission: true,
 }));
 
 function builderFor(table: string) {
@@ -66,7 +68,10 @@ vi.mock('@alga-psa/auth', () => ({
       fn({ user_id: USER_ID, user_type: 'internal' }, { tenant: TENANT }, ...args),
 }));
 
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async (_user: any, resource: string) =>
+    (resource === 'time_entry' ? state.timePermission : true)),
+}));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -173,6 +178,7 @@ beforeEach(() => {
   state.sheet = { id: 'sheet-1', approval_status: 'DRAFT' };
   state.claim = null;
   state.partyAllowed = true;
+  state.timePermission = true;
   vi.clearAllMocks();
 });
 
@@ -355,5 +361,40 @@ describe('saveQuickCallTicket: a step that fails after the ticket exists', () =>
     expect(result.success).toBe(true);
     expect(result.completed).toEqual(['ticket', 'time', 'close']);
     expect(state.closedWith).toEqual([['ticket-1', { status_id: 'status-closed' }]]);
+  });
+});
+
+/**
+ * The screen has to work without the time part at all. The form sends no
+ * minutes for a technician who may not log any (quickCallMinutesToLog), and
+ * this is the other half of that contract: with none sent, the save walks
+ * straight past the time step to the close.
+ */
+describe('saveQuickCallTicket: a technician who may not log time', () => {
+  it('saves and closes the call’s ticket, with no time entry and no refusal', async () => {
+    state.timePermission = false;
+
+    const result = await saveQuickCallTicket(input({ timeMinutes: 0, closeStatusId: 'status-closed' }));
+
+    expect(result.success).toBe(true);
+    expect(result.completed).toEqual(['ticket', 'close']);
+    expect(state.savedTimeEntries).toHaveLength(0);
+    expect(state.closedWith).toEqual([['ticket-1', { status_id: 'status-closed' }]]);
+  });
+
+  it('still refuses minutes sent without the permission, rather than logging them', async () => {
+    // Why the form must not send any: the ticket exists by the time this is
+    // asked, so the technician would be stuck one step short of the close.
+    state.timePermission = false;
+
+    const result = await saveQuickCallTicket(input({ closeStatusId: 'status-closed' }));
+
+    expect(result).toMatchObject({
+      success: false,
+      failedStep: 'time',
+      messageKey: 'msp/core:telephony.quickCall.errors.noTimePermission',
+    });
+    expect(state.savedTimeEntries).toHaveLength(0);
+    expect(state.closedWith).toHaveLength(0);
   });
 });
