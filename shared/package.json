@@ -56,6 +56,7 @@
     "./models/ticketModel.js": "./dist/models/ticketModel.js",
     "./models/userModel.js": "./dist/models/userModel.js",
     "./utils/recurrenceUtils": "./dist/utils/recurrenceUtils.js",
+    "./utils/scheduleReadCursor": "./dist/utils/scheduleReadCursor.js",
     "./utils/sharedWorkSeam": "./dist/utils/sharedWorkSeam.js",
     "./utils/sharedWorkSeam.js": "./dist/utils/sharedWorkSeam.js",
     "./utils/appointmentDateTime": "./dist/utils/appointmentDateTime.js",

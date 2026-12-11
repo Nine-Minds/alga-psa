@@ -99,6 +99,7 @@ export default defineConfig({
     'models/ticketModel': 'models/ticketModel.ts',
     'models/userModel': 'models/userModel.ts',
     'utils/recurrenceUtils': 'utils/recurrenceUtils.ts',
+    'utils/scheduleReadCursor': 'utils/scheduleReadCursor.ts',
     'extensions/domain': 'extensions/domain.ts',
     'extensions/installs': 'extensions/installs.ts',
     'extensions/types': 'extensions/types.ts',

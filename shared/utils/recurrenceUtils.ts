@@ -75,7 +75,17 @@ export interface GenerateOccurrencesOptions {
 export interface RecurrenceWorkBudget { remaining: number }
 
 export const MAX_CALENDAR_WINDOW_MS = 366 * 24 * 60 * 60 * 1000;
+export const MAX_CALENDAR_RECURRENCE_WORK = 10000;
 export const DEFAULT_MAX_RECURRENCE_OCCURRENCES = 10000;
+
+export function validateCalendarRange(start: Date | string, end: Date | string): { start: Date; end: Date } {
+  const startDate = new Date(start), endDate = new Date(end);
+  const startTime = startDate.getTime(), endTime = endDate.getTime();
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime || endTime - startTime > MAX_CALENDAR_WINDOW_MS) {
+    throw new Error('Calendar range must be finite, ordered, and no longer than 366 days.');
+  }
+  return { start: startDate, end: endDate };
+}
 
 export class RecurrenceOccurrenceLimitError extends Error {
   constructor(readonly maxOccurrences: number, readonly occurrencesVisited: number) {

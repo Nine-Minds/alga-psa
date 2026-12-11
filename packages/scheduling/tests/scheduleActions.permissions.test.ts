@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const publishEventMock = vi.hoisted(() => vi.fn());
 const publishWorkflowEventMock = vi.hoisted(() => vi.fn());
 const scheduleEntryGetMock = vi.hoisted(() => vi.fn());
+const scheduleCalendarCandidatesMock = vi.hoisted(() => vi.fn());
 const scheduleEntryRowMock = vi.hoisted(() => vi.fn());
 const scheduleEntryUpdateMock = vi.hoisted(() => vi.fn());
 const hasPermissionMock = vi.hoisted(() => vi.fn());
@@ -62,6 +63,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('@alga-psa/shared/models/scheduleEntry', () => ({
   default: {
     get: scheduleEntryGetMock,
+    getCalendarCandidates: scheduleCalendarCandidatesMock,
     delete: scheduleEntryDeleteMock,
     update: scheduleEntryUpdateMock,
   },
@@ -147,6 +149,7 @@ describe('schedule entry mutation permissions', () => {
       scheduled_end: new Date('2026-11-01T10:00:00.000Z'),
       recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2026-11-01T09:00:00.000Z', count: 5 },
     });
+    scheduleCalendarCandidatesMock.mockResolvedValue({ entries: [], hasMore: false });
     scheduleEntryGetMock.mockResolvedValue({ ...EXISTING_ENTRY });
     scheduleEntryUpdateMock.mockImplementation(async (_trx, _tenant, _id, patch) => ({ ...EXISTING_ENTRY, ...patch }));
     scheduleEntryDeleteMock.mockResolvedValue(true);
@@ -159,24 +162,89 @@ describe('schedule entry mutation permissions', () => {
   it('forwards calendar continuation through the shared provider and returns its page metadata', async () => {
     const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
     const { getScheduleEntries } = await import('../src/actions/scheduleActions');
+    const { createScheduleReadCursor } = await import('@alga-psa/shared/utils/scheduleReadCursor');
+    const start = new Date('2026-11-01T00:00:00Z'), end = new Date('2026-11-30T23:59:59Z');
+    const technicianId = '00000000-0000-4000-8000-000000000001', calendarId = '00000000-0000-4000-8000-000000000002';
+    const cursor = createScheduleReadCursor(['tenant-1', start.toISOString(), end.toISOString(), [technicianId], [calendarId]],
+      { entryId: '00000000-0000-4000-8000-000000000500' });
     const readSchedules = vi.fn(async (_db: unknown, _tenant: string, _identify: unknown, options: any) => ({
-      handled: true as const, entries: [], hasMore: options.calendar.afterEntryId == null, nextCursor: options.calendar.afterEntryId == null ? '00000000-0000-4000-8000-000000000500' : null,
+      handled: true as const, entries: [], hasMore: options.calendar.afterEntryId == null, nextCursor: options.calendar.afterEntryId == null ? cursor : null,
     }));
     scheduleSeam.reset();
     scheduleSeam.register(() => ({ readSchedules } as any));
     try {
-      const start = new Date('2026-11-01T00:00:00Z'), end = new Date('2026-11-30T23:59:59Z');
-      const first = await getScheduleEntries(start, end, ['tech-1'], ['calendar-1']);
-      expect(first).toMatchObject({ success: true, entries: [], hasMore: true, nextCursor: '00000000-0000-4000-8000-000000000500' });
-      const next = await getScheduleEntries(start, end, ['tech-1'], ['calendar-1'], first.success ? first.nextCursor ?? undefined : undefined);
+      const first = await getScheduleEntries(start, end, [technicianId], [calendarId]);
+      expect(first).toMatchObject({ success: true, entries: [], hasMore: true, nextCursor: cursor });
+      const next = await getScheduleEntries(start, end, [technicianId], [calendarId], first.success ? first.nextCursor ?? undefined : undefined);
       expect(next).toMatchObject({ success: true, entries: [], hasMore: false, nextCursor: null });
       expect(readSchedules.mock.calls.map(call => call[3].calendar)).toEqual([
-        { start: start.toISOString(), end: end.toISOString(), technicianIds: ['tech-1'], afterEntryId: undefined },
-        { start: start.toISOString(), end: end.toISOString(), technicianIds: ['tech-1'], afterEntryId: '00000000-0000-4000-8000-000000000500' },
+        { start: start.toISOString(), end: end.toISOString(), technicianIds: [technicianId], calendarIds: [calendarId], afterEntryId: undefined },
+        { start: start.toISOString(), end: end.toISOString(), technicianIds: [technicianId], calendarIds: [calendarId], afterEntryId: cursor },
       ]);
     } finally {
       scheduleSeam.reset();
     }
+  });
+
+  it('rejects oversized ranges before the PSA fallback queries and pages daily recurring candidates without duplicates', async () => {
+    const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
+    const { getScheduleEntries } = await import('../src/actions/scheduleActions');
+    scheduleSeam.reset();
+    const oversized = await getScheduleEntries(new Date('2025-01-01T00:00:00Z'), new Date('2026-01-03T00:00:00Z'));
+    expect(oversized).toMatchObject({ success: false, error: expect.stringContaining('366 days') });
+    expect(scheduleCalendarCandidatesMock).not.toHaveBeenCalled();
+    const boundaryStart = new Date('2025-01-01T00:00:00Z');
+    const boundary = await getScheduleEntries(boundaryStart, new Date(boundaryStart.getTime() + 366 * 24 * 60 * 60 * 1000));
+    expect(boundary.success).toBe(true);
+    expect(scheduleCalendarCandidatesMock).toHaveBeenCalledOnce();
+    scheduleCalendarCandidatesMock.mockClear();
+
+    const start = new Date('2025-01-01T00:00:00Z'), end = new Date('2025-02-01T00:00:00Z');
+    const technicianId = '00000000-0000-4000-8000-000000000001';
+    const masters = Array.from({ length: 100 }, (_, index) => ({
+      tenant: 'tenant-1', entry_id: `00000000-0000-4000-8000-${String(10000 + index).padStart(12, '0')}`,
+      title: `Visit ${index}`, scheduled_start: new Date('2025-01-01T09:00:00Z'), scheduled_end: new Date('2025-01-01T10:00:00Z'),
+      is_private: false, is_recurring: true, is_all_day: false, work_item_type: 'ad_hoc', work_item_id: null,
+      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00Z' }, assigned_user_ids: [technicianId],
+    }));
+    scheduleCalendarCandidatesMock.mockImplementation(async (_trx, _tenant, options) => {
+      const eligible = masters.filter(entry => options.resumeEntryId ? entry.entry_id >= options.resumeEntryId
+        : options.afterEntryId ? entry.entry_id > options.afterEntryId : true);
+      return { entries: eligible.slice(0, options.limit), hasMore: eligible.length > options.limit };
+    });
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    for (let pageNumber = 0; pageNumber < 5; pageNumber++) {
+      const page = await getScheduleEntries(start, end, [technicianId], undefined, cursor);
+      expect(page.success).toBe(true);
+      if (!page.success) break;
+      for (const entry of page.entries) {
+        expect(seen.has(entry.entry_id)).toBe(false);
+        seen.add(entry.entry_id);
+      }
+      if (!page.hasMore) break;
+      cursor = page.nextCursor ?? undefined;
+    }
+    expect(seen.size).toBe(3100);
+    expect(scheduleCalendarCandidatesMock).toHaveBeenCalledWith(expect.anything(), 'tenant-1', expect.objectContaining({ limit: 500 }));
+    expect(scheduleCalendarCandidatesMock.mock.calls.some(call => !!call[2].resumeEntryId)).toBe(true);
+  });
+
+  it('returns explicit PSA failure when one selected recurrence exceeds the read work budget', async () => {
+    const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
+    const { getScheduleEntries } = await import('../src/actions/scheduleActions');
+    scheduleSeam.reset();
+    const technicianId = '00000000-0000-4000-8000-000000000001';
+    const oldStart = new Date('0001-01-01T09:00:00.000Z');
+    scheduleCalendarCandidatesMock.mockResolvedValue({ entries: [{
+      tenant: 'tenant-1', entry_id: '00000000-0000-4000-8000-000000000123', title: 'Old series',
+      scheduled_start: oldStart, scheduled_end: new Date(oldStart.getTime() + 3600000), is_private: false,
+      is_recurring: true, is_all_day: false, work_item_type: 'ad_hoc', work_item_id: null,
+      recurrence_pattern: { frequency: 'monthly', interval: 1, startDate: '0001-01-01T00:00:00Z', dayOfMonth: 1 },
+      assigned_user_ids: [technicianId],
+    }], hasMore: false });
+    const result = await getScheduleEntries(new Date('2025-01-01T00:00:00Z'), new Date('2025-01-02T00:00:00Z'), [technicianId]);
+    expect(result).toMatchObject({ success: false, error: expect.stringContaining('recurrence work limit') });
   });
 
   it('resolves an exact URL occurrence through the authenticated provider read', async () => {

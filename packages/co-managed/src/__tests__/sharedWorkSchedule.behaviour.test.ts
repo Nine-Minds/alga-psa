@@ -164,6 +164,16 @@ describe('native calendar read work bounds', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects a well-formed cursor when the range or filters change before querying', async () => {
+    const { createScheduleReadCursor } = await import('@alga-psa/shared/utils/scheduleReadCursor');
+    const cursor = createScheduleReadCursor([TENANT, '2025-01-01T00:00:00.000Z', '2025-01-02T00:00:00.000Z', [TECH], []], { entryId: ENTRY });
+    const transaction = vi.spyOn(db, 'transaction');
+    await expect(readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+      start: '2025-01-02T00:00:00.000Z', end: '2025-01-03T00:00:00.000Z', technicianIds: [TECH], afterEntryId: cursor,
+    } })).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('accepts the exact shared window boundary and rejects one millisecond beyond it', async () => {
     seedWorkspace();
     seedEntry();
@@ -182,7 +192,8 @@ describe('native calendar read work bounds', () => {
     seedEntry({ entry_id: id(999), scheduled_start: new Date('2024-12-31T09:00:00.000Z'), scheduled_end: new Date('2024-12-31T10:00:00.000Z') });
     seedEntry({ entry_id: id(1501), scheduled_start: new Date('2025-01-02T09:00:00.000Z'), scheduled_end: new Date('2025-01-02T10:00:00.000Z') });
     const page = await readWindow('2025-01-01T00:00:00.000Z', '2025-01-02T00:00:00.000Z');
-    expect(page).toMatchObject({ handled: true, hasMore: true, nextCursor: id(1499) });
+    expect(page).toMatchObject({ handled: true, hasMore: true });
+    expect(typeof (page as any).nextCursor).toBe('string');
     expect((page as any).entries).toHaveLength(500);
     const next = await readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
       start: '2025-01-01T00:00:00.000Z', end: '2025-01-02T00:00:00.000Z', afterEntryId: (page as any).nextCursor,
@@ -225,24 +236,89 @@ describe('native calendar read work bounds', () => {
     expect(second).toMatchObject({ handled: true, entries: [], hasMore: false, nextCursor: null });
   });
 
-  it('rejects aggregate occurrence exhaustion across otherwise bounded daily series', async () => {
+  it('continues normally at the projected occurrence page boundary across recurring masters', async () => {
     seedWorkspace();
     const first = new Date('2025-01-01T09:00:00.000Z');
-    for (let n = 0; n < 6; n++) seedEntry({ entry_id: id(100 + n), is_recurring: true,
+    for (let n = 0; n < 30; n++) seedEntry({ entry_id: id(100 + n), is_recurring: true,
       scheduled_start: first, scheduled_end: new Date(first.getTime() + 60 * 60 * 1000),
-      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z' } });
-    await expect(readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z' } }, [TECH]);
+    const firstPage = await readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
       start: '2025-01-01T00:00:00.000Z', end: '2026-01-01T00:00:00.000Z', technicianIds: [TECH],
-    } }))
-      .rejects.toBeInstanceOf(CoManagedSharedWorkError);
+    } });
+    expect(firstPage).toMatchObject({ handled: true, hasMore: true });
+    expect((firstPage as any).entries).toHaveLength(2000);
+    expect((firstPage as any).nextCursor).toBeTruthy();
+  });
+
+  it('returns all 3,100 daily occurrences for a dense month through occurrence-aware pages', async () => {
+    seedWorkspace();
+    const monthStart = new Date('2025-01-01T09:00:00.000Z');
+    for (let n = 0; n < 100; n++) seedEntry({ entry_id: id(10000 + n), is_recurring: true,
+      scheduled_start: monthStart, scheduled_end: new Date(monthStart.getTime() + 60 * 60 * 1000),
+      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z' } });
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    for (let pageNumber = 0; pageNumber < 5; pageNumber++) {
+      const page = await readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+        start: '2025-01-01T00:00:00.000Z', end: '2025-02-01T00:00:00.000Z', afterEntryId: cursor,
+      } });
+      expect(page).toMatchObject({ handled: true });
+      if (pageNumber === 0) {
+        const cursorState = JSON.parse(Buffer.from((page as any).nextCursor, 'base64url').toString());
+        expect(cursorState.occurrenceStart).toEqual(expect.any(Number));
+      }
+      if (pageNumber === 1) expect((page as any).entries.some((entry: any) => entry.original_entry_id === id(10066))).toBe(true);
+      for (const entry of (page as any).entries) {
+        expect(seen.has(entry.entry_id)).toBe(false);
+        seen.add(entry.entry_id);
+      }
+      if (!(page as any).hasMore) break;
+      cursor = (page as any).nextCursor;
+    }
+    expect(seen.size).toBe(3100);
+  });
+
+  it('filters unrelated expensive recurrence candidates before charging the request budget', async () => {
+    seedWorkspace();
+    const oldStart = new Date('0001-01-01T09:00:00.000Z');
+    seedEntry({ entry_id: id(101), is_recurring: true, scheduled_start: oldStart, scheduled_end: new Date(oldStart.getTime() + 60 * 60 * 1000),
+      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '0001-01-01T00:00:00.000Z', monthOfYear: 2, dayOfMonth: 29 } }, [USER]);
+    seedEntry({ entry_id: id(102), scheduled_start: new Date('2025-01-15T09:00:00.000Z'), scheduled_end: new Date('2025-01-15T10:00:00.000Z') }, [TECH]);
+    const result = await readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+      start: '2025-01-01T00:00:00.000Z', end: '2025-02-01T00:00:00.000Z', technicianIds: [TECH],
+    } });
+    expect(result).toMatchObject({ handled: true, hasMore: false });
+    expect((result as any).entries.map((entry: any) => entry.entry_id)).toEqual([id(102)]);
+  });
+
+  it('fails explicitly when one selected recurrence exceeds the bounded calendar work budget', async () => {
+    seedWorkspace();
+    const oldStart = new Date('0001-01-01T09:00:00.000Z');
+    seedEntry({ is_recurring: true, scheduled_start: oldStart, scheduled_end: new Date(oldStart.getTime() + 60 * 60 * 1000),
+      recurrence_pattern: { frequency: 'monthly', interval: 1, startDate: '0001-01-01T00:00:00.000Z', dayOfMonth: 1 } }, [TECH]);
+    await expect(readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+      start: '2025-01-01T00:00:00.000Z', end: '2025-01-02T00:00:00.000Z', technicianIds: [TECH],
+    } })).rejects.toMatchObject({ name: 'NativeScheduleLimitError' });
+  });
+
+  it('keeps unassigned appointment requests in technician-filtered results for schedule managers', async () => {
+    seedWorkspace();
+    store.seed('tickets', { tenant: TENANT, ticket_id: TICKET, title: 'Printer down', client_id: CLIENT, board_id: id(60), assigned_to: TECH, entered_by: USER });
+    store.seed('appointment_requests', { tenant: TENANT, appointment_request_id: REQUEST, ticket_id: TICKET, client_id: CLIENT });
+    seedEntry({ work_item_type: 'appointment_request', work_item_id: REQUEST,
+      scheduled_start: new Date('2025-01-01T09:00:00.000Z'), scheduled_end: new Date('2025-01-01T10:00:00.000Z') }, []);
+    const result = await readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+      start: '2025-01-01T00:00:00.000Z', end: '2025-01-02T00:00:00.000Z', technicianIds: [TECH],
+    } });
+    expect((result as any).entries.map((entry: any) => entry.work_item_type)).toEqual(['appointment_request']);
   });
 
   it('accounts filtered recurrence periods across sparse schedules even when overlay filtering removes every result', async () => {
     seedWorkspace();
     const first = new Date('1900-01-01T09:00:00.000Z');
-    for (let n = 0; n < 2; n++) seedEntry({ entry_id: id(200 + n), is_recurring: true,
+    for (let n = 0; n < 8; n++) seedEntry({ entry_id: id(200 + n), is_recurring: true,
       scheduled_start: first, scheduled_end: new Date(first.getTime() + 60 * 60 * 1000),
-      recurrence_pattern: { frequency: 'monthly', interval: 1, startDate: '1900-01-01T00:00:00.000Z', monthOfYear: 2, dayOfMonth: 29 } });
+      recurrence_pattern: { frequency: 'monthly', interval: 1, startDate: '1900-01-01T00:00:00.000Z', monthOfYear: 2, dayOfMonth: 29 } }, [TECH]);
     await expect(readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
       start: '2025-01-01T00:00:00.000Z', end: '2025-01-02T00:00:00.000Z', technicianIds: [TECH],
     } })).rejects.toBeInstanceOf(CoManagedSharedWorkError);

@@ -23,7 +23,7 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences } from '../utils/recurrenceUtils';
+import { generateOccurrences, RecurrenceOccurrenceLimitError } from '../utils/recurrenceUtils';
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -60,6 +60,20 @@ export interface ScheduleEntryVisibilityFilter {
   includeUnassignedAppointmentRequests: boolean;
   excludeCalendarIds?: string[];
 }
+
+export interface ScheduleCalendarCandidateOptions {
+  start: Date;
+  end: Date;
+  afterEntryId?: string;
+  resumeEntryId?: string;
+  technicianIds?: string[];
+  calendarIds?: string[];
+  includeUnassignedAppointmentRequests: boolean;
+  visibility?: ScheduleEntryVisibilityFilter;
+  limit: number;
+}
+
+const MAX_CALENDAR_ASSIGNEES_PER_ENTRY = 100;
 
 function applyVisibilityFilter(
   knexOrTrx: Knex | Knex.Transaction,
@@ -108,6 +122,64 @@ function applyVisibilityFilter(
  * All methods require an explicit tenant parameter for multi-tenant safety.
  */
 const ScheduleEntry = {
+  /** Select a bounded, deterministic calendar candidate page before recurrence work. */
+  getCalendarCandidates: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    options: ScheduleCalendarCandidateOptions
+  ): Promise<{ entries: IScheduleEntry[]; hasMore: boolean }> => {
+    if (!tenant || !Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 500) {
+      throw new Error('Invalid calendar candidate page.');
+    }
+    const query = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
+    applyVisibilityFilter(knexOrTrx, query, tenant, options.visibility);
+    query.whereNull('original_entry_id').where('scheduled_start', '<', options.end)
+      .andWhere(function () {
+        this.where(function () {
+          this.where('is_recurring', true).whereNotNull('recurrence_pattern')
+            .andWhere(function () {
+              this.whereRaw("(recurrence_pattern->>'endDate')::date >= ?", [options.start.toISOString().slice(0, 10)])
+                .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
+            });
+        }).orWhere(function () {
+          this.where(function () { this.where('is_recurring', false).orWhereNull('is_recurring'); })
+            .where('scheduled_end', '>', options.start);
+        });
+      });
+    if (options.resumeEntryId) query.where('entry_id', '>=', options.resumeEntryId);
+    else if (options.afterEntryId) query.where('entry_id', '>', options.afterEntryId);
+    if (options.calendarIds?.length || options.technicianIds?.length) {
+      const db = tenantDb(knexOrTrx, tenant);
+      query.where(function () {
+        if (options.technicianIds?.length) {
+          this.whereExists(db.subquery('schedule_entry_assignees as calendar_assignee')
+            .select(knexOrTrx.raw('1')).whereRaw('calendar_assignee.entry_id = schedule_entries.entry_id')
+            .whereIn('calendar_assignee.user_id', options.technicianIds));
+          if (options.includeUnassignedAppointmentRequests) this.orWhere(function () {
+            this.where('work_item_type', 'appointment_request').whereNotExists(
+              db.subquery('schedule_entry_assignees as any_calendar_assignee').select(knexOrTrx.raw('1'))
+                .whereRaw('any_calendar_assignee.entry_id = schedule_entries.entry_id')
+            );
+          });
+        }
+        if (options.calendarIds?.length) this.orWhereIn('calendar_id', options.calendarIds);
+      });
+    }
+    const rows = await query.orderBy('entry_id', 'asc').limit(options.limit + 1).select('*') as unknown as IScheduleEntry[];
+    const hasMore = rows.length > options.limit;
+    const entries = rows.slice(0, options.limit);
+    const assigneeRows = entries.length ? await tenantScopedTable(knexOrTrx, 'schedule_entry_assignees', tenant)
+      .whereIn('entry_id', entries.map(entry => entry.entry_id)).orderBy('entry_id').orderBy('user_id')
+      .limit(options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY + 1).select('entry_id', 'user_id') as Array<{ entry_id: string; user_id: string }> : [];
+    if (assigneeRows.length > options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new Error('Schedule assignees exceeded the calendar work limit.');
+    const assignments: Record<string, string[]> = {};
+    for (const row of assigneeRows) {
+      const list = assignments[row.entry_id] ?? (assignments[row.entry_id] = []);
+      if (list.length >= MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new Error('A schedule entry exceeds the assignee limit.');
+      list.push(row.user_id);
+    }
+    return { entries: entries.map(entry => ({ ...entry, assigned_user_ids: assignments[entry.entry_id] ?? [] })), hasMore };
+  },
   /**
    * Helper method to fetch assigned user IDs for schedule entries.
    */
@@ -370,6 +442,7 @@ const ScheduleEntry = {
 
         result.push(...virtualEntries);
       } catch (error) {
+        if (error instanceof RecurrenceOccurrenceLimitError) throw error;
         console.error('Error processing recurring entry:', error);
         continue;
       }

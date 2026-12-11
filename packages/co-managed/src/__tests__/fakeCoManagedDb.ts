@@ -79,6 +79,10 @@ function makeBuilder(store: FakeStore, table: string, tenant: string | undefined
       addTerm(method, typeof a === 'function' ? grouped(a) : row => compare(row, a, b, c));
     for (const method of ['whereIn', 'andWhereIn', 'orWhereIn']) condition[method] = (column: string, values: unknown[]) =>
       addTerm(method, row => values.includes(row[col(column)]));
+    for (const method of ['whereExists', 'andWhereExists', 'orWhereExists']) condition[method] = (subquery: any) =>
+      addTerm(method, row => subquery.__existsFor?.(row) ?? false);
+    for (const method of ['whereNotExists', 'andWhereNotExists', 'orWhereNotExists']) condition[method] = () =>
+      addTerm(method, row => !store.rows('schedule_entry_assignees').some(item => item.tenant === row.tenant && item.entry_id === row.entry_id));
     condition.orWhereRaw = () => { terms.push({ or: true, predicate: () => true }); return condition; };
     callback.call(condition, condition);
     return (row: Row) => terms.reduce((value, term, index) => index === 0 ? term.predicate(row) : term.or ? value || term.predicate(row) : value && term.predicate(row), false);
@@ -97,11 +101,17 @@ function makeBuilder(store: FakeStore, table: string, tenant: string | undefined
     whereNull(a: string) { filters.push(row => row[col(a)] == null); return builder; },
     whereNotNull(a: string) { filters.push(row => row[col(a)] != null); return builder; },
     whereIn(a: string, values: unknown[]) { filters.push(row => values.includes(row[col(a)])); return builder; },
+    whereExists(subquery: any) { filters.push(row => subquery.__existsFor?.(row) ?? false); return builder; },
+    whereNotExists() { filters.push(row => !store.rows('schedule_entry_assignees').some(item => item.tenant === row.tenant && item.entry_id === row.entry_id)); return builder; },
     forUpdate() { store.locks.push(`${tenant}:${name}:update`); return builder; },
     forNoKeyUpdate() { store.locks.push(`${tenant}:${name}:no-key-update`); return builder; },
     forShare() { store.locks.push(`${tenant}:${name}:share`); return builder; },
     /** Raw SQL predicates are not interpreted; tests seed no rows that rely on them. */
-    whereRaw() { return builder; },
+    whereRaw(sql: string) {
+      const match = /([a-z_]+)\.entry_id\s*=\s*schedule_entries\.entry_id/i.exec(sql);
+      if (match) builder.__correlatedEntryAlias = match[1];
+      return builder;
+    },
     orderBy(key: string, direction: 'asc' | 'desc' = 'asc') { order = { key: col(key), direction }; return builder; },
     limit(value: number) { rowLimit = value; return builder; },
     select() { return builder; },
@@ -150,6 +160,8 @@ function makeBuilder(store: FakeStore, table: string, tenant: string | undefined
     },
     then(resolve: any, reject: any) { return Promise.resolve(ordered().map(row => ({ ...row }))).then(resolve, reject); },
   };
+  builder.__existsFor = (outer: Row) => store.rows(name).some(row =>
+    filters.every(filter => filter(row)) && (!builder.__correlatedEntryAlias || row.entry_id === outer.entry_id));
   return builder;
 }
 
