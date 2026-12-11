@@ -22,7 +22,8 @@ import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/share
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
 import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
-import { isInlineTicketImageCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
+import { isInlineTicketImageCid, rewriteTicketImagesToCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
+import { attachmentEmailProse } from './ticketCommentAttachmentProse';
 
 /** The comment email in either rendering: the internal template or its client counterpart. */
 const isTicketCommentTemplate = (template: string): boolean => isTicketEmailTemplate(template, 'ticket-comment-added');
@@ -604,22 +605,42 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
           if (!quotable && commentTemplate) return;
         }
         if (quotable) {
-          const service = TenantEmailService.getInstance(params.tenantId);
-          const capabilities = await service.getAttachmentCapabilities();
-          const prepared = await prepareCommentAttachmentEmail({
-            db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
-            commentId: attachmentCommentId, recipient: params.to,
-            supportsAttachments: capabilities.supportsAttachments,
-            blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
-            maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
-            // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
-            baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
-          });
-          if (prepared.downloadLinks.length) attachmentDownloadText = '\nDownload attachments within one hour (verify the recipient email; no portal account required):\n' + prepared.downloadLinks.join('\n');
-          // The prepared body is rebuilt from the comment row, never from the queued payload, so
-          // it supersedes the caller's own rendering of the same text and its inline parts.
-          params = { ...params, attachments: prepared.attachments,
-            context: writeQuotedCommentBody(params.context, quotedTarget, { html: prepared.html, text: prepared.text }) };
+          try {
+            const service = TenantEmailService.getInstance(params.tenantId);
+            const capabilities = await service.getAttachmentCapabilities();
+            const prepared = await prepareCommentAttachmentEmail({
+              db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
+              commentId: attachmentCommentId, recipient: params.to,
+              supportsAttachments: capabilities.supportsAttachments,
+              blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
+              maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
+              locale: recipientLocale,
+              // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
+              baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
+            });
+            // A pasted image is not a tracked attachment, so the rebuilt body still points at its
+            // authenticated URL. Re-inline those here (tracked documents are already CID parts and
+            // this rewrite skips them), or the body the caller had rendered loses its images.
+            const inlined = await rewriteTicketImagesToCid({
+              db: knex, tenantId: params.tenantId, ticketId: attachmentTicketId,
+              html: prepared.html, cidScope: 'comment',
+            });
+            if (prepared.downloadLinks.length) attachmentDownloadText = `\n${attachmentEmailProse(recipientLocale).downloadPreamble}\n` + prepared.downloadLinks.join('\n');
+            // The prepared body is rebuilt from the comment row, never from the queued payload, so
+            // it supersedes the caller's own rendering of the same text and its inline parts.
+            params = { ...params, attachments: [...inlined.attachments, ...prepared.attachments],
+              context: writeQuotedCommentBody(params.context, quotedTarget, { html: inlined.html, text: prepared.text }) };
+          } catch (error) {
+            // Storage or the provider lookup failed, not a policy decision. A comment email is the
+            // files, so it waits for a retry; a close or board notification must not be lost over
+            // them — it goes out with the caller's own rendering, which carries no managed file.
+            if (commentTemplate) throw error;
+            logger.error('[SendEventEmail] Quoted comment files could not be prepared; sending the notification without them', {
+              tenantId: params.tenantId, template: params.template, ticketId: attachmentTicketId,
+              commentId: attachmentCommentId, error: error instanceof Error ? error.message : String(error),
+            });
+            attachmentDownloadText = '';
+          }
         } else {
           params = { ...params, attachments: [],
             context: writeQuotedCommentBody(params.context, quotedTarget, { html: '', text: '' }) };

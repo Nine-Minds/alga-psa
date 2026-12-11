@@ -11,6 +11,10 @@ const state = vi.hoisted(() => ({
   publicComment: true,
   claims: [] as Array<{ ledger: string; key: Record<string, unknown> }>,
   prepared: { html: '<p>Prepared resolution body</p>', text: 'Prepared resolution body', attachments: [{ filename: 'report.pdf', content: Buffer.from('%PDF') }], managed: true, downloadLinks: [] as string[] },
+  prepareError: null as Error | null,
+  /** Stands in for the inline-image rewrite of the rebuilt body (untracked pasted images). */
+  inlineImages: null as null | { html: string; attachments: Array<Record<string, unknown>> },
+  redactedFields: [] as readonly string[],
 }));
 
 const sendEmail = vi.fn();
@@ -68,8 +72,23 @@ vi.mock('@shared/lib/ticketCommentAttachments', () => ({
 }));
 
 vi.mock('../../../lib/notifications/ticketCommentAttachmentEmail', () => ({
-  prepareCommentAttachmentEmail: async () => state.prepared,
+  prepareCommentAttachmentEmail: async () => {
+    if (state.prepareError) throw state.prepareError;
+    return state.prepared;
+  },
   recipientCanReceiveCommentFiles: async () => true,
+}));
+
+vi.mock('../../../lib/eventBus/subscribers/ticketCommentInlineImageEmail', () => ({
+  isInlineTicketImageCid: (cid?: string) => Boolean(cid?.startsWith('ticket-comment-')),
+  rewriteTicketImagesToCid: async ({ html }: { html: string }) =>
+    ({ html: state.inlineImages?.html ?? html, attachments: state.inlineImages?.attachments ?? [], outcomes: [] }),
+}));
+
+vi.mock('@shared/lib/coManagedDelivery', () => ({
+  coManagedDeliverySeam: { resolve: async () => ({
+    reauthorizeCommentRecipient: async () => ({ email: 'sponsor@example.test', principalId: 'sponsor-1', redactedFields: state.redactedFields }),
+  }) },
 }));
 
 vi.mock('@shared/lib/deliveryLedger', () => ({
@@ -109,6 +128,9 @@ describe('sendEventEmail quotedComment', () => {
     sendEmail.mockResolvedValue({ success: true, messageId: 'm1' });
     state.claims.length = 0;
     state.publicComment = true;
+    state.prepareError = null;
+    state.inlineImages = null;
+    state.redactedFields = [];
     // A managed comment: `ticket_comment_attachments` has a row for it.
     state.rows = {
       ticket_comment_attachments: { attachment_id: 1, comment_id: COMMENT },
@@ -181,6 +203,68 @@ describe('sendEventEmail quotedComment', () => {
     });
 
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  // A pasted image is not tracked in `ticket_comment_attachments`, so the body rebuilt from the
+  // comment row still points at its authenticated URL. Both renderings of the quote must come back:
+  // the attached file and the inline part the body links to.
+  it('keeps the inline images of a quoted comment that also carries a tracked file', async () => {
+    state.inlineImages = {
+      html: '<p>Prepared resolution body <img src="cid:ticket-comment-shot@alga-psa"></p>',
+      attachments: [{ filename: 'pasted.png', content: Buffer.from('PNG'), cid: 'ticket-comment-shot@alga-psa' }],
+    };
+
+    await sendEventEmail(baseParams);
+
+    const sent = lastSend();
+    expect(sent.templateProcessor.html).toContain('cid:ticket-comment-shot@alga-psa');
+    expect(sent.attachments.map((attachment: { filename: string }) => attachment.filename)).toEqual(['pasted.png', 'report.pdf']);
+  });
+
+  // A storage or provider failure is not a policy decision: the close notification is owed to the
+  // recipient either way, and it has no comment-keyed claim that would stop a duplicate.
+  it('still sends the close email when the quoted files cannot be read', async () => {
+    state.prepareError = new Error('object storage unavailable');
+
+    await sendEventEmail({ ...baseParams, attachments: [{ filename: 'inline.png', content: Buffer.from('PNG') }] });
+
+    const sent = lastSend();
+    expect(sent.templateProcessor.html).toContain('RESOLUTION[<p>Original resolution</p>]');
+    expect(sent.attachments.map((attachment: { filename: string }) => attachment.filename)).toEqual(['inline.png']);
+  });
+
+  it('lets a failed preparation retry the comment email instead of sending it without files', async () => {
+    state.prepareError = new Error('object storage unavailable');
+
+    await expect(sendEventEmail({
+      ...baseParams,
+      template: 'ticket-comment-added',
+      context: { ticket: { id: 'T-42' }, comment: { html: '<p>Original reply</p>' } },
+      quotedComment: { ticketId: TICKET, commentId: COMMENT, contextTarget: 'comment' as const },
+    })).rejects.toThrow('object storage unavailable');
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('writes the download links in the language the message renders in', async () => {
+    state.prepared = { ...state.prepared, downloadLinks: ['big.zip: http://localhost/download'] };
+
+    await sendEventEmail({ ...baseParams, locale: 'de' });
+
+    expect(lastSend().templateProcessor.text).toContain('Laden Sie die Anhänge innerhalb einer Stunde herunter');
+    state.prepared = { ...state.prepared, downloadLinks: [] };
+  });
+
+  // A sponsor projection that hides the conversation keeps no quoted body and none of its files,
+  // wherever the body sat in the context.
+  it('strips the quoted resolution and its files for a suppressed co-managed conversation', async () => {
+    state.redactedFields = ['comments'];
+
+    await sendEventEmail({ ...baseParams, coManagedRecipient: { tenant: TENANT, principalId: 'sponsor-1', kind: 'customer_user' } as any });
+
+    const sent = lastSend();
+    expect(sent.templateProcessor.html).toContain('RESOLUTION[]');
+    expect(sent.templateProcessor.html).not.toContain('Prepared resolution body');
+    expect(sent.attachments).toEqual([]);
   });
 
   it('writes a quoted body to the value its template reads', () => {
