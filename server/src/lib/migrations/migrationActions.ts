@@ -19,6 +19,9 @@ import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { listSourceConnections } from './sourceConnections';
+import { listPullers } from '@alga-psa/migration-sources';
+import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
+import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
@@ -40,10 +43,12 @@ import {
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
+  type MigrationPullCapabilities,
   type MigrationPullOptionsRecord,
   type MigrationPullProgress,
   type MigrationSkipProvenance,
   type MigrationSourceConnectionSummary,
+  type MigrationSourceType,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
@@ -138,6 +143,46 @@ export async function listMigrationSourceConnections(): Promise<MigrationSourceC
   const { tenant } = await requirePermission('manage');
   const { knex } = await createTenantKnex(tenant);
   return listSourceConnections(knex, tenant);
+}
+
+/**
+ * What the Connect tab renders itself from: which sources have a puller, the
+ * fields each one asks for, the options it supports, and the addresses this
+ * installation's pulls leave from right now (FR34a).
+ *
+ * The descriptors travel as data rather than being imported, so adding a source
+ * changes no browser code (FR1/FR2) and the puller package — which carries an
+ * HTTP client — stays out of the bundle.
+ */
+export async function getMigrationPullCapabilities(): Promise<MigrationPullCapabilities> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  const policy = await loadPullOutboundPolicy();
+  return {
+    sources: listPullers().map((puller) => ({
+      sourceType: puller.sourceType as MigrationSourceType,
+      fields: puller.fields.map((field) => ({
+        name: field.name,
+        kind: field.kind,
+        labelKey: field.labelKey,
+        ...(field.helpKey ? { helpKey: field.helpKey } : {}),
+        required: field.required,
+        ...(field.choices ? { choices: field.choices.map((choice) => ({ ...choice })) } : {}),
+        ...(field.defaultValue === undefined ? {} : { defaultValue: field.defaultValue }),
+        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
+        ...(field.requiredUnless ? { requiredUnless: [...field.requiredUnless] } : {}),
+      })),
+      options: { ...puller.options },
+      needsOutboundAddresses: puller.needsOutboundAddresses ?? false,
+      feeds: puller.feeds.map((feed) => ({ feed: feed.feed, fileName: feed.fileName })),
+    })),
+    // An administrator's own list replaces the lookup (FR34d); otherwise the
+    // runners alive right now are what the tab shows.
+    outboundAddresses: manualOutboundAddresses().length > 0
+      ? manualOutboundAddresses()
+      : await livePullRunnerAddresses(knex).catch(() => []),
+    allowPrivateAddresses: policy.allowPrivateAddresses ?? false,
+  };
 }
 
 /**

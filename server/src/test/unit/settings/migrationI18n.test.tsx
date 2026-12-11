@@ -43,6 +43,8 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   setMigrationRecordImporterWinsFields: actions.setImporterWins,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
   getMigrationUploadLimit: actions.limit,
+  getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
+  listMigrationSourceConnections: async () => [],
 }));
 // Source files travel through the chunked session client now; the dialog's own
 // behaviour is what these cases are about, not the transport.

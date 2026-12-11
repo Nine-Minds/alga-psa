@@ -13,6 +13,7 @@ import MigrationConfigurePanel from './MigrationConfigurePanel';
 import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
+import MigrationPullPanel from './MigrationPullPanel';
 import { translateConversionDiagnostic } from './migrationConversionMessages';
 import { translateMigrationMessage } from './migrationMessages';
 import {
@@ -134,6 +135,12 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   }
 
   const badge = migrationOutcomeBadge(details.state, details.entityCounts, t);
+  // Everything a pull owns: the three states before `uploaded`, and the two
+  // outcomes it can end in before conversion ever starts.
+  const isPullStage = details.sourceOrigin === 'pull'
+    && (['connecting', 'pull_review', 'pulling'].includes(details.state)
+      || ((details.state === 'failed' || details.state === 'cancelled') && Boolean(details.pullProgress)));
+  const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
   return (
     <div className="space-y-6">
@@ -162,7 +169,16 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
           </Button>
         </CardHeader>
         <CardContent className="space-y-6">
-          {details.state === 'rejected' ? (
+          {/*
+            A pull precedes the package the stepper describes: while the job is
+            connecting, waiting for the operator or copying there is nothing to
+            inspect, configure or run. The same section stays visible after a
+            failure, because the cause and Try again are what the operator came
+            for, and it reappears below a converted job as the record of what
+            was copied.
+          */}
+          {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
+          {isPullStage ? null : details.state === 'rejected' ? (
             <RejectionPanel details={details} />
           ) : details.state === 'failed' && details.failureCode ? (
             // A preparation failure is not a run that went wrong: there is no
@@ -196,6 +212,11 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
               )}
               {activeStep === 'results' && <MigrationResultsPanel details={details} />}
             </>
+          )}
+          {showPullRecord && (
+            <div className="border-t border-border pt-6">
+              <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />
+            </div>
           )}
         </CardContent>
       </Card>

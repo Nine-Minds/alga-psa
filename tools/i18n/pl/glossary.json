@@ -2378,7 +2378,8 @@
       "Segment",
       "Action1",
       "Region",
-      "Region: {{region}}"
+      "Region: {{region}}",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "api",

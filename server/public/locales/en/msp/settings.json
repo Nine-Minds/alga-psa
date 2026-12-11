@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "The pull could not be completed. Try again: it continues from where it left off.",
         "pullProxyUnavailable": "This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.",
         "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Connect",
+          "upload": "Upload files"
+        },
+        "connect": {
+          "description": "Alga connects to the source system and downloads the data itself. You will see what it holds, and what your options select, before anything is copied.",
+          "savedLabel": "Use a saved connection",
+          "savedNew": "A new connection",
+          "nameLabel": "Name for this connection",
+          "nameHelp": "Shown in your list of saved connections.",
+          "whatYouNeed": "What you need",
+          "permission": {
+            "generic": "An account at the source that is allowed to read its data through its API.",
+            "mspmanager-odata": "An MSP Manager account whose role has the “Read data via Public API” permission."
+          },
+          "addresses": "The source must accept connections from these addresses:",
+          "addressesNote": "These are the addresses imports leave from at the moment. They can change after this installation is updated, so if a copy is refused, allow the address the failure names and try again.",
+          "addressesUnknown": "This installation has not reported the address its imports leave from. Ask your administrator for it before allowing connections at the source.",
+          "privateAllowed": "This installation is configured to reach source systems on private networks as well as public ones.",
+          "credentialNotice": "The credentials you enter are saved to this account's secret store, encrypted at rest, and are read only by the import that uses them. They are kept until you remove the connection, which you can do from Saved connections below.",
+          "readOnlyAdvice": "Use an account at the source that can only read, and revoke it there whenever you like.",
+          "optional": "(optional)",
+          "submit": "Connect and continue",
+          "connecting": "Connecting…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API address",
+            "baseUrlHelp": "Leave this as it is unless N-able has given you a different OData address.",
+            "apiKey": "API key",
+            "apiKeyHelp": "From an MSP Manager user whose role may read data through the public API. Enter this, or a user name and password.",
+            "username": "User name",
+            "password": "Password"
+          }
+        },
+        "section": {
+          "title": "Copying from {{source}}",
+          "connecting": "Connecting to the source and counting what it holds. This view refreshes automatically.",
+          "pulling": "Copying records from the source. This view refreshes automatically, and the copy continues if you close this page.",
+          "reviewBody": "Choose what to bring across, then start the copy. Nothing is copied from the source until you do.",
+          "recordBody": "What this import copied from the source.",
+          "finishedAt": "Finished {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Data",
+          "atSource": "At source",
+          "selected": "Selected",
+          "received": "Received",
+          "state": "State",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Waiting",
+          "pulling": "Copying",
+          "stored": "Copied",
+          "failed": "Failed"
+        },
+        "options": {
+          "sinceLabel": "Only records changed on or after",
+          "sinceHelp": "Leave this empty to bring everything across. Clients, locations, contacts and assets always come across in full, so no ticket arrives without them.",
+          "boardsLabel": "Boards to leave out",
+          "boardOption": "{{board}} ({{count}} tickets)",
+          "changed": "The counts above are for the previous selection. Update them to see what this one would bring across.",
+          "since": "Records changed on or after {{date}}",
+          "sinceNone": "Everything the source holds",
+          "excluded": "Boards left out: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} records selected, and one import can convert {{limit}}.",
+          "package": "{{selected}} records selected in total, and one import can convert {{limit}}.",
+          "advice": "Choose a later date, or leave more boards out, to bring the selection under the limit."
+        },
+        "unreadable": "These could not be read with this connection: {{feeds}}",
+        "failedFrom": "The attempt connected from {{address}}. Allow that address at the source, then try again.",
+        "actions": {
+          "start": "Start copying",
+          "starting": "Starting…",
+          "recount": "Update counts",
+          "recounting": "Counting…",
+          "cancel": "Cancel this import",
+          "retry": "Try again",
+          "retrying": "Starting…",
+          "pullAgain": "Pull again",
+          "remove": "Remove"
+        },
+        "files": {
+          "title": "Files this import reads",
+          "download": "Download",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Saved connections",
+          "description": "Connections to source systems you can import from again. Their credentials are kept in this account's secret store, encrypted, until you remove the connection here.",
+          "columns": {
+            "name": "Name",
+            "details": "Connection",
+            "lastUsed": "Last used",
+            "actions": "Actions"
+          },
+          "never": "Never",
+          "inUse": "An import is using this connection."
+        }
       }
     },
     "jobDetails": {

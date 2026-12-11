@@ -3323,6 +3323,110 @@
         "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
         "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
         "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Połącz",
+          "upload": "Przesłij pliki"
+        },
+        "connect": {
+          "description": "Alga sama łączy się z systemem źródłowym i pobiera dane. Przed skopiowaniem czegokolwiek zobaczysz, co zawiera źródło i co wybierają ustawione opcje.",
+          "savedLabel": "Użyj zapisanego połączenia",
+          "savedNew": "Nowe połączenie",
+          "nameLabel": "Nazwa tego połączenia",
+          "nameHelp": "Widoczna na liście zapisanych połączeń.",
+          "whatYouNeed": "Co jest potrzebne",
+          "permission": {
+            "generic": "Konto w systemie źródłowym z prawem odczytu danych przez jego API.",
+            "mspmanager-odata": "Konto MSP Manager, którego rola ma uprawnienie „Read data via Public API”."
+          },
+          "addresses": "Źródło musi przyjmować połączenia z tych adresów:",
+          "addressesNote": "To adresy, z których obecnie wychodzą importy. Mogą się zmienić po aktualizacji tej instalacji; jeśli kopiowanie zostanie odrzucone, zezwól na adres podany w komunikacie i spróbuj ponownie.",
+          "addressesUnknown": "Ta instalacja nie zgłosiła adresu, z którego wychodzą jej importy. Zapytaj administrację, zanim zezwolisz na połączenia w systemie źródłowym.",
+          "privateAllowed": "Ta instalacja jest skonfigurowana tak, aby sięgać do systemów źródłowych w sieciach prywatnych oraz publicznych.",
+          "credentialNotice": "Wpisane dane uwierzytelniające zapisujemy w magazynie sekretów tego konta, zaszyfrowane, i czyta je tylko import, który ich używa. Pozostają tam do usunięcia połączenia, co można zrobić poniżej, w „Zapisane połączenia”.",
+          "readOnlyAdvice": "Użyj w systemie źródłowym konta tylko do odczytu; możesz odebrać mu prawa tam w dowolnym momencie.",
+          "optional": "(opcjonalnie)",
+          "submit": "Połącz i kontynuuj",
+          "connecting": "Łączenie…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Adres API",
+            "baseUrlHelp": "Zostaw bez zmian, chyba że N-able podał inny adres OData.",
+            "apiKey": "Klucz API",
+            "apiKeyHelp": "Od użytkownika MSP Manager, którego rola może czytać dane przez publiczne API. Podaj ten klucz albo nazwę użytkownika i hasło.",
+            "username": "Nazwa użytkownika",
+            "password": "Hasło"
+          }
+        },
+        "section": {
+          "title": "Kopiowanie z {{source}}",
+          "connecting": "Łączenie ze źródłem i liczenie jego zawartości. Ten widok odświeża się sam.",
+          "pulling": "Kopiowanie rekordów ze źródła. Ten widok odświeża się sam, a kopiowanie trwa dalej po zamknięciu strony.",
+          "reviewBody": "Wybierz, co przenieść, a potem rozpocznij kopiowanie. Do tego czasu nic nie jest kopiowane ze źródła.",
+          "recordBody": "Co ten import skopiował ze źródła.",
+          "finishedAt": "Zakończono {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Dane",
+          "atSource": "W źródle",
+          "selected": "Wybrane",
+          "received": "Odebrane",
+          "state": "Stan",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Oczekuje",
+          "pulling": "Kopiowanie",
+          "stored": "Skopiowano",
+          "failed": "Niepowodzenie"
+        },
+        "options": {
+          "sinceLabel": "Tylko rekordy zmienione od dnia",
+          "sinceHelp": "Pozostaw puste, aby przenieść wszystko. Klienci, lokalizacje, kontakty i zasoby zawsze przenoszone są w całości, aby żadne zgłoszenie nie dotarło bez nich.",
+          "boardsLabel": "Tablice do pominięcia",
+          "boardOption": "{{board}} ({{count}} zgłoszeń)",
+          "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
+          "since": "Rekordy zmienione od {{date}}",
+          "sinceNone": "Wszystko, co zawiera źródło",
+          "excluded": "Pominięte tablice: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: wybrano {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
+          "package": "Wybrano łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
+          "advice": "Wybierz późniejszą datę albo pomiń więcej tablic, aby wybór zmieścił się w limicie."
+        },
+        "unreadable": "Tego nie udało się odczytać tym połączeniem: {{feeds}}",
+        "failedFrom": "Próba wyszła z adresu {{address}}. Zezwól na ten adres w systemie źródłowym i spróbuj ponownie.",
+        "actions": {
+          "start": "Rozpocznij kopiowanie",
+          "starting": "Uruchamianie…",
+          "recount": "Zaktualizuj liczby",
+          "recounting": "Liczenie…",
+          "cancel": "Anuluj ten import",
+          "retry": "Spróbuj ponownie",
+          "retrying": "Uruchamianie…",
+          "pullAgain": "Pobierz ponownie",
+          "remove": "Usuń"
+        },
+        "files": {
+          "title": "Pliki, które czyta ten import",
+          "download": "Pobierz",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Zapisane połączenia",
+          "description": "Połączenia z systemami źródłowymi, z których można importować ponownie. Dane uwierzytelniające pozostają zaszyfrowane w magazynie sekretów tego konta do usunięcia połączenia w tym miejscu.",
+          "columns": {
+            "name": "Nazwa",
+            "details": "Połączenie",
+            "lastUsed": "Ostatnie użycie",
+            "actions": "Działania"
+          },
+          "never": "Nigdy",
+          "inUse": "Z tego połączenia korzysta import."
+        }
       }
     },
     "jobDetails": {

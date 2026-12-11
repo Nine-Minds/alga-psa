@@ -1,0 +1,398 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
+import Spinner from '@alga-psa/ui/components/Spinner';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import type {
+  MigrationJobDetails,
+  MigrationPullFeedStatus,
+  MigrationPullProgress,
+} from '@/lib/migrations/types';
+import {
+  formatMigrationTimestamp,
+  migrationFailureMessage,
+  migrationUploadErrorCopy,
+  type MigrationDisplayError,
+  migrationDisplayErrorMessage,
+} from './migrationUi';
+
+/**
+ * The pull section of a job page: what the source holds, what the operator
+ * chose, what has been copied, and the four things they can do about it.
+ *
+ * It stays after the pull as the record of what was copied, with which options
+ * and when (FR12/FR27) — the counts are not a progress bar that disappears.
+ *
+ * Every action goes to `/api/migrations/<jobId>/pull`, which answers with a
+ * *code*; the copy for it comes from the same map the upload dialog uses, so no
+ * server sentence is ever rendered and a production build cannot turn a
+ * refusal into a blank line.
+ */
+
+interface MigrationPullPanelProps {
+  details: MigrationJobDetails;
+  onStateChanged: () => void | Promise<void>;
+}
+
+type PullAction = 'recount' | 'start' | 'cancel' | 'retry';
+
+const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps): React.JSX.Element => {
+  const { t, i18n } = useTranslation('msp/settings');
+  const progress: MigrationPullProgress | null = details.pullProgress;
+  const reviewing = details.state === 'pull_review';
+  const [since, setSince] = useState<string>(details.pullOptions?.since?.slice(0, 10) ?? '');
+  const [excluded, setExcluded] = useState<string[]>(details.pullOptions?.excludeBoards ?? []);
+  const [busy, setBusy] = useState<PullAction | null>(null);
+  const [error, setError] = useState<MigrationDisplayError | null>(null);
+
+  // The job's own options are the truth; a poll that brings new ones in (after
+  // a recount, say) replaces what is on screen.
+  useEffect(() => {
+    setSince(details.pullOptions?.since?.slice(0, 10) ?? '');
+    setExcluded(details.pullOptions?.excludeBoards ?? []);
+  }, [details.pullOptions?.since, details.pullOptions?.excludeBoards]);
+
+  const breaches = progress?.limits?.breaches ?? [];
+  const overLimit = breaches.length > 0;
+  const optionsChanged = useMemo(() => {
+    const storedSince = details.pullOptions?.since?.slice(0, 10) ?? '';
+    const storedBoards = [...(details.pullOptions?.excludeBoards ?? [])].sort().join(',');
+    return since !== storedSince || [...excluded].sort().join(',') !== storedBoards;
+  }, [details.pullOptions, excluded, since]);
+
+  const act = useCallback(async (action: PullAction) => {
+    setBusy(action);
+    setError(null);
+    try {
+      const response = await fetch(`/api/migrations/${details.migrationJobId}/pull`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          ...(action === 'recount' || action === 'start'
+            ? { pullOptions: { since: since || null, excludeBoards: excluded } }
+            : {}),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : ''));
+        return;
+      }
+      await onStateChanged();
+    } catch {
+      setError(migrationUploadErrorCopy('AMP_UPLOAD_FAILED'));
+    } finally {
+      setBusy(null);
+    }
+  }, [details.migrationJobId, excluded, onStateChanged, since]);
+
+  const source = details.sourceSystem ?? details.sourceFileName;
+
+  return (
+    <div className="space-y-4" data-testid="amp-pull-panel">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">
+            {t('importExport.migration.pull.section.title', { defaultValue: 'Copying from {{source}}', source })}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {details.state === 'connecting'
+              ? t('importExport.migration.pull.section.connecting', { defaultValue: 'Connecting to the source and counting what it holds. This view refreshes automatically.' })
+              : details.state === 'pulling'
+                ? t('importExport.migration.pull.section.pulling', { defaultValue: 'Copying records from the source. This view refreshes automatically, and the copy continues if you close this page.' })
+                : reviewing
+                  ? t('importExport.migration.pull.section.reviewBody', { defaultValue: 'Choose what to bring across, then start the copy. Nothing is copied from the source until you do.' })
+                  : t('importExport.migration.pull.section.recordBody', { defaultValue: 'What this import copied from the source.' })}
+          </p>
+        </div>
+        {(details.state === 'connecting' || details.state === 'pulling') && <Spinner size="sm" />}
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
+        </Alert>
+      )}
+
+      {details.state === 'failed' && details.failureCode && (
+        <Alert variant="destructive" data-testid="amp-pull-failure">
+          <AlertDescription className="space-y-2">
+            <p>{migrationFailureMessage(details.failureCode, t) ?? details.failureCode}</p>
+            {progress?.failedFromAddress && (
+              <p>
+                {t('importExport.migration.pull.failedFrom', {
+                  defaultValue: 'The attempt connected from {{address}}. Allow that address at the source, then try again.',
+                  address: progress.failedFromAddress,
+                })}
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {progress?.unreadable && progress.unreadable.length > 0 && (
+        <Alert variant="warning">
+          <AlertDescription>
+            {t('importExport.migration.pull.unreadable', {
+              defaultValue: 'These could not be read with this connection: {{feeds}}',
+              feeds: progress.unreadable.join(', '),
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <FeedTable feeds={progress?.feeds ?? []} />
+
+      <OptionsRecord details={details} />
+
+      {reviewing && (
+        <div className="space-y-4 rounded-md border border-border p-4">
+          <div className="space-y-1">
+            <Label htmlFor="amp-pull-since">
+              {t('importExport.migration.pull.options.sinceLabel', { defaultValue: 'Only records changed on or after' })}
+            </Label>
+            <Input
+              id="amp-pull-since"
+              type="date"
+              value={since}
+              disabled={busy !== null}
+              onChange={(event) => setSince(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t('importExport.migration.pull.options.sinceHelp', {
+                defaultValue: 'Leave this empty to bring everything across. Clients, locations, contacts and assets always come across in full, so no ticket arrives without them.',
+              })}
+            </p>
+          </div>
+
+          {(progress?.boards?.length ?? 0) > 0 && (
+            <fieldset className="space-y-2" data-testid="amp-pull-boards">
+              <legend className="text-sm font-medium text-foreground">
+                {t('importExport.migration.pull.options.boardsLabel', { defaultValue: 'Boards to leave out' })}
+              </legend>
+              {progress!.boards!.map((board) => (
+                <Checkbox
+                  key={board.id}
+                  id={`amp-pull-board-${board.id}`}
+                  checked={excluded.includes(board.id)}
+                  disabled={busy !== null}
+                  onChange={(event) => setExcluded((current) => (
+                    event.target.checked
+                      ? [...current, board.id]
+                      : current.filter((id) => id !== board.id)
+                  ))}
+                  label={t('importExport.migration.pull.options.boardOption', {
+                    defaultValue: '{{board}} ({{count}} tickets)',
+                    board: board.name,
+                    count: board.tickets,
+                  })}
+                />
+              ))}
+            </fieldset>
+          )}
+
+          {overLimit && (
+            <Alert variant="destructive" data-testid="amp-pull-over-limit">
+              <AlertDescription className="space-y-1">
+                {breaches.map((breach, index) => (
+                  <p key={`${breach.scope}-${breach.feed ?? index}`}>
+                    {breach.scope === 'entity'
+                      ? t('importExport.migration.pull.limit.entity', {
+                        defaultValue: '{{feed}}: {{selected}} records selected, and one import can convert {{limit}}.',
+                        feed: breach.feed ?? '',
+                        selected: breach.selected,
+                        limit: breach.limit,
+                      })
+                      : t('importExport.migration.pull.limit.package', {
+                        defaultValue: '{{selected}} records selected in total, and one import can convert {{limit}}.',
+                        selected: breach.selected,
+                        limit: breach.limit,
+                      })}
+                  </p>
+                ))}
+                <p>
+                  {t('importExport.migration.pull.limit.advice', {
+                    defaultValue: 'Choose a later date, or leave more boards out, to bring the selection under the limit.',
+                  })}
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              id="amp-pull-start-button"
+              onClick={() => void act('start')}
+              disabled={busy !== null || overLimit}
+            >
+              {busy === 'start'
+                ? t('importExport.migration.pull.actions.starting', { defaultValue: 'Starting…' })
+                : t('importExport.migration.pull.actions.start', { defaultValue: 'Start copying' })}
+            </Button>
+            <Button
+              id="amp-pull-recount-button"
+              variant="outline"
+              onClick={() => void act('recount')}
+              disabled={busy !== null}
+            >
+              {busy === 'recount'
+                ? t('importExport.migration.pull.actions.recounting', { defaultValue: 'Counting…' })
+                : t('importExport.migration.pull.actions.recount', { defaultValue: 'Update counts' })}
+            </Button>
+            <Button
+              id="amp-pull-cancel-button"
+              variant="outline"
+              onClick={() => void act('cancel')}
+              disabled={busy !== null}
+            >
+              {t('importExport.migration.pull.actions.cancel', { defaultValue: 'Cancel this import' })}
+            </Button>
+          </div>
+          {optionsChanged && (
+            <p className="text-xs text-muted-foreground">
+              {t('importExport.migration.pull.options.changed', {
+                defaultValue: 'The counts above are for the previous selection. Update them to see what this one would bring across.',
+              })}
+            </p>
+          )}
+        </div>
+      )}
+
+      {(details.state === 'connecting' || details.state === 'pulling') && (
+        <Button
+          id="amp-pull-cancel-running-button"
+          variant="outline"
+          onClick={() => void act('cancel')}
+          disabled={busy !== null}
+        >
+          {t('importExport.migration.pull.actions.cancel', { defaultValue: 'Cancel this import' })}
+        </Button>
+      )}
+
+      {(details.state === 'failed' || details.state === 'cancelled') && (
+        <Button id="amp-pull-retry-button" onClick={() => void act('retry')} disabled={busy !== null}>
+          {busy === 'retry'
+            ? t('importExport.migration.pull.actions.retrying', { defaultValue: 'Starting…' })
+            : t('importExport.migration.pull.actions.retry', { defaultValue: 'Try again' })}
+        </Button>
+      )}
+
+      {progress?.finishedAt && (
+        <p className="text-xs text-muted-foreground">
+          {t('importExport.migration.pull.section.finishedAt', {
+            defaultValue: 'Finished {{timestamp}}',
+            timestamp: formatMigrationTimestamp(progress.finishedAt, i18n.language),
+          })}
+        </p>
+      )}
+
+      <SourceFiles details={details} />
+    </div>
+  );
+};
+
+/** Per feed: what the source holds, what was selected, what arrived (FR27). */
+const FeedTable = ({ feeds }: { feeds: readonly MigrationPullFeedStatus[] }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  if (feeds.length === 0) return null;
+  const unknown = t('importExport.migration.pull.columns.unknown', { defaultValue: '—' });
+  return (
+    <Table data-testid="amp-pull-feeds">
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('importExport.migration.pull.columns.feed', { defaultValue: 'Data' })}</TableHead>
+          <TableHead className="text-right">{t('importExport.migration.pull.columns.atSource', { defaultValue: 'At source' })}</TableHead>
+          <TableHead className="text-right">{t('importExport.migration.pull.columns.selected', { defaultValue: 'Selected' })}</TableHead>
+          <TableHead className="text-right">{t('importExport.migration.pull.columns.received', { defaultValue: 'Received' })}</TableHead>
+          <TableHead>{t('importExport.migration.pull.columns.state', { defaultValue: 'State' })}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {feeds.map((feed) => (
+          <TableRow key={feed.feed}>
+            <TableCell className="font-medium text-foreground">{feed.feed}</TableCell>
+            <TableCell className="text-right tabular-nums">{feed.atSource ?? unknown}</TableCell>
+            <TableCell className="text-right tabular-nums">{feed.selected ?? unknown}</TableCell>
+            <TableCell className="text-right tabular-nums">{feed.received}</TableCell>
+            <TableCell>
+              <Badge variant={feed.state === 'stored' ? 'success' : feed.state === 'failed' ? 'error' : feed.state === 'pulling' ? 'info' : 'default-muted'}>
+                {t(`importExport.migration.pull.feedState.${feed.state}`, { defaultValue: feed.state })}
+              </Badge>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+};
+
+/** The options the pull ran with, kept with the job (FR12). */
+const OptionsRecord = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  const options = details.pullOptions;
+  if (!options) return null;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="amp-pull-options-used">
+      {options.since
+        ? t('importExport.migration.pull.options.since', {
+          defaultValue: 'Records changed on or after {{date}}',
+          date: formatMigrationTimestamp(options.since, i18n.language),
+        })
+        : t('importExport.migration.pull.options.sinceNone', { defaultValue: 'Everything the source holds' })}
+      {options.excludeBoards.length > 0 && ` · ${t('importExport.migration.pull.options.excluded', {
+        defaultValue: 'Boards left out: {{count}}',
+        count: options.excludeBoards.length,
+      })}`}
+    </p>
+  );
+};
+
+/**
+ * The files this job's conversion reads, downloadable (F051). For a pull they
+ * are the evidence of what the source actually returned, which is why they are
+ * kept rather than deleted once the package exists.
+ */
+const SourceFiles = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  const files = details.sourceFiles ?? [];
+  if (files.length === 0) return null;
+  return (
+    <div className="rounded-md border border-border p-4" data-testid="amp-pull-files">
+      <h4 className="text-sm font-semibold text-foreground">
+        {t('importExport.migration.pull.files.title', { defaultValue: 'Files this import reads' })}
+      </h4>
+      <ul className="mt-2 space-y-1 text-sm">
+        {files.map((file) => (
+          <li key={file.fileId} className="flex items-center justify-between gap-3">
+            <span className="truncate font-mono text-xs">{file.name}</span>
+            <span className="flex shrink-0 items-center gap-3">
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t('importExport.migration.pull.files.size', {
+                  defaultValue: '{{kilobytes}} KB',
+                  kilobytes: Math.max(1, Math.round(file.size / 1024)),
+                })}
+              </span>
+              <a
+                id={`amp-pull-file-${file.fileId}`}
+                className="text-primary-500 underline-offset-4 hover:underline"
+                href={`/api/migrations/${details.migrationJobId}/sources/${file.fileId}`}
+              >
+                {t('importExport.migration.pull.files.download', { defaultValue: 'Download' })}
+              </a>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+export default MigrationPullPanel;

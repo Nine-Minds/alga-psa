@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "Non è stato possibile completare il prelievo. Riprovare: riparte dal punto in cui si era fermato.",
         "pullProxyUnavailable": "Questa installazione instrada il traffico di migrazione attraverso un proxy che non è stato raggiungibile. Chiedere all’amministrazione di verificarlo; il sistema di origine non è la causa.",
         "pullProxyRefused": "Il proxy in uscita di questa installazione ha rifiutato la connessione. Chiedere all’amministrazione di controllarne le credenziali e le destinazioni consentite; le credenziali dell’origine non sono state rifiutate."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Connetti",
+          "upload": "Carica file"
+        },
+        "connect": {
+          "description": "Alga si collega al sistema di origine e scarica i dati da sé. Prima di copiare qualsiasi cosa si vede che cosa contiene l’origine e che cosa selezionano le opzioni scelte.",
+          "savedLabel": "Usa una connessione salvata",
+          "savedNew": "Una nuova connessione",
+          "nameLabel": "Nome di questa connessione",
+          "nameHelp": "Compare nell’elenco delle connessioni salvate.",
+          "whatYouNeed": "Che cosa serve",
+          "permission": {
+            "generic": "Un account sull’origine autorizzato a leggerne i dati tramite la sua API.",
+            "mspmanager-odata": "Un account MSP Manager il cui ruolo abbia l’autorizzazione «Read data via Public API»."
+          },
+          "addresses": "L’origine deve accettare connessioni da questi indirizzi:",
+          "addressesNote": "Sono gli indirizzi da cui partono le importazioni in questo momento. Possono cambiare dopo un aggiornamento di questa installazione: se una copia viene rifiutata, autorizzare l’indirizzo indicato nell’errore e riprovare.",
+          "addressesUnknown": "Questa installazione non ha comunicato l’indirizzo da cui partono le sue importazioni. Chiederlo all’amministrazione prima di autorizzare le connessioni sull’origine.",
+          "privateAllowed": "Questa installazione è configurata per raggiungere sistemi di origine su reti private oltre che pubbliche.",
+          "credentialNotice": "Le credenziali inserite vengono salvate cifrate nell’archivio dei segreti di questo account e sono lette soltanto dall’importazione che le usa. Restano fino alla rimozione della connessione, che si può fare in «Connessioni salvate», qui sotto.",
+          "readOnlyAdvice": "Usare sull’origine un account in sola lettura, revocabile là in qualsiasi momento.",
+          "optional": "(facoltativo)",
+          "submit": "Connetti e continua",
+          "connecting": "Connessione in corso…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Indirizzo dell’API",
+            "baseUrlHelp": "Lasciare il valore così com’è, a meno che N-able non abbia indicato un altro indirizzo OData.",
+            "apiKey": "Chiave API",
+            "apiKeyHelp": "Di un utente MSP Manager il cui ruolo possa leggere i dati tramite l’API pubblica. Indicare questa chiave oppure nome utente e password.",
+            "username": "Nome utente",
+            "password": "Password"
+          }
+        },
+        "section": {
+          "title": "Copia da {{source}}",
+          "connecting": "Connessione all’origine e conteggio di quanto contiene. Questa vista si aggiorna da sé.",
+          "pulling": "Copia dei record dall’origine. Questa vista si aggiorna da sé e la copia continua anche chiudendo la pagina.",
+          "reviewBody": "Scegliere che cosa portare, poi avviare la copia. Fino a quel momento non viene copiato nulla dall’origine.",
+          "recordBody": "Che cosa ha copiato questa importazione dall’origine.",
+          "finishedAt": "Conclusa {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Dati",
+          "atSource": "Nell’origine",
+          "selected": "Selezionati",
+          "received": "Ricevuti",
+          "state": "Stato",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "In attesa",
+          "pulling": "Copia in corso",
+          "stored": "Copiato",
+          "failed": "Non riuscito"
+        },
+        "options": {
+          "sinceLabel": "Solo record modificati a partire dal",
+          "sinceHelp": "Lasciare vuoto per portare tutto. Clienti, sedi, contatti e asset vengono sempre portati per intero, così nessun ticket arriva senza di essi.",
+          "boardsLabel": "Bacheche da escludere",
+          "boardOption": "{{board}} ({{count}} ticket)",
+          "changed": "I conteggi sopra si riferiscono alla selezione precedente. Aggiornarli per vedere che cosa porterebbe questa.",
+          "since": "Record modificati a partire dal {{date}}",
+          "sinceNone": "Tutto quanto contiene l’origine",
+          "excluded": "Bacheche escluse: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} record selezionati, e una singola importazione può convertirne {{limit}}.",
+          "package": "{{selected}} record selezionati in totale, e una singola importazione può convertirne {{limit}}.",
+          "advice": "Scegliere una data più recente, o escludere altre bacheche, per riportare la selezione sotto il limite."
+        },
+        "unreadable": "Non è stato possibile leggere quanto segue con questa connessione: {{feeds}}",
+        "failedFrom": "Il tentativo è partito dall’indirizzo {{address}}. Autorizzarlo sull’origine e riprovare.",
+        "actions": {
+          "start": "Avvia la copia",
+          "starting": "Avvio…",
+          "recount": "Aggiorna i conteggi",
+          "recounting": "Conteggio…",
+          "cancel": "Annulla questa importazione",
+          "retry": "Riprova",
+          "retrying": "Avvio…",
+          "pullAgain": "Preleva di nuovo",
+          "remove": "Rimuovi"
+        },
+        "files": {
+          "title": "File che questa importazione legge",
+          "download": "Scarica",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Connessioni salvate",
+          "description": "Connessioni ai sistemi di origine da cui è possibile importare di nuovo. Le credenziali restano cifrate nell’archivio dei segreti di questo account fino alla rimozione della connessione da qui.",
+          "columns": {
+            "name": "Nome",
+            "details": "Connessione",
+            "lastUsed": "Ultimo utilizzo",
+            "actions": "Azioni"
+          },
+          "never": "Mai",
+          "inUse": "Un’importazione sta usando questa connessione."
+        }
       }
     },
     "jobDetails": {

@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "La récupération n’a pas pu être terminée. Réessayez : elle reprend là où elle s’est arrêtée.",
         "pullProxyUnavailable": "Cette installation fait passer le trafic de migration par un mandataire qui était inaccessible. Demandez à votre administration de le vérifier ; le système source n’est pas en cause.",
         "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Se connecter",
+          "upload": "Envoyer des fichiers"
+        },
+        "connect": {
+          "description": "Alga se connecte au système source et télécharge les données lui-même. Avant toute copie, vous voyez ce que la source contient et ce que vos options sélectionnent.",
+          "savedLabel": "Utiliser une connexion enregistrée",
+          "savedNew": "Une nouvelle connexion",
+          "nameLabel": "Nom de cette connexion",
+          "nameHelp": "Affiché dans votre liste de connexions enregistrées.",
+          "whatYouNeed": "Ce qu’il vous faut",
+          "permission": {
+            "generic": "Un compte sur la source autorisé à lire ses données via son API.",
+            "mspmanager-odata": "Un compte MSP Manager dont le rôle possède l’autorisation « Read data via Public API »."
+          },
+          "addresses": "La source doit accepter les connexions depuis ces adresses :",
+          "addressesNote": "Ce sont les adresses d’où partent les imports en ce moment. Elles peuvent changer après une mise à jour de cette installation ; si une copie est refusée, autorisez l’adresse indiquée par l’échec et réessayez.",
+          "addressesUnknown": "Cette installation n’a pas signalé l’adresse d’où partent ses imports. Demandez-la à votre administration avant d’autoriser des connexions sur la source.",
+          "privateAllowed": "Cette installation est configurée pour atteindre les systèmes sources sur des réseaux privés aussi bien que publics.",
+          "credentialNotice": "Les identifiants saisis sont enregistrés chiffrés dans le coffre de secrets de ce compte et ne sont lus que par l’import qui les utilise. Ils y restent jusqu’à ce que vous supprimiez la connexion, ce que vous pouvez faire dans « Connexions enregistrées », ci-dessous.",
+          "readOnlyAdvice": "Utilisez sur la source un compte en lecture seule, que vous pouvez révoquer là-bas à tout moment.",
+          "optional": "(facultatif)",
+          "submit": "Se connecter et continuer",
+          "connecting": "Connexion en cours…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Adresse de l’API",
+            "baseUrlHelp": "Laissez cette valeur telle quelle, sauf si N-able vous a communiqué une autre adresse OData.",
+            "apiKey": "Clé d’API",
+            "apiKeyHelp": "Celle d’un utilisateur MSP Manager dont le rôle peut lire les données via l’API publique. Indiquez cette clé, ou un nom d’utilisateur et un mot de passe.",
+            "username": "Nom d’utilisateur",
+            "password": "Mot de passe"
+          }
+        },
+        "section": {
+          "title": "Copie depuis {{source}}",
+          "connecting": "Connexion à la source et comptage de son contenu. Cette vue s’actualise automatiquement.",
+          "pulling": "Copie des enregistrements depuis la source. Cette vue s’actualise automatiquement et la copie continue si vous fermez cette page.",
+          "reviewBody": "Choisissez ce qu’il faut récupérer, puis lancez la copie. Rien n’est copié depuis la source avant cela.",
+          "recordBody": "Ce que cet import a copié depuis la source.",
+          "finishedAt": "Terminé {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Données",
+          "atSource": "Sur la source",
+          "selected": "Sélectionnés",
+          "received": "Reçus",
+          "state": "État",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "En attente",
+          "pulling": "Copie en cours",
+          "stored": "Copié",
+          "failed": "Échec"
+        },
+        "options": {
+          "sinceLabel": "Uniquement les enregistrements modifiés à partir du",
+          "sinceHelp": "Laissez vide pour tout récupérer. Les clients, emplacements, contacts et équipements sont toujours récupérés en entier, afin qu’aucun ticket n’arrive sans eux.",
+          "boardsLabel": "Tableaux à exclure",
+          "boardOption": "{{board}} : {{count}} tickets",
+          "changed": "Les comptages ci-dessus correspondent à la sélection précédente. Mettez-les à jour pour voir ce que celle-ci récupérerait.",
+          "since": "Enregistrements modifiés à partir du {{date}}",
+          "sinceNone": "Tout ce que contient la source",
+          "excluded": "Tableaux exclus : {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}} : {{selected}} enregistrements sélectionnés, et un import peut en convertir {{limit}}.",
+          "package": "{{selected}} enregistrements sélectionnés au total, et un import peut en convertir {{limit}}.",
+          "advice": "Choisissez une date plus récente, ou excluez d’autres tableaux, pour ramener la sélection sous la limite."
+        },
+        "unreadable": "Ceci n’a pas pu être lu avec cette connexion : {{feeds}}",
+        "failedFrom": "La tentative est partie de l’adresse {{address}}. Autorisez-la sur la source, puis réessayez.",
+        "actions": {
+          "start": "Lancer la copie",
+          "starting": "Démarrage…",
+          "recount": "Mettre à jour les comptages",
+          "recounting": "Comptage…",
+          "cancel": "Annuler cet import",
+          "retry": "Réessayer",
+          "retrying": "Démarrage…",
+          "pullAgain": "Récupérer à nouveau",
+          "remove": "Supprimer"
+        },
+        "files": {
+          "title": "Fichiers que lit cet import",
+          "download": "Télécharger",
+          "size": "{{kilobytes}} Ko"
+        },
+        "connections": {
+          "title": "Connexions enregistrées",
+          "description": "Connexions aux systèmes sources depuis lesquels vous pouvez importer à nouveau. Leurs identifiants restent chiffrés dans le coffre de secrets de ce compte jusqu’à ce que vous supprimiez la connexion ici.",
+          "columns": {
+            "name": "Nom",
+            "details": "Connexion",
+            "lastUsed": "Dernière utilisation",
+            "actions": "Actions"
+          },
+          "never": "Jamais",
+          "inUse": "Un import utilise cette connexion."
+        }
       }
     },
     "jobDetails": {

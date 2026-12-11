@@ -430,7 +430,7 @@
     "prdRefs": [
       "FR1"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F043",
@@ -440,7 +440,7 @@
     "prdRefs": [
       "FR2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F044",
@@ -450,7 +450,7 @@
     "prdRefs": [
       "FR14"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F045",
@@ -461,7 +461,7 @@
       "FR34a",
       "FR34b"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F046",
@@ -473,7 +473,7 @@
       "FR10",
       "FR26"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F047",
@@ -484,7 +484,7 @@
       "FR12",
       "FR27"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F048",
@@ -494,7 +494,7 @@
     "prdRefs": [
       "FR15"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F049",
@@ -505,7 +505,7 @@
       "FR13",
       "FR16"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F050",
@@ -515,7 +515,7 @@
     "prdRefs": [
       "FR30"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F051",
@@ -525,7 +525,7 @@
     "prdRefs": [
       "FR29"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F052",
@@ -533,7 +533,7 @@
     "commitGroup": "C04",
     "description": "All pull strings exist in every locale under importExport.migration.pull and errors",
     "prdRefs": [],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F053",

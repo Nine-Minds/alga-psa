@@ -2682,7 +2682,8 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
-      "Region: {{region}}"
+      "Region: {{region}}",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "api",

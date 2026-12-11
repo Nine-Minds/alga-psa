@@ -2394,7 +2394,8 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Online",
-      "Action1"
+      "Action1",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "account",

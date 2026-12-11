@@ -390,3 +390,36 @@ first, in their own commit:
   (`migration-apply-forwarding.test.ts`, 10). The four `*.db.test.ts` files in
   the server folder need a Postgres on 5472 and are skipped here, as no runtime
   environment is provisioned for this card.
+
+## C04 as built (2026-12-11)
+
+- **The descriptors travel as data, not as an import.** A client component
+  cannot import `@alga-psa/migration-sources` — it carries an HTTP client and
+  `undici`, which have no business in a browser bundle. So
+  `getMigrationPullCapabilities()` copies each puller's field descriptors, its
+  supported options and the live runner addresses to the browser, and
+  `MigrationConnectForm` renders whatever it is given. Adding a source still
+  changes no browser file (FR1/FR2).
+- **Where each thing lives.** The Connect/Upload tabs are in the dialog (the
+  tabs appear only for a source with a puller); the *review step* is on the job
+  page, not the dialog, because the counts only exist after the job's `check`
+  ran — which is the plan's own reason for the pull_review state. Saved
+  connections are a card under the job list.
+- **`/api/migrations/<jobId>/sources/<fileId>`** is new: pulled parts are
+  tenant data but not documents, so the documents download route cannot serve
+  them. It authorises by the job (`import_export:read`) and refuses a file id
+  the job does not name.
+- **Two existing suites needed their mocks widened** (`migrationUploadSource`,
+  `migrationI18n`): the dialog now reads capabilities and connections when it
+  opens, and a mocked action module without those exports made the effect throw.
+- **i18n.** 74 keys under `importExport.migration.pull.*` in all nine packs.
+  Three strings came out identical to English by accident and were reworded
+  (`{{board}} ({{count}} tickets)` in es/fr/nl/pt, sv `columns.feed`); the
+  kilobyte unit `{{kilobytes}} KB` is genuinely identical, so it joined
+  `identicalAllowlist.exact` beside `{{size}} GB`, appended rather than
+  re-sorted so the glossary diff stays five lines. `audit-all.cjs` reports 0
+  untranslated and 0 forbidden for every locale.
+- Commands: `src/test/unit/migrations/` (110 files, 661 tests),
+  `src/test/unit/settings/` (19 files, 180 tests), `src/test/unit/i18n/` plus
+  `themeContract` (17 files, 226 tests), `generate-pseudo-locales.cjs`,
+  `validate-translations.cjs`, `tools/i18n/audit-all.cjs`.

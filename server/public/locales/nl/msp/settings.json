@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "Het ophalen kon niet worden afgerond. Probeer het opnieuw: het gaat verder waar het gebleven was.",
         "pullProxyUnavailable": "Deze installatie stuurt migratieverkeer via een proxy die niet bereikbaar was. Vraag uw beheer om deze te controleren; het bronsysteem is niet de oorzaak.",
         "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Verbinden",
+          "upload": "Bestanden uploaden"
+        },
+        "connect": {
+          "description": "Alga maakt zelf verbinding met het bronsysteem en haalt de gegevens op. Voordat er iets wordt gekopieerd, ziet u wat de bron bevat en wat uw keuzes daarvan selecteren.",
+          "savedLabel": "Een opgeslagen verbinding gebruiken",
+          "savedNew": "Een nieuwe verbinding",
+          "nameLabel": "Naam voor deze verbinding",
+          "nameHelp": "Zichtbaar in uw lijst met opgeslagen verbindingen.",
+          "whatYouNeed": "Wat u nodig hebt",
+          "permission": {
+            "generic": "Een account op de bron dat de gegevens via de API mag lezen.",
+            "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft."
+          },
+          "addresses": "De bron moet verbindingen vanaf deze adressen aanvaarden:",
+          "addressesNote": "Dit zijn de adressen waarvan imports op dit moment vertrekken. Ze kunnen veranderen nadat deze installatie is bijgewerkt; wordt een kopie geweigerd, sta dan het adres toe dat in de melding staat en probeer het opnieuw.",
+          "addressesUnknown": "Deze installatie heeft geen adres gemeld waarvan haar imports vertrekken. Vraag het bij uw beheer op voordat u verbindingen op de bron toestaat.",
+          "privateAllowed": "Deze installatie is zo ingesteld dat ze bronsystemen op privénetwerken net zo goed bereikt als openbare.",
+          "credentialNotice": "De ingevoerde inloggegevens worden versleuteld opgeslagen in de geheimenkluis van dit account en alleen gelezen door de import die ze gebruikt. Ze blijven bewaard tot u de verbinding verwijdert, wat hieronder bij „Opgeslagen verbindingen” kan.",
+          "readOnlyAdvice": "Gebruik op de bron een account dat alleen mag lezen, en trek het daar in wanneer u wilt.",
+          "optional": "(optioneel)",
+          "submit": "Verbinden en doorgaan",
+          "connecting": "Verbinding maken…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adres",
+            "baseUrlHelp": "Laat dit staan, tenzij N-able u een ander OData-adres heeft gegeven.",
+            "apiKey": "API-sleutel",
+            "apiKeyHelp": "Van een MSP Manager-gebruiker met een rol die via de openbare API gegevens mag lezen. Vul deze sleutel in, of een gebruikersnaam en wachtwoord.",
+            "username": "Gebruikersnaam",
+            "password": "Wachtwoord"
+          }
+        },
+        "section": {
+          "title": "Kopiëren vanaf {{source}}",
+          "connecting": "Verbinding maken met de bron en tellen wat erin zit. Dit overzicht ververst zichzelf.",
+          "pulling": "Records kopiëren vanaf de bron. Dit overzicht ververst zichzelf en het kopiëren gaat door als u deze pagina sluit.",
+          "reviewBody": "Kies wat moet worden overgehaald en start daarna het kopiëren. Tot dat moment wordt er niets van de bron gekopieerd.",
+          "recordBody": "Wat deze import van de bron heeft gekopieerd.",
+          "finishedAt": "Klaar {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Gegevens",
+          "atSource": "Bij de bron",
+          "selected": "Geselecteerd",
+          "received": "Ontvangen",
+          "state": "Status",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Wacht",
+          "pulling": "Kopiëren",
+          "stored": "Gekopieerd",
+          "failed": "Mislukt"
+        },
+        "options": {
+          "sinceLabel": "Alleen records die zijn gewijzigd op of na",
+          "sinceHelp": "Laat dit leeg om alles over te halen. Klanten, locaties, contacten en assets komen altijd volledig mee, zodat geen ticket zonder hen aankomt.",
+          "boardsLabel": "Borden die wegblijven",
+          "boardOption": "{{board}}: {{count}} tickets",
+          "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
+          "since": "Records gewijzigd op of na {{date}}",
+          "sinceNone": "Alles wat de bron bevat",
+          "excluded": "Weggelaten borden: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} records geselecteerd, en één import kan er {{limit}} converteren.",
+          "package": "{{selected}} records in totaal geselecteerd, en één import kan er {{limit}} converteren.",
+          "advice": "Kies een latere datum of laat meer borden weg, zodat de keuze onder de grens blijft."
+        },
+        "unreadable": "Dit kon met deze verbinding niet worden gelezen: {{feeds}}",
+        "failedFrom": "De poging vertrok vanaf {{address}}. Sta dat adres toe op de bron en probeer het opnieuw.",
+        "actions": {
+          "start": "Kopiëren starten",
+          "starting": "Starten…",
+          "recount": "Aantallen bijwerken",
+          "recounting": "Tellen…",
+          "cancel": "Deze import annuleren",
+          "retry": "Opnieuw proberen",
+          "retrying": "Starten…",
+          "pullAgain": "Opnieuw ophalen",
+          "remove": "Verwijderen"
+        },
+        "files": {
+          "title": "Bestanden die deze import leest",
+          "download": "Downloaden",
+          "size": "{{kilobytes}} kB"
+        },
+        "connections": {
+          "title": "Opgeslagen verbindingen",
+          "description": "Verbindingen met bronsystemen waaruit u opnieuw kunt importeren. De inloggegevens blijven versleuteld in de geheimenkluis van dit account tot u de verbinding hier verwijdert.",
+          "columns": {
+            "name": "Naam",
+            "details": "Verbinding",
+            "lastUsed": "Laatst gebruikt",
+            "actions": "Acties"
+          },
+          "never": "Nooit",
+          "inUse": "Een import gebruikt deze verbinding."
+        }
       }
     },
     "jobDetails": {

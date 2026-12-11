@@ -172,6 +172,43 @@ export interface MigrationPullProgress {
   trustServerCertificate?: boolean;
 }
 
+/**
+ * One connection input, as the dialog renders it. A copy of the puller's own
+ * field descriptor, carried to the browser as data: the form has no per-source
+ * code, and the browser never loads the puller package (which holds an HTTP
+ * client and has no business in a bundle).
+ */
+export interface MigrationPullFieldDescriptor {
+  name: string;
+  kind: 'text' | 'secret' | 'host' | 'port' | 'select' | 'toggle';
+  labelKey: string;
+  helpKey?: string;
+  required: boolean;
+  choices?: Array<{ value: string; labelKey: string }>;
+  defaultValue?: string | number | boolean;
+  maxLength?: number;
+  requiredUnless?: string[];
+}
+
+/** What a source with a puller offers the dialog. */
+export interface MigrationPullSourceDescriptor {
+  sourceType: MigrationSourceType;
+  fields: MigrationPullFieldDescriptor[];
+  options: { since: boolean; excludeBoards: boolean };
+  /** True when the operator has to allow the runner's address at the source. */
+  needsOutboundAddresses: boolean;
+  feeds: Array<{ feed: string; fileName: string }>;
+}
+
+/** Everything the Connect tab needs, in one read. */
+export interface MigrationPullCapabilities {
+  sources: MigrationPullSourceDescriptor[];
+  /** Addresses the pull runners alive right now leave from (FR34a). */
+  outboundAddresses: string[];
+  /** True when this installation permits a private destination (FR33). */
+  allowPrivateAddresses: boolean;
+}
+
 /** A saved connection as the browser may see it: no secret, ever. */
 export interface MigrationSourceConnectionSummary {
   connectionId: string;

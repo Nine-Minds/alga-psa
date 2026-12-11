@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "Não foi possível concluir o download. Tente novamente: ele continua de onde parou.",
         "pullProxyUnavailable": "Esta instalação envia o tráfego de migração por um proxy que estava inacessível. Peça à sua administração para verificá-lo; o sistema de origem não é a causa.",
         "pullProxyRefused": "O proxy de saída desta instalação recusou a conexão. Peça à sua administração para verificar as credenciais dele e os destinos permitidos; as credenciais da origem não foram recusadas."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Conectar",
+          "upload": "Enviar arquivos"
+        },
+        "connect": {
+          "description": "O Alga se conecta ao sistema de origem e baixa os dados por conta própria. Antes de copiar qualquer coisa, você vê o que a origem contém e o que suas opções selecionam.",
+          "savedLabel": "Usar uma conexão salva",
+          "savedNew": "Uma nova conexão",
+          "nameLabel": "Nome desta conexão",
+          "nameHelp": "Aparece na sua lista de conexões salvas.",
+          "whatYouNeed": "O que você precisa",
+          "permission": {
+            "generic": "Uma conta na origem com permissão para ler os dados pela API dela.",
+            "mspmanager-odata": "Uma conta do MSP Manager cujo perfil tenha a permissão «Read data via Public API»."
+          },
+          "addresses": "A origem precisa aceitar conexões destes endereços:",
+          "addressesNote": "São os endereços de onde as importações saem neste momento. Eles podem mudar depois que esta instalação for atualizada; se uma cópia for recusada, autorize o endereço indicado na falha e tente novamente.",
+          "addressesUnknown": "Esta instalação não informou o endereço de onde saem suas importações. Peça-o à sua administração antes de autorizar conexões na origem.",
+          "privateAllowed": "Esta instalação está configurada para alcançar sistemas de origem em redes privadas e também públicas.",
+          "credentialNotice": "As credenciais que você digitar são salvas no cofre de segredos desta conta, criptografadas, e lidas apenas pela importação que as usa. Ficam guardadas até você remover a conexão, o que pode ser feito em «Conexões salvas», abaixo.",
+          "readOnlyAdvice": "Use na origem uma conta que só possa ler, e revogue-a lá quando quiser.",
+          "optional": "(opcional)",
+          "submit": "Conectar e continuar",
+          "connecting": "Conectando…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Endereço da API",
+            "baseUrlHelp": "Deixe este valor como está, a menos que a N-able tenha informado outro endereço OData.",
+            "apiKey": "Chave de API",
+            "apiKeyHelp": "De um usuário do MSP Manager cujo perfil possa ler dados pela API pública. Informe esta chave ou um nome de usuário e uma senha.",
+            "username": "Nome de usuário",
+            "password": "Senha"
+          }
+        },
+        "section": {
+          "title": "Copiando de {{source}}",
+          "connecting": "Conectando à origem e contando o que ela contém. Esta visão se atualiza sozinha.",
+          "pulling": "Copiando registros da origem. Esta visão se atualiza sozinha, e a cópia continua se você fechar esta página.",
+          "reviewBody": "Escolha o que trazer e depois inicie a cópia. Até então nada é copiado da origem.",
+          "recordBody": "O que esta importação copiou da origem.",
+          "finishedAt": "Concluída {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Dados",
+          "atSource": "Na origem",
+          "selected": "Selecionados",
+          "received": "Recebidos",
+          "state": "Estado",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Aguardando",
+          "pulling": "Copiando",
+          "stored": "Copiado",
+          "failed": "Falhou"
+        },
+        "options": {
+          "sinceLabel": "Somente registros alterados a partir de",
+          "sinceHelp": "Deixe vazio para trazer tudo. Clientes, locais, contatos e ativos vêm sempre completos, para que nenhum ticket chegue sem eles.",
+          "boardsLabel": "Quadros a deixar de fora",
+          "boardOption": "{{board}}: {{count}} tickets",
+          "changed": "As contagens acima são da seleção anterior. Atualize-as para ver o que esta traria.",
+          "since": "Registros alterados a partir de {{date}}",
+          "sinceNone": "Tudo o que a origem contém",
+          "excluded": "Quadros deixados de fora: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} registros selecionados, e uma importação consegue converter {{limit}}.",
+          "package": "{{selected}} registros selecionados no total, e uma importação consegue converter {{limit}}.",
+          "advice": "Escolha uma data mais recente, ou deixe mais quadros de fora, para que a seleção fique abaixo do limite."
+        },
+        "unreadable": "Isto não pôde ser lido com esta conexão: {{feeds}}",
+        "failedFrom": "A tentativa saiu do endereço {{address}}. Autorize esse endereço na origem e tente novamente.",
+        "actions": {
+          "start": "Iniciar a cópia",
+          "starting": "Iniciando…",
+          "recount": "Atualizar contagens",
+          "recounting": "Contando…",
+          "cancel": "Cancelar esta importação",
+          "retry": "Tentar novamente",
+          "retrying": "Iniciando…",
+          "pullAgain": "Baixar novamente",
+          "remove": "Remover"
+        },
+        "files": {
+          "title": "Arquivos que esta importação lê",
+          "download": "Baixar",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Conexões salvas",
+          "description": "Conexões com sistemas de origem dos quais você pode importar novamente. As credenciais ficam criptografadas no cofre de segredos desta conta até você remover a conexão aqui.",
+          "columns": {
+            "name": "Nome",
+            "details": "Conexão",
+            "lastUsed": "Último uso",
+            "actions": "Ações"
+          },
+          "never": "Nunca",
+          "inUse": "Uma importação está usando esta conexão."
+        }
       }
     },
     "jobDetails": {

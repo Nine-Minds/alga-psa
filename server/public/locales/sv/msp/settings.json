@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "Hämtningen kunde inte slutföras. Försök igen: den fortsätter där den avbröts.",
         "pullProxyUnavailable": "Den här installationen skickar migreringstrafik genom en proxy som inte gick att nå. Be administrationen kontrollera den; källsystemet är inte orsaken.",
         "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Anslut",
+          "upload": "Ladda upp filer"
+        },
+        "connect": {
+          "description": "Alga ansluter själv till källsystemet och hämtar data därifrån. Innan något kopieras ser du vad källan innehåller och vad dina val omfattar.",
+          "savedLabel": "Använd en sparad anslutning",
+          "savedNew": "En ny anslutning",
+          "nameLabel": "Namn på anslutningen",
+          "nameHelp": "Visas i listan över sparade anslutningar.",
+          "whatYouNeed": "Det här behövs",
+          "permission": {
+            "generic": "Ett konto i källan som får läsa dess data via dess API.",
+            "mspmanager-odata": "Ett MSP Manager-konto vars roll har behörigheten ”Read data via Public API”."
+          },
+          "addresses": "Källan måste ta emot anslutningar från de här adresserna:",
+          "addressesNote": "Det är adresserna som importer utgår från just nu. De kan ändras när installationen uppdateras; om en kopiering nekas, tillåt adressen som felet anger och försök igen.",
+          "addressesUnknown": "Den här installationen har inte rapporterat vilken adress dess importer utgår från. Fråga administrationen innan du tillåter anslutningar i källan.",
+          "privateAllowed": "Installationen är inställd på att nå källsystem i privata nät såväl som publika.",
+          "credentialNotice": "Inloggningsuppgifterna du anger sparas krypterade i det här kontots hemlighetsförvar och läses bara av importen som använder dem. De sparas till du tar bort anslutningen, vilket görs under ”Sparade anslutningar” nedan.",
+          "readOnlyAdvice": "Använd ett konto i källan som bara får läsa, och återkalla det där när du vill.",
+          "optional": "(valfritt)",
+          "submit": "Anslut och fortsätt",
+          "connecting": "Ansluter…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adress",
+            "baseUrlHelp": "Låt värdet stå, om inte N-able har gett dig en annan OData-adress.",
+            "apiKey": "API-nyckel",
+            "apiKeyHelp": "Från en MSP Manager-användare vars roll får läsa data via det publika API:et. Ange nyckeln, eller ett användarnamn och ett lösenord.",
+            "username": "Användarnamn",
+            "password": "Lösenord"
+          }
+        },
+        "section": {
+          "title": "Kopierar från {{source}}",
+          "connecting": "Ansluter till källan och räknar vad den innehåller. Vyn uppdateras av sig själv.",
+          "pulling": "Kopierar poster från källan. Vyn uppdateras av sig själv, och kopieringen fortsätter om du stänger sidan.",
+          "reviewBody": "Välj vad som ska hämtas och starta sedan kopieringen. Innan dess kopieras ingenting från källan.",
+          "recordBody": "Det här kopierade importen från källan.",
+          "finishedAt": "Klar {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Datamängd",
+          "atSource": "I källan",
+          "selected": "Valda",
+          "received": "Mottagna",
+          "state": "Tillstånd",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Väntar",
+          "pulling": "Kopierar",
+          "stored": "Kopierad",
+          "failed": "Misslyckad"
+        },
+        "options": {
+          "sinceLabel": "Endast poster ändrade från och med",
+          "sinceHelp": "Lämna tomt för att hämta allt. Kunder, platser, kontakter och tillgångar hämtas alltid i sin helhet, så att inget ärende kommer utan dem.",
+          "boardsLabel": "Tavlor som utesluts",
+          "boardOption": "{{board}} ({{count}} ärenden)",
+          "changed": "Antalen ovan hör till det tidigare valet. Uppdatera dem för att se vad det här valet skulle hämta.",
+          "since": "Poster ändrade från och med {{date}}",
+          "sinceNone": "Allt som källan innehåller",
+          "excluded": "Uteslutna tavlor: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} poster valda, och en import klarar att konvertera {{limit}}.",
+          "package": "{{selected}} poster valda totalt, och en import klarar att konvertera {{limit}}.",
+          "advice": "Välj ett senare datum, eller uteslut fler tavlor, så att valet hamnar under gränsen."
+        },
+        "unreadable": "Det här kunde inte läsas med den här anslutningen: {{feeds}}",
+        "failedFrom": "Försöket utgick från adressen {{address}}. Tillåt den i källan och försök igen.",
+        "actions": {
+          "start": "Starta kopieringen",
+          "starting": "Startar…",
+          "recount": "Uppdatera antalen",
+          "recounting": "Räknar…",
+          "cancel": "Avbryt importen",
+          "retry": "Försök igen",
+          "retrying": "Startar…",
+          "pullAgain": "Hämta igen",
+          "remove": "Ta bort"
+        },
+        "files": {
+          "title": "Filer som importen läser",
+          "download": "Ladda ner",
+          "size": "{{kilobytes}} kB"
+        },
+        "connections": {
+          "title": "Sparade anslutningar",
+          "description": "Anslutningar till källsystem du kan importera från igen. Inloggningsuppgifterna ligger krypterade i kontots hemlighetsförvar till du tar bort anslutningen här.",
+          "columns": {
+            "name": "Namn",
+            "details": "Anslutning",
+            "lastUsed": "Senast använd",
+            "actions": "Åtgärder"
+          },
+          "never": "Aldrig",
+          "inUse": "En import använder den här anslutningen."
+        }
       }
     },
     "jobDetails": {

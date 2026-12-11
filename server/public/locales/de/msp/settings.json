@@ -3307,6 +3307,110 @@
         "sourcePullFailed": "Der Abruf konnte nicht abgeschlossen werden. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
         "pullProxyUnavailable": "Diese Installation leitet Migrationsverkehr über einen Proxy, der nicht erreichbar war. Bitten Sie Ihre Administration, ihn zu prüfen; das Quellsystem ist nicht die Ursache.",
         "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
+      },
+      "pull": {
+        "tabs": {
+          "connect": "Verbinden",
+          "upload": "Dateien hochladen"
+        },
+        "connect": {
+          "description": "Alga verbindet sich mit dem Quellsystem und lädt die Daten selbst herunter. Vor dem Kopieren sehen Sie, was dort vorhanden ist und was Ihre Auswahl davon umfasst.",
+          "savedLabel": "Gespeicherte Verbindung verwenden",
+          "savedNew": "Eine neue Verbindung",
+          "nameLabel": "Name für diese Verbindung",
+          "nameHelp": "Erscheint in Ihrer Liste gespeicherter Verbindungen.",
+          "whatYouNeed": "Was Sie benötigen",
+          "permission": {
+            "generic": "Ein Konto im Quellsystem, das dessen Daten über die API lesen darf.",
+            "mspmanager-odata": "Ein MSP-Manager-Konto, dessen Rolle das Recht „Read data via Public API“ besitzt."
+          },
+          "addresses": "Das Quellsystem muss Verbindungen von diesen Adressen annehmen:",
+          "addressesNote": "Das sind die Adressen, von denen Importe derzeit ausgehen. Sie können sich nach einer Aktualisierung dieser Installation ändern; wird ein Kopiervorgang abgewiesen, geben Sie die in der Meldung genannte Adresse frei und versuchen es erneut.",
+          "addressesUnknown": "Diese Installation hat keine Adresse gemeldet, von der ihre Importe ausgehen. Erfragen Sie sie bei Ihrer Administration, bevor Sie Verbindungen im Quellsystem freigeben.",
+          "privateAllowed": "Diese Installation ist so konfiguriert, dass sie Quellsysteme in privaten Netzen ebenso erreicht wie öffentliche.",
+          "credentialNotice": "Die eingegebenen Anmeldedaten werden im Geheimnisspeicher dieses Kontos verschlüsselt abgelegt und nur von dem Import gelesen, der sie verwendet. Sie bleiben gespeichert, bis Sie die Verbindung entfernen – das geht unten unter „Gespeicherte Verbindungen“.",
+          "readOnlyAdvice": "Verwenden Sie im Quellsystem ein Konto, das nur lesen darf, und entziehen Sie ihm die Rechte dort jederzeit.",
+          "optional": "(optional)",
+          "submit": "Verbinden und fortfahren",
+          "connecting": "Verbindung wird aufgebaut…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-Adresse",
+            "baseUrlHelp": "Lassen Sie den Wert unverändert, sofern N-able Ihnen keine andere OData-Adresse genannt hat.",
+            "apiKey": "API-Schlüssel",
+            "apiKeyHelp": "Von einem MSP-Manager-Benutzer, dessen Rolle Daten über die öffentliche API lesen darf. Geben Sie entweder diesen Schlüssel oder Benutzername und Kennwort an.",
+            "username": "Benutzername",
+            "password": "Kennwort"
+          }
+        },
+        "section": {
+          "title": "Kopieren von {{source}}",
+          "connecting": "Verbindung zum Quellsystem wird aufgebaut und der Bestand gezählt. Diese Ansicht wird automatisch aktualisiert.",
+          "pulling": "Datensätze werden vom Quellsystem kopiert. Diese Ansicht wird automatisch aktualisiert, und der Vorgang läuft weiter, wenn Sie die Seite schließen.",
+          "reviewBody": "Wählen Sie aus, was übernommen werden soll, und starten Sie dann das Kopieren. Vorher wird nichts aus dem Quellsystem kopiert.",
+          "recordBody": "Was dieser Import aus dem Quellsystem kopiert hat.",
+          "finishedAt": "Abgeschlossen {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Daten",
+          "atSource": "Im Quellsystem",
+          "selected": "Ausgewählt",
+          "received": "Empfangen",
+          "state": "Status",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Wartet",
+          "pulling": "Wird kopiert",
+          "stored": "Kopiert",
+          "failed": "Fehlgeschlagen"
+        },
+        "options": {
+          "sinceLabel": "Nur Datensätze, die sich seit diesem Datum geändert haben",
+          "sinceHelp": "Leer lassen, um alles zu übernehmen. Kunden, Standorte, Kontakte und Assets werden immer vollständig übernommen, damit kein Ticket ohne sie ankommt.",
+          "boardsLabel": "Auszulassende Boards",
+          "boardOption": "{{board}} ({{count}} Tickets)",
+          "changed": "Die obigen Zahlen gelten für die vorige Auswahl. Aktualisieren Sie sie, um zu sehen, was diese Auswahl übernehmen würde.",
+          "since": "Datensätze mit Änderung ab {{date}}",
+          "sinceNone": "Alles, was das Quellsystem enthält",
+          "excluded": "Ausgelassene Boards: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} Datensätze ausgewählt, ein Import kann {{limit}} konvertieren.",
+          "package": "Insgesamt {{selected}} Datensätze ausgewählt, ein Import kann {{limit}} konvertieren.",
+          "advice": "Wählen Sie ein späteres Datum oder lassen Sie weitere Boards aus, damit die Auswahl unter der Grenze liegt."
+        },
+        "unreadable": "Folgendes konnte mit dieser Verbindung nicht gelesen werden: {{feeds}}",
+        "failedFrom": "Der Versuch kam von der Adresse {{address}}. Geben Sie diese Adresse im Quellsystem frei und versuchen Sie es erneut.",
+        "actions": {
+          "start": "Kopieren starten",
+          "starting": "Wird gestartet…",
+          "recount": "Zahlen aktualisieren",
+          "recounting": "Wird gezählt…",
+          "cancel": "Diesen Import abbrechen",
+          "retry": "Erneut versuchen",
+          "retrying": "Wird gestartet…",
+          "pullAgain": "Erneut abrufen",
+          "remove": "Entfernen"
+        },
+        "files": {
+          "title": "Dateien, die dieser Import liest",
+          "download": "Herunterladen",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Gespeicherte Verbindungen",
+          "description": "Verbindungen zu Quellsystemen, aus denen Sie erneut importieren können. Ihre Anmeldedaten bleiben verschlüsselt im Geheimnisspeicher dieses Kontos, bis Sie die Verbindung hier entfernen.",
+          "columns": {
+            "name": "Name",
+            "details": "Verbindung",
+            "lastUsed": "Zuletzt verwendet",
+            "actions": "Aktionen"
+          },
+          "never": "Nie",
+          "inUse": "Ein Import verwendet diese Verbindung."
+        }
       }
     },
     "jobDetails": {
