@@ -631,10 +631,17 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     onSortChange(columnId, direction);
   }, [onSortChange, sortBy, sortDirection]);
   
+  const tagEditGeneration = smartSearchGenerationRef.current;
+  const tagEditBelongsToSmartSearch = smartSearch.active;
   const handleTagsChange = (ticketId: string, tags: ITag[]) => {
+    // TagManager can finish an edit after its row has been replaced. Keep that
+    // callback bound to the list/search generation that rendered it.
+    if (tagEditGeneration !== smartSearchGenerationRef.current) {
+      return;
+    }
     // A tag edit is a user-authored update and remains visible when search ends.
     ticketTagsRef.current[ticketId] = tags;
-    if (smartSearch.active) {
+    if (tagEditBelongsToSmartSearch) {
       const nextMetadata: TicketSmartSearchRowMetadata = {
         ...smartSearchMetadataRef.current,
         ticketTags: { ...smartSearchMetadataRef.current.ticketTags, [ticketId]: tags },
@@ -2076,8 +2083,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         setPrintTickets(rows);
         return;
       }
-      mergeSmartSearchRows(hydrated.tickets);
-      handleSmartSearchRowMetadata(hydrated.metadata);
+      if (smartSearch.active) {
+        mergeSmartSearchRows(hydrated.tickets);
+        handleSmartSearchRowMetadata(hydrated.metadata);
+      } else {
+        ticketTagsRef.current = { ...ticketTagsRef.current, ...hydrated.metadata.ticketTags };
+        setAdditionalAgentAvatarUrls((prev) => ({ ...prev, ...hydrated.metadata.agentAvatarUrls }));
+        setTeamAvatarUrls((prev) => ({ ...prev, ...hydrated.metadata.teamAvatarUrls }));
+        setTagsVersion((v) => v + 1);
+      }
       const hydratedById = new Map(hydrated.tickets.map((ticket) => [ticket.ticket_id, ticket]));
       const complete = selectedTicketIdsArray
         .map((id) => hydratedById.get(id) ?? rows.find((row) => row.ticket_id === id))
