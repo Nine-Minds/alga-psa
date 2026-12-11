@@ -189,6 +189,30 @@ const ticketedClaim = {
   status: 'linked' as const,
 };
 
+describe('saveQuickCallTicket: retrying after a failed step', () => {
+  it('files the notes once, not again on the retry', async () => {
+    const { addTicketCommentWithCache } = await import('@alga-psa/tickets/actions/optimizedTicketActions');
+    state.claim = { ...ticketedClaim };
+    state.timeEntryThrows = new Error('the write core refused this entry');
+
+    const first = await saveQuickCallTicket(input({ claimId: 'claim-1' }));
+
+    expect(first).toMatchObject({ success: false, ticketId: 'ticket-auto', failedStep: 'time' });
+    expect(first.completed).toEqual(['ticket', 'call']);
+    expect(addTicketCommentWithCache).toHaveBeenCalledTimes(1);
+
+    // The retry re-uses the same ticket, which is indistinguishable from
+    // adopting somebody else's — so what the first attempt reported finishing
+    // is what says the notes are already on the ticket.
+    state.timeEntryThrows = null;
+    const second = await saveQuickCallTicket(input({ claimId: 'claim-1', completed: first.completed }));
+
+    expect(second).toMatchObject({ success: true, ticketId: 'ticket-auto' });
+    expect(second.completed).toContain('time');
+    expect(addTicketCommentWithCache).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('saveQuickCallTicket: the party the claim may carry', () => {
   it('refuses a contact or client the technician may not name, before writing anything', async () => {
     // Ingestion files the call and its interaction on the claim's party with

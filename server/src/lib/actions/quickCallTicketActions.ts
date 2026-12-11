@@ -81,6 +81,12 @@ export interface QuickCallSaveInput {
   statusId: string;
   priorityId: string;
   assignedTo?: string | null;
+  /**
+   * Steps an earlier attempt already finished, so a retry after a failed time
+   * or close step re-runs only what is left. Without it the notes would be
+   * filed a second time on a ticket that already carries them.
+   */
+  completed?: QuickCallStep[] | null;
   /** Talk time in minutes, as the technician edited it. Absent: no time entry. */
   timeMinutes?: number | null;
   timeServiceId?: string | null;
@@ -431,7 +437,13 @@ export const saveQuickCallTicket = withAuth(async (
   }
 
   const notes = (input.description ?? '').trim();
-  if (claim && notes && reusingTicket) {
+  // A retry after a failed time or close step finds the claim carrying the
+  // ticket it just made, which looks exactly like re-using someone else's —
+  // so the earlier attempt's own report of what it finished is what says the
+  // notes are already filed. Posting them twice would leave the description in
+  // the ticket body *and* as a comment.
+  const notesAlreadyFiled = (input.completed ?? []).includes('call');
+  if (claim && notes && reusingTicket && !notesAlreadyFiled) {
     // Re-using an existing ticket: the notes belong in a comment, since the
     // description they would have seeded is already written.
     const comment = await addTicketCommentWithCache(ticketId, notes, true, false);
