@@ -126,7 +126,7 @@ describe('runSmartSearch', () => {
 
   it('fails closed before scoring when enumeration omits redaction metadata', async () => {
     mocks.enumerate.mockResolvedValue([{ id: 's1' }]);
-    await expect(collect()).rejects.toThrow(/omitted read redaction metadata/);
+    await expect(collect()).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(mocks.loadCandidates).not.toHaveBeenCalled();
     expect(mocks.systemOne).not.toHaveBeenCalled();
   });
