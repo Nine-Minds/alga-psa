@@ -51,7 +51,8 @@ test('ticket time requires submission and approval before invoicing and cannot b
   await picker.getByPlaceholder('Search work items...').fill(ticket.title);
   await picker.getByRole('listitem').filter({ hasText: ticket.title }).click();
   const editor = page.getByRole('dialog', { name: /Time Entry/ });
-  await editor.getByRole('combobox').filter({ hasText: 'Select a service' }).click();
+  // The service combobox may carry a preselected value or placeholder text; target the stable field id.
+  await editor.locator('#time-entry-dialog-service-0').click();
   await page.getByRole('option', { name: service.name, exact: true }).click();
   await page.locator('#time-entry-dialog-duration-hours-0').fill('2');
   await page.locator('#time-entry-dialog-duration-minutes-0').fill('0');
