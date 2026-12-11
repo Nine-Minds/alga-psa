@@ -603,12 +603,15 @@ export async function fetchScheduleActivities(
     if (userEntries.length > MAX_SCHEDULE_ACTIVITY_RESULTS) {
       throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
     }
+    const existingAdHocEntryIds = userEntries
+      .filter(entry => entry.work_item_type === 'ad_hoc' && !entry.is_recurring && !entry.original_entry_id)
+      .map(entry => entry.entry_id);
     const adHocEntries = await fetchAdHocEntriesForUser(
       knex,
       tenant,
       userId,
       MAX_SCHEDULE_ACTIVITY_RESULTS - userEntries.length,
-      [...existingEntryIds]
+      existingAdHocEntryIds
     );
     for (const entry of adHocEntries) {
       if (!existingEntryIds.has(entry.entry_id)) {

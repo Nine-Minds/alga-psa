@@ -23,6 +23,8 @@ vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', async (importOrigin
 import { fetchOpportunityActivities, fetchScheduleActivities } from './activityAggregationActions';
 
 function queryReturning(rows: Record<string, unknown>[]) {
+  let rowLimit = Number.MAX_SAFE_INTEGER;
+  const excludedEntryIds = new Set<string>();
   const query: any = {
     where: vi.fn(),
     orWhere: vi.fn(),
@@ -36,7 +38,7 @@ function queryReturning(rows: Record<string, unknown>[]) {
     limit: vi.fn(),
     select: vi.fn(),
     then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) =>
-      Promise.resolve(rows).then(resolve, reject),
+      Promise.resolve(rows.filter(row => !excludedEntryIds.has(row.entry_id as string)).slice(0, rowLimit)).then(resolve, reject),
   };
   const chainMaybeCallback = (value: unknown) => {
     if (typeof value === 'function') value.call(query);
@@ -46,12 +48,25 @@ function queryReturning(rows: Record<string, unknown>[]) {
   query.andWhere.mockImplementation(chainMaybeCallback);
   query.orWhere.mockReturnValue(query);
   query.whereIn.mockReturnValue(query);
-  query.whereNotIn.mockReturnValue(query);
+  query.whereNotIn.mockImplementation((column: string, values: string[]) => {
+    if (column === 'se.entry_id') {
+      for (const value of values) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+          throw new Error(`invalid input syntax for type uuid: "${value}"`);
+        }
+        excludedEntryIds.add(value);
+      }
+    }
+    return query;
+  });
   query.whereNotNull.mockReturnValue(query);
   query.whereNull.mockReturnValue(query);
   query.orWhereNull.mockReturnValue(query);
   query.orderBy.mockReturnValue(query);
-  query.limit.mockReturnValue(query);
+  query.limit.mockImplementation((limit: number) => {
+    rowLimit = limit;
+    return query;
+  });
   query.select.mockReturnValue(query);
   return query;
 }
@@ -231,6 +246,75 @@ describe('schedule activity aggregation', () => {
 
     await expect(fetchScheduleActivities('owner-1', 'tenant-1', {})).rejects.toThrow(/incomplete.*output limit/i);
     expect(query.limit).toHaveBeenCalledWith(2);
+  });
+
+  it('preserves recurring activities while excluding only duplicate stored ad-hoc entries', async () => {
+    const masterId = '00000000-0000-4000-8000-000000000123';
+    const datedId = '00000000-0000-4000-8000-000000000456';
+    const todoId = '00000000-0000-4000-8000-000000000789';
+    const start = new Date('2025-01-01T09:00:00.000Z');
+    const base = {
+      tenant: 'tenant-1', title: 'Visit', status: 'scheduled', work_item_type: 'ad_hoc', work_item_id: null,
+      scheduled_start: start, scheduled_end: new Date(start.getTime() + 3600000),
+      assigned_user_ids: ['owner-1'], created_at: start, updated_at: start, is_recurring: false,
+    };
+    const occurrence = { ...base, entry_id: `${masterId}_${start.getTime()}`, original_entry_id: masterId, is_recurring: true };
+    const dated = { ...base, entry_id: datedId };
+    const ticket = { ...base, entry_id: '00000000-0000-4000-8000-000000000987', work_item_type: 'ticket' };
+    const todo = { ...base, entry_id: todoId, scheduled_start: null, scheduled_end: null };
+    mocks.getScheduleActivityEntriesForUser.mockResolvedValue([occurrence, dated, ticket]);
+    mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    const schedules = queryReturning([dated, todo]);
+    const assignments = queryReturning([{ entry_id: todoId, user_id: 'owner-1' }]);
+    mocks.tenantDb.mockReturnValue({
+      table: (name: string) => name === 'schedule_entries as se' ? schedules : assignments,
+      tenantJoin: (query: unknown) => query,
+    });
+
+    const result = await fetchScheduleActivities('owner-1', 'tenant-1', {});
+
+    expect(result.map(activity => activity.id)).toEqual([occurrence.entry_id, datedId, ticket.entry_id, todoId]);
+    expect((result[0] as ScheduleActivity).isRecurring).toBe(true);
+    expect(result[3].dueDate).toBeUndefined();
+  });
+
+  it('does not count an already returned ad-hoc entry twice when the shared budget is full', async () => {
+    const start = new Date('2025-01-01T09:00:00.000Z');
+    const dated = {
+      tenant: 'tenant-1', entry_id: '00000000-0000-4000-8000-000000000456', title: 'Visit',
+      status: 'scheduled', work_item_type: 'ad_hoc', work_item_id: null, is_recurring: false,
+      scheduled_start: start, scheduled_end: new Date(start.getTime() + 3600000),
+      assigned_user_ids: ['owner-1'], created_at: start, updated_at: start,
+    };
+    const masterId = '00000000-0000-4000-8000-000000000123';
+    const occurrence = { ...dated, entry_id: `${masterId}_${start.getTime()}`, original_entry_id: masterId, is_recurring: true };
+    const tickets = Array.from({ length: 1998 }, (_, i) => ({
+      ...dated, entry_id: `00000000-0000-4000-8000-${String(10000 + i).padStart(12, '0')}`, work_item_type: 'ticket',
+    }));
+    mocks.getScheduleActivityEntriesForUser.mockResolvedValue([dated, occurrence, ...tickets]);
+    mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    const schedules = queryReturning([dated]);
+    mocks.tenantDb.mockReturnValue({ table: () => schedules, tenantJoin: (query: unknown) => query });
+
+    const result = await fetchScheduleActivities('owner-1', 'tenant-1', {});
+
+    expect(result).toHaveLength(2000);
+    expect(new Set(result.map(activity => activity.id)).size).toBe(2000);
+    expect(result.some(activity => activity.id === occurrence.entry_id)).toBe(true);
+  });
+
+  it('propagates supplemental assignee overflow as an incomplete read', async () => {
+    const entryId = '00000000-0000-4000-8000-000000000456';
+    mocks.getScheduleActivityEntriesForUser.mockResolvedValue([]);
+    mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    const schedules = queryReturning([{ entry_id: entryId, work_item_type: 'ad_hoc', is_recurring: false }]);
+    const assignments = queryReturning(Array.from({ length: 101 }, (_, i) => ({ entry_id: entryId, user_id: `user-${i}` })));
+    mocks.tenantDb.mockReturnValue({
+      table: (name: string) => name === 'schedule_entries as se' ? schedules : assignments,
+      tenantJoin: (query: unknown) => query,
+    });
+
+    await expect(fetchScheduleActivities('owner-1', 'tenant-1', {})).rejects.toThrow(/assignee.*work limit/i);
   });
 
   it('propagates a real model candidate assignee-limit failure through the aggregation boundary', async () => {
