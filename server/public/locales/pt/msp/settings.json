@@ -3399,7 +3399,13 @@
         "limit": {
           "entity": "{{feed}}: {{selected}} registros selecionados, e uma importação consegue converter {{limit}}.",
           "package": "{{selected}} registros selecionados no total, e uma importação consegue converter {{limit}}.",
-          "advice": "Escolha uma data mais recente, ou deixe mais quadros de fora, para que a seleção fique abaixo do limite."
+          "advice": "Escolha uma data mais recente, ou deixe mais quadros de fora, para que a seleção fique abaixo do limite.",
+          "adviceSince": "Escolha uma data mais recente para que a seleção fique abaixo do limite.",
+          "adviceBoards": "Deixe mais quadros de fora para que a seleção fique abaixo do limite.",
+          "adviceFixed": "Esses registros sempre vêm por completo, então nenhuma opção daqui consegue reduzi-los. Esta origem ainda não pode ser importada de uma só vez: cancele esta importação e pergunte ao suporte da Alga como trazê-la em etapas.",
+          "unknown": "{{feed}}: a origem tem {{selected}} registros no total, e uma importação consegue converter {{limit}}. Quantos deles estas opções selecionam só se sabe quando a cópia é executada.",
+          "unknownPackage": "A origem tem {{selected}} registros no total, e uma importação consegue converter {{limit}}. Quantos deles estas opções selecionam só se sabe quando a cópia é executada.",
+          "unknownAdvice": "Você pode iniciar a cópia. Se chegarem mais registros do que o limite, a conversão os recusa e nada é importado, por isso uma seleção mais estreita é a escolha mais segura."
         },
         "unreadable": "Isto não pôde ser lido com esta conexão: {{feeds}}",
         "failedFrom": "A tentativa saiu do endereço {{address}}. Autorize esse endereço na origem e tente novamente.",

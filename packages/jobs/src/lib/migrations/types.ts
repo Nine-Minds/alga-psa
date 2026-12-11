@@ -108,6 +108,9 @@ export interface MigrationPullBoardChoice {
   tickets: number;
 }
 
+/** Which of the review step's options can make a selection smaller. */
+export type MigrationPullNarrowing = 'since' | 'excludeBoards';
+
 /** A selection the pipeline cannot convert yet (FR26). */
 export interface MigrationPullLimitBreach {
   scope: 'entity' | 'package';
@@ -115,6 +118,20 @@ export interface MigrationPullLimitBreach {
   feed?: string;
   selected: number;
   limit: number;
+  /**
+   * Where `selected` came from. `atSource` means the feed's own selection is
+   * not knowable before the pull (a comment feed under a `since` date follows
+   * its tickets), so the number is what the source holds in total — an upper
+   * bound no option can bring down, which is why such a breach warns rather
+   * than refuses. Absent on a row an older build wrote; read as `selected`.
+   */
+  basis?: 'selected' | 'atSource';
+  /**
+   * The options that can reduce this number, from the puller's own feed
+   * descriptors. Empty means nothing on the review step can: these records
+   * always come across in full. Absent on a row an older build wrote.
+   */
+  narrowedBy?: MigrationPullNarrowing[];
 }
 
 /**

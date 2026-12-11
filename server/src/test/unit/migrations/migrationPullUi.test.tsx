@@ -371,6 +371,77 @@ describe('the review step and the job page', () => {
     expect(warning.textContent).toMatch(/later date/i);
   });
 
+  it('names only the options that can reduce what is over the limit', async () => {
+    await renderPanel(jobDetails({
+      pullProgress: {
+        ...jobDetails().pullProgress,
+        // No board choices for this source, so advice about boards would name
+        // a control that is not on the page.
+        boards: [],
+        limits: {
+          rowsPerEntity: 5_000_000,
+          rowsPerPackage: 20_000_000,
+          breaches: [{
+            scope: 'entity', feed: 'TicketsView', selected: 6_000_000, limit: 5_000_000,
+            basis: 'selected', narrowedBy: ['since', 'excludeBoards'],
+          }],
+        },
+      },
+    }));
+
+    const warning = screen.getByTestId('amp-pull-over-limit');
+    expect(warning.textContent).toMatch(/later date/i);
+    expect(warning.textContent).not.toMatch(/boards/i);
+    expect(screen.getByText('Start copying')).toBeDisabled();
+  });
+
+  it('says so when no option on the page can bring a feed under the limit', async () => {
+    await renderPanel(jobDetails({
+      pullProgress: {
+        ...jobDetails().pullProgress,
+        limits: {
+          rowsPerEntity: 5_000_000,
+          rowsPerPackage: 20_000_000,
+          // Clients always come across in full: no date and no board choice
+          // makes this number smaller, so the step must not pretend otherwise.
+          breaches: [{
+            scope: 'entity', feed: 'Customers', selected: 6_000_000, limit: 5_000_000,
+            basis: 'selected', narrowedBy: [],
+          }],
+        },
+      },
+    }));
+
+    const warning = screen.getByTestId('amp-pull-over-limit');
+    expect(warning.textContent).toMatch(/always come across in full/i);
+    expect(warning.textContent).not.toMatch(/choose a later date/i);
+    expect(screen.getByText('Start copying')).toBeDisabled();
+    // The way out of the step is still offered.
+    expect(screen.getByText('Cancel this import')).toBeEnabled();
+  });
+
+  it('warns but allows a start when the number over the limit is an upper bound', async () => {
+    await renderPanel(jobDetails({
+      pullProgress: {
+        ...jobDetails().pullProgress,
+        limits: {
+          rowsPerEntity: 5_000_000,
+          rowsPerPackage: 20_000_000,
+          breaches: [{
+            scope: 'entity', feed: 'TicketsNotes', selected: 6_000_000, limit: 5_000_000,
+            basis: 'atSource', narrowedBy: ['since'],
+          }],
+        },
+      },
+    }));
+
+    const warning = screen.getByTestId('amp-pull-limit-unknown');
+    expect(warning.textContent).toContain('TicketsNotes');
+    expect(warning.textContent).toMatch(/only known once the copy runs/i);
+    expect(screen.queryByTestId('amp-pull-over-limit')).toBeNull();
+    expect(screen.getByText('Start copying')).toBeEnabled();
+  });
+
   it('asks the API to recount when the operator changes the options', async () => {
     await renderPanel(jobDetails());
     await act(async () => {

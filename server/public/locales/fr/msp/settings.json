@@ -3399,7 +3399,13 @@
         "limit": {
           "entity": "{{feed}} : {{selected}} enregistrements sélectionnés, et un import peut en convertir {{limit}}.",
           "package": "{{selected}} enregistrements sélectionnés au total, et un import peut en convertir {{limit}}.",
-          "advice": "Choisissez une date plus récente, ou excluez d’autres tableaux, pour ramener la sélection sous la limite."
+          "advice": "Choisissez une date plus récente, ou excluez d’autres tableaux, pour ramener la sélection sous la limite.",
+          "adviceSince": "Choisissez une date plus récente pour ramener la sélection sous la limite.",
+          "adviceBoards": "Excluez d’autres tableaux pour ramener la sélection sous la limite.",
+          "adviceFixed": "Ces enregistrements sont toujours repris en totalité : aucune option ici ne peut les réduire. Cette source ne peut pas encore être importée en une seule fois : annulez cet import et demandez au support Alga comment la reprendre par étapes.",
+          "unknown": "{{feed}} : la source contient {{selected}} enregistrements au total, et un import peut en convertir {{limit}}. Combien de ces enregistrements ces options sélectionnent n’est connu qu’une fois la copie lancée.",
+          "unknownPackage": "La source contient {{selected}} enregistrements au total, et un import peut en convertir {{limit}}. Combien de ces enregistrements ces options sélectionnent n’est connu qu’une fois la copie lancée.",
+          "unknownAdvice": "Vous pouvez lancer la copie. Si plus d’enregistrements que la limite arrivent, la conversion les refuse et rien n’est importé : une sélection plus étroite est donc plus sûre."
         },
         "unreadable": "Ceci n’a pas pu être lu avec cette connexion : {{feeds}}",
         "failedFrom": "La tentative est partie de l’adresse {{address}}. Autorisez-la sur la source, puis réessayez.",

@@ -3399,7 +3399,13 @@
         "limit": {
           "entity": "{{feed}}: {{selected}} record selezionati, e una singola importazione può convertirne {{limit}}.",
           "package": "{{selected}} record selezionati in totale, e una singola importazione può convertirne {{limit}}.",
-          "advice": "Scegliere una data più recente, o escludere altre bacheche, per riportare la selezione sotto il limite."
+          "advice": "Scegliere una data più recente, o escludere altre bacheche, per riportare la selezione sotto il limite.",
+          "adviceSince": "Scegliere una data più recente per riportare la selezione sotto il limite.",
+          "adviceBoards": "Escludere altre bacheche per riportare la selezione sotto il limite.",
+          "adviceFixed": "Questi record vengono sempre copiati per intero, quindi nessuna opzione qui può ridurli. Questa origine non può ancora essere importata in una sola volta: annullare questa importazione e chiedere al supporto Alga come trasferirla in più fasi.",
+          "unknown": "{{feed}}: l’origine contiene {{selected}} record in totale, e una singola importazione può convertirne {{limit}}. Quanti di essi vengano selezionati da queste opzioni si sa solo quando la copia è in corso.",
+          "unknownPackage": "L’origine contiene {{selected}} record in totale, e una singola importazione può convertirne {{limit}}. Quanti di essi vengano selezionati da queste opzioni si sa solo quando la copia è in corso.",
+          "unknownAdvice": "È possibile avviare la copia. Se arrivano più record del limite, la conversione li rifiuta e non viene importato nulla: una selezione più ristretta è la scelta più sicura."
         },
         "unreadable": "Non è stato possibile leggere quanto segue con questa connessione: {{feeds}}",
         "failedFrom": "Il tentativo è partito dall’indirizzo {{address}}. Autorizzarlo sull’origine e riprovare.",

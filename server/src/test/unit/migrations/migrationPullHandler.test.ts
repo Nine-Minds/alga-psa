@@ -336,8 +336,51 @@ describe('migration_pull: the check phase', () => {
 
     expect(hoisted.job.state).toBe('pull_review');
     expect(progress().limits.breaches).toEqual([
-      { scope: 'entity', feed: 'TicketsView', selected: limits.rowsPerEntity + 1, limit: limits.rowsPerEntity },
+      {
+        scope: 'entity',
+        feed: 'TicketsView',
+        selected: limits.rowsPerEntity + 1,
+        limit: limits.rowsPerEntity,
+        // The source counted it, so the pull is refused — and the review step
+        // is told which option brings the number down.
+        basis: 'selected',
+        narrowedBy: ['since'],
+      },
     ]);
+  });
+
+  it('warns rather than refuses when a feed\'s selection is only an upper bound', async () => {
+    const { isPullOverLimit, pullRowLimits } = await import('@alga-psa/jobs/lib/migrations/pullReview');
+    const limits = pullRowLimits();
+    fakePuller({
+      // A comment feed under a `since` date follows its tickets, so its own
+      // selection cannot be counted first. Refusing on what the source holds
+      // in total made such an account impossible to import at any date.
+      check: () => ({
+        feeds: [
+          { feed: 'Customers', fileName: 'Customers.json', reachable: true, atSource: 2, selected: 2 },
+          {
+            feed: 'TicketsView', fileName: 'TicketsView.json', reachable: true,
+            atSource: limits.rowsPerEntity + 1, selected: null,
+          },
+        ],
+      }),
+    });
+    await run('check');
+
+    expect(hoisted.job.state).toBe('pull_review');
+    expect(progress().limits.breaches).toEqual([
+      {
+        scope: 'entity',
+        feed: 'TicketsView',
+        selected: limits.rowsPerEntity + 1,
+        limit: limits.rowsPerEntity,
+        basis: 'atSource',
+        narrowedBy: ['since'],
+      },
+    ]);
+    // Which is a warning, not a refusal: the pull may be started.
+    expect(isPullOverLimit(progress())).toBe(false);
   });
 
   it('counts a feed it cannot read as unreadable rather than failing the job', async () => {

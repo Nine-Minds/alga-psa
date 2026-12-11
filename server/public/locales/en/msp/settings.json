@@ -3399,7 +3399,13 @@
         "limit": {
           "entity": "{{feed}}: {{selected}} records selected, and one import can convert {{limit}}.",
           "package": "{{selected}} records selected in total, and one import can convert {{limit}}.",
-          "advice": "Choose a later date, or leave more boards out, to bring the selection under the limit."
+          "advice": "Choose a later date, or leave more boards out, to bring the selection under the limit.",
+          "adviceSince": "Choose a later date to bring the selection under the limit.",
+          "adviceBoards": "Leave more boards out to bring the selection under the limit.",
+          "adviceFixed": "These records always come across in full, so no option here can reduce them. This source cannot be imported in one go yet: cancel this import, and ask Alga support about bringing it across in stages.",
+          "unknown": "{{feed}}: the source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
+          "unknownPackage": "The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
+          "unknownAdvice": "You can start the copy. If more than the limit arrives, the conversion refuses it and nothing is imported, so a narrower selection is the safer choice."
         },
         "unreadable": "These could not be read with this connection: {{feeds}}",
         "failedFrom": "The attempt connected from {{address}}. Allow that address at the source, then try again.",

@@ -3399,7 +3399,13 @@
         "limit": {
           "entity": "{{feed}}: {{selected}} poster valda, och en import klarar att konvertera {{limit}}.",
           "package": "{{selected}} poster valda totalt, och en import klarar att konvertera {{limit}}.",
-          "advice": "Välj ett senare datum, eller uteslut fler tavlor, så att valet hamnar under gränsen."
+          "advice": "Välj ett senare datum, eller uteslut fler tavlor, så att valet hamnar under gränsen.",
+          "adviceSince": "Välj ett senare datum, så att valet hamnar under gränsen.",
+          "adviceBoards": "Uteslut fler tavlor, så att valet hamnar under gränsen.",
+          "adviceFixed": "Dessa poster kopieras alltid i sin helhet, så inget val här kan minska dem. Den här källan kan ännu inte importeras i ett svep: avbryt importen och fråga Algas support hur den kan hämtas i etapper.",
+          "unknown": "{{feed}}: källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownPackage": "Källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownAdvice": "Du kan starta kopieringen. Kommer fler poster än gränsen in avvisar konverteringen dem och inget importeras, så ett snävare val är säkrare."
         },
         "unreadable": "Det här kunde inte läsas med den här anslutningen: {{feeds}}",
         "failedFrom": "Försöket utgick från adressen {{address}}. Tillåt den i källan och försök igen.",

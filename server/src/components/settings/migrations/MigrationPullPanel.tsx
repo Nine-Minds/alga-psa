@@ -80,7 +80,44 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
   const pullFailed = pullStage && details.state === 'failed';
   const canRetry = (pullStage && terminal) || copyIncomplete;
   const breaches = progress?.limits?.breaches ?? [];
-  const overLimit = breaches.length > 0;
+  /**
+   * Two kinds of breach, and only one of them stops the pull (FR26).
+   *
+   * A breach on a count the source itself made is a refusal: the selection
+   * cannot be converted, and narrowing it is the way under. A breach on an
+   * upper bound — a feed whose selection follows another feed, so its own
+   * number is only "everything the source holds" — is a warning: no date and
+   * no board choice can move that number, so refusing on it left the operator
+   * with a disabled button, advice that could not work, and no way to import
+   * the account at all.
+   */
+  const blocking = useMemo(
+    () => breaches.filter((breach) => (breach.basis ?? 'selected') === 'selected'),
+    [breaches],
+  );
+  const bounded = useMemo(
+    () => breaches.filter((breach) => breach.basis === 'atSource'),
+    [breaches],
+  );
+  const overLimit = blocking.length > 0;
+  const boards = progress?.boards ?? [];
+  /**
+   * The advice names the controls that are on this page *and* can reduce what
+   * is over the limit. When nothing can, it says that instead of sending the
+   * operator round the form again.
+   */
+  const advice = useMemo(() => {
+    // A row written before breaches carried their narrowing: say what the
+    // options generally do rather than claim nothing can be done.
+    if (blocking.some((breach) => breach.narrowedBy === undefined)) return 'advice';
+    const narrowing = new Set(blocking.flatMap((breach) => breach.narrowedBy ?? []));
+    const byDate = narrowing.has('since');
+    const byBoards = narrowing.has('excludeBoards') && boards.length > 0;
+    if (byDate && byBoards) return 'advice';
+    if (byDate) return 'adviceSince';
+    if (byBoards) return 'adviceBoards';
+    return 'adviceFixed';
+  }, [blocking, boards.length]);
   const optionsChanged = useMemo(() => {
     const storedSince = details.pullOptions?.since?.slice(0, 10) ?? '';
     const storedBoards = [...(details.pullOptions?.excludeBoards ?? [])].sort().join(',');
@@ -211,12 +248,12 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
             </p>
           </div>
 
-          {(progress?.boards?.length ?? 0) > 0 && (
+          {boards.length > 0 && (
             <fieldset className="space-y-2" data-testid="amp-pull-boards">
               <legend className="text-sm font-medium text-foreground">
                 {t('importExport.migration.pull.options.boardsLabel', { defaultValue: 'Boards to leave out' })}
               </legend>
-              {progress!.boards!.map((board) => (
+              {boards.map((board) => (
                 <Checkbox
                   key={board.id}
                   id={`amp-pull-board-${board.id}`}
@@ -240,7 +277,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
           {overLimit && (
             <Alert variant="destructive" data-testid="amp-pull-over-limit">
               <AlertDescription className="space-y-1">
-                {breaches.map((breach, index) => (
+                {blocking.map((breach, index) => (
                   <p key={`${breach.scope}-${breach.feed ?? index}`}>
                     {breach.scope === 'entity'
                       ? t('importExport.migration.pull.limit.entity', {
@@ -257,8 +294,48 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
                   </p>
                 ))}
                 <p>
-                  {t('importExport.migration.pull.limit.advice', {
-                    defaultValue: 'Choose a later date, or leave more boards out, to bring the selection under the limit.',
+                  {advice === 'adviceSince'
+                    ? t('importExport.migration.pull.limit.adviceSince', {
+                      defaultValue: 'Choose a later date to bring the selection under the limit.',
+                    })
+                    : advice === 'adviceBoards'
+                      ? t('importExport.migration.pull.limit.adviceBoards', {
+                        defaultValue: 'Leave more boards out to bring the selection under the limit.',
+                      })
+                      : advice === 'adviceFixed'
+                        ? t('importExport.migration.pull.limit.adviceFixed', {
+                          defaultValue: 'These records always come across in full, so no option here can reduce them. This source cannot be imported in one go yet: cancel this import, and ask Alga support about bringing it across in stages.',
+                        })
+                        : t('importExport.migration.pull.limit.advice', {
+                          defaultValue: 'Choose a later date, or leave more boards out, to bring the selection under the limit.',
+                        })}
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {bounded.length > 0 && (
+            <Alert variant="warning" data-testid="amp-pull-limit-unknown">
+              <AlertDescription className="space-y-1">
+                {bounded.map((breach, index) => (
+                  <p key={`${breach.scope}-${breach.feed ?? index}`}>
+                    {breach.scope === 'entity'
+                      ? t('importExport.migration.pull.limit.unknown', {
+                        defaultValue: '{{feed}}: the source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.',
+                        feed: breach.feed ?? '',
+                        selected: breach.selected,
+                        limit: breach.limit,
+                      })
+                      : t('importExport.migration.pull.limit.unknownPackage', {
+                        defaultValue: 'The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.',
+                        selected: breach.selected,
+                        limit: breach.limit,
+                      })}
+                  </p>
+                ))}
+                <p>
+                  {t('importExport.migration.pull.limit.unknownAdvice', {
+                    defaultValue: 'You can start the copy. If more than the limit arrives, the conversion refuses it and nothing is imported, so a narrower selection is the safer choice.',
                   })}
                 </p>
               </AlertDescription>
