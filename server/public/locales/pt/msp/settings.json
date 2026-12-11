@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Configurações de políticas de serviço",
         "service_policy_alerts": "Alertas de políticas de serviço",
         "service_categories": "Categorias de serviço",
-        "document_folder_rules": "Regras de pastas de documentos"
+        "document_folder_rules": "Regras de pastas de documentos",
+        "knowledge_article_clients": "Restrições de clientes dos artigos da base de conhecimento"
       },
       "states": {
         "uploaded": "Enviado",

@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Servicerichtlinieneinstellungen",
         "service_policy_alerts": "Servicerichtlinienwarnungen",
         "service_categories": "Servicekategorien",
-        "document_folder_rules": "Dokumentordnerregeln"
+        "document_folder_rules": "Dokumentordnerregeln",
+        "knowledge_article_clients": "Kundeneinschränkungen für Wissensdatenbank-Artikel"
       },
       "states": {
         "uploaded": "Hochgeladen",
