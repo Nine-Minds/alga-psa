@@ -1,5 +1,6 @@
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
-import { claimDelivery, finishDelivery, readDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, COMMENT_EMAIL_LEDGER, TICKET_EMAIL_EVENT_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import type { Knex } from 'knex';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
@@ -145,6 +146,8 @@ export interface SendEmailParams {
    * Optional notification subtype association (links to notification_subtypes.id).
    */
   notificationSubtypeId?: number;
+  /** Stable comment/close event identity, retained by EventEmailRetryQueue. */
+  ticketEmailEventId?: string;
   /** Source publication when a bundle notification replies to a different ticket. */
   commentSource?: { ticketId: string; commentId: string };
   replyContext?: {
@@ -166,7 +169,7 @@ export interface SendEmailParams {
   /**
    * Optional delivery-ledger claim for this single send (co-managed deliveries). When set, the
    * send claims `key` in `ledger` before the provider call and finishes it after, with the same
-   * protocol base uses for comment attachments. Native sends never set it.
+   * protocol base uses for comment attachments.
    */
   delivery?: { ledger: DeliveryLedger; key: DeliveryKey; extra?: Record<string, unknown>; ledgerTenant?: string };
   /** Serializable identity used to reauthorize a sponsor recipient on every immediate or delayed send. */
@@ -414,6 +417,89 @@ export function resolveDeliveryClaim(
   return null;
 }
 
+type EmailDeliveryClaim = NonNullable<ReturnType<typeof resolveDeliveryClaim>>;
+
+async function claimTicketEmailEnvelope(
+  knex: Knex,
+  params: SendEmailParams,
+): Promise<{ claims: EmailDeliveryClaim[]; previouslySent: string[]; params: SendEmailParams }> {
+  const eventId = params.ticketEmailEventId;
+  if (!eventId?.trim()) throw new Error('A stable ticket email event ID is required for delivery claims.');
+  const normalize = (email: string) => email.trim().toLowerCase();
+  const recipients = [...new Set([
+    params.to, ...(params.cc ?? []).map(address => address.email), ...(params.bcc ?? []).map(address => address.email),
+  ].map(normalize))].sort();
+  if (recipients.some(email => !email)) throw new Error('Ticket email delivery cannot claim an empty recipient address.');
+
+  // Claim the whole authorized envelope atomically; never leave partial reservations or
+  // reclaim an address whose provider outcome is unknown. Sorted keys avoid lock inversions.
+  const unresolved: EmailDeliveryClaim[] = [];
+  const envelope = await knex.transaction(async trx => {
+    const claims: EmailDeliveryClaim[] = [];
+    const previouslySent: string[] = [];
+    for (const recipient of recipients) {
+      const claim = { ledger: TICKET_EMAIL_EVENT_LEDGER, tenant: params.tenantId, key: { event_id: eventId, recipient } };
+      if (await claimDelivery(trx, claim.ledger, claim.tenant, claim.key)) {
+        claims.push(claim);
+      } else {
+        const row = await readDelivery<{ state: string }>(trx, claim.ledger, claim.tenant, claim.key);
+        if (row?.state !== 'sent') {
+          unresolved.push(claim);
+          throw new EmailProviderError('Ticket email has an unresolved provider outcome; reconcile before retrying.',
+            'unknown', 'unknown', false, 'TICKET_EMAIL_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
+        }
+        previouslySent.push(recipient);
+      }
+    }
+    const pending = new Set(claims.map(claim => String(claim.key.recipient)));
+    const requiresReconciliation = pending.size > 0 && !pending.has(normalize(params.to));
+    if (requiresReconciliation) {
+      await tenantDb(trx, params.tenantId).table(TICKET_EMAIL_EVENT_LEDGER.table)
+        .where({ event_id: eventId, state: 'sending' })
+        .whereIn('recipient', [...pending])
+        .update({
+          updated_at: new Date(),
+          last_error: 'Ticket email envelope changed after its To recipient was delivered; reconcile this copy before sending.',
+          error_code: 'TICKET_EMAIL_ENVELOPE_CHANGED',
+          requires_reconciliation: true,
+        });
+    }
+    return {
+      claims,
+      previouslySent,
+      requiresReconciliation,
+      params: {
+        ...params,
+        cc: params.cc?.filter(address => pending.has(normalize(address.email))),
+        bcc: params.bcc?.filter(address => pending.has(normalize(address.email))),
+      },
+    };
+  }).catch(async (error: unknown) => {
+    // The failed envelope transaction rolled back its fresh claims. Preserve and flag
+    // only the pre-existing reservations whose outcome needs operator investigation.
+    // Flagging is best-effort: a failure here must not mask the original error.
+    const flagResults = await Promise.allSettled(unresolved.map(claim => finishDelivery(knex, claim.ledger, claim.tenant, claim.key, 'sending', {
+      error: 'Ticket email was claimed but has no confirmed outcome; reconcile before resending.',
+      errorCode: 'TICKET_EMAIL_RECONCILIATION_REQUIRED',
+    })));
+    for (const result of flagResults) {
+      if (result.status === 'rejected') {
+        logger.warn('[SendEventEmail] Failed to flag a reservation for reconciliation:', {
+          error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+          tenantId: params.tenantId,
+        });
+      }
+    }
+    throw error;
+  });
+  // Throw only after the new copies and their reconciliation flags have committed.
+  if (envelope.requiresReconciliation) {
+    throw new EmailProviderError('Ticket email envelope changed after its To recipient was delivered; reconcile the remaining copies.',
+      'unknown', 'unknown', false, 'TICKET_EMAIL_ENVELOPE_CHANGED', { requiresReconciliation: true });
+  }
+  return envelope;
+}
+
 /** The locale an event email is rendered in; exported so callers can format values to match. */
 export async function resolveEventEmailLocale(
   params: Pick<SendEmailParams, 'tenantId' | 'to' | 'locale' | 'recipientUserId' | 'recipientClientId'>,
@@ -445,7 +531,8 @@ export async function resolveEventEmailLocale(
   return recipientLocale;
 }
 
-export async function sendEventEmail(params: SendEmailParams): Promise<void> {
+/** Returns the envelope accepted for delivery (including queued mail), or no recipients when skipped. */
+export async function sendEventEmail(params: SendEmailParams): Promise<readonly string[]> {
   try {
     let sponsorRedactions: readonly string[] | null = null;
     if (params.coManagedRecipient) {
@@ -453,7 +540,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       const current = provider?.reauthorizeCommentRecipient
         ? await provider.reauthorizeCommentRecipient(params.coManagedRecipient)
         : null;
-      if (!current?.email) return;
+      if (!current?.email) return [];
       params = { ...params, to: current.email, recipientUserId: current.principalId };
       sponsorRedactions = current.redactedFields ?? [];
       params = { ...params, context: projectSponsorEmailContext(params.context, sponsorRedactions) };
@@ -547,13 +634,13 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         ticket_id: destinationTicketId, master_ticket_id: attachmentTicketId,
       }).first();
       if (!child || !await isPublicAttachmentComment(knex, params.tenantId, attachmentCommentId!, attachmentTicketId!) ||
-        !await recipientCanReceiveCommentFiles(knex, params.tenantId, destinationTicketId!, params.to)) return;
+        !await recipientCanReceiveCommentFiles(knex, params.tenantId, destinationTicketId!, params.to)) return [];
 
       const mirror = await db.table('ticket_bundle_mirrors').where({
         source_comment_id: attachmentCommentId!, child_ticket_id: destinationTicketId!,
       }).first();
-      if (mirror && !await isPublicAttachmentComment(knex, params.tenantId, mirror.child_comment_id, destinationTicketId!)) return;
-      if (params.replyContext?.commentId && params.replyContext.commentId !== mirror?.child_comment_id) return;
+      if (mirror && !await isPublicAttachmentComment(knex, params.tenantId, mirror.child_comment_id, destinationTicketId!)) return [];
+      if (params.replyContext?.commentId && params.replyContext.commentId !== mirror?.child_comment_id) return [];
       // Link-only bundles have no child comment. Never persist a master comment
       // under a child's reply token; incoming replies still target that ticket.
       params = { ...params, replyContext: { ...params.replyContext, commentId: mirror?.child_comment_id } };
@@ -570,7 +657,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
             .whereRaw('lower(email) = ?', [params.to.trim().toLowerCase()]).first();
           // Preserve staff text notifications; never send private files or stale
           // public-event content to a customer after a visibility change.
-          if (!current || current.deleted_at || current.publish_state !== 'published' || !staffRecipient) return;
+          if (!current || current.deleted_at || current.publish_state !== 'published' || !staffRecipient) return [];
         }
         const service = TenantEmailService.getInstance(params.tenantId);
         const capabilities = await service.getAttachmentCapabilities();
@@ -599,7 +686,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       const current = provider?.reauthorizeCommentRecipient
         ? await provider.reauthorizeCommentRecipient(params.coManagedRecipient)
         : null;
-      if (!current?.email) return;
+      if (!current?.email) return [];
       params = { ...params, to: current.email, recipientUserId: current.principalId };
       sponsorRedactions = current.redactedFields ?? [];
       params = { ...params, context: projectSponsorEmailContext(params.context, sponsorRedactions) };
@@ -696,25 +783,64 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     // Send via TenantEmailService (handles tenant provider and EE fallback)
     const service = TenantEmailService.getInstance(params.tenantId);
     const processor = new StaticTemplateProcessor(subject, html, text);
-    // One claim protocol, two ledgers: base's comment-attachment ledger, or the ledger a co-managed
-    // caller named in `params.delivery`.
-    const claim = resolveDeliveryClaim(params, managedCommentDelivery ? attachmentCommentId : undefined);
-    const ledgered = claim !== null;
-    const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
-      finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
-    if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
-      const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
-      if (delivery?.state === 'sent') return;
-      throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
-        'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
+    let claims: EmailDeliveryClaim[] = [];
+    let previouslySent: string[] = [];
+    if (params.ticketEmailEventId) {
+      const envelope = await claimTicketEmailEnvelope(knex, params);
+      ({ claims, previouslySent, params } = envelope);
+      if (!claims.length) return previouslySent;
     }
+    // Claims commit in their own transaction, so anything that throws between the claim
+    // and the provider call would strand them in 'sending' for a mail that was never
+    // sent. Failures before the provider call finish the claims as 'failed' instead.
+    let claimsSettled = false;
+    try {
+      // Keep existing attachment/co-managed claims authoritative as well as recording
+      // the event envelope, so an unknown outcome cannot fall through to a mention.
+      const claim = resolveDeliveryClaim(params, managedCommentDelivery ? attachmentCommentId : undefined);
+      if (claim) {
+        if (!await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
+          const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
+          const toSent = delivery?.state === 'sent';
+          // That row is keyed on the To recipient alone, so it confirms only the To copy. The
+          // Cc/Bcc copies of the earlier send have an unknown outcome: flag them for
+          // reconciliation rather than resend them or report them delivered.
+          const normalizedTo = params.to.trim().toLowerCase();
+          await Promise.all(claims.map(eventClaim => {
+            const sent = toSent && String(eventClaim.key.recipient) === normalizedTo;
+            return finishDelivery(knex, eventClaim.ledger, eventClaim.tenant, eventClaim.key, sent ? 'sent' : 'sending', sent ? undefined : {
+              error: toSent
+                ? 'The existing comment delivery confirms only its To recipient; this copy requires reconciliation.'
+                : 'Existing comment email delivery requires reconciliation.',
+              errorCode: 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED',
+            });
+          }));
+          claimsSettled = true;
+          if (toSent) return [...previouslySent, params.to];
+          throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
+            'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
+        }
+        claims.push(claim);
+      }
+    } catch (error) {
+      if (!claimsSettled && claims.length > 0) {
+        await Promise.allSettled(claims.map(eventClaim => finishDelivery(knex, eventClaim.ledger, eventClaim.tenant, eventClaim.key, 'failed', {
+          error: error instanceof Error ? error.message : 'Email send failed before reaching the provider.',
+          errorCode: 'NOT_SENT',
+        })));
+      }
+      throw error;
+    }
+    const ledgered = claims.length > 0;
+    const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
+      Promise.all(claims.map(claim => finishDelivery(knex, claim.ledger, claim.tenant, claim.key, state, outcome)));
     const result = await service.sendEmail({
       mailClass: params.mailClass,
       boardId: params.boardId,
       senderId: params.senderId,
       // Sponsor deliveries must return through EventEmailRetryQueue (or routing recovery)
       // so persisted rendered messages cannot bypass current authorization on rate-limit retry.
-      revalidateCommentOnRetry: managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
+      revalidateCommentOnRetry: ledgered || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
       to: params.to,
       ...(params.cc?.length ? { cc: params.cc } : {}),
       ...(params.bcc?.length ? { bcc: params.bcc } : {}),
@@ -748,7 +874,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       if (result.success && !result.queued) {
         // Record success before ancillary reply-token/log writes can fail.
         await finishLedger('sent');
-      } else if (result.metadata?.definitelyNotSent === true ||
+      } else if (isEmailServiceDisabledErrorMessage(result.error) || result.metadata?.definitelyNotSent === true ||
         Number(result.metadata?.status) === 429) {
         await finishLedger('failed', { error: result.error, errorCode: String(result.metadata?.errorCode || 'NOT_SENT') });
       } else {
@@ -766,7 +892,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
           template: params.template,
           providerId: params.providerId
         });
-        return;
+        return [];
       }
 
       const providerId = result.providerId || params.providerId || 'unknown';
@@ -821,6 +947,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       tenantId: params.tenantId,
       template: params.template
     });
+    return [...previouslySent, params.to, ...(params.cc ?? []).map(address => address.email), ...(params.bcc ?? []).map(address => address.email)];
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     if (isEmailServiceDisabledErrorMessage(errorMessage)) {
@@ -831,7 +958,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         template: params.template,
         providerId: params.providerId
       });
-      return;
+      return [];
     }
 
     // EmailProviderError stores its provider code in errorCode (not code) and

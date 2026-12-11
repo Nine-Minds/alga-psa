@@ -106,7 +106,7 @@ import {
   createBoardAutoCloseRule,
   checkTicketClosure,
 } from '../../../../packages/tickets/src/actions/close-rules/closeRuleActions';
-import { updateTicketInTransaction } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
+import { resolveTicketWithComment, updateTicketInTransaction } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
 import { TicketService } from '../../lib/api/services/TicketService';
 // Real withTransaction (the @alga-psa/db mock spreads the original): it flushes
 // the after-commit hooks that defer TICKET_CLOSED/live-update publishing, so the
@@ -203,6 +203,71 @@ describe('ticket close rules', () => {
     publishEventMock.mockClear();
     publishWorkflowEventMock.mockClear();
     await clearBoardCloseRules(db, fixture);
+  });
+
+  it('commits a resolution with its close and rolls both back when a close rule fails', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    await setBoardCloseRules(db, fixture, { require_time_entry: true, require_resolution_comment: true });
+    const resolution = {
+      content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Resolved', styles: {} }] }]),
+      isInternal: false,
+    };
+
+    await expect(resolveTicketWithComment(ticketId, fixture.closedStatusId, resolution))
+      .resolves.toMatchObject({ actionError: expect.stringContaining('At least one time entry') });
+    expect(await scopedDb().table('comments').where({ ticket_id: ticketId })).toHaveLength(0);
+    expect((await scopedDb().table('tickets').where({ ticket_id: ticketId }).first()).status_id)
+      .not.toBe(fixture.closedStatusId);
+
+    await insertTicketTimeEntry(db, fixture, ticketId);
+    expectActionSuccess(await resolveTicketWithComment(ticketId, fixture.closedStatusId, resolution));
+    const comments = await scopedDb().table('comments').where({ ticket_id: ticketId, is_resolution: true });
+    expect(comments).toHaveLength(1);
+    expect((await scopedDb().table('tickets').where({ ticket_id: ticketId }).first()).status_id)
+      .toBe(fixture.closedStatusId);
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'TICKET_CLOSED',
+      payload: expect.objectContaining({ resolutionCommentId: comments[0].comment_id }),
+    }));
+  });
+
+  it('does not save a second resolution when two closes race', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    const resolution = {
+      content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Resolved', styles: {} }] }]),
+      isInternal: false,
+    };
+    const outcomes = await Promise.allSettled([
+      resolveTicketWithComment(ticketId, fixture.closedStatusId, resolution),
+      resolveTicketWithComment(ticketId, fixture.closedStatusId, resolution),
+    ]);
+    // Exactly one close wins. The loser rejects through the pairing guard — its
+    // transaction waits on the ticket row lock, then sees the ticket already closed,
+    // so its resolution comment has no close to pair with. Asserting the reason keeps
+    // the test honest if an unrelated crash or a serialized (non-overlapping) run occurs.
+    const fulfilled = outcomes.filter(outcome => outcome.status === 'fulfilled');
+    const rejected = outcomes.filter(outcome => outcome.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(fulfilled[0].value).toBe('success');
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(Error);
+    expect((rejected[0] as PromiseRejectedResult).reason.message)
+      .toContain('A paired resolution comment requires a user-initiated ticket close');
+    expect(await scopedDb().table('comments').where({ ticket_id: ticketId, is_resolution: true })).toHaveLength(1);
+  });
+
+  it('bulk-updates an already closed ticket with an unpaired resolution', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    await scopedDb().table('tickets').where({ ticket_id: ticketId }).update({ status_id: fixture.closedStatusId });
+
+    const result = await bulkUpdateTicketStatus([ticketId], fixture.closedStatusId, {
+      resolutionComment: { text: 'Follow-up.' },
+    });
+
+    expect(result).toEqual({ updatedIds: [ticketId], failed: [] });
+    const comments = await scopedDb().table('comments').where({ ticket_id: ticketId, is_resolution: true });
+    expect(comments).toHaveLength(1);
+    expect(comments[0].metadata?.closes_ticket).not.toBe(true);
   });
 
   // T001/T003 — schema artifacts exist after the migration chain ran in beforeAll

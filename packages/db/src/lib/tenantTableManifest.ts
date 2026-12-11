@@ -448,6 +448,7 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  * `--place <table>`; never edit a lifecycle list.
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
+  { table: 'ticket_email_event_deliveries', deletion: 'ordered' },
   { table: 'email_sender_routes', deletion: 'ordered' },
   { table: 'email_sender_addresses', deletion: 'ordered' },
   { table: 'rma_events', deletion: 'ordered' },

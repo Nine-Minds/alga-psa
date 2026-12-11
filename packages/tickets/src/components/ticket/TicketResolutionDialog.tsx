@@ -52,6 +52,7 @@ interface TicketResolutionDialogProps {
   currentUserId?: string | null;
   statusOptions: { value: string; label: string }[];
   isSubmitting?: boolean;
+  preserveDraftOnReopen?: boolean;
   /** Ticket client, used to suggest its contacts in Cc/Bcc. */
   clientId?: string | null;
   /**
@@ -94,6 +95,7 @@ export default function TicketResolutionDialog({
   currentUserId,
   statusOptions,
   isSubmitting = false,
+  preserveDraftOnReopen = false,
   clientId,
   allowEmailRecipients = false,
   onClose,
@@ -155,7 +157,7 @@ export default function TicketResolutionDialog({
   const resetDraftTracking = uploadSession.resetDraftTracking;
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !preserveDraftOnReopen) {
       setStatusId(statusOptions.length === 1 ? statusOptions[0].value : null);
       setContent(DEFAULT_RESOLUTION_BLOCK);
       setEditorKey((currentKey) => currentKey + 1);
@@ -165,7 +167,7 @@ export default function TicketResolutionDialog({
       resetEmailRecipients();
       resetDraftTracking();
     }
-  }, [isOpen, resetDraftTracking, resetEmailRecipients, statusOptions, defaultNotificationSuppression]);
+  }, [isOpen, preserveDraftOnReopen, resetDraftTracking, resetEmailRecipients, statusOptions, defaultNotificationSuppression]);
 
   // A resolution is optional: an empty editor closes the ticket with no comment.
   const hasContent = hasEditorContent(content);
@@ -317,7 +319,7 @@ export default function TicketResolutionDialog({
             allowFileAttachments
                   id={`${id}-resolution`}
                   key={editorKey}
-                  initialContent={DEFAULT_RESOLUTION_BLOCK}
+                  initialContent={content}
                   onContentChange={setContent}
                   searchMentions={searchUsersForMentions}
                   uploadFile={uploadSession.uploadFile}
