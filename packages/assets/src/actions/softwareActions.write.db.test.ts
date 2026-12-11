@@ -88,6 +88,23 @@ afterAll(async () => {
   await db?.destroy();
 });
 
+/**
+ * The calendar day an `asset_software` row records. The driver parses a DATE
+ * column into a Date at *local* midnight, so reading its local calendar fields
+ * — never its ISO string — gives back the day that was written.
+ */
+function installedDay(row: { install_date?: unknown } | undefined): string | null {
+  const value = row?.install_date;
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
 async function seedTenant(conn: Knex, tenant: string, clientId: string): Promise<void> {
   await conn('tenants').insert({
     tenant,
@@ -163,8 +180,10 @@ describe('asset software writes against the database', () => {
     expect(first).toEqual({ installed: 2, uninstalled: 0, total_current: 2 });
 
     const slack = await rowFor('Slack');
-    expect(slack).toMatchObject({ version: '4.1', size_bytes: 4938, is_current: true, uninstalled_at: null });
-    expect(String(slack!.install_date).slice(0, 10)).toBe('2026-10-15');
+    expect(slack).toMatchObject({ version: '4.1', is_current: true, uninstalled_at: null });
+    // BIGINT comes back from the driver as a string, so compare the number it holds.
+    expect(Number(slack!.size_bytes)).toBe(4938);
+    expect(installedDay(slack)).toBe('2026-10-15');
 
     const secondSync = new Date('2026-11-02T08:00:00.000Z');
     const second = await replaceAssetSoftware(assetId, [
@@ -212,7 +231,7 @@ describe('asset software writes against the database', () => {
     expect(await rowFor('Google Chrome')).toMatchObject({ version: null, install_date: null });
     const slack = await rowFor('Slack');
     expect(slack).toMatchObject({ version: '4.1' });
-    expect(String(slack!.install_date).slice(0, 10)).toBe('2026-09-01');
+    expect(installedDay(slack)).toBe('2026-09-01');
   });
 
   it('reuses one catalog row for the same title on a second asset', async () => {
@@ -242,7 +261,7 @@ describe('asset software writes against the database', () => {
     const slack = await rowFor('Slack');
     expect(slack).toMatchObject({ version: null, is_current: true });
     // An omitted install_date keeps the stored day.
-    expect(String(slack!.install_date).slice(0, 10)).toBe('2026-10-15');
+    expect(installedDay(slack)).toBe('2026-10-15');
     expect(await rowFor('Google Chrome')).toMatchObject({ version: '125.0', is_current: true });
   });
 
