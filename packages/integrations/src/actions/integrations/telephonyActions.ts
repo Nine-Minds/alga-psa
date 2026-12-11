@@ -3,6 +3,7 @@
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { authorizeTicketRecordAccess, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import logger from '@alga-psa/core/logger';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -257,11 +258,22 @@ export const createTelephonyCallIntent = withAuth(async (
   }
 
   const db = tenantDb(knex, tenant);
-  const ticket = await db.table('tickets')
-    .where({ ticket_id: input.ticketId })
-    .first('ticket_id', 'client_id', 'contact_name_id');
-  if (!ticket) {
-    return { success: false, error: 'Ticket not found.' };
+  // The intent copies the ticket's client and contact onto the call, so coarse
+  // `ticket:read` RBAC is not enough: a technician whose rules narrow tickets
+  // away must not be able to call from one and file the call against it. The
+  // per-record check returns the authorization columns, so this is also the read.
+  let ticket: TicketRecordRow;
+  try {
+    ticket = await authorizeTicketRecordAccess({
+      trx: knex,
+      tenant,
+      user: user as any,
+      ticketId: input.ticketId,
+      action: 'read',
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Ticket not found';
+    return { success: false, error: message === 'Ticket not found' ? 'Ticket not found.' : message };
   }
   if (!ticket.client_id) {
     return { success: false, error: 'Set a client on the ticket before calling.' };

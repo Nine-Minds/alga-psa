@@ -59,6 +59,7 @@ const hoisted = vi.hoisted(() => {
   };
 
   let sequence = 0;
+  const unreadableTicketIds = new Set<string>();
 
   const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -196,6 +197,15 @@ const hoisted = vi.hoisted(() => {
     // No PBX configured by default: the Yeastar call affordance stays off.
     yeastarConfigMock: vi.fn(async (): Promise<any> => null),
     yeastarExtensionMock: vi.fn((): string | null => null),
+    // Stands in for the authorization kernel: resolves the ticket row the real
+    // per-record gate returns, and refuses the ids a test narrows away.
+    unreadableTicketIds,
+    authorizeTicketMock: vi.fn(async ({ ticketId }: { ticketId: string }) => {
+      if (unreadableTicketIds.has(ticketId)) throw new Error('Permission denied: Cannot access ticket');
+      const row = state.tickets.find((ticket) => ticket.ticket_id === ticketId);
+      if (!row) throw new Error('Ticket not found');
+      return clone(row) as any;
+    }),
     renderTemplateMock: vi.fn(() => '<Crm Name="AlgaPSA" />'),
     stampTemplateMock: vi.fn(async () => undefined),
     resolveCallMatchMock: vi.fn(async () => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
@@ -235,6 +245,8 @@ const {
   createTicketMock,
   deactivateMock,
   hasPermissionMock,
+  authorizeTicketMock,
+  unreadableTicketIds,
   priorityMock,
   resolveCallMatchMock,
   ticketDefaultsMock,
@@ -303,6 +315,10 @@ vi.mock('@alga-psa/ee-yeastar/lib', () => ({
   yeastarRouteUrl: (baseUrl: string, slug: string, segment: string) => `${baseUrl}/api/telephony/yeastar/${slug}/${segment}`,
 }));
 
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
+  authorizeTicketRecordAccess: hoisted.authorizeTicketMock,
+}));
+
 vi.mock('../../lib/telephonyAvailability', () => ({
   getTelephonyAvailability: hoisted.availabilityMock,
   getTelephonyProviderAvailability: hoisted.providerAvailabilityMock,
@@ -348,6 +364,8 @@ describe('telephony link-to-ticket', () => {
     hoisted.state.mockUser = { user_id: 'user-1', user_type: 'internal' };
     hasPermissionMock.mockClear();
     hasPermissionMock.mockResolvedValue(true);
+    authorizeTicketMock.mockClear();
+    unreadableTicketIds.clear();
     availabilityMock.mockClear();
     availabilityMock.mockResolvedValue({ enabled: true } as any);
     providerAvailabilityMock.mockClear();
@@ -495,6 +513,42 @@ describe('telephony link-to-ticket', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/Permission denied/);
+      expect(callIntents).toHaveLength(0);
+    });
+
+    it('refuses a ticket the per-record authorization narrows away', async () => {
+      teamsIntegrations.push({
+        tenant: 'tenant-1',
+        install_status: 'active',
+        selected_profile_id: 'profile-1',
+      });
+      telephonyProviders.push({ tenant: 'tenant-1', provider: 'teams-phone', status: 'active' });
+      // Coarse `ticket:read` RBAC still passes; only the record rules refuse.
+      unreadableTicketIds.add('ticket-1');
+
+      const result = await createTelephonyCallIntent({
+        ticketId: 'ticket-1',
+        phoneNumber: '+15551234567',
+      });
+
+      expect(result).toEqual({ success: false, error: 'Permission denied: Cannot access ticket' });
+      expect(callIntents).toHaveLength(0);
+    });
+
+    it('reports a ticket that does not exist in the tenant', async () => {
+      teamsIntegrations.push({
+        tenant: 'tenant-1',
+        install_status: 'active',
+        selected_profile_id: 'profile-1',
+      });
+      telephonyProviders.push({ tenant: 'tenant-1', provider: 'teams-phone', status: 'active' });
+
+      const result = await createTelephonyCallIntent({
+        ticketId: 'ticket-missing',
+        phoneNumber: '+15551234567',
+      });
+
+      expect(result).toEqual({ success: false, error: 'Ticket not found.' });
       expect(callIntents).toHaveLength(0);
     });
   });
