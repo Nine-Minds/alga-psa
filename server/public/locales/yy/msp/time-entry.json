@@ -163,6 +163,7 @@
     },
     "options": {
       "resolveContractLineLater": "〖Ƞȯ ŀīƞḗ - řḗşȯŀṽḗ ŀȧŧḗř ··········〗",
+      "outOfScope": "〖Ȯŭŧ ȯƒ Şƈȯƥḗ ·····〗",
       "noServicesFound": "〖Ƞȯ şḗřṽīƈḗş ƒȯŭƞḓ ·······〗"
     }
   },

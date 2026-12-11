@@ -163,6 +163,7 @@
     },
     "options": {
       "resolveContractLineLater": "Sin línea - resolver más tarde",
+      "outOfScope": "Fuera del alcance",
       "noServicesFound": "No se encontraron servicios"
     }
   },

@@ -31,7 +31,8 @@ import {
   fetchClientTaxRateForWorkItem,
   fetchServicesForTimeEntry,
   fetchScheduleEntryForWorkItem,
-  fetchDefaultClientTaxRateInfoForWorkItem // Added export
+  fetchDefaultClientTaxRateInfoForWorkItem, // Added export
+  fetchTimeEntryServiceScopeFlags
 } from './timeEntryServices';
 import { resolveDefaultTicketTimeEntryService } from './timeEntryServiceDefaults';
 
@@ -59,7 +60,8 @@ export {
   fetchServicesForTimeEntry,
   fetchScheduleEntryForWorkItem,
   fetchDefaultClientTaxRateInfoForWorkItem, // Added export
-  resolveDefaultTicketTimeEntryService
+  resolveDefaultTicketTimeEntryService,
+  fetchTimeEntryServiceScopeFlags
 };
 
 // Note: Types and schemas previously re-exported from here must now be imported
