@@ -28,8 +28,19 @@ const actionsDir = path.resolve(
 const USE_SERVER_DIRECTIVE = /^['"]use server['"];?[ \t]*$/m;
 /** `async function f`, `async (…) =>`, `async <T,>(…) =>`. */
 const ASYNC_FUNCTION_RHS = /^async\s*(\(|function\b|<)/;
-/** `withHuduSettingsAccess(…)`, `withAuth<Args>(…)` — a wrapper call. */
-const WRAPPER_CALL_RHS = /^[A-Za-z_$][\w$.]*\s*[(<]/;
+/**
+ * `withHuduSettingsAccess(…)`, `withAuth<Args>(…)` — an authorization wrapper,
+ * which returns the action function.
+ *
+ * Deliberately restricted to the `with*` naming every action wrapper in the
+ * repo follows (withAuth, withHuduAccess, withHuduSettingsAccess,
+ * withHuduAssetAccess, withHuduAssetCreateAccess, withHuduClientReadAccess)
+ * rather than "any call". `export const SIZES = buildSizes();` is a call too,
+ * and it is exactly the non-function value the bundler rejects — a blanket
+ * identifier-call rule let that straight through. A new wrapper under a
+ * different name fails this test loudly, which is the safe direction.
+ */
+const WRAPPER_CALL_RHS = /^with[A-Z][\w$]*\s*[(<]/;
 
 /**
  * First `=` that assigns, skipping `=>`, `==` and compound operators, so a
@@ -133,15 +144,29 @@ describe('Hudu `use server` action modules export only async functions', () => {
       );
     });
 
-    it('accepts async functions, wrapper calls and erased types', () => {
+    it('rejects a non-function value that comes back from a CALL', () => {
+      // The call shape is not a free pass: these all export data, which is
+      // what Next refuses in a `'use server'` module.
+      const rejected = [
+        'export const PAGE_SIZES = buildSizes();',
+        'export const lookup: Record<string, () => void> = buildLookup();',
+        'export const schema = z.object({});',
+        'export const DEFAULTS = Object.freeze({ size: 50 });',
+      ];
+      for (const source of rejected) {
+        expect(scanExports(`${source}\n`).offenders, source).toHaveLength(1);
+      }
+    });
+
+    it('accepts async functions, authorization wrappers and erased types', () => {
       const accepted = [
         'export async function run(): Promise<void> {}',
         'export const run = async (): Promise<void> => {};',
         'export const run = withHuduSettingsAccess(',
         'export const run =\n  withHuduSettingsAccess(',
+        'export const run = withAuth<Args>(',
         "export type Result = { ok: true } | { ok: false; error: string };",
         'export interface View {',
-        'export const lookup: Record<string, () => void> = buildLookup();',
       ];
       for (const source of accepted) {
         expect(scanExports(`${source}\n`).offenders, source).toEqual([]);
