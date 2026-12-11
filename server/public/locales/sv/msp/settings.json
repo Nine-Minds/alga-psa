@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Förberedd migreringspost hittades inte.",
         "invalidConflictResolution": "Ogiltig konfliktlösning.",
         "conflictResolutionState": "Konfliktlösningar kan inte ändras medan jobbet är i läget {{state}}.",
-        "fieldOverrideState": "Fältåsidosättningar kan inte ändras medan jobbet är i läget {{state}}."
+        "fieldOverrideState": "Fältåsidosättningar kan inte ändras medan jobbet är i läget {{state}}.",
+        "pullSourceUnsupported": "Den här källan går inte att ansluta till än. Exportera dess data och ladda upp filerna.",
+        "pullConnectionInvalid": "Kontrollera anslutningsuppgifterna: något saknas eller har inte den form som källan väntar sig.",
+        "pullConnectionWithFiles": "En import börjar antingen med uppladdade filer eller med en anslutning, inte med båda.",
+        "pullConnectionUnknown": "Den sparade anslutningen finns inte längre. Spara anslutningen igen.",
+        "pullConnectionInUse": "Anslutningen används av en import som fortfarande pågår. Vänta till den är klar eller avbryt den, och ta sedan bort anslutningen.",
+        "pullConnectionLimit": "Det här kontot har redan så många sparade anslutningar som tillåts. Ta bort en som inte behövs längre.",
+        "pullOptionUnsupported": "Den här källan kan inte begränsa data på det sättet. Välj andra alternativ.",
+        "pullStateInvalid": "Importen har gått vidare, så åtgärden gäller inte längre. Uppdatera sidan.",
+        "pullOverLimit": "Urvalet är större än vad en import kan konvertera. Begränsa det med ett senare datum eller genom att utesluta tavlor.",
+        "pullAlreadyRunning": "En annan import för det här kontot hämtar redan data. Den här startar när den föregående är klar."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Slutförd med fel",
         "failed": "Misslyckad",
         "cancelled": "Avbruten",
-        "pending": "Väntande"
+        "pending": "Väntande",
+        "connecting": "Ansluter",
+        "pull_review": "Klar att hämta",
+        "pulling": "Hämtar"
       },
       "steps": {
         "inspect": "Granska",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "Den här importen innehöll inga poster som kunde mellanlagras.",
         "checksumMismatch": "Det lagrade paketet ändrades efter valideringen, så ingenting mellanlagrades. Ladda upp det igen.",
         "stagingFailed": "Det validerade paketet kunde inte mellanlagras. Försök igen.",
-        "unknown": "Den här importen kunde inte förberedas."
+        "unknown": "Den här importen kunde inte förberedas.",
+        "sourceAuthFailed": "Källsystemet avvisade dessa inloggningsuppgifter. Kontrollera dem i källan och spara anslutningen igen.",
+        "sourcePermissionMissing": "Källan godtog inloggningsuppgifterna men lämnar inte ut data. Ge kontot rätt att läsa data via API:et och försök igen.",
+        "sourceUnreachable": "Källsystemet svarade inte. Kontrollera adressen och att systemet tar emot anslutningar från den här installationen, och försök igen.",
+        "sourceAddressRefused": "En migrering får inte ansluta till den adressen. En hämtning når bara publika adresser; för en källa i ett privat nät måste administrationen tillåta det.",
+        "sourceTlsFailed": "Den krypterade anslutningen till källan kunde inte upprättas. Kontrollera certifikatet eller tillåt ett overifierat certifikat på anslutningen.",
+        "sourceFeedMissing": "En del av de data som importen behöver finns inte i källan. Hämtningsavsnittet visar vad som inte kunde läsas.",
+        "sourceConnectionRemoved": "Den sparade anslutning som importen hämtar från har tagits bort. Spara den igen för att fortsätta.",
+        "sourcePullStalled": "Källan slutade skicka data, så hämtningen stoppades. Försök igen: den fortsätter där den avbröts.",
+        "sourcePullFailed": "Hämtningen kunde inte slutföras. Försök igen: den fortsätter där den avbröts.",
+        "pullProxyUnavailable": "Den här installationen skickar migreringstrafik genom en proxy som inte gick att nå. Be administrationen kontrollera den; källsystemet är inte orsaken.",
+        "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
       }
     },
     "jobDetails": {

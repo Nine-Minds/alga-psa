@@ -2702,7 +2702,17 @@
         "stagedRecordNotFound": "Nie znaleziono przygotowanego rekordu migracji.",
         "invalidConflictResolution": "Nieprawidłowe rozwiązanie konfliktu.",
         "conflictResolutionState": "Nie można zmieniać rozwiązań konfliktów, gdy zadanie jest w stanie {{state}}.",
-        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}."
+        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}.",
+        "pullSourceUnsupported": "Z tym źródłem nie można się jeszcze połączyć. Wyeksportuj jego dane i przesłij pliki.",
+        "pullConnectionInvalid": "Sprawdź dane połączenia: czegoś brakuje lub postać nie jest tą, której oczekuje to źródło.",
+        "pullConnectionWithFiles": "Import rozpoczyna się od przesłanych plików albo od połączenia, nie od obu naraz.",
+        "pullConnectionUnknown": "To zapisane połączenie już nie istnieje. Zapisz połączenie ponownie.",
+        "pullConnectionInUse": "Tego połączenia używa import, który nadal trwa. Poczekaj na jego koniec albo go anuluj, a potem usuń połączenie.",
+        "pullConnectionLimit": "To konto przechowuje już tyle zapisanych połączeń, ile wolno. Usuń jedno, które nie jest już potrzebne.",
+        "pullOptionUnsupported": "To źródło nie potrafi ograniczyć danych w taki sposób. Wybierz inne opcje.",
+        "pullStateInvalid": "Ten import jest już dalej, więc ta czynność nie ma zastosowania. Odśwież stronę.",
+        "pullOverLimit": "Wybór jest większy, niż jeden import potrafi przekształcić. Zawęź go późniejszą datą albo pomiń część tablic.",
+        "pullAlreadyRunning": "Inny import tego konta już pobiera dane. Ten rozpocznie się po jego zakończeniu."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3243,7 +3253,10 @@
         "completed_with_errors": "Ukończono z błędami",
         "failed": "Niepowodzenie",
         "cancelled": "Anulowano",
-        "pending": "Oczekujące"
+        "pending": "Oczekujące",
+        "connecting": "Łączenie",
+        "pull_review": "Gotowe do pobrania",
+        "pulling": "Pobieranie"
       },
       "steps": {
         "inspect": "Sprawdź",
@@ -3298,7 +3311,18 @@
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
-        "unknown": "Nie udało się przygotować tego importu."
+        "unknown": "Nie udało się przygotować tego importu.",
+        "sourceAuthFailed": "System źródłowy odrzucił te dane uwierzytelniające. Sprawdź je w źródle i zapisz połączenie ponownie.",
+        "sourcePermissionMissing": "Źródło przyjęło dane uwierzytelniające, ale nie zwraca danych. Nadaj temu kontu prawo odczytu danych przez API i spróbuj ponownie.",
+        "sourceUnreachable": "System źródłowy nie odpowiedział. Sprawdź adres oraz to, czy przyjmuje połączenia z tej instalacji, i spróbuj ponownie.",
+        "sourceAddressRefused": "Migracja nie może łączyć się z tym adresem. Pobieranie sięga wyłącznie adresów publicznych; dla źródła w sieci prywatnej potrzebna jest zgoda administracji.",
+        "sourceTlsFailed": "Nie udało się ustanowić szyfrowanego połączenia ze źródłem. Sprawdź certyfikat albo zezwól w połączeniu na certyfikat niezweryfikowany.",
+        "sourceFeedMissing": "Część danych potrzebnych do tego importu jest niedostępna w źródle. Sekcja pobierania pokazuje, czego nie udało się odczytać.",
+        "sourceConnectionRemoved": "Zapisane połączenie tego importu zostało usunięte. Zapisz je ponownie, aby kontynuować.",
+        "sourcePullStalled": "Źródło przestało przesyłać dane, więc pobieranie zostało zatrzymane. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
+        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
       }
     },
     "jobDetails": {

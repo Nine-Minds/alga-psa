@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Record di migrazione preparato non trovato.",
         "invalidConflictResolution": "Risoluzione del conflitto non valida.",
         "conflictResolutionState": "Le risoluzioni dei conflitti non possono cambiare mentre il processo è nello stato {{state}}.",
-        "fieldOverrideState": "Le sostituzioni di campo non possono cambiare mentre il processo è nello stato {{state}}."
+        "fieldOverrideState": "Le sostituzioni di campo non possono cambiare mentre il processo è nello stato {{state}}.",
+        "pullSourceUnsupported": "Non è ancora possibile collegarsi a questa origine. Esportare i dati e caricare i file.",
+        "pullConnectionInvalid": "Controllare i dati della connessione: manca qualcosa o la forma non è quella attesa da questa origine.",
+        "pullConnectionWithFiles": "Un’importazione parte dai file caricati oppure da una connessione, non da entrambi.",
+        "pullConnectionUnknown": "Quella connessione salvata non esiste più. Salvare di nuovo la connessione.",
+        "pullConnectionInUse": "Questa connessione è usata da un’importazione ancora in corso. Attenderne la fine oppure annullarla, poi rimuovere la connessione.",
+        "pullConnectionLimit": "Questo account conserva già tutte le connessioni salvate consentite. Rimuoverne una che non serve più.",
+        "pullOptionUnsupported": "Questa origine non può restringere i dati in quel modo. Scegliere altre opzioni.",
+        "pullStateInvalid": "Questa importazione è andata avanti, quindi quell’azione non si applica più. Aggiornare la pagina.",
+        "pullOverLimit": "La selezione è più grande di quanto un’importazione possa convertire. Restringerla con una data più recente o escludendo alcune bacheche.",
+        "pullAlreadyRunning": "Un’altra importazione di questo account sta già prelevando dati. Questa partirà al termine della precedente."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Completato con errori",
         "failed": "Non riuscito",
         "cancelled": "Annullato",
-        "pending": "In attesa"
+        "pending": "In attesa",
+        "connecting": "Connessione in corso",
+        "pull_review": "Pronto per il prelievo",
+        "pulling": "Prelievo in corso"
       },
       "steps": {
         "inspect": "Ispeziona",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "Questa importazione non conteneva record che potessero essere preparati.",
         "checksumMismatch": "Il pacchetto archiviato è cambiato dopo la validazione, quindi non è stato preparato nulla. Caricarlo di nuovo.",
         "stagingFailed": "Non è stato possibile preparare il pacchetto validato. Riprovare.",
-        "unknown": "Non è stato possibile preparare questa importazione."
+        "unknown": "Non è stato possibile preparare questa importazione.",
+        "sourceAuthFailed": "Il sistema di origine ha rifiutato queste credenziali. Verificarle nell’origine e salvare di nuovo la connessione.",
+        "sourcePermissionMissing": "L’origine ha accettato le credenziali ma non restituisce dati. Concedere a quell’account il diritto di leggere i dati tramite l’API e riprovare.",
+        "sourceUnreachable": "Il sistema di origine non ha risposto. Verificare l’indirizzo e che accetti connessioni da questa installazione, quindi riprovare.",
+        "sourceAddressRefused": "Una migrazione non può collegarsi a quell’indirizzo. Un prelievo raggiunge solo indirizzi pubblici; per un’origine su una rete privata serve l’autorizzazione dell’amministrazione.",
+        "sourceTlsFailed": "Non è stato possibile stabilire la connessione cifrata con l’origine. Controllare il certificato oppure consentire un certificato non verificato sulla connessione.",
+        "sourceFeedMissing": "Una parte dei dati necessari a questa importazione non è disponibile nell’origine. La sezione del prelievo indica che cosa non è stato possibile leggere.",
+        "sourceConnectionRemoved": "La connessione salvata usata da questa importazione è stata rimossa. Salvarla di nuovo per continuare.",
+        "sourcePullStalled": "L’origine ha smesso di inviare dati, quindi il prelievo è stato interrotto. Riprovare: riparte dal punto in cui si era fermato.",
+        "sourcePullFailed": "Non è stato possibile completare il prelievo. Riprovare: riparte dal punto in cui si era fermato.",
+        "pullProxyUnavailable": "Questa installazione instrada il traffico di migrazione attraverso un proxy che non è stato raggiungibile. Chiedere all’amministrazione di verificarlo; il sistema di origine non è la causa.",
+        "pullProxyRefused": "Il proxy in uscita di questa installazione ha rifiutato la connessione. Chiedere all’amministrazione di controllarne le credenziali e le destinazioni consentite; le credenziali dell’origine non sono state rifiutate."
       }
     },
     "jobDetails": {

@@ -39,6 +39,34 @@ export const MIGRATION_FAILURE_CODES = [
   'checksum_mismatch',
   /** Staging the validated package into Postgres failed. */
   'staging_failed',
+  // Pulling from the source system. The same eleven strings are
+  // `PULL_FAILURE_CODES` in `@alga-psa/migration-sources`, which is where a
+  // puller raises them; they are repeated here rather than imported because
+  // this module is read by the browser, and the puller package carries an HTTP
+  // client the browser has no business bundling. `pullFailureCodeParity.test.ts`
+  // keeps the two lists identical.
+  /** The source refused the connection's credentials. */
+  'source_auth_failed',
+  /** The credentials were accepted but the account cannot read the data. */
+  'source_permission_missing',
+  /** The source did not answer. */
+  'source_unreachable',
+  /** The destination is an address a pull may not connect to. */
+  'source_address_refused',
+  /** TLS to the source could not be established. */
+  'source_tls_failed',
+  /** A feed or table the pull needs is not there. */
+  'source_feed_missing',
+  /** The saved connection was removed before the attempt read it. */
+  'source_connection_removed',
+  /** Nothing was stored for the idle period, so the pull was given up on. */
+  'source_pull_stalled',
+  /** The pull failed for a reason of its own. */
+  'source_pull_failed',
+  /** The deployment's outbound proxy could not be reached. */
+  'pull_proxy_unavailable',
+  /** The outbound proxy refused the credentials or the destination. */
+  'pull_proxy_refused',
 ] as const;
 
 export type MigrationFailureCode = (typeof MIGRATION_FAILURE_CODES)[number];

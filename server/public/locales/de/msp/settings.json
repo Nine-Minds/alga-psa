@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Bereitgestellter Migrationsdatensatz wurde nicht gefunden.",
         "invalidConflictResolution": "Ungültige Konfliktlösung.",
         "conflictResolutionState": "Konfliktlösungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
-        "fieldOverrideState": "Feldüberschreibungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist."
+        "fieldOverrideState": "Feldüberschreibungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
+        "pullSourceUnsupported": "Zu dieser Quelle kann noch keine Verbindung aufgebaut werden. Exportieren Sie die Daten und laden Sie die Dateien hoch.",
+        "pullConnectionInvalid": "Prüfen Sie die Verbindungsangaben: Es fehlt etwas oder es entspricht nicht der Form, die diese Quelle erwartet.",
+        "pullConnectionWithFiles": "Ein Import beginnt entweder mit hochgeladenen Dateien oder mit einer Verbindung, nicht mit beidem.",
+        "pullConnectionUnknown": "Diese gespeicherte Verbindung existiert nicht mehr. Speichern Sie die Verbindung erneut.",
+        "pullConnectionInUse": "Diese Verbindung wird von einem laufenden Import verwendet. Warten Sie, bis er fertig ist, oder brechen Sie ihn ab, und entfernen Sie die Verbindung danach.",
+        "pullConnectionLimit": "Für dieses Konto sind bereits so viele Verbindungen gespeichert, wie zulässig sind. Entfernen Sie eine, die nicht mehr benötigt wird.",
+        "pullOptionUnsupported": "Diese Quelle kann die Daten nicht auf diese Weise einschränken. Treffen Sie eine andere Auswahl.",
+        "pullStateInvalid": "Dieser Import ist bereits weiter, daher ist diese Aktion nicht mehr möglich. Laden Sie die Seite neu.",
+        "pullOverLimit": "Die Auswahl ist größer, als ein Import konvertieren kann. Schränken Sie sie mit einem späteren Datum ein oder lassen Sie Boards aus.",
+        "pullAlreadyRunning": "Für dieses Konto läuft bereits ein Abruf. Dieser startet, sobald der andere fertig ist."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Mit Fehlern abgeschlossen",
         "failed": "Fehlgeschlagen",
         "cancelled": "Abgebrochen",
-        "pending": "Ausstehend"
+        "pending": "Ausstehend",
+        "connecting": "Verbindung wird aufgebaut",
+        "pull_review": "Bereit zum Abrufen",
+        "pulling": "Daten werden abgerufen"
       },
       "steps": {
         "inspect": "Prüfen",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "Dieser Import enthielt keine Datensätze, die bereitgestellt werden konnten.",
         "checksumMismatch": "Das gespeicherte Paket hat sich nach der Prüfung verändert, daher wurde nichts bereitgestellt. Laden Sie es erneut hoch.",
         "stagingFailed": "Das geprüfte Paket konnte nicht bereitgestellt werden. Bitte versuchen Sie es erneut.",
-        "unknown": "Dieser Import konnte nicht vorbereitet werden."
+        "unknown": "Dieser Import konnte nicht vorbereitet werden.",
+        "sourceAuthFailed": "Das Quellsystem hat diese Anmeldedaten abgelehnt. Prüfen Sie sie im Quellsystem und speichern Sie die Verbindung erneut.",
+        "sourcePermissionMissing": "Das Quellsystem hat die Anmeldedaten akzeptiert, gibt aber keine Daten heraus. Erteilen Sie diesem Konto das Recht, die Daten über die API zu lesen, und versuchen Sie es erneut.",
+        "sourceUnreachable": "Das Quellsystem hat nicht geantwortet. Prüfen Sie die Adresse und ob es Verbindungen von dieser Installation annimmt, und versuchen Sie es erneut.",
+        "sourceAddressRefused": "Mit dieser Adresse darf eine Migration keine Verbindung aufbauen. Ein Abruf erreicht nur öffentliche Adressen; für eine Quelle in einem privaten Netz muss Ihre Administration dies freigeben.",
+        "sourceTlsFailed": "Die verschlüsselte Verbindung zur Quelle konnte nicht aufgebaut werden. Prüfen Sie das Zertifikat oder erlauben Sie in der Verbindung ein nicht vertrauenswürdiges Zertifikat.",
+        "sourceFeedMissing": "Ein Teil der benötigten Daten ist im Quellsystem nicht verfügbar. Im Abrufbereich steht, was nicht gelesen werden konnte.",
+        "sourceConnectionRemoved": "Die gespeicherte Verbindung dieses Imports wurde entfernt. Speichern Sie sie erneut, um fortzufahren.",
+        "sourcePullStalled": "Die Quelle hat keine Daten mehr gesendet, daher wurde der Abruf beendet. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
+        "sourcePullFailed": "Der Abruf konnte nicht abgeschlossen werden. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
+        "pullProxyUnavailable": "Diese Installation leitet Migrationsverkehr über einen Proxy, der nicht erreichbar war. Bitten Sie Ihre Administration, ihn zu prüfen; das Quellsystem ist nicht die Ursache.",
+        "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
       }
     },
     "jobDetails": {

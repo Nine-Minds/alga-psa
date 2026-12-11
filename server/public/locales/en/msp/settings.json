@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Staged migration record not found.",
         "invalidConflictResolution": "Invalid conflict resolution.",
         "conflictResolutionState": "Conflict resolutions cannot change while the job is {{state}}.",
-        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}."
+        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}.",
+        "pullSourceUnsupported": "This source cannot be connected to yet. Export its data and upload the files instead.",
+        "pullConnectionInvalid": "Check the connection details: something is missing or not in the form this source expects.",
+        "pullConnectionWithFiles": "An import starts either from uploaded files or from a connection, not both.",
+        "pullConnectionUnknown": "That saved connection no longer exists. Save the connection again.",
+        "pullConnectionInUse": "This connection is being used by an import that is still running. Wait for it to finish or cancel it, then remove the connection.",
+        "pullConnectionLimit": "This account already keeps as many saved connections as it may. Remove one you no longer need.",
+        "pullOptionUnsupported": "This source cannot narrow the data that way. Choose different options.",
+        "pullStateInvalid": "This import has moved on, so that action no longer applies. Refresh the page.",
+        "pullOverLimit": "The selection is larger than one import can convert. Narrow it with a later date or by leaving boards out.",
+        "pullAlreadyRunning": "Another import for this account is already pulling. It will start when that one finishes."
       },
       "carried": {
         "title": "History retained",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Completed with errors",
         "failed": "Failed",
         "cancelled": "Cancelled",
-        "pending": "Pending"
+        "pending": "Pending",
+        "connecting": "Connecting",
+        "pull_review": "Ready to pull",
+        "pulling": "Pulling"
       },
       "steps": {
         "inspect": "Inspect",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "This import contained no records that could be staged.",
         "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
         "stagingFailed": "The validated package could not be staged. Please try again.",
-        "unknown": "This import could not be prepared."
+        "unknown": "This import could not be prepared.",
+        "sourceAuthFailed": "The source system refused these credentials. Check them in the source, then save the connection again.",
+        "sourcePermissionMissing": "The source accepted the credentials but will not return data. Give that account permission to read the data through the API, then try again.",
+        "sourceUnreachable": "The source system did not answer. Check the address and that it accepts connections from this installation, then try again.",
+        "sourceAddressRefused": "That address is not one a migration may connect to. A pull reaches public addresses only; a source on a private network needs your administrator to allow it.",
+        "sourceTlsFailed": "The encrypted connection to the source could not be established. Check the certificate, or allow an untrusted certificate on the connection.",
+        "sourceFeedMissing": "Part of the data this import needs is not available in the source. The pull section lists what could not be read.",
+        "sourceConnectionRemoved": "The saved connection this import pulls from was removed. Save it again to continue.",
+        "sourcePullStalled": "The source stopped sending data, so the pull was stopped. Try again: it continues from where it left off.",
+        "sourcePullFailed": "The pull could not be completed. Try again: it continues from where it left off.",
+        "pullProxyUnavailable": "This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.",
+        "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected."
       }
     },
     "jobDetails": {

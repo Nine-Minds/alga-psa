@@ -14,6 +14,7 @@ import type { Knex } from 'knex';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
+import { StorageService } from '@alga-psa/storage/StorageService';
 import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
@@ -27,15 +28,19 @@ import {
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  isMigrationSourceOrigin,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
   type MigrationJobDetails,
+  type MigrationJobSourceFile,
   type MigrationJobSummary,
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
+  type MigrationPullOptionsRecord,
+  type MigrationPullProgress,
   type MigrationSkipProvenance,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
@@ -159,7 +164,45 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     error: job.error ?? null,
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
+    sourceConnectionId: (job.source_connection_id as string | null) ?? null,
+    pullOptions: parsePullOptionsRecord(job.pull_options),
+    pullProgress: parsePullProgress(job.pull_progress),
+    sourceFiles: await migrationJobSourceFiles(job),
   };
+}
+
+/** The job's own pull options, however the driver hands jsonb back. */
+function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const options = value as { since?: unknown; excludeBoards?: unknown };
+  return {
+    since: typeof options.since === 'string' ? options.since : null,
+    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
+  };
+}
+
+function parsePullProgress(raw: unknown): MigrationPullProgress | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as MigrationPullProgress;
+}
+
+/**
+ * The files this job's conversion reads — uploaded, or stored by a pull — so
+ * the job page can list and offer them (F051). Named from the file store rather
+ * than the job row: the row keeps ids, and the store is what survives.
+ */
+async function migrationJobSourceFiles(job: Record<string, unknown>): Promise<MigrationJobSourceFile[]> {
+  const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+  const ids = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [];
+  const files: MigrationJobSourceFile[] = [];
+  for (const fileId of ids.slice(0, 64)) {
+    const metadata = await StorageService.getFileMetadata(fileId).catch(() => null);
+    if (!metadata) continue;
+    files.push({ fileId, name: String(metadata.original_name), size: Number(metadata.file_size) });
+  }
+  return files;
 }
 
 export interface MigrationConfigurationOptions {
@@ -826,6 +869,7 @@ function toSummary(
     completedAt: job.completed_at ? new Date(job.completed_at as string).toISOString() : null,
     ownerUserId: String(job.owner_user_id),
     entityCounts,
+    sourceOrigin: isMigrationSourceOrigin(job.source_origin) ? job.source_origin : 'upload',
   };
 }
 

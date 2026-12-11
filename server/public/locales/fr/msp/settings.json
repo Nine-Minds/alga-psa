@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Enregistrement de migration préparé introuvable.",
         "invalidConflictResolution": "Résolution de conflit non valide.",
         "conflictResolutionState": "Les résolutions de conflits ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}.",
-        "fieldOverrideState": "Les priorités de champ ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}."
+        "fieldOverrideState": "Les priorités de champ ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}.",
+        "pullSourceUnsupported": "Il n’est pas encore possible de se connecter à cette source. Exportez ses données et envoyez les fichiers.",
+        "pullConnectionInvalid": "Vérifiez les informations de connexion : il manque quelque chose ou la forme attendue par cette source n’est pas respectée.",
+        "pullConnectionWithFiles": "Un import démarre soit à partir de fichiers envoyés, soit à partir d’une connexion, mais pas des deux.",
+        "pullConnectionUnknown": "Cette connexion enregistrée n’existe plus. Enregistrez à nouveau la connexion.",
+        "pullConnectionInUse": "Un import encore en cours utilise cette connexion. Attendez sa fin ou annulez-le, puis supprimez la connexion.",
+        "pullConnectionLimit": "Ce compte conserve déjà le nombre maximal de connexions enregistrées. Supprimez-en une dont vous n’avez plus besoin.",
+        "pullOptionUnsupported": "Cette source ne peut pas restreindre les données de cette manière. Choisissez d’autres options.",
+        "pullStateInvalid": "Cet import a avancé, cette action ne s’applique donc plus. Actualisez la page.",
+        "pullOverLimit": "La sélection dépasse ce qu’un import peut convertir. Réduisez-la avec une date plus récente ou en excluant des tableaux.",
+        "pullAlreadyRunning": "Un autre import de ce compte récupère déjà des données. Celui-ci démarrera à la fin du précédent."
       },
       "carried": {
         "title": "Historique conservé",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Terminée avec des erreurs",
         "failed": "Échec",
         "cancelled": "Annulée",
-        "pending": "En attente"
+        "pending": "En attente",
+        "connecting": "Connexion en cours",
+        "pull_review": "Prêt à récupérer",
+        "pulling": "Récupération en cours"
       },
       "steps": {
         "inspect": "Inspecter",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "Cet import ne contenait aucun enregistrement exploitable.",
         "checksumMismatch": "Le paquet stocké a changé après sa validation ; rien n’a été préparé. Renvoyez-le.",
         "stagingFailed": "Le paquet validé n’a pas pu être préparé. Veuillez réessayer.",
-        "unknown": "Cet import n’a pas pu être préparé."
+        "unknown": "Cet import n’a pas pu être préparé.",
+        "sourceAuthFailed": "Le système source a refusé ces identifiants. Vérifiez-les dans la source, puis enregistrez à nouveau la connexion.",
+        "sourcePermissionMissing": "La source a accepté les identifiants mais ne renvoie aucune donnée. Accordez à ce compte le droit de lire les données via l’API, puis réessayez.",
+        "sourceUnreachable": "Le système source n’a pas répondu. Vérifiez l’adresse et qu’il accepte les connexions depuis cette installation, puis réessayez.",
+        "sourceAddressRefused": "Une migration ne peut pas se connecter à cette adresse. Une récupération n’atteint que des adresses publiques ; pour une source sur un réseau privé, votre administration doit l’autoriser.",
+        "sourceTlsFailed": "La connexion chiffrée à la source n’a pas pu être établie. Vérifiez le certificat ou autorisez un certificat non vérifié sur la connexion.",
+        "sourceFeedMissing": "Une partie des données nécessaires à cet import n’est pas disponible dans la source. La section de récupération indique ce qui n’a pas pu être lu.",
+        "sourceConnectionRemoved": "La connexion enregistrée utilisée par cet import a été supprimée. Enregistrez-la à nouveau pour continuer.",
+        "sourcePullStalled": "La source a cessé d’envoyer des données, la récupération a donc été arrêtée. Réessayez : elle reprend là où elle s’est arrêtée.",
+        "sourcePullFailed": "La récupération n’a pas pu être terminée. Réessayez : elle reprend là où elle s’est arrêtée.",
+        "pullProxyUnavailable": "Cette installation fait passer le trafic de migration par un mandataire qui était inaccessible. Demandez à votre administration de le vérifier ; le système source n’est pas en cause.",
+        "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés."
       }
     },
     "jobDetails": {

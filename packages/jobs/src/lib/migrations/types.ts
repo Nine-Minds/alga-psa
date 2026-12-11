@@ -6,6 +6,12 @@ import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
+  // Three states precede `uploaded` on a job that pulls its own records:
+  // authenticating and counting, waiting for the operator to choose what to
+  // copy, and copying. An uploaded job never enters them.
+  | 'connecting'
+  | 'pull_review'
+  | 'pulling'
   | 'uploaded'
   | 'converting'
   | 'inspecting'
@@ -55,6 +61,116 @@ export function migrationSourceTypeForSelection(
 ): MigrationSourceType {
   if (selected !== 'generic') return selected;
   return fileNames.length === 1 && /\.amp$/i.test(fileNames[0]) ? 'amp' : 'generic';
+}
+
+// ---------------------------------------------------------------------------
+// Pulling from the source system
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a job's source files came from. `upload` is every job that exists
+ * today and the default for a row that does not say.
+ */
+export type MigrationSourceOrigin = 'upload' | 'pull';
+
+export function isMigrationSourceOrigin(value: unknown): value is MigrationSourceOrigin {
+  return value === 'upload' || value === 'pull';
+}
+
+/** The pull options as they ran, stored on the job and shown with it (FR12). */
+export interface MigrationPullOptionsRecord {
+  /** ISO date; tickets created or updated on or after it, with their comments. */
+  since: string | null;
+  /** Board ids left out, with their tickets' comments. */
+  excludeBoards: string[];
+}
+
+export type MigrationPullFeedState = 'pending' | 'pulling' | 'stored' | 'failed';
+
+export interface MigrationPullFeedStatus {
+  feed: string;
+  fileName: string;
+  /** What the source holds; null when it cannot say. */
+  atSource: number | null;
+  /** What the options select; null when it is not knowable before the pull. */
+  selected: number | null;
+  received: number;
+  parts: number;
+  state: MigrationPullFeedState;
+  /** Why a feed is unreachable or failed, already scrubbed of credentials. */
+  message?: string;
+}
+
+/** One board the operator may leave out, with its ticket count. */
+export interface MigrationPullBoardChoice {
+  id: string;
+  name: string;
+  tickets: number;
+}
+
+/** A selection the pipeline cannot convert yet (FR26). */
+export interface MigrationPullLimitBreach {
+  scope: 'entity' | 'package';
+  /** The feed whose selection is too large; absent for the package total. */
+  feed?: string;
+  selected: number;
+  limit: number;
+}
+
+/** Where a pull continues from; the job's copy of the puller's checkpoint. */
+export interface MigrationPullCheckpoint {
+  completedFeeds: string[];
+  feed?: string;
+  nextPart?: number;
+  position?: string | null;
+  records?: number;
+  address?: string | null;
+}
+
+/**
+ * `migration_jobs.pull_progress` — what the job page shows while a pull runs
+ * and keeps afterwards as the record of what was copied (FR27).
+ */
+export interface MigrationPullProgress {
+  phase: 'connecting' | 'review' | 'pulling' | 'stored' | 'failed';
+  feeds: MigrationPullFeedStatus[];
+  /** Choices for `excludeBoards`; absent for a source without boards. */
+  boards?: MigrationPullBoardChoice[];
+  /** Feeds or tables the login cannot read, by name (FR48). */
+  unreadable?: string[];
+  /** Addresses the runner's traffic leaves from, as the attempt saw them. */
+  addresses?: string[];
+  /** The address a refused attempt came from, so it can be allowed (FR34c). */
+  failedFromAddress?: string | null;
+  /** The conversion limits the selection was compared with. */
+  limits?: {
+    rowsPerEntity: number;
+    rowsPerPackage: number;
+    breaches: MigrationPullLimitBreach[];
+  };
+  checkpoint?: MigrationPullCheckpoint | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  /** The connection opted into an unverified certificate (FR35). */
+  trustServerCertificate?: boolean;
+}
+
+/** A saved connection as the browser may see it: no secret, ever. */
+export interface MigrationSourceConnectionSummary {
+  connectionId: string;
+  sourceType: MigrationSourceType;
+  name: string;
+  /** Host, port, database, base URL, account name, encryption mode. */
+  summary: Record<string, string | number | boolean>;
+  createdBy: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** The previous pull's start, which **Pull again** defaults `since` to (FR30). */
+  lastPullStartedAt: string | null;
+  /** The source-account namespace key the previous job used. */
+  sourceAccountKey: string | null;
+  /** True while a job using it is connecting or pulling, so Remove is refused. */
+  inUse: boolean;
 }
 
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
@@ -138,6 +254,8 @@ export interface MigrationJobSummary {
   completedAt: string | null;
   ownerUserId: string;
   entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>>;
+  /** `pull` for a job that downloaded its own sources; `upload` otherwise. */
+  sourceOrigin: MigrationSourceOrigin;
 }
 
 export interface MigrationEntityProgress {
@@ -175,6 +293,21 @@ export interface MigrationJobDetails extends MigrationJobSummary {
   error: string | null;
   preflightedAt: string | null;
   startedAt: string | null;
+  /** The saved connection this job pulls from; null for an upload. */
+  sourceConnectionId: string | null;
+  /** The options the pull ran with, or null before they were chosen. */
+  pullOptions: MigrationPullOptionsRecord | null;
+  /** Per-feed counts and state; kept after the pull as its record. */
+  pullProgress: MigrationPullProgress | null;
+  /** The pulled or uploaded files, listed on the job and downloadable (F051). */
+  sourceFiles: MigrationJobSourceFile[];
+}
+
+/** One file the job's conversion reads, as the job page lists it. */
+export interface MigrationJobSourceFile {
+  fileId: string;
+  name: string;
+  size: number;
 }
 
 /** One blocking or advisory issue surfaced by preflight. */

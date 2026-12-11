@@ -52,8 +52,10 @@ export interface PullFieldDescriptor {
   defaultValue?: string | number | boolean;
   maxLength?: number;
   /**
-   * Fields that are only required when another field is empty — an API key or
-   * a user name and password, never both.
+   * Field names whose presence makes this one unnecessary — an API key *or* a
+   * user name and password. Every named field must be given: a user name
+   * without a password is not an alternative to an API key, and accepting it
+   * would trade a form error for a pull that fails when it authenticates.
    */
   requiredUnless?: readonly string[];
 }
@@ -112,7 +114,8 @@ export function validatePullConnection(
       ? field.defaultValue
       : supplied;
     if (value === undefined || value === '') {
-      const satisfiedElsewhere = (field.requiredUnless ?? []).some((other) => {
+      const alternatives = field.requiredUnless ?? [];
+      const satisfiedElsewhere = alternatives.length > 0 && alternatives.every((other) => {
         const alternative = raw[other];
         return typeof alternative === 'string' ? alternative.trim().length > 0 : alternative !== undefined && alternative !== null;
       });

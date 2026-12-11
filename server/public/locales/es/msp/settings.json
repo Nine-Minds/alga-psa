@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "No se encontró el registro preparado para migración.",
         "invalidConflictResolution": "Resolución de conflicto no válida.",
         "conflictResolutionState": "Las resoluciones de conflictos no pueden cambiar mientras la tarea está en estado {{state}}.",
-        "fieldOverrideState": "Las anulaciones de campo no pueden cambiar mientras la tarea está en estado {{state}}."
+        "fieldOverrideState": "Las anulaciones de campo no pueden cambiar mientras la tarea está en estado {{state}}.",
+        "pullSourceUnsupported": "Todavía no es posible conectarse a este origen. Exporte sus datos y suba los archivos.",
+        "pullConnectionInvalid": "Revise los datos de la conexión: falta algo o no tiene la forma que espera este origen.",
+        "pullConnectionWithFiles": "Una importación comienza con archivos subidos o con una conexión, no con ambos.",
+        "pullConnectionUnknown": "Esa conexión guardada ya no existe. Vuelva a guardar la conexión.",
+        "pullConnectionInUse": "Una importación en curso está usando esta conexión. Espere a que termine o cancélela, y luego elimine la conexión.",
+        "pullConnectionLimit": "Esta cuenta ya tiene guardadas todas las conexiones permitidas. Elimine alguna que ya no necesite.",
+        "pullOptionUnsupported": "Este origen no puede limitar los datos de esa manera. Elija otras opciones.",
+        "pullStateInvalid": "Esta importación ya avanzó, así que esa acción no corresponde. Actualice la página.",
+        "pullOverLimit": "La selección es mayor de lo que una importación puede convertir. Redúzcala con una fecha posterior o excluyendo tableros.",
+        "pullAlreadyRunning": "Ya hay otra importación de esta cuenta descargando datos. Comenzará cuando esa termine."
       },
       "carried": {
         "title": "Historial conservado",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Completado con errores",
         "failed": "Fallido",
         "cancelled": "Cancelado",
-        "pending": "Pendiente"
+        "pending": "Pendiente",
+        "connecting": "Conectando",
+        "pull_review": "Listo para descargar",
+        "pulling": "Descargando"
       },
       "steps": {
         "inspect": "Inspeccionar",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "Esta importación no contenía registros que se pudieran preparar.",
         "checksumMismatch": "El paquete almacenado cambió después de validarse, por lo que no se preparó nada. Vuelva a subirlo.",
         "stagingFailed": "No se pudo preparar el paquete validado. Inténtelo de nuevo.",
-        "unknown": "No se pudo preparar esta importación."
+        "unknown": "No se pudo preparar esta importación.",
+        "sourceAuthFailed": "El sistema de origen rechazó estas credenciales. Verifíquelas en el origen y vuelva a guardar la conexión.",
+        "sourcePermissionMissing": "El origen aceptó las credenciales, pero no devuelve datos. Otorgue a esa cuenta permiso para leer los datos mediante la API y vuelva a intentarlo.",
+        "sourceUnreachable": "El sistema de origen no respondió. Verifique la dirección y que acepte conexiones desde esta instalación, y vuelva a intentarlo.",
+        "sourceAddressRefused": "Una migración no puede conectarse a esa dirección. Una descarga solo alcanza direcciones públicas; para un origen en una red privada, su administración debe autorizarlo.",
+        "sourceTlsFailed": "No se pudo establecer la conexión cifrada con el origen. Revise el certificado o permita un certificado no verificado en la conexión.",
+        "sourceFeedMissing": "Parte de los datos que necesita esta importación no está disponible en el origen. La sección de descarga indica qué no se pudo leer.",
+        "sourceConnectionRemoved": "La conexión guardada que usa esta importación fue eliminada. Vuelva a guardarla para continuar.",
+        "sourcePullStalled": "El origen dejó de enviar datos, por lo que se detuvo la descarga. Vuelva a intentarlo: continúa desde donde quedó.",
+        "sourcePullFailed": "No se pudo completar la descarga. Vuelva a intentarlo: continúa desde donde quedó.",
+        "pullProxyUnavailable": "Esta instalación envía el tráfico de migración por un proxy que no estuvo accesible. Pida a su administración que lo revise; el sistema de origen no es la causa.",
+        "pullProxyRefused": "El proxy de salida de esta instalación rechazó la conexión. Pida a su administración que revise sus credenciales y los destinos permitidos; las credenciales del origen no fueron rechazadas."
       }
     },
     "jobDetails": {

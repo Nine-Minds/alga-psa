@@ -279,3 +279,61 @@ because C02 onward edits files that card moves. Nothing under `server/`,
 - `node_modules/@alga-psa/migration-sources` was symlinked by hand rather than
   running a workspace install, so `package-lock.json` has no entry for the new
   package yet; the next install (or C02's) will add it.
+
+## Resuming after the streaming card merged (2026-12-11)
+
+`origin/main` now carries the AMP streaming card (PR #4732), so the hold is
+over. The merge was clean, and the review findings against C01 were closed
+first, in their own commit:
+
+- `package-lock.json` now has the package (`npm install --package-lock-only`);
+  `npm ci --dry-run` passes, which it did not before. The package's `undici`
+  moved from `^6.21.1` to the repository's `>=7.30.1 <8` pin, so the worker
+  bundle cannot end up with two undici majors.
+- **Resume bug (real, dormant).** A pull resumed *inside* `TicketsView` rebuilt
+  `selectedTickets` only when it was null, so a resumed ticket pass left the set
+  holding just its own tail and the comment feeds silently dropped the comments
+  of every ticket stored before the interruption. The set now tracks whether it
+  is complete and is rebuilt with the `$select=TicketId` pass when it is not;
+  `mspManagerPuller.test.ts` covers it (it was dormant only because the CLI's
+  checkpoint store always loads null).
+- The directory sink removes a feed file it never finished, so a failed CLI pull
+  no longer leaves an unparseable JSON envelope that reads as a *broken* feed
+  rather than a missing one. `--base-url` is a flag again, and
+  `--allow-private-addresses` replaces the local-mock flow the outbound policy
+  had taken away; `cli.md` states the HTTPS-only/public-only rule.
+- **The outbound policy moved onto `PullContext`.** It was a puller-construction
+  dependency, which would have frozen a deployment setting at module import.
+  C05's settings are read per attempt and travel with the context.
+
+## C02 as built (2026-12-11)
+
+- **One migration**, `20261211090000_add_migration_source_pull.cjs`:
+  `migration_source_connections` (tenant in the PK, distributed, tenant FK, no
+  RLS), four `migration_jobs` columns, and `migration_pull_runners` for FR34.
+  The runner table is deliberately *not* tenant-scoped or distributed — one
+  deployment's egress is the same for every tenant — and is never joined to a
+  distributed table, which is what Citus refuses. `migration-lint` is clean.
+- **Where the connection code lives.** `pullConnections.ts` is in
+  `@alga-psa/jobs`, not the server tree, because the pull job reads the
+  credential on every attempt and runs in the Temporal worker. The server's
+  `sourceConnections.ts` adds the permission checks and the CRUD the browser
+  drives. `@alga-psa/jobs` gained `@alga-psa/migration-sources` as a dependency
+  — that direction is fine; FR7 only forbids the reverse.
+- **`requiredUnless` meant the wrong thing.** It was satisfied by *any* named
+  alternative, so `{ username }` with no password validated and then failed at
+  authentication time with "neither an API key nor a user name and password".
+  It now requires *every* named field, which is what "an API key, or a user name
+  and password" means.
+- **Failure-code copy landed here rather than in C04.** `migrationUploadErrors`
+  .test.ts asserts copy for every code in every locale, so the eleven pull
+  failures and ten new request errors are translated in all nine packs now;
+  C04 adds only the `pull.*` screen strings. `pullFailureCodeParity.test.ts`
+  keeps the two lists (puller package, job package) from drifting — they cannot
+  import each other, because one carries an HTTP client and the other is read by
+  the browser.
+- **T006/T007 are stubbed-knex unit tests, not DB integration tests.** No
+  database is provisioned for this card, and the modules already have that kind
+  of test (`migrationJobCreationRoute.test.ts`, `migrationPrepareHandler.test
+  .ts`); the routes, the validation and the writes exercised are the real ones.
+  Recorded here because the plan asked for integration tests.

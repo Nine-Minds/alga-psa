@@ -27,6 +27,9 @@ export interface MigrationStateBadge {
 }
 
 export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBadge> = {
+  connecting: { label: 'Connecting', variant: 'info' },
+  pull_review: { label: 'Ready to pull', variant: 'warning' },
+  pulling: { label: 'Pulling', variant: 'info' },
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
   converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
@@ -307,6 +310,12 @@ export const MIGRATION_STEP_LABELS: Record<MigrationStep, string> = {
  */
 export function migrationStepForState(state: MigrationJobState): MigrationStep | null {
   switch (state) {
+    // A pull precedes the package the stepper describes: the job page shows the
+    // pull section instead, as it does for a rejection.
+    case 'connecting':
+    case 'pull_review':
+    case 'pulling':
+      return null;
     case 'uploaded':
     case 'converting':
     case 'inspecting':
@@ -333,6 +342,10 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
 /** Steps the operator may open for a job in the given state. */
 export function migrationStepsAvailable(state: MigrationJobState): MigrationStep[] {
   switch (state) {
+    case 'connecting':
+    case 'pull_review':
+    case 'pulling':
+      return [];
     case 'uploaded':
     case 'converting':
     case 'inspecting':
@@ -358,7 +371,9 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
 
 /** States that change on their own and therefore warrant polling. */
 export function isMigrationStateTransient(state: MigrationJobState): boolean {
-  return ['uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
+  // `pull_review` is not here: it waits for the operator, like
+  // `needs_configuration`, and polling it would refresh a form being filled in.
+  return ['connecting', 'pulling', 'uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
 }
 
 /** Trigger a browser download of in-memory text (CSV/JSON report exports). */
@@ -618,6 +633,46 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.uploadInterrupted',
     defaultValue: 'The upload was interrupted before it finished. Select the files again and retry.',
   },
+  AMP_PULL_SOURCE_UNSUPPORTED: {
+    key: 'importExport.migration.errors.pullSourceUnsupported',
+    defaultValue: 'This source cannot be connected to yet. Export its data and upload the files instead.',
+  },
+  AMP_PULL_CONNECTION_INVALID: {
+    key: 'importExport.migration.errors.pullConnectionInvalid',
+    defaultValue: 'Check the connection details: something is missing or not in the form this source expects.',
+  },
+  AMP_PULL_CONNECTION_WITH_FILES: {
+    key: 'importExport.migration.errors.pullConnectionWithFiles',
+    defaultValue: 'An import starts either from uploaded files or from a connection, not both.',
+  },
+  AMP_PULL_CONNECTION_UNKNOWN: {
+    key: 'importExport.migration.errors.pullConnectionUnknown',
+    defaultValue: 'That saved connection no longer exists. Save the connection again.',
+  },
+  AMP_PULL_CONNECTION_IN_USE: {
+    key: 'importExport.migration.errors.pullConnectionInUse',
+    defaultValue: 'This connection is being used by an import that is still running. Wait for it to finish or cancel it, then remove the connection.',
+  },
+  AMP_PULL_CONNECTION_LIMIT: {
+    key: 'importExport.migration.errors.pullConnectionLimit',
+    defaultValue: 'This account already keeps as many saved connections as it may. Remove one you no longer need.',
+  },
+  AMP_PULL_OPTION_UNSUPPORTED: {
+    key: 'importExport.migration.errors.pullOptionUnsupported',
+    defaultValue: 'This source cannot narrow the data that way. Choose different options.',
+  },
+  AMP_PULL_STATE_INVALID: {
+    key: 'importExport.migration.errors.pullStateInvalid',
+    defaultValue: 'This import has moved on, so that action no longer applies. Refresh the page.',
+  },
+  AMP_PULL_OVER_LIMIT: {
+    key: 'importExport.migration.errors.pullOverLimit',
+    defaultValue: 'The selection is larger than one import can convert. Narrow it with a later date or by leaving boards out.',
+  },
+  AMP_PULL_ALREADY_RUNNING: {
+    key: 'importExport.migration.errors.pullAlreadyRunning',
+    defaultValue: 'Another import for this account is already pulling. It will start when that one finishes.',
+  },
 };
 
 const MIGRATION_UPLOAD_ERROR_FALLBACK: MigrationUploadErrorCopy = {
@@ -701,6 +756,52 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   staging_failed: {
     key: 'importExport.migration.failures.stagingFailed',
     defaultValue: 'The validated package could not be staged. Please try again.',
+  },
+  // Pulling from the source system. Each one names the thing to change: the
+  // credential, the source account's permission, the firewall, the connection.
+  source_auth_failed: {
+    key: 'importExport.migration.failures.sourceAuthFailed',
+    defaultValue: 'The source system refused these credentials. Check them in the source, then save the connection again.',
+  },
+  source_permission_missing: {
+    key: 'importExport.migration.failures.sourcePermissionMissing',
+    defaultValue: 'The source accepted the credentials but will not return data. Give that account permission to read the data through the API, then try again.',
+  },
+  source_unreachable: {
+    key: 'importExport.migration.failures.sourceUnreachable',
+    defaultValue: 'The source system did not answer. Check the address and that it accepts connections from this installation, then try again.',
+  },
+  source_address_refused: {
+    key: 'importExport.migration.failures.sourceAddressRefused',
+    defaultValue: 'That address is not one a migration may connect to. A pull reaches public addresses only; a source on a private network needs your administrator to allow it.',
+  },
+  source_tls_failed: {
+    key: 'importExport.migration.failures.sourceTlsFailed',
+    defaultValue: 'The encrypted connection to the source could not be established. Check the certificate, or allow an untrusted certificate on the connection.',
+  },
+  source_feed_missing: {
+    key: 'importExport.migration.failures.sourceFeedMissing',
+    defaultValue: 'Part of the data this import needs is not available in the source. The pull section lists what could not be read.',
+  },
+  source_connection_removed: {
+    key: 'importExport.migration.failures.sourceConnectionRemoved',
+    defaultValue: 'The saved connection this import pulls from was removed. Save it again to continue.',
+  },
+  source_pull_stalled: {
+    key: 'importExport.migration.failures.sourcePullStalled',
+    defaultValue: 'The source stopped sending data, so the pull was stopped. Try again: it continues from where it left off.',
+  },
+  source_pull_failed: {
+    key: 'importExport.migration.failures.sourcePullFailed',
+    defaultValue: 'The pull could not be completed. Try again: it continues from where it left off.',
+  },
+  pull_proxy_unavailable: {
+    key: 'importExport.migration.failures.pullProxyUnavailable',
+    defaultValue: 'This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.',
+  },
+  pull_proxy_refused: {
+    key: 'importExport.migration.failures.pullProxyRefused',
+    defaultValue: 'This installation\'s outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected.',
   },
 };
 

@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Klaargezet migratierecord niet gevonden.",
         "invalidConflictResolution": "Ongeldige conflictoplossing.",
         "conflictResolutionState": "Conflictoplossingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
-        "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft."
+        "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
+        "pullSourceUnsupported": "Met deze bron kan nog geen verbinding worden gemaakt. Exporteer de gegevens en upload de bestanden.",
+        "pullConnectionInvalid": "Controleer de verbindingsgegevens: er ontbreekt iets of de vorm is niet wat deze bron verwacht.",
+        "pullConnectionWithFiles": "Een import begint met geüploade bestanden of met een verbinding, niet met beide.",
+        "pullConnectionUnknown": "Die opgeslagen verbinding bestaat niet meer. Sla de verbinding opnieuw op.",
+        "pullConnectionInUse": "Deze verbinding wordt gebruikt door een import die nog bezig is. Wacht tot die klaar is of annuleer deze, en verwijder daarna de verbinding.",
+        "pullConnectionLimit": "Dit account bewaart al het maximale aantal opgeslagen verbindingen. Verwijder er een die niet meer nodig is.",
+        "pullOptionUnsupported": "Deze bron kan de gegevens niet op die manier beperken. Kies andere opties.",
+        "pullStateInvalid": "Deze import is verder gegaan, dus die actie geldt niet meer. Vernieuw de pagina.",
+        "pullOverLimit": "De selectie is groter dan één import kan converteren. Beperk deze met een latere datum of door borden weg te laten.",
+        "pullAlreadyRunning": "Een andere import van dit account haalt al gegevens op. Deze start zodra die klaar is."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -3227,7 +3237,10 @@
         "completed_with_errors": "Voltooid met fouten",
         "failed": "Mislukt",
         "cancelled": "Geannuleerd",
-        "pending": "In afwachting"
+        "pending": "In afwachting",
+        "connecting": "Verbinding maken",
+        "pull_review": "Klaar om op te halen",
+        "pulling": "Ophalen bezig"
       },
       "steps": {
         "inspect": "Inspecteren",
@@ -3282,7 +3295,18 @@
         "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
         "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
         "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
-        "unknown": "Deze import kon niet worden voorbereid."
+        "unknown": "Deze import kon niet worden voorbereid.",
+        "sourceAuthFailed": "Het bronsysteem heeft deze inloggegevens geweigerd. Controleer ze in de bron en sla de verbinding opnieuw op.",
+        "sourcePermissionMissing": "De bron heeft de inloggegevens aanvaard maar geeft geen gegevens terug. Geef dat account het recht om de gegevens via de API te lezen en probeer het opnieuw.",
+        "sourceUnreachable": "Het bronsysteem heeft niet geantwoord. Controleer het adres en of verbindingen vanaf deze installatie worden aanvaard, en probeer het opnieuw.",
+        "sourceAddressRefused": "Een migratie mag geen verbinding maken met dat adres. Een ophaalactie bereikt alleen openbare adressen; voor een bron op een privénetwerk moet uw beheer dit toestaan.",
+        "sourceTlsFailed": "De versleutelde verbinding met de bron kon niet tot stand komen. Controleer het certificaat of sta een niet-gecontroleerd certificaat toe op de verbinding.",
+        "sourceFeedMissing": "Een deel van de gegevens die deze import nodig heeft, is niet beschikbaar in de bron. Het ophaaloverzicht laat zien wat niet gelezen kon worden.",
+        "sourceConnectionRemoved": "De opgeslagen verbinding van deze import is verwijderd. Sla deze opnieuw op om door te gaan.",
+        "sourcePullStalled": "De bron stuurde geen gegevens meer, dus is het ophalen gestopt. Probeer het opnieuw: het gaat verder waar het gebleven was.",
+        "sourcePullFailed": "Het ophalen kon niet worden afgerond. Probeer het opnieuw: het gaat verder waar het gebleven was.",
+        "pullProxyUnavailable": "Deze installatie stuurt migratieverkeer via een proxy die niet bereikbaar was. Vraag uw beheer om deze te controleren; het bronsysteem is niet de oorzaak.",
+        "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd."
       }
     },
     "jobDetails": {
