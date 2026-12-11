@@ -1785,6 +1785,7 @@
       "save": "Salva",
       "clear": "Cancella",
       "clearHint": "Un campo vuoto cancella il valore memorizzato per questo dispositivo.",
+      "installDatePlaceholder": "Seleziona una data",
       "identityLocked": "Nome ed editore identificano il software stesso. Per modificarli, rimuovi questa voce e aggiungi il titolo corretto.",
       "categoryLabel": "Categoria",
       "categoryTenantWide": "La categoria appartiene al software stesso: modificarla vale per tutti i dispositivi con questo software.",

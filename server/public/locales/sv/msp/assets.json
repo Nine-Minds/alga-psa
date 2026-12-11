@@ -1785,6 +1785,7 @@
       "save": "Spara",
       "clear": "Rensa",
       "clearHint": "Ett tomt fält rensar det sparade värdet för den här enheten.",
+      "installDatePlaceholder": "Välj ett datum",
       "identityLocked": "Namn och utgivare identifierar själva programvaran. Ta bort posten och lägg till rätt titel om du vill ändra dem.",
       "categoryLabel": "Kategori",
       "categoryTenantWide": "Kategorin hör till själva programvaran: en ändring gäller alla enheter med den här programvaran.",

@@ -1787,6 +1787,7 @@
       "save": "Zapisz",
       "clear": "Wyczyść",
       "clearHint": "Puste pole usuwa zapisaną wartość dla tego urządzenia.",
+      "installDatePlaceholder": "Wybierz datę",
       "identityLocked": "Nazwa i wydawca identyfikują samo oprogramowanie. Aby je zmienić, usuń ten wpis i dodaj właściwy tytuł.",
       "categoryLabel": "Kategoria",
       "categoryTenantWide": "Kategoria należy do samego oprogramowania: jej zmiana dotyczy każdego urządzenia z tym oprogramowaniem.",

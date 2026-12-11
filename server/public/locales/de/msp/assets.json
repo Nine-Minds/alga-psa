@@ -1785,6 +1785,7 @@
       "save": "Speichern",
       "clear": "Leeren",
       "clearHint": "Ein leeres Feld löscht den gespeicherten Wert für dieses Gerät.",
+      "installDatePlaceholder": "Datum auswählen",
       "identityLocked": "Name und Herausgeber identifizieren die Software selbst. Um sie zu ändern, entfernen Sie diesen Eintrag und fügen Sie den richtigen Titel hinzu.",
       "categoryLabel": "Kategorie",
       "categoryTenantWide": "Die Kategorie gehört zur Software selbst: Eine Änderung gilt für jedes Gerät mit dieser Software.",

@@ -1785,6 +1785,7 @@
       "save": "Enregistrer",
       "clear": "Effacer",
       "clearHint": "Un champ vide efface la valeur enregistrée pour cet appareil.",
+      "installDatePlaceholder": "Sélectionnez une date",
       "identityLocked": "Le nom et l'éditeur identifient le logiciel lui-même. Pour les modifier, retirez cette entrée et ajoutez le titre correct.",
       "categoryLabel": "Catégorie",
       "categoryTenantWide": "La catégorie appartient au logiciel lui-même : la modifier vaut pour tous les appareils dotés de ce logiciel.",

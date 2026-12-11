@@ -1785,6 +1785,7 @@
       "save": "Save",
       "clear": "Clear",
       "clearHint": "An empty field clears the stored value for this device.",
+      "installDatePlaceholder": "Select a date",
       "identityLocked": "Name and publisher identify the software itself. To change them, remove this entry and add the correct title.",
       "categoryLabel": "Category",
       "categoryTenantWide": "Category belongs to the software itself: changing it applies to every device with this software.",

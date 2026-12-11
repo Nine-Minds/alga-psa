@@ -1785,6 +1785,7 @@
       "save": "Guardar",
       "clear": "Borrar",
       "clearHint": "Un campo vacío borra el valor almacenado para este dispositivo.",
+      "installDatePlaceholder": "Seleccione una fecha",
       "identityLocked": "El nombre y el editor identifican al software en sí. Para cambiarlos, quite esta entrada y agregue el título correcto.",
       "categoryLabel": "Categoría",
       "categoryTenantWide": "La categoría pertenece al software en sí: cambiarla se aplica a todos los dispositivos con este software.",

@@ -1785,6 +1785,7 @@
       "save": "Opslaan",
       "clear": "Wissen",
       "clearHint": "Een leeg veld wist de opgeslagen waarde voor dit apparaat.",
+      "installDatePlaceholder": "Selecteer een datum",
       "identityLocked": "Naam en uitgever identificeren de software zelf. Verwijder deze vermelding en voeg de juiste titel toe om ze te wijzigen.",
       "categoryLabel": "Categorie",
       "categoryTenantWide": "De categorie hoort bij de software zelf: een wijziging geldt voor elk apparaat met deze software.",
