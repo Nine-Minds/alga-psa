@@ -193,6 +193,9 @@ const hoisted = vi.hoisted(() => {
     deactivateYeastarMock: vi.fn(async () => ({ provider: 'yeastar', status: 'disabled' }) as any),
     setYeastarAutoMock: vi.fn(async () => ({ provider: 'yeastar', status: 'active' }) as any),
     dialYeastarMock: vi.fn(async () => undefined),
+    // No PBX configured by default: the Yeastar call affordance stays off.
+    yeastarConfigMock: vi.fn(async (): Promise<any> => null),
+    yeastarExtensionMock: vi.fn((): string | null => null),
     renderTemplateMock: vi.fn(() => '<Crm Name="AlgaPSA" />'),
     stampTemplateMock: vi.fn(async () => undefined),
     resolveCallMatchMock: vi.fn(async () => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
@@ -225,6 +228,8 @@ const {
   deactivateYeastarMock,
   setYeastarAutoMock,
   dialYeastarMock,
+  yeastarConfigMock,
+  yeastarExtensionMock,
   renderTemplateMock,
   stampTemplateMock,
   createTicketMock,
@@ -288,9 +293,8 @@ vi.mock('@alga-psa/ee-threecx/lib', () => ({
 
 vi.mock('@alga-psa/ee-yeastar/lib', () => ({
   getYeastarProviderState: hoisted.yeastarStateMock,
-  // No PBX configured in these scenarios: the Yeastar call affordance stays off.
-  getYeastarProviderConfig: async () => null,
-  extensionForUser: () => null,
+  getYeastarProviderConfig: hoisted.yeastarConfigMock,
+  extensionForUser: hoisted.yeastarExtensionMock,
   activateYeastarProvider: hoisted.activateYeastarMock,
   deactivateYeastarProvider: hoisted.deactivateYeastarMock,
   setYeastarAutoCreateTickets: hoisted.setYeastarAutoMock,
@@ -321,6 +325,7 @@ import {
   getTelephonyOverview,
   linkTelephonyCallToTicket,
   listTelephonyLinkableTickets,
+  placeYeastarCall,
   resolveTelephonyCall,
   setTelephonyAutoCreateTickets,
   setTelephonyAutoTicketPolicy,
@@ -364,6 +369,12 @@ describe('telephony link-to-ticket', () => {
     ticketDefaultsMock.mockResolvedValue({ boardId: 'board-1', statusId: 'status-open' });
     priorityMock.mockClear();
     priorityMock.mockResolvedValue('priority-normal');
+    dialYeastarMock.mockClear();
+    dialYeastarMock.mockResolvedValue(undefined);
+    yeastarConfigMock.mockClear();
+    yeastarConfigMock.mockResolvedValue(null);
+    yeastarExtensionMock.mockClear();
+    yeastarExtensionMock.mockReturnValue(null);
 
     statuses.push(
       { tenant: 'tenant-1', status_id: 'status-open', name: 'Open', is_closed: false },
@@ -954,6 +965,65 @@ describe('telephony link-to-ticket', () => {
 
       expect(renderTemplateMock).toHaveBeenCalledWith(expect.objectContaining({ templateVersion: 7 }));
       expect(stampTemplateMock).toHaveBeenCalledWith('tenant-1', 7);
+    });
+  });
+
+  describe('yeastar click-to-call', () => {
+    function connectedPbx(extension: string | null): void {
+      yeastarConfigMock.mockResolvedValue({
+        row: { status: 'active' },
+        config: { pbx: { status: 'connected' } },
+      } as any);
+      yeastarExtensionMock.mockReturnValue(extension);
+    }
+
+    it('T009: dialing from a ticket leaves an intent on the Alga user id and dials from their extension', async () => {
+      connectedPbx('1000');
+
+      await expect(placeYeastarCall({ phoneNumber: '(555) 123-4567', ticketId: 'ticket-1' }))
+        .resolves.toEqual({ success: true });
+
+      expect(dialYeastarMock).toHaveBeenCalledWith('tenant-1', { caller: '1000', callee: '+15551234567' });
+      expect(callIntents).toHaveLength(1);
+      // provider_user_id is the Alga user id for a PBX provider: that is what
+      // the 30012 mapper resolves from the dialing extension, so the call-end
+      // event lands back on this ticket.
+      expect(callIntents[0]).toMatchObject({
+        tenant: 'tenant-1',
+        provider: 'yeastar',
+        user_id: 'user-1',
+        provider_user_id: 'user-1',
+        ticket_id: 'ticket-1',
+        client_id: 'client-1',
+        contact_id: 'contact-1',
+        phone_number_e164: '+15551234567',
+        status: 'pending',
+      });
+    });
+
+    it('T009: a user without the interaction permission is refused before the PBX is touched', async () => {
+      connectedPbx('1000');
+      hasPermissionMock.mockResolvedValue(false);
+
+      await expect(placeYeastarCall({ phoneNumber: '+15551234567', ticketId: 'ticket-1' }))
+        .resolves.toEqual({ success: false, message: 'Permission denied: Cannot create interactions' });
+
+      expect(dialYeastarMock).not.toHaveBeenCalled();
+      expect(callIntents).toHaveLength(0);
+    });
+
+    it('T009: a user with no mapped extension is refused, and so is a disconnected PBX', async () => {
+      connectedPbx(null);
+
+      await expect(placeYeastarCall({ phoneNumber: '+15551234567', ticketId: 'ticket-1' }))
+        .resolves.toEqual({ success: false, message: 'Your user is not mapped to a Yeastar extension.' });
+
+      yeastarConfigMock.mockResolvedValue(null);
+      await expect(placeYeastarCall({ phoneNumber: '+15551234567', ticketId: 'ticket-1' }))
+        .resolves.toEqual({ success: false, message: 'Yeastar is not connected.' });
+
+      expect(dialYeastarMock).not.toHaveBeenCalled();
+      expect(callIntents).toHaveLength(0);
     });
   });
 

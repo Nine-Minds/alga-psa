@@ -79,6 +79,7 @@ describe('emulator suite', () => {
       'single-tenant-common-rejected',
       'single-tenant-tenant-authority-ok',
       'token-trouble',
+      'yeastar-call-journey',
     ]);
 
     const run = await fetch(`${control}/control/scenarios/demo-billing-cycle/run`, { method: 'POST' });
