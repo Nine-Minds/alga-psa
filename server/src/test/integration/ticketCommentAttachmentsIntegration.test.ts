@@ -621,16 +621,22 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       // An unknown address is answered exactly like a known one — same status, same page, same
       // browser cookie — so Bcc membership stays secret. Only the audience is sent a code, and a
       // stranger holding the cookie still redeems nothing.
-      const known = await POST(post('send', copied));
-      const refused = await POST(post('send', stranger));
-      // Nothing but the address the caller typed back differs: not the status, not the page, not
-      // the shape of the cookie (its value is a fresh nonce either way).
+      const browserCookie = 'attachment-verification=nonce-this-browser-already-holds';
+      const known = await POST(post('send', recipient, '', browserCookie));
+      const refused = await POST(post('send', stranger, '', browserCookie));
+      // Nothing but the address the caller typed back differs: not the status, not the page, and
+      // not the cookie — a value rotated for an admitted address and kept for a stranger would
+      // answer "is this address on the message?" on its own. Both answers hand this browser its
+      // own nonce back untouched.
       const page = (html: string) => html.replace(/name="email" value="[^"]*"/, 'name="email"');
-      const cookieShape = (value: string) => value.replace(/^attachment-verification=[^;]+/, 'attachment-verification=');
       expect(refused.status).toBe(known.status);
       expect(page(await refused.text())).toBe(page(await known.text()));
-      expect(cookieShape(refused.headers.get('set-cookie')!)).toBe(cookieShape(known.headers.get('set-cookie')!));
+      expect(refused.headers.get('set-cookie')).toBe(known.headers.get('set-cookie'));
+      expect(known.headers.get('set-cookie')).toContain(`${browserCookie};`);
       expect(codes.has(stranger)).toBe(false);
+      // The stranger's probe left the code the audience was just sent redeemable.
+      const pending = await POST(post('verify', recipient, codes.get(recipient)!, browserCookie));
+      expect(pending.status).toBe(200);
       const strangerCookie = refused.headers.get('set-cookie')!.split(';')[0];
       expect((await POST(post('verify', stranger, '000000', strangerCookie))).status).toBe(403);
       // Nor does a stranger's attempt let them in with a code the audience was sent.

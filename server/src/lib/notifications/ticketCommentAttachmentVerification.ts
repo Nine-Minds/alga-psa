@@ -36,10 +36,12 @@ function challengeDigests(secret: string, token: string, address: string, includ
  * No code is stored in plaintext; throttle by signed link and bind to this browser and to the one
  * address being verified. A link addressed to the `To` recipient can also be redeemed by anyone
  * else in that message's audience (a Cc'd person, a watcher), each with their own challenge row.
+ * The caller may name the browser nonce to bind — the one it hands back to the same browser either
+ * way — so that whether a code was issued at all is not readable from the cookie.
  */
 export async function issueAttachmentChallenge(db: Knex, claims: AttachmentLinkClaims, token: string, secret: string,
-  send: (code: string) => Promise<void>, now = Date.now(), address = claims.recipient) {
-  const browser = randomBytes(32).toString('base64url');
+  send: (code: string) => Promise<void>, now = Date.now(), address = claims.recipient,
+  browser = randomBytes(32).toString('base64url')) {
   const code = String(randomInt(100000, 1000000));
   const [scheme] = challengeDigests(secret, token, address, false);
   const key = { tenant: claims.tenant, token_hash: scheme.tokenHash };

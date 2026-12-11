@@ -60,15 +60,16 @@ export async function POST(request: NextRequest) {
   // link's own recipient is already in the token, so refusing it discloses nothing new.
   if (!authorized && !entered) return denied();
   if (form.get('action') === 'send') {
-    // Every address is answered with the same code page and the same browser cookie, in the
-    // audience or not, code sent or not. A status, a message or a missing cookie that only one of
-    // them gets answers "is this address on the message?" — which is what a Bcc recipient must
-    // never have disclosed. Only an address the audience admits is sent a code.
-    // Whatever nonce this browser already holds is kept when no new code is issued, so a stranger's
-    // address typed into the form never invalidates a code the recipient is about to enter.
-    let browser = request.cookies.get(cookieName)?.value || randomBytes(32).toString('base64url');
+    // Every address is answered with the same code page and the very same browser cookie, in the
+    // audience or not, code sent or not. A status, a message, a missing cookie — or a cookie value
+    // that changes for one of them and not the other — answers "is this address on the message?",
+    // which is what a Bcc recipient must never have disclosed. So this browser's nonce is minted
+    // once, bound to whatever code is issued, and handed back untouched: only an address the
+    // audience admits is sent a code, and a stranger's address typed into the form neither rotates
+    // the nonce nor invalidates a code the recipient is about to enter.
+    const browser = request.cookies.get(cookieName)?.value || randomBytes(32).toString('base64url');
     if (authorized) try {
-      browser = await issueAttachmentChallenge(knex, claims, token, secret, async code => {
+      await issueAttachmentChallenge(knex, claims, token, secret, async code => {
         const text = `Your attachment download code is ${code}. It expires in ten minutes. If you did not request it, ignore this email.`;
         const ticket = await tenantDb(knex, claims.tenant).table('tickets')
           .where({ ticket_id: claims.ticketId }).first('board_id');
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
           templateProcessor: new StaticTemplateProcessor('Your attachment download code', `<p>${text}</p>`, text),
         });
         if (!result.success || result.queued) throw new Error('Verification email could not be sent.');
-      }, Date.now(), address);
+      }, Date.now(), address, browser);
     } catch {
       // Throttled, or the code email failed: the answer still says nothing about the address.
     }
