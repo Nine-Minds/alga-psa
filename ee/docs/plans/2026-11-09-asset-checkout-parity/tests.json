@@ -96,7 +96,7 @@
   {
     "id": "T011",
     "description": "Playwright: technician checks an asset out to a user with expected check-in and note from the holder row, sees the chip and due date, checks it in with a condition note and status, and the Checkouts panel shows the stay",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F018",
       "F019",
@@ -363,7 +363,7 @@
   {
     "id": "T039",
     "description": "Integration: with asset-checkout off, the asset page and list show the existing Assign UI and portal has no My equipment; with it on, the new surfaces render",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F088"
     ]

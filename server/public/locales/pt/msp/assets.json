@@ -2510,5 +2510,104 @@
     "createPrint": "Criar e imprimir o par",
     "modePrint": "Imprimir novas etiquetas",
     "modeResume": "Retomar a partir da etiqueta"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contato",
+      "user": "Usuário",
+      "location": "Local",
+      "asset": "Ativo",
+      "client": "Cliente"
+    },
+    "acceptance": {
+      "pending": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado",
+      "notRequired": "Não exigido"
+    },
+    "sources": {
+      "manual": "Manual",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Pacote",
+      "import": "Importação",
+      "merge": "Mesclagem",
+      "system": "Sistema",
+      "request": "Solicitação",
+      "receiving": "Recebimento",
+      "delivery": "Entrega",
+      "staging": "Preparação"
+    },
+    "actions": {
+      "checkOut": "Entregar",
+      "checkIn": "Devolver"
+    },
+    "badges": {
+      "overdue": "Em atraso"
+    },
+    "states": {
+      "open": "Em aberto"
+    },
+    "holderRow": {
+      "heldBy": "Com",
+      "available": "Disponível",
+      "dueDate": "Previsto {{date}}"
+    },
+    "checkOut": {
+      "title": "Entregar ativo",
+      "holderKindLabel": "Entregar para",
+      "expectedCheckinLabel": "Data prevista de devolução",
+      "noteLabel": "Observação",
+      "submit": "Entregar",
+      "submitting": "Entregando...",
+      "success": "Ativo entregue",
+      "emptyAssets": "Nenhum outro ativo disponível para este cliente",
+      "placeholders": {
+        "selectUser": "Selecione um usuário",
+        "selectLocation": "Selecione um local",
+        "selectAsset": "Selecione um ativo",
+        "searchAssets": "Buscar ativos do cliente...",
+        "expectedCheckin": "Data de devolução opcional",
+        "note": "Observação de entrega opcional"
+      },
+      "errors": {
+        "holderRequired": "Selecione um responsável antes de entregar.",
+        "failed": "Falha ao entregar o ativo."
+      }
+    },
+    "checkIn": {
+      "title": "Devolver ativo",
+      "checkingInFrom": "Devolução de:",
+      "statusLabel": "Status após devolução",
+      "locationLabel": "Local de devolução (opcional)",
+      "keepCurrentLocation": "Manter local atual",
+      "noteLabel": "Nota de condição",
+      "submit": "Devolver",
+      "submitting": "Devolvendo...",
+      "success": "Ativo devolvido",
+      "placeholders": {
+        "note": "Nota opcional de condição ou devolução"
+      },
+      "errors": {
+        "failed": "Falha ao devolver o ativo."
+      }
+    },
+    "panel": {
+      "title": "Entregas",
+      "empty": "Nenhuma entrega registrada para este ativo ainda.",
+      "loadError": "Não foi possível carregar o histórico de entregas.",
+      "showAll": "Mostrar tudo ({{count}})",
+      "showLess": "Mostrar menos",
+      "byActor": "por {{name}}",
+      "outNotePrefix": "Saída:",
+      "inNotePrefix": "Devolução:",
+      "columns": {
+        "holder": "Responsável",
+        "checkedOut": "Entregue",
+        "due": "Devolução prevista",
+        "checkedIn": "Devolvido",
+        "details": "Detalhes"
+      }
+    }
   }
 }

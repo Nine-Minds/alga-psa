@@ -2510,5 +2510,104 @@
     "createPrint": "Créer et imprimer la paire",
     "modePrint": "Imprimer de nouvelles étiquettes",
     "modeResume": "Reprendre depuis une étiquette"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contact",
+      "user": "Utilisateur",
+      "location": "Emplacement",
+      "asset": "Actif",
+      "client": "Client"
+    },
+    "acceptance": {
+      "pending": "Acceptation en attente",
+      "accepted": "Accepté",
+      "declined": "Refusé",
+      "notRequired": "Non requise"
+    },
+    "sources": {
+      "manual": "Manuel",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Lot",
+      "import": "Import",
+      "merge": "Fusion",
+      "system": "Système",
+      "request": "Demande",
+      "receiving": "Réception",
+      "delivery": "Livraison",
+      "staging": "Préparation"
+    },
+    "actions": {
+      "checkOut": "Attribuer",
+      "checkIn": "Restituer"
+    },
+    "badges": {
+      "overdue": "En retard"
+    },
+    "states": {
+      "open": "Ouvert"
+    },
+    "holderRow": {
+      "heldBy": "Détenu par",
+      "available": "Disponible",
+      "dueDate": "Échéance {{date}}"
+    },
+    "checkOut": {
+      "title": "Attribuer un actif",
+      "holderKindLabel": "Attribuer à",
+      "expectedCheckinLabel": "Date de restitution prévue",
+      "noteLabel": "Note",
+      "submit": "Attribuer",
+      "submitting": "Attribution...",
+      "success": "Actif attribué",
+      "emptyAssets": "Aucun autre actif disponible pour ce client",
+      "placeholders": {
+        "selectUser": "Sélectionner un utilisateur",
+        "selectLocation": "Sélectionner un emplacement",
+        "selectAsset": "Sélectionner un actif",
+        "searchAssets": "Rechercher des actifs du client...",
+        "expectedCheckin": "Date de retour facultative",
+        "note": "Note d’attribution facultative"
+      },
+      "errors": {
+        "holderRequired": "Sélectionnez un détenteur avant d’attribuer l’actif.",
+        "failed": "Impossible d’attribuer l’actif."
+      }
+    },
+    "checkIn": {
+      "title": "Restituer l’actif",
+      "checkingInFrom": "Restitution depuis :",
+      "statusLabel": "Statut après restitution",
+      "locationLabel": "Emplacement de retour (facultatif)",
+      "keepCurrentLocation": "Conserver l’emplacement actuel",
+      "noteLabel": "Note d’état",
+      "submit": "Restituer",
+      "submitting": "Restitution...",
+      "success": "Actif restitué",
+      "placeholders": {
+        "note": "Note d’état ou de retour facultative"
+      },
+      "errors": {
+        "failed": "Impossible de restituer l’actif."
+      }
+    },
+    "panel": {
+      "title": "Attributions",
+      "empty": "Aucune attribution enregistrée pour cet actif pour le moment.",
+      "loadError": "Impossible de charger l’historique des attributions.",
+      "showAll": "Tout afficher ({{count}})",
+      "showLess": "Afficher moins",
+      "byActor": "par {{name}}",
+      "outNotePrefix": "Sortie :",
+      "inNotePrefix": "Retour :",
+      "columns": {
+        "holder": "Détenteur",
+        "checkedOut": "Attribué le",
+        "due": "Restitution prévue",
+        "checkedIn": "Restitué le",
+        "details": "Détails"
+      }
+    }
   }
 }

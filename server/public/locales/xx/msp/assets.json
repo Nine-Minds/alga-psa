@@ -2510,5 +2510,104 @@
     "createPrint": "⟦Ƈřḗȧŧḗ ȧƞḓ ƥřīƞŧ ƥȧīř⟧",
     "modePrint": "⟦Ƥřīƞŧ ƞḗẇ ŀȧƀḗŀş⟧",
     "modeResume": "⟦Řḗşŭḿḗ ƒřȯḿ ŀȧƀḗŀ⟧"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
+      "user": "⟦Ŭşḗř⟧",
+      "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧"
+    },
+    "acceptance": {
+      "pending": "⟦Ȧƈƈḗƥŧȧƞƈḗ ƥḗƞḓīƞɠ⟧",
+      "accepted": "⟦Ȧƈƈḗƥŧḗḓ⟧",
+      "declined": "⟦Ḓḗƈŀīƞḗḓ⟧",
+      "notRequired": "⟦Ƞȯŧ řḗʠŭīřḗḓ⟧"
+    },
+    "sources": {
+      "manual": "⟦Ḿȧƞŭȧŀ⟧",
+      "api": "⟦ȦƤĪ⟧",
+      "rmm": "⟦ŘḾḾ⟧",
+      "bundle": "⟦Ɓŭƞḓŀḗ⟧",
+      "import": "⟦Īḿƥȯřŧ⟧",
+      "merge": "⟦Ḿḗřɠḗ⟧",
+      "system": "⟦Şẏşŧḗḿ⟧",
+      "request": "⟦Řḗʠŭḗşŧ⟧",
+      "receiving": "⟦Řḗƈḗīṽīƞɠ⟧",
+      "delivery": "⟦Ḓḗŀīṽḗřẏ⟧",
+      "staging": "⟦Şŧȧɠīƞɠ⟧"
+    },
+    "actions": {
+      "checkOut": "⟦Ƈħḗƈķ ȯŭŧ⟧",
+      "checkIn": "⟦Ƈħḗƈķ īƞ⟧"
+    },
+    "badges": {
+      "overdue": "⟦Ȯṽḗřḓŭḗ⟧"
+    },
+    "states": {
+      "open": "⟦Ȯƥḗƞ⟧"
+    },
+    "holderRow": {
+      "heldBy": "⟦Ħḗŀḓ ƀẏ⟧",
+      "available": "⟦Ȧṽȧīŀȧƀŀḗ⟧",
+      "dueDate": "⟦Ḓŭḗ {{date}}⟧"
+    },
+    "checkOut": {
+      "title": "⟦Ƈħḗƈķ ȯŭŧ ȧşşḗŧ⟧",
+      "holderKindLabel": "⟦Ƈħḗƈķ ȯŭŧ ŧȯ⟧",
+      "expectedCheckinLabel": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
+      "noteLabel": "⟦Ƞȯŧḗ⟧",
+      "submit": "⟦Ƈħḗƈķ ȯŭŧ⟧",
+      "submitting": "⟦Ƈħḗƈķīƞɠ ȯŭŧ...⟧",
+      "success": "⟦Ȧşşḗŧ ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "emptyAssets": "⟦Ƞȯ ȯŧħḗř ȧşşḗŧş ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƈŀīḗƞŧ⟧",
+      "placeholders": {
+        "selectUser": "⟦Şḗŀḗƈŧ ȧ ŭşḗř⟧",
+        "selectLocation": "⟦Şḗŀḗƈŧ ȧ ŀȯƈȧŧīȯƞ⟧",
+        "selectAsset": "⟦Şḗŀḗƈŧ ȧƞ ȧşşḗŧ⟧",
+        "searchAssets": "⟦Şḗȧřƈħ ƈŀīḗƞŧ ȧşşḗŧş...⟧",
+        "expectedCheckin": "⟦Ȯƥŧīȯƞȧŀ řḗŧŭřƞ ḓȧŧḗ⟧",
+        "note": "⟦Ȯƥŧīȯƞȧŀ ƈħḗƈķȯŭŧ ƞȯŧḗ⟧"
+      },
+      "errors": {
+        "holderRequired": "⟦Şḗŀḗƈŧ ȧ ħȯŀḓḗř ƀḗƒȯřḗ ƈħḗƈķīƞɠ ȯŭŧ.⟧",
+        "failed": "⟦Ƒȧīŀḗḓ ŧȯ ƈħḗƈķ ȯŭŧ ȧşşḗŧ.⟧"
+      }
+    },
+    "checkIn": {
+      "title": "⟦Ƈħḗƈķ īƞ ȧşşḗŧ⟧",
+      "checkingInFrom": "⟦Ƈħḗƈķīƞɠ īƞ ƒřȯḿ:⟧",
+      "statusLabel": "⟦Şŧȧŧŭş ȧƒŧḗř ƈħḗƈķ-īƞ⟧",
+      "locationLabel": "⟦Řḗŧŭřƞ ŀȯƈȧŧīȯƞ (ȯƥŧīȯƞȧŀ)⟧",
+      "keepCurrentLocation": "⟦Ķḗḗƥ ƈŭřřḗƞŧ ŀȯƈȧŧīȯƞ⟧",
+      "noteLabel": "⟦Ƈȯƞḓīŧīȯƞ ƞȯŧḗ⟧",
+      "submit": "⟦Ƈħḗƈķ īƞ⟧",
+      "submitting": "⟦Ƈħḗƈķīƞɠ īƞ...⟧",
+      "success": "⟦Ȧşşḗŧ ƈħḗƈķḗḓ īƞ⟧",
+      "placeholders": {
+        "note": "⟦Ȯƥŧīȯƞȧŀ ƈȯƞḓīŧīȯƞ ȯř řḗŧŭřƞ ƞȯŧḗ⟧"
+      },
+      "errors": {
+        "failed": "⟦Ƒȧīŀḗḓ ŧȯ ƈħḗƈķ īƞ ȧşşḗŧ.⟧"
+      }
+    },
+    "panel": {
+      "title": "⟦Ƈħḗƈķȯŭŧş⟧",
+      "empty": "⟦Ƞȯ ƈħḗƈķȯŭŧş řḗƈȯřḓḗḓ ƒȯř ŧħīş ȧşşḗŧ ẏḗŧ.⟧",
+      "loadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ƈħḗƈķȯŭŧ ħīşŧȯřẏ.⟧",
+      "showAll": "⟦Şħȯẇ ȧŀŀ ({{count}})⟧",
+      "showLess": "⟦Şħȯẇ ŀḗşş⟧",
+      "byActor": "⟦ƀẏ {{name}}⟧",
+      "outNotePrefix": "⟦Ȯŭŧ:⟧",
+      "inNotePrefix": "⟦Īƞ:⟧",
+      "columns": {
+        "holder": "⟦Ħȯŀḓḗř⟧",
+        "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+        "due": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ⟧",
+        "checkedIn": "⟦Ƈħḗƈķḗḓ īƞ⟧",
+        "details": "⟦Ḓḗŧȧīŀş⟧"
+      }
+    }
   }
 }

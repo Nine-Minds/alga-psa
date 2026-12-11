@@ -144,7 +144,7 @@
   {
     "id": "F018",
     "description": "Asset detail holder row shows holder chip with kind icon and link, expected check-in, overdue badge and acceptance badge, with Check out / Check in actions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B1"
     ]
@@ -152,7 +152,7 @@
   {
     "id": "F019",
     "description": "Check out dialog supports contact, user, location, asset and client holders with expected check-in (defaulted from settings), note, requires-acceptance and email-holder options, each control appearing once its slice has landed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B2",
       "FR-C C1"
@@ -161,7 +161,7 @@
   {
     "id": "F020",
     "description": "Check in dialog captures condition note, status and optional return location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B3"
     ]
@@ -169,7 +169,7 @@
   {
     "id": "F021",
     "description": "Checkouts panel on the asset detail page lists ledger history for the asset",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B4"
     ]
@@ -716,7 +716,7 @@
   {
     "id": "F088",
     "description": "Feature flag asset-checkout gates the changed MSP assignment surfaces, ledger screen, portal My equipment and acceptance, and the Equipment service-request field; with the flag off the existing Assign UI behaves as today",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Rollout / Migration",
       "Decisions"

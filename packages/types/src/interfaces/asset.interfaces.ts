@@ -845,6 +845,44 @@ export interface Checkout {
   origin_stock_location_id: string | null;
 }
 
+/**
+ * Enriched asset checkout ledger row returned by `getAssetCheckouts` for UI
+ * surfaces (Identity tile holder row and Checkouts panel). Display names are
+ * resolved server-side so components never render raw UUIDs.
+ */
+export interface AssetCheckoutRecord {
+  checkout_id: string;
+  item_kind: CheckoutItemKind;
+  item_id: string;
+  quantity: number;
+  holder_kind: CheckoutHolderKind;
+  holder_id: string;
+  holder_name: string | null;
+  /** Client that owns the holder when applicable (contact, location, asset, client). */
+  holder_client_id: string | null;
+  /** Owning client of the checked-out asset. */
+  client_id: string;
+  checked_out_at: string;
+  checked_out_by: string | null;
+  checked_out_by_name: string | null;
+  expected_checkin_at: string | null;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
+  checked_in_by_name: string | null;
+  checkout_note: string | null;
+  checkin_note: string | null;
+  source: CheckoutSource;
+  state: CheckoutState;
+  acceptance_state: CheckoutAcceptanceState;
+  acceptance_request_id: string | null;
+  is_overdue: boolean;
+}
+
+export interface AssetCheckoutsResult {
+  open_checkout: AssetCheckoutRecord | null;
+  checkouts: AssetCheckoutRecord[];
+}
+
 // Asset status registry (tenant-managed lifecycle list)
 /**
  * Lifecycle bucket a status belongs to. Metrics that mean "deployed" use
