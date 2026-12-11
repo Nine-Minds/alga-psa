@@ -126,7 +126,7 @@ describe('runSmartSearch', () => {
 
   it('fails closed before scoring when enumeration omits redaction metadata', async () => {
     mocks.enumerate.mockResolvedValue([{ id: 's1' }]);
-    await expect(collect()).rejects.toThrow(/omitted read redaction metadata/);
+    await expect(collect()).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(mocks.loadCandidates).not.toHaveBeenCalled();
     expect(mocks.systemOne).not.toHaveBeenCalled();
   });
@@ -134,13 +134,6 @@ describe('runSmartSearch', () => {
   it('turns a permission failure from enumerate into FORBIDDEN before the first event', async () => {
     mocks.enumerate.mockResolvedValue({ permissionError: 'Permission denied: nope' });
     await expect(collect()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
-
-  it('fails closed on a target with no authorization decision before loading or scoring', async () => {
-    mocks.enumerate.mockResolvedValue([{ id: 's1' }]);
-    await expect(collect()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(mocks.loadCandidates).not.toHaveBeenCalled();
-    expect(mocks.systemOne).not.toHaveBeenCalled();
   });
 
   it('streams scored rows with buckets, then a done event that sums usage', async () => {
