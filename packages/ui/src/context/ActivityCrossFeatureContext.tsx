@@ -31,6 +31,8 @@ export interface ActivityEntryPopupRenderProps {
   canModifySchedule: boolean;
   focusedTechnicianId: string;
   canAssignOthers: boolean;
+  /** Force a schedule detail popup to expose no mutation actions. */
+  viewOnly?: boolean;
 }
 
 export interface ActivityTimeEntryDialogRenderProps {
@@ -92,6 +94,7 @@ export interface ActivityCrossFeatureCallbacks {
   getConsolidatedTicketData: (ticketId: string) => Promise<any>;
   getTaskWithDetails: (taskId: string) => Promise<any>;
   getScheduleEntries: (start: Date, end: Date) => Promise<any>;
+  getScheduleEntryById: (entryId: string, occurrenceStart?: string) => Promise<any>;
   getTimeEntryById: (entryId: string) => Promise<any>;
   saveTimeEntry: (data: any) => Promise<any>;
   getBlockContent: (documentId: string) => Promise<any>;

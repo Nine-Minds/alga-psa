@@ -333,6 +333,23 @@ describe('schedule entry mutation permissions', () => {
     }
   });
 
+  it('rejects a virtual occurrence id before any UUID entry lookup', async () => {
+    const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
+    const { getScheduleEntryById } = await import('../src/actions/scheduleActions');
+    const entryId = '00000000-0000-4000-8000-000000000123';
+    const occurrenceStart = '2026-11-04T09:30:00.000Z';
+    const readSchedules = vi.fn();
+    scheduleSeam.reset();
+    scheduleSeam.register(() => ({ readSchedules } as any));
+    try {
+      expect(await getScheduleEntryById(`${entryId}_${Date.parse(occurrenceStart)}`, occurrenceStart)).toBeNull();
+      expect(readSchedules).not.toHaveBeenCalled();
+      expect(scheduleEntryGetMock).not.toHaveBeenCalledWith(`${entryId}_${Date.parse(occurrenceStart)}`);
+    } finally {
+      scheduleSeam.reset();
+    }
+  });
+
   describe('native PSA occurrence fallback', () => {
     const entryId = '00000000-0000-4000-8000-000000000321';
 

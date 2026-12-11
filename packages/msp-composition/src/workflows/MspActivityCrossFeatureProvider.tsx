@@ -31,7 +31,7 @@ import { getTaskWithDetails } from '@alga-psa/projects/actions/projectTaskAction
 import { getProjects, getProjectsWithPhases } from '@alga-psa/projects/actions/projectActions';
 
 // Scheduling imports
-import { getScheduleEntries } from '@alga-psa/scheduling/actions/scheduleActions';
+import { getScheduleEntries, getScheduleEntryById } from '@alga-psa/scheduling/actions/scheduleActions';
 import { getTimeEntryById, saveTimeEntry } from '@alga-psa/scheduling/actions/timeEntryActions';
 import EntryPopup from '@alga-psa/scheduling/components/schedule/EntryPopup';
 import TimeEntryDialog from '@alga-psa/scheduling/components/time-management/time-entry/time-sheet/TimeEntryDialog';
@@ -112,6 +112,7 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
       canModifySchedule={props.canModifySchedule}
       focusedTechnicianId={props.focusedTechnicianId}
       canAssignOthers={props.canAssignOthers}
+      viewOnly={props.viewOnly}
     />
   );
 
@@ -204,6 +205,7 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
       getConsolidatedTicketData,
       getTaskWithDetails,
       getScheduleEntries,
+      getScheduleEntryById,
       getTimeEntryById,
       saveTimeEntry,
       getBlockContent,

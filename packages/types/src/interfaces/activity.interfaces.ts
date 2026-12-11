@@ -103,6 +103,10 @@ export interface ScheduleActivity extends ActivityBase {
   workItemId?: string;
   workItemType?: string;
   isRecurring?: boolean;
+  /** Stored UUID for a virtual recurrence occurrence; distinct from its activity id. */
+  originalEntryId?: string;
+  /** Validated occurrence start represented by this activity. */
+  occurrenceStart?: ISO8601String;
 }
 
 /**
@@ -314,6 +318,10 @@ export function scheduleEntryToActivity(entry: IScheduleEntry): ScheduleActivity
     workItemId: entry.work_item_id || undefined,
     workItemType: entry.work_item_type,
     isRecurring: entry.is_recurring,
+    ...(entry.original_entry_id ? {
+      originalEntryId: entry.original_entry_id,
+      occurrenceStart: entry.scheduled_start.toISOString(),
+    } : {}),
     actions: [
       { id: 'view', label: 'View Details' },
       { id: 'edit', label: 'Go to page' }
