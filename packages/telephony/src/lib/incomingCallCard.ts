@@ -1,4 +1,4 @@
-import type { IncomingCallEntry } from '@alga-psa/telephony/types';
+import type { IncomingCallEntry, IncomingCallPayload } from '../types/incomingCall';
 
 export type { IncomingCallEntry };
 
@@ -6,28 +6,51 @@ export type { IncomingCallEntry };
 export const INCOMING_CALL_MAX_AGE_MS = 60_000;
 
 /**
- * Folds one `incomingCall` map entry into the card state: a fresh ring shows
- * (replacing whatever was up), `connected`/`ended` clear only the same call.
+ * How long an answered call's card lingers after hangup with nobody touching
+ * it. People write the ticket after hanging up, so the card must not vanish on
+ * `ended` — but it must not sit there for the rest of the shift either.
  */
-export function reduceIncomingCall(
-  current: IncomingCallEntry | null,
-  entry: unknown,
-  now: number = Date.now(),
-): IncomingCallEntry | null {
-  if (!isIncomingCallEntry(entry)) {
-    return current;
-  }
-  if (entry.event === 'ringing') {
-    const receivedAt = Date.parse(entry.receivedAt);
-    if (Number.isFinite(receivedAt) && now - receivedAt > INCOMING_CALL_MAX_AGE_MS) {
-      return current;
-    }
-    return entry;
-  }
-  if (current && current.call.callId === entry.call.callId) {
-    return null;
-  }
-  return current;
+export const WRAP_UP_IDLE_MS = 10 * 60_000;
+
+/**
+ * Ceiling on the in-call timer. A PBX that never delivers `ended` (dropped
+ * socket, crashed adapter) must not grow an eight-hour call the quick form
+ * would then prefill as billable time.
+ */
+export const MAX_CALL_DURATION_MS = 4 * 60 * 60_000;
+
+/** Restored state older than this is dropped: it is yesterday's call, not this one. */
+export const STORED_CALL_MAX_AGE_MS = 12 * 60 * 60_000;
+
+/** More cards than this cannot be read anyway; the oldest wrap-up goes first. */
+export const MAX_INCOMING_CALL_CARDS = 3;
+
+export type IncomingCallCardState = 'ringing' | 'connected' | 'wrapUp';
+
+/**
+ * One call's card. Identity is `provider + callId`, so two providers cannot
+ * collide and a second call during the first is a second card rather than a
+ * replacement.
+ */
+export interface IncomingCallCardEntry {
+  key: string;
+  state: IncomingCallCardState;
+  call: IncomingCallPayload;
+  /** Ring (or first seen) event time; drives stale-ring expiry and restore expiry. */
+  receivedAt: string;
+  connectedAt: string | null;
+  endedAt: string | null;
+  /** Agent-typed notes. No event ever discards these. */
+  notes: string;
+  collapsed: boolean;
+  /** Ticket claim this card opened, once the agent started a ticket for the call. */
+  claimId: string | null;
+  /** Last agent interaction, for the wrap-up idle timeout. */
+  touchedAt: string;
+}
+
+export function incomingCallKey(call: Pick<IncomingCallPayload, 'callId' | 'provider'>): string {
+  return `${call.provider ?? 'unknown'}|${call.callId}`;
 }
 
 function isIncomingCallEntry(value: unknown): value is IncomingCallEntry {
@@ -40,4 +63,259 @@ function isIncomingCallEntry(value: unknown): value is IncomingCallEntry {
     typeof entry.call.callId === 'string' &&
     typeof entry.receivedAt === 'string'
   );
+}
+
+function hasNotes(entry: IncomingCallCardEntry): boolean {
+  return entry.notes.trim().length > 0;
+}
+
+function newCard(entry: IncomingCallEntry, state: IncomingCallCardState, now: number): IncomingCallCardEntry {
+  const stamp = new Date(now).toISOString();
+  return {
+    key: incomingCallKey(entry.call),
+    state,
+    call: entry.call,
+    receivedAt: entry.receivedAt,
+    connectedAt: state === 'ringing' ? null : entry.receivedAt,
+    endedAt: null,
+    notes: '',
+    collapsed: false,
+    claimId: null,
+    touchedAt: stamp,
+  };
+}
+
+/**
+ * Folds one `incomingCall` signal into the card list.
+ *
+ * `connected` is the moment the agent needs the card most, so it promotes the
+ * entry to an in-call state (keeping the ring payload, which is the only
+ * message that carries the caller's context) instead of closing it. `ended`
+ * moves an answered call to wrap-up; a call that only rang here closes as it
+ * always did, unless the agent already typed notes into it.
+ */
+export function reduceIncomingCalls(
+  current: readonly IncomingCallCardEntry[],
+  entry: unknown,
+  now: number = Date.now(),
+): IncomingCallCardEntry[] {
+  if (!isIncomingCallEntry(entry)) {
+    return current as IncomingCallCardEntry[];
+  }
+  const key = incomingCallKey(entry.call);
+  const existing = current.find((card) => card.key === key) ?? null;
+  const stamp = new Date(now).toISOString();
+
+  if (entry.event === 'ringing') {
+    const receivedAt = Date.parse(entry.receivedAt);
+    if (Number.isFinite(receivedAt) && now - receivedAt > INCOMING_CALL_MAX_AGE_MS) {
+      return current as IncomingCallCardEntry[];
+    }
+    // A re-delivered ring for a call already on screen must not reset its
+    // state (or wipe notes) back to ringing.
+    if (existing) {
+      return current.map((card) =>
+        card.key === key ? { ...card, call: { ...entry.call, ...pickedParty(card) } } : card,
+      );
+    }
+    return capCards([...current, newCard(entry, 'ringing', now)]);
+  }
+
+  if (entry.event === 'connected') {
+    if (!existing) {
+      // Connected without a ring (reconnect mid-call): still show the card.
+      return capCards([...current, newCard(entry, 'connected', now)]);
+    }
+    if (existing.state !== 'ringing') {
+      return current as IncomingCallCardEntry[];
+    }
+    return current.map((card) =>
+      card.key === key
+        ? { ...card, state: 'connected', connectedAt: entry.receivedAt, touchedAt: stamp }
+        : card,
+    );
+  }
+
+  // ended
+  if (!existing) {
+    return current as IncomingCallCardEntry[];
+  }
+  const answeredHere = existing.state === 'connected';
+  if (!answeredHere && !hasNotes(existing)) {
+    return current.filter((card) => card.key !== key);
+  }
+  return current.map((card) =>
+    card.key === key ? { ...card, state: 'wrapUp', endedAt: entry.receivedAt } : card,
+  );
+}
+
+/** Fields the agent chose on the card; a later provider payload must not undo them. */
+function pickedParty(card: IncomingCallCardEntry): Partial<IncomingCallPayload> {
+  return card.call.partyPickedBy === 'agent'
+    ? {
+        contact: card.call.contact,
+        client: card.call.client,
+        tickets: card.call.tickets,
+        interactions: card.call.interactions,
+        matchStatus: card.call.matchStatus,
+        partyPickedBy: card.call.partyPickedBy,
+      }
+    : {};
+}
+
+function capCards(cards: IncomingCallCardEntry[]): IncomingCallCardEntry[] {
+  if (cards.length <= MAX_INCOMING_CALL_CARDS) return cards;
+  // Drop the oldest wrap-up card with no notes before anything live.
+  const droppable = cards.findIndex((card) => card.state === 'wrapUp' && !hasNotes(card));
+  const index = droppable >= 0 ? droppable : 0;
+  return cards.filter((_, position) => position !== index);
+}
+
+/**
+ * Retires wrap-up cards nobody has touched for `WRAP_UP_IDLE_MS`, and rings
+ * that went stale while the tab was asleep. Notes are never dropped by the
+ * timer: a card the agent typed into waits for an explicit close.
+ */
+export function pruneIncomingCalls(
+  current: readonly IncomingCallCardEntry[],
+  now: number = Date.now(),
+): IncomingCallCardEntry[] {
+  const kept = current.filter((card) => {
+    if (hasNotes(card)) return true;
+    if (card.state === 'ringing') {
+      const receivedAt = Date.parse(card.receivedAt);
+      return !Number.isFinite(receivedAt) || now - receivedAt <= INCOMING_CALL_MAX_AGE_MS;
+    }
+    if (card.state === 'wrapUp') {
+      const touchedAt = Date.parse(card.touchedAt);
+      return !Number.isFinite(touchedAt) || now - touchedAt <= WRAP_UP_IDLE_MS;
+    }
+    return true;
+  });
+  return kept.length === current.length ? (current as IncomingCallCardEntry[]) : kept;
+}
+
+/** How long the call has been up, capped so a missing `ended` cannot invent hours. */
+export function incomingCallElapsedMs(
+  card: Pick<IncomingCallCardEntry, 'connectedAt' | 'endedAt'>,
+  now: number = Date.now(),
+): number {
+  if (!card.connectedAt) return 0;
+  const start = Date.parse(card.connectedAt);
+  if (!Number.isFinite(start)) return 0;
+  const end = card.endedAt ? Date.parse(card.endedAt) : now;
+  const elapsed = (Number.isFinite(end) ? end : now) - start;
+  return Math.max(0, Math.min(elapsed, MAX_CALL_DURATION_MS));
+}
+
+/** True once the timer hit its ceiling without an `ended` event (plan D). */
+export function incomingCallTimedOut(
+  card: Pick<IncomingCallCardEntry, 'connectedAt' | 'endedAt'>,
+  now: number = Date.now(),
+): boolean {
+  return !card.endedAt && incomingCallElapsedMs(card, now) >= MAX_CALL_DURATION_MS;
+}
+
+export function patchIncomingCall(
+  current: readonly IncomingCallCardEntry[],
+  key: string,
+  patch: Partial<IncomingCallCardEntry>,
+  now: number = Date.now(),
+): IncomingCallCardEntry[] {
+  return current.map((card) =>
+    card.key === key ? { ...card, ...patch, touchedAt: new Date(now).toISOString() } : card,
+  );
+}
+
+/** localStorage key: one call list per tenant *and* user, never shared. */
+export function incomingCallStorageKey(tenant: string, userId: string): string {
+  return `alga.telephony.incomingCalls.${tenant}.${userId}`;
+}
+
+export function serializeIncomingCalls(cards: readonly IncomingCallCardEntry[]): string {
+  return JSON.stringify({ version: 1, cards });
+}
+
+/**
+ * Restores the card list written by this tab or another one. Anything
+ * unreadable, from an older shape, or older than `STORED_CALL_MAX_AGE_MS` is
+ * discarded rather than shown: stored cards carry caller names and notes.
+ */
+export function parseStoredIncomingCalls(
+  raw: string | null | undefined,
+  now: number = Date.now(),
+): IncomingCallCardEntry[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const cards = (parsed as { version?: number; cards?: unknown })?.cards;
+  if ((parsed as { version?: number })?.version !== 1 || !Array.isArray(cards)) return [];
+  const restored: IncomingCallCardEntry[] = [];
+  for (const value of cards) {
+    const card = value as Partial<IncomingCallCardEntry>;
+    if (
+      typeof card?.key !== 'string' ||
+      !card.call ||
+      typeof card.call !== 'object' ||
+      typeof (card.call as IncomingCallPayload).callId !== 'string' ||
+      typeof card.receivedAt !== 'string' ||
+      (card.state !== 'ringing' && card.state !== 'connected' && card.state !== 'wrapUp')
+    ) {
+      continue;
+    }
+    const receivedAt = Date.parse(card.receivedAt);
+    if (Number.isFinite(receivedAt) && now - receivedAt > STORED_CALL_MAX_AGE_MS) continue;
+    restored.push({
+      key: card.key,
+      state: card.state,
+      call: card.call as IncomingCallPayload,
+      receivedAt: card.receivedAt,
+      connectedAt: typeof card.connectedAt === 'string' ? card.connectedAt : null,
+      endedAt: typeof card.endedAt === 'string' ? card.endedAt : null,
+      notes: typeof card.notes === 'string' ? card.notes : '',
+      collapsed: card.collapsed === true,
+      claimId: typeof card.claimId === 'string' ? card.claimId : null,
+      touchedAt: typeof card.touchedAt === 'string' ? card.touchedAt : card.receivedAt,
+    });
+  }
+  return pruneIncomingCalls(restored, now).slice(0, MAX_INCOMING_CALL_CARDS);
+}
+
+/**
+ * Merges what another tab stored with what this tab holds. The newest
+ * `touchedAt` wins per card, so closing a card, typing notes or picking a
+ * person in one tab reaches the others without either side losing work.
+ */
+export function mergeIncomingCalls(
+  mine: readonly IncomingCallCardEntry[],
+  theirs: readonly IncomingCallCardEntry[],
+): IncomingCallCardEntry[] {
+  const byKey = new Map<string, IncomingCallCardEntry>();
+  for (const card of theirs) byKey.set(card.key, card);
+  for (const card of mine) {
+    const other = byKey.get(card.key);
+    if (!other) {
+      // Absent from the other tab's list means it was closed there.
+      continue;
+    }
+    byKey.set(card.key, Date.parse(card.touchedAt) >= Date.parse(other.touchedAt) ? card : other);
+  }
+  return [...byKey.values()].sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
+}
+
+/** The shape the bell's existing consumers expect: the live call, if any. */
+export function currentIncomingCallEntry(
+  cards: readonly IncomingCallCardEntry[],
+): IncomingCallEntry | null {
+  const card = cards.find((entry) => entry.state !== 'wrapUp') ?? cards[0] ?? null;
+  if (!card) return null;
+  return {
+    event: card.state === 'ringing' ? 'ringing' : card.state === 'connected' ? 'connected' : 'ended',
+    call: card.call,
+    receivedAt: card.receivedAt,
+  };
 }

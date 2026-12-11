@@ -1,0 +1,247 @@
+import { describe, expect, it } from 'vitest';
+import {
+  currentIncomingCallEntry,
+  incomingCallElapsedMs,
+  incomingCallStorageKey,
+  incomingCallTimedOut,
+  INCOMING_CALL_MAX_AGE_MS,
+  MAX_CALL_DURATION_MS,
+  mergeIncomingCalls,
+  parseStoredIncomingCalls,
+  patchIncomingCall,
+  pruneIncomingCalls,
+  reduceIncomingCalls,
+  serializeIncomingCalls,
+  STORED_CALL_MAX_AGE_MS,
+  WRAP_UP_IDLE_MS,
+  type IncomingCallCardEntry,
+  type IncomingCallEntry,
+} from './incomingCallCard';
+
+const now = Date.parse('2026-09-15T10:00:30.000Z');
+
+const ringing: IncomingCallEntry = {
+  event: 'ringing',
+  call: {
+    callId: 'call-1',
+    participantId: 'p-1',
+    dn: '101',
+    provider: 'yeastar',
+    number: '+1 555',
+    contact: null,
+    client: null,
+  },
+  receivedAt: '2026-09-15T10:00:00.000Z',
+};
+
+const event = (
+  kind: IncomingCallEntry['event'],
+  overrides: Partial<IncomingCallEntry['call']> = {},
+  receivedAt = '2026-09-15T10:00:20.000Z',
+): IncomingCallEntry => ({
+  event: kind,
+  call: { ...ringing.call, ...overrides },
+  receivedAt,
+});
+
+describe('reduceIncomingCalls', () => {
+  it('T055: a ringing entry becomes a ringing card', () => {
+    const cards = reduceIncomingCalls([], ringing, now);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({
+      key: 'yeastar|call-1',
+      state: 'ringing',
+      notes: '',
+      collapsed: false,
+      connectedAt: null,
+    });
+  });
+
+  it('connected keeps the card up, in an in-call state with the ring payload', () => {
+    const ring = reduceIncomingCalls([], ringing, now);
+    const cards = reduceIncomingCalls(ring, event('connected', { number: undefined }), now);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].state).toBe('connected');
+    expect(cards[0].connectedAt).toBe('2026-09-15T10:00:20.000Z');
+    // `connected` carries only identity fields; the caller's context must survive it.
+    expect(cards[0].call.number).toBe('+1 555');
+  });
+
+  it('T055: ended after an answered call moves it to wrap-up, even with no notes', () => {
+    const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
+    const cards = reduceIncomingCalls(connected, event('ended', {}, '2026-09-15T10:00:40.000Z'), now);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ state: 'wrapUp', endedAt: '2026-09-15T10:00:40.000Z' });
+  });
+
+  it('ended on a call that only rang here closes it, unless notes were typed', () => {
+    const ring = reduceIncomingCalls([], ringing, now);
+    expect(reduceIncomingCalls(ring, event('ended'), now)).toEqual([]);
+
+    const withNotes = patchIncomingCall(ring, 'yeastar|call-1', { notes: 'left a voicemail' }, now);
+    const kept = reduceIncomingCalls(withNotes, event('ended'), now);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ state: 'wrapUp', notes: 'left a voicemail' });
+  });
+
+  it('ended for a different call leaves the current one up', () => {
+    const ring = reduceIncomingCalls([], ringing, now);
+    expect(reduceIncomingCalls(ring, event('ended', { callId: 'call-other' }), now)).toBe(ring);
+  });
+
+  it('T062: a second call during the first stacks instead of evicting it', () => {
+    const first = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
+    const cards = reduceIncomingCalls(
+      first,
+      event('ringing', { callId: 'call-2' }, '2026-09-15T10:00:25.000Z'),
+      now,
+    );
+    expect(cards.map((card) => card.key)).toEqual(['yeastar|call-1', 'yeastar|call-2']);
+    expect(cards[0].state).toBe('connected');
+    expect(cards[1].state).toBe('ringing');
+  });
+
+  it('keys cards by provider, so two providers cannot collide on a call id', () => {
+    const cards = reduceIncomingCalls(
+      reduceIncomingCalls([], ringing, now),
+      event('ringing', { provider: '3cx' }, '2026-09-15T10:00:25.000Z'),
+      now,
+    );
+    expect(cards.map((card) => card.key)).toEqual(['yeastar|call-1', '3cx|call-1']);
+  });
+
+  it('a re-delivered ring never resets an answered card or wipes its notes', () => {
+    const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
+    const typed = patchIncomingCall(connected, 'yeastar|call-1', { notes: 'printer jam' }, now);
+    const cards = reduceIncomingCalls(typed, { ...ringing, receivedAt: '2026-09-15T10:00:28.000Z' }, now);
+    expect(cards[0]).toMatchObject({ state: 'connected', notes: 'printer jam' });
+  });
+
+  it('a party the agent picked survives a later provider payload', () => {
+    const picked = patchIncomingCall(reduceIncomingCalls([], ringing, now), 'yeastar|call-1', {
+      call: {
+        ...ringing.call,
+        partyPickedBy: 'agent',
+        contact: { id: 'c-9', name: 'Dorothy Gale', email: null, phone: null },
+        matchStatus: 'matched',
+      },
+    }, now);
+    const cards = reduceIncomingCalls(picked, { ...ringing, receivedAt: '2026-09-15T10:00:28.000Z' }, now);
+    expect(cards[0].call.contact?.id).toBe('c-9');
+  });
+
+  it('ignores a stale ringing replayed from the shared document', () => {
+    const stale = { ...ringing, receivedAt: new Date(now - INCOMING_CALL_MAX_AGE_MS - 1).toISOString() };
+    expect(reduceIncomingCalls([], stale, now)).toEqual([]);
+  });
+
+  it('ignores malformed entries', () => {
+    const ring = reduceIncomingCalls([], ringing, now);
+    expect(reduceIncomingCalls(ring, undefined, now)).toBe(ring);
+    expect(reduceIncomingCalls(ring, { event: 'ringing' }, now)).toBe(ring);
+    expect(reduceIncomingCalls([], 'nope', now)).toEqual([]);
+  });
+
+  it('shows a call that connects without a ring having arrived', () => {
+    const cards = reduceIncomingCalls([], event('connected'), now);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].state).toBe('connected');
+  });
+});
+
+describe('pruneIncomingCalls', () => {
+  const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
+
+  it('retires an untouched wrap-up card after the idle window', () => {
+    const wrapUp = reduceIncomingCalls(connected, event('ended'), now);
+    expect(pruneIncomingCalls(wrapUp, now + WRAP_UP_IDLE_MS - 1)).toHaveLength(1);
+    expect(pruneIncomingCalls(wrapUp, now + WRAP_UP_IDLE_MS + 1)).toEqual([]);
+  });
+
+  it('never drops a card with notes, however long it sits', () => {
+    const wrapUp = patchIncomingCall(reduceIncomingCalls(connected, event('ended'), now), 'yeastar|call-1', {
+      notes: 'call back tomorrow',
+    }, now);
+    expect(pruneIncomingCalls(wrapUp, now + 10 * WRAP_UP_IDLE_MS)).toHaveLength(1);
+  });
+
+  it('keeps a call in progress no matter how long it runs', () => {
+    expect(pruneIncomingCalls(connected, now + 10 * WRAP_UP_IDLE_MS)).toHaveLength(1);
+  });
+
+  it('retires a ring nobody answered while the tab slept', () => {
+    const ring = reduceIncomingCalls([], ringing, now);
+    expect(pruneIncomingCalls(ring, now + INCOMING_CALL_MAX_AGE_MS + 1)).toEqual([]);
+  });
+});
+
+describe('the in-call timer', () => {
+  const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now)[0];
+
+  it('runs from the connect stamp', () => {
+    expect(incomingCallElapsedMs(connected, Date.parse('2026-09-15T10:02:20.000Z'))).toBe(120_000);
+  });
+
+  it('stops at the hangup stamp', () => {
+    const ended = { ...connected, endedAt: '2026-09-15T10:00:50.000Z' };
+    expect(incomingCallElapsedMs(ended, now + 10 * 60_000)).toBe(30_000);
+  });
+
+  it('caps when the ended event never arrives, and says so', () => {
+    const late = Date.parse(connected.connectedAt!) + MAX_CALL_DURATION_MS + 60_000;
+    expect(incomingCallElapsedMs(connected, late)).toBe(MAX_CALL_DURATION_MS);
+    expect(incomingCallTimedOut(connected, late)).toBe(true);
+    expect(incomingCallTimedOut(connected, now)).toBe(false);
+  });
+});
+
+describe('restore and several tabs', () => {
+  const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
+  const typed = patchIncomingCall(connected, 'yeastar|call-1', { notes: 'vpn drops', collapsed: true }, now);
+
+  it('keys storage by tenant and user', () => {
+    expect(incomingCallStorageKey('t1', 'u1')).toBe('alga.telephony.incomingCalls.t1.u1');
+    expect(incomingCallStorageKey('t1', 'u2')).not.toBe(incomingCallStorageKey('t1', 'u1'));
+  });
+
+  it('round-trips a card through a reload, keeping notes and collapsed state', () => {
+    const restored = parseStoredIncomingCalls(serializeIncomingCalls(typed), now + 5_000);
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({ state: 'connected', notes: 'vpn drops', collapsed: true });
+  });
+
+  it('drops anything unreadable, foreign-shaped or older than the retention window', () => {
+    expect(parseStoredIncomingCalls(null, now)).toEqual([]);
+    expect(parseStoredIncomingCalls('{', now)).toEqual([]);
+    expect(parseStoredIncomingCalls(JSON.stringify({ version: 99, cards: typed }), now)).toEqual([]);
+    expect(parseStoredIncomingCalls(JSON.stringify({ version: 1, cards: [{ key: 'x' }] }), now)).toEqual([]);
+    expect(parseStoredIncomingCalls(serializeIncomingCalls(typed), now + STORED_CALL_MAX_AGE_MS + 1)).toEqual([]);
+  });
+
+  it('merges another tab: the newest touch wins and a card closed there closes here', () => {
+    const theirs = patchIncomingCall(typed, 'yeastar|call-1', { notes: 'vpn drops at 4pm' }, now + 1_000);
+    expect(mergeIncomingCalls(typed, theirs)[0].notes).toBe('vpn drops at 4pm');
+    expect(mergeIncomingCalls(typed, [])).toEqual([]);
+    expect(mergeIncomingCalls([], theirs)).toHaveLength(1);
+  });
+});
+
+describe('currentIncomingCallEntry', () => {
+  it('reports the live call first and falls back to the wrap-up one', () => {
+    const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
+    expect(currentIncomingCallEntry(connected)).toMatchObject({ event: 'connected' });
+    const wrapUp = reduceIncomingCalls(connected, event('ended'), now);
+    expect(currentIncomingCallEntry(wrapUp)).toMatchObject({ event: 'ended' });
+    expect(currentIncomingCallEntry([])).toBeNull();
+  });
+
+  it('prefers a live second call over a card in wrap-up', () => {
+    const wrapUp = reduceIncomingCalls(
+      reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now),
+      event('ended'),
+      now,
+    );
+    const second = reduceIncomingCalls(wrapUp, event('ringing', { callId: 'call-2' }, '2026-09-15T10:00:28.000Z'), now);
+    expect(currentIncomingCallEntry(second as IncomingCallCardEntry[])?.call.callId).toBe('call-2');
+  });
+});
