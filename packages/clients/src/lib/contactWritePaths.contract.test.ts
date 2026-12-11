@@ -28,6 +28,7 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'shared/workflow/runtime/actions/businessOperations/clients.ts': 'CONTACT_ARCHIVED',
   'ee/server/src/lib/integrations/entra/sync/contactReconciler.ts': 'trackContactUpdates',
   'ee/server/src/lib/integrations/entra/sync/disableHandler.ts': 'trackContactUpdates',
+  'ee/server/src/lib/integrations/hudu/contactSyncCore.ts': 'queueContactCreated',
   'ee/packages/threecx/src/lib/contacts.ts': 'trackContactUpdates',
 };
 
@@ -125,6 +126,7 @@ const DIRECT_INSERT_ALLOWLIST: Record<string, string> = {
   'ee/packages/threecx/src/lib/contacts.ts': '3CX CRM create-contact. Only remaining inserter is `createContactFromThreecx` via `createContactRecord`, called by `handleThreecxCreateContact` in ee/packages/threecx/src/lib/routes/contactsHandler.ts after `authenticateThreecxRequest` (tenant slug and 3CX credential); the client is matched from the 3CX company name, no user session, so no actor. The operator completion `completeThreecxPendingContact` (a signed-in admin via packages/integrations/src/actions/integrations/telephonyActions.ts) lives in pendingContact.ts and runs createContactAs',
   'ee/temporal-workflows/src/activities/customer-tracking-activities.ts': 'tenant provisioning creates the first contact of a brand-new tenant. Called by `createCustomerContactActivity` from ee/temporal-workflows/src/workflows/shared/tenant-creation-steps.ts (Temporal tenant-creation workflow); no actor, no scope exists yet',
   'ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts': 'co-managed provisioning creates the first contact of a brand-new customer tenant. Called by `bootstrapCoManagedWorkspace` from ee/temporal-workflows/src/activities/co-managed-provisioning-activities.ts (Temporal activity); no actor',
+  'ee/server/src/lib/integrations/hudu/contactSyncCore.ts': 'Hudu person pull create. `syncHuduClientContactsCore` is session-free (see its file header) so it can run from either the manual per-client action (huduContactSyncActions.ts, actorUserId = the signed-in user) or the unattended daily tenant sync (runHuduTenantSync in tenantSync.ts, actorUserId = resolveTenantAuditUserId when no caller supplies one); createContactAs needs a full RBAC actor object the background run never has, so this path inserts via ContactModel.createContact directly and publishes queueContactCreated / trackContactUpdates itself, attributed to whichever actor id it was given',
   'shared/services/emailService.ts': 'not called by any production path (test-only helper `createEmailService`); inbound email goes through emailWorkflowActions',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': '`createClientPortalUser` (called from packages/client-portal portalInvitationActions and server UserManagement) creates a portal user and its contact, gated by `user:create` on the own client, which the seat does not hold; deliberately not moved onto the command',
 };
