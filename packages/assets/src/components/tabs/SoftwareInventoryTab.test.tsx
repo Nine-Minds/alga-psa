@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let query = '';
 vi.mock('next/navigation', () => ({
@@ -21,27 +21,65 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 const swrMutate = vi.fn(async () => undefined);
-vi.mock('swr', () => ({
-  __esModule: true,
-  default: () => ({ data: undefined }),
-  useSWRConfig: () => ({ mutate: swrMutate }),
-}));
+// A miniature SWR, so the tab's real write-access probe runs instead of being
+// stubbed out: a null key fetches nothing, any other key resolves once.
+vi.mock('swr', async () => {
+  const react: any = await import('react');
+  const React = react.default ?? react;
+  return {
+    __esModule: true,
+    default: (key: any, fetcher: any) => {
+      const [data, setData] = React.useState(undefined);
+      const serialized = key === null || key === undefined ? null : JSON.stringify(key);
+      React.useEffect(() => {
+        if (serialized === null || !fetcher) {
+          setData(undefined);
+          return;
+        }
+        let live = true;
+        Promise.resolve(fetcher())
+          .then((value: unknown) => { if (live) setData(value); })
+          .catch(() => { if (live) setData(undefined); });
+        return () => { live = false; };
+      }, [serialized]);
+      return { data };
+    },
+    useSWRConfig: () => ({ mutate: swrMutate }),
+  };
+});
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/errorHandling', async (original) => ({
   ...await original<typeof import('@alga-psa/ui/lib/errorHandling')>(),
   handleError: vi.fn(),
 }));
 
+// A native <select> stands in for the Radix-backed CustomSelect, as elsewhere in
+// this package, so the tenant-wide category can actually be changed in a test.
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  __esModule: true,
+  default: ({ id, options = [], value, onValueChange, placeholder }: any) => (
+    <select data-testid={id} aria-label={id ?? placeholder} value={value ?? ''} onChange={(event) => onValueChange(event.target.value)}>
+      {options.map((option: any) => (
+        <option key={option.value} value={option.value}>{option.label}</option>
+      ))}
+    </select>
+  ),
+}));
+
 const getAssetSoftware = vi.fn();
 const upsertAssetSoftwareEntry = vi.fn(async () => ({ software_id: 's1', installed: false }));
 const markAssetSoftwareUninstalled = vi.fn(async () => ({ uninstalled: true }));
 const updateSoftwareCatalogEntry = vi.fn(async () => undefined);
+const canWriteAssetSoftware = vi.fn(async () => ({ can_update: true }));
 vi.mock('../../actions/softwareActions', () => ({
   getAssetSoftware: (p: any) => getAssetSoftware(p),
+  canWriteAssetSoftware: (...args: any[]) => canWriteAssetSoftware(...(args as [])),
   upsertAssetSoftwareEntry: (...args: any[]) => upsertAssetSoftwareEntry(...(args as [])),
   markAssetSoftwareUninstalled: (...args: any[]) => markAssetSoftwareUninstalled(...(args as [])),
   updateSoftwareCatalogEntry: (...args: any[]) => updateSoftwareCatalogEntry(...(args as [])),
 }));
+
+import { toast } from 'react-hot-toast';
 
 import { AssetSurfaceAccessProvider } from '../../context/AssetSurfaceAccessContext';
 import { SoftwareInventoryTab } from './SoftwareInventoryTab';
@@ -58,6 +96,13 @@ const list = (software: any[], total = software.length) => ({ software, total, p
 const asset: any = { asset_id: 'a1', name: 'TAC-PC', asset_type: 'workstation', workstation: { installed_software: [] } };
 const rmmAsset: any = { ...asset, rmm_provider: 'ninjaone' };
 
+// The DataTable only shows the columns it measures as fitting, and jsdom reports
+// every element 0 wide; without a width the Actions column the write probe adds
+// would be counted as hidden.
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1200 });
+});
+
 const readOnly = (ui: React.ReactElement) => (
   <AssetSurfaceAccessProvider access={{ closedActions: ['update'], closedOperations: [], closedFields: [] }}>
     {ui}
@@ -72,6 +117,11 @@ describe('SoftwareInventoryTab', () => {
     upsertAssetSoftwareEntry.mockClear();
     markAssetSoftwareUninstalled.mockClear();
     updateSoftwareCatalogEntry.mockClear();
+    upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's1', installed: false });
+    markAssetSoftwareUninstalled.mockResolvedValue({ uninstalled: true });
+    canWriteAssetSoftware.mockClear();
+    canWriteAssetSoftware.mockResolvedValue({ can_update: true });
+    vi.mocked(toast.success).mockClear();
     swrMutate.mockClear();
   });
   afterEach(cleanup);
@@ -159,44 +209,76 @@ describe('SoftwareInventoryTab write controls', () => {
     upsertAssetSoftwareEntry.mockClear();
     markAssetSoftwareUninstalled.mockClear();
     updateSoftwareCatalogEntry.mockClear();
+    upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's1', installed: false });
+    markAssetSoftwareUninstalled.mockResolvedValue({ uninstalled: true });
+    canWriteAssetSoftware.mockClear();
+    canWriteAssetSoftware.mockResolvedValue({ can_update: true });
+    vi.mocked(toast.success).mockClear();
     swrMutate.mockClear();
   });
   afterEach(cleanup);
 
-  it('hides add, edit and remove from a reader without asset:update', async () => {
+  it('hides add, edit and remove from a seat whose update action is closed', async () => {
     render(readOnly(<SoftwareInventoryTab asset={asset} />));
     await screen.findByText('Google Chrome');
     expect(screen.queryByText('Add software')).not.toBeInTheDocument();
     expect(screen.queryByText('Edit')).not.toBeInTheDocument();
     expect(screen.queryByText('Remove')).not.toBeInTheDocument();
+    // A closed seat action is answer enough; the server is not asked.
+    expect(canWriteAssetSoftware).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The seat authority and the asset:update permission are different questions.
+   * Dispatcher, Finance and Project Manager hold asset:read without asset:update
+   * and nothing closes their update action, so only the server's own write
+   * decision keeps the controls away from them.
+   */
+  it('hides add, edit and remove from a role without asset:update on the record', async () => {
+    canWriteAssetSoftware.mockResolvedValue({ can_update: false });
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    await waitFor(() => expect(canWriteAssetSoftware).toHaveBeenCalledWith('a1'));
+    expect(screen.queryByText('Add software')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit')).not.toBeInTheDocument();
+    expect(screen.queryByText('Remove')).not.toBeInTheDocument();
+  });
+
+  it('keeps the controls hidden while the write decision is unknown', async () => {
+    canWriteAssetSoftware.mockRejectedValue(new Error('probe unavailable'));
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    await waitFor(() => expect(canWriteAssetSoftware).toHaveBeenCalled());
+    expect(screen.queryByText('Add software')).not.toBeInTheDocument();
   });
 
   it('offers add, edit and remove to an asset manager', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    expect(screen.getByText('Add software')).toBeInTheDocument();
-    expect(screen.getByText('Edit')).toBeInTheDocument();
+    expect(await screen.findByText('Add software')).toBeInTheDocument();
+    expect(await screen.findByText('Edit')).toBeInTheDocument();
     expect(screen.getByText('Remove')).toBeInTheDocument();
+    expect(canWriteAssetSoftware).toHaveBeenCalledWith('a1');
   });
 
   it('shows the RMM overwrite notice only for a device linked to an RMM', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Add software'));
+    fireEvent.click(await screen.findByText('Add software'));
     expect(await screen.findByText('Add software', { selector: 'h2, h3, [role="heading"]' })).toBeInTheDocument();
     expect(screen.queryByText(/synced from its RMM/)).not.toBeInTheDocument();
 
     cleanup();
     render(<SoftwareInventoryTab asset={rmmAsset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Add software'));
+    fireEvent.click(await screen.findByText('Add software'));
     expect(await screen.findByText(/synced from its RMM/)).toBeInTheDocument();
   });
 
   it('keeps name and publisher read-only when editing an existing title', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Edit'));
+    fireEvent.click(await screen.findByText('Edit'));
     await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
     expect(document.querySelector('input#asset-software-dialog-name')).toBeNull();
     expect(document.getElementById('asset-software-dialog-name')?.textContent).toBe('Google Chrome');
@@ -206,7 +288,7 @@ describe('SoftwareInventoryTab write controls', () => {
   it('clears the version through the explicit clear control', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Edit'));
+    fireEvent.click(await screen.findByText('Edit'));
     await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
     expect((document.getElementById('asset-software-dialog-version') as HTMLInputElement).value).toBe('125.0');
 
@@ -223,7 +305,7 @@ describe('SoftwareInventoryTab write controls', () => {
     getAssetSoftware.mockResolvedValue(list([{ ...chrome, install_date: '2026-10-15' }]));
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Edit'));
+    fireEvent.click(await screen.findByText('Edit'));
     await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
     expect((document.getElementById('asset-software-dialog-install-date') as HTMLInputElement).value).toBe('2026-10-15');
 
@@ -250,7 +332,7 @@ describe('SoftwareInventoryTab write controls', () => {
     }]));
     render(<SoftwareInventoryTab asset={rmmAsset} />);
     await screen.findByText('Microsoft Visual C++ 2015-2022 Redistributable (x64)');
-    fireEvent.click(screen.getByText('Edit'));
+    fireEvent.click(await screen.findByText('Edit'));
     await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
 
     fireEvent.change(document.getElementById('asset-software-dialog-version')!, { target: { value: '14.40.3' } });
@@ -266,7 +348,7 @@ describe('SoftwareInventoryTab write controls', () => {
   it('adds a title with the name and version the form collected', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Add software'));
+    fireEvent.click(await screen.findByText('Add software'));
     await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
 
     fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: ' Slack ' } });
@@ -274,8 +356,10 @@ describe('SoftwareInventoryTab write controls', () => {
     fireEvent.change(document.getElementById('asset-software-dialog-version')!, { target: { value: '4.2' } });
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
+    // The install date was left empty, so it is omitted rather than sent as a
+    // clear: an add has nothing to clear.
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
-      name: 'Slack', publisher: 'Slack Technologies', version: '4.2', install_date: null,
+      name: 'Slack', publisher: 'Slack Technologies', version: '4.2',
     });
     // The catalog category is tenant-wide and is not offered while adding.
     expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
@@ -284,7 +368,7 @@ describe('SoftwareInventoryTab write controls', () => {
   it('marks a title uninstalled only after the confirmation, and refreshes the summary', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Remove'));
+    fireEvent.click(await screen.findByText('Remove'));
     expect(await screen.findByText(/will be marked uninstalled on this device/)).toBeInTheDocument();
     expect(markAssetSoftwareUninstalled).not.toHaveBeenCalled();
 
@@ -305,21 +389,108 @@ describe('SoftwareInventoryTab write controls', () => {
     await waitFor(() => expect(getAssetSoftware).toHaveBeenCalledWith(expect.objectContaining({ page: 2 })));
     getAssetSoftware.mockClear();
 
-    fireEvent.click(screen.getByText('Remove'));
+    fireEvent.click(await screen.findByText('Remove'));
     const confirm = screen.getAllByRole('button', { name: 'Remove' }).at(-1)!;
     await act(async () => { fireEvent.click(confirm); });
 
     await waitFor(() => expect(getAssetSoftware).toHaveBeenCalledWith(expect.objectContaining({ page: 1 })));
   });
 
-  it('applies a changed catalog category alongside the per-device edit', async () => {
+  it('leaves the tenant-wide category alone when the edit did not touch it', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(screen.getByText('Edit'));
+    fireEvent.click(await screen.findByText('Edit'));
     await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
     expect(screen.getByText(/applies to every device with this software/)).toBeInTheDocument();
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
     // Unchanged category: no tenant-wide catalog write.
     expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
+  });
+
+  it('writes the catalog category once the edit changes it, beside the per-device fields', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByTestId('asset-software-dialog-category'), { target: { value: 'Security' } });
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
+      software_id: 's1', version: '125.0', install_date: null,
+    });
+    expect(updateSoftwareCatalogEntry).toHaveBeenCalledWith('s1', { category: 'Security' });
+  });
+
+  it('clears the catalog category when the edit picks uncategorized', async () => {
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByTestId('asset-software-dialog-category'), { target: { value: '__none__' } });
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(updateSoftwareCatalogEntry).toHaveBeenCalledWith('s1', { category: null });
+  });
+
+  /**
+   * Adding a title the device already has edits that install. An empty version
+   * field must not be read as "clear it": an add has nothing to clear, and the
+   * confirmation has to say what actually happened.
+   */
+  it('keeps the stored fields when an add lands on a title the device already has', async () => {
+    upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's1', installed: false });
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Add software'));
+    await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
+
+    fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: 'Google Chrome' } });
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', { name: 'Google Chrome', publisher: null });
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Software updated');
+  });
+
+  it('reports a newly added title as added', async () => {
+    upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's9', installed: true });
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Add software'));
+    await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
+
+    fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: 'Slack' } });
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Software added');
+  });
+
+  /**
+   * A refusal that slipped past the hidden controls (a role changed under an
+   * open page) must not put an English sentence in a translated dialog: only a
+   * message the boundary localized is shown as it stands.
+   */
+  it('shows the localized refusal, and its own copy for an unlocalized one', async () => {
+    upsertAssetSoftwareEntry.mockResolvedValue({
+      permissionError: 'Keine Berechtigung, die Software dieses Geräts zu ändern.',
+      messageKey: 'msp/assets:softwareInventoryTab.errors.updateDenied',
+    } as any);
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+    expect(await screen.findByText('Keine Berechtigung, die Software dieses Geräts zu ändern.')).toBeInTheDocument();
+
+    cleanup();
+    upsertAssetSoftwareEntry.mockResolvedValue({ actionError: 'version must be at most 100 characters' } as any);
+    render(<SoftwareInventoryTab asset={asset} />);
+    await screen.findByText('Google Chrome');
+    fireEvent.click(await screen.findByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+    expect(await screen.findByText('Could not save this software entry.')).toBeInTheDocument();
+    expect(screen.queryByText('version must be at most 100 characters')).not.toBeInTheDocument();
   });
 });

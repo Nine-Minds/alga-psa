@@ -8,6 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { AssetSoftwareDisplayItem, SoftwareCategory } from '@alga-psa/types';
+import { localizedActionErrorText } from '../../actions/assetActionErrors';
 
 /** Catalog category sentinel for "no category"; CustomSelect values are strings. */
 const UNCATEGORIZED = '__none__';
@@ -129,9 +130,10 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
           : {}),
       });
     } catch (cause) {
-      setError(cause instanceof Error
-        ? cause.message
-        : t('softwareInventoryTab.dialog.errors.saveFailed', { defaultValue: 'Could not save this software entry.' }));
+      // Only a localized server sentence is shown verbatim; anything else would
+      // put English (or driver prose) in a translated dialog.
+      setError(localizedActionErrorText(cause)
+        ?? t('softwareInventoryTab.dialog.errors.saveFailed', { defaultValue: 'Could not save this software entry.' }));
       setIsSubmitting(false);
       return;
     }

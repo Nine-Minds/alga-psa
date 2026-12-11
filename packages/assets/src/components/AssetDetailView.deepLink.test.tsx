@@ -21,7 +21,12 @@ const getAssetSoftware = vi.fn(async ({ search }: { search?: string }) => {
   const software = all.filter((sw) => !search || sw.name.toLowerCase().includes(search.toLowerCase()));
   return { software, total: software.length, page: 1, limit: 50 };
 });
-vi.mock('../actions/softwareActions', () => ({ getAssetSoftware: (p: any) => getAssetSoftware(p) }));
+// This case is about reading the drilled-to list: the tab's write probe answers
+// no, so the table keeps its read-only columns.
+vi.mock('../actions/softwareActions', () => ({
+  getAssetSoftware: (p: any) => getAssetSoftware(p),
+  canWriteAssetSoftware: async () => ({ can_update: false }),
+}));
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(query),

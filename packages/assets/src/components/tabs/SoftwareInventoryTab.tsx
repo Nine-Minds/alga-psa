@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useSWRConfig } from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import { Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -24,6 +24,7 @@ import { useFormatYmd } from '@alga-psa/ui/lib/i18n/useFormatYmd';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import {
+  canWriteAssetSoftware,
   getAssetSoftware,
   markAssetSoftwareUninstalled,
   updateSoftwareCatalogEntry,
@@ -47,6 +48,30 @@ const ALL_CATEGORIES = 'All';
 type Row = AssetSoftwareDisplayItem & { id: string };
 
 /**
+ * May this user write this asset's software list? Two independent authorities
+ * have to agree, so both are asked:
+ *
+ *  - the seat authority, which closes whole actions for a seat class whatever
+ *    its role grants (read-only client technicians), and
+ *  - the asset:update permission on this record, which the server's write
+ *    boundary decides. The default Dispatcher, Finance and Project Manager
+ *    roles hold asset:read without asset:update, so without this probe they
+ *    were offered Add/Edit/Remove controls whose every save was refused.
+ *
+ * Unknown counts as "no": the controls never appear and then vanish.
+ */
+function useAssetSoftwareWriteAccess(assetId: string, seatAllowsUpdate: boolean): boolean {
+  const { data } = useSWR(
+    seatAllowsUpdate && assetId ? ['asset', assetId, 'software-write-access'] : null,
+    async () => {
+      const outcome = await canWriteAssetSoftware(assetId);
+      return (outcome as { can_update?: boolean } | null)?.can_update === true;
+    },
+  );
+  return seatAllowsUpdate && data === true;
+}
+
+/**
  * Software installed on one asset, read from the normalized asset_software
  * table — the same source as the client-level Software view, so a drill from
  * there (?software=<title>) lands on the rows it listed, whichever RMM wrote them.
@@ -59,7 +84,8 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
   const { t } = useTranslation('msp/assets');
   const formatYmd = useFormatYmd();
   const { mutate } = useSWRConfig();
-  const { canUpdate } = useAssetSurfaceControls();
+  const { canUpdate: seatAllowsUpdate } = useAssetSurfaceControls();
+  const canUpdate = useAssetSoftwareWriteAccess(asset.asset_id, seatAllowsUpdate);
   const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState(() => searchParams?.get('software') ?? '');
   const [search, setSearch] = useState(() => (searchParams?.get('software') ?? '').trim());
@@ -113,7 +139,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
 
   const handleSubmit = useCallback(async (values: AssetSoftwareDialogValues) => {
     const target = editing;
-    unwrapAssetActionResult(await upsertAssetSoftwareEntry(
+    const saved = unwrapAssetActionResult(await upsertAssetSoftwareEntry(
       asset.asset_id,
       target
         // An existing install is edited by its catalog id. Re-deriving the
@@ -124,14 +150,19 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         : {
           name: values.name,
           publisher: values.publisher,
-          version: values.version,
-          install_date: values.install_date,
+          // An add has nothing to clear, so an empty field is omitted instead
+          // of sent as null: adding a title this device already has keeps what
+          // is stored for it rather than wiping the version silently.
+          ...(values.version !== null ? { version: values.version } : {}),
+          ...(values.install_date !== null ? { install_date: values.install_date } : {}),
         },
     ));
     if (target && values.category !== undefined && values.category !== target.category) {
       unwrapAssetActionResult(await updateSoftwareCatalogEntry(target.software_id, { category: values.category }));
     }
-    toast.success(target
+    // An add that landed on a title the device already had edited that install:
+    // say so rather than claim an addition that never happened.
+    toast.success(target || !saved.installed
       ? t('softwareInventoryTab.success.updated', { defaultValue: 'Software updated' })
       : t('softwareInventoryTab.success.added', { defaultValue: 'Software added' }));
     setDialogMode(null);
