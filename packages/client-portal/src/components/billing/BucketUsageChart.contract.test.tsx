@@ -5,9 +5,13 @@ import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BucketUsageChart from './BucketUsageChart';
+import { countryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import type { ClientBucketUsageResult } from '@alga-psa/client-portal/actions';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  // The period chip goes through usePortalDateFormatter, which reads the
+  // language and the client's country from here.
+  useFormatters: () => ({ locale: 'en', dateFormat: countryDateFormat('US') }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
       if (!fallback) return key;
@@ -61,8 +65,8 @@ describe('BucketUsageChart remaining-first meter', () => {
     expect(
       screen.getByText('7.0 hours left of 22.0 (incl. 2.0 rollover)')
     ).toBeInTheDocument();
-    // Period chip
-    expect(screen.getByText('1/1/2026 – 2/1/2026')).toBeInTheDocument();
+    // Period chip, in the client country's shape (US here)
+    expect(screen.getByText('01/01/2026 – 02/01/2026')).toBeInTheDocument();
   });
 
   it('T161: omits the rollover clause when there is no rollover', () => {
