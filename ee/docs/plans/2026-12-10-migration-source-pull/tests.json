@@ -264,5 +264,18 @@
       "F071"
     ],
     "implemented": true
+  },
+  {
+    "id": "T026",
+    "commitGroup": "C03",
+    "description": "DB integration against a real database and the real local storage provider: a pull killed after a part object is stored, after the row records it, between feeds and before the hand-off each resume into a complete copy \u2014 every part named in source_file_ids, the assembled feeds byte-identical to an uninterrupted pull with one CSV header, and no orphan object left; a resumed attempt that fails before the sink opens keeps the recorded parts; a stale attempt that wakes up after a newer one took the row overwrites nothing; cancel and the retention sweep publish no document event; and a swept pull\u2019s Try again starts from the check",
+    "featureIds": [
+      "F033",
+      "F037",
+      "F038",
+      "F039",
+      "F041"
+    ],
+    "implemented": true
   }
 ]

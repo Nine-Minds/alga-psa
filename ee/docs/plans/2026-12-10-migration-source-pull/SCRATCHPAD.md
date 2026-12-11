@@ -642,6 +642,91 @@ package, not from memory —
   both tables are already dropped. The rollback is schema-only, guarded by a
   suite that reads the migration as source.
 
+## What the fourth review found (2026-12-11)
+
+The unrecoverable-import defect it opened with — a preflight that blocked a
+whole import on one location without an address — is not this branch's: it lives
+in `MigrationPlanner.blockRecords` on main and is fixed by PR #4742, which this
+branch does not touch. That PR was still open at the time of writing, so this
+branch carries the merge of `origin/main` at `0076db178c` and not #4742; merge
+main again once it lands.
+
+- **A killed pull lost the parts it had stored.** The checkpoint was written on
+  every flush, but the list of part objects only at completion or failure — so a
+  worker killed mid-pull left a row saying "resume `TicketsView` at part five"
+  with no record of parts one to four. The retry stored part five onward, and
+  the hand-off named only what that attempt held: the import read a feed with
+  four parts missing and nothing downstream could tell. The two are one fact
+  now. The sink reports its series to the handler *before* the puller is told a
+  part flushed, every progress write carries `storedParts`, and a checkpoint is
+  only ever persisted in the same `UPDATE` as the objects it points past. Three
+  consequences fell out of that:
+  - `failPull` no longer writes the series at all. It used to restate it from
+    whatever the attempt held, so a failure *before* the sink existed (a removed
+    connection, a refused address) replaced a full list with an empty one.
+  - Every write an attempt makes is guarded on its own `attemptId`, not just on
+    the state, so a stalled attempt that wakes up late inside a row a newer one
+    owns writes nothing instead of overwriting the newer checkpoint and parts.
+  - Before the hand-off, `missingStoredParts` checks that every feed the pull
+    reports stored has its whole part series named. A hole fails the job with
+    `source_pull_incomplete` (a twelfth pull failure code), discards the parts
+    and restarts from the check, because an incomplete series cannot be resumed
+    from — the hole is in what is already stored.
+- **An object stored just before a crash was unreachable.** Part names are
+  deterministic per feed and part, but not unique per job, so an unrecorded
+  object could not be told from another job's. Each part now carries
+  `{ migrationJobId, migrationPullPart }` in its file-store metadata; an attempt
+  sweeps its own unrecorded objects before it writes anything, and the retention
+  sweep reads the same metadata, so a pull killed between the object and the row
+  leaves nothing permanent behind.
+- **Pull parts left through the document path.** The sink deleted an object with
+  `StorageService.deleteFile`, which publishes `DOCUMENT_DELETED` — a workflow
+  trigger and a search-index removal for a file no document ever referred to,
+  on every cancel, supersede and sweep. All three paths (and the abandoned
+  upload sweep, which had its own copy) now call
+  `deleteMigrationSourceObject`: provider plus file store, one function, no
+  event.
+- **The retention sweep left the checkpoint behind.** It emptied `storedParts`
+  and kept the position, which is a claim to hold objects it had just deleted;
+  Try again then resumed into feeds whose bytes were gone and imported a
+  fraction of the account without saying so. Both are cleared in one update, and
+  `pullResumeIsIntact` makes a resume conditional on the checkpoint *and* its
+  parts — a checkpoint alone starts from the check. `storedFeedPartGaps` does
+  the same job for a finished copy: a job whose file list is short of a feed's
+  series is pulled again rather than converted again, and its `source_file_ids`
+  is dropped with the claim.
+- **The job detail cost a query per source file.** `migrationJobSourceFiles`
+  called `StorageService.getFileMetadata` in a loop, up to sixty-four times, on
+  a detail the job page polls every three seconds — for a list only a pulled job
+  shows. One `whereIn` over `external_files`, and only for `source_origin =
+  'pull'`, so an uploaded job's poll costs exactly what it did before pulls
+  existed.
+- Smaller: the check's stored `feeds[].message` is scrubbed before it is written
+  (FR18); the saved-connections table renders the descriptors' own labels and
+  choice labels instead of field names (`baseUrl`, `trustServerCertificate`);
+  the dead `revealed` state is gone from `MigrationConnectForm`; and the
+  worker/server settings drift is documented where the settings are read and in
+  `docs/reference/amp/adding-a-source.md` — the worker's `MIGRATION_PULL_*`
+  values are the ones a pull obeys, the server's are what the dialog describes,
+  so both deployments must carry the same ones.
+
+### Evidence for the crash boundaries (2026-12-11)
+
+`migrationPullCrashResume.db.test.ts` runs the real handler against the slot's
+PostgreSQL (a migrated database of its own) and the real local storage
+provider — no stubbed knex, which is why three rounds of green unit tests
+missed the defect above. It kills an attempt at four boundaries (after the
+object is stored and before the row update, after the row update, between
+feeds, inside `completePull`), runs a second attempt, and compares the
+assembled feed files byte for byte with an uninterrupted pull, including a CSV
+feed with exactly one header. It also covers a resumed attempt that fails
+before the sink opens, two overlapping attempts, cancel and sweep publishing no
+document event, and sweep-then-Try-again restarting from the check.
+
+Still unproven by any automated test, as before: the real SQL Server TDS 8.0
+handshake and ConnectWise's physical column names. Those need the operator's
+acceptance pull.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new
