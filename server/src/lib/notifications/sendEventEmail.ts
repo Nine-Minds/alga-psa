@@ -114,6 +114,23 @@ export function extractProviderErrorLogFields(error: unknown): {
   return { errorCode, status, requestId };
 }
 
+/** Which context value a quoted comment's rendered body is read from by the template. */
+export type QuotedCommentTarget = 'comment' | 'ticket.resolution';
+
+/** Puts a prepared quoted body (and its withheld-file edits) where the template reads it from. */
+export function writeQuotedCommentBody(
+  context: Record<string, unknown>,
+  target: QuotedCommentTarget,
+  body: { html: string; text: string },
+): Record<string, unknown> {
+  if (target === 'ticket.resolution') {
+    const ticket = (context.ticket && typeof context.ticket === 'object' ? context.ticket : {}) as Record<string, unknown>;
+    return { ...context, ticket: { ...ticket, resolution: body.html } };
+  }
+  const comment = (context.comment && typeof context.comment === 'object' ? context.comment : {}) as Record<string, unknown>;
+  return { ...context, comment: { ...comment, content: body.html, html: body.html, text: body.text, plainText: body.text } };
+}
+
 interface ReplyMarkerPayload {
   token: string;
   ticketId?: string;
@@ -147,6 +164,13 @@ export interface SendEmailParams {
   notificationSubtypeId?: number;
   /** Source publication when a bundle notification replies to a different ticket. */
   commentSource?: { ticketId: string; commentId: string };
+  /**
+   * Which comment this message quotes, and which context value holds its rendered body. Set it
+   * and the send prepares that comment's files for this recipient — the comment email, the close
+   * email (whose `ticket.resolution` is a comment) and the board reply emails all quote one.
+   * Deliberately separate from `replyContext.commentId`, which decides reply threading.
+   */
+  quotedComment?: { ticketId: string; commentId: string; contextTarget: QuotedCommentTarget };
   replyContext?: {
     ticketId?: string;
     projectId?: string;
@@ -536,10 +560,13 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     // correct for the HTML body only.
     const subjectTemplate = Handlebars.compile(emailSubject, { noEscape: true });
 
-    const attachmentCommentId = isTicketCommentTemplate(params.template)
-      ? params.commentSource?.commentId || params.replyContext?.commentId : undefined;
-    const attachmentTicketId = params.commentSource?.ticketId || params.replyContext?.ticketId;
-    if (isTicketCommentTemplate(params.template) && params.commentSource) {
+    const commentTemplate = isTicketCommentTemplate(params.template);
+    const quotedTarget: QuotedCommentTarget = params.quotedComment?.contextTarget ?? 'comment';
+    const attachmentCommentId = params.quotedComment?.commentId
+      ?? (commentTemplate ? params.commentSource?.commentId || params.replyContext?.commentId : undefined);
+    const attachmentTicketId = params.quotedComment?.ticketId
+      ?? params.commentSource?.ticketId ?? params.replyContext?.ticketId;
+    if (commentTemplate && params.commentSource) {
       const destinationTicketId = params.replyContext?.ticketId;
       // Bundling shares public updates, not document permissions. Recheck the
       // destination and source on every retry before preparing source files.
@@ -564,31 +591,39 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       managedCommentDelivery = Boolean(await db.table('ticket_comment_attachments').where({ comment_id: attachmentCommentId }).first());
       if (managedCommentDelivery) {
         // Recheck persisted visibility on each queued attempt, never trust an old event payload.
+        let quotable = true;
         if (!await isPublicAttachmentComment(knex, params.tenantId, attachmentCommentId, attachmentTicketId)) {
           const current = await db.table('comments').where({ comment_id: attachmentCommentId, ticket_id: attachmentTicketId }).first();
           const staffRecipient = await db.table('users').where({ user_type: 'internal', is_inactive: false })
             .whereRaw('lower(email) = ?', [params.to.trim().toLowerCase()]).first();
           // Preserve staff text notifications; never send private files or stale
           // public-event content to a customer after a visibility change.
-          if (!current || current.deleted_at || current.publish_state !== 'published' || !staffRecipient) return;
+          if (!current || current.deleted_at || current.publish_state !== 'published' || !staffRecipient) quotable = false;
+          // A comment email IS the quoted comment, so there is nothing left to send. A close or
+          // board notification is a message in its own right: it loses the quote, not the send.
+          if (!quotable && commentTemplate) return;
         }
-        const service = TenantEmailService.getInstance(params.tenantId);
-        const capabilities = await service.getAttachmentCapabilities();
-        const prepared = await prepareCommentAttachmentEmail({
-          db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
-          commentId: attachmentCommentId, recipient: params.to,
-          supportsAttachments: capabilities.supportsAttachments,
-          blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
-          maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
-          // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
-          baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
-        });
-        if (prepared.downloadLinks.length) attachmentDownloadText = '\nDownload attachments within one hour (verify the recipient email; no portal account required):\n' + prepared.downloadLinks.join('\n');
-        params = { ...params, attachments: prepared.attachments, context: {
-          ...params.context,
-          comment: { ...(params.context.comment as Record<string, unknown> || {}),
-            content: prepared.html, html: prepared.html, text: prepared.text, plainText: prepared.text },
-        } };
+        if (quotable) {
+          const service = TenantEmailService.getInstance(params.tenantId);
+          const capabilities = await service.getAttachmentCapabilities();
+          const prepared = await prepareCommentAttachmentEmail({
+            db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
+            commentId: attachmentCommentId, recipient: params.to,
+            supportsAttachments: capabilities.supportsAttachments,
+            blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
+            maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
+            // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
+            baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
+          });
+          if (prepared.downloadLinks.length) attachmentDownloadText = '\nDownload attachments within one hour (verify the recipient email; no portal account required):\n' + prepared.downloadLinks.join('\n');
+          // The prepared body is rebuilt from the comment row, never from the queued payload, so
+          // it supersedes the caller's own rendering of the same text and its inline parts.
+          params = { ...params, attachments: prepared.attachments,
+            context: writeQuotedCommentBody(params.context, quotedTarget, { html: prepared.html, text: prepared.text }) };
+        } else {
+          params = { ...params, attachments: [],
+            context: writeQuotedCommentBody(params.context, quotedTarget, { html: '', text: '' }) };
+        }
       }
     }
 
@@ -606,7 +641,10 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       const projectedTicket = params.context.ticket as Record<string, unknown> | undefined;
       if (isTicketCommentTemplate(params.template) && projectedTicket?.title) params = { ...params, subject: `New Comment on Ticket: ${projectedTicket.title}` };
       if (projectCoManagedNotificationSnapshot(sponsorRedactions, { commentContent: '', commentPreview: '' }).conversationSuppressed) {
-        params = { ...params, attachments: [], context: { ...params.context, comment: { content: '', html: '', text: '', plainText: '', rawContent: null, author: 'A team member' } } };
+        // A suppressed conversation keeps no quoted body and no files of it, wherever it sat.
+        params = { ...params, attachments: [], context: writeQuotedCommentBody(
+          { ...params.context, comment: { content: '', html: '', text: '', plainText: '', rawContent: null, author: 'A team member' } },
+          quotedTarget, { html: '', text: '' }) };
         attachmentDownloadText = '';
       }
     }
@@ -698,7 +736,10 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     const processor = new StaticTemplateProcessor(subject, html, text);
     // One claim protocol, two ledgers: base's comment-attachment ledger, or the ledger a co-managed
     // caller named in `params.delivery`.
-    const claim = resolveDeliveryClaim(params, managedCommentDelivery ? attachmentCommentId : undefined);
+    // Only a comment email claims a comment's delivery row. A close or board email that quotes the
+    // same comment must not: an already-`sent` row would silently drop it (a resolution mailed
+    // first and the ticket closed later, or a ticket reopened and closed again).
+    const claim = resolveDeliveryClaim(params, commentTemplate && managedCommentDelivery ? attachmentCommentId : undefined);
     const ledgered = claim !== null;
     const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
       finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
