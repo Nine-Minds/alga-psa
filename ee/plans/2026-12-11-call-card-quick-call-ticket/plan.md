@@ -1,0 +1,229 @@
+# Incoming-call card and quick call ticket (#alga-2026-0003510)
+
+Everything a technician needs while on the phone: the card survives the answer, finds the right
+person, links the call to a ticket, and offers one compact screen that creates the ticket, logs the
+time and closes it.
+
+All changes are **provider-neutral**. The card state machine, the payload builder, the claims table,
+the auto-ticket policy and the quick form key on the canonical call model (`provider` +
+`providerCallId` + number + direction), never on 3CX/Yeastar specifics, so the planned Zoom Phone
+integration inherits every behaviour with no new UI work.
+
+No customer names anywhere: this ticket number only.
+
+---
+
+## 0. Binding plan-review additions (A–L)
+
+These came from the plan review and **win wherever they differ from the phases below**.
+
+**A. A suppressed automatic ticket must never be lost.** Skipping the auto ticket while a claim is
+pending is not enough: if the agent closes the tab, cancels, or the claim expires, that call would
+end with no ticket. So hangup that finds a pending claim marks the call record
+`auto_ticket_state = 'deferred'` (new column) and a re-check runs at the claim's expiry; explicit
+cancel runs the same re-check immediately. The re-check creates the automatic ticket when the call
+still has none and the policy still wants one. It is idempotent and safe against a late Save:
+`autoCreateTicketForCall` now takes the call record `FOR UPDATE` and compare-and-sets
+`ticket_id` only where it is still null, so exactly one ticket exists in every interleaving.
+
+**B. The number+user+time fallback (3CX) must not swallow the next call.** A claim belongs to one
+call. Besides provider/number/user, the claim carries `ring_at` and matching requires the call
+record's `started_at` to sit inside `CLAIM_CALL_WINDOW_MS` of it (clock-skew tolerance included). A
+claim is consumed once (`status` moves off `pending` under the same transaction). If two claims or
+two call records are plausible, we do not guess: no suppression, the automatic ticket is created.
+
+**C. Saving is several steps.** Ticket → call link → time entry → close. If a later step fails after
+the ticket exists, the form stays open, shows the created ticket number and what failed, and retries
+**only the remaining steps**. One idempotency key per form instance (`claim_id`) means a second
+click or a retry can never create a second ticket: the claim already carries `ticket_id` and the
+save switches to "use existing ticket". Save-and-close refused by close rules leaves an open ticket
+and says why.
+
+**D. Wrap-up.** An answered call's card stays after hangup even with no notes, until the agent
+closes it or `WRAP_UP_IDLE_MS` (10 min) passes with no interaction. A call that rang here and ended
+without being answered here (missed, or a ring-group colleague took it) closes as today — unless
+notes were typed. If `ended` never arrives, the timer caps at `MAX_CALL_DURATION_MS` (4 h), the card
+shows the call as finished, and the quick form never prefills hours of time.
+
+**E. Several tabs.** The card shows in every tab. Close, notes, picked party and collapsed state
+travel through a `storage` event, so tabs stay in step, and the claim is opened once per call: the
+claim open is keyed on (tenant, provider, provider_call_id) with a unique index, so a second tab
+re-uses the first tab's claim instead of creating one. Stored state holds customer names and notes,
+so it is keyed by tenant+user, cleared on sign-out/identity change, and expires.
+
+**F. The server never trusts ids from the browser.** Picked contact, client, ticket and claim are
+re-checked for tenant **and** the agent's client access on every action. A number that matches
+somebody the agent may not see yields `status: 'restricted'`: no name, and **no** "Create contact"
+button (that would mint a duplicate) — the card says the caller could not be shown.
+
+**G. Missed calls.** Do **not** simply drop `Math.max(1, …)`. An answered call under 30 s still
+counts 1 minute. Only a zero-length or missed call gets no duration. Readers accept an empty
+duration. No backfill of old rows.
+
+**H. `auto_ticket_directions`.** `null` = all matched calls (today's behaviour), `[]` = none.
+Re-checking all three boxes need not restore `null`. An outbound call placed with a ticket intent
+keeps its current behaviour (the intent already files it on a ticket).
+
+**I. The number link is not enterprise-only.** `/msp/call` works with no phone provider connected
+and in every edition where tickets exist, so it is not mounted behind the (EE-only) incoming-call
+surface. A ticket made from the link also writes a claim, so a tenant using the link together with
+3CX/Yeastar still gets one ticket. The number is rendered back as text only and length-bounded.
+
+**J. Registration.** `telephony_call_ticket_claims` and the new columns are registered in
+`tenantTableManifest`, `tenantTableMetadata`, `tenantTableForeignKeys`, `migrations/utils/tenantDb.cjs`,
+the tenant-deletion ordered list and the golden counts. Composite `(tenant, claim_id)` key,
+Citus-distributed by tenant. Lifecycle: claims are kept by convention (auditable) on ticket delete
+or merge, client merge and user deletion — `clientMergePlan` re-points `client_id`, and the sweep
+purges claims older than `CLAIM_RETENTION_DAYS` (7). `OPERATIONAL_WRITE_TABLES`: the claim is
+written by the same agent action that creates the ticket, which is already refused for a read-only
+co-managed workspace; the claim insert is therefore best-effort and the table follows the
+`telephony_call_intents` precedent of staying off the positive list, so opening the form stays a
+read.
+
+**K. Locales.** Every new string lands in all 11 locales (de, en, es, fr, it, nl, pl, pt, sv, xx,
+yy) for every namespace touched (`msp/core`, `msp/integrations`, `common`). `package-lock.json` is
+dirty from slot provisioning and is not committed.
+
+**L. One commit series per phase**, each verified before the next. Race tests run against the slot's
+real database. Browser check covers ring → answer → notes → navigation → reload → hangup → save, a
+second call during the first, an ambiguous number, and the link signed out. The Temporal worker and
+hocuspocus:1234 must run in the slot or the card never appears — a setup problem, not a product bug.
+
+---
+
+## PHASE 1 — Card lifecycle + auto-ticket suppression (scopes 1 + 4)
+
+### 1.1 Per-call state machine
+
+`packages/notifications/src/hooks/incomingCall.ts` keeps a **list** of entries, identity
+`provider + callId`:
+
+| event | from | to |
+| --- | --- | --- |
+| `ringing` | — | `ringing` (dropped when older than `INCOMING_CALL_MAX_AGE_MS`) |
+| `connected` | `ringing`/absent | `connected`, `connectedAt` stamped, payload kept |
+| `ended` | `connected` | `wrapUp` (D: kept even with no notes) |
+| `ended` | `ringing` | removed, unless notes were typed → `wrapUp` |
+
+Stale-ring expiry applies only to `ringing`. A second ring during an active call is appended, so the
+first card is never evicted. `IncomingCallPayload` grows `provider`; the Yeastar handler stops
+borrowing the 3CX event type.
+
+### 1.2 Persistence and several tabs
+
+`useInternalNotifications` persists the list (payload, notes, collapsed, picked party, claim id) to
+`localStorage` under `alga.telephony.incomingCalls.<tenant>.<userId>`, restores on mount, and listens
+for `storage` so every tab stays in step. Entries expire by `receivedAt`; the key is cleared when the
+identity changes or the socket reports `unauthorized` (sign-out). The 60 s auto-close stays for pure
+rings and is dropped once connected; wrap-up uses `WRAP_UP_IDLE_MS`.
+
+### 1.3 Card UI
+
+Running timer from `connectedAt` (capped, D), notes textarea, collapse/expand with keyboard and
+`aria-expanded`/`aria-controls`, explicit close, confirmation before discarding non-empty notes.
+Cards stack bottom-right.
+
+### 1.4 Claims and the race
+
+New migration `create_telephony_call_ticket_claims`:
+
+```
+tenant, claim_id, provider, provider_call_id (nullable), phone_number_e164,
+user_id, contact_id, client_id, ticket_id (nullable),
+status pending|linked|cancelled|expired, source card|link,
+ring_at, created_at, expires_at (+30 min), settled_at, updated_at
+primary key (tenant, claim_id)
+unique (tenant, provider, provider_call_id) where provider_call_id is not null and status = 'pending'
+```
+
+Plus `telephony_call_records.auto_ticket_state` (`null|deferred|done|skipped`).
+
+Writes: opening the quick form / New ticket inserts (or re-uses, E) a pending claim; saving sets
+`ticket_id` + `linked`; cancel sets `cancelled` and triggers the re-check (A).
+
+Reads: `ingestCanonicalCall` resolves an inbound claim exactly like `resolvePendingCallIntent` —
+exact `provider_call_id` first (Yeastar), else a *single* unambiguous claim by number + window (B,
+3CX hashes its ReportCall id) — and stamps `ticket_id` at insert.
+`autoCreateTicketForCall` locks the record `FOR UPDATE`, skips when an unexpired pending claim
+matches and records `deferred`. The re-check (fanout job `sweep-telephony-deferred-auto-tickets`,
+plus the inline call on cancel) creates the ticket for any deferred record whose claim is no longer
+pending and that still has no ticket.
+
+### 1.5 Tests
+
+Reducer: ringing, connected, ended, second call, stale events, reload restore, notes retention,
+cross-tab merge. DB: card-first, hangup-first, hangup-mid-form, duplicate hangup delivery, cancel
+re-check, two calls from one number ten minutes apart with a hand-made ticket for the first (B).
+
+---
+
+## PHASE 2 — Find the right person, link to a ticket (scopes 2 + 3)
+
+`createIncomingCallLookups` / `buildIncomingCallPayload` move from `packages/jobs` into
+`packages/telephony/src/services/incomingCallPayload.ts` (shared, provider-neutral). The payload
+carries `match.candidates` for ambiguous numbers, and candidates/tickets/interactions are filtered
+by the target agent's client access via `resolveReadableScope`, so the broadcast never contains a
+record the agent could not open. A number that matches only invisible records broadcasts
+`matchStatus: 'restricted'` (F).
+
+Card: candidate picker for ambiguous numbers (picking reloads contact/client/tickets/interactions
+for that party through a server action and persists the choice on the claim, which is what the
+journaled call links to); a search field over contacts, clients and tickets through the existing
+`searchAppTypeaheadAction`, up front when unmatched/ambiguous/restricted and behind "Not this
+person?" when matched; "Save this number to the contact" as an explicit button on the existing
+contact update path; "Link to existing ticket" writes the claim with `ticket_id` so the interaction
+and notes land there.
+
+---
+
+## PHASE 3 — Quick call ticket form + softphone link (scopes 5 + 6)
+
+`QuickCallTicketForm` (compact, one screen) is composed at server level so telephony keeps no static
+import of tickets/scheduling: client + contact prefilled, title, description seeded with the card
+notes, board/priority/status pickers, assigned-to defaulting to the current user, a time-entry
+section prefilled from talk time (editable) rendered only with `time_entry:create`, Save and
+Save-and-close. It calls the existing `addTicket`, `saveTimeEntry` and `updateTicketWithCache`
+(close status → `enforceTicketCloseRules`) — no second ticket-creation path. Step-wise retry and the
+single idempotency key per C.
+
+`/msp/call?number=…&callId=…&direction=…&provider=…`: sign-in enforced by the msp layout (returnTo
+preserved); the number is parsed tolerantly (a raw `+` arrives as a space → restored when the rest is
+digits; malformed rejected; `anonymous`/empty → unknown-caller UI; length bounded); resolved with
+`matchCallParty`; renders the same form with the candidate picker / search. Strictly read-and-prefill:
+a GET writes nothing. Settings gain a "Softphone link" card with the URL template and a copy button,
+visible with no provider connected (I).
+
+---
+
+## PHASE 4 — Auto-ticket call-type policy + smaller fixes (scopes 7 + 8)
+
+`telephony_providers.auto_ticket_directions jsonb null` — `null` = all matched calls (no backfill,
+existing tenants unchanged), `[]` = none (H). Provider state readers/writers expose it;
+`runTelephonyAutoTicketTail` receives the ingested call's direction and filters
+answered-incoming / missed / outgoing; the 3CX, Yeastar and Teams settings cards grow three
+checkboxes under the existing toggle.
+
+Smaller fixes:
+
+- card interactions become buttons that open the interaction in a drawer the provider mounts itself
+  (the shell sits above `DrawerProvider`);
+- missed-call duration: the 1-minute floor applies only to an answered call with a non-zero
+  duration; missed/zero-length journals no duration, the Teams mapper emits `0` for missed, and the
+  quick form never prefills time from a missed call (G);
+- `CallLink`: distinct recognizable icons per provider, collapsing into one call button with a menu
+  when several are enabled; the button is disabled while a call is in flight and briefly after
+  success;
+- ticket phone: `getConsolidatedTicketData` attaches the contact's phone numbers (default first) and
+  resolves the client's default-location phone for the fallback; `TicketProperties` and
+  `ticketCallPhone` show the contact's number first and label whose number it is.
+
+---
+
+## Out of scope
+
+New phone providers; answering calls from AlgaPSA where the PBX has no API for it (Yeastar); call
+recording changes; the mobile app.
+
+## Operator actions
+
+None. No production mutations are part of this plan.
