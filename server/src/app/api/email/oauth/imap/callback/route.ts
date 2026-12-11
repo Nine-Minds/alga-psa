@@ -12,6 +12,7 @@ import {
 } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { getImapOauthAuthorizationCredentials } from '@alga-psa/shared/services/email/imapOauthToken';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
+import { hasPermission } from '@/lib/auth/rbac';
 import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
 
 export async function GET(request: NextRequest) {
@@ -75,6 +76,27 @@ export async function GET(request: NextRequest) {
 
     if (!provider) {
       return NextResponse.json({ error: 'IMAP provider not found' }, { status: 404 });
+    }
+
+    // Consume before any token exchange. The tenant and nonce predicates make
+    // this a tenant-local compare-and-set: exactly one concurrent callback wins.
+    const consumedRows = await db.table('email_oauth_grants')
+      .where({ tenant, nonce: state.nonce, consumed_at: null })
+      .where('expires_at', '>', knex.fn.now())
+      .update({ consumed_at: knex.fn.now() })
+      .returning('*');
+    const grant = consumedRows[0];
+    if (!grant || grant.tenant !== state.tenant || grant.provider_id !== state.providerId ||
+        grant.initiated_by_user_id !== state.userId || grant.redirect_uri !== state.redirectUri ||
+        grant.purpose !== state.purpose) {
+      return NextResponse.json({ error: 'Invalid or already-used OAuth state' }, { status: 400 });
+    }
+
+    const initiatingUser = await db.table('users')
+      .where({ user_id: grant.initiated_by_user_id, user_type: 'internal', is_inactive: false })
+      .first();
+    if (!initiatingUser || !await hasPermission({ ...initiatingUser, tenant }, 'ticket_settings', 'update', knex)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const imapConfig = await db.table('imap_email_provider_config')
