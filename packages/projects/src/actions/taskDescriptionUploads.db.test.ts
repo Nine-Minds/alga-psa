@@ -1,6 +1,8 @@
 /** Isolated PostgreSQL only. Set TASK_DESCRIPTION_TEST_DATABASE_URL to a database named with mc15. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
+import { withTransaction } from '@alga-psa/db';
+import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 
@@ -9,6 +11,7 @@ const auth = vi.hoisted(() => ({
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
   db: null as any, deleteFile: vi.fn(), failChecklist: false,
 }));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args), localizeActionError: (error: unknown) => error, withOptionalAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
 vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({ createProjectReadAuthorizer: async () => async () => auth.projectAllowed }));
@@ -79,9 +82,11 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); });
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
+      t.boolean('is_client_visible').defaultTo(false);
       t.uuid('preview_file_id'); t.uuid('thumbnail_file_id'); t.primary(['tenant', 'document_id']);
     });
     await db.schema.createTable('document_associations', t => {
+      t.uuid('association_id').defaultTo(db.raw('gen_random_uuid()')).primary();
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('entity_id'); t.text('entity_type');
       t.unique(['tenant', 'document_id', 'entity_id', 'entity_type']);
       t.foreign(['tenant', 'document_id']).references(['tenant', 'document_id']).inTable('documents');
@@ -93,6 +98,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     if (db) { await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]); await db.destroy(); }
   });
   beforeEach(async () => {
+    vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.failChecklist = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
     for (const table of ['document_associations', DESCRIPTION_SESSIONS, 'documents', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
@@ -108,7 +114,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
   }
   async function save(content = blocks) {
-    await db.transaction(async trx => {
+    await withTransaction(db, async trx => {
       const session = await lockTaskDescriptionSession(trx, auth.tenant, auth.user as any, scope);
       await validateTaskDescriptionImageReferences(trx, auth.tenant, auth.user as any, JSON.stringify(content), scope.sessionId);
       await trx('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, ...serializeTaskDescriptions(content) });
@@ -122,6 +128,8 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await expect(addTaskToPhase(phaseId, { task_name: 'Draft', ...serializeTaskDescriptions(blocks) }, [{}] as any, scope)).rejects.toThrow('checklist write failed');
     expect(await db('project_tasks')).toHaveLength(0);
     expect(await db('document_associations')).toHaveLength(0);
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(publishEvent).not.toHaveBeenCalled();
     expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
     auth.failChecklist = false;
     const created = await addTaskToPhase(phaseId, { task_name: 'Draft', ...serializeTaskDescriptions(blocks) }, [], scope) as any;
@@ -132,6 +140,8 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect(parseTaskRichTextContent(updated.description_rich_text)).toEqual(laterBlocks);
     expect(await db('project_tasks')).toHaveLength(1);
     expect(await db('document_associations')).toHaveLength(1);
+    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'DOCUMENT_ASSOCIATED')).toHaveLength(1);
+    expect(vi.mocked(publishEvent).mock.calls.filter(([event]) => event.eventType === 'DOCUMENT_UPDATED')).toHaveLength(1);
     await discardTaskDescriptionImages(scope);
     expect(auth.deleteFile).not.toHaveBeenCalled();
   });
@@ -164,6 +174,28 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     auth.denied = ''; await save();
     expect(await db('documents')).toHaveLength(1);
   });
+  it.each(['document:update', 'document:read'])('rolls back saves denied %s and reuses pending images on retry', async permission => {
+    await upload(); auth.denied = permission;
+    const result = await addTaskToPhase(phaseId, { task_name: 'Denied', ...serializeTaskDescriptions(blocks) }, [], scope);
+    expect(result).toMatchObject({ messageKey: 'projects:errors.permissions.descriptionImages' });
+    expect(await db('project_tasks')).toHaveLength(0);
+    expect(await db('document_associations')).toHaveLength(0);
+    expect((await db('documents').first()).is_client_visible).toBe(false);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(publishEvent).not.toHaveBeenCalled();
+    auth.denied = '';
+    await save();
+    expect((await db('documents').first()).is_client_visible).toBe(true);
+    const association = await db('document_associations').first();
+    expect(publishWorkflowEvent).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'DOCUMENT_ASSOCIATED', idempotencyKey: `document_associated:${association.association_id}`,
+      payload: expect.objectContaining({ documentId, entityId: taskId, entityType: 'project_task' }),
+    }));
+    expect(publishEvent).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'DOCUMENT_UPDATED', payload: expect.objectContaining({ documentId, changedFields: ['document_associations', 'is_client_visible'] }),
+    }));
+  });
   it('removes discarded uploads and keeps cleanup failures retryable', async () => {
     await upload(); auth.deleteFile.mockRejectedValueOnce(new Error('storage down'));
     expect((await discardTaskDescriptionImages(scope)).failures).toHaveLength(1);
@@ -187,6 +219,8 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db('documents').insert({ tenant: auth.tenant, document_id: unusedId, file_id: unusedFile, created_by: auth.user.user_id, mime_type: 'image/png' });
     await db(DESCRIPTION_SESSIONS).update({ document_ids: JSON.stringify([documentId, unusedId]) });
     await save();
+    expect((await db('documents').where({ document_id: documentId }).first()).is_client_visible).toBe(true);
+    expect((await db('documents').where({ document_id: unusedId }).first()).is_client_visible).toBe(false);
     expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([unusedId]);
     auth.deleteFile.mockRejectedValueOnce(new Error('storage unavailable'));
     expect((await discardTaskDescriptionImages(scope)).failures).toHaveLength(1);

@@ -381,7 +381,9 @@ export function useRichTextUploadSession({
       onDiscard();
     } catch (error) {
       console.error(`[${componentLabel}] Failed deleting draft clipboard images:`, error);
-      toastApi.error('Failed to delete pasted images.');
+      toastApi.error(translate('messages.pastedImagesDeleteFailed', {
+        defaultValue: 'Failed to delete pasted images.', count: session.uploads.length,
+      }));
     } finally {
       session.cancelling = false;
       setIsDeletingDraftImages(false);

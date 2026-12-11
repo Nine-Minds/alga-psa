@@ -6,11 +6,13 @@ const state = vi.hoisted(() => ({
   resolveBundleRules: async (..._args: any[]) => [] as any[],
   loadCalls: 0,
   descriptionSessions: [] as any[],
+  projectTasks: [] as any[],
   failingTable: null as string | null,
 }));
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_trx: unknown, tenant: string) => ({
+    tenantJoin: (query: unknown) => query,
     table: (table: string) => {
       let excludedCreator: string | undefined;
       let states: string[] = [];
@@ -18,7 +20,7 @@ vi.mock('@alga-psa/db', () => ({
         ? Promise.reject(new Error(`${table} lookup failed`))
         : Promise.resolve(table === 'project_task_description_upload_sessions'
           ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && (!states.length || states.includes(row.state)))
-          : []));
+          : table === 'project_tasks as pt' ? state.projectTasks : []));
       const query: any = {
         where: () => query,
         whereNot: (condition: { created_by?: string }) => { excludedCreator = condition.created_by; return query; },
@@ -61,6 +63,7 @@ beforeEach(() => {
   state.resolveBundleRules = async () => [];
   state.loadCalls = 0;
   state.descriptionSessions = [];
+  state.projectTasks = [];
   state.failingTable = null;
   errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -107,5 +110,25 @@ describe('pending task-description document ownership', () => {
   ])('keeps ordinary authorization for owned, committed and foreign-tenant sessions: %o', async session => {
     state.descriptionSessions = [{ ...session, document_ids: ['d2'] }];
     await expect(authorizeAndRedactDocuments(trx, 't1', user, documents)).resolves.toEqual(documents);
+  });
+});
+
+
+describe('client access to committed task-description images', () => {
+  const clientUser = { ...user, user_id: 'client-user', user_type: 'client', clientId: 'client-1' };
+  const image: any = { document_id: 'image-1', created_by: 'uploader', is_client_visible: true };
+  const associations = new Map([['image-1', [{ document_id: 'image-1', entity_type: 'project_task', entity_id: 'task-1' }]]]);
+
+  it('allows committed images in the client scope, but denies private images and other clients', async () => {
+    state.projectTasks = [{ task_id: 'task-1', client_id: 'client-1' }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', clientUser, [image], undefined, associations)).resolves.toEqual([image]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', clientUser, [{ ...image, is_client_visible: false }], undefined, associations)).resolves.toEqual([]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', { ...clientUser, clientId: 'another-client' }, [image], undefined, associations)).resolves.toEqual([]);
+  });
+
+  it('keeps session-owned drafts inaccessible even if marked client-visible', async () => {
+    state.projectTasks = [{ task_id: 'task-1', client_id: 'client-1' }];
+    state.descriptionSessions = [{ tenant: 't1', created_by: 'uploader', state: 'open', document_ids: ['image-1'] }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', clientUser, [image], undefined, associations)).resolves.toEqual([]);
   });
 });

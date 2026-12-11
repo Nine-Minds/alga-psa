@@ -77,6 +77,18 @@ describe('task description upload lifecycle', () => {
     expect(toast.success).toHaveBeenCalledWith('translated:messages.pastedImagesDeleted');
   });
 
+  it('translates thrown cleanup failures and retains the upload for retry', async () => {
+    const h = setup();
+    await act(async () => { await h.result.current.uploadFile(image()); });
+    h.discard.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { await h.result.current.requestDiscard(); });
+    expect(toast.error).toHaveBeenLastCalledWith('translated:messages.pastedImagesDeleteFailed');
+    expect(h.onDiscard).not.toHaveBeenCalled();
+    expect(h.result.current.draftClipboardImages).toHaveLength(1);
+    await act(async () => { await h.result.current.requestDiscard(); });
+    expect(h.onDiscard).toHaveBeenCalledOnce();
+  });
+
   it('drains uploads that finish during cancellation before closing', async () => {
     const h = setup();
     let finish!: (value: unknown) => void;

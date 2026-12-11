@@ -2078,7 +2078,12 @@ export function registerProjectActions(): void {
 
         const patch: Record<string, unknown> = {};
         if (input.patch.task_name !== undefined && taskColumns.has('task_name')) patch.task_name = input.patch.task_name;
-        if (input.patch.description !== undefined && taskColumns.has('description')) patch.description = input.patch.description;
+        if (input.patch.description !== undefined && taskColumns.has('description')) {
+          patch.description = input.patch.description;
+          // Markdown writers replace the editor representation as well, even
+          // when the submitted Markdown equals the current projection.
+          if (taskColumns.has('description_rich_text')) patch.description_rich_text = null;
+        }
 
         const changedFields = Object.keys(patch).filter((key) => String(task[key] ?? null) !== String(patch[key] ?? null));
         const nowIso = new Date().toISOString();

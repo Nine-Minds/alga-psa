@@ -53,3 +53,27 @@ Review-fix verification (mc15)
   lockfile changes were retained for that verification.
 - Clipboard paste, actual image loading and placement in a running browser
   remain unverified until the isolated runtime above is supplied.
+
+Follow-up review fixes (mc15)
+
+- Committing referenced description uploads requires document read/update RBAC
+  as well as the existing project/task and document record authorization.
+  These new images become client-visible in the save transaction; unused
+  drafts stay private. Existing document client scope and read RBAC still
+  apply when serving the image. Previously saved documents are not changed.
+- New associations emit DOCUMENT_ASSOCIATED and DOCUMENT_UPDATED after commit.
+  The workflow idempotency key uses the association ID; save retries do not
+  emit duplicate association events. Rolled-back saves emit neither event.
+- Kanban, list and task-section portal readers use RichTextViewer. Workflow
+  description replacement clears stale rich blocks, including when the
+  submitted Markdown matches the existing projection. Thrown discard errors
+  use the translated cleanup message and retain uploads for retry.
+- 124 tests across 11 focused suites passed: project form, description/comment
+  paste, shared upload session, rich-text Markdown, portal readers, document
+  authorization, workflow replacement and 27 PostgreSQL cases. The PostgreSQL
+  fixture uses real transactions/locks with mocked RBAC and storage; document
+  client-scope tests use the real authorization kernel with mocked SQL.
+- The disposable `description-review-fixes-mc15` PostgreSQL container and its
+  storage were removed. No shared infrastructure or customer data was changed.
+- Browser clipboard paste and image loading remain blocked: no authorized
+  isolated TASK_DESCRIPTION_TEST_URL is configured. No browser was launched.

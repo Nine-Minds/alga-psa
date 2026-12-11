@@ -1,7 +1,9 @@
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import type { Knex } from 'knex';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, registerAfterCommit } from '@alga-psa/db';
+import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -100,6 +102,9 @@ export async function commitTaskDescriptionImages(
   if (documents.length !== session.document_ids.length) throw new Error('A pending description image is no longer available');
   const referenced = documents.filter(doc => ids.has(doc.file_id?.toLowerCase()) || ids.has(doc.document_id.toLowerCase()));
   if (referenced.length && session.state === 'discarded') throw new Error('Description images were discarded');
+  if (referenced.length && !await hasPermission(user, 'document', 'update', trx)) {
+    throw new Error('Permission denied: Cannot associate description images');
+  }
   if (referenced.length && !await isDocumentAssociationCreateAllowed(trx, {
     tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
   })) throw new Error('Permission denied: Cannot associate description images');
@@ -108,9 +113,34 @@ export async function commitTaskDescriptionImages(
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
       throw new Error('Permission denied: Cannot use this description image');
     }
-    await db.table('document_associations').insert({
+    const [association] = await db.table('document_associations').insert({
       tenant, document_id: doc.document_id, entity_id: taskId, entity_type: 'project_task',
-    }).onConflict().ignore();
+    }).onConflict().ignore().returning('association_id');
+    // A committed inline image is part of the client-visible task description.
+    // Only this session's referenced uploads inherit that visibility; unused
+    // drafts and previously saved documents retain their existing policy.
+    // Document reads still enforce tenant, client scope and document RBAC.
+    await db.table('documents').where({ document_id: doc.document_id }).update({ is_client_visible: true });
+    if (association) {
+      const occurredAt = new Date().toISOString();
+      registerAfterCommit(trx, () => publishWorkflowEvent({
+        eventType: 'DOCUMENT_ASSOCIATED',
+        payload: buildDocumentAssociatedPayload({
+          documentId: doc.document_id, entityType: 'project_task', entityId: taskId,
+          associatedByUserId: user.user_id, associatedAt: occurredAt,
+        }),
+        ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER', actorUserId: user.user_id } },
+        idempotencyKey: `document_associated:${association.association_id}`,
+      }), 'taskDescriptionImages: DOCUMENT_ASSOCIATED');
+      registerAfterCommit(trx, () => publishEvent({
+        eventType: 'DOCUMENT_UPDATED',
+        payload: {
+          tenantId: tenant, occurredAt, documentId: doc.document_id,
+          updatedByUserId: user.user_id, updatedAt: occurredAt,
+          changedFields: ['document_associations', 'is_client_visible'],
+        },
+      }), 'taskDescriptionImages: DOCUMENT_UPDATED');
+    }
   }
   await db.table(DESCRIPTION_SESSIONS).where({ session_id: session.session_id }).update({
     state: session.state === 'discarded' ? 'discarded' : 'saved', committed_task_id: taskId,
@@ -127,6 +157,9 @@ export async function validateTaskDescriptionImageReferences(
 ) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
+  if (!await hasPermission(user, 'document', 'read', trx)) {
+    throw new Error('Permission denied: Cannot read this description image');
+  }
   // Match cleanup's table-before-document lock order for legacy (sessionless) saves.
   await trx.raw('LOCK TABLE project_tasks IN ROW EXCLUSIVE MODE');
   const db = tenantDb(trx, tenant);
