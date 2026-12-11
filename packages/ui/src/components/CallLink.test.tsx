@@ -98,4 +98,51 @@ describe('T045/T046 click-to-call', () => {
     });
     cleanup();
   });
+
+  it('F019: the Yeastar dial action appears only for a connected, mapped user', () => {
+    const placeYeastarCall = vi.fn();
+    const { rerender } = render(
+      <CallLinkProvider
+        teamsCallEnabled={false}
+        yeastar={{ connected: true, extension: null }}
+        placeYeastarCall={placeYeastarCall}
+      >
+        <CallLink id="contact-phone-ys" phoneNumber="+15551234567" />
+      </CallLinkProvider>,
+    );
+    expect(document.getElementById('contact-phone-ys-yeastar')).toBeNull();
+
+    rerender(
+      <CallLinkProvider
+        teamsCallEnabled={false}
+        yeastar={{ connected: true, extension: '1000' }}
+        placeYeastarCall={placeYeastarCall}
+      >
+        <CallLink id="contact-phone-ys" phoneNumber="+15551234567" callIntent={{ ticketId: 'ticket-7' }} />
+      </CallLinkProvider>,
+    );
+    const button = document.getElementById('contact-phone-ys-yeastar')!;
+    expect(button.getAttribute('aria-label')).toBe('Call via Yeastar');
+
+    fireEvent.click(button);
+    expect(placeYeastarCall).toHaveBeenCalledWith({ phoneNumber: '+15551234567', ticketId: 'ticket-7' });
+    cleanup();
+  });
+
+  it('F019: the 3CX and Yeastar actions can both be offered on one number', () => {
+    render(
+      <CallLinkProvider
+        teamsCallEnabled={false}
+        threecx={{ connected: true, extension: '101' }}
+        placeThreecxCall={vi.fn()}
+        yeastar={{ connected: true, extension: '1000' }}
+        placeYeastarCall={vi.fn()}
+      >
+        <CallLink id="contact-phone-both" phoneNumber="+15551234567" />
+      </CallLinkProvider>,
+    );
+    expect(document.getElementById('contact-phone-both-threecx')).not.toBeNull();
+    expect(document.getElementById('contact-phone-both-yeastar')).not.toBeNull();
+    cleanup();
+  });
 });
