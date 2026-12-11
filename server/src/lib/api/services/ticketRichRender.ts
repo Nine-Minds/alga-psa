@@ -1,13 +1,4 @@
-import { convertBlockContentToHTML } from '@alga-psa/formatting';
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { convertBlockContentToHTML, convertPlainTextToHTML } from '@alga-psa/formatting';
 
 function fallbackTicketHtml(content: unknown): string {
   if (content === null || content === undefined) {
@@ -19,7 +10,7 @@ function fallbackTicketHtml(content: unknown): string {
   }
 
   const plainText = typeof content === 'string' ? content : JSON.stringify(content);
-  return `<p>${escapeHtml(plainText)}</p>`;
+  return convertPlainTextToHTML(plainText);
 }
 
 function isLikelySerializedRichText(content: string): boolean {

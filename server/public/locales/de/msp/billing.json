@@ -526,7 +526,8 @@
   "templateRenderer": {
     "loading": "Vorlagenvorschau wird geladen...",
     "errorPrefix": "Fehler:",
-    "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus."
+    "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus.",
+    "frameTitle": "Rechnungsvorschau"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -590,6 +591,9 @@
     "comparePrevious": "Mit Vorperiode vergleichen",
     "defaultBadge": "Standard",
     "empty": "Keine finalisierten Buchungen für diesen Kunden im gewählten Zeitraum.",
+    "singleProfile": "Alle Buchungen dieses Kunden werden über sein einziges Profil {{profile}} abgerechnet, es gibt also nichts zu vergleichen. Wählen Sie einen Kunden, der über mehr als ein Profil abgerechnet wird.",
+    "noProfiles": "Dieser Kunde hat noch kein Abrechnungsprofil, daher gibt es keine Ausgaben aufzuschlüsseln.",
+    "profilesFailed": "Die Abrechnungsprofile dieses Kunden konnten nicht geladen werden, daher gibt es noch nichts zu vergleichen.",
     "drillDownTitle": "Buchungen hinter dieser Zahl",
     "drillDownEmpty": "Keine Buchungen gefunden.",
     "priorPeriod": "zuvor {{amount}}",
@@ -685,7 +689,8 @@
       "duplicate": "Diese Vertragszuordnung des Kunden existiert bereits.",
       "missingField": "Erforderliches Feld des Kundenvertrags fehlt.",
       "missingFieldNamed": "Erforderliches Feld des Kundenvertrags fehlt: {{field}}.",
-      "alreadyActiveScheduled": "Dieser Vertrag ist bereits aktiv und beginnt am {{startDate}}; es gibt nichts zu aktivieren."
+      "alreadyActiveScheduled": "Dieser Vertrag ist bereits aktiv und beginnt am {{startDate}}; es gibt nichts zu aktivieren.",
+      "clientScopeDenied": "Zugriff verweigert: Vertragszuordnungen dieses Kunden können nicht geändert werden"
     },
     "cycle": {
       "cannotCreateNext": "Der nächste Abrechnungszeitraum kann derzeit nicht erstellt werden"
@@ -717,6 +722,7 @@
     "usage": {
       "notFoundRefresh": "Verbrauchsdatensatz nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "bucketUpdateFailed": "Der Verbrauch des Stundenkontingents kann für diesen Verbrauchsdatensatz nicht aktualisiert werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "bucketPeriodConflict": "Der Zeitraum des Stundenkontingents überschneidet sich mit bereits erfasstem Verbrauch. Prüfen Sie die bisherigen Verbrauchszeiträume dieses Stundenkontingents, bevor Sie weiteren Verbrauch erfassen.",
       "invalidValue": "Der ausgewählte Verbrauchsdatensatz, Kunde, Dienst oder die Vertragslinie ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Der ausgewählte Kunde, Dienst oder die Vertragslinie ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Es existiert bereits ein widersprüchlicher Verbrauchsdatensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -794,7 +800,9 @@
         "preview": "Berechtigung verweigert: Dokumentvorlagen können nicht in der Vorschau angezeigt werden",
         "readSalesOrders": "Zugriff verweigert: Kundenaufträge können nicht gelesen werden"
       },
-      "existingNotFound": "Dokument nicht gefunden."
+      "existingNotFound": "Dokument nicht gefunden.",
+      "labelQrContent": "Ein QR-Code auf einem Etikett darf nur den Datensatzlink enthalten; „{{node}}“ enthält etwas anderes.",
+      "labelQrContentProduct": "Ein QR-Code auf einem Produktetikett darf nur den Datensatzlink oder die SKU des Produkts enthalten; „{{node}}“ enthält etwas anderes."
     },
     "billingProfile": {
       "periodOrder": "Wählen Sie einen Zeitraum, dessen Beginn nicht nach dem Ende liegt.",
@@ -806,5 +814,17 @@
       "alreadyInvoiced": "Dieser Posten wurde bereits in Rechnung gestellt.",
       "contractLineNotFound": "Diese Vertragslinie existiert nicht mehr."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} pro {{cycle}} Zeitraum; monatlicher Wert {{billedMonthly}} (erfasste Häufigkeit: {{authoredMonthly}}/Monat).",
+    "amountDormant": "Heute keine Abrechnung: die Vertragsposition, ihr Vertrag oder ihre Kundenzuordnung ist inaktiv oder ihr Zeitraum umfasst den heutigen Tag nicht. Sobald sie aktiv ist, wird der Tarif einmal pro Kundenabrechnungszeitraum berechnet.",
+    "amountUnavailable": "Betrag pro Zeitraum nicht verfügbar; öffnen Sie die Vertragsposition für Preisdetails.",
+    "loadError": "Weitere Vertragspositionen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "initialLoadError": "Die Prüfung der Abrechnungsfrequenz von Vertragspositionen konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "title": "Vertragspositionen, die mit einer anderen als der erfassten Frequenz abrechnen",
+    "description": "{{count}} Vertragsposition(en) werden nach dem Kundenabrechnungsplan fakturiert, nennen aber eine andere Abrechnungsfrequenz. Jede berechnet ihren vollen Tarif einmal pro Kundenabrechnungszeitraum, solange sie aktiv ist. Öffnen Sie die Vertragsposition und rechnen Sie sie entweder nach dem eigenen Vertragsplan ab oder bestätigen Sie den Tarif pro Kundenzeitraum.",
+    "row": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, rechnet pro {{cycle}} Zeitraum ab",
+    "rowDormant": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, würde pro {{cycle}} Zeitraum abrechnen",
+    "more": "und {{count}} weitere"
   }
 }

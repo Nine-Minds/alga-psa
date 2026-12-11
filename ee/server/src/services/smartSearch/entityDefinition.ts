@@ -17,7 +17,7 @@ import type { RelevancePrompt } from './scoreBatch';
 
 export type ActionFailure = ActionPermissionErrorShape | ActionMessageErrorShape;
 
-/** One enumerated row: its id, and the fields the caller may not see for it (empty or absent when nothing is hidden). */
+/** One enumerated row: its id, and the fields the caller may not see. Empty explicitly means unredacted. */
 export interface SmartSearchTarget {
   id: string;
   redactedFields: readonly string[];

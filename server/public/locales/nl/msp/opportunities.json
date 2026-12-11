@@ -1,7 +1,7 @@
 {
   "common": {
     "back": "Terug",
-    "cancel": "Annuleer",
+    "cancel": "Annuleren",
     "delete": "Verwijderen",
     "edit": "Bewerken",
     "save": "Opslaan",
@@ -15,7 +15,7 @@
     },
     "clientTab": {
       "emptyBody": "Maak er een aan om nieuw werk voor deze klant te volgen.",
-      "emptyTitle": "Er zijn nog geen mogelijkheden voor deze klant"
+      "emptyTitle": "Er zijn nog geen kansen voor deze klant"
     },
     "commitments": {
       "add": "Neem het op",
@@ -26,11 +26,11 @@
       "placeholder": "bijv. E-mailmigratie inbegrepen bij onboarding",
       "resolve": "Oplossen…",
       "status": {
-        "agreement_line": "overeenkomst lijn",
+        "agreement_line": "overeenkomstregel",
         "declined": "geweigerd",
-        "open": "geopend",
+        "open": "open",
         "project_task": "projecttaak",
-        "quote_line": "citaatregel"
+        "quote_line": "offerteregel"
       },
       "title": "Toezeggingen"
     },
@@ -62,17 +62,17 @@
       "nextActionPlaceholder": "bijv. Verstuur het beoordelingsvoorstel",
       "readyHint": "Klaar om aan te maken.",
       "requiredLegend": "Velden met een * zijn verplicht.",
-      "submit": "Creëer kansen",
+      "submit": "Kans aanmaken",
       "title": "Nieuwe kans",
       "titlePlaceholder": "bijv. Beheerde dienstenovereenkomst"
     },
     "deleteDialog": {
-      "body": "{{number}} definitief verwijderen? Dit kan niet ongedaan worden gemaakt. Opportunities met gekoppelde offertes kunnen niet worden verwijderd.",
-      "title": "Mogelijkheid verwijderen"
+      "body": "{{number}} definitief verwijderen? Dit kan niet ongedaan worden gemaakt. Kansen met gekoppelde offertes kunnen niet worden verwijderd.",
+      "title": "Kans verwijderen"
     },
     "detail": {
       "addDocument": "Document toevoegen",
-      "backToList": "Terug naar verkoopkansen",
+      "backToList": "Terug naar kansen",
       "confidence": "Uw vertrouwen",
       "confidenceNote": "Het vertrouwen bepaalt de eigenaar. De fase volgt uit bewijs. Beide staan naast elkaar en worden nooit samengevoegd.",
       "createQuote": "Offerte maken",
@@ -88,7 +88,7 @@
       "manageDocuments": "Documenten toevoegen of beheren",
       "markLost": "Markeren als verloren",
       "markWon": "Markeren als gewonnen",
-      "metadataTitle": "Gelegenheid",
+      "metadataTitle": "Kans",
       "nextAction": "Volgende actie",
       "nextActionOverdue": "Volgende actie · te laat",
       "noDocuments": "Nog geen documenten. Voeg hier de offerteaanvraag, scopingnotities of ondertekende stukken toe.",
@@ -133,7 +133,7 @@
       "title": "Vervolgontwerp"
     },
     "editDialog": {
-      "title": "Mogelijkheid bewerken"
+      "title": "Kans bewerken"
     },
     "forecast": {
       "allCurrencies": "Alle valuta's",
@@ -337,7 +337,7 @@
     },
     "snapshot": {
       "actionsDue": "Acties verschuldigd",
-      "empty": "Er zijn nog geen openstaande mogelijkheden.",
+      "empty": "Er zijn nog geen openstaande kansen.",
       "hardwareIncluded": "incl. {{amount}} aan hardware",
       "loading": "Momentopname van mogelijkheid laden",
       "mrr": "{{amount}} MRR",
@@ -345,13 +345,13 @@
       "oneTime": "{{amount}} eenmalig",
       "open": "Open kansen",
       "openCount": "Open kansen",
-      "opportunityCount_one": "{{count}} mogelijkheid",
-      "opportunityCount_other": "{{count}} mogelijkheden",
+      "opportunityCount_one": "{{count}} kans",
+      "opportunityCount_other": "{{count}} kansen",
       "pipelineByStage": "Salesfunnel per fase",
       "stalled": "Vastgelopen",
       "subtitle": "Open salesfunnel en vervolgwerkzaamheden die aandacht behoeven.",
       "title": "Momentopname van kansen",
-      "unavailable": "Opportunitytotalen zijn tijdelijk niet beschikbaar. Open kansen om te blijven werken."
+      "unavailable": "Totalen voor kansen zijn tijdelijk niet beschikbaar. Ga naar Kansen om verder te werken."
     },
     "stage": {
       "assessment": "Beoordeling",
@@ -418,14 +418,14 @@
       "whitespace": "Toon {{clientName}} de ontbrekende dekking voor {{serviceName}}."
     },
     "suggestionTitles": {
-      "assetAging": "{{clientName}} item vernieuwen",
+      "assetAging": "{{clientName}} assetvernieuwing",
       "inboundLead": "{{clientName}} inkomende mogelijkheid",
       "renewal": "{{contractName}} verlenging",
       "tmConversion": "{{clientName}} Conversie van T&M-overeenkomsten",
       "whitespace": "{{clientName}}: {{serviceName}} mogelijkheid"
     },
     "suggestions": {
-      "accept": "Creëer kansen",
+      "accept": "Kans aanmaken",
       "dismiss": "Negeren",
       "emptyBody": "Generatoren houden uw contracten, facturering en assets in de gaten en brengen hier deals naar voren zodra ze deze vinden.",
       "emptyTitle": "Er zijn momenteel geen suggesties",
@@ -443,14 +443,14 @@
       "suggestions": "Suggesties"
     },
     "timeline": {
-      "created": "Verkoopkans aangemaakt",
+      "created": "Kans aangemaakt",
       "empty": "Nog niets ingelogd. Voltooide acties komen hier vanzelf terecht."
     },
     "toast": {
       "actionCompleted": "Klaar. Volgende actie gepland.",
       "confidenceSaved": "Vertrouwen bijgewerkt",
-      "created": "Kans gecreëerd",
-      "deleted": "Mogelijkheid verwijderd",
+      "created": "Kans aangemaakt",
+      "deleted": "Kans verwijderd",
       "detailsSaved": "Kans bijgewerkt",
       "lost": "Gemarkeerd als verloren",
       "ownerAssigned": "Eigenaar bijgewerkt",
@@ -464,14 +464,15 @@
       "stepAdded": "Stap toegevoegd aan het plan",
       "stepDeleted": "Stap verwijderd",
       "stepSaved": "Stap opgeslagen",
-      "suggestionAccepted": "Mogelijkheid gecreëerd op basis van de suggestie",
+      "suggestionAccepted": "Kans aangemaakt op basis van de suggestie",
       "suggestionDismissed": "Ontslagen. Het zal niet terugkomen.",
       "suggestionSnoozed": "Eén week gesnoozed",
       "valuesSaved": "Waarde bijgewerkt",
       "whitespaceSuggestionCreated": "Suggestie klaar voor beoordeling",
       "whitespaceSuggestionDismissed": "Dit voorstel werd eerder verworpen",
       "whitespaceSuggestionKnown": "Deze suggestie is al bekend",
-      "won": "Gewonnen"
+      "won": "Gewonnen",
+      "evidenceSaved": "Onderbouwing opgeslagen"
     },
     "type": {
       "expansion": "Uitbreiding",
@@ -509,12 +510,12 @@
         "proposalAgeShort_other": "{{count}} dagen.",
         "proposalAge_one": "Dag {{count}} sinds het voorstel",
         "proposalAge_other": "Dag {{count}} sinds het voorstel",
-        "quoteIntro": "{{clientName}} heeft een quote {{quoteNumber}} gehad voor "
+        "quoteIntro": "{{clientName}} heeft offerte {{quoteNumber}} al "
       },
       "assetAging": {
-        "age_one": "{{count}} item dat meer dan {{oldestYears}} jaar oud is",
-        "age_other": "{{count}} items die meer dan {{oldestYears}} jaar oud zijn",
-        "quoteRefresh": " bij {{clientName}}. Citeer de vernieuwing voordat deze een storingsticket wordt."
+        "age_one": "{{count}} asset van meer dan {{oldestYears}} jaar oud",
+        "age_other": "{{count}} assets van meer dan {{oldestYears}} jaar oud",
+        "quoteRefresh": " bij {{clientName}}. Maak een offerte voor de vernieuwing voordat het een storingsticket wordt."
       },
       "forClient": " voor {{clientName}}.",
       "goingQuiet": {
@@ -566,6 +567,44 @@
       "projectStatus": "Initiële status",
       "projectTemplate": "Maak een onboardingproject aan (optioneel)",
       "title": "Markeren als gewonnen"
+    },
+    "declare": {
+      "title": "Verplaats naar {{stage}}",
+      "sourceHelp": "Optioneel. Verwijs naar interacties of documenten van deze deal. Voeg een document eerst aan de deal toe als het niet in de lijst staat.",
+      "submit": "Vastleggen",
+      "source": "Bron",
+      "sourceRemoved": "Bron verwijderd",
+      "interactionFallback": "Interactie",
+      "documentFallback": "Document",
+      "editTitle": "Onderbouwing voor {{stage}}",
+      "noteLabel": "Notitie",
+      "notePlaceholder": "Waaruit blijkt dat de deal in deze fase zit?",
+      "sourcesLabel": "Onderbouwende bronnen",
+      "groupInteractions": "Interacties",
+      "groupDocuments": "Documenten",
+      "removeSource": "Bron verwijderen",
+      "sourcesLoading": "Bronnen laden…",
+      "addSource": "Bron toevoegen",
+      "noSourcesAvailable": "Geen andere interacties of documenten bij deze deal",
+      "save": "Opslaan",
+      "editEvidence": "Onderbouwing bewerken",
+      "addEvidence": "Onderbouwing toevoegen"
+    }
+  },
+  "reports": {
+    "title": "Salesfunnel",
+    "csv": {
+      "currency": "Valuta",
+      "stage": "Fase",
+      "byStage": "Per fase",
+      "openCount": "Open kansen",
+      "openMrr": "Open MRR",
+      "openOneTime": "Open eenmalig",
+      "weightedMrr": "Gewogen MRR",
+      "weightedOneTime": "Gewogen eenmalig",
+      "closing30dCount": "Sluit binnen 30 dagen",
+      "wonQuarterCount": "Gewonnen dit kwartaal",
+      "wonQuarterMrr": "Gewonnen MRR dit kwartaal"
     }
   }
 }

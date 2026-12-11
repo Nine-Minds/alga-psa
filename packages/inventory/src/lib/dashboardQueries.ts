@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import { queryGhostUsageReport } from './ghostUsage';
+import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
 
 /**
  * Query layer for the redesigned Inventory dashboard ("money before lunch").
@@ -352,10 +352,14 @@ export interface GhostWeek {
  * falling back to assigned_to). Dollar estimate = median billed ticket_materials
  * value per ticket over the trailing 90 days × count, always labeled "est."
  * by the UI; when no billed baseline exists the estimate is omitted.
+ *
+ * `narrow` is the ticket-scope predicate the Ghost Usage report applies: every row
+ * here is a client's closed ticket, so the tile has to count the same tickets the
+ * report lists, or clicking through to it would show a different number.
  */
-export async function queryGhostWeek(db: Db, tenant: string): Promise<GhostWeek> {
+export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhostTickets): Promise<GhostWeek> {
   const from = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
-  const report = await queryGhostUsageReport(db, tenant, { closedFrom: from });
+  const report = await queryGhostUsageReport(db, tenant, { closedFrom: from }, 500, narrow);
 
   const medRow = await db
     .from(
@@ -428,6 +432,7 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
       .andWhere('l.fulfillment_type', dropShip ? 'drop_ship' : 'from_stock')
       .groupBy('so.so_id', 'so.so_number', 'so.status', 'so.order_date', 'so.client_id', 'so.currency_code', 'c.client_name')
       .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0)),0) > 0')
+      .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0) * l.unit_price),0) > 0')
       .select<any[]>(
         'so.so_id as so_id',
         'so.so_number as so_number',
@@ -911,6 +916,38 @@ export interface RmaReceivables {
   oldest_days: number | null;
   rows: RmaReceivableRow[];
   more_count: number;
+}
+
+export interface OverdueAdvanceVendorReturn {
+  rma_id: string;
+  rma_number: string;
+  rma_reference: string | null;
+  asset_id: string;
+  client_id: string | null;
+  return_by: string;
+  overdue_days: number;
+  days_until_due: number;
+}
+
+/** Advance-track claims awaiting dead-unit shipment, overdue or due within the next seven calendar days. */
+export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, today: string): Promise<OverdueAdvanceVendorReturn[]> {
+  return db('rma_cases as r')
+    .where({ 'r.tenant': tenant, 'r.rma_type': 'advance_replacement' })
+    .whereIn('r.status', ['replaced', 'repaired'])
+    .whereNull('r.closed_at')
+    .whereNull('r.outbound_shipped_at')
+    .whereNull('r.returned_unit_id')
+    .whereNotNull('r.asset_id')
+    .whereNotNull('r.return_by')
+    .whereRaw("r.return_by <= ?::date + interval '7 days'", [today])
+    .orderBy('r.return_by', 'asc')
+    .select<OverdueAdvanceVendorReturn[]>(
+      'r.rma_id as rma_id', 'r.rma_number as rma_number', 'r.rma_reference as rma_reference',
+      'r.asset_id as asset_id', 'r.client_id as client_id',
+      db.raw("to_char(r.return_by, 'YYYY-MM-DD') as return_by"),
+      db.raw('( ?::date - r.return_by)::int as overdue_days', [today]),
+      db.raw('(r.return_by - ?::date)::int as days_until_due', [today]),
+    );
 }
 
 /**

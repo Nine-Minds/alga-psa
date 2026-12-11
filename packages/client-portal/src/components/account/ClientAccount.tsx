@@ -5,7 +5,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/component
 import { Table } from '@alga-psa/ui/components/Table';
 import { getClientClient } from '@alga-psa/client-portal/actions';
 import { getClientContractLine, getClientInvoices } from '@alga-psa/client-portal/actions';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { formatBilledCadence } from '../billing/billedCadenceLabel';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -14,12 +16,13 @@ import type { IClientContractLine } from '@alga-psa/types';
 import type { InvoiceViewModel } from '@alga-psa/types';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
-const isBillingActionError = (
-  value: unknown
-): value is { readonly actionError: string } | { readonly permissionError: string } =>
-  isActionMessageError(value) || isActionPermissionError(value);
+interface ClientAccountProps {
+  /** Hidden cards are never mounted, and their actions are never called. */
+  showPlanCard?: boolean;
+  showInvoicesCard?: boolean;
+}
 
-export default function ClientAccount() {
+export default function ClientAccount({ showPlanCard = true, showInvoicesCard = true }: ClientAccountProps = {}) {
   const { t: tProfile } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
   const { t: tBilling } = useTranslation('features/billing');
@@ -32,6 +35,8 @@ export default function ClientAccount() {
   const [hasInvoiceAccess, setHasInvoiceAccess] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [planHidden, setPlanHidden] = useState(false);
+  const [invoicesHidden, setInvoicesHidden] = useState(false);
 
   // Note: Invoice amounts are stored in cents; money() takes minor units and
   // formats with the tenant's locale + currency from CurrencyFormatProvider.
@@ -62,22 +67,35 @@ export default function ClientAccount() {
       try {
         const [clientData, plan] = await Promise.all([
           getClientClient(),
-          getClientContractLine(),
+          showPlanCard ? getClientContractLine() : Promise.resolve(null),
         ]);
 
         if (!mounted) return;
         setClient(clientData);
-        if (isBillingActionError(plan)) {
+        if (isActionPermissionError(plan)) {
+          // A denial is not a message for the end user: hide the card, render nothing.
+          console.debug('ClientAccount: contract line hidden (permission denied)');
+          setPlanHidden(true);
+          setContractLine(null);
+        } else if (isActionMessageError(plan)) {
           setContractLine(null);
           setError(getErrorMessage(plan));
           return;
+        } else {
+          setContractLine(plan);
         }
-        setContractLine(plan);
 
+        if (!showInvoicesCard) return;
         try {
           const inv = await getClientInvoices();
           if (!mounted) return;
-          if (isBillingActionError(inv)) {
+          if (isActionPermissionError(inv)) {
+            console.debug('ClientAccount: invoices hidden (permission denied)');
+            setInvoicesHidden(true);
+            setInvoices([]);
+            return;
+          }
+          if (isActionMessageError(inv)) {
             setInvoices([]);
             setHasInvoiceAccess(false);
             setInvoiceError(getErrorMessage(inv));
@@ -100,11 +118,18 @@ export default function ClientAccount() {
     };
     load();
     return () => { mounted = false; };
-  }, []);
+  }, [showPlanCard, showInvoicesCard]);
 
   // const onCancelSubscription = () => {
   //   toast('Cancel subscription is not implemented yet.');
   // };
+
+  // A line on the client's billing schedule is charged once per THIS client's
+  // billing cycle whatever its stored frequency says, so this card states the
+  // same cadence as the Billing tab's cards rather than the stored column.
+  const billedCadence = contractLine
+    ? effectiveBillingCadence(contractLine, contractLine.client_billing_cycle)
+    : null;
 
   if (isLoading) {
     return (
@@ -117,6 +142,12 @@ export default function ClientAccount() {
       </div>
     );
   }
+
+  const planVisible = showPlanCard && !planHidden;
+  const invoicesVisible = showInvoicesCard && !invoicesHidden;
+
+  // Every card hidden: the Account tab body is empty.
+  if (!planVisible && !invoicesVisible) return null;
 
   if (error) {
     return (
@@ -152,6 +183,7 @@ export default function ClientAccount() {
       </Card>
 
       {/* Contract Line */}
+      {planVisible && (
       <Card id="contract-line-card" className="bg-white">
         <CardHeader>
           <CardTitle>{tBilling('currentContractLine')}</CardTitle>
@@ -161,7 +193,9 @@ export default function ClientAccount() {
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <div className="text-base font-medium">{contractLine.contract_line_name}</div>
-                <div className="text-sm text-gray-600">{contractLine.billing_frequency || '—'}</div>
+                <div className="text-sm text-gray-600">
+                  {billedCadence ? formatBilledCadence(tBilling, billedCadence) : '—'}
+                </div>
               </div>
               {/* <div className="flex items-center gap-2">
                 <Button id="cancel-subscription-button" variant="outline" onClick={onCancelSubscription}>
@@ -175,7 +209,10 @@ export default function ClientAccount() {
         </CardContent>
       </Card>
 
+      )}
+
       {/* Invoices */}
+      {invoicesVisible && (
       <Card className="bg-white">
         <CardHeader>
           <CardTitle>{tBilling('tabs.invoices')}</CardTitle>
@@ -213,6 +250,7 @@ export default function ClientAccount() {
           )}
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

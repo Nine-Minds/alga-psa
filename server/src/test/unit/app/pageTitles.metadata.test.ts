@@ -68,8 +68,10 @@ function collectPages(rootRelativePath: string): string[] {
   }
 
   walk(rootPath);
+  // Parallel-slot pages (@modal, @surface, ...) render beside the routed page and never own the document
+  // title; the routed page's own metadata does.
   return pagePaths
-    .filter((relativePath) => !relativePath.includes('/@modal/'))
+    .filter((relativePath) => !/\/@[^/]+\//.test(relativePath))
     .sort();
 }
 
@@ -166,6 +168,8 @@ describe('route title metadata coverage', () => {
       ['server/src/app/msp/contacts/[id]/activity/page.tsx', 'Contact Activity'],
       ['server/src/app/msp/projects/[id]/page.tsx', 'Project Details'],
       ['server/src/app/msp/assets/[asset_id]/page.tsx', 'Asset Details'],
+      // One URL per report; an inaccessible id falls back to the plain hub title rather than naming itself.
+      ['server/src/app/msp/reports/[reportId]/page.tsx', 'Reports'],
     ] as const;
 
     for (const [relativePath, title] of dynamicMspRoutes) {

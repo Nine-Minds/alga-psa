@@ -3,6 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from '@alga-psa/db';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { withProjectSearchAccess } from '@alga-psa/search/projectSearchAccess';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
@@ -131,8 +132,9 @@ export const searchAppTypeaheadAction = withAuth(async (
     const { knex } = await createTenantKnex();
     const { visibleHits, totalCount } = await withProjectSearchAccess(knex, tenant, user, () => coManagedSearchAuthentication(user, tenant), async (accessKnex, searchIndex) => {
       const requestedTypes = resolveAllowedTypes(parsedInput.types);
-      const clientAccess = resolveClientAccess(user);
-      const acl = await resolveSearchAclPrincipal(accessKnex, user, clientAccess);
+      const requestCache = new RequestLocalAuthorizationCache();
+      const clientAccess = await resolveClientAccess(accessKnex, tenant, user, requestCache);
+      const acl = await resolveSearchAclPrincipal(accessKnex, user, clientAccess, requestCache);
       const allowedTypes = filterTypesByPermission(requestedTypes, acl.permissions);
 
       // Typeahead and its count read the same admitted relation as the full search.

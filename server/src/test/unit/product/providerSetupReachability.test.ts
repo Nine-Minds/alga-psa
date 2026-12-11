@@ -161,8 +161,8 @@ describe('provider setup reachability', () => {
   });
 
   it('gates the provider route through the L0 serving adapter, never a raw flag read', () => {
-    // The route admits only workspaces the capability serves (sticky, so a flag
-    // flip never strands a participating customer) and 404s everyone else.
+    // The route admits only workspaces the capability serves (sticky, so nothing
+    // an operator flips strands a participating customer) and 404s everyone else.
     // The gate lives in one helper that both the page and generateMetadata call.
     const page = code('server/src/app/msp/co-management/providers/page.tsx');
     expect(page.match(/requireServedTenant\(\)/g)?.length).toBe(3); // declaration + metadata + page

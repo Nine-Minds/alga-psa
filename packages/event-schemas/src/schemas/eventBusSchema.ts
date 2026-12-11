@@ -10,6 +10,7 @@ import {
   quoteSupersededEventPayloadSchema,
   quoteCancelledEventPayloadSchema,
 } from './domain/quoteEventSchemas';
+import { serviceRequestSubmittedEventPayloadSchema } from './domain/serviceRequestEventSchemas';
 import { z } from 'zod';
 import { collaborationActorPayloadIssue, collaborationActorReferenceSchema } from './collaborationActorSchemas';
 import { actorTypeSchema } from './domain/commonEventPayloadSchemas';
@@ -74,6 +75,7 @@ import {
   paymentFailedEventPayloadSchema,
   paymentRecordedEventPayloadSchema,
   paymentRefundedEventPayloadSchema,
+  paymentReversedEventPayloadSchema,
   prepaidBalanceAlertScanRequestedEventPayloadSchema,
   prepaidBlockUsageChangedEventPayloadSchema,
   recurringBillingRunCompletedEventPayloadSchema,
@@ -145,6 +147,7 @@ import {
   surveyReminderSentEventPayloadSchema,
   surveyResponseReceivedEventPayloadSchema,
   surveySentEventPayloadSchema,
+  workflowInAppNotificationCreatedEventPayloadSchema,
 } from './domain/communicationsEventSchemas';
 import {
   externalMappingChangedEventPayloadSchema,
@@ -159,17 +162,21 @@ import {
 } from './domain/integrationEventSchemas';
 import {
   assetAssignedEventPayloadSchema,
+  assetCheckedInEventPayloadSchema,
+  assetCheckedOutEventPayloadSchema,
   assetCreatedEventPayloadSchema,
   assetCustodyChangedEventPayloadSchema,
   assetUnassignedEventPayloadSchema,
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
+  checkoutAcceptedEventPayloadSchema,
+  checkoutDeclinedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
 } from './domain/assetMediaEventSchemas';
 import { maintenanceJobRequestedEventPayloadSchema } from './domain/maintenanceEventSchemas';
-import { inboundEmailProviderAutoPausedEventPayloadSchema } from './domain/inboundEmailEventSchemas';
+import { inboundEmailProviderAutoPausedEventPayloadSchema, inboundEmailQuarantinedEventPayloadSchema } from './domain/inboundEmailEventSchemas';
 import {
   ticketApprovalGrantedEventPayloadSchema,
   ticketApprovalRejectedEventPayloadSchema,
@@ -230,6 +237,8 @@ const CORE_EVENT_TYPES = [
   // Inbound email (worker emits after atomic auth-failure auto-pause; server
   // subscriber delivers admin notifications)
   'INBOUND_EMAIL_PROVIDER_AUTO_PAUSED',
+  // Inbound email quarantined (row already persisted; subscriber notifies admins)
+  'INBOUND_EMAIL_QUARANTINED',
   'TICKET_ASSIGNED',
   'TICKET_ADDITIONAL_AGENT_ASSIGNED',
   'TICKET_COMMENT_ADDED',
@@ -364,6 +373,7 @@ const CORE_EVENT_TYPES = [
   'PAYMENT_APPLIED',
   'PAYMENT_FAILED',
   'PAYMENT_REFUNDED',
+  'PAYMENT_REVERSED',
   'CREDIT_NOTE_CREATED',
   'CREDIT_NOTE_APPLIED',
   'CREDIT_NOTE_VOIDED',
@@ -466,6 +476,7 @@ const CORE_EVENT_TYPES = [
   'SERVICE_REQUEST_SUBMISSION_CREATED',
   'SERVICE_REQUEST_SUBMISSION_UPDATED',
   'SERVICE_REQUEST_SUBMISSION_DELETED',
+  'SERVICE_REQUEST_SUBMITTED',
   'SERVICE_REQUEST_DEFINITION_CREATED',
   'SERVICE_REQUEST_DEFINITION_UPDATED',
   'SERVICE_REQUEST_DEFINITION_DELETED',
@@ -494,6 +505,8 @@ const CORE_EVENT_TYPES = [
   'NOTIFICATION_DELIVERED',
   'NOTIFICATION_FAILED',
   'NOTIFICATION_READ',
+  // Workflow in-app notification created in worker runtime; server subscriber broadcasts & pushes
+  'WORKFLOW_IN_APP_NOTIFICATION_CREATED',
 
   // Surveys/CSAT (legacy + domain expansion)
   'SURVEY_INVITATION_SENT',
@@ -536,6 +549,10 @@ const CORE_EVENT_TYPES = [
   'ASSET_UNASSIGNED',
   'ASSET_WARRANTY_EXPIRING',
   'ASSET_CUSTODY_CHANGED',
+  'ASSET_CHECKED_OUT',
+  'ASSET_CHECKED_IN',
+  'CHECKOUT_ACCEPTED',
+  'CHECKOUT_DECLINED',
   'FILE_UPLOADED',
   'MEDIA_PROCESSING_SUCCEEDED',
   'MEDIA_PROCESSING_FAILED',
@@ -1274,6 +1291,7 @@ const TicketClosedPayloadSchema = legacyTicketUnion(ticketClosedEventPayloadSche
 const TicketAutoCloseWarningPayloadSchema = legacyTicketUnion(ticketAutoCloseWarningEventPayloadSchema);
 const MaintenanceJobRequestedPayloadSchema = maintenanceJobRequestedEventPayloadSchema;
 const InboundEmailProviderAutoPausedPayloadSchema = inboundEmailProviderAutoPausedEventPayloadSchema;
+const InboundEmailQuarantinedPayloadSchema = inboundEmailQuarantinedEventPayloadSchema;
 // On TICKET_ASSIGNED `userId` is the assignee (the notification recipient), so it stays required.
 export const TicketAssignedLegacyPayloadSchema = TicketEventPayloadSchema.extend({ userId: z.string().guid() });
 const TicketAssignedPayloadSchema = z.union([TicketAssignedLegacyPayloadSchema, ticketAssignedEventPayloadSchema]);
@@ -1307,6 +1325,7 @@ export const CorePayloadSchemas = {
   TICKET_AUTO_CLOSE_WARNING: TicketAutoCloseWarningPayloadSchema,
   MAINTENANCE_JOB_REQUESTED: MaintenanceJobRequestedPayloadSchema,
   INBOUND_EMAIL_PROVIDER_AUTO_PAUSED: InboundEmailProviderAutoPausedPayloadSchema,
+  INBOUND_EMAIL_QUARANTINED: InboundEmailQuarantinedPayloadSchema,
   TICKET_DELETED: TicketEventPayloadSchema,
   TICKET_ASSIGNED: TicketAssignedPayloadSchema,
   TICKET_ADDITIONAL_AGENT_ASSIGNED: TicketAdditionalAgentPayloadSchema,
@@ -1439,6 +1458,7 @@ export const CorePayloadSchemas = {
   PAYMENT_APPLIED: paymentAppliedEventPayloadSchema,
   PAYMENT_FAILED: paymentFailedEventPayloadSchema,
   PAYMENT_REFUNDED: paymentRefundedEventPayloadSchema,
+  PAYMENT_REVERSED: paymentReversedEventPayloadSchema,
   CREDIT_NOTE_CREATED: creditNoteCreatedEventPayloadSchema,
   CREDIT_NOTE_APPLIED: creditNoteAppliedEventPayloadSchema,
   CREDIT_NOTE_VOIDED: creditNoteVoidedEventPayloadSchema,
@@ -1541,6 +1561,7 @@ export const CorePayloadSchemas = {
   SERVICE_REQUEST_SUBMISSION_CREATED: ServiceRequestSubmissionEventPayloadSchema,
   SERVICE_REQUEST_SUBMISSION_UPDATED: ServiceRequestSubmissionEventPayloadSchema,
   SERVICE_REQUEST_SUBMISSION_DELETED: ServiceRequestSubmissionEventPayloadSchema,
+  SERVICE_REQUEST_SUBMITTED: serviceRequestSubmittedEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_CREATED: ServiceRequestDefinitionEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_UPDATED: ServiceRequestDefinitionEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_DELETED: ServiceRequestDefinitionEventPayloadSchema,
@@ -1569,6 +1590,7 @@ export const CorePayloadSchemas = {
   NOTIFICATION_DELIVERED: notificationDeliveredEventPayloadSchema,
   NOTIFICATION_FAILED: notificationFailedEventPayloadSchema,
   NOTIFICATION_READ: notificationReadEventPayloadSchema,
+  WORKFLOW_IN_APP_NOTIFICATION_CREATED: workflowInAppNotificationCreatedEventPayloadSchema,
 
   // Surveys/CSAT (legacy + domain expansion)
   SURVEY_INVITATION_SENT: SurveyInvitationSentPayloadSchema,
@@ -1612,6 +1634,10 @@ export const CorePayloadSchemas = {
   ASSET_UNASSIGNED: assetUnassignedEventPayloadSchema,
   ASSET_WARRANTY_EXPIRING: assetWarrantyExpiringEventPayloadSchema,
   ASSET_CUSTODY_CHANGED: assetCustodyChangedEventPayloadSchema,
+  ASSET_CHECKED_OUT: assetCheckedOutEventPayloadSchema,
+  ASSET_CHECKED_IN: assetCheckedInEventPayloadSchema,
+  CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
+  CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
   MEDIA_PROCESSING_SUCCEEDED: mediaProcessingSucceededEventPayloadSchema,
   MEDIA_PROCESSING_FAILED: mediaProcessingFailedEventPayloadSchema,
@@ -1784,6 +1810,11 @@ export type InventoryTransferDispatchedEvent = z.infer<typeof EventSchemas.INVEN
 export type InventoryTransferReceivedEvent = z.infer<typeof EventSchemas.INVENTORY_TRANSFER_RECEIVED>;
 export type InventoryCountSubmittedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_SUBMITTED>;
 export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_APPROVED>;
+export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
+export type AssetCheckedOutEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_OUT>;
+export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
+export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
+export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
 
 export type Event =
   {

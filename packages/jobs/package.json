@@ -36,6 +36,11 @@
       "import": "./dist/lib/handlers/*.mjs",
       "require": "./dist/lib/handlers/*.js"
     },
+    "./lib/migrations/*": {
+      "types": "./src/lib/migrations/*.ts",
+      "import": "./dist/lib/migrations/*.mjs",
+      "require": "./dist/lib/migrations/*.js"
+    },
     "./date-triggers": {
       "types": "./src/lib/dateTriggers/index.ts",
       "import": "./dist/lib/dateTriggers/index.mjs",
@@ -51,10 +56,20 @@
       "import": "./dist/lib/fanout/index.mjs",
       "require": "./dist/lib/fanout/index.js"
     },
+    "./lib/jobDescriptors": {
+      "types": "./src/lib/jobDescriptors.ts",
+      "import": "./dist/lib/jobDescriptors.mjs",
+      "require": "./dist/lib/jobDescriptors.js"
+    },
     "./runner": {
       "types": "./src/lib/jobRunnerAccessor.ts",
       "import": "./dist/lib/jobRunnerAccessor.mjs",
       "require": "./dist/lib/jobRunnerAccessor.js"
+    },
+    "./lib/forwardedJobCompletion": {
+      "types": "./src/lib/forwardedJobCompletion.ts",
+      "import": "./dist/lib/forwardedJobCompletion.mjs",
+      "require": "./dist/lib/forwardedJobCompletion.js"
     },
     "./scheduler": {
       "types": "./src/lib/jobSchedulerAccessor.ts",
@@ -76,6 +91,9 @@
     "@alga-psa/event-bus": "*",
     "@alga-psa/event-schemas": "*",
     "@alga-psa/integrations": "*",
+    "@alga-psa/inventory": "*",
+    "@alga-psa/migration-sdk": "*",
+    "@alga-psa/migration-spec": "*",
     "@alga-psa/notifications": "*",
     "@alga-psa/scheduling": "*",
     "@alga-psa/search": "file:../search",

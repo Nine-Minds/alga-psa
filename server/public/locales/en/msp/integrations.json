@@ -36,6 +36,49 @@
         "suggested": "Suggested",
         "toSave": "{{total}} to save"
       },
+      "customerMapping": {
+        "unlink": "Unlink",
+        "unlinkConfirm": {
+          "title": "Unlink {{client}} from QuickBooks?",
+          "body": "{{client}} stops exporting to QuickBooks customer {{customer}}. Nothing changes in QuickBooks, and you can link it again from this list at any time.",
+          "confirm": "Unlink",
+          "cancel": "Keep link"
+        },
+        "linkFailed": "Failed to link.",
+        "unlinkFailed": "Failed to unlink.",
+        "createFailed": "Failed to create.",
+        "createFailedInQbo": "Failed to create in QuickBooks.",
+        "loadFailed": "Failed to load customer mappings.",
+        "relink": "Re-link",
+        "exact": "Exact: {{name}}",
+        "suggestion": "Suggestion: {{name}}",
+        "linking": "Linking…",
+        "accept": "Accept",
+        "confirm": "Confirm",
+        "search": "Search",
+        "searchPlaceholder": "Search QBO customers…",
+        "linkToCustomer": "Link to QBO Customer",
+        "creating": "Creating…",
+        "createInQbo": "Create in QuickBooks",
+        "leave": "Leave",
+        "noCustomers": "No customers found.",
+        "noClients": "No clients found.",
+        "notMapped": "Not mapped",
+        "subCustomer": "sub-customer",
+        "bulkLinked_one": "Linked {{count}} exact match.",
+        "bulkLinked_other": "Linked {{count}} exact matches.",
+        "bulkFailed": "Bulk accept failed.",
+        "exactReady_one": "{{count}} exact name match ready to accept",
+        "exactReady_other": "{{count}} exact name matches ready to accept",
+        "accepting": "Accepting…",
+        "acceptExact_one": "Accept {{count}} exact match",
+        "acceptExact_other": "Accept {{count}} exact matches",
+        "columns": {
+          "client": "Client",
+          "customer": "QBO Customer",
+          "action": "Action"
+        }
+      },
       "dialog": {
         "cancel": "Cancel",
         "enterPlaceholder": "Enter {{field}}...",
@@ -844,7 +887,13 @@
             "expired": "The connection attempt expired before it finished. Nothing was saved — start the connection again.",
             "generic": "Microsoft Entra was not connected, and nothing was saved. Please try again.",
             "validationFailed": "Microsoft signed you in, but the managed tenant list could not be read, so nothing was saved. Your permissions were accepted — this usually means the partner tenant is not onboarded to Microsoft 365 Lighthouse or has no active GDAP relationships.",
-            "tokenRejected": "Microsoft rejected the connection's access token, so nothing was saved. Start the connection again."
+            "tokenRejected": "Microsoft rejected the connection's access token, so nothing was saved. Start the connection again.",
+            "singleTenantApp": "Microsoft rejected the sign-in because this app registration is single-tenant. Entra needs a multi-tenant app: open the app registration, go to Authentication, set Supported account types to \"Accounts in any organizational directory\", then reconnect. Nothing was saved.",
+            "appNotInDirectory": "Microsoft could not find this app in the directory named by the Tenant ID on its Microsoft profile. Check that the Tenant ID is the directory (tenant) ID where the app is registered. Nothing was saved.",
+            "wrongDirectory": "The account you signed in with is from a different directory than this single-tenant app. Make the app multi-tenant (Accounts in any organizational directory), then reconnect. Nothing was saved.",
+            "redirectUriMismatch": "Microsoft rejected the redirect URI because it is not registered on the app. Add this exact URI under Authentication > Web redirect URIs, then reconnect: {{redirectUri}}",
+            "invalidClientSecret": "Microsoft rejected the client secret on the Microsoft profile. Make sure you saved the secret Value, not its Secret ID.",
+            "expiredClientSecret": "The client secret on the Microsoft profile has expired. Create a new secret in Azure and update the profile."
           },
           "connectingSuffix": " (Connecting...)",
           "details": "Connection details",
@@ -1081,12 +1130,13 @@
             "description": "Alga talks to Microsoft Graph through your partner relationship.",
             "label": "Direct Microsoft partner",
             "prerequisites": {
-              "appRegistration": "A Microsoft app registration chosen below — Direct always connects with your organization's own app.",
+              "appRegistration": "A Microsoft app registration chosen above — Direct always connects with your organization's own app.",
               "globalAdmin": "A Global Administrator who can approve the permissions.",
               "partnerRelationship": "A partner relationship (GDAP) with the tenants you manage.",
               "lighthouse": "Microsoft 365 Lighthouse onboarded in your partner tenant."
             }
           },
+          "directNeedsAppRegistration": "Add or select a Microsoft app registration above to continue.",
           "directReassurance": "You will review the permission prompt before anything is granted.",
           "prerequisitesTitle": "You will need",
           "recommendation": "Most MSPs should choose Direct. Choose CIPP only if you already run an instance.",
@@ -1176,11 +1226,23 @@
           "viewDetails": "View details"
         },
         "details": {
+          "contactsFailed_one": "{{count}} contact failed",
+          "contactsFailed_other": "{{count}} contacts failed",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "and {{count}} more",
           "noResults": "No tenant results recorded.",
+          "noticeHeading": "Notes",
+          "stages": {
+            "create": "creating",
+            "link": "linking",
+            "match": "matching"
+          },
           "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}",
+          "summaryFailed": "Contacts that failed: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
-          "unknownTenant": "unknown"
+          "unknownTenant": "unknown",
+          "userUnknown": "unknown user"
         },
         "empty": "No sync runs found yet.",
         "errors": {
@@ -1204,6 +1266,7 @@
           "confirming": "Confirming…",
           "import": "Import as new client",
           "importing": "Importing…",
+          "selectedClient": "the selected client",
           "preselectExact": "Preselect Exact Matches",
           "refresh": "Refresh Preview",
           "skip": "Skip",
@@ -1694,6 +1757,7 @@
           "importDoneTitle": "Hudu import finished",
           "syncDoneTitle": "Hudu sync finished",
           "importing": "Importing…",
+          "selectedClient": "the selected client",
           "importAll": "Import all mapped clients",
           "syncing2": "Syncing…",
           "syncAll": "Sync all",
@@ -1777,7 +1841,9 @@
           "displayName": "Profile display name",
           "microsoftTenant": "Microsoft tenant ID or verified domain",
           "tenantId": "Microsoft tenant ID",
-          "redirectUri": "Redirect URI to add in Entra"
+          "redirectUri": "Mailbox redirect URI",
+          "setupRedirectUri": "Admin consent / setup redirect URI",
+          "redirectUrisHelp": "Register both Web redirect URIs in your Microsoft Entra app before continuing."
         },
         "manual": {
           "description": "Use an existing Entra app maintained by your organization.",
@@ -1924,8 +1990,12 @@
           "calendarRedirect": "Calendar sync redirect URI",
           "calendarTitle": "Calendar",
           "clientId": "Client ID",
+          "copied": "Copied",
+          "copy": "Copy",
+          "copyFailed": "Could not copy",
           "currentProfileTitle": "Saved app values",
           "emailRedirect": "Inbound email redirect URI",
+          "emailSetupRedirect": "Email setup redirect URI",
           "emailTitle": "Email",
           "entraConsent": "Requirement",
           "entraConsentValue": "Register this app as multitenant and grant admin consent in your partner Microsoft tenant.",
@@ -2097,11 +2167,18 @@
         "environment": "Intuit Environment",
         "environmentProduction": "Production",
         "environmentSandbox": "Sandbox",
+        "environmentHint": "Production connects to real QuickBooks companies. Sandbox connects to an Intuit test company, so you can try exports without touching real books.",
+        "environmentLockedHint": "Disconnect QuickBooks before switching environments. The connected company and its tokens exist only in the environment they were authorized in.",
+        "environmentSandboxKeysTitle": "Sandbox needs your own Intuit app",
+        "environmentSandboxKeysDescription": "Intuit sandbox companies only accept the Development keys of an Intuit app you control. The shared app this deployment provides uses Production keys, so register your own app and save its Development keys below before connecting.",
+        "environmentSavedSandbox": "QuickBooks will now connect to an Intuit sandbox company. Connect with your own Intuit app's Development keys.",
+        "environmentSavedProduction": "QuickBooks will now connect to real QuickBooks companies.",
         "errors": {
           "automatedSalesTax": "Failed to update Automated Sales Tax mode.",
           "disconnect": "Failed to disconnect QuickBooks.",
           "load": "Failed to load QuickBooks settings.",
-          "saveCredentials": "Failed to save QuickBooks credentials."
+          "saveCredentials": "Failed to save QuickBooks credentials.",
+          "environment": "Failed to change the Intuit environment."
         },
         "howItWorksDescription": "Connect your QuickBooks company by signing in to Intuit, and AlgaPSA will use it as the default live context for exports and mappings. The Intuit App card below tells you whether your deployment already provides the app that sign-in goes through, or whether you need to register one first.",
         "howItWorksTitle": "How live QuickBooks works in this release",
@@ -2133,6 +2210,7 @@
         "credentialSource": {
           "app": "This deployment provides a shared Intuit app, so you can connect QuickBooks without registering one. Skip this card and click Connect QuickBooks below.",
           "none": "No Intuit app is available yet. Register one with Intuit before you can connect.",
+          "noneSandbox": "Sandbox needs an Intuit app of your own. Register one and save its Development keys before you can connect.",
           "tenant": "This tenant connects through its own Intuit app, using the credentials stored below. To rotate a key, paste the new value and save.",
           "appTitle": "No credentials needed"
         },
@@ -2219,7 +2297,41 @@
         "refreshTokenValidUntilProvider": "{{provider}} authorization valid until {{date}}. Tokens refresh automatically.",
         "autoProvisionCustomersLabelProvider": "Create {{provider}} customers automatically",
         "syncSucceeded": "Sync completed",
-        "syncStopped": "Sync stopped"
+        "syncStopped": "Sync stopped",
+        "erroredOpsDialogTitle": "Errored {{provider}} sync operations",
+        "erroredOpsDialogDescription": "Operations that failed or were skipped after repeated attempts.",
+        "erroredOpsOpen": "View errored operations",
+        "erroredOpsColItem": "Item",
+        "erroredOpsColOperation": "Operation",
+        "erroredOpsColError": "Error",
+        "erroredOpsColWhen": "When",
+        "erroredOpsColBatch": "Export batch",
+        "erroredOpsLoading": "Loading errored operations…",
+        "erroredOpsEmpty": "No errored operations.",
+        "erroredOpsLoadError": "Failed to load errored operations.",
+        "erroredOpsNoError": "No error details were recorded.",
+        "erroredOpsBatchLink": "View {{batch}} batch",
+        "erroredOpsClose": "Close",
+        "erroredOpsDeleted": {
+          "invoice": "Deleted invoice",
+          "credit_memo": "Deleted credit memo",
+          "vendor_bill": "Deleted vendor bill",
+          "payment": "Deleted payment",
+          "credit_application": "Deleted credit application",
+          "other": "Unavailable item"
+        },
+        "erroredOpsItem": {
+          "payment": "Payment on {{invoice}}",
+          "creditApplication": "Credit applied to {{invoice}}"
+        },
+        "erroredOpsOperation": {
+          "export_invoice": "Export invoice",
+          "export_credit_memo": "Export credit memo",
+          "export_vendor_bill": "Export vendor bill",
+          "apply_credit": "Apply credit",
+          "record_payment": "Record payment",
+          "void_invoice": "Void invoice"
+        }
       },
       "itemImport": {
         "description": "Import your QuickBooks products and services into the Alga service catalog for the connected QuickBooks company. QuickBooks stays the source of truth for names, rates, SKUs, descriptions, and costs; billing method, unit of measure, and service type are set here and owned by Alga afterwards. This step is optional — skip it with Next.",
@@ -2431,6 +2543,42 @@
           "title": "Maintenance Windows",
           "description": "Alerts arriving during an active window are suppressed and will not create tickets.",
           "empty": "No maintenance windows configured."
+        },
+        "predicate": {
+          "matchAll": "Match",
+          "all": "All conditions",
+          "any": "Any condition",
+          "add": "Add condition",
+          "remove": "Remove",
+          "value": "Value",
+          "nestedGroup": "Nested group",
+          "legacyRegex": "Legacy message regex",
+          "and": "and",
+          "or": "or",
+          "fields": {
+            "severity": "Severity",
+            "alertClass": "Alert class",
+            "activityType": "Activity type",
+            "sourceType": "Source type",
+            "organizationId": "Organization ID",
+            "text": "Message and details",
+            "deviceName": "Device name",
+            "externalDeviceId": "External device ID",
+            "message": "Message",
+            "details": "Details"
+          },
+          "operators": {
+            "equals": "is",
+            "not_equals": "is not",
+            "in": "is one of",
+            "not_in": "is none of",
+            "contains": "contains",
+            "not_contains": "does not contain",
+            "contains_ci": "contains, ignoring case",
+            "not_contains_ci": "does not contain, ignoring case"
+          },
+          "addGroup": "Add group",
+          "removeGroup": "Remove group"
         }
       },
       "ninjaOne": {
@@ -3082,6 +3230,138 @@
           "url": "Webhook URL"
         }
       },
+      "unifi": {
+        "proFeature": {
+          "description": "UniFi integration is available in AlgaPSA Pro."
+        },
+        "actions": {
+          "saveConfiguration": "Save Configuration",
+          "testConnection": "Re-check all keys",
+          "disconnect": "Disconnect",
+          "discoverSites": "Discover Sites",
+          "runDeviceSync": "Run Device Sync",
+          "checkOfflineNow": "Check Offline Devices Now",
+          "saveAlerting": "Save Alerting Settings"
+        },
+        "alerting": {
+          "title": "Offline Alerting",
+          "description": "A device that stays offline longer than the grace period opens an alert, and a ticket when your alert rules say so. The alert resolves when the device comes back online.",
+          "graceMinutes": "Offline grace period (minutes)",
+          "graceHelp": "How long a device must be continuously offline before an alert is raised. Use 0 to alert immediately.",
+          "rulesNote": "Ticket creation, priorities and auto-resolve are configured in the alert rules below."
+        },
+        "connection": {
+          "title": "UniFi Connection",
+          "description": "Connect with one or more UniFi API keys. A Site Manager key created under Independent reaches your independent consoles; a key created under a fabric reaches only that fabric, so add one key per fabric. Local controller keys work for a controller you can reach directly. Adopted gateways, switches and access points are synced.",
+          "syncLabel": "Sync: {{status}}",
+          "syncLabelWithError": "Sync: {{status}} ({{error}})",
+          "connectedAt": "Connected: {{time}}",
+          "never": "never"
+        },
+        "errors": {
+          "loadSettings": "Failed to load UniFi settings",
+          "loadMappings": "Failed to load UniFi site mappings",
+          "loadSummary": "Failed to load UniFi connection summary",
+          "loadState": "Failed to load UniFi integration state",
+          "saveConfiguration": "Failed to save UniFi configuration",
+          "testConnectionFailed": "Connection test failed",
+          "disconnectFailed": "Failed to disconnect UniFi integration",
+          "siteSyncFailed": "Site discovery failed",
+          "deviceSyncFailed": "Device sync failed",
+          "updateMappingFailed": "Failed to update mapping",
+          "reconnectRequired": "UniFi rejected every saved API key. Replace a key below to resume syncing.",
+          "alertCheckFailed": "Offline check failed",
+          "saveAlertingFailed": "Failed to save alerting settings",
+          "invalidGraceMinutes": "Enter a whole number of minutes between 0 and 1440."
+        },
+        "fields": {
+          "apiKey": "API key ({{state}})",
+          "apiKeyStateSaved": "saved",
+          "apiKeyStateRequired": "required",
+          "apiKeyPlaceholderExisting": "Key saved. Enter a new key to replace it",
+          "apiKeyPlaceholderNew": "Paste your UniFi API key",
+          "connectionMode": "Connection mode",
+          "modeSiteManager": "Site Manager (cloud)",
+          "modeLocal": "Local controller",
+          "localBaseUrl": "Controller URL",
+          "localBaseUrlPlaceholder": "https://unifi.example.com"
+        },
+        "mappings": {
+          "site": "UniFi Site",
+          "reachedBy": "Reached by",
+          "mappedClient": "Mapped Client",
+          "defaultContact": "Default Contact",
+          "selectContact": "Select contact",
+          "autoSync": "Auto Sync",
+          "autoSyncEnabled": "Enabled",
+          "autoSyncDisabled": "Disabled"
+        },
+        "status": {
+          "label": "Status: ",
+          "connected": "Connected",
+          "disconnected": "Not connected",
+          "reconnectRequired": "Reconnect required"
+        },
+        "success": {
+          "configurationSaved": "UniFi configuration saved",
+          "connectionTestSucceeded": "Connection to UniFi succeeded",
+          "disconnected": "UniFi integration disconnected",
+          "siteSyncCompleted": "Site discovery completed: {{processed}} processed, {{created}} created, {{updated}} updated",
+          "deviceSyncCompleted": "Device sync completed: {{processed}} processed, {{created}} created, {{updated}} updated",
+          "alertCheckCompleted": "Offline check completed",
+          "alertingSaved": "Alerting settings saved"
+        },
+        "sync": {
+          "title": "Sync & Site Mappings",
+          "description": "Discover UniFi sites and map each to a client. Devices in unmapped sites are skipped.",
+          "summary": "{{mappedSites}} mapped sites · {{devices}} devices · {{activeAlerts}} active alerts"
+        },
+        "credentials": {
+          "columns": {
+            "label": "Key",
+            "type": "Type",
+            "status": "Status",
+            "consoles": "Consoles reached",
+            "lastError": "Last error",
+            "lastChecked": "Last checked",
+            "actions": "Actions"
+          },
+          "statusActive": "Active",
+          "statusReconnect": "Key rejected",
+          "statusDisabled": "Disabled",
+          "noConsoles": "None yet",
+          "unreachableTitle": "Some consoles are visible but none of your keys can access them.",
+          "unreachableAction": "If a console belongs to a fabric, add a key created under that fabric. Create it in UniFi Site Manager while that fabric is selected.",
+          "firstKeyHelp": "Paste a UniFi API key to connect. You can add more keys later, for example one per fabric.",
+          "addHelp": "A key created under Independent reaches your independent consoles. A key created under a fabric reaches only that fabric, so add one per fabric.",
+          "labelField": "Label",
+          "labelPlaceholderFirst": "Default",
+          "labelPlaceholder": "For example: Acme fabric",
+          "keyField": "API key",
+          "addKey": "Add key",
+          "addAnother": "Add another key",
+          "cancel": "Cancel",
+          "replaceKey": "Replace key",
+          "replaceTitle": "Replace key: {{label}}",
+          "replaceHelp": "The new key is checked before it replaces the saved one. The old key is discarded.",
+          "replaceUrlField": "Controller URL (leave empty to keep the saved one)",
+          "newKeyField": "New API key",
+          "rename": "Rename",
+          "renameTitle": "Rename key",
+          "remove": "Remove",
+          "actionsMenu": "Actions for {{label}}",
+          "removeTitle": "Remove key: {{label}}",
+          "removeWarning": "These mapped sites use this key. They keep their client mapping and assets, but they stop syncing until another key can reach their console.",
+          "added": "API key added",
+          "replaced": "API key replaced",
+          "renamed": "Label updated",
+          "removed": "API key removed",
+          "addFailed": "Failed to add the API key",
+          "replaceFailed": "Failed to replace the API key",
+          "renameFailed": "Failed to update the label",
+          "removeFailed": "Failed to remove the API key"
+        }
+      },
       "huntress": {
         "proFeature": {
           "title": "Huntress Integration",
@@ -3280,6 +3560,192 @@
         "forbidden": "You do not have permission to change this.",
         "clientNotFound": "That client no longer exists. Refresh and try again.",
         "contactNotForClient": "That contact does not belong to the client this site is mapped to."
+      },
+      "xcitium": {
+        "loadError": "Unable to load Xcitium settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Company mapping saved.",
+        "title": "Xcitium",
+        "host": "Endpoint Manager host",
+        "token": "API token",
+        "showToken": "Show token",
+        "hideToken": "Hide token",
+        "keepToken": "A token is saved. Leave blank to keep it.",
+        "saved": "Configuration saved. No connection was made.",
+        "save": "Save configuration",
+        "tested": "Company API readable: {{count}} companies.",
+        "tested_one": "Company API readable: {{count}} company.",
+        "tested_other": "Company API readable: {{count}} companies.",
+        "test": "Test connection",
+        "disconnected": "Saved token removed. Imported assets are retained.",
+        "disconnect": "Remove saved token",
+        "companies": "Company Mapping",
+        "discovered": "{{count}} companies discovered. Map a client before importing devices.",
+        "discovered_one": "{{count}} company discovered. Map a client before importing devices.",
+        "discovered_other": "{{count}} companies discovered. Map a client before importing devices.",
+        "discover": "Sync Companies",
+        "ownerHelp": "Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} device imported",
+        "devicesImported_other": "{{count}} devices imported",
+        "contactsAssigned_one": "{{count}} contact assigned",
+        "contactsAssigned_other": "{{count}} contacts assigned",
+        "companyColumn": "Xcitium Company",
+        "companyId": "Xcitium ID: {{id}}",
+        "clientColumn": "Alga Client",
+        "selectClient": "Select client",
+        "ownerColumn": "Match Owner to Contact",
+        "ownerForCompany": "Match owners to contacts for {{company}}",
+        "lastImport": "Last Import",
+        "never": "Never",
+        "actionsColumn": "Actions",
+        "description": "Connect Xcitium and map its companies to Alga clients to import devices.",
+        "configured": "Credentials saved",
+        "notConfigured": "Not configured",
+        "hostNotSet": "Endpoint Manager host not set",
+        "mappingCount": "{{mapped}} of {{total}} companies mapped",
+        "mappingDescription": "Map each Xcitium company to an existing or new Alga client, then select devices to import.",
+        "searchCompanies": "Search companies",
+        "mappingStatus": "Mapping status",
+        "allCompanies": "All companies",
+        "mapped": "Mapped",
+        "unmapped": "Unmapped",
+        "loading": "Loading companies…",
+        "emptyCompanies": "No companies found. Click Sync Companies to load them from Xcitium.",
+        "noMatches": "No companies match your search or filter.",
+        "capabilitiesHelp": "Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.",
+        "monitorAlertsHelp": "Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.",
+        "selectedClient": "the selected client",
+        "viewDevices": "View devices",
+        "devices": {
+          "select": "Select {{name}}",
+          "name": "Device",
+          "identityMissing": "Device identity unavailable",
+          "os": "Operating system",
+          "status": "Status",
+          "deleted": "Deleted",
+          "unknown": "Unknown",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Enrollment owner",
+          "asset": "Alga asset",
+          "viewAsset": "View asset",
+          "differentClient": "Mapped to another client",
+          "notImported": "Not imported",
+          "title": "Devices — {{company}}",
+          "destination": "Selected devices will be imported into {{client}}.",
+          "mappedClient": "the mapped Alga client",
+          "mapFirst": "Map this company to an Alga client before importing devices.",
+          "mappingChanged": "The company mapping changed. Close this list and reopen it before importing.",
+          "search": "Search devices",
+          "filter": "Import status",
+          "all": "All devices",
+          "imported": "Imported",
+          "refresh": "Refresh list",
+          "selectFiltered": "Select filtered devices (up to {{limit}})",
+          "clear": "Clear selection",
+          "selectedCount": "{{selected}} selected · {{devices}}",
+          "loading": "Loading devices…",
+          "empty": "No devices match this view.",
+          "help": "Importing an existing device refreshes its asset. Contact assignments follow the company’s owner-matching setting; you can manage assignments from View asset.",
+          "close": "Close",
+          "importFailed": "Could not complete the import or refresh the result. Refresh the list before retrying.",
+          "softwareFailed_one": "Software inventory could not be refreshed for {{count}} device; existing software was kept.",
+          "softwareFailed_other": "Software inventory could not be refreshed for {{count}} devices; existing software was kept.",
+          "importing": "Importing…",
+          "importSelected": "Import selected ({{count}})",
+          "loadFailed": "Unable to load devices. Try refreshing the list.",
+          "total_one": "{{count}} device",
+          "total_other": "{{count}} devices"
+        }
+      },
+      "action1": {
+        "loadError": "Unable to load Action1 settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Organization mapping saved.",
+        "title": "Action1",
+        "description": "Connect Action1 and map its organizations to Alga clients to sync their endpoints.",
+        "configured": "Credentials saved",
+        "notConfigured": "Not configured",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Region not set",
+        "mappingCount": "{{mapped}} of {{total}} organizations mapped",
+        "region": "Region",
+        "regions": {
+          "na": "North America",
+          "na-2": "North America 2",
+          "eu": "Europe",
+          "uk": "United Kingdom",
+          "au": "Australia"
+        },
+        "regionLocked": "The region cannot change once organizations are mapped.",
+        "clientId": "Client ID",
+        "keepClientId": "A client ID is saved. Leave blank to keep it.",
+        "clientSecret": "Client secret",
+        "keepSecret": "A client secret is saved. Leave blank to keep it.",
+        "showSecret": "Show client secret",
+        "hideSecret": "Hide client secret",
+        "save": "Save configuration",
+        "saved": "Configuration saved. No connection was made.",
+        "test": "Test connection",
+        "tested": "Action1 is reachable. The integration is active.",
+        "disconnect": "Remove saved credentials",
+        "disconnected": "Saved credentials removed. Synced assets are retained.",
+        "organizations": "Organization Mapping",
+        "mappingDescription": "Map each Action1 organization to an existing or new Alga client. Every endpoint of a mapped organization is synced.",
+        "discover": "Sync Organizations",
+        "discovered": "{{count}} organizations discovered. Map a client before syncing endpoints.",
+        "discovered_one": "{{count}} organization discovered. Map a client before syncing endpoints.",
+        "discovered_other": "{{count}} organizations discovered. Map a client before syncing endpoints.",
+        "syncDevices": "Sync endpoints now",
+        "synced": "{{created}} created, {{updated}} updated, {{failed}} failed.",
+        "softwareRotation": "Installed software is refreshed for a few endpoints per run; the rest follows on the endpoint sync schedule.",
+        "searchOrganizations": "Search organizations",
+        "mappingStatus": "Mapping status",
+        "allOrganizations": "All organizations",
+        "mapped": "Mapped",
+        "unmapped": "Unmapped",
+        "loading": "Loading organizations…",
+        "emptyOrganizations": "No organizations found. Click Sync Organizations to load them from Action1.",
+        "noMatches": "No organizations match your search or filter.",
+        "organizationColumn": "Action1 Organization",
+        "organizationId": "Action1 ID: {{id}}",
+        "clientColumn": "Alga Client",
+        "selectClient": "Select client",
+        "userColumn": "Match User to Contact",
+        "userForOrganization": "Match logged-on users to contacts for {{organization}}",
+        "lastSync": "Last Sync",
+        "never": "Never",
+        "userHelp": "Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.",
+        "alerts": "Condition Alerts",
+        "alertsDescription": "Action1 has no alerts API, so Alga derives these conditions from the endpoint listing on the alert polling schedule. Each one is off by default; a ticket opens through the alert rules once the condition has held for its grace period, and closes again when the endpoint recovers.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint offline",
+            "help": "The endpoint has been disconnected from Action1 for longer than the grace period."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reboot required",
+            "help": "Action1 has reported a pending reboot for longer than the grace period."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Missing critical updates",
+            "help": "The endpoint is missing at least one critical update. Needs update counts to be collected."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Critical vulnerabilities",
+            "help": "Action1 has reported at least one critical vulnerability. Needs vulnerability counts to be collected."
+          }
+        },
+        "graceMinutes": "Grace (minutes)",
+        "saveAlerts": "Save alert signals",
+        "checkAlerts": "Check conditions now",
+        "alertsChecked": "Condition check complete: {{opened}} ticket(s) opened, {{resolved}} resolved.",
+        "alertsCheckedRecorded": "{{recorded}} condition(s) were recorded without a ticket because no alert rule matched them. Add an alert rule below, then run this check again.",
+        "alertsSaved": "Alert signals saved.",
+        "alertsHelp": "Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.",
+        "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.",
+        "selectedClient": "the selected client"
       }
     },
     "sso": {
@@ -3428,7 +3894,11 @@
           "saveChanges": "Save changes",
           "saveDraft": "Save draft",
           "saving": "Saving...",
-          "teamsActive": "Teams active"
+          "teamsActive": "Teams active",
+          "changeStatus": {
+            "label": "Change status",
+            "description": "Allow ticket status change quick actions."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3436,7 +3906,7 @@
             "label": "Activity notifications"
           },
           "channelBot": {
-            "description": "Allow the bot to respond when @mentioned in team channels. Bot replies (including ticket details) are visible to every channel member.",
+            "description": "Allow the bot to respond when @mentioned and post proactive interactive ticket cards in team channels. Channel messages and ticket details are visible to every channel member.",
             "label": "Channel bot"
           },
           "groupChatBot": {
@@ -3531,6 +4001,10 @@
           "slaRisk": {
             "description": "Notify technicians when SLA risk thresholds are reached.",
             "label": "SLA risk"
+          },
+          "newTicket": {
+            "label": "New tickets",
+            "description": "Notify technicians when new tickets are created."
           }
         },
         "package": {
@@ -3631,9 +4105,53 @@
             "package": "Generate the Teams app package before running end-to-end validation.",
             "baseUrl": "Regenerate the Teams package with a reachable base URL.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.",
+            "botProfileManifest": "Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.",
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
             "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
+          },
+          "channelReadiness": {
+            "title": "Channel readiness & test ticket card",
+            "description": "Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.",
+            "check": "Check channel readiness",
+            "checking": "Checking...",
+            "error": "Failed to check Teams channel readiness",
+            "channelBotEnabled": "Channel bot enabled",
+            "channelBotDisabled": "Channel bot disabled",
+            "installedChannels": "{{count}} installed channels",
+            "noInstalledChannels": "No installed channels yet",
+            "permissionsTitle": "Graph channel-discovery permissions",
+            "remediationTitle": "Next steps"
+          },
+          "channelTest": {
+            "loadChannels": "Load channels",
+            "refreshChannels": "Refresh channels",
+            "loadingChannels": "Loading channels...",
+            "channelLabel": "Target Teams channel",
+            "channelPlaceholder": "Select a Teams channel",
+            "unnamedChannel": "Teams channel",
+            "sendButton": "Send test ticket card",
+            "sending": "Sending...",
+            "botInstalledBadge": "Bot installed",
+            "notInstalledBadge": "App not installed",
+            "notInstalledHint": "Install the AlgaPSA Teams app in this team before posting proactive ticket cards to this channel.",
+            "empty": "No Teams channels found yet. Install the AlgaPSA app in a team or grant Team.ReadBasic.All and Channel.ReadBasic.All permissions, then refresh channels.",
+            "errors": {
+              "loadChannels": "Failed to load Microsoft Teams channels",
+              "sendCard": "Failed to send Teams test ticket card"
+            },
+            "result": {
+              "sent": "Teams test ticket card sent.",
+              "sentToChannel": "Teams test ticket card sent to {{channel}}.",
+              "failed": "Teams test ticket card failed.",
+              "integrationInactive": "Activate the Teams integration before sending a test ticket card.",
+              "capabilityDisabled": "Enable the Channel bot capability before sending a test ticket card.",
+              "missingChannelId": "Select a Teams channel before sending a test ticket card.",
+              "duplicateDelivery": "The test ticket card was skipped as a duplicate delivery.",
+              "eeUnavailable": "Microsoft Teams integration is only available in Enterprise Edition.",
+              "skipped": "Teams test ticket card was skipped."
+            }
           }
         },
         "meetings": {
@@ -3660,7 +4178,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Run diagnostics below for details.",
-          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server."
+          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server.",
+          "profileMessage": "The Teams bot cannot reply: the Microsoft profile selected for Teams does not supply bot credentials. Select a profile with a client ID, directory (tenant) ID and client secret."
         },
         "wizard": {
           "title": "Guided Teams setup",
@@ -3680,7 +4199,8 @@
             "permissionGranted": "Granted",
             "permissionMissing": "Missing",
             "bot": "Validate Bot Framework connector",
-            "botOk": "Bot Framework credentials are valid ({{appId}})."
+            "botOk": "Bot Framework credentials are valid ({{appId}}).",
+            "channelDiscoveryTitle": "Channel discovery permissions (for Teams channel notifications)"
           },
           "activationBlocked": "Validate the Microsoft profile above before activating Teams.",
           "step": {
@@ -3754,7 +4274,8 @@
             "customer_reply": "Customer reply",
             "approval_request": "Approval request",
             "escalation": "Escalation",
-            "sla_risk": "SLA risk"
+            "sla_risk": "SLA risk",
+            "new_ticket": "New ticket"
           }
         },
         "auditLog": {
@@ -4503,6 +5024,7 @@
       "contentRequired": "CSV content is required"
     },
     "clientLookup": {
+      "permissionDenied": "You do not have permission to create contacts for this client",
       "contactWithoutClient": "A contact with this email address already exists in the system without a client assignment",
       "emailOnAnotherClient": "This email is already associated with another client",
       "emailOnAnotherClientNamed": "This email is already associated with {{clientName}}"
@@ -4510,23 +5032,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "User does not have permission to view integration settings",
       "manageIntegrationsPermission": "User does not have permission to manage integration settings"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Incoming call",
-      "unknownCaller": "Unknown caller",
-      "noNumber": "No caller ID",
-      "extension": "Ringing extension {{dn}}",
-      "openTickets": "Open tickets",
-      "recentInteractions": "Recent interactions",
-      "openContact": "Open contact",
-      "openClient": "Open client",
-      "newTicket": "New ticket",
-      "createContact": "Create contact",
-      "dismiss": "Dismiss",
-      "answer": "Answer",
-      "answerFailed": "The PBX could not answer the call"
     }
   }
 }

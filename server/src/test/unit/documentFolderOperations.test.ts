@@ -34,6 +34,13 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+// These tests mock the query builder, not the authorization tables. Nothing narrows the subject here
+// (the S2 fast path), so the read scope resolves to "no clause".
+vi.mock('@alga-psa/authorization/readScope', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/readScope')>()),
+  resolveNarrowedReadScope: vi.fn(async () => null),
+}));
+
 vi.mock('@alga-psa/auth', () => {
   const getCurrentUser = vi.fn();
   const hasPermission = vi.fn();
@@ -479,9 +486,8 @@ describe('Document Folder Operations', () => {
 
       await getDocumentsByFolder(null, false, 1, 15);
 
-      // Should query for documents with null folder_path
-      // This is verified by the mock being called
-      expect(mockKnex.where).toHaveBeenCalled();
+      // The root folder holds the documents with no folder_path.
+      expect(mockKnex.whereNull).toHaveBeenCalledWith('d.folder_path');
     });
 
     it('should support sorting by document_name', async () => {

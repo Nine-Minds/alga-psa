@@ -2,8 +2,8 @@
  * Credential vault audit writer (EE-only).
  *
  * Every sensitive credential action writes an audit row inside the same
- * transaction as the operation, with the `app.current_tenant` GUC set (the
- * auditLog helper skips inserts when the GUC is unset). Reveal audit is
+ * transaction as the operation, with the owning tenant supplied explicitly.
+ * Reveal audit is
  * fail-closed: the caller writes the row BEFORE any value is returned and a
  * failed insert throws, so no audit row ⇒ no value. Audit `details` never
  * contain values.
@@ -36,8 +36,8 @@ export async function writeCredentialAudit(
   details: Record<string, unknown> = {}
 ): Promise<void> {
   await knex.transaction(async (trx) => {
-    await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
     await auditLog(trx, {
+      tenant: tenant,
       userId: params.userId,
       operation,
       tableName: 'credentials',

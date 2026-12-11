@@ -526,7 +526,8 @@
   "templateRenderer": {
     "loading": "Carregando visualização do modelo...",
     "errorPrefix": "Erro:",
-    "empty": "Selecione uma fatura e um modelo para visualizar."
+    "empty": "Selecione uma fatura e um modelo para visualizar.",
+    "frameTitle": "Pré-visualização da fatura"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -590,6 +591,9 @@
     "comparePrevious": "Comparar com o período anterior",
     "defaultBadge": "Predefinido",
     "empty": "Sem encargos finalizados para este cliente no período selecionado.",
+    "singleProfile": "Todos os encargos deste cliente são faturados através do seu único perfil, {{profile}}, pelo que não há nada a comparar. Escolha um cliente faturado através de mais de um perfil.",
+    "noProfiles": "Este cliente ainda não tem qualquer perfil de faturação, pelo que não há despesa para detalhar.",
+    "profilesFailed": "Não foi possível carregar os perfis de faturação deste cliente, pelo que ainda não há nada a comparar.",
     "drillDownTitle": "Encargos por trás deste número",
     "drillDownEmpty": "Nenhum encargo encontrado.",
     "priorPeriod": "era {{amount}}",
@@ -685,7 +689,8 @@
       "duplicate": "Esta atribuição de contrato do cliente já existe.",
       "missingField": "Falta um campo obrigatório do contrato do cliente.",
       "missingFieldNamed": "Falta um campo obrigatório do contrato do cliente: {{field}}.",
-      "alreadyActiveScheduled": "Este contrato já está ativo e começa em {{startDate}}; não há nada para ativar."
+      "alreadyActiveScheduled": "Este contrato já está ativo e começa em {{startDate}}; não há nada para ativar.",
+      "clientScopeDenied": "Permissão negada: não é possível alterar as atribuições de contrato deste cliente"
     },
     "cycle": {
       "cannotCreateNext": "Não é possível criar o próximo ciclo de faturamento no momento"
@@ -717,6 +722,7 @@
     "usage": {
       "notFoundRefresh": "Registro de uso não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este registro de uso. Atualize a página e tente novamente.",
+      "bucketPeriodConflict": "O período do banco de horas se sobrepõe a um consumo já registrado. Revise os períodos de consumo anteriores deste banco antes de registrar mais consumo.",
       "invalidValue": "O registro de uso, cliente, serviço ou linha de contrato selecionado é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "O cliente, serviço ou linha de contrato selecionado não é mais válido. Atualize a página e tente novamente.",
       "duplicate": "Já existe um registro de uso conflitante. Atualize a página e tente novamente.",
@@ -794,7 +800,9 @@
         "preview": "Permissão negada: não é possível pré-visualizar os modelos de documento",
         "readSalesOrders": "Permissão negada: não é possível ler os pedidos de venda"
       },
-      "existingNotFound": "Documento não encontrado."
+      "existingNotFound": "Documento não encontrado.",
+      "labelQrContent": "Um código QR de etiqueta só pode conter o link do registro; «{{node}}» contém outra coisa.",
+      "labelQrContentProduct": "Um código QR de etiqueta de produto só pode conter o link do registro ou o SKU do produto; «{{node}}» contém outra coisa."
     },
     "billingProfile": {
       "periodOrder": "Escolha um período cujo início seja anterior ou igual ao fim.",
@@ -806,5 +814,17 @@
       "alreadyInvoiced": "Esse item já foi faturado.",
       "contractLineNotFound": "Essa linha de contrato não existe mais."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} por período {{cycle}}; valor mensal {{billedMonthly}} (frequência registada: {{authoredMonthly}}/mês).",
+    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento do cliente.",
+    "amountUnavailable": "Montante por período indisponível; abra a linha do contrato para consultar as tarifas.",
+    "loadError": "Não foi possível carregar mais linhas de contrato. Tente novamente.",
+    "initialLoadError": "Não foi possível carregar a verificação da frequência de faturamento das linhas de contrato. Tente novamente.",
+    "title": "Linhas de contrato faturadas com frequência diferente da definida",
+    "description": "{{count}} linha(s) de contrato são faturadas na programação de faturamento do cliente, mas indicam outra frequência de faturamento. Cada uma cobra a taxa integral uma vez por período de faturamento do cliente enquanto estiver ativa. Abra a linha de contrato e fature-a na programação do próprio contrato ou confirme a taxa por período do cliente.",
+    "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, fatura a cada período {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, faturaria a cada período {{cycle}}",
+    "more": "e mais {{count}}"
   }
 }

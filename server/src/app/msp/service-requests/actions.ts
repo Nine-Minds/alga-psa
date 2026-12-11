@@ -16,6 +16,8 @@ import {
   addBasicFormFieldToDefinitionDraft,
   archiveServiceRequestDefinitionFromManagement,
   createBlankServiceRequestDefinition,
+  deleteServiceRequestDefinitionFromManagement,
+  type ServiceRequestDefinitionDeleteResult,
   createServiceRequestDefinitionFromTemplate,
   duplicateServiceRequestDefinition,
   type BasicFormFieldType,
@@ -23,6 +25,9 @@ import {
   listServiceRequestTemplateOptions,
   removeBasicFormFieldFromDefinitionDraft,
   reorderBasicFormFieldsInDefinitionDraft,
+  replaceBasicFormSchemaForDefinitionDraft,
+  type BasicFormField,
+  type BasicFormSettings,
   unarchiveServiceRequestDefinitionFromManagement,
   getServiceRequestDefinitionEditorData,
   publishServiceRequestDefinitionWithValidation,
@@ -33,6 +38,11 @@ import {
   updateBasicFormFieldInDefinitionDraft,
   listServiceRequestSubmissionsForDefinition,
   getServiceRequestSubmissionDetailForDefinition,
+  serviceRequestSubmissionBelongsToDefinition,
+  cancelServiceRequestSubmission,
+  deleteServiceRequestSubmission,
+  ServiceRequestSubmissionDeleteBlockedError,
+  type ServiceRequestSubmissionDeleteBlockedReasonCode,
   validateServiceRequestDefinitionForPublish,
   type LinkableServiceOption,
   type ServiceRequestAdminDefinitionSubmissionDetail,
@@ -41,6 +51,7 @@ import {
   type ServiceRequestPublishValidationResult,
   type ServiceRequestTemplateOption,
   type ServiceRequestDefinitionEditorData,
+  NoPublishedAnswerMappingError,
   ServiceRequestDefinitionBusinessError,
   type ServiceRequestDefinitionErrorCode,
   addAnswerMappingRule,
@@ -148,8 +159,6 @@ export interface ServiceRequestTicketRoutingBoardData {
   boardConfig: {
     category_type: 'custom' | 'itil';
     priority_type: 'custom' | 'itil';
-    display_itil_impact?: boolean;
-    display_itil_urgency?: boolean;
   } | null;
 }
 
@@ -369,6 +378,29 @@ export const addServiceRequestFormFieldAction = withAuth(async (
       required: false,
       helpText: null,
     },
+    updatedBy: getActorId(user),
+  });
+});
+
+/**
+ * The form builder's one save: the whole schema at once. Every edit on the canvas is local
+ * until this runs, so arranging a form is no longer one server round trip per keystroke.
+ */
+export const replaceServiceRequestFormSchemaAction = withAuth(async (
+  user,
+  { tenant },
+  definitionId: string,
+  fields: BasicFormField[],
+  settings?: BasicFormSettings
+): Promise<ServiceRequestDefinitionManagementRow> => {
+  const { knex } = await createTenantKnex();
+  await requireServiceRequestPermission(user, 'update', knex);
+  return replaceBasicFormSchemaForDefinitionDraft({
+    knex,
+    tenant,
+    definitionId,
+    fields,
+    settings,
     updatedBy: getActorId(user),
   });
 });
@@ -622,6 +654,89 @@ export const getServiceRequestDefinitionSubmissionDetailAction = withAuth(async 
   return getServiceRequestSubmissionDetailForDefinition(knex, tenant, definitionId, submissionId);
 });
 
+/**
+ * Both submission lifecycle actions take the definition the editor is showing as well as the
+ * submission id, and resolve the pair: a submission id from another definition (or another
+ * tenant) is "not found", never cancelled or deleted through the form it does not belong to.
+ */
+async function requireSubmissionOfDefinition(
+  knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
+  tenant: string,
+  definitionId: string,
+  submissionId: string
+): Promise<void> {
+  const belongs = await serviceRequestSubmissionBelongsToDefinition(
+    knex,
+    tenant,
+    definitionId,
+    submissionId
+  );
+  if (!belongs) {
+    throwHttpError(404, 'Service request submission not found');
+  }
+}
+
+export const cancelServiceRequestDefinitionSubmissionAction = withAuth(async (
+  user,
+  { tenant },
+  definitionId: string,
+  submissionId: string
+): Promise<boolean> => {
+  const { knex } = await createTenantKnex();
+  await requireServiceRequestPermission(user, 'update', knex);
+  await requireSubmissionOfDefinition(knex, tenant, definitionId, submissionId);
+  return cancelServiceRequestSubmission({
+    knex,
+    tenant,
+    submissionId,
+    cancelledBy: getActorId(user),
+  });
+});
+
+export interface ServiceRequestSubmissionDeleteActionResult {
+  deleted: boolean;
+  /**
+   * Why the submission stayed: the provider that executed it refuses to lose the row (a
+   * payment still to be matched, an issued license). Absent when the row was simply gone.
+   * `blockedReasonCode` is what the editor translates; `blockedReason` is the English
+   * fallback it only falls back to for a code it has no message for.
+   */
+  blockedReasonCode?: ServiceRequestSubmissionDeleteBlockedReasonCode;
+  blockedReason?: string;
+}
+
+export const deleteServiceRequestDefinitionSubmissionAction = withAuth(async (
+  user,
+  { tenant },
+  definitionId: string,
+  submissionId: string
+): Promise<ServiceRequestSubmissionDeleteActionResult> => {
+  const { knex } = await createTenantKnex();
+  await requireServiceRequestPermission(user, 'delete', knex);
+  await requireSubmissionOfDefinition(knex, tenant, definitionId, submissionId);
+  let deleted: boolean;
+  try {
+    deleted = await deleteServiceRequestSubmission({
+      knex,
+      tenant,
+      submissionId,
+      deletedBy: getActorId(user) ?? undefined,
+    });
+  } catch (error) {
+    if (error instanceof ServiceRequestSubmissionDeleteBlockedError) {
+      // An expected refusal, not a failure: the reason travels in the result so the editor
+      // can tell the user why in their own language (a thrown message is redacted in
+      // production, and the provider's prose is English only).
+      return { deleted: false, blockedReasonCode: error.reasonCode, blockedReason: error.reason };
+    }
+    throw error;
+  }
+  if (deleted) {
+    revalidatePath('/msp/service-requests');
+  }
+  return { deleted };
+});
+
 export const archiveServiceRequestDefinitionAction = withAuth(async (
   user,
   { tenant },
@@ -635,6 +750,20 @@ export const archiveServiceRequestDefinitionAction = withAuth(async (
   } catch (error) {
     return mapServiceRequestDefinitionError(error);
   }
+});
+
+export const deleteServiceRequestDefinitionAction = withAuth(async (
+  user,
+  { tenant },
+  definitionId: string
+): Promise<ServiceRequestDefinitionDeleteResult> => {
+  const { knex } = await createTenantKnex();
+  await requireServiceRequestPermission(user, 'delete', knex);
+  const result = await deleteServiceRequestDefinitionFromManagement(knex, tenant, definitionId, getActorId(user));
+  if (result.deleted) {
+    revalidatePath('/msp/service-requests');
+  }
+  return result;
 });
 
 export const unarchiveServiceRequestDefinitionAction = withAuth(async (
@@ -739,6 +868,23 @@ function requireActorId(user: AuthUser): string {
   return actorId;
 }
 
+// Production builds redact thrown messages, so the expected "nothing published"
+// state travels as a result code instead of an error.
+export type ServiceRequestAnswerMappingRunResult<T> =
+  | { success: true; data: T }
+  | { success: false; code: 'NO_PUBLISHED_MAPPING' };
+
+async function runAnswerMapping<T>(run: () => Promise<T>): Promise<ServiceRequestAnswerMappingRunResult<T>> {
+  try {
+    return { success: true, data: await run() };
+  } catch (error) {
+    if (error instanceof NoPublishedAnswerMappingError) {
+      return { success: false, code: 'NO_PUBLISHED_MAPPING' };
+    }
+    throw error;
+  }
+}
+
 /**
  * Dry run: resolves targets, coerces/validates, and computes before→after for
  * every rule without writing. Runs against the published mapping version by
@@ -749,17 +895,18 @@ export const previewServiceRequestAnswerMappingAction = withAuth(async (
   { tenant },
   submissionId: string,
   mappingVersionId?: string | null
-): Promise<AnswerMappingPreviewResult> => {
+): Promise<ServiceRequestAnswerMappingRunResult<AnswerMappingPreviewResult>> => {
   const { knex } = await createTenantKnex();
   await requireServiceRequestPermission(user, 'read', knex);
-  return previewAnswerMapping({
+  const actorUserId = requireActorId(user);
+  return runAnswerMapping(() => previewAnswerMapping({
     knex,
     tenant,
     submissionId,
     mappingVersionId: mappingVersionId ?? null,
-    actorUserId: requireActorId(user),
+    actorUserId,
     actorUser: user as IUser,
-  });
+  }));
 });
 
 export const applyServiceRequestAnswerMappingAction = withAuth(async (
@@ -767,17 +914,18 @@ export const applyServiceRequestAnswerMappingAction = withAuth(async (
   { tenant },
   submissionId: string,
   mappingVersionId?: string | null
-): Promise<ApplyAnswerMappingResult> => {
+): Promise<ServiceRequestAnswerMappingRunResult<ApplyAnswerMappingResult>> => {
   const { knex } = await createTenantKnex();
   await requireServiceRequestPermission(user, 'update', knex);
-  return applyAnswerMapping({
+  const actorUserId = requireActorId(user);
+  return runAnswerMapping(() => applyAnswerMapping({
     knex,
     tenant,
     submissionId,
     mappingVersionId: mappingVersionId ?? null,
-    actorUserId: requireActorId(user),
+    actorUserId,
     actorUser: user as IUser,
-  });
+  }));
 });
 
 export const listServiceRequestSubmissionMappingApplicationsAction = withAuth(async (

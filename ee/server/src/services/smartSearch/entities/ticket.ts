@@ -12,8 +12,10 @@
 
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { aclPredicateSql, resolveSearchAclPrincipal, type SearchAclPrincipal } from '@alga-psa/search/acl';
-import { authorizeTicketIdsWithRedactions, getAllMatchingTicketIds, getSupportedTicketCustomRedactionKeys, loadTicketListItemsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { aclPredicateSql, type SearchAclPrincipal } from '@alga-psa/search/acl';
+import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
+import { getAllMatchingTicketIds, getTicketReadTargetsByIds, loadTicketListItemsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { ticketReadFieldHidden, ticketReadMask, ticketRedactionKey } from '@alga-psa/tickets/lib';
 import { ticketListFiltersSchema } from '@alga-psa/tickets/schemas/ticket.schema';
 import type { TicketSmartSearchRowMetadata, TicketSmartSearchScope } from '@alga-psa/tickets/lib/smartTicketSearch/types';
 import type { ITicketListItem, IUserWithRoles } from '@alga-psa/types';
@@ -22,16 +24,14 @@ import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/
 import { SMART_SEARCH_BUDGETS, type CandidateBudgets } from '../budgets';
 import {
   assembleCandidate,
-  fullName,
   nonEmpty,
   normalizeRichText,
   toIso,
   type CandidateChild,
   type SmartSearchCandidate,
 } from '../candidate';
-import type { SmartSearchEntityDefinition, SmartSearchRedactions } from '../entityDefinition';
+import type { SmartSearchEntityDefinition } from '../entityDefinition';
 import type { RelevancePrompt } from '../scoreBatch';
-import { interpretTicketRedactions, type TicketRedactionInterpretation } from '@alga-psa/tickets/lib/ticketFieldProjection';
 
 export type TicketCommentAuthor = 'technician' | 'client' | 'system';
 
@@ -80,31 +80,35 @@ function toAuthor(metadata: Record<string, unknown> | null): TicketCommentAuthor
 export function assembleTicketCandidate(
   row: TicketTextRow,
   comments: TicketComment[],
-  budgets: CandidateBudgets = SMART_SEARCH_BUDGETS
+  budgets: CandidateBudgets = SMART_SEARCH_BUDGETS,
+  redactedFields: readonly string[] = []
 ): SmartSearchCandidate {
+  const hidden = (field: string) => ticketReadFieldHidden(redactedFields, field);
   return assembleCandidate(
     {
       id: row.ticket_id,
       head: {
-        ticket_number: row.ticket_number ?? '',
-        title: row.title?.trim() || row.ticket_number || row.ticket_id,
-        client: nonEmpty(row.client_name),
-        status: nonEmpty(row.status_name),
-        is_closed: row.is_closed === true,
-        priority: nonEmpty(row.priority_name),
-        board: nonEmpty(row.board_name),
-        assigned_to: nonEmpty(row.assigned_to_name),
-        assigned_team: nonEmpty(row.assigned_team_name),
-        entered_at: toIso(row.entered_at),
-        updated_at: toIso(row.updated_at),
-        closed_at: toIso(row.closed_at),
-        due_date: toIso(row.due_date),
+        ticket_number: hidden('ticket_number') ? '' : row.ticket_number ?? '',
+        title: hidden('title')
+          ? 'Restricted ticket'
+          : row.title?.trim() || (hidden('ticket_number') ? row.ticket_id : row.ticket_number || row.ticket_id),
+        client: hidden('client_name') ? null : nonEmpty(row.client_name),
+        status: hidden('status_name') ? null : nonEmpty(row.status_name),
+        is_closed: hidden('status_name') ? null : row.is_closed === true,
+        priority: hidden('priority_name') ? null : nonEmpty(row.priority_name),
+        board: hidden('board_name') ? null : nonEmpty(row.board_name),
+        assigned_to: hidden('assigned_to_name') ? null : nonEmpty(row.assigned_to_name),
+        assigned_team: hidden('assigned_team_name') ? null : nonEmpty(row.assigned_team_name),
+        entered_at: hidden('entered_at') ? null : toIso(row.entered_at),
+        updated_at: hidden('updated_at') ? null : toIso(row.updated_at),
+        closed_at: hidden('closed_at') ? null : toIso(row.closed_at),
+        due_date: hidden('due_date') ? null : toIso(row.due_date),
       },
-      description: row.description,
+      description: hidden('description') ? null : row.description,
       sections: [
         {
           key: 'comments',
-          items: comments
+          items: (redactedFields.length ? [] : comments)
             .map((comment): CandidateChild => ({ author: comment.author, text: comment.text.trim() }))
             .filter((comment) => comment.text.length > 0),
         },
@@ -114,13 +118,25 @@ export function assembleTicketCandidate(
   );
 }
 
-function maskedColumn(trx: Knex.Transaction, hidden: ReadonlySet<string>, field: string, type: string, expression: string): Knex.Raw {
-  return hidden.has(field) ? trx.raw(`NULL::${type} as ??`, [field]) : trx.raw(`${expression} as ??`, [field]);
-}
-
-async function loadTicketTextRows(trx: Knex.Transaction, tenant: string, ticketIds: string[], interpretation: TicketRedactionInterpretation): Promise<TicketTextRow[]> {
-  const { hiddenFields: hidden } = interpretation;
-  if (hidden.has('ticket_id')) return [];
+async function loadTicketTextRows(
+  trx: Knex.Transaction,
+  tenant: string,
+  ticketIds: string[],
+  redactedFields: readonly string[]
+): Promise<TicketTextRow[]> {
+  const mask = ticketReadMask(redactedFields);
+  if (mask.dropResource || ticketIds.length === 0) return [];
+  const text = (expression: string, field: string, alias = field, neutral?: string) => {
+    if (ticketReadFieldHidden(redactedFields, field)) {
+      return field === 'title' && neutral
+        ? trx.raw('?::text as ??', [neutral, alias])
+        : trx.raw('NULL::text as ??', [alias]);
+    }
+    return trx.raw(`${expression} as ??`, [alias]);
+  };
+  const date = (field: string) => ticketReadFieldHidden(redactedFields, field)
+    ? trx.raw('NULL::timestamptz as ??', [field])
+    : `t.${field}`;
   const db = tenantDb(trx, tenant);
   const query = db.table('tickets as t');
   db.tenantJoin(query, 'clients as comp', 't.client_id', 'comp.client_id', { type: 'left' });
@@ -136,20 +152,24 @@ async function loadTicketTextRows(trx: Knex.Transaction, tenant: string, ticketI
     .whereIn('t.ticket_id', ticketIds)
     .select(
       't.ticket_id',
-      maskedColumn(trx, hidden, 'ticket_number', 'text', 't.ticket_number'),
-      hidden.has('title') ? trx.raw("'Hidden ticket'::text as title") : 't.title',
-      maskedColumn(trx, hidden, 'description', 'text', "t.attributes->>'description'"),
-      maskedColumn(trx, hidden, 'client_name', 'text', 'comp.client_name'),
-      maskedColumn(trx, hidden, 'status_name', 'text', 's.name'),
-      maskedColumn(trx, hidden, 'is_closed', 'boolean', 's.is_closed'),
-      maskedColumn(trx, hidden, 'priority_name', 'text', 'p.priority_name'),
-      maskedColumn(trx, hidden, 'board_name', 'text', 'b.board_name'),
-      maskedColumn(trx, hidden, 'assigned_to_name', 'text', "NULLIF(TRIM(CONCAT(au.first_name, ' ', au.last_name)), '')"),
-      maskedColumn(trx, hidden, 'assigned_team_name', 'text', 'tm.team_name'),
-      maskedColumn(trx, hidden, 'entered_at', 'timestamptz', 't.entered_at'),
-      maskedColumn(trx, hidden, 'updated_at', 'timestamptz', 't.updated_at'),
-      maskedColumn(trx, hidden, 'closed_at', 'timestamptz', 't.closed_at'),
-      maskedColumn(trx, hidden, 'due_date', 'timestamptz', 't.due_date')
+      text('t.ticket_number', 'ticket_number'),
+      text('t.title', 'title', 'title', 'Restricted ticket'),
+      mask.fields.has('attributes') || ticketReadFieldHidden(redactedFields, 'description')
+        ? trx.raw('NULL::text as description')
+        : trx.raw("t.attributes->>'description' as description"),
+      text('comp.client_name', 'client_name'),
+      text('s.name', 'status_name'),
+      ticketReadFieldHidden(redactedFields, 'is_closed')
+        ? trx.raw('NULL::boolean as is_closed')
+        : 's.is_closed',
+      text('p.priority_name', 'priority_name'),
+      text('b.board_name', 'board_name'),
+      text("NULLIF(TRIM(CONCAT(au.first_name, ' ', au.last_name)), '')", 'assigned_to_name'),
+      text('tm.team_name', 'assigned_team_name'),
+      date('entered_at'),
+      date('updated_at'),
+      date('closed_at'),
+      date('due_date')
     );
 }
 
@@ -157,25 +177,24 @@ async function loadVisibleCommentRows(
   trx: Knex.Transaction,
   tenant: string,
   principal: SearchAclPrincipal,
-  ticketIds: string[],
-  suppressComments: boolean
+  ticketIds: string[]
 ): Promise<CommentIndexRow[]> {
-  if (suppressComments) return [];
   const acl = aclPredicateSql(principal);
+  // LEVERAGE: friction search-acl-alias — aclPredicateSql's board clause assumes the index is aliased `s`; every reader must match it.
   // Newest first per ticket, capped per ticket so a 400-comment thread does not
   // pull 400 rows the budget will throw away. ROW_NUMBER keeps the query one
   // round trip for the whole chunk; the outer filter is on the ranked set.
   const ranked = tenantDb(trx, tenant)
-    .table('app_search_index as si')
-    .where('si.object_type', 'ticket_comment')
-    .whereIn('si.parent_id', ticketIds)
+    .table('app_search_index as s')
+    .where('s.object_type', 'ticket_comment')
+    .whereIn('s.parent_id', ticketIds)
     .whereRaw(acl.sql, acl.bindings)
     .select(
-      'si.parent_id',
-      'si.body',
-      'si.metadata',
-      'si.source_updated_at',
-      trx.raw('ROW_NUMBER() OVER (PARTITION BY si.parent_id ORDER BY si.source_updated_at DESC) AS rn')
+      's.parent_id',
+      's.body',
+      's.metadata',
+      's.source_updated_at',
+      trx.raw('ROW_NUMBER() OVER (PARTITION BY s.parent_id ORDER BY s.source_updated_at DESC) AS rn')
     )
     .as('ranked');
 
@@ -191,61 +210,49 @@ export async function loadTicketCandidates(
   tenant: string,
   user: IUserWithRoles,
   ticketIds: string[],
-  redactions: SmartSearchRedactions
+  redactions: ReadonlyMap<string, readonly string[]>
 ): Promise<SmartSearchCandidate[]> {
   if (ticketIds.length === 0) {
     return [];
   }
-  const authorizedIds = ticketIds.filter((id) => redactions.has(id));
-  if (authorizedIds.length === 0) return [];
-  const principal = await resolveSearchAclPrincipal(trx, user);
-  const supportedCustomKeys = await getSupportedTicketCustomRedactionKeys(trx, tenant, user);
-  const grouped = new Map<string, { ids: string[]; interpretation: TicketRedactionInterpretation; hasRedactions: boolean }>();
-  for (const id of authorizedIds) {
-    const fields = [...new Set(redactions.get(id)!)].sort();
-    // Candidate construction must reject policy names it cannot interpret just as hydration does.
-    const interpretation = interpretTicketRedactions(fields, supportedCustomKeys);
-    const key = JSON.stringify({
-      fields: [...interpretation.hiddenFields].sort(),
-      attributes: [...interpretation.hiddenAttributes].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
-    });
-    const group = grouped.get(key) ?? { ids: [], interpretation, hasRedactions: fields.length > 0 };
+  const groups = new Map<string, { redactedFields: readonly string[]; ids: string[] }>();
+  for (const id of ticketIds) {
+    const fields = redactions.get(id);
+    if (!Array.isArray(fields)) continue; // Enumeration metadata is required; absent means no candidate.
+    const key = ticketRedactionKey(fields);
+    const group = groups.get(key) ?? { redactedFields: fields, ids: [] };
     group.ids.push(id);
-    group.hasRedactions ||= fields.length > 0;
-    grouped.set(key, group);
+    groups.set(key, group);
   }
   const ticketRows: TicketTextRow[] = [];
-  const commentRows: CommentIndexRow[] = [];
-  for (const { ids, interpretation, hasRedactions } of grouped.values()) {
-    const [rows, comments] = await Promise.all([
-      loadTicketTextRows(trx, tenant, ids, interpretation),
-      loadVisibleCommentRows(trx, tenant, principal, ids, hasRedactions),
-    ]);
-    ticketRows.push(...rows);
-    commentRows.push(...comments);
-  }
-
   const commentsByTicket = new Map<string, TicketComment[]>();
-  for (const row of commentRows) {
-    const text = normalizeRichText(row.body);
-    if (!text) {
-      continue;
+  const principal = await resolveSearchPrincipal(trx, tenant, user);
+  for (const group of groups.values()) {
+    const mask = ticketReadMask(group.redactedFields);
+    if (mask.dropResource) continue;
+    ticketRows.push(...await loadTicketTextRows(trx, tenant, group.ids, group.redactedFields));
+    // Comments have no independent field projection. Do not query their bodies for any redacted ticket.
+    if (group.redactedFields.length > 0) continue;
+    const commentRows = await loadVisibleCommentRows(trx, tenant, principal, group.ids);
+    for (const row of commentRows) {
+      const text = normalizeRichText(row.body);
+      if (!text) continue;
+      const list = commentsByTicket.get(row.parent_id) ?? [];
+      list.push({ author: toAuthor(row.metadata), text });
+      commentsByTicket.set(row.parent_id, list);
     }
-    const list = commentsByTicket.get(row.parent_id) ?? [];
-    list.push({ author: toAuthor(row.metadata), text });
-    commentsByTicket.set(row.parent_id, list);
   }
 
   const rowsById = new Map(ticketRows.map((row) => [row.ticket_id, row] as const));
   const candidates: SmartSearchCandidate[] = [];
-  for (const ticketId of authorizedIds) {
+  for (const ticketId of ticketIds) {
     const row = rowsById.get(ticketId);
     if (!row) {
       // Filtered out or deleted between enumeration and load; the runner
       // reports it as unscored rather than guessing.
       continue;
     }
-    candidates.push(assembleTicketCandidate(row, commentsByTicket.get(ticketId) ?? []));
+    candidates.push(assembleTicketCandidate(row, commentsByTicket.get(ticketId) ?? [], SMART_SEARCH_BUDGETS, redactions.get(ticketId) ?? []));
   }
   return candidates;
 }
@@ -285,31 +292,15 @@ export const ticketSmartSearch: SmartSearchEntityDefinition<TicketSmartSearchSco
   enumerate: async (scope) => {
     const ids = await getAllMatchingTicketIds(scope);
     if (!Array.isArray(ids)) return ids;
-    const authorized = await authorizeTicketIdsWithRedactions(ids);
-    if (isActionMessageError(authorized) || isActionPermissionError(authorized)) return authorized;
-    return authorized.map(({ ticketId, redactedFields }) => ({ id: ticketId, redactedFields }));
+    return getTicketReadTargetsByIds(ids);
   },
   loadCandidates: loadTicketCandidates,
-  hydrateRows: async (scope, ids, originalRedactions) => {
-    const fresh = await authorizeTicketIdsWithRedactions(ids);
-    if (isActionMessageError(fresh) || isActionPermissionError(fresh)) return fresh;
-    const byId = new Map(fresh.map(({ ticketId, redactedFields }) => [ticketId, [...new Set([...(originalRedactions.get(ticketId) ?? []), ...redactedFields])]] as const));
-    const authorizedIds = ids.filter((id) => byId.has(id));
-    const callerRedactions = Object.fromEntries(authorizedIds.map((id) => [id, [...byId.get(id)!]])) as Record<string, string[]>;
-    const result = await loadTicketListItemsByIds(scope, authorizedIds, callerRedactions);
-    if (isActionMessageError(result) || isActionPermissionError(result)) return result;
-    const rows = result.tickets.filter((ticket) => byId.has(ticket.ticket_id));
-    const visibleIds = new Set(rows.map((ticket) => ticket.ticket_id));
-    const visibleAgents = new Set(rows.flatMap((ticket) => ticket.assigned_to ? [ticket.assigned_to] : []));
-    const visibleTeams = new Set(rows.flatMap((ticket) => ticket.assigned_team_id ? [ticket.assigned_team_id] : []));
-    return {
-      rows,
-      metadata: {
-        agentAvatarUrls: Object.fromEntries(Object.entries(result.metadata.agentAvatarUrls).filter(([id]) => visibleAgents.has(id))),
-        teamAvatarUrls: Object.fromEntries(Object.entries(result.metadata.teamAvatarUrls).filter(([id]) => visibleTeams.has(id))),
-        ticketTags: Object.fromEntries(Object.entries(result.metadata.ticketTags).filter(([id]) => visibleIds.has(id))),
-      },
-    };
+  hydrateRows: async (scope, ids, redactions) => {
+    const result = await loadTicketListItemsByIds(scope, ids, Object.fromEntries(redactions));
+    if (isActionMessageError(result) || isActionPermissionError(result)) {
+      return result;
+    }
+    return { rows: result.tickets, metadata: result.metadata };
   },
   rowId: (ticket) => ticket.ticket_id as string,
   relevance: TICKET_RELEVANCE,

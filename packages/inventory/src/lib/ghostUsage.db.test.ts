@@ -33,6 +33,23 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: actionState.db }),
   withTransaction: (db: Knex, fn: (trx: Knex.Transaction) => Promise<unknown>) => db.transaction(fn),
 }));
+// The ghost-usage action runs the reports hub's access gate, which resolves the tenant's product
+// through the admin connection and expects a full session subject. Its own tests live in
+// `packages/reporting`; this suite pins the funnel against a real database, so it is stubbed open and
+// the action's `inventory:read` check (T039) is the one that still decides.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+// `@alga-psa/db` above is stubbed down to the two functions the action uses, which the real scope
+// resolver's own imports do not survive. This suite's subject is unrestricted, which is the scope a
+// tenant without bundle rules resolves to anyway — narrowing is covered by the client-scope tests.
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', () => ({
+  resolveReportClientScope: async () => ({
+    narrowed: false,
+    narrowAnchors: () => undefined,
+  }),
+}));
 import { getGhostUsageReport } from '../actions/ghostUsageActions';
 
 const databaseConnection = getInventoryTestDatabaseConnection();

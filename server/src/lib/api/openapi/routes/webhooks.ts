@@ -1,6 +1,10 @@
 import type { ZodTypeAny } from 'zod';
 import { WEBHOOK_EVENT_NAMES, webhookEventsForEntity } from '../../../webhooks/eventRegistry';
-import { WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
+import {
+  EVENT_FILTER_DESCRIPTIONS,
+  EVENT_FILTER_OPERATORS,
+} from '../../../webhooks/eventFilter';
+import { WEBHOOK_PAYLOAD_ENTITIES, WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ApiResponseSpec } from '../types';
 
@@ -121,6 +125,41 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       `Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ${payloadFieldDescription}.`,
     );
 
+  const EventFilterCondition = registry.registerSchema(
+    'WebhookEventFilterConditionV1',
+    zOpenApi.object({
+      field: zOpenApi.string().min(1).describe(EVENT_FILTER_DESCRIPTIONS.conditionField),
+      operator: zOpenApi
+        .enum(EVENT_FILTER_OPERATORS as unknown as [string, ...string[]])
+        .describe(EVENT_FILTER_DESCRIPTIONS.conditionOperator),
+      value: zOpenApi.unknown().describe(EVENT_FILTER_DESCRIPTIONS.conditionValue),
+    }),
+  );
+
+  const EventFilter = registry.registerSchema(
+    'WebhookEventFilterV1',
+    zOpenApi
+      .object({
+        entity_types: zOpenApi
+          .array(zOpenApi.enum(WEBHOOK_PAYLOAD_ENTITIES as unknown as [string, ...string[]]))
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
+        entity_ids: zOpenApi
+          .array(zOpenApi.string().guid())
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.entityIds),
+        conditions: zOpenApi
+          .array(EventFilterCondition)
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.conditions),
+        tags: zOpenApi
+          .array(zOpenApi.string().min(1))
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.tags),
+      })
+      .describe(EVENT_FILTER_DESCRIPTIONS.filter),
+  );
+
   const CreateWebhookBody = registry.registerSchema(
     'CreateWebhookBodyV1',
     zOpenApi.object({
@@ -133,7 +172,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       payload_format: zOpenApi.enum(['json', 'xml', 'form_data', 'custom']).optional(),
       content_type: zOpenApi.string().optional(),
       custom_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).optional(),
-      event_filter: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
+      event_filter: EventFilter.optional(),
       payload_fields: PayloadFieldsByEntity.optional(),
       payload_transformation: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
       retry_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
@@ -260,7 +299,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       payload_format: zOpenApi.enum(['json', 'xml', 'form_data', 'custom']).optional(),
       content_type: zOpenApi.string().optional(),
       custom_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).nullable(),
-      event_filter: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
+      event_filter: EventFilter.nullable().optional(),
       payload_fields: PayloadFieldsByEntity.optional(),
       payload_transformation: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       retry_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
@@ -638,6 +677,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       updated_at: zOpenApi.string().datetime().nullable().optional(),
       closed_at: zOpenApi.string().datetime().nullable().optional(),
       due_date: zOpenApi.string().nullable().optional(),
+      ticket_origin: zOpenApi.string().nullable().optional(),
+      source: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)
@@ -810,6 +851,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     if (handler === 'update') req.body = { schema: CreateWebhookBody.partial() };
     if (handler === 'test' || handler === 'testById') req.body = { schema: WebhookTestBody };
     if (handler === 'createTemplate') req.body = { schema: WebhookTemplateBody };
+    if (handler === 'updateTemplate') req.body = { schema: WebhookTemplateBody.partial() };
     if (handler === 'useTemplate') req.body = { schema: WebhookTemplateCreateBody };
     if (handler === 'verifySignature') req.body = { schema: WebhookSignatureBody };
     if (handler === 'retryFailed') req.body = { schema: WebhookRetryFailedBody };
@@ -842,9 +884,17 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         'getSubscriptions',
         'verifySignature',
         'useTemplate',
+        'getTemplate',
       ].includes(handler)
     ) {
       responses[404] = { description: 'Webhook, delivery, template, or signing secret not found.', schema: ApiError };
+    }
+
+    if (['createTemplate', 'updateTemplate', 'deleteTemplate', 'useTemplate'].includes(handler)) {
+      responses[501] = {
+        description: 'Webhook templates are not supported: there is no template storage.',
+        schema: ApiError,
+      };
     }
 
     if (handler === 'create') {
@@ -860,7 +910,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     }
 
     const code =
-      handler === 'delete'
+      handler === 'delete' || handler === 'deleteTemplate'
         ? 204
         : ['create', 'createTemplate', 'useTemplate'].includes(handler)
           ? 201
@@ -928,7 +978,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'listTemplates',
       action: 'read',
       summary: 'List webhook templates',
-      description: 'Returns webhook templates visible to the tenant (own + system templates).',
+      description:
+        'Webhook templates are not persisted, so this always returns 200 with an empty list. There is no template storage to read from.',
       success: { description: 'Template list.', schema: WebhookTemplateListEnvelope },
     },
     {
@@ -937,41 +988,39 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'createTemplate',
       action: 'system_settings',
       summary: 'Create webhook template',
-      description: 'Creates a reusable webhook template. Requires system_settings RBAC.',
+      description:
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the system_settings RBAC check and body validation.',
       success: { description: 'Template created.', schema: WebhookTemplateEnvelope },
     },
     {
       method: 'get',
       path: '/api/v1/webhooks/templates/{id}',
-      handler: 'getById',
+      handler: 'getTemplate',
       action: 'read',
-      summary: 'Get webhook template detail (webhook getById wiring)',
+      summary: 'Get webhook template detail',
       description:
-        'Template detail route delegates to ApiWebhookController.getById() and looks up rows from the webhooks table by the URL id, not webhook_templates. Calling with a true template_id will return 404.',
-      success: { description: 'Webhook detail returned.', schema: WebhookEnvelope },
-      extraExtensions: { 'x-route-to-controller-mismatch': true, 'x-controller-method': 'ApiWebhookController.getById()' },
+        'Webhook templates are not persisted, so a template id never resolves: returns 404 NOT_FOUND after the RBAC check and id validation.',
+      success: { description: 'Template detail.', schema: WebhookTemplateEnvelope },
     },
     {
       method: 'put',
       path: '/api/v1/webhooks/templates/{id}',
-      handler: 'update',
-      action: 'update',
-      summary: 'Update webhook template (webhook update wiring)',
+      handler: 'updateTemplate',
+      action: 'system_settings',
+      summary: 'Update webhook template',
       description:
-        'Template update route delegates to ApiWebhookController.update() and operates on webhooks rows, not webhook_templates.',
-      success: { description: 'Webhook updated.', schema: WebhookEnvelope },
-      extraExtensions: { 'x-route-to-controller-mismatch': true, 'x-controller-method': 'ApiWebhookController.update()' },
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the system_settings RBAC check, id validation and body validation.',
+      success: { description: 'Template updated.', schema: WebhookTemplateEnvelope },
     },
     {
       method: 'delete',
       path: '/api/v1/webhooks/templates/{id}',
-      handler: 'delete',
-      action: 'delete',
-      summary: 'Delete webhook template (webhook delete wiring)',
+      handler: 'deleteTemplate',
+      action: 'system_settings',
+      summary: 'Delete webhook template',
       description:
-        'Template delete route delegates to ApiWebhookController.delete() and removes a webhooks row, not a webhook_templates row.',
-      success: { description: 'Webhook deleted.', emptyBody: true },
-      extraExtensions: { 'x-route-to-controller-mismatch': true, 'x-controller-method': 'ApiWebhookController.delete()' },
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the system_settings RBAC check and id validation.',
+      success: { description: 'Template deleted.', emptyBody: true },
     },
     {
       method: 'post',
@@ -979,7 +1028,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'useTemplate',
       action: 'create',
       summary: 'Create webhook from template',
-      description: 'Instantiates a webhook configuration from a template, merging caller-supplied overrides.',
+      description:
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the RBAC check and body validation.',
       success: { description: 'Webhook created from template.', schema: WebhookEnvelope },
     },
     {

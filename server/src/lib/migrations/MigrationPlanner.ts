@@ -1,11 +1,23 @@
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { predictHistoryIssues } from './historyPlanning';
+import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
+import { planCatalogPrices } from './catalogPricePlan';
+import {
+  computeReconciliationPlan,
+  persistReconciliationDecisions,
+  type ReconciliationPlanResult,
+} from './reconciliation';
 import {
   MIGRATION_PHASE_ORDER,
+  migrationTargetPolicies,
+  parseConfiguration,
   type MigrationJobConfiguration,
+  type PreflightCarriedSummary,
   type PreflightEntityPlan,
   type PreflightIssue,
   type PreflightResult,
@@ -25,7 +37,20 @@ export class MigrationPlanner {
     private readonly tenant: string
   ) {}
 
-  async preflight(migrationJobId: string): Promise<PreflightResult> {
+  async preflight(
+    migrationJobId: string,
+    options: { applying?: boolean; reservationUpdatedAt?: unknown } = {}
+  ): Promise<PreflightResult> {
+    // The catalog report and staging flags belong to the same reservation as
+    // the final job state. Losing that reservation rolls them all back.
+    return withTransaction(this.knex, (trx) =>
+      new MigrationPlanner(trx, this.tenant).runPreflight(migrationJobId, options));
+  }
+
+  private async runPreflight(
+    migrationJobId: string,
+    options: { applying?: boolean; reservationUpdatedAt?: unknown } = {}
+  ): Promise<PreflightResult> {
     const db = tenantDb(this.knex, this.tenant);
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
     if (!job) {
@@ -37,6 +62,12 @@ export class MigrationPlanner {
     const issues: PreflightIssue[] = [];
 
     await this.resetRecordBlocks(migrationJobId);
+    const reconciliation = await computeReconciliationPlan(
+      this.knex,
+      this.tenant,
+      migrationJobId,
+      configuration
+    );
 
     if ((stagedCounts.tickets ?? 0) > 0) {
       issues.push(...(await this.checkTicketConfiguration(migrationJobId, configuration)));
@@ -44,47 +75,100 @@ export class MigrationPlanner {
     if ((stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
     }
-    let productSkuMatched = 0;
+    let serviceMatched = 0;
+    if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
+      const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
+      issues.push(...priceChecks.issues);
+      serviceMatched = priceChecks.servicesMatched;
+    }
     if ((stagedCounts.products ?? 0) > 0 || (stagedCounts.vendor_products ?? 0) > 0) {
-      const productChecks = await this.checkProductConfiguration(migrationJobId, configuration, stagedCounts);
+      const productChecks = await this.checkProductConfiguration(
+        migrationJobId,
+        configuration,
+        stagedCounts,
+        reconciliation
+      );
       issues.push(...productChecks.issues);
-      productSkuMatched = productChecks.skuMatchedCount;
     }
     issues.push(...(await this.checkLocationRequirements(migrationJobId)));
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
+    issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
 
-    const skipCounts = await this.identityMappedCounts(migrationJobId);
-    const blockedCounts = await this.blockedCounts(migrationJobId);
+    const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
+    issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
+
+    const blockedIds = await this.blockedRecordIds(migrationJobId);
 
     const plan: PreflightEntityPlan[] = MIGRATION_PHASE_ORDER.filter(
       (entityType) => (stagedCounts[entityType] ?? 0) > 0
     ).map((entityType) => {
       const staged = stagedCounts[entityType] ?? 0;
-      // SKU-matched products are mapped to the existing product and left
-      // unchanged (a skip), so they are not creates. Already identity-mapped
-      // rows are excluded from skuMatchedCount, so nothing is counted twice.
-      const skipped = (skipCounts[entityType] ?? 0) + (entityType === 'products' ? productSkuMatched : 0);
-      const blocked = blockedCounts[entityType] ?? 0;
+      const entityDecisions = reconciliation.decisionsByEntity.get(entityType) ?? [];
+      let toCreate = 0;
+      let matched = 0;
+      let toSkipIdentityMapped = 0;
+      let conflicts = 0;
+      let blocked = 0;
+
+      for (const decision of entityDecisions) {
+        if (decision.outcome === 'conflict') {
+          conflicts += 1;
+        }
+        if (blockedIds.has(decision.migrationStagedRecordId)) {
+          blocked += 1;
+          continue;
+        }
+        if (entityType === 'products' && decision.outcome === 'matched' && decision.matchKey === 'sku') {
+          // SKU-matched products are mapped to the existing product and left
+          // unchanged (a skip), so they are counted once as skips, not matched.
+          toSkipIdentityMapped += 1;
+        } else if (decision.outcome === 'skipped') {
+          toSkipIdentityMapped += 1;
+        } else if (decision.outcome === 'matched') {
+          matched += 1;
+        } else {
+          toCreate += 1;
+        }
+      }
+
+      if (entityType === 'services' && serviceMatched > 0) {
+        const matchedServices = Math.min(toCreate, serviceMatched);
+        toCreate -= matchedServices;
+        toSkipIdentityMapped += matchedServices;
+      }
       return {
         entityType,
         stagedCount: staged,
-        toSkipIdentityMapped: skipped,
+        toCreate,
+        matched,
+        toSkipIdentityMapped,
+        conflicts,
         blocked,
-        toCreate: Math.max(0, staged - skipped - blocked),
       };
     });
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';
-    const preflightedAt = new Date().toISOString();
-
-    await withTransaction(this.knex, async (trx) => {
+    const preflightedAt = await withTransaction(this.knex, async (trx) => {
       const tx = tenantDb(trx, this.tenant);
-      await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        state,
+      await persistReconciliationDecisions(trx, this.tenant, migrationJobId, reconciliation.decisions);
+      let reservation = tx.table('migration_jobs').where({ migration_job_id: migrationJobId });
+      if (options.reservationUpdatedAt !== undefined) {
+        reservation = reservation.where({ state: 'preflighting', updated_at: options.reservationUpdatedAt });
+      }
+      const nextState = options.applying
+        ? undefined
+        : (options.reservationUpdatedAt === undefined && ['applying', 'queued'].includes(job.state) ? job.state : state);
+      const committed = await reservation.update({
+        ...(nextState !== undefined ? { state: nextState } : {}),
+        planned_outcome_counts: JSON.stringify(reconciliation.counts),
         preflighted_at: trx.fn.now(),
         updated_at: trx.fn.now(),
-      });
+      }).returning(trx.raw(`to_char(preflighted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`));
+      if (!committed.length) {
+        throw new Error('This preflight was superseded by a newer request. Reopen the job to see the current preview.');
+      }
+      const version = committed[0].version;
       await tx
         .table('migration_reports')
         .where({ migration_job_id: migrationJobId, report_type: 'preflight' })
@@ -93,11 +177,75 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, preflightedAt }),
+        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt: version }),
       });
+      return version;
     });
 
-    return { state, issues, plan, preflightedAt };
+    return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
+  }
+
+  /**
+   * Count what the package carries beyond the records themselves, so the plan
+   * can say whether ticket history survives this import. Read-only.
+   */
+  private async summarizeCarriedHistory(
+    migrationJobId: string,
+    stagedCounts: Partial<Record<AmpEntityType, number>>
+  ): Promise<PreflightCarriedSummary | undefined> {
+    if ((stagedCounts.tickets ?? 0) === 0 && (stagedCounts.ticket_comments ?? 0) === 0) {
+      return undefined;
+    }
+    const db = tenantDb(this.knex, this.tenant);
+    const staged = (entityType: AmpEntityType) =>
+      db.table('migration_staged_records').where({ migration_job_id: migrationJobId, entity_type: entityType });
+    const count = async (entityType: AmpEntityType, predicate: string): Promise<number> => {
+      const row = await staged(entityType).whereRaw(predicate).count({ count: '*' }).first();
+      return Number(row?.count ?? 0);
+    };
+    const present = (column: string) => `COALESCE(BTRIM(payload ->> '${column}'), '') <> ''`;
+
+    return {
+      ticketsWithCreatedAt: await count('tickets', present('created_at')),
+      ticketsWithClosedAt: await count('tickets', present('closed_at')),
+      ticketsWithSourceNumber: await count('tickets', present('source_ticket_number')),
+      commentsWithCreatedAt: await count('ticket_comments', present('created_at')),
+      // An author is showable when the package names a contact to match or
+      // carries the writer's own name; anything else lands as a system note.
+      commentsWithResolvableAuthor: await count(
+        'ticket_comments',
+        `(${present('author_package_record_id')} OR ${present('author_name')})`
+      ),
+    };
+  }
+
+  /** Use the write-time rules, including the effective opening date on re-runs. */
+  private async checkCarriedDates(
+    migrationJobId: string,
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    configuration: MigrationJobConfiguration,
+  ): Promise<PreflightIssue[]> {
+    if (!(stagedCounts.tickets || stagedCounts.ticket_comments)) return [];
+    const db = tenantDb(this.knex, this.tenant);
+    const tickets = await db.table('migration_staged_records as s')
+      .leftJoin('migration_identity_mappings as m', function () {
+        this.on('m.tenant', 's.tenant').andOn('m.namespace', 's.namespace')
+          .andOn('m.entity_type', 's.entity_type').andOn('m.source_record_id', 's.source_record_id');
+      })
+      .leftJoin('tickets as t', function () {
+        this.on('t.tenant', 's.tenant').andOn('t.ticket_id', 'm.target_entity_id');
+      })
+      .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'tickets' })
+      .select('s.package_record_id', 's.payload', this.knex.raw('t.entered_at::text as "existingEnteredAt"'));
+    const comments = await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'ticket_comments' })
+      .select('package_record_id', 'payload');
+    const statuses = await db.table('statuses').where({ status_type: 'ticket' }).select('status_id', 'is_closed');
+    const boardDefaultStatusId = configuration.tickets?.boardId
+      ? await withTransaction(this.knex, (trx) => TicketModel.getDefaultStatusId(this.tenant, trx, configuration.tickets!.boardId))
+      : null;
+    return predictHistoryIssues(tickets, comments, configuration.tickets,
+      new Map(statuses.map((status) => [status.status_id, status.is_closed === true])), new Date(), boardDefaultStatusId);
   }
 
   private async stagedCountsByEntity(
@@ -162,6 +310,84 @@ export class MigrationPlanner {
     return rows.map((row: { value: string }) => row.value);
   }
 
+  /**
+   * Dry-run checks for a price book import: new services need a service type
+   * and billing method, and every price row resolves to one outcome with the
+   * same `resolveCatalogItemKey` the applier calls. Rows that cannot be imported
+   * are marked blocked (a warning, since the rest still applies); a missing
+   * currency or price book blocks the whole job. The row-level plan is stored as
+   * its own report so the preview can page it.
+   */
+  async checkCatalogPriceConfiguration(
+    migrationJobId: string,
+    configuration: MigrationJobConfiguration,
+    _stagedCounts: Partial<Record<AmpEntityType, number>>
+  ): Promise<{ issues: PreflightIssue[]; servicesMatched: number }> {
+    const db = tenantDb(this.knex, this.tenant);
+    const result = await planCatalogPrices(this.knex, this.tenant, migrationJobId, configuration);
+    const issues = [...result.issues];
+
+    const grouped = new Map<string, { entityType: AmpEntityType; code: string; message: string; ids: string[] }>();
+    for (const block of result.blocks) {
+      const key = `${block.entityType}|${block.code}|${block.message}`;
+      const entry = grouped.get(key) ?? { entityType: block.entityType, code: block.code, message: block.message, ids: [] };
+      entry.ids.push(block.packageRecordId);
+      grouped.set(key, entry);
+    }
+    for (const { entityType, code, message, ids } of grouped.values()) {
+      for (let offset = 0; offset < ids.length; offset += 1000) {
+        await this.blockRecords(
+          migrationJobId,
+          entityType,
+          (query) => query.whereIn('package_record_id', ids.slice(offset, offset + 1000)),
+          { code, message }
+        );
+      }
+    }
+
+    if (result.servicesToCreate > 0) {
+      const services = configuration.services;
+      if (!services?.serviceTypeId) {
+        issues.push({
+          severity: 'blocking',
+          code: 'CONFIG_SERVICE_TYPE_REQUIRED',
+          message: `${result.servicesToCreate} new service(s) need a service type; choose one in Configure.`,
+          entityType: 'services',
+        });
+      } else {
+        const type = await db.table('service_types').where({ id: services.serviceTypeId, is_active: true }).first();
+        if (!type) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_SERVICE_TYPE_NOT_FOUND',
+            message: 'The configured service type does not exist or is inactive in this tenant.',
+            entityType: 'services',
+          });
+        }
+      }
+      if (!services?.billingMethod || !['fixed', 'hourly', 'usage'].includes(services.billingMethod)) {
+        issues.push({
+          severity: 'blocking',
+          code: 'CONFIG_SERVICE_BILLING_METHOD_REQUIRED',
+          message: `${result.servicesToCreate} new service(s) need a billing method; choose one in Configure.`,
+          entityType: 'services',
+        });
+      }
+    }
+
+    await withTransaction(this.knex, async (trx) => {
+      const tx = tenantDb(trx, this.tenant);
+      await tx.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: 'catalog_price_plan' }).delete();
+      await tx.table('migration_reports').insert({
+        tenant: this.tenant,
+        migration_job_id: migrationJobId,
+        report_type: 'catalog_price_plan',
+        summary: JSON.stringify(result.plan),
+      });
+    });
+    return { issues, servicesMatched: result.servicesMatched };
+  }
+
   private async checkTicketConfiguration(
     migrationJobId: string,
     configuration: MigrationJobConfiguration
@@ -180,6 +406,9 @@ export class MigrationPlanner {
       return issues;
     }
 
+    for (const message of await validateTicketBoardConfiguration(this.knex, this.tenant, ticketConfig)) {
+      issues.push({ severity: 'blocking', code: 'CONFIG_TICKET_BOARD_MISMATCH', message, entityType: 'tickets' });
+    }
     const board = await db.table('boards').where({ board_id: ticketConfig.boardId }).first();
     if (!board) {
       issues.push({
@@ -222,7 +451,7 @@ export class MigrationPlanner {
         unmappedCode: 'TICKET_STATUS_UNMAPPED',
         missingTargetCode: 'CONFIG_STATUS_NOT_FOUND',
         label: 'status',
-        targetFilter: (query) => query.where({ status_type: 'ticket' }),
+        targetFilter: (query) => query.where({ status_type: 'ticket', board_id: ticketConfig.boardId }),
       }))
     );
     issues.push(
@@ -420,34 +649,35 @@ export class MigrationPlanner {
   private async checkProductConfiguration(
     migrationJobId: string,
     configuration: MigrationJobConfiguration,
-    stagedCounts: Partial<Record<AmpEntityType, number>>
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    reconciliation: ReconciliationPlanResult
   ): Promise<{ issues: PreflightIssue[]; skuMatchedCount: number }> {
     const issues: PreflightIssue[] = [];
     let skuMatchedCount = 0;
     const db = tenantDb(this.knex, this.tenant);
     const staged = () => db.table('migration_staged_records').where({ migration_job_id: migrationJobId });
+    const validStaged = () => staged().where({ validation_state: 'valid' });
     // payloadKey is a fixed literal (never user data). The payload side is
     // trimmed like normalizeProductSku (JS String.trim: any whitespace); the
     // catalog side is btrim'd exactly as findProductBySkuCore does.
     const existingSku = (alias: string, payloadKey: 'sku' | 'product_sku') =>
       `EXISTS (SELECT 1 FROM service_catalog sc WHERE sc.tenant = ? AND sc.item_kind = 'product' AND btrim(sc.sku) = regexp_replace(${alias}.payload ->> '${payloadKey}', '^[[:space:]]+|[[:space:]]+$', '', 'g'))`;
 
+    const blockedProductIds = new Set(
+      (await staged().where({ entity_type: 'products', validation_state: 'blocked' }).select('migration_staged_record_id'))
+        .map((row: { migration_staged_record_id: string }) => row.migration_staged_record_id)
+    );
+    const productDecisions = (reconciliation.decisionsByEntity.get('products') ?? []).filter(
+      (decision) => !blockedProductIds.has(decision.migrationStagedRecordId)
+    );
+    const productsToCreate = productDecisions.filter(
+      (decision) => decision.outcome !== 'matched' && decision.outcome !== 'skipped'
+    );
+
     if ((stagedCounts.products ?? 0) > 0) {
-      const matched = await staged()
-        .where({ entity_type: 'products' })
-        .whereRaw(`COALESCE(btrim(payload ->> 'sku'), '') <> ''`)
-        .whereRaw(existingSku('migration_staged_records', 'sku'), [this.tenant])
-        // Rows already identity-mapped (a re-run) are counted as skips already.
-        .whereNotExists(function notMapped() {
-          this.select(1)
-            .from('migration_identity_mappings as m')
-            .whereRaw('m.tenant = migration_staged_records.tenant')
-            .whereRaw('m.namespace = migration_staged_records.namespace')
-            .whereRaw('m.entity_type = migration_staged_records.entity_type')
-            .whereRaw('m.source_record_id = migration_staged_records.source_record_id');
-        })
-        .orderBy('package_record_id')
-        .select('package_record_id');
+      const matched = productDecisions.filter(
+        (decision) => decision.outcome === 'matched' && decision.matchKey === 'sku'
+      );
       skuMatchedCount = matched.length;
       if (matched.length > 0) {
         issues.push({
@@ -456,33 +686,30 @@ export class MigrationPlanner {
           message: `${matched.length} product(s) match an existing product by SKU; they will be mapped to it and left unchanged, not created.`,
           entityType: 'products',
           recordCount: matched.length,
-          sampleRecordIds: matched.slice(0, SAMPLE_LIMIT).map((row: { package_record_id: string }) => row.package_record_id),
+          sampleRecordIds: matched.slice(0, SAMPLE_LIMIT).map((decision) => decision.packageRecordId),
         });
       }
 
-      const unmatchedRow = await staged()
-        .where({ entity_type: 'products' })
-        .whereRaw(`NOT (COALESCE(btrim(payload ->> 'sku'), '') <> '' AND ${existingSku('migration_staged_records', 'sku')})`, [this.tenant])
-        .count({ count: '*' })
-        .first();
-      const toCreate = Number(unmatchedRow?.count ?? 0);
+      const toCreate = productsToCreate.length;
       const serviceTypeId = configuration.products?.serviceTypeId;
-      if (toCreate > 0 && !serviceTypeId) {
-        issues.push({
-          severity: 'blocking',
-          code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
-          message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
-          entityType: 'products',
-        });
-      } else if (serviceTypeId) {
-        const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();
-        if (!type) {
+      if (toCreate > 0) {
+        if (!serviceTypeId) {
           issues.push({
             severity: 'blocking',
-            code: 'CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND',
-            message: 'The configured product service type does not exist or is inactive in this tenant.',
+            code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
+            message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
             entityType: 'products',
           });
+        } else {
+          const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();
+          if (!type) {
+            issues.push({
+              severity: 'blocking',
+              code: 'CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND',
+              message: 'The configured product service type does not exist or is inactive in this tenant.',
+              entityType: 'products',
+            });
+          }
         }
       }
     }
@@ -520,26 +747,23 @@ export class MigrationPlanner {
 
     // The appliers resolve the tenant currency whenever a currency cell is
     // blank: every vendor offer needs a cost currency, and every product that
-    // will be created (not SKU-matched) needs one for cost, plus one for the
-    // price when it has a price. Flag exactly those rows.
-    const needsTenantCurrency = await staged()
-      .whereIn('entity_type', ['products', 'vendor_products'])
-      .where((query) =>
-        query
-          .where((q) => q.where({ entity_type: 'vendor_products' }).whereRaw(`payload ->> 'cost_currency' IS NULL`))
-          .orWhere((q) =>
-            q
-              .where({ entity_type: 'products' })
-              .whereRaw(`NOT (COALESCE(btrim(payload ->> 'sku'), '') <> '' AND ${existingSku('migration_staged_records', 'sku')})`, [this.tenant])
-              .where((qq) =>
-                qq
-                  .whereRaw(`payload ->> 'cost_currency' IS NULL`)
-                  .orWhereRaw(`payload ->> 'price_minor' IS NOT NULL AND payload ->> 'price_currency' IS NULL`)
-              )
+    // will be created (not SKU-matched or identity-skipped) needs one for cost,
+    // plus one for the price when it has a price. Flag exactly those rows.
+    const productNeedsTenantCurrency = productsToCreate.some(
+      (decision) =>
+        decision.payload.cost_currency == null ||
+        (decision.payload.price_minor != null && decision.payload.price_currency == null)
+    );
+    const vendorProductNeedsTenantCurrency =
+      !productNeedsTenantCurrency && (stagedCounts.vendor_products ?? 0) > 0
+        ? Boolean(
+            await validStaged()
+              .where({ entity_type: 'vendor_products' })
+              .whereRaw(`payload ->> 'cost_currency' IS NULL`)
+              .first()
           )
-      )
-      .first();
-    if (needsTenantCurrency) {
+        : false;
+    if (productNeedsTenantCurrency || vendorProductNeedsTenantCurrency) {
       const row = await db.table('default_billing_settings').select('default_currency_code').first();
       if (!row?.default_currency_code?.trim()) {
         issues.push({
@@ -645,36 +869,79 @@ export class MigrationPlanner {
     }];
   }
 
-  private async identityMappedCounts(
-    migrationJobId: string
-  ): Promise<Partial<Record<AmpEntityType, number>>> {
-    const rows = await this.knex
-      .table('migration_staged_records as s')
-      .join('migration_identity_mappings as m', function join() {
-        this.on('m.tenant', 's.tenant')
-          .andOn('m.namespace', 's.namespace')
-          .andOn('m.entity_type', 's.entity_type')
-          .andOn('m.source_record_id', 's.source_record_id');
-      })
-      .where('s.tenant', this.tenant)
-      .where('s.migration_job_id', migrationJobId)
-      .groupBy('s.entity_type')
-      .select('s.entity_type')
-      .count({ count: '*' });
-    return Object.fromEntries(rows.map((row) => [row.entity_type, Number(row.count)]));
+  private async blockReconciliationConflicts(
+    migrationJobId: string,
+    reconciliation: ReconciliationPlanResult
+  ): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    const entityTypes = MIGRATION_PHASE_ORDER.filter((entityType) =>
+      reconciliation.decisionsByEntity.has(entityType)
+    );
+
+    for (const entityType of entityTypes) {
+      const conflicts = (reconciliation.decisionsByEntity.get(entityType) ?? []).filter(
+        (decision) => decision.outcome === 'conflict'
+      );
+      if (conflicts.length === 0) continue;
+
+      const assetTagConflictIds = conflicts
+        .filter((decision) => decision.matchKey === 'asset_tag')
+        .map((decision) => decision.migrationStagedRecordId);
+      const otherConflictIds = conflicts
+        .filter((decision) => decision.matchKey !== 'asset_tag')
+        .map((decision) => decision.migrationStagedRecordId);
+
+      if (assetTagConflictIds.length > 0) {
+        const blocked = await this.blockRecords(
+          migrationJobId,
+          entityType,
+          (query) => query.whereIn('migration_staged_record_id', assetTagConflictIds),
+          {
+            code: 'ASSET_TAG_CONFLICT',
+            message: 'Asset tag conflicts with an existing asset, tag claim, or another staged record.',
+          }
+        );
+        issues.push({
+          severity: 'blocking',
+          code: 'ASSET_TAG_CONFLICT',
+          message: `${blocked.count} ${entityType} record(s) have a conflicting asset tag; resolve them before applying.`,
+          entityType,
+          recordCount: blocked.count,
+          sampleRecordIds: blocked.sample,
+        });
+      }
+
+      if (otherConflictIds.length > 0) {
+        const blocked = await this.blockRecords(
+          migrationJobId,
+          entityType,
+          (query) => query.whereIn('migration_staged_record_id', otherConflictIds),
+          {
+            code: 'RECONCILIATION_CONFLICT',
+            message: 'Record matches multiple existing records and must be resolved before applying.',
+          }
+        );
+        issues.push({
+          severity: 'blocking',
+          code: 'RECONCILIATION_CONFLICT',
+          message: `${blocked.count} ${entityType} record(s) have reconciliation conflicts; resolve them before applying.`,
+          entityType,
+          recordCount: blocked.count,
+          sampleRecordIds: blocked.sample,
+        });
+      }
+    }
+
+    return issues;
   }
 
-  private async blockedCounts(
-    migrationJobId: string
-  ): Promise<Partial<Record<AmpEntityType, number>>> {
+  private async blockedRecordIds(migrationJobId: string): Promise<Set<string>> {
     const db = tenantDb(this.knex, this.tenant);
     const rows = await db
       .table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, validation_state: 'blocked' })
-      .groupBy('entity_type')
-      .select('entity_type')
-      .count({ count: '*' });
-    return Object.fromEntries(rows.map((row) => [row.entity_type, Number(row.count)]));
+      .select('migration_staged_record_id');
+    return new Set(rows.map((row: { migration_staged_record_id: string }) => row.migration_staged_record_id));
   }
 }
 
@@ -682,12 +949,4 @@ function hasPresentCustomValue(value: unknown): boolean {
   return value !== undefined && value !== null && (typeof value !== 'string' || value.trim().length > 0);
 }
 
-export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
-  if (raw === null || raw === undefined) {
-    return {};
-  }
-  if (typeof raw === 'string') {
-    return JSON.parse(raw) as MigrationJobConfiguration;
-  }
-  return raw as MigrationJobConfiguration;
-}
+export { parseConfiguration } from './types';

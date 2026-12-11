@@ -1,5 +1,6 @@
 'use client';
 
+import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -149,6 +150,16 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       index: index + 1,
                     })}
                   </Label>
+                {line.cadence_owner && (
+                  <ContractLineFrequencyResolution
+                    lineId={`draft-product_services-${index}`}
+                    cadenceOwner={line.cadence_owner}
+                    storedBillingFrequency={line.billing_frequency}
+                    draftBillingFrequency={line.billing_frequency}
+                    clientBillingCycle={data.client_billing_cycle}
+                    onChange={(patch) => updateData({ product_services: (data.product_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                  />
+                )}
                   <ServiceCatalogPicker
                       id={`product-select-${index}`}
                       value={line.service_id}

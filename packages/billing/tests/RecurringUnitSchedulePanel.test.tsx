@@ -3,7 +3,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
-const actions = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), preview: vi.fn(), revisions: vi.fn(), history: vi.fn(), resolve: vi.fn() }));
+const actions = vi.hoisted(() => ({ boundary: vi.fn(), read: vi.fn(), save: vi.fn(), preview: vi.fn(), revisions: vi.fn(), history: vi.fn(), resolve: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/contractLineUnitPricingActions', () => ({
   getEffectiveRecurringUnitPricing: actions.read,
   scheduleRecurringUnitPricingRevision: actions.save,
@@ -11,7 +11,7 @@ vi.mock('@alga-psa/billing/actions/contractLineUnitPricingActions', () => ({
   listRecurringUnitPricingRevisionHistory: actions.history,
   resolveRecurringUnitMidPeriod: actions.resolve,
 }));
-vi.mock('@alga-psa/billing/actions/contractLineSemanticsActions', () => ({ getNextContractServiceBoundary: async () => '2027-01-01' }));
+vi.mock('@alga-psa/billing/actions/contractLineSemanticsActions', () => ({ getNextContractServiceBoundary: actions.boundary }));
 vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ previewRecurringRevisionInvoiceImpact: actions.preview }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_key: string, options: Record<string, any> = {}) =>
@@ -45,6 +45,7 @@ import { RecurringUnitSchedulePanel } from '../src/components/billing-dashboard/
 
 beforeEach(() => {
   cleanup(); vi.clearAllMocks();
+  actions.boundary.mockResolvedValue('2027-01-01');
   actions.read.mockResolvedValue({ quantity: 20, pricePolicy: 'override', unitRateCents: 12000,
     resolvedUnitRateCents: 12000, catalogUnitRateCents: 10000, baselineQuantity: 20,
     baselineUnitRateCents: 10000, currencyCode: 'USD', coveredStart: '2027-01-01', coveredEnd: '2027-02-01' });
@@ -60,6 +61,19 @@ async function mount() {
 }
 
 describe('Recurring unit schedule panel', () => {
+  it.each(['returned denial', 'rejected request'])('shows a boundary %s without loading an invented period', async (failure) => {
+    if (failure === 'returned denial') {
+      actions.boundary.mockResolvedValue({ permissionError: 'Client scope denied', messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied' });
+    } else {
+      actions.boundary.mockRejectedValue(new Error('Boundary request failed'));
+    }
+    render(<RecurringUnitSchedulePanel contractLineId="line" serviceId="service" configId="config" currencyCode="USD" />);
+    expect(await screen.findByText(failure === 'returned denial' ? 'Client scope denied' : 'Boundary request failed')).toBeTruthy();
+    expect(actions.read).not.toHaveBeenCalled();
+    expect(actions.revisions).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: 'Schedule change' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('switches an override to the catalog price for the selected boundary', async () => {
     await mount();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'catalog' } });

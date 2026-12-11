@@ -104,7 +104,10 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   useCatalogShortcut: () => undefined,
   useShortcutScope: () => undefined,
 }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/tags/hooks');
+  return { ...actual, useTagPermissions: () => undefined };
+});
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
   ReflectionContainer: ({ children }: any) => <div>{children}</div>,
 }));
@@ -113,8 +116,8 @@ vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
   withUIReflectionId: (c: unknown) => c,
 }));
 vi.mock('@alga-psa/ui/hooks', async () => {
-  const actual = await vi.importActual<any>('@alga-psa/ui/hooks/useRangeSelection');
-  return { useRangeSelection: actual.useRangeSelection };
+  const actual = await vi.importActual<any>('@alga-psa/ui/hooks');
+  return { ...actual, useRangeSelection: actual.useRangeSelection };
 });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -138,7 +141,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     const selection = columns.find((c: any) => c.dataIndex === 'selection');
     const title = columns.find((c: any) => c.dataIndex === 'title');
     return (
-      <table id={id}>
+      <table id={id} data-columns={columns.map((c: any) => c.dataIndex).join(',')}>
         <tbody>
           {data.map((record: any, i: number) => (
             <tr key={record.ticket_id ?? i}>
@@ -255,7 +258,11 @@ const AVATARS: Record<string, string | null> = {};
 const TICKET_TAGS: Record<string, never[]> = {};
 const USER = { user_id: 'u1' } as any;
 
-function renderDashboard(count: number, options: { smartSearchAvailable?: boolean; initialTicketTags?: Record<string, any[]> } = {}) {
+function renderDashboard(
+  count: number,
+  options: boolean | { smartSearchAvailable?: boolean; initialTicketTags?: Record<string, any[]>; workspaceReadOnly?: boolean } = {},
+) {
+  const normalizedOptions = typeof options === 'boolean' ? { workspaceReadOnly: options } : options;
   const tickets = Array.from({ length: count }, (_, i) => ticket(i));
   const noop = vi.fn();
   render(
@@ -263,11 +270,13 @@ function renderDashboard(count: number, options: { smartSearchAvailable?: boolea
     <ReviewSelectOffPageTicket />
     <TicketingDashboard
       initialTickets={tickets}
+      loadedAt={Date.now()}
+      loadedFilters={{}}
+      onRefreshListForChanges={async () => true}
       initialBoards={[]}
       initialStatuses={[]}
       initialPriorities={[]}
       initialCategories={[]}
-      initialClients={[]}
       totalCount={count}
       currentPage={1}
       pageSize={count}
@@ -280,8 +289,9 @@ function renderDashboard(count: number, options: { smartSearchAvailable?: boolea
       user={USER}
       initialAgentAvatarUrls={AVATARS}
       initialTeamAvatarUrls={AVATARS}
-      smartSearchAvailable={options.smartSearchAvailable}
-      initialTicketTags={options.initialTicketTags ?? TICKET_TAGS}
+      smartSearchAvailable={normalizedOptions.smartSearchAvailable}
+      initialTicketTags={normalizedOptions.initialTicketTags ?? TICKET_TAGS}
+      workspaceReadOnly={normalizedOptions.workspaceReadOnly}
     />
     </TicketsRouteProvider>,
   );
@@ -308,6 +318,21 @@ describe('TicketingDashboard bulk print labels', () => {
     const dialog = screen.getByTestId('label-dialog');
     expect(dialog.getAttribute('data-label-class')).toBe('ticket-work-tag');
     expect(JSON.parse(dialog.getAttribute('data-ids')!).sort()).toEqual(['t-0', 't-2']);
+  });
+
+  it('writable workspace offers row actions and read-only workspace keeps printing available', async () => {
+    renderDashboard(2);
+    expect(document.querySelector('table')!.getAttribute('data-columns')).toContain('actions');
+    await userEvent.click(await pick('ticketing-dashboard-select-t-0'));
+    await pick('ticketing-dashboard-bulk-delete-button');
+
+    cleanup();
+    renderDashboard(2, true);
+    await userEvent.click(await pick('ticketing-dashboard-select-t-0'));
+    expect(document.getElementById('add-ticket-button')).toBeNull();
+    expect(document.querySelector('table')!.getAttribute('data-columns')).not.toContain('actions');
+    await pick('ticketing-dashboard-bulk-print-labels-button');
+    expect(document.getElementById('ticketing-dashboard-bulk-delete-button')).toBeNull();
   });
 });
 

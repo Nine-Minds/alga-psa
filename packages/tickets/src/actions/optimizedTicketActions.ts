@@ -1,6 +1,23 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
+import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
+import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import {
+  assertActorMayAssign,
+  resolveSeatAssigneeAudience,
+  restrictToSeatAudience,
+} from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
+import { keepThisClientsSeatTechnicians, resolveTicketSeatContext } from '@alga-psa/shared/lib/humanWork/ticketSeatContext';
+import { resolveSeatEffortSummary } from '@alga-psa/shared/lib/humanWork/seatEffortSummary';
+import { attachRetainedCategoryFilterIds, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
+import { attachThreadAudiences } from './comment-actions/commentAudienceRead';
 import {
   isClientUserType,
   isMspPrincipalUserType,
@@ -12,10 +29,14 @@ import { resolveTicketMutationCollaborator, type TicketMutationCollaborationCont
 import { formatCollaborationActorName } from '@alga-psa/event-schemas/collaboration';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { hasCommentCollaborationAttribution } from '../lib/commentAuthorResolution';
+import { projectResponseUsers } from '../lib/responseUsers';
+import { projectedPeopleForCaller, projectedPeopleForSubject, projectedPersonToUser, projectedUsers, withholdPersonContactFields } from '@alga-psa/user-composition/lib/seatPeople';
 import type { ContactVisibilityContext } from '../lib/clientPortalVisibility';
 import { resolveCommentMergeTokens } from '../lib/cannedResponses/commentMerge';
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
-import { nativeThreadAudience, type NativeCommentAudience } from '@alga-psa/shared/lib/commentAudience';
+import { nativeThreadAudience, resolveCommentWriteAuthor, type NativeCommentAudience } from '@alga-psa/shared/lib/commentAudience';
+import { type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
+import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 
 import { reconcileCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import {
@@ -26,9 +47,9 @@ import type {
   ITicket,
   ITicketListItem,
   ITicketListFilters,
+  ITicketListViewSummary,
   IAgentSchedule,
   IComment,
-  IClient,
   IContact,
   IBoard,
   ITicketCategory,
@@ -37,7 +58,6 @@ import type {
   ITag,
   IUserWithRoles,
   TicketResponseState,
-  TagDisplayAudience,
   IDisplayTag,
 } from '@alga-psa/types';
 import { loadDisplayTagsForEntities, displayTagKey } from '@alga-psa/tags/lib/loadDisplayTags';
@@ -48,14 +68,19 @@ import {
   registerAfterCommit,
   createTenantKnex,
   getConnection,
+  recordTicketAssigneeChange,
+  releaseSeatTicketOnMove,
   tenantDb,
   resolveUserTimeZone,
   normalizeIanaTimeZone,
   type TenantScopedQuery,
 } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
+import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
+import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
 import { validateData } from '@alga-psa/validation';
 import { publishWorkflowEvent, publishStoredWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -70,13 +95,16 @@ import {
   ticketListFiltersSchema
 } from '../schemas/ticket.schema';
 import { Temporal } from '@js-temporal/polyfill';
-import { calculateItilPriority } from '@alga-psa/tickets/lib/itilUtils';
 import { withAuth } from '@alga-psa/auth';
+import { getContactAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
+import { CLIENT_BILLING_PERMISSION, omitClientBillingColumns } from '@alga-psa/auth/lib/clientBillingProjection';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { attachContactLocations } from '@alga-psa/shared/models/contactLocation';
 import { preserveStoredWatchList } from '@alga-psa/shared/lib/tickets/watchList';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import { ticketUpdateStamp } from '@shared/lib/tickets/ticketUpdateStamp';
 import { resolveLatestActivityActor, type LatestActivityNames } from '../lib/latestActivityActor';
+import { countAuthorizedTicketChanges, summarizeTicketActivityHistory } from '../lib/ticketChangeCounts';
 import Comment from '../models/comment';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -99,17 +127,26 @@ import {
   compileTenantScopedResourceReadAuthorizationSql,
   type AuthorizationRecord,
   type AuthorizationSubject,
+  type TrustedAuthorizationMembershipSnapshot,
   type RelationshipRule,
   type RelationshipSqlCompileResult,
 } from '@alga-psa/authorization/kernel';
+import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import { buildTicketListItemsQuery, loadTicketRowsByReadTargets, type TicketReadTarget } from '../lib/ticketListReadProjection';
+import { redactTicketReadPayload, ticketReadMask } from '../lib/ticketReadRedaction';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { markAssignableAgents } from '../lib/assignableAgents';
+import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
+import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
 import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
 import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
 import { createTicketQuerySchema } from '../lib/ticketQuerySchema';
-import { interpretTicketRedactions, isTicketFieldHidden, projectTicketRow, TICKET_FIELD_PROJECTIONS, type TicketRedactionInterpretation } from '../lib/ticketFieldProjection';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
 import { getClientContactVisibilityContext } from '../lib/clientPortalVisibility.server';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -121,7 +158,6 @@ import {
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/visibility';
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../lib/workflowTicketCommunicationEvents';
-import { buildTicketResolutionSlaStageCompletionEvent, publishWorkflowTicketSlaStageEvent } from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   propagateBundleMasterStatus,
@@ -136,11 +172,32 @@ import {
   TICKET_STATUS_FILTER_OPEN,
 } from '../lib/ticketStatusFilter';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
+import { assertBoardAcceptsTickets } from './ticketBoardGuards';
 import { resolveTicketListSortSpec, ticketLatestActivitySql } from './ticketListSortSql';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { resolveTicketHandoff, resolveTicketResponsibility, type TicketHandoffDirection } from '../lib/ticketResponsibility';
+import { resolveTicketListViews, ticketListViewPredicates, type TicketListViewDefinition } from '../lib/ticketListViews';
 import { resolveBoardStopwatchEnabled } from '../lib/boardLiveTicketTimer';
 import { scheduleJobAt as scheduleBackgroundJobAt } from '@alga-psa/core';
 import { authorizeAndRedactDocuments } from '@shared/lib/documentAuthorization';
+import { attachViaPrincipalNames } from '@alga-psa/shared/lib/viaPrincipal/viaPrincipalNames';
+
+/** What the consolidated load returns for bundle context when the `bundles` capability is off: no bundle reads were made. */
+const EMPTY_BUNDLE_CONTEXT: {
+  bundleSettings: { mode?: string | null; reopen_on_child_reply?: boolean | null } | null;
+  bundleChildren: any[];
+  bundleMaster: any | null;
+  isBundleChild: boolean;
+  isBundleMaster: boolean;
+  filteredAggregatedChildClientComments: any[];
+} = {
+  bundleSettings: null,
+  bundleChildren: [],
+  bundleMaster: null,
+  isBundleChild: false,
+  isBundleMaster: false,
+  filteredAggregatedChildClientComments: [],
+};
 
 const SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 type ScheduledCommentPublication = { publishAt: string; timeZone: string };
@@ -167,7 +224,6 @@ function ticketListActionErrorFrom(error: unknown): TicketActionError | null {
 }
 
 const TICKET_LIST_SEARCH_TSQUERY_UNSAFE_RE = /[^\p{L}\p{N}\s]+/gu;
-const TICKET_LIST_SEARCH_IDENTIFIER_TOKEN_PATTERN = /\b[A-Z]+-?\d+\b/i;
 
 function tenantScopedTable(
   conn: Knex | Knex.Transaction,
@@ -212,38 +268,33 @@ function toIsoTimestamp(value: unknown, fallback: string): string {
   return fallback;
 }
 
-async function resolveAuthorizationSubjectForUser(
+async function loadTrustedMembershipSnapshot(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles
-): Promise<AuthorizationSubject> {
-  const roleRows = await tenantScopedTable(trx, 'user_roles', tenant)
-    .where({ user_id: user.user_id })
-    .select<{ role_id: string }[]>('role_id')
-    .catch(() => []);
+): Promise<TrustedAuthorizationMembershipSnapshot | undefined> {
+  const [roleMemberships, teamMemberships] = await Promise.all([
+    tenantScopedTable(trx, 'user_roles', tenant)
+      .where({ user_id: user.user_id })
+      .select<{ role_id: string }[]>('role_id')
+      .then(
+        (rows) => ({ rows, complete: true as const }),
+        () => ({ rows: [] as Array<{ role_id: string }>, complete: false as const }),
+      ),
+    tenantScopedTable(trx, 'team_members', tenant)
+      .where({ user_id: user.user_id })
+      .select<{ team_id: string }[]>('team_id')
+      .then(
+        (rows) => ({ rows, complete: true as const }),
+        () => ({ rows: [] as Array<{ team_id: string }>, complete: false as const }),
+    ),
+  ]);
 
-  const teamRows = await tenantScopedTable(trx, 'team_members', tenant)
-    .where({ user_id: user.user_id })
-    .select<{ team_id: string }[]>('team_id')
-    .catch(() => []);
-
-  const managedRows = await tenantScopedTable(trx, 'users', tenant)
-    .where({ reports_to: user.user_id })
-    .select<{ user_id: string }[]>('user_id')
-    .catch(() => []);
-
-  return {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    roleIds: roleRows.map((row) => row.role_id),
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId: user.clientId ?? null,
-    portfolioClientIds: [],
-  };
+  if (!roleMemberships.complete || !teamMemberships.complete) return undefined;
+  return { complete: true, tenant, userId: user.user_id,
+    roleIds: roleMemberships.rows.map((row) => row.role_id),
+    teamIds: teamMemberships.rows.map((row) => row.team_id) };
 }
-
 function toTicketAuthorizationRecord(
   ticket: Partial<ITicket>
 ): AuthorizationRecord {
@@ -293,12 +344,13 @@ async function createTicketAuthorizationContext(
   requestCache: RequestLocalAuthorizationCache;
   ticketReadBundleNarrowingRules: Awaited<ReturnType<typeof resolveBundleNarrowingRulesForEvaluation>>;
 }> {
-  const authorizationSubject = await resolveAuthorizationSubjectForUser(trx, tenant, user);
+  const requestCache = new RequestLocalAuthorizationCache();
+  const authorizationSubject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
+  const trustedMembershipSnapshot = await loadTrustedMembershipSnapshot(trx, tenant, user);
   const contactVisibility = await resolveClientVisibility(trx, tenant, user);
   const selectedBoardIds = contactVisibility === null ? [] : contactVisibility?.visibleBoardIds ?? undefined;
   const relationshipRules =
     contactVisibility === undefined ? [] : [{ template: 'contact_visibility' as const }];
-  const requestCache = new RequestLocalAuthorizationCache();
   const ticketReadBundleNarrowingRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
     subject: authorizationSubject,
     resource: {
@@ -308,6 +360,7 @@ async function createTicketAuthorizationContext(
     selectedBoardIds,
     contactVisibility,
     requestCache,
+    trustedMembershipSnapshot,
     knex: trx,
   });
 
@@ -327,6 +380,7 @@ async function createTicketAuthorizationContext(
             return await resolveBundleNarrowingRulesForEvaluation(trx, {
               ...input,
               requestCache,
+              trustedMembershipSnapshot,
               knex: trx,
             });
           } catch {
@@ -343,7 +397,8 @@ async function createTicketAuthorizationContext(
   };
 }
 
-async function authorizeTicketRowsWithRedactions<T extends Partial<ITicket> & { ticket_id?: string | null }>(
+/** Each readable ticket with the fields its reader's policy redacts. */
+async function authorizeTicketReads<T extends Partial<ITicket> & { ticket_id?: string | null }>(
   trx: Knex.Transaction,
   context: Awaited<ReturnType<typeof createTicketAuthorizationContext>>,
   tickets: T[]
@@ -352,7 +407,7 @@ async function authorizeTicketRowsWithRedactions<T extends Partial<ITicket> & { 
   const decisions = await Promise.all(
     tickets.map((ticket) => {
       if (!ticket.ticket_id) {
-        return Promise.resolve({ allowed: false });
+        return Promise.resolve({ allowed: false, redactedFields: [] as string[] });
       }
 
       return context.authorizationKernel.authorizeResource({
@@ -371,70 +426,90 @@ async function authorizeTicketRowsWithRedactions<T extends Partial<ITicket> & { 
     })
   );
 
+  // A redaction that hides the ticket's identity hides the ticket, as on REST.
   return tickets.flatMap((ticket, index) => {
-    const decision = decisions[index] as (typeof decisions)[number] & { redactedFields?: string[] } | undefined;
-    return decision?.allowed
-      ? [{ ticket, redactedFields: decision.redactedFields ?? [] }]
-      : [];
+    const decision = decisions[index];
+    if (!decision?.allowed || !Array.isArray(decision.redactedFields)) return [];
+    const redactedFields = decision.redactedFields;
+    if (ticketReadMask(redactedFields).dropResource) return [];
+    return projectReadableRecord('ticket', ticket, redactedFields) ? [{ ticket, redactedFields }] : [];
   });
 }
 
+/**
+ * The tickets the reader may see, each as the reader may see it: fields the
+ * decision redacts are omitted the way the REST ticket endpoints omit them, and
+ * a ticket whose identity is redacted is dropped. Without redactions the rows
+ * are returned untouched.
+ */
 async function filterAuthorizedTickets<T extends Partial<ITicket> & { ticket_id?: string | null }>(
   trx: Knex.Transaction,
   context: Awaited<ReturnType<typeof createTicketAuthorizationContext>>,
   tickets: T[]
 ): Promise<T[]> {
-  return (await authorizeTicketRowsWithRedactions(trx, context, tickets)).map(({ ticket }) => ticket);
+  const authorized = await authorizeTicketReads(trx, context, tickets);
+  return authorized.flatMap(({ ticket, redactedFields }) => {
+    const projected = projectReadableRecord('ticket', ticket, redactedFields);
+    return projected
+      ? [redactTicketReadPayload(projected as Record<string, any>, redactedFields) as T]
+      : [];
+  });
+}
+
+/**
+ * List rows for authorized tickets. The projection runs on the mapped row, so a
+ * display default (`'Unknown'`) is never emitted in place of a redacted field.
+ */
+function readableTicketListItems<T extends Partial<ITicket>>(
+  reads: Array<{ ticket: T; redactedFields: string[] }>
+): ITicketListItem[] {
+  return reads.flatMap(({ ticket, redactedFields }) => {
+    const [item] = mapTicketListItems([ticket]);
+    return ticketReadMask(redactedFields).dropResource
+      ? []
+      : [redactTicketReadPayload(item as Record<string, any>, redactedFields) as ITicketListItem];
+  });
+}
+
+function readableTicketListItemsForTargets<T extends Partial<ITicket> & { ticket_id?: string | null }>(
+  tickets: T[],
+  targets: TicketReadTarget[],
+): ITicketListItem[] {
+  const redactionsById = new Map(targets.map(({ id, redactedFields }) => [id, redactedFields] as const));
+  return readableTicketListItems(tickets.flatMap((ticket) => {
+    const redactedFields = ticket.ticket_id ? redactionsById.get(ticket.ticket_id) : undefined;
+    return redactedFields ? [{ ticket, redactedFields }] : [];
+  }));
 }
 
 type TicketAuthorizationContext = Awaited<ReturnType<typeof createTicketAuthorizationContext>>;
 
-function supportedTicketCustomRedactionKeys(context: TicketAuthorizationContext): string[] {
-  const names = context.ticketReadBundleNarrowingRules.flatMap((rule) => rule.redactedFields ?? []);
-  return [...new Set(names.filter((name) => {
-    if (typeof name !== 'string' || name.trim() === '' || /^(?:tickets?\.)?attributes\./i.test(name)) return false;
-    return !TICKET_FIELD_PROJECTIONS.some((projection) => isTicketFieldHidden([name], projection));
-  }).map((name) => name.trim().toLowerCase()))];
-}
+export type { TicketReadTarget } from '../lib/ticketListReadProjection';
 
-/** Stable custom-key names declared by the caller's active ticket policies. */
-export async function getSupportedTicketCustomRedactionKeys(
+async function decideTicketReadTargets(
   trx: Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles
-): Promise<string[]> {
-  const context = await createTicketAuthorizationContext(trx, tenant, user);
-  return supportedTicketCustomRedactionKeys(context);
-}
-
-function canonicalTicketRedactions(redactions: readonly string[], supportedCustomKeys: readonly string[]): string[] {
-  const custom = new Set(supportedCustomKeys.map((key) => key.toLowerCase()));
-  return redactions.map((name) => {
-    if (/^(?:tickets?\.)?attributes(?:\.|$)/i.test(name)) return name;
-    if (custom.has(name.toLowerCase())) return `attributes.${name}`;
-    return name;
-  });
-}
-
-/** Per-ticket kernel decisions for callers that forward ticket data outside the list action. */
-export const authorizeTicketIdsWithRedactions = withAuth(async (
-  user,
-  { tenant },
+  context: TicketAuthorizationContext,
   ticketIds: string[]
-): Promise<Array<{ ticketId: string; redactedFields: string[] }> | TicketActionError> => {
-  const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx) => {
-    if (!await hasPermission(user, 'ticket', 'read', trx)) {
-      return { permissionError: 'Permission denied: Cannot view tickets' } as TicketActionError;
-    }
-    const requested = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
-    if (!requested.length) return [];
-    const context = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
-    const rows = await tenantScopedTable(trx, 'tickets', tenant).whereIn('ticket_id', requested).select(
-      'ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id', 'assigned_team_id',
-      'contact_name_id', 'billing_profile_id', 'attributes'
-    );
-    const decisions = await Promise.all(rows.map((ticket: any) => context.authorizationKernel.authorizeResource({
+): Promise<TicketReadTarget[]> {
+  const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (ids.length === 0) return [];
+  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereIn('t.ticket_id', ids)
+    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
+  return decideTicketReadTargetsFromRows(trx, context, ids, rows);
+}
+
+async function decideTicketReadTargetsFromRows(
+  trx: Knex.Transaction,
+  context: TicketAuthorizationContext,
+  ticketIds: string[],
+  rows: Array<Partial<ITicket> & { ticket_id?: string | null }>
+): Promise<TicketReadTarget[]> {
+  const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (ids.length === 0) return [];
+  const decisions = await Promise.all(rows.map(async (ticket: any) => ({
+    ticket,
+    decision: ticket.ticket_id ? await context.authorizationKernel.authorizeResource({
       subject: context.authorizationSubject,
       resource: { type: 'ticket', action: 'read', id: ticket.ticket_id },
       record: toTicketAuthorizationRecord(ticket),
@@ -442,13 +517,18 @@ export const authorizeTicketIdsWithRedactions = withAuth(async (
       contactVisibility: context.contactVisibility,
       requestCache: context.requestCache,
       knex: trx,
-    })));
-    const supportedCustomKeys = supportedTicketCustomRedactionKeys(context);
-    const byId = new Map<string, string[]>(rows.flatMap((row: any, index: number) => decisions[index]?.allowed
-      ? [[row.ticket_id, canonicalTicketRedactions((decisions[index].redactedFields as string[] | undefined) ?? [], supportedCustomKeys)] as const] : []));
-    return requested.flatMap((id) => byId.has(id) ? [{ ticketId: id, redactedFields: byId.get(id)! }] : []);
-  });
-});
+    }) : null,
+  })));
+  const byId = new Map<string, TicketReadTarget>();
+  for (const { ticket, decision } of decisions) {
+    if (!decision?.allowed || !Array.isArray(decision.redactedFields)) continue;
+    const mask = ticketReadMask(decision.redactedFields);
+    if (mask.dropResource) continue;
+    byId.set(ticket.ticket_id, { id: ticket.ticket_id, redactedFields: [...decision.redactedFields] });
+  }
+  return ids.flatMap((id) => byId.has(id) ? [byId.get(id)!] : []);
+}
+
 
 function applyTicketReadAuthorizationSql(
   query: TenantScopedQuery,
@@ -459,6 +539,13 @@ function applyTicketReadAuthorizationSql(
   // Built-in narrowing for client-portal users mirrors createTicketAuthorizationContext.
   const builtinRules: RelationshipRule[] =
     context.contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }];
+
+  // SQL narrowing preserves row authorization but has no per-row redaction
+  // metadata. Use the kernel path whenever a policy carries field redactions,
+  // as the REST ticket list does.
+  if (context.ticketReadBundleNarrowingRules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
+    return { supported: false, reason: 'bundle rule redacts fields' };
+  }
 
   return compileTenantScopedResourceReadAuthorizationSql(query, {
     resourceType: 'ticket',
@@ -474,59 +561,38 @@ function applyTicketReadAuthorizationSql(
   });
 }
 
-// LEVERAGE: pattern response-state-from-comment — duplicate of applyCommentResponseState (shared/lib/tickets/responseState.ts) minus the tracking-setting check; not swapped because the contract/live-update tests pin this local function and the swap adds the tracking check.
-async function updateTicketResponseStateFromComment(
+/**
+ * A tenant-scoped `tickets as t` query already narrowed by the ticket read SQL, or null when the
+ * policy cannot be expressed in SQL (the caller then falls back to the JS kernel on a fresh query;
+ * a partially compiled predicate must never run). `t` is the alias the ticket SQL adapter targets.
+ */
+function ticketReadNarrowedQuery(
   trx: Knex.Transaction,
   tenant: string,
-  ticketId: string,
-  authorType: 'internal' | 'client' | 'unknown',
-  isInternal: boolean,
-  userId: string | null
-): Promise<{ previousState: TicketResponseState; newState: TicketResponseState }> {
-  const ticket = await tenantScopedTable(trx, 'tickets', tenant)
-    .select('response_state')
-    .where({ ticket_id: ticketId })
-    .first();
+  context: TicketAuthorizationContext
+): TenantScopedQuery | null {
+  const scoped = tenantDb(trx, tenant).scoped('tickets as t');
+  return applyTicketReadAuthorizationSql(scoped, trx, tenant, context).supported ? scoped : null;
+}
 
-  const previousState = (ticket?.response_state || null) as TicketResponseState;
-  let newState: TicketResponseState = previousState;
-
-  if (isInternal) {
-    return { previousState, newState };
+/**
+ * Rows of a `tickets as t` query the reader may see, narrowed in SQL (so a `limit`/count over the
+ * result is already in scope). Only a policy the SQL compiler cannot express (field redactions,
+ * unsupported constraints) takes the per-row kernel path.
+ */
+async function selectTicketsReadableBy<T extends Partial<ITicket> & { ticket_id?: string | null }>(
+  trx: Knex.Transaction,
+  tenant: string,
+  context: TicketAuthorizationContext,
+  build: (scoped: TenantScopedQuery) => Knex.QueryBuilder
+): Promise<Array<{ ticket: T; redactedFields: string[] }>> {
+  const narrowed = ticketReadNarrowedQuery(trx, tenant, context);
+  if (narrowed) {
+    const rows = (await build(narrowed)) as T[];
+    return rows.map((ticket) => ({ ticket, redactedFields: [] as string[] }));
   }
-
-  if (authorType === 'internal') {
-    newState = 'awaiting_client';
-  } else if (authorType === 'client') {
-    newState = 'awaiting_internal';
-  }
-
-  if (newState !== previousState) {
-    await tenantScopedTable(trx, 'tickets', tenant)
-      .where({ ticket_id: ticketId })
-      .update({ response_state: newState });
-
-    registerAfterCommit(trx, () =>
-      publishWorkflowEvent({
-        eventType: 'TICKET_RESPONSE_STATE_CHANGED',
-        payload: buildTicketResponseStateChangedPayload({
-          ticketId,
-          userId,
-          previousState,
-          newState,
-          trigger: 'comment',
-        }),
-        ctx: {
-          tenantId: tenant,
-          occurredAt: new Date().toISOString(),
-          actor: userId ? { actorType: 'USER', actorUserId: userId } : { actorType: 'SYSTEM' },
-        },
-      }),
-      `TICKET_RESPONSE_STATE_CHANGED ticket=${ticketId}`
-    );
-  }
-
-  return { previousState, newState };
+  const rows = (await build(tenantDb(trx, tenant).scoped('tickets as t'))) as T[];
+  return authorizeTicketReads(trx, context, rows);
 }
 
 // Helper function to safely convert dates
@@ -544,13 +610,37 @@ function convertDates<T extends { entered_at?: Date | string | null, updated_at?
  * A `users` row as this bundle may expose it: allow-listed columns only
  * (never hashed_password, two_factor_secret, ...), see USER_RESPONSE_FIELD_NAMES.
  */
-type SafeConsolidatedUser = SafeApiUser; // Pick<IUserWithRoles, AllowlistedUserField> & { roles, avatarUrl?, clientId? }
+type SafeConsolidatedUser = SafeApiUser & { assignable?: boolean }; // Pick<IUserWithRoles, AllowlistedUserField> & { roles, avatarUrl?, clientId? }
+
+/**
+ * Whether the caller may read this specific ticket, by the same record-level authorization the ticket screen
+ * uses (the caller's authorization bundles can hide boards and clients). A ticket the caller cannot read and a
+ * ticket that does not exist answer identically, so a write action that calls this first neither acts on nor
+ * confirms the existence of a ticket outside the caller's reach.
+ */
+export const assertTicketReadable = withAuth(async (user, { tenant }, ticketId: string): Promise<true | TicketActionError> => {
+  if (user.user_type === 'client') {
+    return permissionError('Permission denied: Cannot view ticket');
+  }
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx) => {
+    const ticket = await tenantScopedTable(trx, 'tickets as t', tenant).where({ 't.ticket_id': ticketId }).first();
+    const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+    const [readable] = ticket ? await authorizeTicketReads(trx, authorizationContext, [ticket]) : [];
+    return readable ? (true as const) : permissionError('Permission denied: Cannot view ticket');
+  });
+});
 
 /**
  * Consolidated function to get all ticket data for the ticket details page
  * This reduces multiple network calls by fetching all related data in a single server action
+ *
+ * `capabilities` names the sections the caller's screen backs; a read whose capability is off is not made
+ * (schedule entries under `scheduling`, bundle settings/master/children under `bundles`) and returns the
+ * empty shape the screen already handles. Omitted means every read, as before.
  */
-export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticketId: string): Promise<any> => {
+export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticketId: string, capabilities?: Partial<TicketCapabilities>): Promise<any> => {
+  const readCapabilities: Partial<TicketCapabilities> = capabilities ?? NATIVE_TICKET_CAPABILITIES;
   const {knex: db} = await createTenantKnex();
 
   try {
@@ -610,17 +700,47 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       tenant,
       user as IUserWithRoles
     );
-    const [authorizedTicket] = await filterAuthorizedTickets(trx, authorizationContext, [ticket]);
+    const [ticketRead] = await authorizeTicketReads(trx, authorizationContext, [ticket]);
 
-    if (!authorizedTicket) {
+    if (!ticketRead) {
       throw new Error('Permission denied: Cannot view ticket');
     }
 
+    // A seat technician is offered only the technicians of their own client as assignees.
+    const seatAssigneeAudience = await resolveSeatAssigneeAudience(trx, tenant, user);
+    const ticketRedactions = ticketRead.redactedFields;
+    // A related record is derived from a ticket field: hiding the field hides the record.
+    const whenTicketFieldVisible = <V,>(field: string, value: V): V | null =>
+      isRecordFieldHidden('ticket', field, ticketRedactions) ? null : value;
+
+    // A seat technician's agent pickers are the people projection, the same answer as getTicketFormOptions:
+    // MSP staff who participate on tickets they can see (by name only) and the technicians of their client.
+    // The subject was resolved for the ticket read above, so an ordinary user is told apart without a statement.
+    const seatPeople = await projectedPeopleForSubject(trx, authorizationContext.authorizationSubject, { kinds: ['msp_staff', 'client_technician'] });
+    const seatAssignees = seatPeople ? projectedUsers(seatPeople) : null;
+    // People the ticket merely references (creator, last editor, comment authors) keep their name for a seat
+    // technician and release nothing else: no email, phone or username of MSP staff.
+    const releasedPerson = <Row extends Record<string, unknown>>(row: Row): Row =>
+      (seatPeople ? withholdPersonContactFields(row) : row);
+
+    // An existing ticket's destination boards (and the statuses that belong to them) are the boards an UPDATE may
+    // leave it on, the placement policy `authorizeTicketRecordAccess` enforces on the write. The board the ticket
+    // is on stays listed so the picker can show its current value.
+    const destinationBoardIds = await resolveOperationBoardIds(trx, {
+      tenant, user: user as IUserWithRoles, action: 'update', requestCache: authorizationContext.requestCache,
+    });
+    const onDestinationBoards = <Q extends Knex.QueryBuilder>(query: Q): Q => {
+      if (destinationBoardIds === null) return query;
+      return query.where((scope) => {
+        scope.whereIn('board_id', destinationBoardIds);
+        if (ticket.board_id) scope.orWhere('board_id', ticket.board_id);
+      }) as Q;
+    };
+
     // Fetch all related data in parallel
     const [
-      comments,
+      rawComments,
       documentRows,
-      clients,
       resources,
       rawUsers,
       statuses,
@@ -630,7 +750,9 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     ] = await Promise.all([
       // Comments, with read-time bundle provenance owned by the shared read
       // layer so this load and every refresh path return identical shapes.
-      Comment.getAllbyTicketId(trx, tenant, ticketId),
+      // An internal reader sees only the audiences their organization may (a seat technician never a private note).
+      // LEVERAGE: pattern internal-audience-reader — 'internal user → reader id' is derived per entry point (here, commentActions, ticketActivityActions, TicketService); a request principal that carried its audience reader would own it
+      Comment.getAllbyTicketId(trx, tenant, ticketId, user.user_type === 'internal' ? user : undefined),
       
       // Documents
       tenantLeftJoin(
@@ -647,21 +769,6 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           'da.entity_type': 'ticket'
         }),
       
-      tenantLeftJoin(
-        trx,
-        tenant,
-        tenantScopedTable(trx, 'clients as c', tenant)
-        .select(
-          'c.*',
-          'da.document_id'
-        ),
-        'document_associations as da',
-        'c.client_id',
-        'da.entity_id',
-        { on: (join) => join.andOnVal('da.entity_type', '=', 'client') }
-      )
-        .orderBy('c.client_name', 'asc'),
-
       tenantScopedTable(trx, 'ticket_resources', tenant)
         .where({
           ticket_id: ticketId
@@ -670,124 +777,80 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       // Users - removed document joins that were causing duplicates
       // Avatar URLs are fetched later using getUserAvatarUrl()
       // LEVERAGE: pattern users-star-projection — every ticket loader's users fetch should route through USER_RESPONSE_FIELD_NAMES (users.* carries hashed_password / two_factor_secret)
-      tenantScopedTable(trx, 'users', tenant)
-        .select(...USER_RESPONSE_FIELD_NAMES)
-        .where('user_type', 'internal')
-        .where('is_inactive', false)
-        .orderBy('first_name', 'asc'),
+      seatAssignees
+        ? seatAssignees.map((person) => projectedPersonToUser(person, tenant))
+        : restrictToSeatAudience(
+          // seat_reader is read for the seat context below and never leaves the server (sanitized out).
+          tenantScopedTable(trx, 'users', tenant)
+            .select(...USER_RESPONSE_FIELD_NAMES, 'seat_reader')
+            .where('user_type', 'internal')
+            .where('is_inactive', false),
+          seatAssigneeAudience
+        ).orderBy('first_name', 'asc'),
       
       // Statuses
-      tenantScopedTable(trx, 'statuses', tenant)
+      onDestinationBoards(tenantScopedTable(trx, 'statuses', tenant)
         .where({
           status_type: 'ticket'
-        })
+        }))
         .orderBy('order_number', 'asc')
         .orderBy('name', 'asc'),
       
       // Boards
-      tenantScopedTable(trx, 'boards', tenant)
+      onDestinationBoards(tenantScopedTable(trx, 'boards', tenant))
         .orderBy('board_name', 'asc'),
       
-      // Priorities for the ticket's current board. Mirrors the categories fetch
-      // below: a board only offers the priority family its priority_type declares,
-      // so a custom board never lists leftover ITIL priorities.
-      (async () => {
-        const boardPriorities = () => tenantScopedTable(trx, 'priorities', tenant)
-          .where({ item_type: 'ticket' })
-          .orderBy('priority_name', 'asc');
-
-        if (!ticket.board_id) {
-          return boardPriorities();
-        }
-
-        const ticketBoard = await tenantScopedTable(trx, 'boards', tenant)
-          .where({ board_id: ticket.board_id })
-          .select('priority_type')
-          .first();
-
-        if (ticketBoard?.priority_type === 'itil') {
-          return boardPriorities().where('is_from_itil_standard', true);
-        }
-
-        return boardPriorities()
-          .where((builder: Knex.QueryBuilder) => {
-            builder.where('is_from_itil_standard', false).orWhereNull('is_from_itil_standard');
-          });
-      })(),
+      // All ticket priorities, both families. The client filters by the effective
+      // board's priority_type (the ticket's board can change before saving, and a
+      // cross-family move must offer the destination board's family).
+      tenantScopedTable(trx, 'priorities', tenant)
+        .where({ item_type: 'ticket' })
+        .select('*')
+        .orderBy('priority_name', 'asc'),
 
       // Categories for the ticket's current board. This must match
       // getTicketCategoriesByBoard so the hydrated dropdown doesn't briefly
       // show tenant-wide categories before the client-side board fetch returns.
+      // Both go through the shared rule (R2): a board's categories are the rows
+      // it owns, ITIL board or not.
       (async () => {
         if (!ticket.board_id) {
           return tenantScopedTable(trx, 'categories', tenant)
             .orderBy('category_name', 'asc');
         }
 
-        const ticketBoard = await tenantScopedTable(trx, 'boards', tenant)
-          .where({ board_id: ticket.board_id })
-          .select('category_type')
-          .first();
-
-        if (ticketBoard?.category_type === 'itil') {
-          return tenantScopedTable(trx, 'categories', tenant)
-            .where('is_from_itil_standard', true)
-            .orderBy('category_name', 'asc');
-        }
-
-        return tenantScopedTable(trx, 'categories', tenant)
-          .where({ board_id: ticket.board_id })
-          .orderBy('category_name', 'asc');
+        return listCategoriesForBoard(trx, tenant, ticket.board_id);
       })()
     ]);
 
+    // Seat surfaces of this ticket (composer audiences, Client IT picker group, audience badges).
+    // Null, at no statement, in a tenant without seat technicians: the users just loaded carry the
+    // seat marker, so a psa tenant never reaches the capability probe or a co-managed table.
+    const loadedUsers = rawUsers as Array<Record<string, unknown> & { user_id: string; seat_reader?: boolean | null }>;
+    const seatTicket = await resolveTicketSeatContext(trx, tenant, user, ticket.client_id, seatAssigneeAudience, loadedUsers);
+    // Effort by organization, projected on the server to this viewer (a technician gets no MSP total unless the arrangement allows it).
+    const seatEffort = await resolveSeatEffortSummary(trx, tenant, { seatTicket, userId: user.user_id, ticketId, clientId: ticket.client_id });
+
     // Projection is the fix; this is the guarantee that a future edit to the query
     // above cannot silently re-widen what leaves this action.
-    const users: SafeConsolidatedUser[] = (rawUsers as Array<Record<string, unknown>>).map(
-      (row) => sanitizeUserForResponse(row)
+    const users: SafeConsolidatedUser[] = markAssignableAgents(
+      keepThisClientsSeatTechnicians(loadedUsers, seatTicket).map((row) => sanitizeUserForResponse(row)),
+      seatAssigneeAudience
     );
 
     // Use the same document policy as subsequent fetches before returning rows
     // or deriving counts. This also annotates effective comment visibility.
-    const documents = await hasPermission(user, 'document', 'read', trx)
+    // One roles load answers both the document policy and the client billing projection below,
+    // so the billing projection costs this hot path no extra statement.
+    // LEVERAGE: pattern request-scoped-permissions — hand-batched permission checks to stay inside the hot-path budget (also the paginated client list in @alga-psa/clients clientActions).
+    const [documentRead, clientBillingRead] = await checkMultiplePermissions(
+      user,
+      [{ resource: 'document', action: 'read' }, CLIENT_BILLING_PERMISSION],
+      trx,
+    );
+    const documents = documentRead.granted
       ? await authorizeAndRedactDocuments(trx, tenant, user, documentRows as IDocument[])
       : [];
-
-    // --- Add Logo URL Processing for the fetched 'clients' list ---
-    const clientsData = clients as (IClient & { document_id?: string })[];
-    const documentIds = clientsData
-      .map((c: any) => c.document_id)
-      .filter((id: any): id is string => !!id);
-
-    let fileIdMap: Record<string, string> = {};
-    if (documentIds.length > 0) {
-      const fileRecords = await tenantScopedTable(trx, 'documents', tenant)
-        .select('document_id', 'file_id')
-        .whereIn('document_id', documentIds);
-
-      fileIdMap = fileRecords.reduce((acc: Record<string, string>, record: { document_id: string; file_id?: string | null }) => {
-        if (record.file_id) {
-          acc[record.document_id] = record.file_id;
-        }
-        return acc;
-      }, {} as Record<string, string>);
-    }
-
-    // Process the full clients list to add logoUrl using batch loading
-    const clientIds = clientsData.map(c => c.client_id);
-    const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
-    
-    const clientsWithLogos = clientsData.map((clientData) => {
-      const logoUrl = logoUrlsMap.get(clientData.client_id) || null;
-      const { document_id, ...clientResult } = clientData;
-      return {
-        ...clientResult,
-        properties: clientData.properties || {},
-        logoUrl,
-      };
-    });
-    // --- End Logo URL Processing for 'clients' list ---
-
 
     // Fetch specific client and contact data if available
     let client: any = null;
@@ -853,6 +916,9 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         if ('file_id' in client) {
             delete client.file_id;
         }
+        // Billing columns leave with the client row only for a subject holding billing permission
+        // (clientBillingProjection; evaluated with the document permission above).
+        if (!clientBillingRead.granted) client = omitClientBillingColumns(client);
       }
     }
 
@@ -868,6 +934,16 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         .first();
     }
 
+    // Where these people work, in one batched read for the whole page: the requester tile shows
+    // the ticket's contact location (and offers it when the ticket sits elsewhere), and the
+    // contact picker rows carry the same secondary line as everywhere else.
+    if (contacts.length > 0) {
+      contacts = await attachContactLocations(trx, tenant, contacts, (contact) => contact.contact_name_id) as IContact[];
+    }
+    if (contactInfo) {
+      [contactInfo] = await attachContactLocations(trx, tenant, [contactInfo], (contact) => contact.contact_name_id);
+    }
+
     const displayTags = {
       contact: contactInfo?.displayTags ?? [],
       client: client?.displayTags ?? [],
@@ -875,7 +951,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
 
     // Fetch created by user
     // LEVERAGE: pattern users-star-projection — see availableAgents query above
-    const createdByUserRow = ticket.entered_by ? 
+    const createdByUserRow = ticket.entered_by ?
       await tenantScopedTable(trx, 'users', tenant)
         .select(...USER_RESPONSE_FIELD_NAMES)
         .where({
@@ -894,10 +970,10 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         .first() : null;
 
     const createdByUser: SafeConsolidatedUser | null = createdByUserRow
-      ? sanitizeUserForResponse(createdByUserRow)
+      ? sanitizeUserForResponse(releasedPerson(createdByUserRow))
       : null;
     const updatedByUser: SafeConsolidatedUser | null = updatedByUserRow
-      ? sanitizeUserForResponse(updatedByUserRow)
+      ? sanitizeUserForResponse(releasedPerson(updatedByUserRow))
       : null;
 
     // Fetch board
@@ -915,6 +991,14 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     // the agent pickers only offer assignable agents. Comment authors are not
     // bound by that: client-portal repliers and deactivated agents also write
     // comments, so fetch the missing authors separately for display purposes only.
+    // "<human> via <principal>" needs the principal's display name (EE only; a no-op elsewhere).
+    const comments = await attachViaPrincipalNames(
+      trx,
+      tenant,
+      seatTicket?.arrangement ? await attachThreadAudiences(trx, tenant, rawComments as any[]) : (rawComments as any[]),
+      'created_via_principal_id',
+    );
+
     const pickerUserIds = new Set((users as Array<{ user_id: string }>).map((agent) => agent.user_id));
     const extraAuthorIds = Array.from(
       new Set(
@@ -928,8 +1012,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     const extraCommentAuthors: Array<{ user_id: string; user_type?: string | null; contact_id?: string | null }> =
       extraAuthorIds.length > 0
         // LEVERAGE: pattern users-star-projection — see availableAgents query above
-        ? await tenantScopedTable(trx, 'users', tenant).whereIn('user_id', extraAuthorIds)
-          .select(...USER_RESPONSE_FIELD_NAMES)
+        ? (await projectResponseUsers(tenantScopedTable(trx, 'users', tenant)).whereIn('user_id', extraAuthorIds)).map(releasedPerson)
         : [];
 
     // Client-portal authors carry their avatar on the linked contact, not the user
@@ -954,7 +1037,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         return new Map<string, string | null>();
       }),
       authorContactIds.length > 0
-        ? getEntityImageUrlsBatch('contact', authorContactIds, tenant).catch((imgError) => {
+        ? getContactAvatarUrlsBatchAction(authorContactIds, tenant).catch((imgError) => {
             console.error('Error batch-fetching comment author contact avatar URLs:', imgError);
             return new Map<string, string | null>();
           })
@@ -1025,8 +1108,11 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       label: `${agent.first_name} ${agent.last_name}`
     }));
 
-    const boardOptions = (boards as Array<{ board_id?: string; board_name?: string | null }>)
-      .filter((board): board is { board_id: string; board_name?: string | null } => board.board_id !== undefined)
+    // Inactive boards stay listed only while the ticket is already on one, so
+    // the picker can still show its current value.
+    const boardOptions = (boards as Array<{ board_id?: string; board_name?: string | null; is_inactive?: boolean | null }>)
+      .filter((board): board is { board_id: string; board_name?: string | null; is_inactive?: boolean | null } => board.board_id !== undefined)
+      .filter((board) => !board.is_inactive || board.board_id === ticket.board_id)
       .map((board) => ({
         value: board.board_id,
         label: board.board_name || ""
@@ -1040,49 +1126,54 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     }));
 
     // Get scheduled hours for ticket
-    const scheduleEntries = await tenantLeftJoin(
-      trx,
-      tenant,
-      tenantScopedTable(trx, 'schedule_entries as se', tenant)
-        .select(
-          'se.*',
-          'sea.user_id'
-        ),
-      'schedule_entry_assignees as sea',
-      'se.entry_id',
-      'sea.entry_id'
-    )
-      .where({
-        'se.work_item_id': ticketId,
-        'se.work_item_type': 'ticket'
+    const { agentSchedules: agentSchedulesRead } = runGatedPreloads(readCapabilities as TicketCapabilities, {
+      agentSchedules: gatedPreload<IAgentSchedule[]>('scheduling', async () => {
+      const scheduleEntries = await tenantLeftJoin(
+        trx,
+        tenant,
+        tenantScopedTable(trx, 'schedule_entries as se', tenant)
+          .select(
+            'se.*',
+            'sea.user_id'
+          ),
+        'schedule_entry_assignees as sea',
+        'se.entry_id',
+        'sea.entry_id'
+      )
+        .where({
+          'se.work_item_id': ticketId,
+          'se.work_item_type': 'ticket'
+        });
+
+      // Calculate scheduled hours per agent
+      const agentSchedules: Record<string, number> = {};
+    
+      scheduleEntries.forEach((entry: any) => {
+        const userId = entry.user_id;
+        if (!userId) {
+          return; // Skip entries with no user_id
+        }
+      
+        const startTime = new Date(entry.scheduled_start);
+        const endTime = new Date(entry.scheduled_end);
+        const durationMs = endTime.getTime() - startTime.getTime();
+        const durationMinutes = Math.ceil(durationMs / (1000 * 60)); // Convert ms to minutes
+      
+        if (!agentSchedules[userId]) {
+          agentSchedules[userId] = 0;
+        }
+      
+        agentSchedules[userId] += durationMinutes;
       });
 
-    // Calculate scheduled hours per agent
-    const agentSchedules: Record<string, number> = {};
-    
-    scheduleEntries.forEach((entry: any) => {
-      const userId = entry.user_id;
-      if (!userId) {
-        return; // Skip entries with no user_id
-      }
-      
-      const startTime = new Date(entry.scheduled_start);
-      const endTime = new Date(entry.scheduled_end);
-      const durationMs = endTime.getTime() - startTime.getTime();
-      const durationMinutes = Math.ceil(durationMs / (1000 * 60)); // Convert ms to minutes
-      
-      if (!agentSchedules[userId]) {
-        agentSchedules[userId] = 0;
-      }
-      
-      agentSchedules[userId] += durationMinutes;
+      // Convert to array format
+      return Object.entries(agentSchedules).map(([userId, minutes]) => ({
+        userId,
+        minutes
+      }));
+      }, []),
     });
-
-    // Convert to array format
-    const agentSchedulesList: IAgentSchedule[] = Object.entries(agentSchedules).map(([userId, minutes]) => ({
-      userId,
-      minutes
-    }));
+    const agentSchedulesList = await agentSchedulesRead;
 
     // Process location data from ticket query
     const location = ticket.location_location_id ? {
@@ -1127,113 +1218,131 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       ...ticketData
     } = ticket;
 
-    const normalizedTicketData = convertDates(ticketData);
+    // The stored watch list keeps every recipient's email for delivery (board defaults included); the screen gets
+    // it as the caller may read it, the same projection the create response uses.
+    const watchPeople = watchListOf(ticketData)
+      ? await projectedPeopleForSubject(trx, authorizationContext.authorizationSubject, { kinds: WATCHER_KINDS })
+      : null;
+    const normalizedTicketData = convertDates(projectTicketWatchList(ticketData, watchPeople));
 
     // Bundle context (master/child + settings + children list)
     const masterTicketId = normalizedTicketData.master_ticket_id ?? null;
     const bundleRootId = masterTicketId ?? ticketId;
-    const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-      .where({ master_ticket_id: bundleRootId })
-      .first();
+    const { bundleContext: bundleContextRead } = runGatedPreloads(readCapabilities as TicketCapabilities, {
+      bundleContext: gatedPreload('bundles', async () => {
+      const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
+        .where({ master_ticket_id: bundleRootId })
+        .first();
 
-    const rawBundleChildrenQuery = tenantScopedTable(trx, 'tickets as ct', tenant)
-      .select(
-        'ct.ticket_id',
-        'ct.ticket_number',
-        'ct.title',
-        'ct.client_id',
-        'ct.contact_name_id',
-        'comp.client_name',
-        'ct.status_id',
-        'ct.is_closed',
-        'ct.closed_at',
-        'ct.entered_at',
-        'ct.updated_at',
-        'ct.entered_by',
-        'ct.assigned_to',
-        'ct.board_id',
-        'ct.assigned_team_id',
-        'ct.billing_profile_id',
-        'ct.attributes'
-      );
-    tenantLeftJoin(trx, tenant, rawBundleChildrenQuery, 'clients as comp', 'ct.client_id', 'comp.client_id');
-    const rawBundleChildren = await rawBundleChildrenQuery
-      .where({ 'ct.master_ticket_id': bundleRootId })
-      .orderBy('ct.updated_at', 'desc');
-
-    const rawBundleMaster = masterTicketId
-      ? await (async () => {
-        const masterQuery = tenantScopedTable(trx, 'tickets as mt', tenant)
-        .select(
-          'mt.ticket_id',
-          'mt.ticket_number',
-          'mt.title',
-          'mt.client_id',
-          'mt.contact_name_id',
+      // Children are narrowed by the ticket read SQL, not filtered afterwards.
+      const bundleChildReads = await selectTicketsReadableBy<any>(trx, tenant, authorizationContext, (scoped) => {
+        const childrenQuery = scoped.builder.select(
+          't.ticket_id',
+          't.ticket_number',
+          't.title',
+          't.client_id',
+          't.contact_name_id',
           'comp.client_name',
-          'mt.status_id',
-          'mt.entered_at',
-          'mt.updated_at',
-          'mt.entered_by',
-          'mt.assigned_to',
-          'mt.board_id',
-          'mt.assigned_team_id',
-          'mt.billing_profile_id',
-          'mt.attributes'
+          't.status_id',
+          't.is_closed',
+          't.closed_at',
+          't.entered_at',
+          't.updated_at',
+          't.entered_by',
+          't.assigned_to',
+          't.board_id',
+          't.assigned_team_id',
+          't.billing_profile_id',
+          't.attributes'
         );
-        tenantLeftJoin(trx, tenant, masterQuery, 'clients as comp', 'mt.client_id', 'comp.client_id');
-        return masterQuery
-          .where({ 'mt.ticket_id': masterTicketId })
-          .first();
-      })()
-      : null;
+        tenantLeftJoin(trx, tenant, childrenQuery, 'clients as comp', 't.client_id', 'comp.client_id');
+        return childrenQuery
+          .where({ 't.master_ticket_id': bundleRootId })
+          .orderBy('t.updated_at', 'desc');
+      });
 
-    // `billing_profile_id` and `attributes` (the watch list) are selected only
-    // so the visibility predicate can see them; they are not part of the bundle
-    // payload and must not reach the client.
-    const withoutAuthorizationOnlyColumns = <T extends { attributes?: unknown; billing_profile_id?: unknown }>(
-      row: T
-    ): Omit<T, 'attributes' | 'billing_profile_id'> => {
-      const { attributes: _attributes, billing_profile_id: _billingProfileId, ...rest } = row;
-      return rest;
-    };
-    const bundleChildren = (await filterAuthorizedTickets(trx, authorizationContext, rawBundleChildren))
-      .map(withoutAuthorizationOnlyColumns);
-    const [bundleMaster] = rawBundleMaster
-      ? (await filterAuthorizedTickets(trx, authorizationContext, [rawBundleMaster]))
-          .map(withoutAuthorizationOnlyColumns)
-      : [null];
+      const rawBundleMaster = masterTicketId
+        ? await (async () => {
+          const masterQuery = tenantScopedTable(trx, 'tickets as mt', tenant)
+          .select(
+            'mt.ticket_id',
+            'mt.ticket_number',
+            'mt.title',
+            'mt.client_id',
+            'mt.contact_name_id',
+            'comp.client_name',
+            'mt.status_id',
+            'mt.entered_at',
+            'mt.updated_at',
+            'mt.entered_by',
+            'mt.assigned_to',
+            'mt.board_id',
+            'mt.assigned_team_id',
+            'mt.billing_profile_id',
+            'mt.attributes'
+          );
+          tenantLeftJoin(trx, tenant, masterQuery, 'clients as comp', 'mt.client_id', 'comp.client_id');
+          return masterQuery
+            .where({ 'mt.ticket_id': masterTicketId })
+            .first();
+        })()
+        : null;
 
-    const isBundleChild = Boolean(masterTicketId);
-    const isBundleMaster = !isBundleChild && bundleChildren.length > 0;
-    const authorizedBundleChildIds = new Set(bundleChildren.map((child) => child.ticket_id).filter(Boolean));
+      // `billing_profile_id` and `attributes` (the watch list) are selected only
+      // so the visibility predicate can see them; they are not part of the bundle
+      // payload and must not reach the client.
+      const withoutAuthorizationOnlyColumns = <T extends { attributes?: unknown; billing_profile_id?: unknown }>(
+        row: T
+      ): Omit<T, 'attributes' | 'billing_profile_id'> => {
+        const { attributes: _attributes, billing_profile_id: _billingProfileId, ...rest } = row;
+        return rest;
+      };
+      const bundleChildren = bundleChildReads
+        .flatMap(({ ticket, redactedFields }) => {
+          const projected = projectReadableRecord('ticket', ticket, redactedFields);
+          return projected ? [projected] : [];
+        })
+        .map(withoutAuthorizationOnlyColumns);
+      const [bundleMaster] = rawBundleMaster
+        ? (await filterAuthorizedTickets(trx, authorizationContext, [rawBundleMaster]))
+            .map(withoutAuthorizationOnlyColumns)
+        : [null];
 
-    // Aggregated child inbound replies surfaced on master (view-only; not duplicated onto master)
-    const aggregatedChildClientComments = isBundleMaster
-      ? await (async () => {
-        const commentsQuery = tenantScopedTable(trx, 'comments as c', tenant)
-        .select(
-          'c.*',
-          'ct.ticket_id as child_ticket_id',
-          'ct.ticket_number as child_ticket_number',
-          'ct.title as child_ticket_title',
-          'comp.client_name as child_client_name'
-        );
-        tenantLeftJoin(trx, tenant, commentsQuery, 'tickets as ct', 'c.ticket_id', 'ct.ticket_id');
-        tenantLeftJoin(trx, tenant, commentsQuery, 'clients as comp', 'ct.client_id', 'comp.client_id');
-        return commentsQuery
-          .where('c.is_internal', false)
-          .andWhere('ct.master_ticket_id', ticketId)
-          .orderBy('c.created_at', 'desc')
-          .limit(200);
-      })()
-      : [];
+      const isBundleChild = Boolean(masterTicketId);
+      const isBundleMaster = !isBundleChild && bundleChildren.length > 0;
+      const authorizedBundleChildIds = new Set(bundleChildren.map((child) => child.ticket_id).filter(Boolean));
 
-    const filteredAggregatedChildClientComments = isBundleMaster
-      ? aggregatedChildClientComments.filter((comment: any) =>
-          typeof comment.child_ticket_id === 'string' && authorizedBundleChildIds.has(comment.child_ticket_id)
-        )
-      : [];
+      // Aggregated child inbound replies surfaced on master (view-only; not duplicated onto master).
+      // Only replies from children the reader may see, narrowed in SQL so the 200-row cap counts
+      // in-scope replies only. When the policy cannot compile to SQL, the already-authorized child
+      // ids bound the same query instead.
+      const filteredAggregatedChildClientComments = isBundleMaster
+        ? await (async () => {
+          const narrowed = ticketReadNarrowedQuery(trx, tenant, authorizationContext);
+          const childTickets = narrowed ?? tenantDb(trx, tenant).scoped('tickets as t');
+          const commentsQuery = childTickets.builder.select(
+            'c.*',
+            't.ticket_id as child_ticket_id',
+            't.ticket_number as child_ticket_number',
+            't.title as child_ticket_title',
+            'comp.client_name as child_client_name'
+          );
+          tenantDb(trx, tenant).tenantJoin(commentsQuery, 'comments as c', 't.ticket_id', 'c.ticket_id');
+          tenantLeftJoin(trx, tenant, commentsQuery, 'clients as comp', 't.client_id', 'comp.client_id');
+          if (!narrowed) {
+            commentsQuery.whereIn('t.ticket_id', [...authorizedBundleChildIds]);
+          }
+          return commentsQuery
+            .where('c.is_internal', false)
+            .andWhere('t.master_ticket_id', ticketId)
+            .orderBy('c.created_at', 'desc')
+            .limit(200);
+        })()
+        : [];
+        return { bundleSettings, bundleChildren, bundleMaster, isBundleChild, isBundleMaster, filteredAggregatedChildClientComments };
+      }, EMPTY_BUNDLE_CONTEXT),
+    });
+    const { bundleSettings, bundleChildren, bundleMaster, isBundleChild, isBundleMaster, filteredAggregatedChildClientComments } = await bundleContextRead;
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {
@@ -1257,13 +1366,19 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       view_source: 'ticket_details'
     }, user.user_id);
 
+    // Who is responsible, for a reader the seat shape is offered to and a ticket of a client in a live arrangement.
+    // Every other ticket and tenant resolves to none here without a statement.
+    const responsibilityProvider = await resolveTicketResponsibility({ tenant, subject: authorizationContext.authorizationSubject });
+    const seatResponsibility = responsibilityProvider ? await responsibilityProvider.load(trx, tenant, ticketId) : null;
+
     // Return all data in a single consolidated object
     return {
-      ticket: {
+      ...(seatResponsibility ? { seatResponsibility } : {}),
+      ticket: projectReadableRecord('ticket', {
         ...normalizedTicketData,
         tenant,
         location
-      },
+      }, ticketRedactions),
       bundle: {
         isBundleChild,
         isBundleMaster,
@@ -1279,15 +1394,18 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       aggregatedChildClientComments: filteredAggregatedChildClientComments,
       comments,
       documents,
-      client,
+      client: whenTicketFieldVisible('client_name', client),
       contacts,
-      contactInfo,
+      contactInfo: whenTicketFieldVisible('contact_name', contactInfo),
       displayTags,
-      createdByUser,
+      createdByUser: whenTicketFieldVisible('entered_by_name', createdByUser),
       updatedByUser,
-      board,
+      board: whenTicketFieldVisible('board_name', board),
       additionalAgents: resources,
       availableAgents: users,
+      // Only a ticket of an arrangement client carries it; every other ticket's payload is unchanged.
+      ...(seatTicket?.arrangement ? { seatTicket } : {}),
+      ...(seatEffort ? { seatEffort } : {}),
       userMap,
       contactMap,
       options: {
@@ -1297,7 +1415,6 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         priority: priorityOptions
       },
       categories,
-      clients: clientsWithLogos,
       locations,
       agentSchedules: agentSchedulesList
     };
@@ -1424,7 +1541,8 @@ async function buildTicketListBaseQuery(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  validatedFilters: ITicketListFilters
+  validatedFilters: ITicketListFilters,
+  listViews: readonly TicketListViewDefinition[] = []
 ): Promise<{ builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery }> {
     const scopedQuery = tenantDb(trx, tenant).scoped('tickets as t');
     let baseQuery = scopedQuery.builder;
@@ -1437,6 +1555,7 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'categories as cat', 't.category_id', 'cat.category_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'clients as comp', 't.client_id', 'comp.client_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'contacts as cn', 't.contact_name_id', 'cn.contact_name_id');
+    tenantLeftJoin(trx, tenant, baseQuery, 'client_locations as tloc', 't.location_id', 'tloc.location_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'users as u', 't.entered_by', 'u.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
@@ -1449,19 +1568,24 @@ async function buildTicketListBaseQuery(
       join: 'and',
       clauses: [
         ticketFiltersToPredicates(validatedFilters, codecContext),
+        // The selected view narrows the same group the rows and the count both compile from.
+        ...ticketListViewPredicates(listViews, validatedFilters.listView),
         ...(validatedFilters.where?.clauses ?? []),
       ],
     };
     const compiled = compilePredicateFragment(
       createTicketQuerySchema(() => codecContext.nowIso),
       filterGroup,
-      { rootAlias: 't', selfOrAnyChild: validatedFilters.bundleView === 'bundled' }
+      { rootAlias: 't', selfOrAnyChild: validatedFilters.bundleView === 'bundled', tenant }
     );
     if (compiled.sql !== 'TRUE') {
       baseQuery = baseQuery.whereRaw(compiled.sql, compiled.bindings as Knex.RawBinding[]);
     }
 
-    baseQuery = applyTicketListIndexedSearchFilter(trx, baseQuery, tenant, user, validatedFilters);
+    const canReadOrigins = validatedFilters.searchQuery?.trim()
+      ? await canSearchTicketOrigins(trx, tenant, user)
+      : false;
+    baseQuery = applyTicketListIndexedSearchFilter(trx, baseQuery, tenant, user, validatedFilters, canReadOrigins);
 
     // Wrap in object to prevent Promise thenable unwrapping.
     // Knex query builders have .then(), so returning one from an async function
@@ -1470,6 +1594,64 @@ async function buildTicketListBaseQuery(
       builder: baseQuery,
       scopedQuery: scopedQuery.withBuilder(baseQuery),
     };
+}
+
+/**
+ * The one entry to a readable ticket list: the reader's authorization context, the named views that
+ * reader is offered, and the filtered base query with the selected view composed in. Rows, counts and
+ * id sets all start here, so a view cannot be applied to one and not the others.
+ * A reader with no views (everyone but a principal a view provider recognises) costs nothing extra.
+ */
+async function openReadableTicketList(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: { user_id: string; user_type?: string; clientId?: string | null },
+  validatedFilters: ITicketListFilters
+) {
+  const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+  const listViews = await resolveTicketListViews({ tenant, subject: authorizationContext.authorizationSubject });
+  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews);
+  return { builder, scopedQuery, authorizationContext, listViews };
+}
+
+/**
+ * Rows the reader may see under `scopedQuery`'s filters. The count of every list view and the page's
+ * total both come from here, so a count can never disagree with the rows its filter returns.
+ */
+async function countReadableTickets(
+  trx: Knex.Transaction,
+  tenant: string,
+  list: { builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery; authorizationContext: TicketAuthorizationContext }
+): Promise<number> {
+  const scoped = list.scopedQuery.clone();
+  if (applyTicketReadAuthorizationSql(scoped, trx, tenant, list.authorizationContext).supported) {
+    const row = await scoped.builder.clone().clearSelect().clearOrder()
+      .countDistinct<{ count: string | number }[]>({ count: 't.ticket_id' }).first();
+    return Number((row as { count?: string | number } | undefined)?.count ?? 0);
+  }
+  const rows = await list.builder.clone().clearSelect().clearOrder()
+    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes');
+  return (await authorizeTicketReads(trx, list.authorizationContext, rows)).length;
+}
+
+/** Each view the reader is offered, with the number of rows it returns under the current filters. */
+async function summarizeTicketListViews(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: { user_id: string; user_type?: string; clientId?: string | null },
+  validatedFilters: ITicketListFilters,
+  listViews: readonly TicketListViewDefinition[],
+  authorizationContext: TicketAuthorizationContext
+): Promise<ITicketListViewSummary[] | undefined> {
+  if (listViews.length === 0) return undefined;
+  // Sequential: one transaction connection, and each count is the page's own count path.
+  const summaries: ITicketListViewSummary[] = [];
+  for (const view of listViews) {
+    const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, { ...validatedFilters, listView: view.key }, listViews);
+    const count = await countReadableTickets(trx, tenant, { builder, scopedQuery, authorizationContext });
+    summaries.push({ key: view.key, labelKey: view.labelKey, defaultLabel: view.defaultLabel, count });
+  }
+  return summaries;
 }
 
 function buildTicketListSearchPrefixTsquery(raw: string): string | null {
@@ -1565,7 +1747,8 @@ function applyTicketListIndexedSearchFilter(
   baseQuery: Knex.QueryBuilder,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  validatedFilters: ITicketListFilters
+  validatedFilters: ITicketListFilters,
+  canReadOrigins: boolean,
 ): Knex.QueryBuilder {
   const rawSearch = validatedFilters.searchQuery?.replace(/\s+/g, ' ').trim();
   if (!rawSearch) {
@@ -1573,7 +1756,7 @@ function applyTicketListIndexedSearchFilter(
   }
 
   const prefixTsquery = buildTicketListSearchPrefixTsquery(rawSearch);
-  const identifier = rawSearch.match(TICKET_LIST_SEARCH_IDENTIFIER_TOKEN_PATTERN)?.[0]?.toLowerCase() ?? null;
+  const { exact: identifier, prefix: identifierPrefix, isFullNumber } = deriveSearchIdentifierMatch(rawSearch);
   const includeBundledChildren = validatedFilters.bundleView === 'bundled';
   const isInternalUser = isMspPrincipalUserType(user.user_type);
   const clientScopePredicate = isInternalUser
@@ -1583,7 +1766,8 @@ function applyTicketListIndexedSearchFilter(
       : 'si.client_scope_id IS NULL';
   const clientScopeBindings = isInternalUser || !user.clientId ? [] : [user.clientId];
   const ilikePattern = `%${rawSearch}%`;
-  const searchIndex = tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si');
+  const searchIndex = restrictTicketOriginSearch(
+    tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si'), canReadOrigins, 'si');
   const titleSearchTickets = tenantScopedDerivedTableSql(trx, tenant, 'tickets', 't2');
 
   // Citus cannot push down an OR that mixes correlated EXISTS against two different
@@ -1601,7 +1785,9 @@ function applyTicketListIndexedSearchFilter(
             websearch_to_tsquery('english', ?) AS tsq,
             CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
             ?::text AS raw,
-            ?::text AS identifier
+            ?::text AS identifier,
+            ?::text AS identifier_prefix,
+            ?::boolean AS fuzzy_enabled
         ) q
         WHERE si.object_type = ANY(?::text[])
           AND (si.required_permission IS NULL OR si.required_permission = ANY(?::text[]))
@@ -1614,10 +1800,10 @@ function applyTicketListIndexedSearchFilter(
             OR (q.prefix_tsq IS NOT NULL AND si.search_vector @@ q.prefix_tsq)
             OR si.title ILIKE '%' || q.raw || '%'
             OR coalesce(si.subtitle, '') ILIKE '%' || q.raw || '%'
-            OR si.title % q.raw
-            OR coalesce(si.subtitle, '') % q.raw
+            OR (q.fuzzy_enabled AND si.title % q.raw)
+            OR (q.fuzzy_enabled AND coalesce(si.subtitle, '') % q.raw)
             OR (q.identifier IS NOT NULL AND lower(coalesce(si.metadata->>'identifier', '')) = q.identifier)
-            OR (q.identifier IS NOT NULL AND lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier || '%')
+            OR (q.identifier_prefix IS NOT NULL AND lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier_prefix || '%')
           )
   `;
   const legABindings: Knex.RawBinding[] = [
@@ -1627,6 +1813,8 @@ function applyTicketListIndexedSearchFilter(
     prefixTsquery,
     rawSearch,
     identifier,
+    identifierPrefix,
+    !isFullNumber,
     ['ticket', 'ticket_comment'],
     ['ticket:read'],
     user.user_id,
@@ -1651,7 +1839,8 @@ function applyTicketListIndexedSearchFilter(
   let legD = '';
   const legDBindings: Knex.RawBinding[] = [];
   if (includeBundledChildren) {
-    const bundledSearchIndex = tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si');
+    const bundledSearchIndex = restrictTicketOriginSearch(
+      tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si'), canReadOrigins, 'si');
     const childTickets = tenantScopedDerivedTableSql(trx, tenant, 'tickets', 'child');
     const titleSearchChildTickets = tenantScopedDerivedTableSql(trx, tenant, 'tickets', 'tc');
     const childSearchIndexTenantPredicate = tenantWhereColumnSql(trx, tenant, 'child.tenant', 'si.tenant');
@@ -1665,7 +1854,9 @@ function applyTicketListIndexedSearchFilter(
             websearch_to_tsquery('english', ?) AS tsq,
             CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
             ?::text AS raw,
-            ?::text AS identifier
+            ?::text AS identifier,
+            ?::text AS identifier_prefix,
+            ?::boolean AS fuzzy_enabled
         ) q
         JOIN ${childTickets.sql}
           ON ${childSearchIndexTenantPredicate.sql}
@@ -1685,10 +1876,10 @@ function applyTicketListIndexedSearchFilter(
             OR (q.prefix_tsq IS NOT NULL AND si.search_vector @@ q.prefix_tsq)
             OR si.title ILIKE '%' || q.raw || '%'
             OR coalesce(si.subtitle, '') ILIKE '%' || q.raw || '%'
-            OR si.title % q.raw
-            OR coalesce(si.subtitle, '') % q.raw
+            OR (q.fuzzy_enabled AND si.title % q.raw)
+            OR (q.fuzzy_enabled AND coalesce(si.subtitle, '') % q.raw)
             OR (q.identifier IS NOT NULL AND lower(coalesce(si.metadata->>'identifier', '')) = q.identifier)
-            OR (q.identifier IS NOT NULL AND lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier || '%')
+            OR (q.identifier_prefix IS NOT NULL AND lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier_prefix || '%')
           )
 
         UNION ALL
@@ -1704,6 +1895,8 @@ function applyTicketListIndexedSearchFilter(
       prefixTsquery,
       rawSearch,
       identifier,
+      identifierPrefix,
+      !isFullNumber,
       ...childTickets.bindings,
       ...childSearchIndexTenantPredicate.bindings,
       ['ticket', 'ticket_comment'],
@@ -1823,120 +2016,21 @@ function cleanFilterValues(validatedFilters: ITicketListFilters): ITicketListFil
     return validatedFilters;
 }
 
-function buildTicketListItemsQuery(
-  trx: Knex.Transaction,
-  tenant: string,
-  baseQuery: Knex.QueryBuilder,
-  audience: TagDisplayAudience,
-  hiddenFields: ReadonlySet<string> = new Set(),
-  hiddenAttributes: ReadonlySet<string> = new Set()
-): Knex.QueryBuilder {
-  const nullable = (field: string, type: string, expression: string) => hiddenFields.has(field)
-    ? trx.raw(`NULL::${type} as ??`, [field]) : trx.raw(`${expression} as ??`, [field]);
-  const db = tenantDb(trx, tenant);
-  const latestActivity = ticketLatestActivitySql(tenant);
-  const bundleStats = db.table('tickets as tc')
-    .select(
-      'tc.master_ticket_id',
-      'tc.tenant',
-      trx.raw('COUNT(*)::int as bundle_child_count'),
-      trx.raw('COUNT(*) FILTER (WHERE tc.closed_at IS NULL)::int as bundle_open_child_count'),
-      trx.raw('array_agg(DISTINCT tc.client_id) FILTER (WHERE tc.client_id IS NOT NULL) as child_client_ids')
-    )
-    .whereNotNull('tc.master_ticket_id')
-    .groupBy('tc.master_ticket_id', 'tc.tenant')
-    .as('bs');
-  const additionalAgents = db.table('ticket_resources as tr')
-    .select(
-      'tr.ticket_id',
-      'tr.tenant',
-      trx.raw('COUNT(*) FILTER (WHERE tr.additional_user_id IS NOT NULL)::int as additional_agent_count'),
-      trx.raw(`COALESCE(
-        json_agg(
-          json_build_object('user_id', uu.user_id, 'name', CONCAT(uu.first_name, ' ', uu.last_name))
-        ) FILTER (WHERE uu.user_id IS NOT NULL),
-        '[]'::json
-      ) as additional_agents`)
-    )
-    .groupBy('tr.ticket_id', 'tr.tenant')
-    .as('ags');
-
-  db.tenantJoin(additionalAgents, 'users as uu', 'tr.additional_user_id', 'uu.user_id', {
-    type: 'left',
-    rootTenantColumn: 'tr.tenant',
+/**
+ * The read scope bundle statistics count children through: the reader's ticket read narrowing (the very
+ * rules the list is narrowed by), so a bundle row never counts, or names the client of, a child the reader
+ * could not open. Unrestricted readers get a no-op scope and the statistics are unchanged.
+ */
+function bundleChildReadScope(context: TicketAuthorizationContext): TicketReadScope {
+  return createTicketReadScopeFromRules({
+    subject: context.authorizationSubject,
+    bundleRules: context.ticketReadBundleNarrowingRules,
+    builtinRules: context.contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }],
+    selectedBoardIds: context.selectedBoardIds,
+    contactVisibility: context.contactVisibility,
   });
-
-  const query = baseQuery.clone();
-  db.tenantJoinSubquery(query, bundleStats, 'bs.master_ticket_id', 't.ticket_id', {
-    type: 'left',
-    rootTenantColumn: 't.tenant',
-    joinedTenantColumn: 'bs.tenant',
-  });
-  db.tenantJoinSubquery(query, additionalAgents, 'ags.ticket_id', 't.ticket_id', {
-    type: 'left',
-    rootTenantColumn: 't.tenant',
-    joinedTenantColumn: 'ags.tenant',
-  });
-
-  return query
-    .select(
-      // Ticket columns (explicit list avoids fetching large unused columns)
-      nullable('ticket_id', 'uuid', 't.ticket_id'),
-      nullable('ticket_number', 'text', 't.ticket_number'),
-      hiddenFields.has('title') ? trx.raw("'Hidden ticket'::text as title") : 't.title',
-      nullable('url', 'text', 't.url'),
-      nullable('board_id', 'uuid', 't.board_id'), nullable('client_id', 'uuid', 't.client_id'),
-      nullable('location_id', 'uuid', 't.location_id'), nullable('contact_name_id', 'uuid', 't.contact_name_id'),
-      nullable('status_id', 'uuid', 't.status_id'), nullable('category_id', 'uuid', 't.category_id'),
-      nullable('subcategory_id', 'uuid', 't.subcategory_id'), nullable('priority_id', 'uuid', 't.priority_id'),
-      nullable('entered_by', 'uuid', 't.entered_by'), nullable('updated_by', 'uuid', 't.updated_by'), nullable('closed_by', 'uuid', 't.closed_by'),
-      nullable('assigned_to', 'uuid', 't.assigned_to'), nullable('assigned_team_id', 'uuid', 't.assigned_team_id'),
-      nullable('billing_profile_id', 'uuid', 't.billing_profile_id'),
-      nullable('entered_at', 'timestamptz', 't.entered_at'), nullable('updated_at', 'timestamptz', 't.updated_at'),
-      nullable('closed_at', 'timestamptz', 't.closed_at'), nullable('due_date', 'timestamptz', 't.due_date'),
-      nullable('is_closed', 'boolean', 't.is_closed'),
-      hiddenFields.has('attributes') ? trx.raw('NULL::jsonb as attributes')
-        : hiddenAttributes.size > 0
-          ? trx.raw(`(SELECT COALESCE(jsonb_object_agg(attribute.key, attribute.value), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(COALESCE(t.attributes, '{}'::jsonb)) = 'object' THEN COALESCE(t.attributes, '{}'::jsonb) ELSE '{}'::jsonb END) AS attribute(key, value) WHERE lower(attribute.key) <> ALL(?::text[])) as attributes`, [[...hiddenAttributes].map((key) => key.toLowerCase())])
-          : 't.attributes',
-      nullable('master_ticket_id', 'uuid', 't.master_ticket_id'), nullable('tenant', 'uuid', 't.tenant'),
-      nullable('itil_impact', 'text', 't.itil_impact'), nullable('itil_urgency', 'text', 't.itil_urgency'), nullable('itil_priority_level', 'integer', 't.itil_priority_level'),
-      nullable('response_state', 'text', 't.response_state'), nullable('ticket_origin', 'text', 't.ticket_origin'),
-      nullable('sla_policy_id', 'uuid', 't.sla_policy_id'), nullable('sla_started_at', 'timestamptz', 't.sla_started_at'),
-      nullable('sla_response_due_at', 'timestamptz', 't.sla_response_due_at'), nullable('sla_response_at', 'timestamptz', 't.sla_response_at'), nullable('sla_response_met', 'boolean', 't.sla_response_met'),
-      nullable('sla_resolution_due_at', 'timestamptz', 't.sla_resolution_due_at'), nullable('sla_resolution_at', 'timestamptz', 't.sla_resolution_at'), nullable('sla_resolution_met', 'boolean', 't.sla_resolution_met'),
-      nullable('sla_paused_at', 'timestamptz', 't.sla_paused_at'), nullable('sla_total_pause_minutes', 'integer', 't.sla_total_pause_minutes'),
-      // Bundle stats from pre-aggregated JOIN
-      hiddenFields.has('bundle_child_count') ? trx.raw('NULL::integer as bundle_child_count') : trx.raw('COALESCE(bs.bundle_child_count, 0) as bundle_child_count'),
-      hiddenFields.has('bundle_open_child_count') ? trx.raw('NULL::integer as bundle_open_child_count') : trx.raw('COALESCE(bs.bundle_open_child_count, 0) as bundle_open_child_count'),
-      hiddenFields.has('bundle_distinct_client_count') ? trx.raw('NULL::integer as bundle_distinct_client_count') : trx.raw(`COALESCE(
-        (SELECT COUNT(DISTINCT cid) FROM unnest(
-          array_append(COALESCE(bs.child_client_ids, ARRAY[]::uuid[]), t.client_id)
-        ) AS cid WHERE cid IS NOT NULL),
-        0
-      )::int as bundle_distinct_client_count`),
-      // Joined display columns
-      hiddenFields.has('bundle_master_ticket_number') ? trx.raw('NULL::text as bundle_master_ticket_number') : 'mt.ticket_number as bundle_master_ticket_number',
-      hiddenFields.has('status_name') ? trx.raw('NULL::text as status_name') : 's.name as status_name',
-      hiddenFields.has('priority_name') ? trx.raw('NULL::text as priority_name') : 'p.priority_name',
-      hiddenFields.has('priority_name') ? trx.raw('NULL::text as priority_color') : 'p.color as priority_color',
-      hiddenFields.has('board_name') ? trx.raw('NULL::text as board_name') : 'c.board_name',
-      hiddenFields.has('category_name') ? trx.raw('NULL::text as category_name') : 'cat.category_name',
-      hiddenFields.has('client_name') ? trx.raw('NULL::text as client_name') : 'comp.client_name',
-      hiddenFields.has('contact_name') ? trx.raw('NULL::text as contact_name') : 'cn.full_name as contact_name',
-      hiddenFields.has('contact_tags') ? trx.raw('NULL::jsonb as contact_tags') : displayTagsForEntityQuery(trx, tenant, audience, 'contact', 't.contact_name_id').as('contact_tags'),
-      hiddenFields.has('client_tags') ? trx.raw('NULL::jsonb as client_tags') : displayTagsForEntityQuery(trx, tenant, audience, 'client', 't.client_id').as('client_tags'),
-      hiddenFields.has('entered_by_name') ? trx.raw('NULL::text as entered_by_name') : trx.raw("CONCAT(u.first_name, ' ', u.last_name) as entered_by_name"),
-      hiddenFields.has('assigned_to_name') ? trx.raw('NULL::text as assigned_to_name') : trx.raw("CONCAT(au.first_name, ' ', au.last_name) as assigned_to_name"),
-      hiddenFields.has('assigned_team_name') ? trx.raw('NULL::text as assigned_team_name') : 'tm.team_name as assigned_team_name',
-      // Additional agents from pre-aggregated JOIN
-      hiddenFields.has('additional_agent_count') ? trx.raw('0::int as additional_agent_count') : trx.raw('COALESCE(ags.additional_agent_count, 0)::int as additional_agent_count'),
-      hiddenFields.has('additional_agents') ? trx.raw("'[]'::json as additional_agents") : trx.raw("COALESCE(ags.additional_agents, '[]'::json) as additional_agents"),
-      // Same expression the latest_activity_at sort orders by, so the column
-      // renders exactly the value the ordering used.
-      hiddenFields.has('latest_activity_at') ? trx.raw('NULL::timestamptz as latest_activity_at') : trx.raw(`${latestActivity.sql} as latest_activity_at`, latestActivity.bindings),
-    );
 }
+
 
 function mapTicketListItems(tickets: any[]): ITicketListItem[] {
   return tickets.map((ticket: any): ITicketListItem => {
@@ -1953,6 +2047,7 @@ function mapTicketListItems(tickets: any[]): ITicketListItem[] {
       category_name,
       client_name,
       contact_name,
+      ticket_location_name,
       entered_by_name,
       assigned_to_name,
       assigned_team_name,
@@ -1963,6 +2058,7 @@ function mapTicketListItems(tickets: any[]): ITicketListItem[] {
       bundle_distinct_client_count,
       bundle_master_ticket_number,
       latest_activity_at,
+      __ticket_read_has_redactions,
       // NOTE: Legacy ITIL fields removed - now using unified system
       ...rest
     } = ticket;
@@ -1995,6 +2091,7 @@ function mapTicketListItems(tickets: any[]): ITicketListItem[] {
       category_name: category_name || 'Unknown',
       client_name: client_name || 'Unknown',
       contact_name: contact_name || null,
+      ticket_location_name: ticket_location_name || null,
       entered_by_name: entered_by_name || 'Unknown',
       assigned_to_name: assigned_to_name || null,
       assigned_team_name: assigned_team_name || null,
@@ -2006,7 +2103,8 @@ function mapTicketListItems(tickets: any[]): ITicketListItem[] {
       bundle_master_ticket_number: bundle_master_ticket_number ?? null,
       latest_activity_at: latest_activity_at instanceof Date
         ? latest_activity_at.toISOString()
-        : latest_activity_at ?? null
+        : latest_activity_at ?? null,
+      __ticket_read_has_redactions: __ticket_read_has_redactions === true,
     };
   });
 }
@@ -2036,13 +2134,9 @@ async function attachLatestActivityActors(
   trx: Knex.Transaction,
   tenant: string,
   ticketListItems: ITicketListItem[],
-  ticketIds: string[],
-  interpretations: ReadonlyMap<string, TicketRedactionInterpretation>
+  ticketIds: string[]
 ): Promise<void> {
-  const visibleItems = ticketListItems.filter((ticket) =>
-    !interpretations.get(ticket.ticket_id!)!.hiddenFields.has('latest_activity_actor'));
-  const visibleIds = visibleItems.map((ticket) => ticket.ticket_id!).filter(Boolean);
-  if (visibleIds.length === 0) {
+  if (ticketIds.length === 0) {
     return;
   }
 
@@ -2061,7 +2155,7 @@ async function attachLatestActivityActors(
       WHERE tenant = ? AND ticket_id = ANY(?)
         AND deleted_at IS NULL AND publish_state = 'published'
       ORDER BY ticket_id, created_at DESC`,
-    [tenant, visibleIds]
+    [tenant, ticketIds]
   )).rows;
 
   const latestCommentByTicket = new Map<string, (typeof commentRows)[number]>();
@@ -2072,7 +2166,7 @@ async function attachLatestActivityActors(
     if (comment.user_id) userIds.add(comment.user_id);
     if (comment.contact_id) contactIds.add(comment.contact_id);
   }
-  for (const ticket of visibleItems) {
+  for (const ticket of ticketListItems) {
     if (ticket.updated_by) userIds.add(ticket.updated_by);
     if (ticket.entered_by) userIds.add(ticket.entered_by);
   }
@@ -2101,7 +2195,8 @@ async function attachLatestActivityActors(
     names.contacts[contact.contact_name_id] = contact.full_name;
   }
 
-  for (const ticket of visibleItems) {
+  for (const ticket of ticketListItems) {
+    if ((ticket as any).__ticket_read_has_redactions) continue;
     ticket.latest_activity_actor = resolveLatestActivityActor(
       ticket,
       latestCommentByTicket.get(ticket.ticket_id as string) ?? null,
@@ -2113,19 +2208,16 @@ async function attachLatestActivityActors(
 async function enrichTicketListItems(
   trx: Knex.Transaction,
   tenant: string,
-  ticketListItems: ITicketListItem[],
-  interpretations: ReadonlyMap<string, TicketRedactionInterpretation> = new Map()
+  ticketListItems: ITicketListItem[]
 ): Promise<TicketListRowsWithMetadata> {
   // Fetch metadata in parallel: avatar URLs, team avatar URLs, ticket tags
-  const ticketIds = ticketListItems
+  const visibleTicketItems = ticketListItems.filter((ticket: any) => !ticket.__ticket_read_has_redactions);
+  const ticketIds = visibleTicketItems
     .map((t: ITicketListItem) => t.ticket_id)
     .filter((id: string | undefined): id is string => id !== undefined);
-  const emptyInterpretation = interpretTicketRedactions([]);
-  const interpretationFor = (id: string) => interpretations.get(id) ?? emptyInterpretation;
-  const resolvedInterpretations = new Map(ticketIds.map((id) => [id, interpretationFor(id)] as const));
 
   const agentUserIds = new Set<string>();
-  ticketListItems.forEach((ticket: ITicketListItem) => {
+  visibleTicketItems.forEach((ticket: ITicketListItem) => {
     if (ticket.assigned_to) {
       agentUserIds.add(ticket.assigned_to);
     }
@@ -2135,21 +2227,21 @@ async function enrichTicketListItems(
   });
 
   const teamIds = new Set<string>();
-  ticketListItems.forEach((ticket: ITicketListItem) => {
+  visibleTicketItems.forEach((ticket: ITicketListItem) => {
     if (ticket.assigned_team_id) {
       teamIds.add(ticket.assigned_team_id);
     }
   });
 
   const clientIds = new Set<string>();
-  ticketListItems.forEach((ticket: ITicketListItem) => {
+  visibleTicketItems.forEach((ticket: ITicketListItem) => {
     if (ticket.client_id) {
       clientIds.add(ticket.client_id);
     }
   });
 
   const contactIds = new Set<string>();
-  ticketListItems.forEach((ticket: ITicketListItem) => {
+  visibleTicketItems.forEach((ticket: ITicketListItem) => {
     if (ticket.contact_name_id) {
       contactIds.add(ticket.contact_name_id);
     }
@@ -2162,7 +2254,7 @@ async function enrichTicketListItems(
     teamIds.size > 0
       ? getEntityImageUrlsBatch('team', Array.from(teamIds), tenant)
       : Promise.resolve(new Map<string, string | null>()),
-    ticketIds.filter((id) => !resolvedInterpretations.get(id)!.hiddenFields.has('ticket_tags')).length > 0
+    ticketIds.length > 0
       ? tenantDb(trx, tenant)
           .tenantJoin(
             tenantScopedTable(trx, 'tag_mappings as tm', tenant),
@@ -2170,7 +2262,7 @@ async function enrichTicketListItems(
             'tm.tag_id',
             'td.tag_id'
           )
-          .whereIn('tm.tagged_id', ticketIds.filter((id) => !resolvedInterpretations.get(id)!.hiddenFields.has('ticket_tags')))
+          .whereIn('tm.tagged_id', ticketIds)
           .where('tm.tagged_type', 'ticket')
           .select(
             'tm.mapping_id',
@@ -2187,29 +2279,22 @@ async function enrichTicketListItems(
       ? getClientLogoUrlsBatch(Array.from(clientIds), tenant)
       : Promise.resolve(new Map<string, string | null>()),
     contactIds.size > 0
-      ? getEntityImageUrlsBatch('contact', Array.from(contactIds), tenant)
+      ? getContactAvatarUrlsBatchAction(Array.from(contactIds), tenant)
       : Promise.resolve(new Map<string, string | null>()),
   ]);
 
   // Attach batched client logo and contact avatar URLs to each row (single query each, no N+1).
-  ticketListItems.forEach((ticket: ITicketListItem) => {
+  visibleTicketItems.forEach((ticket: ITicketListItem) => {
     ticket.client_logo_url = ticket.client_id ? (clientLogoUrlsMap.get(ticket.client_id) ?? null) : null;
     ticket.contact_avatar_url = ticket.contact_name_id
       ? (contactAvatarUrlsMap.get(ticket.contact_name_id) ?? null)
       : null;
   });
 
-  await attachLatestActivityActors(trx, tenant, ticketListItems, ticketIds, resolvedInterpretations);
-
-  // Enrichment can add derived actor/avatar/tag values after SQL projection. Apply the same
-  // semantic projection to the final row before any value or metadata is returned.
-  const projectedRows = ticketListItems.flatMap((ticket) => {
-    const projected = projectTicketRow(
-      ticket as unknown as Record<string, unknown>,
-      resolvedInterpretations.get(ticket.ticket_id!)!
-    );
-    return projected ? [projected as unknown as ITicketListItem] : [];
-  });
+  await attachLatestActivityActors(trx, tenant, ticketListItems, ticketIds);
+  for (const ticket of ticketListItems) {
+    delete (ticket as any).__ticket_read_has_redactions;
+  }
 
   // Convert Maps to Records for serialization
   const agentAvatarUrls: Record<string, string | null> = {};
@@ -2235,18 +2320,12 @@ async function enrichTicketListItems(
     }
     ticketTags[tag.tagged_id].push(tagObj);
   });
-  const finalIds = new Set(projectedRows.map((ticket) => ticket.ticket_id));
-  const finalAgents = new Set(projectedRows.flatMap((ticket) => [ticket.assigned_to, ...(ticket.additional_agents ?? []).map((agent) => agent.user_id)].filter((id): id is string => Boolean(id))));
-  const finalTeams = new Set(projectedRows.flatMap((ticket) => ticket.assigned_team_id ? [ticket.assigned_team_id] : []));
-  const finalTags = Object.fromEntries(Object.entries(ticketTags).filter(([id]) => {
-    return finalIds.has(id) && !resolvedInterpretations.get(id)?.hiddenFields.has('ticket_tags');
-  }));
   return {
-    tickets: projectedRows,
+    tickets: ticketListItems as ITicketListItem[],
     metadata: {
-      agentAvatarUrls: Object.fromEntries(Object.entries(agentAvatarUrls).filter(([id]) => finalAgents.has(id))),
-      teamAvatarUrls: Object.fromEntries(Object.entries(teamAvatarUrls).filter(([id]) => finalTeams.has(id))),
-      ticketTags: finalTags,
+      agentAvatarUrls,
+      teamAvatarUrls,
+      ticketTags,
     },
   };
 }
@@ -2261,7 +2340,7 @@ export const getTicketsForList = withAuth(async (
   filters: ITicketListFilters,
   page: number = 1,
   pageSize: number = 10
-): Promise<{ tickets: ITicketListItem[], totalCount: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> } } | TicketActionError> => {
+): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
   const {knex: db} = await createTenantKnex();
 
   return withTransaction(db, async (trx) => {
@@ -2275,12 +2354,7 @@ export const getTicketsForList = withAuth(async (
       );
 
     // Build base query for filtering
-    const { builder: baseQuery, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters);
-    const authorizationContext = await createTicketAuthorizationContext(
-      trx,
-      tenant,
-      user as IUserWithRoles
-    );
+    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
 
     let totalCount = 0;
     let ticketListItems: ITicketListItem[] = [];
@@ -2291,46 +2365,94 @@ export const getTicketsForList = withAuth(async (
     const authSqlResult = applyTicketReadAuthorizationSql(scopedBaseQuery, trx, tenant, authorizationContext);
 
     if (authSqlResult.supported) {
-      const countQuery = scopedBaseQuery.builder
-        .clone()
-        .clearSelect()
-        .clearOrder()
-        .countDistinct<{ count: string | number }[]>({ count: 't.ticket_id' })
-        .first();
+      // The page total is the same count every list view shows (countReadableTickets).
+      const countQuery = countReadableTickets(trx, tenant, { builder: baseQuery, scopedQuery, authorizationContext });
 
-      const pageQuery = applyTicketListSort(
-        buildTicketListItemsQuery(trx, tenant, scopedBaseQuery.builder, displayAudienceForUser(user)),
+      const pageReadInputsQuery = applyTicketListSort(
+        buildTicketListItemsQuery(trx, tenant, scopedBaseQuery.builder, displayAudienceForUser(user), [], bundleChildReadScope(authorizationContext)),
         tenant,
         validatedFilters
       )
+        .clearSelect()
+        .select(
+          't.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id',
+          't.board_id', 't.assigned_team_id', 't.billing_profile_id',
+          trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes")
+        )
         .limit(normalizedPageSize)
         .offset(offset);
 
-      const [countRow, pageTickets] = await Promise.all([countQuery, pageQuery]);
-      totalCount = Number((countRow as { count?: string | number } | undefined)?.count ?? 0);
-      ticketListItems = mapTicketListItems(pageTickets);
+      const [count, pageReadInputs] = await Promise.all([countQuery, pageReadInputsQuery]);
+      const orderedIds = pageReadInputs.map((row: { ticket_id: string }) => row.ticket_id);
+      const targets = await decideTicketReadTargetsFromRows(trx, authorizationContext, orderedIds, pageReadInputs);
+      const pageTickets = await loadTicketRowsByReadTargets(
+        trx, tenant, scopedBaseQuery.builder, displayAudienceForUser(user), targets, orderedIds, bundleChildReadScope(authorizationContext)
+      );
+      totalCount = count;
+      ticketListItems = readableTicketListItemsForTargets(pageTickets, targets);
     } else {
-      // Future ABAC templates/constraints may not be representable in SQL yet.
-      // Fall back to the exact JS kernel path instead of risking overexposure.
-      const tickets = await applyTicketListSort(
-        buildTicketListItemsQuery(trx, tenant, baseQuery, displayAudienceForUser(user)),
+      // The fallback query selects identities only. Authorization inputs are loaded separately, and final
+      // display rows are fetched once per effective redaction set through masked SQL projections.
+      const orderedCandidateIds = await applyTicketListSort(
+        buildTicketListItemsQuery(trx, tenant, baseQuery, displayAudienceForUser(user), [], bundleChildReadScope(authorizationContext)),
         tenant,
         validatedFilters
-      );
-      const authorizedTickets = await filterAuthorizedTickets(trx, authorizationContext, tickets);
-      totalCount = authorizedTickets.length;
-      const paginatedAuthorizedTickets = authorizedTickets.slice(
+      ).clearSelect().select('t.ticket_id');
+      const candidateIds: string[] = orderedCandidateIds.map((row: { ticket_id: string }) => row.ticket_id);
+      const targets = await decideTicketReadTargets(trx, tenant, authorizationContext, candidateIds);
+      const allowedIds = new Set(targets.map((target) => target.id));
+      const authorizedIds = candidateIds.filter((id) => allowedIds.has(id));
+      totalCount = authorizedIds.length;
+      const paginatedIds = authorizedIds.slice(
         (page - 1) * pageSize,
         (page - 1) * pageSize + pageSize
       );
-      ticketListItems = mapTicketListItems(paginatedAuthorizedTickets);
+      const pageTargets = targets.filter((target) => paginatedIds.includes(target.id));
+      const pageTickets = await loadTicketRowsByReadTargets(
+        trx, tenant, baseQuery, displayAudienceForUser(user), pageTargets, paginatedIds, bundleChildReadScope(authorizationContext)
+      );
+      ticketListItems = readableTicketListItemsForTargets(pageTickets, pageTargets);
     }
 
     const enriched = await enrichTicketListItems(trx, tenant, ticketListItems);
+    const views = await summarizeTicketListViews(trx, tenant, user, validatedFilters, listViews, authorizationContext);
+    // Responsibility column: asked only of a reader a provider offers it to (a tenant the seat shape is not released for resolves to none, with no query).
+    const responsibility = await resolveTicketResponsibility({ tenant, subject: authorizationContext.authorizationSubject });
+    // Bulk handoff: the direction this reader may hand tickets over, and the revision each row's handoff must name.
+    // Offered on the bulk actions' own terms (an internal user who may update tickets), so the list is the one place
+    // that decides the offer: the page's role-permission list is not, since a seat technician's role cannot read it.
+    // Asked only once a provider offers a direction, so a tenant the seat shape is not released for pays nothing.
+    const offeredHandoff = await resolveTicketHandoff({ tenant, subject: authorizationContext.authorizationSubject });
+    const handoff = offeredHandoff && user.user_type === 'internal' && await hasPermission(user, 'ticket', 'update', trx)
+      ? offeredHandoff
+      : null;
+    // One read serves both: the responsibility column and the handoff revisions come from the same statement.
+    const reader = responsibility ?? handoff?.provider ?? null;
+    if (reader) {
+      const states = await reader.readStates(trx, tenant, enriched.tickets.flatMap((ticket) => ticket.ticket_id ? [ticket.ticket_id] : []));
+      const handoffStates = handoff && handoff.provider !== reader
+        ? await handoff.provider.readStates(trx, tenant, enriched.tickets.flatMap((ticket) => ticket.ticket_id ? [ticket.ticket_id] : []))
+        : states;
+      for (const ticket of enriched.tickets) {
+        const id = ticket.ticket_id;
+        if (responsibility) ticket.seat_responsibility = (id && states.get(id)?.responsibility) || null;
+        const state = id ? handoffStates.get(id) : undefined;
+        if (handoff && state) {
+          ticket.seat_responsibility ??= state.responsibility;
+          ticket.seat_responsibility_revision = state.revision;
+        }
+      }
+    }
     return {
       tickets: enriched.tickets,
       totalCount,
+      // Classification starts at query completion, so an event during a slow
+      // request is either represented by this snapshot or remains pending.
+      loadedAt: Date.now(),
       metadata: enriched.metadata,
+      ...(views ? { views } : {}),
+      ...(responsibility ? { seatResponsibilityOffered: true } : {}),
+      ...(handoff ? { seatHandoffDirection: handoff.direction } : {}),
     };
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
@@ -2364,12 +2486,7 @@ export const getAllMatchingTicketIds = withAuth(async (
         validateData(ticketListFiltersSchema, filters) as ITicketListFilters
       );
 
-      const { builder: baseQuery, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters);
-      const authorizationContext = await createTicketAuthorizationContext(
-        trx,
-        tenant,
-        user as IUserWithRoles
-      );
+      const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
 
       const scopedBaseQuery = scopedQuery.clone();
       const authSqlResult = applyTicketReadAuthorizationSql(scopedBaseQuery, trx, tenant, authorizationContext);
@@ -2385,7 +2502,7 @@ export const getAllMatchingTicketIds = withAuth(async (
               .clone()
               .clearSelect()
               .clearOrder()
-              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes')
+              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
           );
 
       const ticketIds: Array<string | null | undefined> = rows.map((row: { ticket_id?: string | null }) => row.ticket_id);
@@ -2396,6 +2513,117 @@ export const getAllMatchingTicketIds = withAuth(async (
         return expected;
       }
       console.error('Failed to fetch matching ticket IDs:', error);
+      throw error;
+    }
+  });
+});
+
+/** Re-authorize explicit ticket ids and retain each ticket's field redactions for readers that forward data. */
+export const getTicketReadTargetsByIds = withAuth(async (
+  user,
+  { tenant },
+  ticketIds: string[]
+): Promise<Array<{ id: string; redactedFields: string[] }> | TicketActionError> => {
+  const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (ids.length === 0) return [];
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx) => {
+    if (!await hasPermission(user, 'ticket', 'read', trx)) {
+      throw new Error('Permission denied: Cannot view tickets');
+    }
+    const context = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+    return decideTicketReadTargets(trx, tenant, context, ids);
+  });
+});
+
+/** Counts-only recovery for changes missed while the tenant live room was
+ * unavailable. Ticket ids and rows remain server-side; authorization is the
+ * same per-record kernel used by the list path. */
+export const getTicketChangeCounts = withAuth(async (
+  user,
+  { tenant },
+  filters: ITicketListFilters,
+  loadedTicketIds: string[],
+  since: number,
+  boardSince: number = since,
+): Promise<{ asOf: number; newCount: number; updatedCount: number; boards: Record<string, number>; boardLatestAt: Record<string, string>; loadedChanged: boolean[] } | TicketActionError> => {
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async trx => {
+    try {
+      if (!await hasPermission(user, 'ticket', 'read', trx)) throw new Error('Permission denied: Cannot view tickets');
+      if (!Number.isFinite(since) || !Number.isFinite(boardSince)) throw new Error('Invalid ticket change cutoff');
+      const recoverySince = Math.min(since, boardSince);
+      const validated = cleanFilterValues(validateData(ticketListFiltersSchema, filters) as ITicketListFilters);
+      const { builder: baseQuery, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validated);
+      const context = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+      const scoped = scopedQuery.clone();
+      const authorizedQuery = applyTicketReadAuthorizationSql(scoped, trx, tenant, context);
+      const matchingRows = authorizedQuery.supported
+        ? await scoped.builder.clone().clearSelect().clearOrder().select('t.ticket_id')
+        : await filterAuthorizedTickets(trx, context, await baseQuery.clone().clearSelect().clearOrder()
+          .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes'));
+      const matching = new Set<string>(matchingRows.map((row: { ticket_id?: string }) => row.ticket_id).filter((id: string | undefined): id is string => Boolean(id)));
+      const loaded = new Set(loadedTicketIds.filter((id: string) => typeof id === 'string'));
+      const asOf = Date.now();
+      const commentRows = await tenantDb(trx, tenant).table('comments')
+        .where('created_at', '>', new Date(recoverySince))
+        .andWhere('created_at', '<=', new Date(asOf))
+        .select('ticket_id', 'user_id', 'created_at');
+      const activityRows = await tenantDb(trx, tenant).table('ticket_audit_logs')
+        .where('occurred_at', '>', new Date(recoverySince))
+        .andWhere('occurred_at', '<=', new Date(asOf))
+        .select('ticket_id', 'actor_user_id', 'occurred_at');
+      const historyByTicket = new Map<string, Array<{ actorUserId: string | null; occurredAt: Date | string }>>();
+      const appendHistory = (ticketId: string, entry: { actorUserId: string | null; occurredAt: Date | string }) => {
+        const entries = historyByTicket.get(ticketId) ?? [];
+        entries.push(entry);
+        historyByTicket.set(ticketId, entries);
+      };
+      for (const comment of commentRows as Array<{ ticket_id: string; user_id?: string | null; created_at?: Date | string | null }>) {
+        if (comment.created_at) {
+          appendHistory(comment.ticket_id, { actorUserId: comment.user_id ?? null, occurredAt: comment.created_at });
+        }
+      }
+      for (const activity of activityRows as Array<{ ticket_id: string; actor_user_id?: string | null; occurred_at: Date | string }>) {
+        appendHistory(activity.ticket_id, { actorUserId: activity.actor_user_id ?? null, occurredAt: activity.occurred_at });
+      }
+      const changedActivityTicketIds = Array.from(historyByTicket.keys());
+      const candidates = await tenantDb(trx, tenant).table('tickets')
+        .where(builder => builder.where(query => query.where('updated_at', '>', new Date(recoverySince)).andWhere('updated_at', '<=', new Date(asOf)))
+          .orWhereIn('ticket_id', changedActivityTicketIds))
+        .select('*');
+      const readable = await filterAuthorizedTickets(trx, context, candidates);
+      const activityCandidates = readable.map((ticket: { ticket_id: string; updated_at?: Date | string | null; updated_by?: string | null; updated_by_user_id?: string | null; board_id?: string | null }) => {
+        const id = ticket.ticket_id;
+        const ticketUpdatedAt = ticket.updated_at ? new Date(ticket.updated_at).getTime() : NaN;
+        const fallback = ticketUpdatedAt > recoverySince && ticketUpdatedAt <= asOf
+          ? { actorUserId: ticket.updated_by ?? ticket.updated_by_user_id ?? null, occurredAt: new Date(ticketUpdatedAt).toISOString() }
+          : undefined;
+        const history = summarizeTicketActivityHistory({
+          entries: historyByTicket.get(id) ?? [], currentUserId: user.user_id, listSince: since, fallback,
+        });
+        return { ...ticket, ...history };
+      });
+      // Flags refer only to ids supplied in the loaded page. Recovery never
+      // returns new ticket rows or identifiers, but can restore their badges.
+      const changedLoaded = new Set(activityCandidates.filter(ticket =>
+        ticket.latestActivityAt && Date.parse(ticket.latestActivityAt) > since &&
+        ticket.listActivityActors?.some(actor => actor !== user.user_id)
+      ).map(ticket => ticket.ticket_id));
+      return {
+        asOf,
+        loadedChanged: loadedTicketIds.map(id => changedLoaded.has(id)),
+        ...countAuthorizedTicketChanges({
+          candidates: activityCandidates,
+          matchingTicketIds: matching,
+          loadedTicketIds: loaded,
+          currentUserId: user.user_id,
+          since,
+        }),
+      };
+    } catch (error) {
+      const expected = ticketListActionErrorFrom(error);
+      if (expected) return expected;
       throw error;
     }
   });
@@ -2413,7 +2641,7 @@ export const loadTicketListItemsByIds = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   ticketIds: string[],
-  callerRedactions?: Record<string, string[]>
+  callerRedactions?: Record<string, readonly string[]>
 ): Promise<TicketListRowsWithMetadata | TicketActionError> => {
   const {knex: db} = await createTenantKnex();
 
@@ -2432,69 +2660,28 @@ export const loadTicketListItemsByIds = withAuth(async (
         validateData(ticketListFiltersSchema, filters) as ITicketListFilters
       );
 
-      const { builder: baseQuery, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters);
-      const authorizationContext = await createTicketAuthorizationContext(
-        trx,
-        tenant,
-        user as IUserWithRoles
-      );
-
-      // Evaluate the kernel against the unprojected authorization record first. The response
-      // projection must never influence access, and caller redactions may be stale by hydration.
-      const authorizationRecords = await tenantScopedTable(trx, 'tickets', tenant)
-        .whereIn('ticket_id', requestedIds)
-        .select('ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id', 'assigned_team_id',
-          'contact_name_id', 'billing_profile_id', 'attributes');
-      const freshDecisions = await authorizeTicketRowsWithRedactions(trx, authorizationContext, authorizationRecords);
-      const freshById = new Map(freshDecisions.map(({ ticket, redactedFields }) => [ticket.ticket_id!, redactedFields] as const));
-      const supportedCustomKeys = supportedTicketCustomRedactionKeys(authorizationContext);
-      const redactionsById = new Map<string, string[]>();
-      for (const id of requestedIds) {
-        if (!freshById.has(id)) continue;
-        redactionsById.set(id, [...new Set([...(callerRedactions?.[id] ?? []), ...(freshById.get(id) ?? [])])]);
-      }
-      const authorizedIds = requestedIds.filter((id) => redactionsById.has(id));
+      const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
 
       const scopedBaseQuery = scopedQuery.clone();
       const authSqlResult = applyTicketReadAuthorizationSql(scopedBaseQuery, trx, tenant, authorizationContext);
-      const groups = new Map<string, { ids: string[]; hidden: Set<string>; hiddenAttributes: Set<string> }>();
-      const interpretationsById = new Map<string, TicketRedactionInterpretation>();
-      for (const id of authorizedIds) {
-        const fields = redactionsById.get(id)!;
-        const interpreted = interpretTicketRedactions(fields, supportedCustomKeys);
-        interpretationsById.set(id, interpreted);
-        const key = JSON.stringify({
-          fields: [...interpreted.hiddenFields].sort(),
-          attributes: [...interpreted.hiddenAttributes].sort(),
+      const matchedIds = authSqlResult.supported
+        ? await scopedBaseQuery.builder.clone().clearSelect().clearOrder().whereIn('t.ticket_id', requestedIds).select('t.ticket_id')
+        : await baseQuery.clone().clearSelect().clearOrder().whereIn('t.ticket_id', requestedIds).select('t.ticket_id');
+      const matchingIds = matchedIds.map((row: { ticket_id: string }) => row.ticket_id);
+      let targets = await decideTicketReadTargets(trx, tenant, authorizationContext, matchingIds);
+      if (callerRedactions) {
+        // A supplied map is a complete capability from enumeration; missing metadata fails closed.
+        targets = targets.flatMap((target) => {
+          const callerFields = callerRedactions[target.id];
+          if (!Array.isArray(callerFields)) return [];
+          return [{ ...target, redactedFields: [...target.redactedFields, ...callerFields] }];
         });
-        const group = groups.get(key) ?? { ids: [], hidden: interpreted.hiddenFields, hiddenAttributes: interpreted.hiddenAttributes };
-        group.ids.push(id);
-        groups.set(key, group);
       }
-      const rows: any[] = [];
-      for (const { ids, hidden, hiddenAttributes } of groups.values()) {
-        if (hidden.has('ticket_id')) continue;
-        if (authSqlResult.supported) {
-          rows.push(...await buildTicketListItemsQuery(trx, tenant, scopedBaseQuery.builder.clone(), displayAudienceForUser(user), hidden, hiddenAttributes)
-            .whereIn('t.ticket_id', ids).clearOrder());
-        } else {
-          const candidates = await buildTicketListItemsQuery(trx, tenant, baseQuery, displayAudienceForUser(user), hidden, hiddenAttributes)
-            .whereIn('t.ticket_id', ids).clearOrder();
-          rows.push(...candidates.filter((row: { ticket_id?: string }) => freshById.has(row.ticket_id ?? '')));
-        }
-      }
-
-      const byId = new Map<string, any>();
-      for (const row of rows) {
-        if (row?.ticket_id) {
-          byId.set(row.ticket_id, row);
-        }
-      }
-      const ordered = requestedIds
-        .map((id) => byId.get(id))
-        .filter((row): row is any => Boolean(row));
-
-      return enrichTicketListItems(trx, tenant, mapTicketListItems(ordered), interpretationsById);
+      const effectiveBase = authSqlResult.supported ? scopedBaseQuery.builder : baseQuery;
+      const ordered = await loadTicketRowsByReadTargets(
+        trx, tenant, effectiveBase, displayAudienceForUser(user), targets, requestedIds, bundleChildReadScope(authorizationContext)
+      );
+      return enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {
@@ -2552,7 +2739,7 @@ export const getTicketBoardIds = withAuth(async (
             authorizationContext,
             await tenantScopedTable(trx, 'tickets as t', tenant)
               .whereIn('t.ticket_id', uniqueIds)
-              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes')
+              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
           );
 
       return rows
@@ -2586,26 +2773,46 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         throw new Error('Permission denied: Cannot view ticket options');
       }
 
+      // A seat technician is offered only the technicians of their own client, never an MSP user.
+      const seatAssigneeAudience = await resolveSeatAssigneeAudience(trx, tenant, user);
+
       // Fetch all options in parallel
       const scopedDb = tenantDb(trx, tenant);
       const ticketTagMappingsQuery = scopedDb.table('tag_mappings as tm')
         .select(trx.raw('1'))
         .whereRaw('?? = ??', ['tm.tag_id', 'td.tag_id']);
       scopedDb.tenantWhereColumn(ticketTagMappingsQuery, 'tm.tenant', 'td.tenant');
+      // Tag text is offered only from tickets the caller may read: for a narrowed caller a mapping counts only
+      // when its ticket passes the ticket list's own read narrowing (joined, never filtered after the fetch).
+      // An unrestricted caller's query is unchanged.
+      const readableTickets = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+      if (readableTickets.narrowed) {
+        scopedDb.tenantJoin(ticketTagMappingsQuery, 'tickets as t', 'tm.tagged_id', 't.ticket_id');
+        ticketTagMappingsQuery.where('tm.tagged_type', 'ticket');
+        readableTickets.apply(ticketTagMappingsQuery, 't');
+      }
+
+      const seatPeople = await projectedPeopleForCaller(trx, tenant, user, { kinds: ['msp_staff', 'client_technician'] });
+      const seatAssignees = seatPeople ? projectedUsers(seatPeople) : null;
+
+      // The filters offer the boards the caller may READ (Add Ticket and an existing ticket's destination ask the
+      // authorization layer for their own operation). Statuses and categories belong to a board, so they follow it.
+      const readableBoardIds = await resolveOperationBoardIds(trx, { tenant, user: user as IUserWithRoles, action: 'read' });
+      const onReadableBoards = <Q extends Knex.QueryBuilder>(query: Q, column: string = 'board_id'): Q =>
+        (readableBoardIds === null ? query : query.whereIn(column, readableBoardIds)) as Q;
 
       const [
         statuses,
         priorities,
         boards,
         categories,
-        clients,
         users,
         tags
       ] = await Promise.all([
-      tenantScopedTable(trx, 'statuses', tenant)
+      onReadableBoards(tenantScopedTable(trx, 'statuses', tenant)
         .where({
           status_type: 'ticket'  // Changed from item_type to status_type
-        })
+        }))
         .orderBy('order_number', 'asc')
         .orderBy('name', 'asc'),
 
@@ -2615,20 +2822,31 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         .orderBy('order_number', 'asc')
         .orderBy('priority_name', 'asc'),
       
-      tenantScopedTable(trx, 'boards', tenant)
+      onReadableBoards(tenantScopedTable(trx, 'boards', tenant), 'board_id')
         .orderBy('board_name', 'asc'),
 
-      // Fetch only tenant-specific categories (includes ITIL ones copied to tenant)
-      tenantScopedTable(trx, 'categories', tenant)
+      // Every category of the boards the caller may read: this list is rendered on the all-boards
+      // tab and on a single board's tab alike. R9 keeps one entry per standard category, whichever
+      // board's copy it is, and the aliases let a stored filter holding another board's copy be
+      // translated rather than dropped.
+      onReadableBoards(tenantScopedTable(trx, 'categories', tenant))
         .orderBy('display_order', 'asc')
-        .orderBy('category_name', 'asc'),
+        .orderBy('category_name', 'asc')
+        .then(async (rows) => standardCategoryFilterOptions(
+          await attachRetainedCategoryFilterIds(trx, tenant, rows as ITicketCategory[])
+        )),
       
-      tenantScopedTable(trx, 'clients as c', tenant)
-        .select('c.*')
-        .orderBy('c.client_name', 'asc'),
-
-      tenantScopedTable(trx, 'users', tenant)
-        .orderBy('first_name', 'asc'),
+      // Assignee and user options are internal staff only: a portal (client) user is never a valid assignee,
+      // for any client, whoever is asking. A seat technician is offered the people projection instead of the
+      // tenant's staff (MSP staff by name only, and the technicians of their own client).
+      seatAssignees
+        ? seatAssignees.map((person) => projectedPersonToUser(person, tenant))
+        : restrictToSeatAudience(
+          tenantScopedTable(trx, 'users', tenant)
+            .where('user_type', 'internal')
+            .select(...USER_RESPONSE_FIELD_NAMES),
+          seatAssigneeAudience
+        ).orderBy('first_name', 'asc'),
 
       // Fetch all unique tags for tickets (with colors, filtering orphans)
       // Use DISTINCT ON for deduplication by tag_text (PostgreSQL-specific but works with Citus)
@@ -2640,6 +2858,11 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         .orderBy('td.tag_text', 'asc')
         .orderBy('td.created_at', 'asc')
     ]);
+
+      const safeUsers = markAssignableAgents(
+        (users as Array<Record<string, unknown>>).map((row) => sanitizeUserForResponse(row)),
+        seatAssigneeAudience
+      );
 
       // Contact and client tag definitions for the Requester tags / Client tags filters. A definition
       // is listed when it has a mapping or something refers to it (tag_references), so a referenced tag
@@ -2700,27 +2923,6 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         label: `${user.first_name} ${user.last_name}`
       }));
 
-      // --- Add Logo URL Processing ---
-      const clientsData = clients as IClient[];
-
-      // Process clients to add logoUrl using batch loading
-      const clientIds = clientsData.map((c: IClient) => c.client_id);
-      const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
-    
-      const clientChipTags = await loadDisplayTagsForEntities(trx, tenant, displayAudienceForUser(user), [
-        { taggedType: 'client', ids: clientIds },
-      ]);
-      const clientsWithLogos = clientsData.map((clientData: IClient) => {
-        const logoUrl = logoUrlsMap.get(clientData.client_id) || null;
-        return {
-          ...clientData,
-          properties: clientData.properties || {},
-          logoUrl,
-          displayTags: clientChipTags.get(displayTagKey('client', clientData.client_id)) ?? [],
-        };
-      });
-      // --- End Logo URL Processing ---
-
       // Use tenant categories directly (includes ITIL ones if copied)
 
       return {
@@ -2728,9 +2930,13 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         priorityOptions,
         boardOptions,
         agentOptions,
-        categories,
-        clients: clientsWithLogos, // Return clients with logos
-        users,
+        categories: categories.categories,
+        categoryAliases: categories.aliases,
+        // Keep historical selections as ids: the SQL predicate matches both their exact row
+        // (if retained as a custom category) and the surviving standard copies. They are not
+        // label aliases and must not turn a custom category into a standard display row.
+        retainedCategoryIds: Object.keys(categories.retainedAliases),
+      users: safeUsers,
         contactTagDefinitions,
         clientTagDefinitions,
         tags: (tags || []).map((tag: any) => ({
@@ -2760,9 +2966,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
 /**
  * Core ticket-update logic, executed inside a caller-provided transaction.
  *
- * Intentionally does NOT check permissions — callers must authorize first. The public
- * `updateTicketWithCache` wrapper performs the `ticket:update` check; bulk callers hoist
- * a single check and reuse this core per ticket, avoiding one permission lookup per row.
+ * Public wrappers check coarse `ticket:update` RBAC. This shared boundary also enforces
+ * per-record update access for ordinary actors; admitted collaboration and system actors
+ * carry their respective explicit authorization contexts.
  */
 export interface UpdateTicketInTransactionOptions {
   /** Close despite unmet close rules; honored only with ticket:close_override. */
@@ -2772,6 +2978,16 @@ export interface UpdateTicketInTransactionOptions {
   suppressContactNotifications?: boolean;
   /** Also skip internal staff notifications; requires suppressContactNotifications. */
   suppressInternalNotifications?: boolean;
+  /**
+   * Server-internal reason for `suppressContactNotifications`: a customer-visible
+   * comment written on this same transaction carries the customer's copy of this
+   * update (the composer's "status after posting" picker). It travels on the
+   * TICKET_UPDATED payload as the pairing reason; suppression stays in force even
+   * if comment emails are disabled. Deliberately absent from every
+   * public wrapper's option allowlist: a caller must not be able to claim a comment
+   * carries a notification it is not sending.
+   */
+  contactNotificationCarriedByComment?: boolean;
   /** Automation exemption from close rules (workflow/import/auto-close/portal); audit-logged. */
   bypassCloseRules?: { source: CloseRuleBypassSource };
   /**
@@ -2780,13 +2996,6 @@ export interface UpdateTicketInTransactionOptions {
    * only, undefined raises BundlePropagationConfirmationRequiredError.
    */
   propagateToChildren?: boolean;
-  /**
-   * Attribute the change to the system rather than `user` (auto-close engine):
-   * closed_by stays null, events carry a SYSTEM actor, and the audit row is
-   * system-sourced. `user` is still required for the call signature but is not
-   * referenced for attribution.
-   */
-  systemActor?: boolean;
 }
 
 export async function updateTicketInTransaction(
@@ -2797,21 +3006,34 @@ export async function updateTicketInTransaction(
   data: Partial<ITicket>,
   options?: UpdateTicketInTransactionOptions,
   collaboration?: TicketMutationCollaborationContext,
+  authorizationContext?: typeof AUTO_CLOSE_TICKET_AUTHORIZATION,
 ): Promise<'success'> {
     try {
       // Validate update data
       const validatedData = validateData(ticketUpdateSchema, data);
+      assertAllowedTicketUpdateOptions(options, [
+        'overrideCloseRules',
+        'overrideCloseRulesReason',
+        'suppressContactNotifications',
+        'suppressInternalNotifications',
+        'bypassCloseRules',
+        'propagateToChildren',
+        'contactNotificationCarriedByComment',
+      ]);
       const suppressContactNotifications = options?.suppressContactNotifications === true;
       const suppressInternalNotifications = options?.suppressInternalNotifications === true;
+      const contactNotificationCarriedByComment =
+        suppressContactNotifications && options?.contactNotificationCarriedByComment === true;
 
       if (suppressInternalNotifications && !suppressContactNotifications) {
         throw new Error('suppressInternalNotifications requires suppressContactNotifications');
       }
 
-    // Co-managed collaborator edits (admitted by the shared-work domain). Every
-    // statement in this block is conditional on `collaboration`: a native caller
-    // issues exactly the queries it issued before, and takes no additional lock.
-    const isSystemActor = options?.systemActor === true;
+    // Co-managed collaborator edits are admitted by the shared-work domain.
+    if (authorizationContext !== undefined && authorizationContext !== AUTO_CLOSE_TICKET_AUTHORIZATION) {
+      throw new Error('Invalid ticket update authorization context');
+    }
+    const isSystemActor = authorizationContext === AUTO_CLOSE_TICKET_AUTHORIZATION;
     if (collaboration && (isSystemActor || options?.overrideCloseRules || options?.bypassCloseRules ||
         suppressContactNotifications || suppressInternalNotifications)) {
       throw new Error('Shared ticket edits cannot override closure or notification policy');
@@ -2824,18 +3046,30 @@ export async function updateTicketInTransaction(
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
       await collaboration.assertWriteAuthority(trx);
+    } else if (!isSystemActor) {
+      // Coarse ticket:update permission is checked by public wrappers, but it
+      // does not establish that this principal can mutate this particular row.
+      // Keep this gate in the shared action boundary so bulk and other public
+      // callers receive the same record-level policy before the update core
+      // loads or changes the ticket.
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user,
+        ticketId: id,
+        action: 'update',
+        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
+        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
+        proposed: validatedData,
+      });
     }
 
-    // Get current ticket state before update
-    // An update that carries `attributes` re-writes the stored watch_list mirror, so it
-    // takes the same row lock as watcher writes (TicketWatcherService) to avoid
-    // restoring a stale mirror.
-    const currentTicketQuery = tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id });
-    // A shared edit always serializes on the owner row so its baseline cannot move.
-    if ((validatedData as Record<string, unknown>).attributes !== undefined || collaboration) {
-      currentTicketQuery.forUpdate();
-    }
-    const currentTicket = await currentTicketQuery.first();
+    // Serialize the assignment snapshot with its mutation, including team drops.
+    // This also protects shared-edit baselines and the watch_list mirror.
+    const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: id })
+      .forUpdate()
+      .first();
 
     if (!currentTicket) {
       throw new Error('Ticket not found');
@@ -2869,6 +3103,13 @@ export async function updateTicketInTransaction(
       if (isChildWorkflowLocked({ isBundledChild: true, masterSettings })) {
         const lockedFields = new Set<string>(BUNDLE_CHILD_LOCKED_FIELDS);
         const attempted = Object.keys(validatedData).filter((k) => lockedFields.has(k));
+        // Setting a team on an unassigned child also changes its locked principal.
+        if (validatedData.assigned_team_id && !currentTicket.assigned_to && !attempted.includes('assigned_to')) {
+          if (attempted.length === 0) {
+            throw new TicketBundleAssignmentLockedError();
+          }
+          attempted.push('assigned_to');
+        }
         if (attempted.length > 0) {
           throw new Error(`This ticket is bundled; workflow fields are locked (${attempted.join(', ')}). Update the master ticket instead.`);
         }
@@ -2876,7 +3117,10 @@ export async function updateTicketInTransaction(
     }
 
     // Clean up the data before update
+    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+    const nextTeamId = validatedData.assigned_team_id ?? null;
     const updateData = { ...validatedData };
+    delete updateData.assigned_team_id;
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -2896,31 +3140,12 @@ export async function updateTicketInTransaction(
       updateData.subcategory_id = null;
     }
 
-    // Handle ITIL priority calculation if impact or urgency is being updated
-    if (('itil_impact' in updateData || 'itil_urgency' in updateData)) {
-      const newImpact = 'itil_impact' in updateData ? updateData.itil_impact : currentTicket.itil_impact;
-      const newUrgency = 'itil_urgency' in updateData ? updateData.itil_urgency : currentTicket.itil_urgency;
-
-      if (newImpact && newUrgency) {
-        // Calculate ITIL priority level
-        const priorityLevel = calculateItilPriority(newImpact, newUrgency);
-
-        // Map priority level to ITIL priority name pattern
-        const priorityNamePattern = `P${priorityLevel} -%`;
-
-        // Get the corresponding ITIL priority record from tenant's priorities table
-        const itilPriorityRecord = await tenantScopedTable(trx, 'priorities', tenant)
-          .where('is_from_itil_standard', true)
-          .where('priority_name', 'like', priorityNamePattern)
-          .where('item_type', 'ticket')
-          .first();
-
-        if (itilPriorityRecord) {
-          updateData.priority_id = itilPriorityRecord.priority_id;
-          updateData.itil_priority_level = priorityLevel;
-        }
-      }
-    }
+    // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
+    // board that uses ITIL priorities (by level, D8), a direct priority change clears a stored
+    // assessment (D5), one value without the other is refused, the family must fit the board, and
+    // the category must be the board's own copy. Runs only when the patch touches one of those
+    // fields or the board (D3).
+    await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
 
     // Check if we're updating the assigned_to field
     const isChangingAssignment = 'assigned_to' in updateData &&
@@ -2932,6 +3157,10 @@ export async function updateTicketInTransaction(
 
     if (isBoardChange && !updateData.status_id) {
       throw new Error('Changing the board requires selecting a status for the destination board');
+    }
+
+    if (isBoardChange) {
+      await assertBoardAcceptsTickets(trx, tenant, updateData.board_id as string);
     }
 
     // If updating category or subcategory, ensure they are compatible
@@ -2997,33 +3226,6 @@ export async function updateTicketInTransaction(
             displayName: formatLiveUpdateDisplayName(user),
           };
 
-    // Pre-close validation gates: when this update flips the ticket from an
-    // open to a closed status, enforce the board's close rules before any
-    // writes. Throws TicketCloseValidationError (aborting the transaction)
-    // unless gates pass, a permissioned override applies, or the caller is an
-    // exempt automation path (bypassCloseRules).
-    if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
-      if (isClosingTicket) {
-        const merged = { ...currentTicket, ...updateData };
-        await enforceTicketCloseRules(trx, tenant, {
-          ticket: {
-            ticket_id: id,
-            board_id: merged.board_id ?? null,
-            category_id: merged.category_id ?? null,
-            subcategory_id: merged.subcategory_id ?? null,
-            priority_id: merged.priority_id ?? null,
-            assigned_to: merged.assigned_to ?? null,
-          },
-          override: options?.overrideCloseRules
-            ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
-            : undefined,
-          bypass: options?.bypassCloseRules,
-          actor: actorInfo,
-          source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        });
-      }
-    }
-
     // A public resolution comment moves the ticket to awaiting_client just
     // before the UI closes it. Persist the close and response-state reset in
     // the same write so a closed ticket never reloads as awaiting a response.
@@ -3033,7 +3235,7 @@ export async function updateTicketInTransaction(
     if (clearsResponseStateOnClose) {
       updateData.response_state = null;
     }
-    const updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    let updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
 
     // Sync-mode bundle masters require an explicit propagation choice before a
     // boundary-crossing status write. Nothing is written when we bail here.
@@ -3057,80 +3259,98 @@ export async function updateTicketInTransaction(
     }
 
     // Human-work guard: only when this write changes assigned_to (legacy references untouched).
+    // The placement the write leaves behind is what scope is judged against, not the stored one.
+    const pendingPlacement = { clientId: updateData.client_id, boardId: updateData.board_id };
     if (isChangingAssignment && updateData.assigned_to) {
-      await assertHumanWorkAssignee(trx, tenant, [updateData.assigned_to]);
+      await assertActorMayAssign(trx, tenant, user, [updateData.assigned_to]);
+      await assertHumanWorkAssignee(trx, tenant, [updateData.assigned_to], { kind: 'ticket', ticketId: id, pending: pendingPlacement });
+    }
+    // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
+    // after the write, clears and drops the seat technicians it strands (F094).
+
+    // Remove resource foreign keys before changing the principal, retaining
+    // their roles until the final principal is known.
+    let finalizeResourceReassignment = isChangingAssignment
+      ? await prepareTicketResourceReassignment(
+        trx, tenant, id, currentTicket.assigned_to, updateData.assigned_to,
+      )
+      : null;
+
+    // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
+    const [updatedTicket] = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: id })
+      .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
+      .returning('*');
+
+    // Retain detached resources until a temporarily null principal is resolved.
+    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
     }
 
-    let updatedTicket;
-    
-    // If we're changing the assigned_to field, we need to handle the ticket_resources table
     if (isChangingAssignment) {
-      // Use the existing transaction instead of creating a nested one
-        // Step 1: Delete any ticket_resources where the new assigned_to is an additional_user_id
-        // to avoid constraint violations after the update
-        await tenantScopedTable(trx, 'ticket_resources', tenant)
-          .where({
-            ticket_id: id,
-            additional_user_id: updateData.assigned_to
-          })
-          .delete();
-        
-        // Step 2: Get existing resources with the old assigned_to value
-        const existingResources = await tenantScopedTable(trx, 'ticket_resources', tenant)
-          .where({
-            ticket_id: id,
-            assigned_to: currentTicket.assigned_to
-          })
-          .select('*');
-          
-        // Step 3: Store resources for recreation, excluding those that would violate constraints
-        const resourcesToRecreate: any[] = [];
-        for (const resource of existingResources) {
-          // Skip resources where additional_user_id would equal the new assigned_to
-          if (resource.additional_user_id !== updateData.assigned_to) {
-            // Clone the resource but exclude the primary key fields
-            const { assignment_id, ...resourceData } = resource;
-            resourcesToRecreate.push(resourceData);
-          }
-        }
-        
-        // Step 4: Delete the existing resources with the old assigned_to
-        if (existingResources.length > 0) {
-          await tenantScopedTable(trx, 'ticket_resources', tenant)
-            .where({
-              ticket_id: id,
-              assigned_to: currentTicket.assigned_to
-            })
-            .delete();
-        }
-        
-        // Step 5: Update the ticket with the new assigned_to
-        // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-        const [updated] = await tenantScopedTable(trx, 'tickets', tenant)
-          .where({ ticket_id: id })
-          .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
-          .returning('*');
-          
-        // Step 6: Re-create the resources with the new assigned_to
-        for (const resourceData of resourcesToRecreate) {
-          await tenantScopedTable(trx, 'ticket_resources', tenant).insert({
-            ...resourceData,
-            assigned_to: updateData.assigned_to
-          });
-        }
-        
-        updatedTicket = updated;
-    } else {
-      // Regular update without changing assignment
-      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-      [updatedTicket] = await tenantScopedTable(trx, 'tickets', tenant)
-        .where({ ticket_id: id })
-        .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
-        .returning('*');
+      // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+      await recordTicketAssigneeChange(trx, tenant, id);
     }
 
     if (!updatedTicket) {
       throw new Error('Ticket not found or update failed');
+    }
+
+    // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
+      updatedTicket.assigned_to = null;
+    }
+
+    // Keep final event values separate from the fields requested for bundle
+    // propagation. A team-only edit must not reassign children unless it fills
+    // a missing principal on the master.
+    const propagationData = { ...updateData };
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+      if (propagationData.assigned_to !== undefined || updatedTicket.assigned_to !== currentTicket.assigned_to) {
+        propagationData.assigned_to = updatedTicket.assigned_to;
+      }
+      updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    }
+
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Settle placement after explicit team resolution and resource finalization.
+      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    }
+
+    // Evaluate close rules against the final assignment after team resolution and
+    // resource changes. A refusal rolls back this transaction before publication.
+    if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
+      if (isClosingTicket) {
+        await enforceTicketCloseRules(trx, tenant, {
+          ticket: {
+            ticket_id: id,
+            board_id: updatedTicket.board_id ?? null,
+            category_id: updatedTicket.category_id ?? null,
+            subcategory_id: updatedTicket.subcategory_id ?? null,
+            priority_id: updatedTicket.priority_id ?? null,
+            assigned_to: updatedTicket.assigned_to ?? null,
+          },
+          override: options?.overrideCloseRules
+            ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
+            : undefined,
+          bypass: options?.bypassCloseRules,
+          actor: actorInfo,
+          source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+        });
+      }
     }
 
     // Emit expanded domain transition events for workflow v2 triggers.
@@ -3164,6 +3384,7 @@ export async function updateTicketInTransaction(
         escalated: updatedTicket.escalated,
       },
       actorUserId: isSystemActor || collaborator ? undefined : user.user_id,
+      statusChangedPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
     });
 
     // Build structured changes object with old/new values
@@ -3201,6 +3422,13 @@ export async function updateTicketInTransaction(
       structuredChanges.assigned_to = {
         old: currentTicket.assigned_to,
         new: updateData.assigned_to
+      };
+    }
+
+    if ((updatedTicket.assigned_team_id ?? null) !== (currentTicket.assigned_team_id ?? null)) {
+      structuredChanges.assigned_team_id = {
+        old: currentTicket.assigned_team_id,
+        new: updatedTicket.assigned_team_id,
       };
     }
 
@@ -3308,22 +3536,12 @@ export async function updateTicketInTransaction(
         `TICKET_CLOSED ticket=${id}`
       );
 
-      const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-        tenantId: tenant,
-        ticketId: id,
-        itilPriorityLevel: currentTicket.itil_priority_level,
-        enteredAt: currentTicket.entered_at,
-        closedAt: occurredAt,
-      });
-      if (slaCompletionEvent) {
-        registerAfterCommit(trx, () =>
-          publishWorkflowTicketSlaStageEvent(slaCompletionEvent, workflowCtx),
-          `${slaCompletionEvent.eventType} ticket=${id}`
-        );
-      }
-    } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
+    } else if (updatedTicket.assigned_to && (
+      updatedTicket.assigned_to !== currentTicket.assigned_to ||
+      (updatedTicket.assigned_team_id && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id)
+    )) {
       // Ticket was assigned - userId should be the user being assigned, not the one making the update
-      const newAssigneeId = updateData.assigned_to;
+      const newAssigneeId = updatedTicket.assigned_to;
       registerAfterCommit(trx, () =>
         publishWorkflowEvent({
           eventType: 'TICKET_ASSIGNED',
@@ -3331,6 +3549,9 @@ export async function updateTicketInTransaction(
             ticketId: id,
             userId: newAssigneeId, // Legacy: assigned user
             assignedByUserId: user.user_id,
+            assignedTeamId: updatedTicket.assigned_team_id !== currentTicket.assigned_team_id
+              ? updatedTicket.assigned_team_id ?? undefined
+              : undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
             newAssigneeId,
@@ -3356,6 +3577,7 @@ export async function updateTicketInTransaction(
             changes: eventChanges,
             suppressContactNotifications,
             suppressInternalNotifications,
+            ...(contactNotificationCarriedByComment ? { contactNotificationCarriedByComment: true } : {}),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',
@@ -3388,11 +3610,19 @@ export async function updateTicketInTransaction(
     // line ("Morgan changed status from New to In Progress") rather than a
     // generic "ticket updated" entry. The curated diff includes resolved
     // labels for IDs where possible.
+    // Always record the event's contact suppression. The submission-time comment
+    // gate only selects the annotation: disabled comment emails mean a silent
+    // action, never a fallback update email. This is not a delivery receipt.
+    const contactCopyCarriedByComment = contactNotificationCarriedByComment
+      && await contactCommentEmailEnabled(trx, tenant);
     const notificationSuppressionDetails = suppressContactNotifications
       ? {
           notification_suppression: {
             suppress_contact_notifications: true,
             suppress_internal_notifications: suppressInternalNotifications,
+            ...(contactCopyCarriedByComment
+              ? { contact_notification_carried_by_comment: true }
+              : {}),
           },
         }
       : undefined;
@@ -3457,7 +3687,7 @@ export async function updateTicketInTransaction(
           ctx: {
             tenantId: tenant,
             occurredAt,
-            // Native callers (including systemActor, e.g. auto-close) keep the USER actor they always had.
+            // Native callers (including trusted auto-close) keep the USER actor they always had.
             actor: collaborator ? workflowCtx.actor : { actorType: 'USER', actorUserId: user.user_id },
           },
         }),
@@ -3488,8 +3718,12 @@ export async function updateTicketInTransaction(
         collaborator: Boolean(collaboration),
       },
       id,
-      updateData as Record<string, unknown>,
-      { propagateToChildren: options?.propagateToChildren },
+      propagationData as Record<string, unknown>,
+      {
+        propagateToChildren: options?.propagateToChildren,
+        suppressContactNotifications,
+        suppressInternalNotifications,
+      },
     );
 
     // Revalidate paths to update UI
@@ -3521,6 +3755,13 @@ export const updateTicketWithCache = withAuth(async (
   >,
 ): Promise<'success' | TicketActionError> => {
   try {
+    assertAllowedTicketUpdateOptions(options, [
+      'overrideCloseRules',
+      'overrideCloseRulesReason',
+      'suppressContactNotifications',
+      'suppressInternalNotifications',
+      'propagateToChildren',
+    ]);
     // MSP cached ticket write surface. A client-portal session must not reach it;
     // reject before the permission lookup or any ticket mutation.
     if (user.user_type !== 'internal') {
@@ -3555,6 +3796,20 @@ export async function updateTicketWithCacheForCurrentUser(id: string, data: Part
 }
 
 /**
+ * A non-closing status change the comment carries in the same submit (the
+ * composer's "status after posting" picker). Written on the same transaction
+ * as the comment via {@link updateTicketInTransaction} so the TICKET_UPDATED
+ * email and the comment email commit together — the comment email's status
+ * line is always the status this write leaves the ticket on.
+ */
+export interface AddTicketCommentStatusAfterPostingInput {
+  statusId: string;
+  suppressContactNotifications?: boolean;
+  suppressInternalNotifications?: boolean;
+  propagateToChildren?: boolean;
+}
+
+/**
  * Input for {@link addTicketCommentInTransaction}.
  */
 export interface AddTicketCommentInput {
@@ -3571,6 +3826,9 @@ export interface AddTicketCommentInput {
   emailRecipients?: CommentEmailRecipientsInput | null;
   /** Who may read this comment. Required for requester-visible staff comments in co-managed workspaces. */
   audienceId?: NativeCommentAudience | null;
+  /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
+  audienceAuthor?: ContentAudienceReader | null;
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null;
 }
 
 /**
@@ -3597,12 +3855,26 @@ export async function addTicketCommentInTransaction(
     schedule,
     emailRecipients,
     audienceId,
+    statusAfterPosting,
   } = input;
 
-  const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
-  const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
-  if (suppressInternalNotifications && !suppressContactNotifications) {
-    throw new Error('suppressInternalNotifications requires suppressContactNotifications');
+  // A scheduled comment's status change would land long before the comment is
+  // actually published, so the two are never allowed together.
+  if (statusAfterPosting && schedule) {
+    throw new Error('A status change cannot be scheduled together with the comment');
+  }
+
+  // Carrying a status is an MSP ticket write, not part of commenting: the
+  // composer's "status after posting" picker exists only on the MSP screens,
+  // and the sibling write surfaces refuse a portal session outright
+  // (updateTicketWithCache above, updateTicket in ticketActions). Server
+  // actions are directly invocable, so the refusal has to live here too -
+  // otherwise a portal principal who may comment on a ticket could move it to
+  // any status on its board, including the ones the portal's own action
+  // refuses as not portal-selectable. The refusal is raised before any write,
+  // so nothing - comment included - is left behind.
+  if (statusAfterPosting && !isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: operation not available in client portal');
   }
 
   // comments.author_type is internal|client|unknown: a service user is MSP-side so it is stored
@@ -3652,6 +3924,23 @@ export async function addTicketCommentInTransaction(
     throw new Error(isClientUserType(user.user_type) ? 'Permission denied: Cannot access ticket' : 'Ticket not found');
   }
 
+  // A pick that matches the ticket's current status is a no-op, same as the
+  // composer's own "do not change status" sentinel.
+  const requestedStatusAfterPosting =
+    statusAfterPosting && statusAfterPosting.statusId !== ticket.status_id ? statusAfterPosting : null;
+
+  // Honor explicit suppression for public replies as well as internal notes.
+  // Pairing suppresses the duplicate status notification independently below.
+  const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
+  const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
+  if (
+    (suppressInternalNotifications && !suppressContactNotifications)
+    || (statusAfterPosting?.suppressInternalNotifications === true
+      && statusAfterPosting.suppressContactNotifications !== true)
+  ) {
+    throw new Error('suppressInternalNotifications requires suppressContactNotifications');
+  }
+
   // Record-level authorization, before any thread/comment/workflow/notification write.
   // Tenant-wide ticket:update RBAC (checked by callers) does not scope a principal to
   // this specific ticket; evaluate the same per-record policy as the sibling actions.
@@ -3678,7 +3967,7 @@ export async function addTicketCommentInTransaction(
     // If conversion fails, use a fallback message
     markdownContent = "[Error converting content to markdown]";
   }
-    
+
   // Insert comment with markdown_content. comments.thread_id is NOT NULL, so
   // create the thread row first using IDs generated up-front.
   const idsResult = await trx.raw(
@@ -3693,6 +3982,25 @@ export async function addTicketCommentInTransaction(
   const effectiveIsInternal = authorType === 'internal' ? isInternal : false;
   const nowIso = new Date().toISOString();
 
+  // One action, one customer email: a customer-visible comment is the
+  // customer's email for this submit, so the paired status-change email is
+  // always suppressed for the customer — never the caller's flag. An internal
+  // note carries no comment email to the customer, so the caller's flag (the
+  // "Don't notify the customer" checkbox) governs the status-change email, the
+  // same way it does from the ticket info panel.
+  const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
+    ? {
+        suppressContactNotifications: !effectiveIsInternal
+          ? true
+          : requestedStatusAfterPosting.suppressContactNotifications === true,
+        suppressInternalNotifications: requestedStatusAfterPosting.suppressInternalNotifications === true,
+        ...(!effectiveIsInternal && !suppressContactNotifications
+          ? { contactNotificationCarriedByComment: true }
+          : {}),
+        propagateToChildren: requestedStatusAfterPosting.propagateToChildren,
+      }
+    : null;
+
   // One-off Cc/Bcc for this comment only. Validation rejects internal notes,
   // so the check runs against the effective visibility, not the raw flag.
   const resolvedEmailRecipients = await prepareCommentEmailRecipients(trx, tenant, {
@@ -3703,7 +4011,16 @@ export async function addTicketCommentInTransaction(
 
   // Native: `{}` with zero SQL (psa tenants, internal notes, plain authors). Co-managed: fails closed.
   // LEVERAGE: pattern thread-audience-insert — nativeThreadAudience + spread into the comment_threads insert + label the publication payload is repeated at 5 sites (ticketModel, Comment.insert, optimizedTicketActions, ticketActions, TicketService); a single 'insertCommentThread' write path below would own it
-  const threadAudience = await nativeThreadAudience(trx, tenant, { isInternal: effectiveIsInternal, authorType, audience: audienceId });
+  // The author is decided here, once, for every caller (addTicketCommentWithCache, addTicketComment,
+  // bulk close resolution, canned responses): a seat technician is refused Private and the legacy
+  // internal note. Staff with `seat_reader === false` cost no SQL; client and service principals
+  // keep the author their authorType implies.
+  const audienceAuthor = input.audienceAuthor !== undefined
+    ? input.audienceAuthor
+    : await resolveCommentWriteAuthor(trx, tenant, user);
+  const threadAudience = await nativeThreadAudience(trx, tenant, {
+    isInternal: effectiveIsInternal, authorType, audience: audienceId, author: audienceAuthor, ticketId,
+  });
 
   await tenantDb(trx, tenant).table('comment_threads').insert({
     tenant,
@@ -3773,13 +4090,28 @@ export async function addTicketCommentInTransaction(
 
   // Update ticket response state based on comment visibility and author (F005-F008)
   if (!isScheduled) {
-    await updateTicketResponseStateFromComment(
-      trx,
+    await applyCommentResponseState(trx, {
       tenant,
       ticketId,
       authorType,
-      authorType === 'internal' ? isInternal : false,
-      user.user_id ?? null
+      isInternal: authorType === 'internal' ? isInternal : false,
+      userId: user.user_id ?? null,
+    });
+  }
+
+  // Status-after-posting: write the status change on this SAME transaction so
+  // the TICKET_UPDATED/TICKET_STATUS_CHANGED after-commit hooks and the
+  // TICKET_COMMENT_ADDED publication below commit together — the comment
+  // email's status line is deterministically the status this leaves behind,
+  // never a race against a separate follow-up write.
+  if (requestedStatusAfterPosting) {
+    await updateTicketInTransaction(
+      trx,
+      user,
+      tenant,
+      ticketId,
+      { status_id: requestedStatusAfterPosting.statusId },
+      statusAfterPostingOptions ?? undefined,
     );
   }
 
@@ -3788,7 +4120,10 @@ export async function addTicketCommentInTransaction(
   // mirrors the wiring in commentActions.createComment so the optimized
   // MSP-side comment path doesn't silently skip the reopen.
   if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null);
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
   }
 
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
@@ -3971,6 +4306,7 @@ export const addTicketCommentWithCache = withAuth(async (
   schedule?: ScheduledCommentPublication | null,
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
 ): Promise<IComment | TicketActionError> => {
   // The catch sits outside the transaction on purpose: an expected error must
   // roll back anything already written instead of committing a half-written comment.
@@ -3992,6 +4328,7 @@ export const addTicketCommentWithCache = withAuth(async (
         schedule,
         emailRecipients,
         audienceId,
+        statusAfterPosting,
       });
     });
   } catch (error) {
@@ -4022,6 +4359,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
   schedule?: ScheduledCommentPublication | null,
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
 ): Promise<IComment | TicketActionError> {
   return addTicketCommentWithCache(
     ticketId,
@@ -4033,6 +4371,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
     schedule,
     emailRecipients,
     audienceId,
+    statusAfterPosting,
   );
 }
 
@@ -4077,7 +4416,11 @@ export const getConsolidatedTicketListData = withAuth(async (
           options: formOptions,
           tickets: ticketsData.tickets,
           totalCount: ticketsData.totalCount,
-          metadata: ticketsData.metadata
+          loadedAt: ticketsData.loadedAt,
+          metadata: ticketsData.metadata,
+          ...(ticketsData.views ? { views: ticketsData.views } : {}),
+          ...(ticketsData.seatResponsibilityOffered ? { seatResponsibilityOffered: true } : {}),
+          ...(ticketsData.seatHandoffDirection ? { seatHandoffDirection: ticketsData.seatHandoffDirection } : {})
         };
       } catch (error) {
         const expected = ticketListActionErrorFrom(error);
@@ -4156,7 +4499,9 @@ export const fetchBundleChildrenForMaster = withAuth(async (
         user as IUserWithRoles
       );
 
-      const childrenQuery = tenantScopedTable(trx, 'tickets as t', tenant);
+      // Children are narrowed by the ticket read SQL, not filtered afterwards.
+      const authorizedRows = await selectTicketsReadableBy<any>(trx, tenant, authorizationContext, (scoped) => {
+      const childrenQuery = scoped.builder;
       tenantLeftJoin(trx, tenant, childrenQuery, 'tickets as mt', 't.master_ticket_id', 'mt.ticket_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'statuses as s', 't.status_id', 's.status_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'priorities as p', 't.priority_id', 'p.priority_id', {
@@ -4170,7 +4515,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
       tenantLeftJoin(trx, tenant, childrenQuery, 'users as au', 't.assigned_to', 'au.user_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
-      const rows = await childrenQuery
+      return childrenQuery
         .select(
           't.*',
           's.name as status_name',
@@ -4189,10 +4534,10 @@ export const fetchBundleChildrenForMaster = withAuth(async (
         )
         .where({ 't.master_ticket_id': masterTicketId })
         .orderBy('t.updated_at', 'desc');
+      });
 
-      const authorizedRows = await filterAuthorizedTickets(trx, authorizationContext, rows);
-
-      const mapped = authorizedRows.map((ticket: any): ITicketListItem => {
+      // The projection runs on the mapped row, so a display default is never emitted in place of a redacted field.
+      const mapped = authorizedRows.flatMap(({ ticket, redactedFields }): ITicketListItem[] => {
         const {
           status_id,
           priority_id,
@@ -4213,7 +4558,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
           ...rest
         } = ticket;
 
-        return {
+        const item: ITicketListItem = {
           ...rest,
           status_id: status_id || null,
           priority_id: priority_id || null,
@@ -4235,6 +4580,8 @@ export const fetchBundleChildrenForMaster = withAuth(async (
           bundle_distinct_client_count: 0,
           bundle_master_ticket_number: bundle_master_ticket_number ?? null,
         };
+        const readable = projectReadableRecord('ticket', item, redactedFields);
+        return readable ? [readable] : [];
       });
 
       // Same enrichment as the list page: avatars, logos, ticket tags and chip tags, so an expanded
@@ -4304,12 +4651,7 @@ export const getAdjacentTicketIds = withAuth(async (
       validateData(ticketListFiltersSchema, filters) as ITicketListFilters
     );
 
-    const { builder: baseQuery, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters);
-    const authorizationContext = await createTicketAuthorizationContext(
-      trx,
-      tenant,
-      user as IUserWithRoles
-    );
+    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
     const scopedBaseQuery = scopedQuery.clone();
     const authSqlResult = applyTicketReadAuthorizationSql(scopedBaseQuery, trx, tenant, authorizationContext);
 

@@ -10,6 +10,7 @@ import { ServiceTypeModel } from '../models/serviceType'; // Import ServiceTypeM
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasCommercialReadPermission, COMMERCIAL_READ_DENIED_MESSAGE } from '@alga-psa/auth/lib/commercialAccess';
 import {
   actionError,
   getActionErrorMessageKey,
@@ -29,7 +30,18 @@ import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
   isServiceCatalogPricingError,
   writeServiceCatalogPricing,
+  previewRemovedCurrentPrices,
+  todayCalendarDate,
+  type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import {
+  latestEffectivePriceRowsIncludingRetiredByCurrency,
+  priceBookCreatedCatalogItemIds,
+  primaryCurrencyFromEffectiveRows,
+} from '../lib/catalog/publishedPriceBookRows';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -127,16 +139,6 @@ function serviceActionErrorFrom(error: unknown): ServiceActionError | null {
   return null;
 }
 
-function buildHasCurrencyPricesSubquery(
-  facade: ReturnType<typeof tenantDb>,
-): Knex.QueryBuilder {
-  const subquery = facade.subquery('service_prices as sp2')
-    .select('sp2.service_id')
-    .whereRaw('?? = ??', ['sp2.service_id', 'sc.service_id']);
-
-  return facade.tenantWhereColumn(subquery, 'sp2.tenant', 'sc.tenant');
-}
-
 async function publishServiceCatalogSearchEvent(
   eventType: ServiceCatalogSearchEventType,
   tenant: string,
@@ -185,7 +187,7 @@ export interface ServiceListOptions {
   billing_method?: 'fixed' | 'hourly' | 'usage';
   category_id?: string | null;
   custom_service_type_id?: string;
-  sort?: 'service_name' | 'billing_method' | 'default_rate';
+  sort?: 'service_name' | 'billing_method' | 'default_rate' | 'sku';
   order?: 'asc' | 'desc';
 }
 
@@ -202,7 +204,7 @@ export interface CatalogPickerSearchOptions {
 
 export type CatalogPickerItem = Pick<
   IService,
-  'service_id' | 'service_name' | 'billing_method' | 'unit_of_measure' | 'unit_code' | 'item_kind' | 'sku' | 'description' | 'product_category'
+  'service_id' | 'service_name' | 'billing_method' | 'unit_of_measure' | 'unit_code' | 'item_kind' | 'sku' | 'description' | 'product_category' | 'tax_rate_id'
 > & {
   default_rate: number;
   /** Rate from service_prices for the requested currency (null when no currency-specific price exists). */
@@ -229,6 +231,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   const searchTerm = options.search?.trim() ? `%${options.search.trim()}%` : null;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    await activateDuePriceBookItems(trx, tenant);
     const facade = tenantDb(trx, tenant);
     const base = facade.table('service_catalog as sc');
 
@@ -275,35 +278,68 @@ export const searchServiceCatalogForPicker = withAuth(async (
         'sc.sku as sku',
         'sc.description as description',
         'sc.product_category as product_category',
+        'sc.tax_rate_id as tax_rate_id',
         trx.raw('CAST(sc.default_rate AS FLOAT) as default_rate'),
         trx.raw('CAST(sc.cost AS FLOAT) as cost'),
         'sc.cost_currency as cost_currency'
       );
-
-    if (options.currency_code) {
-      const currencyCode = options.currency_code;
-      query
-        .modify((builder) => {
-          facade.tenantJoin(builder, 'service_prices as sp', 'sp.service_id', 'sc.service_id', {
-            type: 'left',
-            on(join) {
-              join.andOn('sp.currency_code', trx.raw('?', [currencyCode]));
-            }
-          });
-        })
-        .select(trx.raw('CAST(sp.rate AS FLOAT) as currency_rate'))
-        .select({
-          has_currency_prices: trx.raw('EXISTS ?', [buildHasCurrencyPricesSubquery(facade)]),
-        });
-    }
 
     const rows = await query
       .orderBy('sc.service_name', 'asc')
       .limit(limit)
       .offset(offset);
 
+    if (!options.currency_code || rows.length === 0) {
+      return { items: rows, totalCount };
+    }
+
+    // Pricebook rows are effective-dated, while the catalog contains all
+    // future schedules in the same table. Resolve a single current row per
+    // currency before shaping picker items so each selected product exactly
+    // matches QuoteItem.create's quote-currency lookup and retirement rules.
+    const currencyCode = options.currency_code.trim().toUpperCase();
+    const today = todayCalendarDate();
+    const serviceIds = rows.map((row) => row.service_id);
+    const [tenantCurrency, currencyPriceIds, effectivePriceRows, importedItemIds] = await Promise.all([
+      getEffectiveTenantDefaultCurrency(trx, tenant),
+      facade.table('service_prices')
+        .whereIn('service_id', serviceIds)
+        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
+        .distinct('service_id')
+        .select('service_id'),
+      facade.table('service_prices')
+        .whereIn('service_id', serviceIds)
+        .where('effective_date', '<=', today)
+        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
+        .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
+      priceBookCreatedCatalogItemIds(trx, tenant, serviceIds),
+    ]);
+    const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
+    const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
+    const items = rows.map((item) => {
+      const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
+        { rate: number | string; is_retired?: boolean | null } | undefined;
+      const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
+      let currencyRate: number | null = exact && !exact.is_retired ? Number(exact.rate) : null;
+
+      // The untagged legacy mirror is applicable only in tenant currency and
+      // only when no effective primary row assigns it to another currency.
+      if (!exact && currencyCode === tenantCurrency
+        && (!primaryCurrency || primaryCurrency === currencyCode)
+        && !importedItemIds.has(String(item.service_id))
+        && item.default_rate != null) {
+        currencyRate = Number(item.default_rate);
+      }
+
+      return {
+        ...item,
+        currency_rate: currencyRate,
+        has_currency_prices: hasCurrencyPrices.has(item.service_id),
+      };
+    });
+
     return {
-      items: rows,
+      items,
       totalCount,
     };
   });
@@ -407,15 +443,19 @@ export const getServices = withAuth(async (
   pageSize: number = 999,
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
     try {
         const { knex: db } = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
+        await activateDuePriceBookItems(trx, tenant);
 
         // Calculate pagination offset
         const offset = (page - 1) * pageSize;
 
         type SortField = NonNullable<ServiceListOptions['sort']>;
-        const sortFields: SortField[] = ['service_name', 'billing_method', 'default_rate'];
+        const sortFields: SortField[] = ['service_name', 'billing_method', 'default_rate', 'sku'];
         const sortField: SortField = sortFields.includes(options.sort as SortField)
           ? (options.sort as SortField)
           : 'service_name';
@@ -423,7 +463,8 @@ export const getServices = withAuth(async (
         const defaultOrderForSort: Record<SortField, 'asc' | 'desc'> = {
           service_name: 'asc',
           billing_method: 'asc',
-          default_rate: 'asc'
+          default_rate: 'asc',
+          sku: 'asc'
         };
 
         const sortOrder: 'asc' | 'desc' =
@@ -485,7 +526,8 @@ export const getServices = withAuth(async (
         const sortColumnMap: Record<SortField, string> = {
           service_name: 'sc.service_name',
           billing_method: 'sc.billing_method',
-          default_rate: 'sc.default_rate'
+          default_rate: 'sc.default_rate',
+          sku: 'sc.sku'
         };
 
         const facade = tenantDb(trx, tenant);
@@ -532,8 +574,14 @@ export const getServices = withAuth(async (
               'st.name as service_type_name' // Add service type name
             )
         )
-          .orderBy(sortColumnMap[sanitizedOptions.sort], sanitizedOptions.order)
           .modify((queryBuilder) => {
+            if (sanitizedOptions.sort === 'sku') {
+              // SKU is optional, so products without one trail in both directions
+              // instead of heading the list on a descending sort.
+              queryBuilder.orderBy(sortColumnMap.sku, sanitizedOptions.order, 'last');
+            } else {
+              queryBuilder.orderBy(sortColumnMap[sanitizedOptions.sort], sanitizedOptions.order);
+            }
             if (sanitizedOptions.sort !== 'service_name') {
               queryBuilder.orderBy('sc.service_name', 'asc');
             }
@@ -585,11 +633,14 @@ export const getServices = withAuth(async (
 export const getServicesRecoverable = withSerializableAuth(getServices);
 
 export const getServiceById = withAuth(async (user, { tenant }, serviceId: string): Promise<IService | null | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const service = await Service.getById(trx, serviceId)
-            return service
+            await activateDuePriceBookItems(trx, tenant);
+            return Service.getById(trx, serviceId);
         });
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
@@ -1058,6 +1109,7 @@ export const deleteProductPermanently = withAuth(async (
 
     try {
         return await withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
+            await lockTenantBilling(trx, tenant);
             // Re-check associations within the transaction to prevent race conditions
             const check = await checkProductCanBeDeleted(serviceId);
             if (isServiceActionError(check)) {
@@ -1131,9 +1183,13 @@ export const deleteProductPermanently = withAuth(async (
 });
 
 export const getServicesByCategory = withAuth(async (user, { tenant }, categoryId: string): Promise<IService[] | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
+            await activateDuePriceBookItems(trx, tenant);
             const services = await Service.getByCategoryId(trx, categoryId)
             return services
         });
@@ -1590,6 +1646,7 @@ export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: s
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       const result = await Service.removePrice(trx, serviceId, currencyCode);
       safeRevalidate('/msp/billing');
       return result;
@@ -1621,4 +1678,23 @@ export const validateServiceCurrencyPrices = withAuth(async (
     console.error(`Error validating currency prices for services:`, error);
     throw error;
   }
+});
+
+/**
+ * Read-only companion of `updateServicePricing`: how many historical prices (and
+ * which price books) saving this price list would delete. The service form asks
+ * before saving a list that drops a currency.
+ */
+export const previewServicePriceRemoval = withAuth(async (
+  user,
+  { tenant },
+  serviceId: string,
+  keptCurrencies: string[],
+): Promise<RemovedPricesPreview | ServiceActionError | ActionPermissionError> => {
+  if (!(await hasPermission(user, 'service', 'update'))) {
+    return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
+  }
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, (trx: Knex.Transaction) =>
+    previewRemovedCurrentPrices(trx, tenant, serviceId, keptCurrencies));
 });
