@@ -19,6 +19,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketFormData } from '@alga-psa/tickets/actions/ticketFormActions';
+import { filterPrioritiesForBoard, getBoardDefaultPriorityId } from '@alga-psa/tickets/lib/boardDefaultPriority';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import {
   incomingCallElapsedMs,
@@ -100,7 +101,6 @@ export function QuickCallTicketForm({
   const boards = formData.boards ?? [];
   const priorities = formData.priorities ?? [];
   const defaultBoard = boards.find((board) => (board as any).is_default) ?? boards[0];
-  const defaultPriority = priorities[0];
 
   const [title, setTitle] = React.useState(
     prefill.callerName
@@ -116,7 +116,15 @@ export function QuickCallTicketForm({
   // the status "Save and close" uses come from the selected board's own set.
   const [statuses, setStatuses] = React.useState<BoardStatus[]>([]);
   const [statusId, setStatusId] = React.useState<string>('');
-  const [priorityId, setPriorityId] = React.useState<string>((defaultPriority as any)?.priority_id ?? '');
+  // Priorities belong to a board's family as much as statuses belong to a
+  // board: offering the tenant's whole list would let an ITIL board be saved
+  // with a custom priority, which the ticket path then refuses — on a screen
+  // whose whole point is finishing the call in one go.
+  const selectedBoard = boards.find((board: any) => board.board_id === boardId);
+  const boardPriorities = filterPrioritiesForBoard(priorities, (selectedBoard as any)?.priority_type);
+  const [priorityId, setPriorityId] = React.useState<string>(
+    getBoardDefaultPriorityId(defaultBoard, priorities),
+  );
   const [assignedTo, setAssignedTo] = React.useState<string>(currentUserId);
   // A missed call has no talk time, so it never offers hours to log.
   const [timeMinutes, setTimeMinutes] = React.useState<string>(
@@ -158,6 +166,17 @@ export function QuickCallTicketForm({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill.callId, tenant, currentUserId]);
+
+  // A priority that belongs to the selected board, picked the way every other
+  // board-aware picker picks one (the board's own default, else its family's).
+  React.useEffect(() => {
+    setPriorityId((current) =>
+      boardPriorities.some((priority: any) => priority.priority_id === current)
+        ? current
+        : getBoardDefaultPriorityId(selectedBoard as any, priorities),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardId]);
 
   // The selected board's statuses, and a status that belongs to it.
   React.useEffect(() => {
@@ -297,7 +316,10 @@ export function QuickCallTicketForm({
       }
       router.push(`/msp/tickets/${result.ticketId}`);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : String(saveError));
+      // An unexpected throw is still the technician's page: they get the
+      // translated sentence, the stack goes to the console.
+      console.error('[Telephony] The quick call screen could not save', saveError);
+      setError(t('telephony.quickCall.saveFailed', { defaultValue: 'The call could not be saved.' }));
     } finally {
       setSaving(false);
     }
@@ -393,7 +415,7 @@ export function QuickCallTicketForm({
               touch();
               setPriorityId(value);
             }}
-            options={priorities.map((priority: any) => ({
+            options={boardPriorities.map((priority: any) => ({
               value: priority.priority_id,
               label: priority.priority_name,
             }))}

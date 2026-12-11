@@ -57,6 +57,7 @@ const PICKER_FILES = [
   'packages/tickets/src/components/TicketImportDialog.tsx',
   'packages/surveys/src/components/triggers/TriggerForm.tsx',
   'server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.tsx',
+  'server/src/components/telephony/QuickCallTicketForm.tsx',
   'packages/assets/src/components/CreateTicketFromAssetButton.tsx',
   'ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx',
 ];
