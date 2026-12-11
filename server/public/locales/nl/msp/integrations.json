@@ -1736,7 +1736,8 @@
           "connected": "Verbonden met Hudu.",
           "testPassedWithPasswords": "Hudu-verbindingstest geslaagd. Wachtwoordtoegang is ingeschakeld voor deze sleutel.",
           "testPassedNoPasswords": "Hudu-verbindingstest geslaagd. Wachtwoordtoegang is niet ingeschakeld voor deze sleutel.",
-          "disconnected": "Hudu-verbinding verbroken."
+          "disconnected": "Hudu-verbinding verbroken.",
+          "connectedNewInstance": "Verbonden met Hudu. Dit is een andere Hudu-instantie, dus de assetlay-outtoewijzing, de klantenlijst in de cache, de geselecteerde contactlay-outs en het rapport van de laatste uitvoering zijn gewist: ze verwezen naar records in de vorige instantie. Synchronisatierichtingen, beleidsregels en de contactveldtoewijzing zijn bewaard."
         },
         "errors": {
           "loadStatus": "Kan de Hudu-verbindingsstatus niet laden.",

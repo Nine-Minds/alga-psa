@@ -1744,7 +1744,8 @@
           "connected": "Połączono z Hudu.",
           "testPassedWithPasswords": "Test połączenia Hudu powiódł się. Dostęp do haseł jest włączony dla tego klucza.",
           "testPassedNoPasswords": "Test połączenia Hudu powiódł się. Dostęp do haseł nie jest włączony dla tego klucza.",
-          "disconnected": "Rozłączono połączenie z Hudu."
+          "disconnected": "Rozłączono połączenie z Hudu.",
+          "connectedNewInstance": "Połączono z Hudu. To inna instancja Hudu, dlatego mapa układów zasobów, lista klientów w pamięci podręcznej, wybrane układy kontaktów i raport ostatniego uruchomienia zostały wyczyszczone — odnosiły się do rekordów poprzedniej instancji. Kierunki synchronizacji, zasady i mapa pól kontaktu zostały zachowane."
         },
         "errors": {
           "loadStatus": "Nie można załadować statusu połączenia Hudu.",

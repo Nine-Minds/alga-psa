@@ -62,6 +62,8 @@ export type { HuduCredentials, HuduSecretKey } from './secrets';
 export {
   getHuduIntegration,
   upsertHuduIntegration,
+  connectHuduIntegration,
+  HUDU_INSTANCE_SCOPED_SETTINGS_KEYS,
   setHuduIntegrationActive,
   touchHuduIntegrationLastSynced,
   mergeHuduSettings,
@@ -70,6 +72,7 @@ export {
 export type {
   HuduIntegrationRecord,
   UpsertHuduIntegrationInput,
+  ConnectHuduIntegrationInput,
   HuduSyncStatus,
   HuduSyncRunState,
 } from './huduIntegrationRepository';

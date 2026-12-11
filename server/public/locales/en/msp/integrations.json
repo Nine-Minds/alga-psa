@@ -1736,7 +1736,8 @@
           "connected": "Connected to Hudu.",
           "testPassedWithPasswords": "Hudu connection test succeeded. Password access is enabled for this key.",
           "testPassedNoPasswords": "Hudu connection test succeeded. Password access is not enabled for this key.",
-          "disconnected": "Hudu connection disconnected."
+          "disconnected": "Hudu connection disconnected.",
+          "connectedNewInstance": "Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept."
         },
         "errors": {
           "loadStatus": "Failed to load the Hudu connection status.",

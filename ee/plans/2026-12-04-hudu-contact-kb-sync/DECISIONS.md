@@ -20,6 +20,160 @@ Revised 2026-12-10: §1 (a two-way conflict is PARKED for an operator — the
 Hudu), §3 (the contact sync's explicit layout picks are what the asset import
 honours, not the designation alone), §8a (the mapping tables are paged).
 
+Revised 2026-12-11 after the operator's hands-on round (both items in PR #4735):
+§0 (reconnecting Hudu must not erase the sync settings), §10 (a KB article may
+be restricted to particular clients — a general KB feature) and §11 (a pulled
+Hudu article becomes a real KB article, not a bare document in a locked
+folder). §6 is superseded by §11 for new imports. These two carry the one
+migration this phase has.
+
+## 0. Reconnecting Hudu keeps the tenant's sync configuration
+
+`connectHudu` handed `settings: { password_access }` to
+`upsertHuduIntegration`, which **replaces** the jsonb column. Connecting with a
+rotated API key therefore wiped `contact_sync`, `kb_sync`,
+`asset_layout_type_map`, `autoSync` and `last_sync` — reproduced live: both
+syncs went back to disabled and the directions and field map were gone. The
+configuration is the tenant's, not the key's.
+
+- `connectHuduIntegration` (the repository) writes the connection columns and
+  **merges** `password_access` into the settings jsonb in ONE statement
+  (`coalesce(settings,'{}') || jsonb_build_object(...)` inside the upsert's
+  `ON CONFLICT DO UPDATE`). Not a read-then-write: two concurrent connects
+  would lose one of them.
+- A **rotated key on the same base URL** — and a disconnect followed by a
+  connect on the same base URL, since disconnect only clears the secrets and
+  the `is_active` flag — keeps every settings key.
+- A base URL that names a **different Hudu instance** keeps the preferences
+  (directions, deactivation policy, contact field map, autoSync,
+  password_access) and drops what named records in the old instance:
+  `companies_cache`, `asset_layout_type_map`, `contact_sync.layout_ids` and the
+  `last_sync` report (with `last_synced_at` / `last_full_sync_at`). Reusing a
+  layout id across instances points the contact sync at whatever layout 21
+  happens to be in the new one. The reference cache is cleared for the same
+  reason. Sameness is `buildHuduApiBaseUrl` equality, so a trailing slash or an
+  `/api/v1` suffix is not a different instance.
+- The card **says so**: the connect success line names what was cleared and
+  what was kept. A silently emptied layout map is worse than a long sentence.
+- Mapping rows (`tenant_external_entity_mappings`) are NOT deleted on an
+  instance change — deleting links is irreversible and the ordinary stale sweep
+  reports them on the next run.
+- Pinned by a DB-integration test against a real `hudu_integrations` row
+  (`hudu-connect-settings.integration.test.ts`). A mocked repository cannot
+  show which column the statement wrote, which is exactly how this shipped.
+
+## 10. A KB article may be restricted to particular clients
+
+A general knowledge-base feature, not a Hudu one: an article may be limited to
+one or more clients. The default is no restriction, and an existing article
+behaves exactly as it did.
+
+**Stored fail-closed, in two parts.** `kb_articles.client_scope` is
+`'all' | 'restricted'` (default `'all'`), and `kb_article_clients`
+(tenant, article_id, client_id) names the clients of a restricted article.
+"Restricted with zero rows" is visible to NO client. The emptiness is never
+read as "all": deleting or merging a client would otherwise publish an article
+to everyone, which is the opposite of what the restriction is for. A client
+merge moves the rows (to the surviving client, de-duplicated); a client delete
+removes them and leaves the article restricted — hidden, not public.
+
+- Citus-safe like the rest of the KB: distributed on `tenant`, composite
+  primary key `(tenant, article_id, client_id)`, composite FKs to `kb_articles`
+  (CASCADE) and `clients`. Registered wherever `kb_articles` is: the tenant
+  table manifest and metadata, the FK list, operational write tables, the
+  workspace mapping + migration UI, and the tenant-deletion order.
+- `restricted` is **refused with audience `public`** (server-side, in one
+  predicate both the actions and the REST service call), because "public" means
+  the whole internet and a per-client list cannot narrow it. The UI says so.
+- Internal staff always see every article. The restriction narrows client
+  readers and the co-managed seat technician, nothing else.
+
+**One predicate, every read path.** `@alga-psa/authorization/knowledgeBaseClientScope`
+owns both facets — the SQL one (`applyKbArticleClientScopeSql`, an
+`client_scope = 'all' OR EXISTS(kb_article_clients …)`) and the record one
+(`kbArticleVisibleToClients`) — so a list and a detail read cannot disagree.
+Wired into:
+
+- the client portal (`client-kb.ts`): the list AND its total count, the single
+  article by id and by slug, feedback, the category list and the tag list — a
+  category or tag used only by another client's article must not appear;
+- `shared/lib/documentAuthorization.ts`: the record check and the SQL scope,
+  including a published article's children (its embedded images). A direct
+  document or file URL is refused the same way, and a `document_associations`
+  row pointing at a client does not bypass the article's restriction — the
+  Hudu import creates exactly such a row;
+- `packages/search`: the indexer stores the scope and the allowed clients in
+  the document's metadata, the ACL predicate narrows on them, and the
+  per-hit verifier re-asks the predicate. Changing a restriction republishes
+  `KB_ARTICLE_UPDATED`, so the article is re-indexed;
+- `server/src/lib/api/services/KbArticleService.ts` (REST): reads are narrowed
+  and create/update accept and validate `clientScope` / `clientIds`;
+- `packages/authorization/src/knowledgeBaseReadAuthorization.ts`: the kernel
+  adapter grows the client-scope facet, carried by a new record guard
+  (`client_scope_in_scope`) that the co-managed seat's
+  `knowledge_base_article:read` policy now names next to `external_audience`.
+  Guards for one resource+action are ANDed, so a seat technician reads
+  `client`/`public` articles that are unrestricted or restricted to THEIR
+  client, and nothing else. `builtinClientResolvers.ts` keeps
+  `knowledge_base_article` out of the `tagged_entity` resolver — the article's
+  clients are a join table, not a single column — and says why;
+- `packages/tags/src/lib/tagReadScope.ts`: a `knowledge_base_article` mapping
+  resolves to the restricted article's clients instead of to no client.
+
+The reader's client ids always come from the server: the portal's authenticated
+client, or the seat's arrangement. Never from the browser.
+
+**UI.** The article editor and the create dialog offer "Visible to: All clients
+/ Selected clients" with a multi-client picker, shown when the audience is
+`client`; the list shows the restriction and can filter by client. Same write
+permission as editing the article, and client ids are validated to belong to
+the tenant.
+
+## 11. A pulled Hudu article IS a KB article
+
+Importing an article used to create a `documents` row under `/Hudu KB` and no
+`kb_articles` row, so it appeared in neither the knowledge base, the review
+flow nor the client portal. That misses the point of the import.
+
+- The pull creates the document **and** its article in ONE transaction, through
+  the shared `createKbArticle` model (no second creation path). One
+  transaction, not two steps, because `reconcileOrphanedKBDocuments` inserts a
+  default article for any `/Knowledge Base` document that has none and would
+  otherwise race the import and win — losing the client restriction.
+- New imports live where KB articles live (`/Knowledge Base`), not in the
+  locked `/Hudu KB` folder.
+- Defaults: status `draft`, audience `internal`, and **restricted to the one
+  AlgaPSA client mapped to the article's Hudu company**, so switching it to the
+  client audience later exposes it to that client only. A central-KB article
+  (no company) is unrestricted, also an internal draft.
+- `kb_sync.new_article_status` (`draft` | `published`) and
+  `kb_sync.new_article_audience` (`internal` | `client`) let an admin change
+  those defaults. They affect NEW imports only, and a Hudu **draft** always
+  arrives as a draft whatever they say.
+- Later syncs update the **title and body only**. Status, audience,
+  restriction, category and slug are never touched again: they are the
+  tenant's editorial decisions, made after the import.
+- An archived or vanished Hudu article keeps the existing `stale` handling and
+  is surfaced in the KB list. Nothing is auto-deleted.
+- **Documents already imported into `/Hudu KB`** are converted on the next
+  sync: each linked document gets the article it should have had, keeping its
+  `document_id`, mapping row, fingerprints and any user edits. Idempotent, and
+  the conversion writes no content, so it is not an AlgaPSA edit: it neither
+  pushes to Hudu nor parks a conflict. The folder path is left as it is for an
+  already-imported document — moving a document a tenant may have filed
+  somewhere is not ours to do.
+- **Push scope** is now stated in KB terms: "push new articles" means articles
+  restricted to exactly the one mapped client (or unrestricted ones for the
+  central KB, under the §6 ownership rule). An article restricted to SEVERAL
+  clients, or an unrestricted one, is never pushed into a single company's KB:
+  the wrong destination cannot be taken back. Drafts are pushed only with
+  `include_drafts`. Two-way edits and conflict parking are unchanged and cover
+  edits made in the KB editor, because the body still lives in
+  `document_block_content`.
+- Deleting the KB article in AlgaPSA deletes neither the Hudu article nor the
+  link's history: the mapping is flagged `stale` + `alga_missing` exactly as a
+  deleted document is, and the article is never re-imported.
+
 ## 1. Direction model
 
 `hudu_integrations.settings.contact_sync` and `.kb_sync` each carry a

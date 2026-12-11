@@ -1736,7 +1736,8 @@
           "connected": "Mit Hudu verbunden.",
           "testPassedWithPasswords": "Hudu-Verbindungstest erfolgreich. Passwortzugriff ist für diesen Schlüssel aktiviert.",
           "testPassedNoPasswords": "Hudu-Verbindungstest erfolgreich. Passwortzugriff ist für diesen Schlüssel nicht aktiviert.",
-          "disconnected": "Hudu-Verbindung getrennt."
+          "disconnected": "Hudu-Verbindung getrennt.",
+          "connectedNewInstance": "Mit Hudu verbunden. Dies ist eine andere Hudu-Instanz, daher wurden die Asset-Layout-Zuordnung, die zwischengespeicherte Kundenliste, die ausgewählten Kontakt-Layouts und der Bericht des letzten Durchlaufs gelöscht – sie bezogen sich auf Datensätze der vorherigen Instanz. Synchronisierungsrichtungen, Richtlinien und die Kontaktfeld-Zuordnung wurden beibehalten."
         },
         "errors": {
           "loadStatus": "Hudu-Verbindungsstatus konnte nicht geladen werden.",

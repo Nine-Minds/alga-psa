@@ -1736,7 +1736,8 @@
           "connected": "Connecté à Hudu.",
           "testPassedWithPasswords": "Test de connexion Hudu réussi. L'accès aux mots de passe est activé pour cette clé.",
           "testPassedNoPasswords": "Test de connexion Hudu réussi. L'accès aux mots de passe n'est pas activé pour cette clé.",
-          "disconnected": "Connexion Hudu déconnectée."
+          "disconnected": "Connexion Hudu déconnectée.",
+          "connectedNewInstance": "Connecté à Hudu. Il s'agit d'une autre instance Hudu : la carte des dispositions d'actifs, la liste de clients en cache, les dispositions de contacts sélectionnées et le rapport de la dernière exécution ont donc été effacés, car ils désignaient des enregistrements de l'instance précédente. Les directions de synchronisation, les politiques et la carte des champs de contact ont été conservées."
         },
         "errors": {
           "loadStatus": "Échec du chargement du statut de connexion Hudu.",

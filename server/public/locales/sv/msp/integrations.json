@@ -1736,7 +1736,8 @@
           "connected": "Ansluten till Hudu.",
           "testPassedWithPasswords": "Hudu-anslutningstestet lyckades. Lösenordsåtkomst är aktiverad för den här nyckeln.",
           "testPassedNoPasswords": "Hudu-anslutningstestet lyckades. Lösenordsåtkomst är inte aktiverad för den här nyckeln.",
-          "disconnected": "Hudu-anslutningen har kopplats från."
+          "disconnected": "Hudu-anslutningen har kopplats från.",
+          "connectedNewInstance": "Ansluten till Hudu. Det här är en annan Hudu-instans, så tillgångslayoutkartan, den cachade kundlistan, de valda kontaktlayouterna och rapporten från den senaste körningen rensades – de pekade på poster i den tidigare instansen. Synkroniseringsriktningar, policyer och kontaktfältkartan behölls."
         },
         "errors": {
           "loadStatus": "Det gick inte att läsa in Hudu-anslutningsstatusen.",

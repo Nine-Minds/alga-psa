@@ -1736,7 +1736,8 @@
           "connected": "Conectado a Hudu.",
           "testPassedWithPasswords": "La prueba de conexión de Hudu fue exitosa. El acceso a contraseñas está habilitado para esta clave.",
           "testPassedNoPasswords": "La prueba de conexión de Hudu fue exitosa. El acceso a contraseñas no está habilitado para esta clave.",
-          "disconnected": "Conexión de Hudu desconectada."
+          "disconnected": "Conexión de Hudu desconectada.",
+          "connectedNewInstance": "Conectado a Hudu. Esta es una instancia de Hudu distinta, por lo que se borraron el mapa de diseños de activos, la lista de clientes en caché, los diseños de contactos seleccionados y el informe de la última ejecución: hacían referencia a registros de la instancia anterior. Se conservaron las direcciones de sincronización, las políticas y el mapa de campos de contacto."
         },
         "errors": {
           "loadStatus": "No se pudo cargar el estado de conexión de Hudu.",

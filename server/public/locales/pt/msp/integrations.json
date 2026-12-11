@@ -1736,7 +1736,8 @@
           "connected": "Conectado ao Hudu.",
           "testPassedWithPasswords": "O teste de conexão do Hudu foi bem-sucedido. O acesso por senha está habilitado para esta chave.",
           "testPassedNoPasswords": "O teste de conexão do Hudu foi bem-sucedido. O acesso por senha não está habilitado para esta chave.",
-          "disconnected": "Conexão Hudu desconectada."
+          "disconnected": "Conexão Hudu desconectada.",
+          "connectedNewInstance": "Conectado ao Hudu. Esta é uma instância do Hudu diferente, portanto o mapa de layouts de ativos, a lista de clientes em cache, os layouts de contatos selecionados e o relatório da última execução foram apagados: eles se referiam a registros da instância anterior. As direções de sincronização, as políticas e o mapa de campos de contato foram mantidos."
         },
         "errors": {
           "loadStatus": "Falha ao carregar o status da conexão do Hudu.",
