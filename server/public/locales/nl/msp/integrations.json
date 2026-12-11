@@ -4904,7 +4904,7 @@
       },
       "softphoneLink": {
         "title": "Softphone-link",
-        "description": "Plak dit in de instelling „URL openen bij opnemen” van uw telefooncentrale. Het opent een kant-en-klaar ticketscherm met de beller al opgezocht. Werkt met elke telefooncentrale, hier verbonden of niet.",
+        "description": "Plak dit in de instelling „URL openen bij opnemen” van uw telefooncentrale. De link opent een kant-en-klaar ticketscherm waarin de beller al is opgezocht. Werkt met elke telefooncentrale, of die hier nu verbonden is of niet.",
         "copy": "Kopiëren",
         "copied": "Gekopieerd",
         "hint": "Vervang {number} door de aanduiding die uw telefooncentrale voor het nummer van de beller gebruikt. U kunt ook &callId= en &direction=inbound toevoegen."
@@ -4914,7 +4914,7 @@
         "answered_incoming": "Aangenomen inkomende gesprekken",
         "missed": "Gemiste gesprekken",
         "outgoing": "Uitgaande gesprekken",
-        "none": "Zolang geen enkel vakje is aangevinkt, maakt geen gesprek automatisch een ticket aan."
+        "none": "Zolang geen van de vakjes is aangevinkt, wordt er voor geen enkel gesprek automatisch een ticket aangemaakt."
       }
     },
     "qbd": {
