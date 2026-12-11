@@ -589,7 +589,11 @@ package, not from memory —
   `TENANT_TABLE_MANIFEST` (free placement — its only restrictive FK is the
   tenant one), in the Temporal deletion literal and in the generated FK
   snapshot, and `migrationPullTenantTables.test.ts` builds the query through
-  the *real* registry so no future table can repeat it. The golden order is 650.
+  the *real* registry so no future table can repeat it. The golden order is 650
+  — and two suites count it, not one: `packages/db`'s golden test counts the
+  shared manifest (650), while `ee/temporal-workflows`' counts the enterprise
+  manifest, which prepends `service_principals` (651). Registering a tenant
+  table has to move both numbers.
   The per-connection secrets have no tenant-deletion path of their own, which
   is the established pattern for every per-row tenant secret in the repo
   (compare `ee/server/src/lib/integrations/unifi/credentials/credentialStore.ts`):
