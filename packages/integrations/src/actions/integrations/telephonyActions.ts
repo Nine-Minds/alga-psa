@@ -731,7 +731,7 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
   const ee = await import('@alga-psa/ee-threecx/lib');
   const state = await ee.getThreecxProviderState(tenant);
   const tenantSlug = buildTenantPortalSlug(tenant);
-  const users = canManage ? await listThreecxCardUsers(tenant) : [];
+  const users = canManage ? await listTelephonyCardUsers(tenant) : [];
 
   return {
     success: true,
@@ -753,7 +753,8 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
   };
 });
 
-async function listThreecxCardUsers(tenant: string): Promise<ThreecxCardUser[]> {
+/** The internal users both PBX cards offer in their extension pickers. */
+async function listTelephonyCardUsers(tenant: string): Promise<ThreecxCardUser[]> {
   const { knex } = await createTenantKnex(tenant);
   const rows = await tenantDb(knex, tenant)
     .table('users')
@@ -1053,7 +1054,7 @@ export const getYeastarCardState = withAuth(async (user, { tenant }): Promise<Ye
   const ee = await import('@alga-psa/ee-yeastar/lib');
   const state = await ee.getYeastarProviderState(tenant);
   const tenantSlug = buildTenantPortalSlug(tenant);
-  const users = canManage ? await listThreecxCardUsers(tenant) : [];
+  const users = canManage ? await listTelephonyCardUsers(tenant) : [];
 
   return {
     success: true,
