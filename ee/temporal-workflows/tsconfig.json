@@ -41,6 +41,8 @@
       "@alga-psa/event-bus": ["../../packages/event-bus/src/index.ts"],
       "@alga-psa/event-bus/publishers": ["../../packages/event-bus/src/publishers/index.ts"],
       "@alga-psa/event-bus/*": ["../../packages/event-bus/src/*"],
+      "@alga-psa/formatting": ["../../packages/formatting/src/index.ts"],
+      "@alga-psa/formatting/*": ["../../packages/formatting/src/*"],
       "@alga-psa/core": ["../../packages/core/src/index.ts"],
       "@alga-psa/core/*": ["../../packages/core/src/lib/*", "../../packages/core/src/*"],
       "@alga-psa/core/logger": ["../../packages/core/src/lib/logger.ts"],
