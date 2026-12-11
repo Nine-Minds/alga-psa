@@ -141,6 +141,16 @@ describe('tenantSettingsActions.getExperimentalFeatures', () => {
     expect(createTenantKnexMock).toHaveBeenCalled();
   });
 
+  it('does not evaluate the rollout flag for a tenant that has not enabled the feature', async () => {
+    const { getExperimentalFeatures } = await import(
+      '../../../../packages/tenancy/src/actions/tenant-settings-actions/tenantSettingsActions'
+    );
+    featureFlagIsEnabledMock.mockClear();
+
+    await expect(getExperimentalFeatures()).resolves.toEqual({ aiAssistant: false });
+    expect(featureFlagIsEnabledMock).not.toHaveBeenCalled();
+  });
+
   it('returns saved experimental features from tenant_settings', async () => {
     allowTenantKnex = true;
     tenantSettingsRow = {

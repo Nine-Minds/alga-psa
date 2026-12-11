@@ -17,6 +17,11 @@ vi.mock('../../../lib/api/services/ServiceCatalogService', () => ({
   publishServiceCatalogSearchEvent: mocks.publishServiceCatalogSearchEvent,
 }));
 
+vi.mock('@alga-psa/billing/lib/catalog/priceBooks', () => ({
+  activateDuePriceBookItems: vi.fn(async () => 0),
+  onlyPublishedPriceBookRows: (query: unknown) => query,
+}));
+
 import { ProductCatalogService } from '../../../lib/api/services/ProductCatalogService';
 
 const context = {

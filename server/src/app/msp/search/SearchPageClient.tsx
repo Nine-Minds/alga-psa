@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Clock, Search } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -257,16 +257,15 @@ export default function SearchPageClient({
           {t('search.pageTitle')}
         </h1>
         <div className="relative mt-4 max-w-2xl">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-          <Input
+          <SearchInput
             id="app-search-page-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
             onKeyDown={handleSearchInputKeyDown}
             placeholder={t('search.placeholder')}
             containerClassName="mb-0"
-            className="pl-9"
-            size="lg"
+            className="w-full h-12 text-base"
           />
         </div>
         <p className="mt-3 text-sm text-gray-600">

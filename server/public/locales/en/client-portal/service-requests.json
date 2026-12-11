@@ -47,7 +47,8 @@
     "statuses": {
       "pending": "Pending",
       "succeeded": "Succeeded",
-      "failed": "Failed"
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     },
     "noTicket": "No ticket"
   },
@@ -66,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "Request submitted",
       "service_request_submission_execution_succeeded": "Request processing completed",
-      "service_request_submission_execution_failed": "Request processing failed"
+      "service_request_submission_execution_failed": "Request processing failed",
+      "service_request_submission_cancelled": "Request cancelled"
     },
     "unnamedAttachment": "Attachment"
   },

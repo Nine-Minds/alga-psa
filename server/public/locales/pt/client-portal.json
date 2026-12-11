@@ -40,7 +40,11 @@
     "goToDashboard": "Vá para o painel",
     "logoAlt": "Logotipo do Portal do Cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Recolher barra lateral"
+    "collapseSidebar": "Recolher barra lateral",
+    "needHelp": {
+      "title": "Precisa de ajuda?",
+      "trigger": "Mostrar contato de suporte"
+    }
   },
   "devices": {
     "pageTitle": "Meus dispositivos",
@@ -149,7 +153,8 @@
           "_default": "Solicitação de serviço: {{name}}",
           "pending": "Solicitação de serviço enviada: {{name}}",
           "succeeded": "Solicitação de serviço atendida: {{name}}",
-          "failed": "Falha na solicitação de serviço: {{name}}"
+          "failed": "Falha na solicitação de serviço: {{name}}",
+          "cancelled": "Solicitação de serviço cancelada: {{name}}"
         },
         "appointment": {
           "_default": "Nomeação: {{name}}",
@@ -219,7 +224,9 @@
       "emailPlaceholder": "Digite seu e-mail",
       "sendResetButton": "Enviar link de redefinição",
       "backToLogin": "← Voltar para fazer login",
-      "resetLinkSent": "Se existir uma conta com este e-mail, um link de redefinição de senha foi enviado."
+      "resetLinkSent": "Se existir uma conta com este e-mail, um link de redefinição de senha foi enviado.",
+      "rateLimited_one": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente."
     },
     "resetPassword": "Redefinir senha",
     "backToSignIn": "Voltar para fazer login",
@@ -291,6 +298,7 @@
         "contactNotFound": "Contato não encontrado.",
         "contactMissingEmail": "O contato não possui um endereço de e-mail.",
         "contactInvalidEmail": "O contato tem um endereço de e-mail inválido.",
+        "contactInactive": "Este contato não está mais ativo. Entre em contato com seu provedor de serviços.",
         "userExistsForContact": "Já existe uma conta de usuário para este contato.",
         "portalUserAlreadyExists": "Já existe uma conta para este endereço de e-mail. Faça login ou redefina sua senha na página de login.",
         "noDefaultClient": "Nenhum cliente padrão está configurado para este locatário.",
@@ -300,7 +308,9 @@
         "invitationNotFound": "Convite não encontrado.",
         "revokeFailed": "Falha ao revogar o convite. Por favor, tente novamente.",
         "batchLimitExceeded": "Contatos demais em uma única solicitação. Convide menos contatos por vez.",
-        "noTargetsSelected": "Selecione pelo menos um contato para convidar."
+        "noTargetsSelected": "Selecione pelo menos um contato para convidar.",
+        "invitationStateMismatch": "Este convite não é mais válido. Solicite um novo ao seu provedor de serviços.",
+        "rateLimited": "Muitas tentativas. Aguarde alguns minutos e tente novamente."
       }
     },
     "features": {
@@ -345,6 +355,8 @@
       "submitting": "Enviando...",
       "invalidEmail": "Digite um endereço de e-mail válido",
       "linksSent": "Verifique seu e-mail para ver os links de login",
+      "rateLimited_one": "Muitas solicitações para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente.",
       "sent": {
         "title": "Verifique seu e-mail",
         "description": "Se existir uma conta com esse e-mail, enviamos links de login para cada organização à qual você tem acesso.",
@@ -973,6 +985,13 @@
       "endDate": "Data final",
       "apply": "Aplicar filtro"
     },
+    "export": {
+      "csv": "Exportar CSV",
+      "client": "Cliente",
+      "dateRange": "Intervalo de datas",
+      "period": "Período",
+      "rangeValue": "{{start}} a {{end}}"
+    },
     "usageMetrics": {
       "title": "Métricas de uso",
       "bucketHistoryTitle": "Histórico de uso do banco de horas",
@@ -983,9 +1002,19 @@
       "empty": {
         "title": "Nenhuma métrica de uso disponível",
         "description": "Não há métricas de uso registradas para o intervalo de datas selecionado."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Início do período",
+          "periodEnd": "Fim do período",
+          "hoursUsed": "Horas usadas",
+          "hoursTotal": "Total de horas",
+          "percentUsed": "% usado"
+        }
       }
     },
     "hoursByService": {
+      "title": "Horas por serviço",
       "columns": {
         "serviceType": "Tipo de serviço",
         "hours": "Horas"
@@ -1068,13 +1097,24 @@
       }
     },
     "segments": {
+      "title": "Faturamento por segmento",
       "allSegments": "Toda a organização",
       "organizationTotalLabel": "Total da sua organização",
       "periodLabel": "{{start}} a {{end}}",
       "selectorLabel": "Mostrar",
       "empty": "Sem encargos faturados neste período.",
       "chargesTitle": "Encargos deste segmento",
-      "noCharges": "Sem encargos neste período."
+      "noCharges": "Sem encargos neste período.",
+      "columns": {
+        "segment": "Segmento",
+        "total": "Total",
+        "share": "Participação %",
+        "currency": "Moeda",
+        "description": "Descrição",
+        "invoiceNumber": "Número da fatura",
+        "invoiceDate": "Data da fatura",
+        "amount": "Valor"
+      }
     }
   },
   "assets": {

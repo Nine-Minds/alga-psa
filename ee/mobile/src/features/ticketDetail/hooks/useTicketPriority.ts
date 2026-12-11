@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getTicketPriorities, updateTicketPriority, type TicketNotificationSuppressionOptions, type TicketPriority } from "../../../api/tickets";
 import { getClientMetadataHeaders } from "../../../device/clientMetadata";
 import { invalidateTicketsListCache } from "../../../cache/ticketsCache";
@@ -7,9 +7,13 @@ import type { TicketDetailDeps } from "../types";
 import { getApiErrorMessage, ticketUpdateSuccessMessage } from "../utils";
 
 /**
- * The priorities a ticket can move to: the same family (ITIL or custom) as its current priority, because the
- * server refuses a priority of the other family for the ticket's board and the current one already matches it.
- * Everything when the ticket has no priority, or the server (or cache) carries no ITIL flag.
+ * The priorities a ticket can move to when its board is unknown: the same family (ITIL or custom) as its
+ * current priority, because the server refuses a priority of the other family for the ticket's board and the
+ * current one already matches it. Everything when the ticket has no priority, or the server (or cache)
+ * carries no ITIL flag.
+ *
+ * With a board id the list comes from the server already narrowed to that board (R3), which also answers the
+ * case this heuristic cannot: a ticket with no priority yet on a board that uses ITIL priorities.
  */
 export function prioritiesOfSameFamily(options: TicketPriority[], currentPriorityId: string | null | undefined): TicketPriority[] {
   const current = options.find((p) => p.priority_id === currentPriorityId);
@@ -21,39 +25,59 @@ export function useTicketPriority(
   deps: TicketDetailDeps & {
     fetchTicket: () => Promise<void>;
     currentPriorityId?: string | null;
+    /** The ticket's board, so the server can answer with the priorities that board uses. */
+    boardId?: string | null;
   },
 ) {
   const { client, session, ticketId, t, showToast, fetchTicket } = deps;
 
   const [priorityPickerOpen, setPriorityPickerOpen] = useState(false);
-  const [priorityOptions, setPriorityOptions] = useState<TicketPriority[]>([]);
+  const tenantKey = `${session?.tenantId ?? "unknownTenant"}:${deps.boardId ?? ""}`;
+  const [loadedOptions, setLoadedOptions] = useState<{ key: string; options: TicketPriority[] } | null>(null);
+  const priorityOptions = loadedOptions?.key === tenantKey ? loadedOptions.options : [];
+  const requestVersion = useRef(0);
   const [priorityOptionsLoading, setPriorityOptionsLoading] = useState(false);
   const [priorityOptionsError, setPriorityOptionsError] = useState<string | null>(null);
   const [priorityUpdating, setPriorityUpdating] = useState(false);
   const [priorityUpdateError, setPriorityUpdateError] = useState<string | null>(null);
 
+  useEffect(() => {
+    // A refreshed ticket may have moved boards while this hook stayed mounted.
+    setLoadedOptions(null);
+    setPriorityPickerOpen(false);
+    setPriorityOptionsLoading(false);
+    setPriorityOptionsError(null);
+    return () => { requestVersion.current += 1; };
+  }, [tenantKey]);
+
   const openPriorityPicker = async () => {
     if (!client || !session) return;
     setPriorityPickerOpen(true);
     if (priorityOptions.length > 0) return;
-    const tenantKey = session.tenantId ?? "unknownTenant";
+    const version = ++requestVersion.current;
+    setPriorityOptionsError(null);
     const cached = getCachedTicketPriorities(tenantKey);
     if (Array.isArray(cached) && cached.length > 0) {
-      setPriorityOptions(cached as TicketPriority[]);
+      setLoadedOptions({ key: tenantKey, options: cached as TicketPriority[] });
+      setPriorityOptionsLoading(false);
       return;
     }
     setPriorityOptionsLoading(true);
-    setPriorityOptionsError(null);
     try {
-      const res = await getTicketPriorities(client, { apiKey: session.accessToken });
+      const res = await getTicketPriorities(client, { apiKey: session.accessToken, boardId: deps.boardId ?? null });
+      if (version !== requestVersion.current) return;
       if (!res.ok) {
         setPriorityOptionsError(t("detail.errors.unableToLoadPriorities"));
         return;
       }
-      setPriorityOptions(res.data.data);
+      setLoadedOptions({ key: tenantKey, options: res.data.data });
       setCachedTicketPriorities(tenantKey, res.data.data);
+    } catch {
+      if (version === requestVersion.current) {
+        setPriorityOptionsError(t("detail.errors.unableToLoadPriorities"));
+      }
     } finally {
-      setPriorityOptionsLoading(false);
+      if (version === requestVersion.current) setPriorityOptionsLoading(false);
     }
   };
 
@@ -99,7 +123,10 @@ export function useTicketPriority(
   return {
     priorityPickerOpen,
     setPriorityPickerOpen,
-    priorityOptions: prioritiesOfSameFamily(priorityOptions, deps.currentPriorityId),
+    // Already narrowed by the server when the board is known; the heuristic is the fallback.
+    priorityOptions: deps.boardId
+      ? priorityOptions
+      : prioritiesOfSameFamily(priorityOptions, deps.currentPriorityId),
     priorityOptionsLoading,
     priorityOptionsError,
     priorityUpdating,

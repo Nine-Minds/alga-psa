@@ -86,7 +86,10 @@ describe('uploadFileInSession', () => {
     const create = server.calls[0];
     expect(create).toMatchObject({ method: 'POST', url: '/api/documents/uploads' });
     const body = JSON.parse((vi.mocked(server.fetchFn).mock.calls[0][1] as RequestInit).body as string);
+    // The purpose is stated on the wire, as the server states it rather than
+    // defaulting it.
     expect(body).toEqual({
+      purpose: 'document',
       fileName: 'movie.mp4', mimeType: 'video/mp4', size,
       entityType: 'ticket', entityId: 'tkt-1', folderPath: '/Clients/Acme',
     });

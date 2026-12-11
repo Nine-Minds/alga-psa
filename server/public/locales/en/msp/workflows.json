@@ -741,6 +741,7 @@
       "pauseTitle": "Active: new events start runs. Click to pause.",
       "pausedBadge": "Paused",
       "activeBadge": "Active",
+      "autoPausedTitle": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.",
       "runPausedReason": "Paused: resume the workflow to run it.",
       "pauseTitleDate": "Active: runs start on the dates this workflow watches. Click to pause.",
       "resumeTitleDate": "Paused: watched dates don’t start runs. Click to make it active.",
@@ -1046,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pause or Resume Asset Maintenance",
         "description": "Pause or resume a maintenance plan."
+      },
+      "assets.find": {
+        "label": "Find Assets",
+        "description": "Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status."
       }
     },
     "validation": {
@@ -1165,6 +1170,10 @@
           "label": "Ticket",
           "description": "Ticket actions"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Select the devices matching a condition, such as pending patches or a stale check-in."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contact actions"
@@ -1192,6 +1201,10 @@
         "crm": {
           "label": "CRM",
           "description": "CRM actions"
+        },
+        "activities": {
+          "label": "Activities",
+          "description": "Resolve user activity groups and file activities like tickets into them."
         },
         "transform": {
           "label": "Transform",
@@ -1277,6 +1290,7 @@
       "autoPauseFailureRate": "Auto-pause on failure rate",
       "failureRateThreshold": "Failure rate threshold",
       "minRunsBeforeAutoPause": "Min runs before auto-pause",
+      "autoPausedNotice": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).",
       "resizeHint": "Drag to resize. Double-click to widen or narrow."
     },
     "trigger": {

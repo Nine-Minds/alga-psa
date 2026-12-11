@@ -428,8 +428,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "〖Ẇḗḗķŀẏ ···〗",
+      "bi-weekly": "〖Ɓī-Ẇḗḗķŀẏ ····〗",
       "monthly": "〖Ḿȯƞŧħŀẏ ···〗",
       "quarterly": "〖Ɋŭȧřŧḗřŀẏ ····〗",
+      "semi-annually": "〖Şḗḿī-Ȧƞƞŭȧŀŀẏ ······〗",
       "annually": "〖Ȧƞƞŭȧŀŀẏ ····〗"
     },
     "contractLineType": {
@@ -486,6 +488,7 @@
     },
     "billingPeriod": {
       "weekly": "〖ƥḗř ẇḗḗķ ····〗",
+      "bi-weekly": "〖ƥḗř ŧẇȯ ẇḗḗķş ······〗",
       "monthly": "〖ƥḗř ḿȯƞŧħ ····〗",
       "quarterly": "〖ƥḗř ʠŭȧřŧḗř ·····〗",
       "semi-annually": "〖ƥḗř ħȧŀƒ-ẏḗȧř ······〗",

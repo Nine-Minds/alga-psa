@@ -21,6 +21,10 @@ export type {
   RedisClientGetter,
   EmailSendCallback
 } from './DelayedEmailQueue';
+export {
+  reviveQueuedAttachments,
+  reviveQueuedAttachmentParams,
+} from './queuedAttachments';
 export * from './templateProcessors';
 export type { 
   SendEmailParams as TenantEmailParams,

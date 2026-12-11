@@ -2,13 +2,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
+import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
-  parseSpreadsheet,
+  streamSpreadsheet,
   normalizeDateOnly,
   normalizeTimestamp,
   type CsvValueTransform,
-  type EntityRowsInput,
+  type StreamingEntityRowsInput,
 } from '../csv/index';
 
 /**
@@ -21,6 +22,12 @@ interface ConnectWiseFile {
   fileName: string;
   entityType: AmpEntityType;
   mapping: Record<string, string>;
+  /**
+   * Source columns copied to a second AMP column as well as their primary
+   * target. One source header cannot appear twice in a mapping, so the engine
+   * is given the extra copy here.
+   */
+  duplicateColumns?: Record<string, string>;
 }
 
 const CONNECTWISE_FILES: ConnectWiseFile[] = [
@@ -65,6 +72,10 @@ const CONNECTWISE_FILES: ConnectWiseFile[] = [
   {
     fileName: 'service_tickets.csv',
     entityType: 'tickets',
+    // In ConnectWise Manage the service record id *is* the number a human
+    // quotes, so it travels twice: as the import identity and as the source
+    // ticket number kept beside Alga's own.
+    duplicateColumns: { SR_Service_RecID: 'source_ticket_number' },
     mapping: {
       SR_Service_RecID: 'source_record_id',
       Company_RecID: 'organization_package_record_id',
@@ -178,7 +189,7 @@ export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
     'Time entries are not exported.',
     'Agreements and agreement additions are not exported.',
     'Invoices and other billing records are not exported.',
-    'Attachments and documents are not exported (AMP v1 carries no binaries).',
+    'This connector does not export attachments or documents.',
     'Boards, members, statuses, and workflow rules are tenant taxonomy; only their names travel on tickets.',
   ],
   prerequisites: [
@@ -207,16 +218,14 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       );
     }
 
-    const inputs: EntityRowsInput[] = [];
+    const inputs: StreamingEntityRowsInput[] = [];
     for (const file of CONNECTWISE_FILES) {
-      const sheet = await parseSpreadsheet(join(inputDir, file.fileName));
+      const sheet = await streamSpreadsheet(join(inputDir, file.fileName));
       inputs.push({
         entityType: file.entityType,
         label: file.fileName,
-        headers: sheet.headers,
-        rows: sheet.rows,
-        mapping: file.mapping,
         transformValue: transformConnectWiseValue,
+        ...withDuplicatedColumns(sheet, file),
       });
     }
 
@@ -230,14 +239,16 @@ export const connectwisePsaCsvConnector: AmpConnector = {
     });
 
     if (!result.valid) {
-      throw new Error(
+      throw new AmpConnectorValidationError(
         `connectwise-psa-csv produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
-          `Inspect ${outputPath} with "alga-migrate validate".`
+          `Inspect ${outputPath} with "alga-migrate validate".`,
+        result.validation.diagnostics,
+        result.validationDiagnosticCount
       );
     }
 
-    return { manifest: result.manifest, rowCounts: result.rowCounts };
+    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics, diagnosticCount: result.diagnosticCount };
   },
 };
 
@@ -245,4 +256,35 @@ function requireNonEmpty(value: string, name: string): void {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error(`connectwise-psa-csv requires a non-empty "${name}".`);
   }
+}
+
+/**
+ * A mapping is header -> one target, so a column that must land in two AMP
+ * columns is copied under a synthetic header first. The copy is mapped, so it
+ * is never reported as an unmapped column.
+ */
+function withDuplicatedColumns(
+  sheet: { headers: string[]; rows: AsyncIterable<Record<string, string>> },
+  file: ConnectWiseFile
+): Pick<StreamingEntityRowsInput, 'headers' | 'rows' | 'mapping'> {
+  const duplicates = Object.entries(file.duplicateColumns ?? {}).filter(([source]) =>
+    sheet.headers.includes(source)
+  );
+  if (duplicates.length === 0) {
+    return { headers: sheet.headers, rows: sheet.rows, mapping: file.mapping };
+  }
+  const mapping = { ...file.mapping };
+  const headers = [...sheet.headers];
+  for (const [, target] of duplicates) {
+    headers.push(`__copy_${target}`);
+    mapping[`__copy_${target}`] = target;
+  }
+  const rows = { async *[Symbol.asyncIterator]() { for await (const row of sheet.rows) {
+    const copy = { ...row };
+    for (const [source, target] of duplicates) {
+      copy[`__copy_${target}`] = row[source];
+    }
+    yield copy;
+  } } };
+  return { headers, rows, mapping };
 }

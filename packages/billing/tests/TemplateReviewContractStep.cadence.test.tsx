@@ -33,9 +33,9 @@ import { CurrencyFormatProvider } from '@alga-psa/ui/lib';
 import { TemplateReviewContractStep } from '../src/components/billing-dashboard/contracts/template-wizard/steps/TemplateReviewContractStep';
 import { emptyPrepaidBlockDraft, withIssueMode } from '../src/components/billing-dashboard/contracts/prepaidBlockConfigDraft';
 
-function renderStep(block: ReturnType<typeof emptyPrepaidBlockDraft>) {
+function renderStep(block: ReturnType<typeof emptyPrepaidBlockDraft>, cadenceOwner = 'client') {
   const data: any = {
-    contract_name: 'Block Template', description: '', billing_frequency: 'monthly', cadence_owner: 'client',
+    contract_name: 'Block Template', description: '', billing_frequency: 'quarterly', cadence_owner: cadenceOwner,
     billing_timing: 'advance', enable_proration: false, currency_code: 'EUR',
     fixed_services: [], product_services: [], hourly_services: [], usage_services: [],
     prepaid_block_drafts: [{ name: 'Support block', services: [{ service_id: 'svc-1', service_name: 'Support' }], block }],
@@ -66,5 +66,24 @@ describe('TemplateReviewContractStep cadence Prepaid Block', () => {
     renderStep({ ...emptyPrepaidBlockDraft(), hours: '10', priceMinor: 90000, priceManual: true });
     expect(document.getElementById('template-review-prepaid-block-0-summary')).toBeNull();
     expect(document.getElementById('template-review-prepaid-block-0')).toHaveTextContent('10 hours for');
+  });
+});
+
+describe('template review frequency qualification', () => {
+  afterEach(cleanup);
+
+  it('shows the client schedule instead of the ignored authored quarterly frequency', () => {
+    const { container } = renderStep(emptyPrepaidBlockDraft());
+    const label = Array.from(container.querySelectorAll('span')).find((node) => node.textContent === 'Billing Frequency');
+    expect(label?.parentElement).toHaveTextContent('Client billing schedule');
+    expect(label?.parentElement).not.toHaveTextContent('quarterly');
+    expect(container.querySelector('[data-automation-id="template-frequency-guidance"]')).toHaveTextContent("follow that client's billing cycle instead");
+  });
+
+  it('retains quarterly for contract cadence with an explicit qualification', () => {
+    const { container } = renderStep(emptyPrepaidBlockDraft(), 'contract');
+    const label = Array.from(container.querySelectorAll('span')).find((node) => node.textContent === 'Billing Frequency');
+    expect(label?.parentElement).toHaveTextContent('quarterly');
+    expect(container.querySelector('[data-automation-id="template-frequency-guidance"]')).toHaveTextContent("Applies when lines bill on the contract's own cadence.");
   });
 });

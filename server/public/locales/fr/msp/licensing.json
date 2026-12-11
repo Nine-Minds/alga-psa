@@ -428,7 +428,7 @@
       "spareSeatTerms": "Utilisez maintenant un poste payant disponible. Le nombre total de postes dans le groupe reste le même.",
       "confirmSpareSeat": "Confirmer l’utilisation d’un poste payant",
       "keepSeat": "Conserver ce poste",
-      "refresh": "Actualiser l’essai",
+      "refresh": "Actualiser le statut",
       "returnToTrial": "Revenir à l’essai du poste client",
       "notice": {
         "invitationSaved": "Invitation enregistrée. Réessayez l’envoi ci-dessous.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossible de charger les tableaux disponibles.",
-        "actionFailed": "Impossible de terminer cette action. Actualisez l’essai et réessayez.",
+        "actionFailed": "Impossible de terminer cette action. Actualisez le statut et réessayez.",
         "paymentFailed": "Le paiement n’a pas abouti. Vérifiez l’état de l’essai."
       }
     },
@@ -453,6 +453,8 @@
       },
       "error": {
         "operationConflict": "Cette demande a déjà été envoyée avec des informations différentes. Actualisez et recommencez.",
+        "trialClaimUnavailable": "Cet essai est déjà utilisé ou a été lancé pour un autre client. Actualisez et réessayez.",
+        "trialSponsorNotEligible": "Cet espace de travail n’est pas éligible à un essai de Seat. Vérifiez l’offre et l’état de facturation du compte.",
         "invalidSeats": "Saisissez un nombre entier de postes, au moins 1.",
         "invalidInvitation": "Choisissez un contact à inviter.",
         "contactNotFound": "Ce contact n'est plus disponible. Choisissez un autre contact.",
@@ -462,7 +464,7 @@
         "contactHasSeat": "Ce contact occupe déjà un poste ou a une invitation en attente.",
         "emailInUse": "Cette adresse e-mail appartient déjà à un compte utilisateur. Utilisez une autre adresse.",
         "emailInvited": "Cette adresse e-mail a déjà une invitation en attente.",
-        "seatLimit": "Tous les postes sont utilisés. Ajoutez des postes ou retirez d’abord une invitation.",
+        "seatLimit": "Toutes les places sont utilisées et votre pool n'en a plus de libre. Achetez d'abord des places de cogestion supplémentaires ou retirez une invitation.",
         "poolLimit": "Le pool ne compte pas autant de postes disponibles.",
         "allocationConflict": "Les postes ont changé pendant votre modification. Actualisez et réessayez.",
         "board": "Un tableau sélectionné n’est plus disponible. Actualisez et choisissez à nouveau.",
@@ -472,7 +474,8 @@
         "arrangementGone": "Cet accord de postes n’est plus actif. Actualisez pour voir son état.",
         "generic": "Cela n’a pas fonctionné. Actualisez et réessayez.",
         "load": "Impossible de charger les choix. Actualisez et réessayez.",
-        "submit": "La demande n’a peut-être pas abouti. Réessayez ; elle ne sera pas appliquée deux fois."
+        "submit": "La demande n’a peut-être pas abouti. Réessayez ; elle ne sera pas appliquée deux fois.",
+        "assignmentGone": "Ce technicien n’occupe plus de siège. Actualisez pour voir la liste à jour."
       },
       "purchase": {
         "checking": "Vérification du pool…",
@@ -505,8 +508,7 @@
         "save": "Enregistrer les valeurs par défaut du transfert"
       },
       "client": {
-        "seatArrangement": "Accord de postes",
-        "summary": "Accord de postes : {{used}} sur {{count}} postes utilisés"
+        "seatArrangement": "Accord de postes"
       },
       "technicians": {
         "sent": "Invitation envoyée.",
@@ -524,7 +526,14 @@
         "invite": "Inviter un technicien",
         "withdrawTitle": "Retirer l’invitation",
         "withdrawMessage": "Retirer l’invitation de {{email}} ? Le poste revient à cet accord.",
-        "withdrawn": "Invitation retirée."
+        "withdrawn": "Invitation retirée.",
+        "revoke": "Révoquer le siège",
+        "revokeTitle": "Révoquer le siège",
+        "revokeMessage": "Révoquer le siège de {{email}} ? La personne est déconnectée, son compte est désactivé et le siège revient à cet accord.",
+        "revoked": "Siège révoqué.",
+        "drawsFromPool": "Les {{count}} places de ce client sont utilisées. L'invitation attribue à ce client l'une des {{available}} places libres de votre pool.",
+        "trialFull": "L'essai couvre un technicien. Convertissez-le en place payante pour en inviter d'autres.",
+        "poolFull": "Toutes les places sont utilisées et votre pool n'en a plus de libre. Achetez des places de cogestion supplémentaires pour inviter un autre technicien."
       },
       "panel": {
         "title": "Accord de postes",
@@ -551,6 +560,13 @@
         "addedUnavailable": "{{name}} a été ajouté mais ne peut pas être invité.",
         "unavailable": "Non listés car inactifs, sans adresse e-mail ou occupant déjà un poste ou une invitation : {{count}}."
       },
+      "trial": {
+        "available": "Un essai gratuit de 15 jours est disponible ci-dessus. Des postes cogérés peuvent être ajoutés à tout moment.",
+        "availableTrialEnables": "Inviter le technicien lance l’essai et active l’informatique cogérée pour ce client. Après les 15 jours, achetez un poste pour conserver le technicien.",
+        "pending": "Une invitation à l’essai de 15 jours attend le technicien. Des postes cogérés peuvent être ajoutés à tout moment.",
+        "active": "L’essai de 15 jours est en cours. Ajoutez des postes cogérés pour conserver le technicien ensuite.",
+        "ended": "L’essai de 15 jours est terminé. Ajoutez des postes cogérés pour conserver le technicien."
+      },
       "chooser": {
         "seat": "Poste",
         "seatHint": "Les techniciens du client travaillent dans votre PSA, limités à leur entreprise.",
@@ -558,27 +574,26 @@
         "workspaceHint": "L’équipe informatique du client dispose de son propre centre de services et escalade vers vous.",
         "description": "Choisissez comment l’équipe informatique de ce client travaille avec vous.",
         "shape": "Modèle cogéré",
-        "pool": "{{available}} sur {{purchased}} postes disponibles. {{allocated}} alloués."
+        "pool": "{{available}} sur {{purchased}} postes disponibles. {{allocated}} alloués.",
+        "poolEmpty": "Aucun poste cogéré pour le moment.",
+        "seatHintAfterTrial": "Ajoutez des postes cogérés pour conserver le technicien après l’essai de 15 jours.",
+        "seatHintTrialCovers": "Le poste d’essai couvre ce technicien jusqu’au {{date}}. Achetez un poste pour le conserver.",
+        "seatHintTrial": "Gratuit pendant 15 jours. Invitez un technicien pour activer l’informatique cogérée pour ce client."
       },
       "states": {
         "active": "Actif",
         "ended": "Terminé"
       }
     },
-    "portableExport": {
-      "title": "Exporter l'espace de travail",
-      "description": "Téléchargez une archive portable et chiffrée des enregistrements et fichiers de votre espace de travail.",
-      "recovery": "Conservez la phrase secrète de récupération en lieu sûr. Sans elle, l'archive ne peut pas être ouverte.",
-      "connections": "L'archive contient les enregistrements de votre espace de travail et les fichiers qui y sont stockés. Les enregistrements et associations de documents, ainsi que l'historique du temps, du planning, des réunions et des conversations, ne sont pas encore inclus et arriveront dans une version ultérieure. La facturation, les données privées du MSP et les secrets d'intégration ne sont pas inclus.",
-      "passphrase": "Phrase secrète de récupération",
-      "confirmPassphrase": "Confirmer la phrase secrète de récupération",
-      "download": "Préparer et télécharger l'archive",
-      "requested": "Votre demande s’ouvre dans un nouvel onglet. La préparation peut prendre quelques minutes ; votre navigateur téléchargera le fichier lorsqu’il sera prêt.",
-      "loadError": "Vous ne pouvez pas exporter cet espace de travail avec vos accès actuels.",
-      "lengthError": "Utilisez une phrase secrète comprise entre 16 et 1024 octets UTF-8.",
-      "matchError": "Les phrases secrètes de récupération doivent correspondre.",
-      "unavailable": "L'export de l'espace de travail n'est pas disponible dans cette édition.",
-      "loading": "Chargement…"
+    "ampExport": {
+      "title": "Exporter l’espace de travail",
+      "description": "Téléchargez un paquet AMP contenant les données et les fichiers de votre espace de travail.",
+      "download": "Préparer et télécharger le paquet AMP",
+      "requested": "La demande s’ouvre dans un nouvel onglet. Votre navigateur téléchargera le paquet dès qu’il sera prêt.",
+      "unavailable": "L’exportation n’est pas disponible dans cette édition.",
+      "loadError": "L’exportation est indisponible. Actualisez la page et réessayez.",
+      "loading": "Chargement…",
+      "security": "Le paquet contient des données sensibles. Conservez-le en lieu sûr. Les identifiants et les secrets des fournisseurs sont exclus."
     },
     "acceptance": {
       "accept": "Accepter et activer l’espace de travail",
@@ -606,8 +621,6 @@
     },
     "client": {
       "awaitingAcceptance": "L'administrateur client doit accepter avant que l'accès soit accordé.",
-      "chooseRelationship": "Choisir la relation",
-      "endedHint": "Cette relation est terminée. L'historique conservé et les archives restent disponibles.",
       "endedOn": "Terminée le {{date}}",
       "failedHint": "La configuration n'est pas terminée. Les postes restent réservés ; réessayez pour la poursuivre ou annulez la configuration.",
       "forClient": "Informatique cogérée pour {{name}}",
@@ -616,6 +629,7 @@
       "inconsistentHint": "Une configuration cogérée de ce client renvoie à un enregistrement d’espace de travail appartenant à un autre client. Rien ne peut être géré ni configuré ici tant que le support n’a pas corrigé l’enregistrement.",
       "invitation": "Invitation de l'administrateur",
       "notEnabled": "Informatique cogérée non activée",
+      "notEnabledTrialEnables": "L’informatique cogérée n’est pas encore activée. Démarrer l’essai gratuit de 15 jours d’un poste l’active pour ce client.",
       "progress": "Progression de la configuration",
       "provisioningHint": "Les sièges réservés restent retenus jusqu'à la fin de la configuration ou la confirmation du nettoyage.",
       "relationship": "Relation",
@@ -624,7 +638,6 @@
       "setupHint": "Activez l'informatique cogérée depuis ce client pour réserver des techniciens du client et inviter un administrateur.",
       "tab": "Informatique cogérée",
       "viewDetails": "Voir les détails",
-      "viewHistory": "Voir l'historique",
       "workspace": "Espace de travail client",
       "seatUsage": "{{used}} sur {{count}} postes de technicien",
       "seatAllocation": "{{count}} postes de technicien alloués"
@@ -657,7 +670,17 @@
       "capacity": "{{allocated}} sur {{count}} postes cogérés alloués.",
       "openClient": "Configurer l’informatique cogérée pour ce client",
       "readOnly": "La cogestion informatique est en lecture seule pour cet espace de travail. Les relations existantes sont affichées ; une nouvelle configuration n'est pas disponible.",
-      "slaPriorities": "Correspondances de priorité SLA"
+      "slaPriorities": "Correspondances de priorité SLA",
+      "archive": "Archives",
+      "clientsHeading": "Clients en cogestion",
+      "searchPlaceholder": "Rechercher des clients…",
+      "accessType": "Type d'accès",
+      "trialBadge": "Essai gratuit",
+      "trialNote": "Les postes d’essai gratuit ne sont pas prélevés sur votre pool de postes achetés.",
+      "trialSeats": "{{total}} (essai)",
+      "emptyNone": "Aucun client en cogestion pour le moment",
+      "emptyNoneDescription": "Ouvrez la fiche d'un client et configurez la cogestion informatique dans son onglet Cogestion pour le voir ici.",
+      "clearSearch": "Effacer la recherche"
     },
     "provisioning": {
       "administrator": "Administrateur",
@@ -967,12 +990,19 @@
       "projectNotFound": "Ce projet n’est pas disponible. Il n’est peut-être plus partagé avec vous."
     },
     "sla": {
-      "title": "Priorités SLA en cogestion",
-      "description": "Choisissez laquelle de vos priorités, et donc lequel de vos objectifs SLA, s’applique lorsqu’un client escalade un ticket de chaque priorité.",
+      "title": "Correspondances de priorité SLA",
+      "description": "Lorsque l'équipe informatique d'un client vous escalade un ticket, choisissez la priorité qu'il reçoit chez vous, et donc l'objectif SLA qui s'applique.",
       "missingPolicy": "Aucune politique SLA n’est configurée",
       "settings": "Gérer les politiques SLA",
       "mappingFor": "La priorité client {{name}} correspond à",
-      "unmapped": "Non associée"
+      "unmapped": "Non associée",
+      "loading": "Chargement des correspondances de priorité SLA…",
+      "emptyTitle": "Aucun client n'escalade encore",
+      "emptyDescription": "Les correspondances s'appliquent aux clients dont l'équipe informatique travaille dans son propre espace connecté et vous escalade des tickets. Pour en connecter un, ouvrez le client et configurez la cogestion dans son onglet Cogestion.",
+      "emptyAction": "Aller aux clients",
+      "client": "Client",
+      "cardHint": "Les modifications s'appliquent aux escalades commencées après l'enregistrement ; les escalades ouvertes conservent leur objectif actuel.",
+      "discard": "Annuler les modifications"
     },
     "section": {
       "title": "Cogestion",
@@ -1300,7 +1330,9 @@
     "whoNeedsSeat": {
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
-    }
+    },
+    "backToOverview": "IT cogérée",
+    "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {
     "cancel": "Annuler",

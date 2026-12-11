@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { prepareAssetIdentity } from '../services/assetNumbering';
 import { applyRmmSignedInUserAssignment } from './autoAssignFromSignedInUser';
 import type {
@@ -192,6 +192,14 @@ async function upsertAssetExtension(
     patch.ram_gb = ext.ramGb ?? null;
   }
 
+  if (typeof ext.memoryUsagePercent !== 'undefined') {
+    patch.memory_usage_percent = ext.memoryUsagePercent ?? null;
+  }
+
+  if (typeof ext.memoryUsedGb !== 'undefined') {
+    patch.memory_used_gb = ext.memoryUsedGb ?? null;
+  }
+
   if (typeof ext.diskUsage !== 'undefined') {
     patch.disk_usage = ext.diskUsage ? JSON.stringify(ext.diskUsage) : null;
   }
@@ -264,7 +272,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
   const knex = input.knex ?? (await createTenantKnex()).knex;
   const assetType = normalizeAssetType(snapshot.assetType);
 
-  return knex.transaction(async (trx) => {
+  return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
 
     const exactMapping = await db.table('tenant_external_entity_mappings')

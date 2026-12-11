@@ -40,14 +40,8 @@ export function NotificationDropdown({
   const { data: session } = useSession();
   const tenant = useTenant();
 
-  // Load both translation namespaces
-  const { t: tClient } = useTranslation('client-portal');
-  const { t: tCommon } = useTranslation('common');
-
-  const userType = (session?.user as any)?.user_type as 'client' | 'internal' | undefined;
-
-  // Use appropriate translation function based on user type
-  const t = userType === 'client' ? tClient : tCommon;
+  const userType = session?.user?.user_type;
+  const { t } = useTranslation(userType === 'client' ? 'client-portal' : 'common');
 
   const handleMarkAllAsRead = async () => {
     try {
@@ -151,7 +145,7 @@ export function NotificationDropdown({
             </div>
           ) : (
             <div className="text-sm text-[rgb(var(--color-text-600))]">
-              {tClient('notifications.unreadCount', { defaultValue: '{{count}} unread notifications', count: unreadCount })}
+              {t('notifications.unreadCount', { defaultValue: '{{count}} unread notifications', count: unreadCount })}
             </div>
           )}
         </div>

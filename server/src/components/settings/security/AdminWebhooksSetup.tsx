@@ -67,7 +67,10 @@ import {
   type InboundActionDefinitionView,
   type InboundWorkflowOptionView,
 } from '@/lib/actions/inboundWebhookActions';
-import { WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '@/lib/webhooks/payloadFields';
+import {
+  WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY,
+  defaultSelectablePayloadFieldsForEntity,
+} from '@/lib/webhooks/payloadFields';
 import type {
   InboundWebhookConfig,
   InboundWebhookDelivery,
@@ -147,10 +150,18 @@ type WebhookStatsSnapshot = {
   autoDisabled: number;
 };
 
-function defaultPayloadFieldSelection(): Record<string, string[]> {
+const LOCALIZED_PAYLOAD_ENTITY_KEYS: Partial<
+  Record<string, { nsKey: string; defaultEntity: string }>
+> = {
+  quote: { nsKey: 'quotePayload', defaultEntity: 'Quote' },
+  asset: { nsKey: 'assetPayload', defaultEntity: 'Asset' },
+  checkout: { nsKey: 'checkoutPayload', defaultEntity: 'Checkout' },
+};
+
+export function defaultPayloadFieldSelection(): Record<string, string[]> {
   const selection: Record<string, string[]> = {};
   for (const entity of PAYLOAD_FIELD_ENTITIES) {
-    selection[entity] = fieldsForEntity(entity);
+    selection[entity] = defaultSelectablePayloadFieldsForEntity(entity);
   }
   return selection;
 }
@@ -230,20 +241,21 @@ function buildFormState(webhook: WebhookSettingsView): WebhookFormState {
 
 /**
  * Convert the form's per-entity selection to the API shape.
- *   - If every selection still matches the registry exhaustively → null
- *     (server stores "full payload" sentinel)
+ *   - If every selection still matches the entity's default selectable fields
+ *     (all default fields selected, zero opt-in-only fields selected) → null
+ *     (server stores default payload sentinel)
  *   - Otherwise → explicit allowlist map for entities that diverge
  */
-function buildPayloadFieldsForSave(
+export function buildPayloadFieldsForSave(
   selection: Record<string, string[]>,
 ): Record<string, string[] | null> | null {
   const overrides: Record<string, string[]> = {};
   let anyOverride = false;
   for (const entity of PAYLOAD_FIELD_ENTITIES) {
-    const all = fieldsForEntity(entity);
-    const selected = selection[entity] ?? all;
-    if (selected.length === all.length && selected.every((f) => all.includes(f))) {
-      continue; // exhaustive — fall back to "full payload" for this entity
+    const defaults = defaultSelectablePayloadFieldsForEntity(entity);
+    const selected = selection[entity] ?? defaults;
+    if (selected.length === defaults.length && selected.every((f) => defaults.includes(f))) {
+      continue; // matches entity default — fall back to null sentinel for this entity
     }
     overrides[entity] = selected;
     anyOverride = true;
@@ -2833,7 +2845,7 @@ export function PayloadFieldSelector(props: {
   }
 
   function toggleField(entity: string, field: string, checked: boolean) {
-    const current = selection[entity] ?? fieldsForEntity(entity);
+    const current = selection[entity] ?? defaultSelectablePayloadFieldsForEntity(entity);
     const next = checked
       ? Array.from(new Set([...current, field]))
       : current.filter((f) => f !== field);
@@ -2858,14 +2870,18 @@ export function PayloadFieldSelector(props: {
 
       {relevantEntities.map((entity) => {
         const all = fieldsForEntity(entity);
-        const selected = new Set(selection[entity] ?? all);
+        const defaults = defaultSelectablePayloadFieldsForEntity(entity);
+        const selected = new Set(selection[entity] ?? defaults);
         const everySelected = all.every((f) => selected.has(f));
+        const localized = LOCALIZED_PAYLOAD_ENTITY_KEYS[entity];
 
         return (
           <div key={entity} className="mb-4 last:mb-0">
             <div className="mb-2 flex items-center justify-between">
               <div className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-                {entity === 'quote' ? t('security.webhooks.quotePayload.entity', { defaultValue: 'Quote' }) : entity}
+                {localized
+                  ? t(`security.webhooks.${localized.nsKey}.entity`, { defaultValue: localized.defaultEntity })
+                  : entity}
               </div>
               <div className="flex gap-3 text-xs">
                 <button
@@ -2893,7 +2909,11 @@ export function PayloadFieldSelector(props: {
                 <Checkbox
                   key={`${entity}-${field}`}
                   id={`webhook-field-${entity}-${field}`}
-                  label={entity === 'quote' ? t(`security.webhooks.quotePayload.fields.${field}`, { defaultValue: field }) : field}
+                  label={
+                    localized
+                      ? t(`security.webhooks.${localized.nsKey}.fields.${field}`, { defaultValue: field })
+                      : field
+                  }
                   checked={selected.has(field)}
                   onChange={(event) => toggleField(entity, field, event.target.checked)}
                 />

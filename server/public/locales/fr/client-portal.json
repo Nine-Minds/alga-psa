@@ -46,7 +46,11 @@
     "goToDashboard": "Aller au tableau de bord",
     "logoAlt": "Logo du portail client",
     "expandSidebar": "Étendre la barre latérale",
-    "collapseSidebar": "Réduire la barre latérale"
+    "collapseSidebar": "Réduire la barre latérale",
+    "needHelp": {
+      "title": "Besoin d'aide ?",
+      "trigger": "Afficher le contact du support"
+    }
   },
   "devices": {
     "pageTitle": "Mes appareils",
@@ -155,7 +159,8 @@
           "_default": "Demande de service : {{name}}",
           "pending": "Demande de service envoyée : {{name}}",
           "succeeded": "Demande de service traitée : {{name}}",
-          "failed": "Demande de service échouée : {{name}}"
+          "failed": "Demande de service échouée : {{name}}",
+          "cancelled": "Demande de service annulée : {{name}}"
         },
         "appointment": {
           "_default": "Rendez-vous : {{name}}",
@@ -225,7 +230,9 @@
       "emailPlaceholder": "Entrez votre e-mail",
       "sendResetButton": "Envoyer le lien de réinitialisation",
       "backToLogin": "← Retour à la connexion",
-      "resetLinkSent": "Si un compte existe avec cet email, un lien de réinitialisation du mot de passe a été envoyé."
+      "resetLinkSent": "Si un compte existe avec cet email, un lien de réinitialisation du mot de passe a été envoyé.",
+      "rateLimited_one": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer."
     },
     "resetPassword": "Réinitialiser le mot de passe",
     "backToSignIn": "Retour à la connexion",
@@ -297,6 +304,7 @@
         "contactNotFound": "Contact introuvable.",
         "contactMissingEmail": "Le contact n'a pas d'adresse e-mail.",
         "contactInvalidEmail": "Le contact a une adresse e-mail invalide.",
+        "contactInactive": "Ce contact n'est plus actif. Veuillez contacter votre prestataire de services.",
         "userExistsForContact": "Un compte utilisateur existe déjà pour ce contact.",
         "portalUserAlreadyExists": "Un compte existe déjà pour cette adresse e-mail. Connectez-vous ou réinitialisez votre mot de passe depuis la page de connexion.",
         "noDefaultClient": "Aucun client par défaut n'est configuré pour ce locataire.",
@@ -306,7 +314,9 @@
         "invitationNotFound": "Invitation introuvable.",
         "revokeFailed": "Impossible de révoquer l'invitation. Veuillez réessayer.",
         "batchLimitExceeded": "Trop de contacts dans une seule demande. Veuillez inviter moins de contacts à la fois.",
-        "noTargetsSelected": "Sélectionnez au moins un contact à inviter."
+        "noTargetsSelected": "Sélectionnez au moins un contact à inviter.",
+        "invitationStateMismatch": "Cette invitation n'est plus valide. Veuillez en demander une nouvelle à votre prestataire de services.",
+        "rateLimited": "Trop de tentatives. Veuillez patienter quelques minutes puis réessayer."
       }
     },
     "features": {
@@ -351,6 +361,8 @@
       "submitting": "Envoi en cours...",
       "invalidEmail": "Veuillez saisir une adresse e-mail valide",
       "linksSent": "Consultez votre boîte de réception pour les liens de connexion",
+      "rateLimited_one": "Trop de demandes pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer.",
       "sent": {
         "title": "Consultez votre boîte de réception",
         "description": "Si un compte existe avec cette adresse e-mail, nous vous avons envoyé des liens de connexion pour chaque organisation à laquelle vous avez accès.",
@@ -979,6 +991,13 @@
       "endDate": "Date de fin",
       "apply": "Appliquer le filtre"
     },
+    "export": {
+      "csv": "Exporter en CSV",
+      "client": "Client",
+      "dateRange": "Plage de dates",
+      "period": "Période",
+      "rangeValue": "du {{start}} au {{end}}"
+    },
     "usageMetrics": {
       "title": "Indicateurs d'utilisation",
       "bucketHistoryTitle": "Historique d'utilisation du forfait d'heures",
@@ -989,9 +1008,19 @@
       "empty": {
         "title": "Aucun indicateur d'utilisation disponible",
         "description": "Aucun indicateur d'utilisation n'a été enregistré pour la plage de dates sélectionnée."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Début de période",
+          "periodEnd": "Fin de période",
+          "hoursUsed": "Heures utilisées",
+          "hoursTotal": "Heures totales",
+          "percentUsed": "% utilisé"
+        }
       }
     },
     "hoursByService": {
+      "title": "Heures par service",
       "columns": {
         "serviceType": "Type de service",
         "hours": "Heures"
@@ -1074,13 +1103,24 @@
       }
     },
     "segments": {
+      "title": "Facturation par segment",
       "allSegments": "Toute l’organisation",
       "organizationTotalLabel": "Total de votre organisation",
       "periodLabel": "du {{start}} au {{end}}",
       "selectorLabel": "Afficher",
       "empty": "Aucune charge facturée sur cette période.",
       "chargesTitle": "Charges de ce segment",
-      "noCharges": "Aucune charge sur cette période."
+      "noCharges": "Aucune charge sur cette période.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Total",
+        "share": "Part %",
+        "currency": "Devise",
+        "description": "Description",
+        "invoiceNumber": "Numéro de facture",
+        "invoiceDate": "Date de la facture",
+        "amount": "Montant"
+      }
     }
   },
   "assets": {

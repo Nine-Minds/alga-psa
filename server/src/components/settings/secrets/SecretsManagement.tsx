@@ -19,10 +19,11 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Edit, Key, AlertTriangle, Search } from 'lucide-react';
+import { Plus, Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
 import SecretDialog from './SecretDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const isReturnedActionError = (value: unknown) =>
@@ -232,13 +233,13 @@ export default function SecretsManagement() {
         {/* Search/Filter */}
         <div className="mb-4">
           <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
+            <SearchInput
               id="secrets-search"
               placeholder={t('secrets.list.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
+              onClear={() => setSearchQuery('')}
+              className="w-full h-9 text-sm"
             />
           </div>
         </div>

@@ -1,6 +1,7 @@
 'use server';
 
 import { Knex } from 'knex';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -65,6 +66,7 @@ export const getTicketTimelineEntries = withAuth(
         includeTimeEntries: opts?.includeTimeEntries ?? false,
         ...(operationalTimeOnly ? { operationalTimeOnly } : {}),
         includeAlerts: opts?.includeAlerts ?? false,
+        includeExternalLinkActivity: await canSearchTicketOrigins(trx, tenant, user),
         // Client users are refused above, so the reader is an internal user.
         internalReaderId: user,
       });
@@ -104,7 +106,10 @@ export const getTicketActivityRows = withAuth(
       const ticket = await authorizeTicketRecordAccessConcealed({
         trx, tenant, user, ticketId, action: 'read', conceal: 'all',
       });
-      return readTicketActivity(trx, tenant, ticket.ticket_id, { internalReaderId: user });
+      return readTicketActivity(trx, tenant, ticket.ticket_id, {
+        internalReaderId: user,
+        includeExternalLinkActivity: await canSearchTicketOrigins(trx, tenant, user),
+      });
     });
     } catch (error) {
       const expected = ticketActionErrorFrom(error);

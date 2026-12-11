@@ -741,6 +741,7 @@
       "pauseTitle": "Aktivt: nya händelser startar körningar. Klicka för att pausa.",
       "pausedBadge": "Pausat",
       "activeBadge": "Aktivt",
+      "autoPausedTitle": "Pausades automatiskt efter {{rate}} % fel ({{failed}} av {{finished}} körningar). Klicka för att aktivera det.",
       "runPausedReason": "Pausat: återuppta arbetsflödet för att köra det.",
       "pauseTitleDate": "Aktivt: körningar startar på de datum som arbetsflödet bevakar. Klicka för att pausa.",
       "resumeTitleDate": "Pausat: bevakade datum startar inga körningar. Klicka för att aktivera det.",
@@ -1046,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausa eller återuppta underhåll",
         "description": "Pausa eller återuppta en underhållsplan."
+      },
+      "assets.find": {
+        "label": "Sök tillgångar",
+        "description": "Välj de enheter som uppfyller ett villkor: väntande patchar, misslyckade patchar, agentstatus, för gammal senaste anslutning, tid sedan senaste omstart, garanti, diskanvändning eller antivirusstatus."
       }
     },
     "validation": {
@@ -1165,6 +1170,10 @@
           "label": "Ärende",
           "description": "Ärendeåtgärder"
         },
+        "asset": {
+          "label": "Tillgång",
+          "description": "Välj de enheter som uppfyller ett villkor, till exempel väntande patchar eller en för gammal senaste anslutning."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontaktåtgärder"
@@ -1192,6 +1201,10 @@
         "crm": {
           "label": "CRM",
           "description": "CRM-åtgärder"
+        },
+        "activities": {
+          "label": "Aktiviteter",
+          "description": "Lös upp användarnas aktivitetsgrupper och sortera in aktiviteter som ärenden i dem."
         },
         "transform": {
           "label": "Transformering",
@@ -1277,6 +1290,7 @@
       "autoPauseFailureRate": "Pausa automatiskt vid hög felfrekvens",
       "failureRateThreshold": "Tröskelvärde för felfrekvens",
       "minRunsBeforeAutoPause": "Minsta antal körningar före automatisk paus",
+      "autoPausedNotice": "Pausades automatiskt efter {{rate}} % fel ({{failed}} av {{finished}} körningar).",
       "resizeHint": "Dra för att ändra storlek. Dubbelklicka för att göra bredare eller smalare."
     },
     "trigger": {

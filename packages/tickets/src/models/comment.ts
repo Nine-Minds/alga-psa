@@ -5,9 +5,14 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { isInteractiveUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import {
-  CommentAudienceError, admitInternalReaderAudienceSql, isCommentAudience, nativeReplyAudience, nativeThreadAudience,
-  type CommentAudienceReader, type InternalReaderIdentity,
+  CommentAudienceError,
+  admitInternalReaderAudienceSql,
+  isCommentAudience,
+  nativeReplyAudience,
+  nativeThreadAudience,
+  type InternalReaderIdentity,
 } from '@alga-psa/shared/lib/commentAudience';
+import { type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 import { HumanWorkOwnerRequiredError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -93,6 +98,9 @@ const Comment = {
       // are tenant-co-located via tenantJoin.
       const commentsQuery = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant).select(
         'comments.*',
+        // Keep PostgreSQL microseconds for conversation and Grid timeline ordering.
+        // A distinct alias avoids duplicating `created_at` alongside `comments.*` under Citus.
+        knexOrTrx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at_iso']),
         'bm.source_comment_id as bundle_mirror_source_comment_id',
         'mt.ticket_id as bundle_source_ticket_id',
         'mt.ticket_number as bundle_source_ticket_number'
@@ -109,6 +117,11 @@ const Comment = {
         .orderBy('comments.created_at', 'asc');
 
       return (comments as Array<Record<string, unknown>>).map((comment) => {
+        const createdAtIso = comment.created_at_iso;
+        delete comment.created_at_iso;
+        if (createdAtIso !== undefined) {
+          comment.created_at = createdAtIso;
+        }
         const sourceCommentId = comment.bundle_mirror_source_comment_id as string | null | undefined;
         const masterTicketId = (comment.bundle_source_ticket_id as string | null) ?? null;
         const masterTicketNumber = (comment.bundle_source_ticket_number as string | null) ?? null;
@@ -148,7 +161,7 @@ const Comment = {
 
   /** Owns a transaction when given a plain connection: attachment claims take row locks with the insert. */
   insert: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, comment: Omit<IComment, 'tenant'>, collaboration?: CommentCollaborationContext,
-    audienceAuthor?: CommentAudienceReader | null): Promise<string> =>
+    audienceAuthor?: ContentAudienceReader | null): Promise<string> =>
     (await Comment.insertRecord(knexOrTrx, tenant, comment, collaboration, audienceAuthor)).comment_id!,
 
   /** Return the stored, normalized row for callers that publish it in the same transaction. */
@@ -157,7 +170,7 @@ const Comment = {
    * (see `NativeCommentAuthor`); omitted, the author is whoever `author_type` has always implied.
    */
   insertRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, comment: Omit<IComment, 'tenant'>, collaboration?: CommentCollaborationContext,
-    audienceAuthor?: CommentAudienceReader | null): Promise<IComment> => withTransaction(knexOrTrx, async (trx) => {
+    audienceAuthor?: ContentAudienceReader | null): Promise<IComment> => withTransaction(knexOrTrx, async (trx) => {
     try {
       logger.info('Inserting comment:', comment);
 

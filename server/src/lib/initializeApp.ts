@@ -18,6 +18,8 @@ import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
+import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
+import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
 import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
@@ -68,6 +70,36 @@ export async function initializeApp() {
       logger.info('Inbound auth-pause notifications registered');
     } catch (error) {
       logger.error('Failed to register inbound auth-pause notifications:', error);
+    }
+
+    // SLA integration for the tickets package: the ITIL policy setup a new ITIL board needs, and
+    // the cancellation a closed ticket needs. Registered here rather than from an MSP layout, so a
+    // server action reaches it without any page having rendered (F122).
+    try {
+      const { registerSlaIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerSlaIntegration'
+      );
+      registerSlaIntegration();
+      const { assertSlaIntegrationRegistered } = await import('@alga-psa/tickets/lib/slaIntegrationHooks');
+      assertSlaIntegrationRegistered('server/initializeApp');
+      logger.info('SLA integration registered');
+    } catch (error) {
+      logger.error('Failed to register the SLA integration:', error);
+    }
+
+    // The one board create, for the callers that cannot import the tickets package: the
+    // reference-data board import creates a board through this registration rather than inserting
+    // one of its own (F111).
+    try {
+      const { registerBoardLifecycle } = await import('@alga-psa/tickets/services/registerBoardLifecycle');
+      registerBoardLifecycle();
+      const { isBoardCreatorRegistered } = await import('@alga-psa/reference-data/lib/boardCreator');
+      if (!isBoardCreatorRegistered()) {
+        logger.error('Board create is not registered; the reference-data board import will refuse');
+      }
+      logger.info('Board lifecycle registered');
+    } catch (error) {
+      logger.error('Failed to register the board lifecycle:', error);
     }
 
     // Admin notifications for quarantined inbound email. The quarantine row is
@@ -159,6 +191,17 @@ export async function initializeApp() {
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowInAppNotificationDispatcher(async (notification) => {
+      await broadcastNotification(notification).catch((err) => {
+        logger.error('[WorkflowNotifications] Failed to broadcast notification', {
+          notificationId: notification.internal_notification_id,
+          tenant: notification.tenant,
+          userId: notification.user_id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+      runPostCreationHooks(notification);
     });
     registerWorkflowScheduleJobRunner(async () => initializeJobRunner());
     // Let vertical packages (billing, client-portal, documents) enqueue jobs

@@ -1,14 +1,13 @@
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import knexFactory from 'knex';
 import type { Knex } from 'knex';
 import { afterAll, describe, expect, it } from 'vitest';
 import { QueryBuilder } from './QueryBuilder';
 
+// There used to be a second copy of this builder under server/src/lib/reports, and these cases ran
+// over both to keep them in step. The duplicate is gone — this is now the only report query builder,
+// which is why the parity half of this suite no longer has a second source to compare against.
 const packageSource = readFileSync(new URL('./QueryBuilder.ts', import.meta.url), 'utf8');
-const serverSource = readFileSync(
-  new URL('../../../../../../server/src/lib/reports/builders/QueryBuilder.ts', import.meta.url),
-  'utf8'
-);
 const knex = knexFactory({ client: 'pg' });
 
 afterAll(async () => {
@@ -16,31 +15,35 @@ afterAll(async () => {
 });
 
 describe('report QueryBuilder tenant facade wiring', () => {
-  it.each([
-    ['package reporting builder', packageSource],
-    ['server reporting builder', serverSource],
-  ])('%s routes regular roots and tenant joins through tenantDb', (_label, source) => {
-    expect(source).toMatch(/import \{[^}]*tenantDb[^}]*\} from '@alga-psa\/db';/s);
-    expect(source).toContain('return tenantDb(trx, tenant).table(queryDef.table);');
-    expect(source).toContain('return tenantDb(trx, tenant).tenantJoin(');
-    expect(source).toContain('private static isTenantScopeFilter(');
-    expect(source).toContain('private static isTenantEqualityJoinCondition(');
+  it.each([['package reporting builder', packageSource]])(
+    '%s routes regular roots and tenant joins through tenantDb',
+    (_label, source) => {
+      expect(source).toMatch(/import \{[^}]*tenantDb[^}]*\} from '@alga-psa\/db';/s);
+      expect(source).toContain('return tenantDb(trx, tenant).table(queryDef.table);');
+      expect(source).toContain('return tenantDb(trx, tenant).tenantJoin(');
+      expect(source).toContain('private static isTenantScopeFilter(');
+      expect(source).toContain('private static isTenantEqualityJoinCondition(');
 
-    expect(source).not.toContain('let query = trx(queryDef.table);');
-    expect(source).not.toContain('this.applyJoin(query, join);');
-  });
+      expect(source).not.toContain('let query = trx(queryDef.table);');
+      expect(source).not.toContain('this.applyJoin(query, join);');
+    },
+  );
 
-  it.each([
-    ['package reporting builder', packageSource],
-    ['server reporting builder', serverSource],
-  ])('%s routes raw SQL tenant-table placeholders through tenantDb', (_label, source) => {
-    expect(source).toContain('parseTableExpression');
-    expect(source).toContain('getTenantTableScope');
-    expect(source).toContain("placeholder.startsWith('tenant_table:')");
-    expect(source).toContain("tenantDb(trx, tenant)");
-    expect(source).toContain(".table(tableExpression)");
-    expect(source).toContain(".select('*')");
-    expect(source).toContain('.toSQL()');
+  it.each([['package reporting builder', packageSource]])(
+    '%s routes raw SQL tenant-table placeholders through tenantDb',
+    (_label, source) => {
+      expect(source).toContain('parseTableExpression');
+      expect(source).toContain('getTenantTableScope');
+      expect(source).toContain("placeholder.startsWith('tenant_table:')");
+      expect(source).toContain("tenantDb(trx, tenant)");
+      expect(source).toContain(".table(tableExpression)");
+      expect(source).toContain(".select('*')");
+      expect(source).toContain('.toSQL()');
+    },
+  );
+
+  it('is the only report query builder left in the repo', () => {
+    expect(existsSync(new URL('../../../../../../server/src/lib/reports', import.meta.url))).toBe(false);
   });
 
   it('expands raw SQL tenant-table placeholders as derived tenant-scoped tables in binding order', () => {

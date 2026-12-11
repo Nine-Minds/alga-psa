@@ -1,3 +1,4 @@
+import type { BrandAttributionStripOptions } from './brandAssets';
 import { classifyTenantTemplate, copiedFromSystemRowFor, type CopiedFromTemplates } from './classifyTenantTemplate';
 import { planEmailBrandingApply } from './planEmailBrandingApply';
 import type {
@@ -35,9 +36,11 @@ export interface EmailBrandingPreviewInput {
   language: string;
   /** Preview the forced rebuild instead of the palette-only pass. */
   overwrite?: boolean;
-  decorate?: (html: string) => string;
+  decorate?: (html: string, options?: BrandAttributionStripOptions) => string;
   /** Client template name -> the template its tenant rows were copied from at a split. */
   copiedFrom?: CopiedFromTemplates | null;
+  /** Stock rows a template used to ship, by `(name, language)`. */
+  supersededSystemRowsFor?: (name: string, language: string) => readonly { subject: string; html_content: string }[];
 }
 
 /**
@@ -54,7 +57,10 @@ export interface EmailBrandingPreviewInput {
  * the one input the planner can say nothing about.
  */
 export function previewEmailBrandingApply(input: EmailBrandingPreviewInput): EmailBrandingPreview | null {
-  const { systemRows, tenantRows, target, appliedPalette, name, language, overwrite, decorate, copiedFrom } = input;
+  const {
+    systemRows, tenantRows, target, appliedPalette, name, language, overwrite, decorate, copiedFrom,
+    supersededSystemRowsFor,
+  } = input;
 
   const systemRow = systemRows.find((row) => row.name === name && row.language_code === language);
   if (!systemRow) return null;
@@ -66,6 +72,7 @@ export function previewEmailBrandingApply(input: EmailBrandingPreviewInput): Ema
     systemRow,
     appliedPalette: appliedPalette ?? null,
     copiedFromSystemRow: copiedFromSystemRowFor(systemRows, copiedFrom, name, language),
+    supersededSystemRows: supersededSystemRowsFor?.(name, language),
   });
 
   const plan = planEmailBrandingApply({
@@ -74,6 +81,7 @@ export function previewEmailBrandingApply(input: EmailBrandingPreviewInput): Ema
     target,
     appliedPalette,
     copiedFrom,
+    supersededSystemRowsFor,
     scope: {
       names: [name],
       languages: [language],

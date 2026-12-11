@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generateOccurrences, applyTimeToDate } from '@alga-psa/shared/utils/recurrenceUtils';
+import { generateOccurrences, applyTimeToDate, rescheduleScheduleSeries, scheduleRecurrenceAnchorWeekday } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IScheduleEntry, IRecurrencePattern } from '@alga-psa/types';
 
 /**
@@ -638,6 +638,17 @@ describe('time-zone anchored series', () => {
     ]);
   });
 
+  it('keeps the stored first start exactly once in a repeated DST hour', () => {
+    const start = new Date('2026-11-01T06:30:00.123Z'); // 1:30 a.m. after the clocks fall back
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: start,
+      recurrence_pattern: makePattern({ startDate: start, count: 2, timeZone: 'America/New_York' }),
+    });
+    expect(generateOccurrences(entry, start, new Date('2026-11-02T12:00:00Z'), { includeMaster: true }))
+      .toEqual([start, new Date('2026-11-02T06:30:00.123Z')]);
+  });
+
   it('honours exceptions on a zoned series', () => {
     const entry = nyEntry();
     entry.recurrence_pattern!.exceptions = [new Date('2026-12-03T00:00:00Z')];
@@ -651,6 +662,23 @@ describe('time-zone anchored series', () => {
       '2026-11-05',
       '2027-01-07',
     ]);
+  });
+
+  it('moves a legacy exclusion across UTC midnight without excluding the next slot', () => {
+    const first = new Date('2027-03-10T00:30:00Z');
+    const original = {
+      scheduled_start: first,
+      is_all_day: false,
+      recurrence_pattern: makePattern({
+        startDate: first, count: 3, timeZone: 'America/New_York',
+        exceptions: [new Date('2027-03-11T00:00:00Z')],
+      }),
+    };
+    const movedStart = new Date('2027-03-09T23:30:00Z');
+    const moved = rescheduleScheduleSeries(original, first, { ...original, scheduled_start: movedStart });
+    expect(generateOccurrences(
+      { ...original, ...moved }, movedStart, new Date('2027-03-12T00:00:00Z'), { includeMaster: true },
+    )).toEqual([movedStart, new Date('2027-03-11T23:30:00Z')]);
   });
 
   it('clamps an unbounded zoned series to the requested window', () => {
@@ -670,5 +698,34 @@ describe('time-zone anchored series', () => {
     });
 
     expect(result.length).toBeGreaterThan(0);
+  });
+
+  it('computes the anchor weekday in the series calendar across UTC midnight and all-day boundaries', () => {
+    // 2027-03-08T03:15:00Z is Monday in UTC, but Sunday 2027-03-07 22:15 in America/New_York.
+    const instant = new Date('2027-03-08T03:15:00Z');
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: instant,
+        is_all_day: false,
+        recurrence_pattern: makePattern({ startDate: instant, frequency: 'weekly', interval: 2, timeZone: 'America/New_York' }),
+      })
+    ).toBe(6); // Sunday
+
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: instant,
+        is_all_day: false,
+        recurrence_pattern: makePattern({ startDate: instant, frequency: 'weekly', interval: 2, timeZone: 'UTC' }),
+      })
+    ).toBe(0); // Monday
+
+    // All-day anchor uses UTC calendar date regardless of host TZ.
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: new Date('2027-03-07T00:00:00Z'),
+        is_all_day: true,
+        recurrence_pattern: makePattern({ startDate: new Date('2027-03-07T00:00:00Z'), frequency: 'weekly', interval: 2 }),
+      })
+    ).toBe(6); // Sunday
   });
 });

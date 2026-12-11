@@ -741,6 +741,7 @@
       "pauseTitle": "Actif : les nouveaux événements lancent des exécutions. Cliquez pour le mettre en pause.",
       "pausedBadge": "En pause",
       "activeBadge": "Actif",
+      "autoPausedTitle": "Mis en pause automatiquement après {{rate}} % d’échecs ({{failed}} exécutions sur {{finished}}). Cliquez pour l’activer.",
       "runPausedReason": "En pause : reprenez le workflow pour l’exécuter.",
       "pauseTitleDate": "Actif : les exécutions démarrent aux dates surveillées par ce workflow. Cliquez pour le mettre en pause.",
       "resumeTitleDate": "En pause : les dates surveillées ne lancent pas d’exécutions. Cliquez pour l’activer.",
@@ -1100,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Suspendre ou reprendre la maintenance",
         "description": "Suspendre ou reprendre un plan de maintenance."
+      },
+      "assets.find": {
+        "label": "Rechercher des actifs",
+        "description": "Sélectionner les appareils qui remplissent une condition : correctifs en attente, correctifs en échec, statut de l'agent, dernière connexion trop ancienne, temps depuis le dernier redémarrage, garantie, utilisation du disque ou statut de l'antivirus."
       }
     },
     "validation": {
@@ -1287,6 +1292,10 @@
           "label": "Ticket",
           "description": "Actions de ticket"
         },
+        "asset": {
+          "label": "Actif",
+          "description": "Sélectionner les appareils qui remplissent une condition, par exemple des correctifs en attente ou une dernière connexion trop ancienne."
+        },
         "contact": {
           "label": "Contact",
           "description": "Actions de contact"
@@ -1314,6 +1323,10 @@
         "crm": {
           "label": "CRM",
           "description": "Actions CRM"
+        },
+        "activities": {
+          "label": "Activités",
+          "description": "Résoudre les groupes d’activités des utilisateurs et y classer des activités telles que des tickets."
         },
         "transform": {
           "label": "Transformer",
@@ -1399,6 +1412,7 @@
       "autoPauseFailureRate": "Mise en pause automatique sur taux d'échec",
       "failureRateThreshold": "Seuil de taux d'échec",
       "minRunsBeforeAutoPause": "Exécutions minimum avant mise en pause automatique",
+      "autoPausedNotice": "Mis en pause automatiquement après {{rate}} % d’échecs ({{failed}} exécutions sur {{finished}}).",
       "resizeHint": "Faites glisser pour redimensionner. Double-cliquez pour élargir ou rétrécir."
     },
     "trigger": {

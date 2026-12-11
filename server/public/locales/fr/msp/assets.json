@@ -165,7 +165,9 @@
       "assignedTo": "Attribué à",
       "manufacturer": "Fabricant",
       "model": "Modèle",
-      "group": "Groupe"
+      "group": "Groupe",
+      "importSource": "Source d’importation",
+      "moreImportSources": "+{{count}} de plus"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Rechercher par nom, étiquette ou numéro de série",
+      "searchPlaceholder": "Rechercher par nom, étiquette, numéro de série ou identifiant source",
       "reset": "Réinitialiser",
       "status": "Statut",
       "type": "Taper",
@@ -228,13 +230,16 @@
         "missing": "Dernier audit : manquant",
         "never": "Jamais audité",
         "stale": "Aucun audit depuis 90 jours"
-      }
+      },
+      "sourceIdPlaceholder": "Identifiant source",
+      "sourceIdLabel": "Filtrer par identifiant source"
     },
     "activeFilters": {
       "status": "Statut : {{value}}",
       "type": "Tapez : {{value}}",
       "client": "Client : {{value}}",
-      "agent": "Agent : {{value}}"
+      "agent": "Agent : {{value}}",
+      "sourceId": "Identifiant source : {{value}}"
     },
     "types": {
       "workstation": "Poste de travail",
@@ -253,7 +258,8 @@
       "agent_status": "statut d'agent",
       "client_name": "nom du client",
       "location": "emplacement",
-      "actions": "actes"
+      "actions": "actes",
+      "import_source": "source d’importation"
     },
     "print": {
       "title": "Actifs",
@@ -418,7 +424,8 @@
       "assignedTo": "Attribué à",
       "group": "Groupe",
       "groupSharedWorkspace": "{{name}} · poste partagé",
-      "groupBundle": "{{name}} · lot"
+      "groupBundle": "{{name}} · lot",
+      "importedFrom": "Importé depuis"
     },
     "typeDetails": {
       "workstation": "Détails du poste de travail",
@@ -1826,6 +1833,9 @@
     "antivirus": "Antivirus",
     "pendingPatches": "Correctifs en attente",
     "failedPatches": "Correctifs en échec",
+    "vulnerabilities": "Vulnérabilités",
+    "vulnerabilitiesCritical": "{{count}} critiques",
+    "vulnerabilitiesOther": "+{{count}} autres",
     "lastScan": "Dernière analyse",
     "agentVersion": "Agent",
     "noRelated": "Lié à aucun autre actif.",
@@ -1866,7 +1876,8 @@
     "sharedWorkspace": "Espace partagé",
     "sharedWorkspaceValue": "{{name}} · {{count}} personnes",
     "billingProfile": "Profil de facturation",
-    "lastAudited": "Dernier audit"
+    "lastAudited": "Dernier audit",
+    "importedFrom": "Importé depuis"
   },
   "assetTimeline": {
     "title": "Chronologie",
@@ -1996,6 +2007,10 @@
       "tagAlreadyExists": "Cette étiquette d’actif est déjà utilisée ou réservée. Scannez-la pour retrouver l’actif existant ou saisissez une autre étiquette.",
       "notFoundRefresh": "Actif introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "ticketNotFound": "Ticket introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
+      "teamLeadNotFound": "L’équipe sélectionnée n’a pas de responsable. Choisissez une autre équipe ou désignez d’abord un responsable.",
+      "teamNotFound": "Équipe introuvable. Elle a peut-être été supprimée. Veuillez actualiser la page et réessayer.",
+      "assigneeInvalid": "Un ou plusieurs agents sélectionnés ne peuvent pas être affectés. Choisissez des agents internes actifs et réessayez.",
+      "assigneeOutOfScope": "Cela laisserait un technicien informatique client sur une tâche hors de son périmètre. Ces techniciens travaillent uniquement sur les tickets de leur propre client, dans les tableaux partagés avec eux.",
       "alreadyLinkedToTicket": "Cet actif est déjà lié au ticket.",
       "clientNotFound": "Client introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "maintenanceNotFound": "Planning de maintenance introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",

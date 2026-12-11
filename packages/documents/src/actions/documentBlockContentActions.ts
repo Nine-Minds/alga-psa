@@ -19,7 +19,9 @@ import {
   documentActionErrorFrom,
   type DocumentActionError,
 } from './documentActionErrors';
+import { assertEntityAssociationAllowed, type AssociationEntityType } from '../lib/entityAssociationPolicy';
 import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
+import { seatHomeClientForUnattachedDocument } from '../lib/seatDocumentHome';
 
 interface BlockContentInput {
   block_data: any; // JSON data from block editor
@@ -36,10 +38,11 @@ interface DocumentBlockContent {
 
 interface CreateBlockDocumentInput extends BlockContentInput {
   document_name: string;
-  user_id: string;
+  /** @deprecated Compatibility only; must match the authenticated principal. */
+  user_id?: string;
   type_id?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+  entityType?: AssociationEntityType;
   folder_path?: string | null;
 }
 
@@ -91,6 +94,22 @@ export const createBlockDocument = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
+  if (input.user_id !== undefined && input.user_id !== user.user_id) {
+    return permissionError('Permission denied: Cannot create documents for another user', 'documents:errors.permissions.create');
+  }
+  if (Boolean(input.entityId) !== Boolean(input.entityType)) {
+    return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
+  }
+  try {
+    if (input.entityId && input.entityType) {
+      await assertEntityAssociationAllowed(knex, tenant, user, input.entityType, input.entityId);
+    }
+  } catch (error) {
+    const expectedError = documentActionErrorFrom(error);
+    if (expectedError) return expectedError;
+    throw error;
+  }
+
   try {
     let createdAssociation:
       | { documentId: string; entityId: string; entityType: string; associationId: string }
@@ -109,18 +128,34 @@ export const createBlockDocument = withAuth(async (
       })) {
         return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
       }
+      // A seat technician's unattached document is filed under their own client, client-visible, so their seat's
+      // read rules serve it back to them (see `seatHomeClientForUnattachedDocument`).
+      const seatClientId = input.entityId || input.entityType
+        ? null
+        : await seatHomeClientForUnattachedDocument(trx, tenant, user, {});
+      if (seatClientId && !await isDocumentAssociationCreateAllowed(trx, {
+        tenant,
+        user,
+        targets: [{ entityType: 'client', entityId: seatClientId }],
+      })) {
+        return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
+      }
+      const associationTarget = input.entityId && input.entityType
+        ? { entityId: input.entityId, entityType: input.entityType }
+        : seatClientId ? { entityId: seatClientId, entityType: 'client' } : null;
       const documentId = uuidv4();
 
       // Create the document directly in the transaction
       const documentData: IDocument = {
         document_id: documentId,
         document_name: input.document_name,
-        user_id: input.user_id || user.user_id,
-        created_by: input.user_id || user.user_id,
+        user_id: user.user_id,
+        created_by: user.user_id,
         tenant,
         type_id: input.type_id || null,
         folder_path: input.folder_path === null ? undefined : input.folder_path,
-        order_number: 0
+        order_number: 0,
+        ...(seatClientId ? { is_client_visible: true } : {}),
       };
 
       const documentResult = await Document.insert(trx, documentData);
@@ -138,19 +173,19 @@ export const createBlockDocument = withAuth(async (
         })
         .returning('content_id');
 
-      // If entity information is provided, create association
-      if (input.entityId && input.entityType) {
+      // If entity information is provided (or the seat technician's own client applies), create association
+      if (associationTarget) {
         const associationData: IDocumentAssociationInput = {
           document_id: documentResult.document_id,
-          entity_id: input.entityId,
-          entity_type: input.entityType,
+          entity_id: associationTarget.entityId,
+          entity_type: associationTarget.entityType as IDocumentAssociationInput['entity_type'],
           tenant
         };
         const created = await DocumentAssociation.create(trx, associationData);
         createdAssociation = {
           documentId: documentResult.document_id,
-          entityId: input.entityId,
-          entityType: input.entityType,
+          entityId: associationTarget.entityId,
+          entityType: associationTarget.entityType,
           associationId: created.association_id,
         };
       }
@@ -192,7 +227,7 @@ export const createBlockDocument = withAuth(async (
     // After transaction commits successfully, publish event for mention notifications
     const dbUser = await tenantScopedTable(knex, 'users', tenant)
       .select('first_name', 'last_name')
-      .where({ user_id: input.user_id || user.user_id })
+      .where({ user_id: user.user_id })
       .first();
 
     const authorName = dbUser ? `${dbUser.first_name} ${dbUser.last_name}` : 'Unknown User';
@@ -205,7 +240,7 @@ export const createBlockDocument = withAuth(async (
           tenantId: tenant,
           documentId: result.document_id,
           documentName: result.document_name,
-          userId: input.user_id || user.user_id,
+          userId: user.user_id,
           content: typeof result.block_data === 'string' ? result.block_data : JSON.stringify(result.block_data)
         }
       });
@@ -218,7 +253,7 @@ export const createBlockDocument = withAuth(async (
     await publishDocumentUpdatedSearchEvent(
       tenant,
       result.document_id,
-      input.user_id || user.user_id,
+      user.user_id,
       ['document_name', 'content'],
       'createBlockDocument',
     );

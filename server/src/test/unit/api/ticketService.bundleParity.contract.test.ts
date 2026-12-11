@@ -43,6 +43,20 @@ describe('TicketService bundle parity with the web update action', () => {
     expect(update).toContain('workflow fields are locked');
   });
 
+  it('keeps the model-level implicit team gate in step without importing the tickets package', () => {
+    // The model enforces the same lock for a team-only patch that resolves a
+    // principal. It lives in shared/, which may not import @alga-psa/tickets
+    // (shared -> tickets is a dependency cycle), so it repeats the mode literal
+    // instead of calling isChildWorkflowLocked. Both must say sync_updates.
+    const sharedRule = readSource('../../../../../packages/tickets/src/lib/bundleWorkflowLock.ts');
+    const modelGate = readSource('../../../../../shared/lib/tickets/assertImplicitTeamAssignmentUnlocked.ts');
+
+    expect(sharedRule).toContain("settings?.mode === 'sync_updates'");
+    expect(modelGate).toContain("masterSettings?.mode === 'sync_updates'");
+    expect(modelGate).not.toContain("from '@alga-psa/tickets");
+    expect(modelGate).not.toContain('packages/tickets');
+  });
+
   it('cascades master updates to children through the shared propagation engine', () => {
     const update = methodBody(service, 'async update(id: string, data: UpdateTicketData', 'private withDescriptionHtml');
     // REST shares the single propagation engine with the web action. The older

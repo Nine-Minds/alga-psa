@@ -5,10 +5,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createInstance, type i18n } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ARCHIVE_ALLOWED_AUDIENCES, ARCHIVE_EVIDENCE_CLASSES, classifyArchiveCandidate, coManagedArchiveManifestHash } from '@alga-psa/co-managed';
 
 const actions = vi.hoisted(() => ({ list: vi.fn(), history: vi.fn() }));
+// The open record lives in `?record=`: a tiny router whose push updates the search params the component reads.
+const nav = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const state = { search: '' };
+  return {
+    state, listeners,
+    set(search: string) { state.search = search; for (const l of listeners) l(); },
+    push: vi.fn((href: string) => { const q = href.indexOf('?'); nav.set(q >= 0 ? href.slice(q + 1) : ''); }),
+  };
+});
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    usePathname: () => '/msp/co-managed/archive',
+    useRouter: () => ({ push: nav.push, replace: nav.push, back: vi.fn(), refresh: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(
+      (l: () => void) => { nav.listeners.add(l); return () => { nav.listeners.delete(l); }; }, () => nav.state.search, () => nav.state.search)),
+  };
+});
 vi.mock('@/lib/actions/coManagedArchiveActions', () => ({ listCoManagedArchiveSummaries: actions.list, getCoManagedArchive: actions.history }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const formatters = { formatDate: (d: Date) => d.toISOString().slice(0, 10) };
@@ -28,7 +47,7 @@ const packs = Object.fromEntries(LOCALES.map(locale => [locale, JSON.parse(fs.re
 let translations: i18n;
 const missingKeys: string[] = [];
 beforeEach(async () => {
-  actions.list.mockReset(); actions.history.mockReset();
+  actions.list.mockReset(); actions.history.mockReset(); nav.push.mockClear(); nav.set('');
   missingKeys.length = 0;
   translations = createInstance();
   await translations.init({
@@ -62,13 +81,78 @@ describe('CoManagedArchive (A2)', () => {
       retentionFailures: [{ evidenceId: 'e1', attachmentId: '55555555-5555-4555-8555-555555555555', status: 'retention_failed', reason: 'source_download_failed' }] } });
     const { container } = render(<CoManagedArchive />);
     fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+    expect(nav.push).toHaveBeenCalledWith(`/msp/co-managed/archive?record=${OP}`);
     expect(await screen.findByText('shared with IT')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Acme Corp' })).toBeInTheDocument();
     expect(screen.getByText('report.pdf').getAttribute('href')).toBe('/api/co-management/archive-files/44444444-4444-4444-8444-444444444444');
     expect(screen.getByText(/Private to the customer/)).toBeInTheDocument();
     expect(screen.getByText(/After the relationship ended/)).toBeInTheDocument();
-    expect(screen.getByText(/Attachment not retained: Source attachment could not be downloaded/)).toBeInTheDocument();
+    expect(screen.getByText('Source attachment could not be downloaded (1)')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/CUSTOMER-PRIVATE|POST-CUTOFF/);
     await waitFor(() => expect(actions.history).toHaveBeenCalledWith({ operationId: OP, page: 0 }));
+  });
+
+  it('the open record follows the URL: browser Back (the param going away) returns to the list', async () => {
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockResolvedValue({ ok: true, history: { archive: summary, nextPage: null, files: [], exclusions: [], retentionFailures: [],
+      entries: [{ id: 'e1', kind: 'ticket_handoff', event: 'recorded', occurredAt: '2026-10-01T00:00:00.000Z', audience: 'shared_it', note: 'escalated', markdown: null, deleted: false,
+        resource: { id: 'r1', type: 'ticket', ticketNumber: 'TIC-7', title: 'Printer' } }] } });
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    expect(await screen.findByText('escalated')).toBeInTheDocument();
+    expect(screen.getByText('TIC-7')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Printer' })).toBeInTheDocument();
+    act(() => nav.set(''));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Co-managed archive' })).toBeInTheDocument();
+    expect(screen.queryByText('escalated')).not.toBeInTheDocument();
+  });
+
+  it('a record that cannot be read is reported as not found, not as a permission problem', async () => {
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockResolvedValue({ ok: false, reason: 'denied' });
+    nav.set('record=99999999-9999-4999-8999-999999999999');
+    render(<CoManagedArchive />);
+    expect(await screen.findByText('Archive record not found')).toBeInTheDocument();
+    expect(screen.queryByText(/do not have permission/)).not.toBeInTheDocument();
+  });
+
+  it('a record read that throws shows a load error instead of spinning', async () => {
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockRejectedValue(new Error('boom'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    expect(await screen.findByText(/The archive could not be loaded/)).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  it('a failed Load more keeps the record on screen and reports the error beside it', async () => {
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockResolvedValueOnce({ ok: true, history: { archive: summary, nextPage: 1, files: [], exclusions: [], retentionFailures: [],
+      entries: [{ id: 'e1', kind: 'ticket_handoff', event: 'recorded', occurredAt: '2026-10-01T00:00:00.000Z', audience: 'shared_it', note: 'kept record', markdown: null, deleted: false,
+        resource: { id: 'r1', type: 'ticket', ticketNumber: 'TIC-1', title: 'One' } }] } })
+      .mockRejectedValueOnce(new Error('boom'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText(/The archive could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByText('kept record')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  it('switching records never shows the previous record under the new URL', async () => {
+    const other = '99999999-9999-4999-8999-999999999999';
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockResolvedValueOnce({ ok: true, history: { archive: summary, nextPage: null, files: [], exclusions: [], retentionFailures: [],
+      entries: [{ id: 'e1', kind: 'ticket_handoff', event: 'recorded', occurredAt: '2026-10-01T00:00:00.000Z', audience: 'shared_it', note: 'first record', markdown: null, deleted: false,
+        resource: { id: 'r1', type: 'ticket', ticketNumber: 'TIC-1', title: 'One' } }] } })
+      .mockReturnValueOnce(new Promise(() => {}));
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    expect(await screen.findByText('first record')).toBeInTheDocument();
+    act(() => nav.set(`record=${other}`));
+    await waitFor(() => expect(screen.queryByText('first record')).not.toBeInTheDocument());
   });
 
   it('a refused reader sees a denial, not an empty archive', async () => {
@@ -89,12 +173,12 @@ describe('CoManagedArchive (A2)', () => {
     } });
     render(<CoManagedArchive />);
     fireEvent.click(await screen.findByRole('button', { name: packs[locale].archive.open }));
-    await screen.findByRole('button', { name: packs[locale].archive.back });
+    await screen.findByRole('link', { name: packs[locale].archive.backToList });
     expect(missingKeys).toEqual([]);
     const archive = packs[locale].archive;
-    expect(screen.getByRole('heading', { name: archive.retentionFailuresHeading })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: archive.notRetainedHeading })).toBeInTheDocument();
     for (const reason of [archive.reason.downloadFailed, archive.reason.integrityFailed]) {
-      expect(screen.getByText(archive.retentionFailed.replace('{{reason}}', reason))).toBeInTheDocument();
+      expect(screen.getByText(archive.notRetained.records.replace('{{reason}}', reason).replace('{{total}}', '1'))).toBeInTheDocument();
     }
   });
 });

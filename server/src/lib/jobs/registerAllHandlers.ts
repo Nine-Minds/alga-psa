@@ -19,7 +19,12 @@ import {
   GENERATE_DOCUMENT_PREVIEWS_JOB,
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import {
+  handleMigrationPrepareJob,
+  MigrationPrepareJobData,
+} from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -49,6 +54,11 @@ import {
   finalizeLinkAcceptedQuoteHandler,
   FinalizeLinkAcceptedQuoteJobData,
 } from './handlers/finalizeLinkAcceptedQuoteHandler';
+import {
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  quoteDecisionMspNotificationHandler,
+  QuoteDecisionMspNotificationJobData,
+} from './handlers/quoteDecisionMspNotificationHandler';
 import { opportunityDisciplineHandler, OpportunityDisciplineJobData } from './handlers/opportunityDisciplineHandler';
 import { opportunityWeeklyDigestHandler, OpportunityWeeklyDigestJobData } from './handlers/opportunityWeeklyDigestHandler';
 import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './handlers/opportunityGeneratorsHandler';
@@ -423,6 +433,17 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  JobHandlerRegistry.register<QuoteDecisionMspNotificationJobData & BaseJobData>(
+    {
+      name: QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+      handler: async (_jobId, data) => {
+        await quoteDecisionMspNotificationHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+    },
+    registerOpts
+  );
+
   JobHandlerRegistry.register<OpportunityDisciplineJobData & BaseJobData>(
     {
       name: 'opportunity-discipline',
@@ -469,6 +490,23 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // AMP migration preparation: convert, validate and store a job's package.
+  // The CPU-bound half runs in a worker thread inside this handler, so a
+  // pg-boss host keeps answering health checks while it works. Retries are
+  // safe: an already-prepared job is a no-op and a crashed one restarts from
+  // its stored source files.
+  JobHandlerRegistry.register<MigrationPrepareJobData & BaseJobData>(
+    {
+      name: MIGRATION_PREPARE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPrepareJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
+    },
+    registerOpts
+  );
+
   // AMP migration apply handler. Retries are safe by construction: the
   // identity ledger skips every record already applied under its source key.
   JobHandlerRegistry.register<MigrationApplyJobData & BaseJobData>(
@@ -478,7 +516,8 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 3600000, // 1 hour for large packages
+      timeoutMs: 60 * 60 * 1000, // preserve the Community pg-boss expiry
+      workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
   );
@@ -1059,6 +1098,7 @@ export function getAvailableJobHandlers(): string[] {
     'invoice_zip',
     'invoice_email',
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
     // Credits
     'expired-credits',

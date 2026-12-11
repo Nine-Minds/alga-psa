@@ -741,6 +741,7 @@
       "pauseTitle": "Aktywny: nowe zdarzenia rozpoczynają uruchomienia. Kliknij, aby wstrzymać.",
       "pausedBadge": "Wstrzymany",
       "activeBadge": "Aktywny",
+      "autoPausedTitle": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień). Kliknij, aby aktywować.",
       "runPausedReason": "Wstrzymany: wznów workflow, aby go uruchomić.",
       "pauseTitleDate": "Aktywny: uruchomienia rozpoczynają się w datach śledzonych przez ten workflow. Kliknij, aby wstrzymać.",
       "resumeTitleDate": "Wstrzymany: śledzone daty nie rozpoczynają uruchomień. Kliknij, aby aktywować.",
@@ -1047,6 +1048,10 @@
         "label": "Wstrzymaj lub wznów konserwację",
         "description": "Wstrzymaj lub wznów plan konserwacji."
       },
+      "assets.find": {
+        "label": "Wyszukaj zasoby",
+        "description": "Wybierz urządzenia spełniające warunek: oczekujące aktualizacje, nieudane aktualizacje, status agenta, przestarzałe ostatnie połączenie, czas od ostatniego ponownego uruchomienia, gwarancja, wykorzystanie dysku lub status antywirusa."
+      },
       "ai": {
         "infer": {
           "label": "Wnioskuj ustrukturyzowane dane wyjściowe",
@@ -1287,6 +1292,10 @@
           "label": "Zgłoszenie",
           "description": "Akcje zgłoszenia"
         },
+        "asset": {
+          "label": "Zasób",
+          "description": "Wybierz urządzenia spełniające warunek, na przykład oczekujące aktualizacje lub przestarzałe ostatnie połączenie."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Akcje kontaktu"
@@ -1314,6 +1323,10 @@
         "crm": {
           "label": "CRM",
           "description": "Akcje CRM"
+        },
+        "activities": {
+          "label": "Aktywności",
+          "description": "Rozpoznawaj grupy aktywności użytkowników i przypisuj do nich aktywności, takie jak zgłoszenia."
         },
         "transform": {
           "label": "Przekształć",
@@ -1399,6 +1412,7 @@
       "autoPauseFailureRate": "Automatyczna pauza przy wskaźniku błędów",
       "failureRateThreshold": "Próg wskaźnika błędów",
       "minRunsBeforeAutoPause": "Minimalna liczba uruchomień przed automatyczną pauzą",
+      "autoPausedNotice": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień).",
       "resizeHint": "Przeciągnij, aby zmienić rozmiar. Kliknij dwukrotnie, aby poszerzyć lub zwęzić."
     },
     "trigger": {

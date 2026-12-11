@@ -23,6 +23,21 @@ import { createTenantKnex, runWithTenant } from '../../db';
  * the unified IJobRunner interface. It maintains backward compatibility
  * with existing job handlers while enabling the abstraction layer.
  */
+/**
+ * pg-boss expires a job after 15 minutes by default and hands it to another
+ * worker, which is fine for a job that cannot outlive that and wrong for one
+ * that can: `migration_prepare` converts for hours, and a re-queued attempt
+ * beside the live one would convert the same sources twice. A handler that
+ * declares a longer `timeoutMs` gets it as its expiry; nothing gets less than
+ * pg-boss's own default, so no existing job is cut shorter than it is today.
+ */
+const PGBOSS_DEFAULT_EXPIRY_MS = 15 * 60 * 1000;
+
+function expiryFor(handler: JobHandlerConfig<any> | undefined): { expireInSeconds: number } | Record<string, never> {
+  const declared = handler?.timeoutMs ?? 0;
+  return declared > PGBOSS_DEFAULT_EXPIRY_MS ? { expireInSeconds: Math.ceil(declared / 1000) } : {};
+}
+
 export class PgBossJobRunner implements IJobRunner {
   private static instance: PgBossJobRunner | null = null;
   private boss: PgBoss;
@@ -265,7 +280,7 @@ export class PgBossJobRunner implements IJobRunner {
     const externalId = await this.boss.send(jobName, {
       ...data,
       jobServiceId: jobRecord.jobId,
-    });
+    }, expiryFor(this.handlers.get(jobName)));
 
     // Update job record with external ID
     if (externalId) {

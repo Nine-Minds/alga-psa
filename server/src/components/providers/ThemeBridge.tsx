@@ -6,6 +6,7 @@ import { MantineProvider } from '@mantine/core';
 import { Theme } from '@radix-ui/themes';
 import { useTheme } from 'next-themes';
 import { usePathname } from 'next/navigation';
+import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 
 type ThemeBridgeProps = {
   children: ReactNode;
@@ -14,7 +15,7 @@ type ThemeBridgeProps = {
 export function ThemeBridge({ children }: ThemeBridgeProps) {
   const { resolvedTheme } = useTheme();
   const pathname = usePathname();
-  const isMspSignIn = pathname === '/auth/msp/signin';
+  const showBeforeMount = pathname === '/auth/msp/signin' || isDirectoryListRoute(pathname ?? '');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
@@ -22,32 +23,22 @@ export function ThemeBridge({ children }: ThemeBridgeProps) {
   const appearance = resolvedTheme === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
+    if (!resolvedTheme) return;
     const root = document.documentElement;
     root.setAttribute('data-theme', appearance);
-    // Ensure the class on <html> matches the resolved theme.
     root.classList.remove('light', 'dark');
     root.classList.add(appearance);
     root.style.colorScheme = appearance;
-  }, [appearance]);
+  }, [appearance, resolvedTheme]);
 
-  // Until next-themes has resolved, hide content to prevent light-mode flash.
-  // The body background is handled by CSS vars that next-themes' blocking script
-  // already set via the .dark/.light class on <html>.
-  if (!mounted && !isMspSignIn) {
-    return (
-      <div style={{ visibility: 'hidden' }}>
-        <MantineProvider forceColorScheme="light">
-          <Theme appearance="light">
-            {children}
-          </Theme>
-        </MantineProvider>
-      </div>
-    );
-  }
-
+  // The next-themes script applies the root class before the first paint. Keep
+  // the same provider tree while the component libraries adopt that scheme.
   return (
-    <MantineProvider forceColorScheme={appearance}>
-      <Theme appearance={appearance}>
+    <MantineProvider forceColorScheme={mounted ? appearance : 'light'}>
+      <Theme
+        appearance={mounted ? appearance : showBeforeMount ? 'inherit' : 'light'}
+        style={!mounted && !showBeforeMount ? { visibility: 'hidden' } : undefined}
+      >
         {children}
       </Theme>
     </MantineProvider>

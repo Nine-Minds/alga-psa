@@ -14,10 +14,9 @@ const EMERALD = '00000000-0000-4000-8000-000000000002';
 const KANSAS = '00000000-0000-4000-8000-000000000003';
 const checker = vi.fn(async () => false);
 
-describe('production release tenant targeting (co-managed)', () => {
+describe('production capability decisions (co-managed)', () => {
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE', `${OZ}, ${EMERALD}`);
     vi.stubEnv('FORCE_CAPABILITIES', '');
     vi.stubEnv('DISABLE_FEATURE_FLAGS', 'false');
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
@@ -34,28 +33,28 @@ describe('production release tenant targeting (co-managed)', () => {
     vi.unstubAllEnvs();
   });
 
+  // Co-managed shipped with 2.0: the gate carries no release flag, so entitlement and participation
+  // alone decide and no tenant targeting (or PostHog call) takes part in the answer.
   it.each([
-    [OZ, true, true, true],
-    [EMERALD, true, false, false],
-    [KANSAS, false, false, false],
-  ])('keeps server and browser bootstrap aligned for %s', async (tenantId, flag, admitted, served) => {
+    [OZ, true, true],
+    [EMERALD, false, false],
+    [KANSAS, false, false],
+  ])('keeps server and browser bootstrap aligned for %s', async (tenantId, admitted, served) => {
     expect(await evaluateCapability('co-managed', tenantId)).toMatchObject({ admitted, served, forced: null });
     expect(await resolveCapabilityBootstrap(tenantId)).toEqual({
-      'release-v2-0-feature': flag,
       'capability:co-managed': served,
       'capability:co-managed:admit': admitted,
-      // No seat resolver is registered here: the seat capability stays closed on the same flag.
+      // No seat resolver is registered here: the seat capability stays closed.
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
     });
     expect(checker).not.toHaveBeenCalled();
   });
 
-  it('keeps the kill switch above the release override and participation', async () => {
+  it('keeps the kill switch above eligibility and participation', async () => {
     vi.stubEnv('FORCE_CAPABILITIES', 'co-managed:off');
     expect(await evaluateCapability('co-managed', OZ)).toMatchObject({ admitted: false, served: false, forced: 'off' });
     expect(await resolveCapabilityBootstrap(OZ)).toEqual({
-      'release-v2-0-feature': true,
       'capability:co-managed': false,
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
@@ -69,30 +68,8 @@ describe('production release tenant targeting (co-managed)', () => {
     expect(checker).toHaveBeenCalledWith('knowledge-base', { tenantId: KANSAS });
   });
 
-  it('defers to PostHog when no override is configured', async () => {
-    vi.stubEnv('FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE', undefined);
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { tenantId: OZ })).toBe(false);
-    checker.mockResolvedValue(true);
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { tenantId: OZ })).toBe(true);
-  });
-
-  it.each(['', '*', `${OZ},*`, `${OZ},`, 'true', 'not-a-tenant'])('fails closed for empty or invalid targeting %j', async (raw) => {
-    vi.stubEnv('FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE', raw);
-    checker.mockResolvedValue(true);
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { tenantId: OZ })).toBe(false);
-    expect(checker).not.toHaveBeenCalled();
-  });
-
-  it('requires tenant context and never uses the user id as a tenant', async () => {
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { userId: OZ })).toBe(false);
+  it('requires tenant context: an anonymous request bootstraps nothing', async () => {
     expect(await resolveCapabilityBootstrap(null)).toEqual({});
-  });
-
-  it('preserves the configured control even with the global development override', async () => {
-    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
-    vi.stubEnv('DISABLE_FEATURE_FLAGS', 'true');
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { tenantId: KANSAS })).toBe(false);
-    expect(await isFeatureFlagEnabled('knowledge-base', { tenantId: KANSAS })).toBe(true);
   });
 });
 
@@ -113,7 +90,7 @@ describe('flag-agnostic tenant targeting', () => {
   });
 
   it('derives the variable name from any flag key', () => {
-    expect(flagTargetingEnvName('release-v2-0-feature')).toBe('FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE');
+    expect(flagTargetingEnvName('release-v3-0-feature')).toBe('FEATURE_FLAG_TENANTS__RELEASE_V3_0_FEATURE');
     expect(flagTargetingEnvName(OTHER)).toBe(OTHER_ENV);
   });
 
@@ -128,7 +105,7 @@ describe('flag-agnostic tenant targeting', () => {
     checker.mockResolvedValue(true);
     expect(await isFeatureFlagEnabled(OTHER, { tenantId: OZ })).toBe(true);
     expect(await isFeatureFlagEnabled(OTHER, { tenantId: KANSAS })).toBe(false);
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { tenantId: KANSAS })).toBe(true);
+    expect(await isFeatureFlagEnabled('untargeted', { tenantId: KANSAS })).toBe(true);
     expect(checker).toHaveBeenCalledTimes(1);
   });
 

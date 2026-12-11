@@ -165,7 +165,9 @@
       "assignedTo": "Zugewiesen an",
       "manufacturer": "Hersteller",
       "model": "Modell",
-      "group": "Gruppe"
+      "group": "Gruppe",
+      "importSource": "Importquelle",
+      "moreImportSources": "+{{count}} weitere"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Suchen Sie nach Name, Tag oder Seriennummer",
+      "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
       "reset": "Zurücksetzen",
       "status": "Status",
       "type": "Typ",
@@ -228,13 +230,16 @@
         "missing": "Letzte Inventur: fehlend",
         "never": "Noch keine Inventur",
         "stale": "Seit 90 Tagen keine Inventur"
-      }
+      },
+      "sourceIdPlaceholder": "Quell-ID",
+      "sourceIdLabel": "Nach Quell-ID filtern"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Typ: {{value}}",
       "client": "Kunde: {{value}}",
-      "agent": "Agent: {{value}}"
+      "agent": "Agent: {{value}}",
+      "sourceId": "Quell-ID: {{value}}"
     },
     "types": {
       "workstation": "Arbeitsplatz",
@@ -253,7 +258,8 @@
       "agent_status": "Agentenstatus",
       "client_name": "Kundenname",
       "location": "Standort",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "import_source": "Importquelle"
     },
     "print": {
       "title": "Assets",
@@ -418,7 +424,8 @@
       "assignedTo": "Zugewiesen an",
       "group": "Gruppe",
       "groupSharedWorkspace": "{{name}} · gemeinsamer Arbeitsplatz",
-      "groupBundle": "{{name}} · Paket"
+      "groupBundle": "{{name}} · Paket",
+      "importedFrom": "Importiert aus"
     },
     "typeDetails": {
       "workstation": "Details zur Workstation",
@@ -1826,6 +1833,9 @@
     "antivirus": "Virenschutz",
     "pendingPatches": "Ausstehende Patches",
     "failedPatches": "Fehlgeschlagene Patches",
+    "vulnerabilities": "Schwachstellen",
+    "vulnerabilitiesCritical": "{{count}} kritisch",
+    "vulnerabilitiesOther": "+{{count}} weitere",
     "lastScan": "Letzter Scan",
     "agentVersion": "Agent",
     "noRelated": "Mit keinem anderen Asset verknüpft.",
@@ -1866,7 +1876,8 @@
     "sharedWorkspace": "Gemeinsamer Arbeitsplatz",
     "sharedWorkspaceValue": "{{name}} · {{count}} Personen",
     "billingProfile": "Abrechnungsprofil",
-    "lastAudited": "Letzte Inventur"
+    "lastAudited": "Letzte Inventur",
+    "importedFrom": "Importiert aus"
   },
   "assetTimeline": {
     "title": "Verlauf",
@@ -1996,6 +2007,10 @@
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
       "notFoundRefresh": "Asset nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "ticketNotFound": "Ticket nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
+      "teamNotFound": "Team nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "assigneeInvalid": "Mindestens ein ausgewählter Agent kann nicht zugewiesen werden. Wählen Sie aktive interne Agenten und versuchen Sie es erneut.",
+      "assigneeOutOfScope": "Dadurch würde einem Kunden-IT-Techniker Arbeit außerhalb seines Zuständigkeitsbereichs zugewiesen. Kunden-IT-Techniker bearbeiten nur Tickets ihres eigenen Kunden auf mit ihnen geteilten Boards.",
       "alreadyLinkedToTicket": "Dieses Asset ist bereits mit dem Ticket verknüpft.",
       "clientNotFound": "Kunde nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "maintenanceNotFound": "Wartungsplan nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

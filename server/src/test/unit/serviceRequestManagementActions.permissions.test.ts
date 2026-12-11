@@ -14,9 +14,14 @@ vi.mock('@alga-psa/db', async () => {
 
 import { getCurrentUser, hasPermission } from '@alga-psa/auth';
 import {
+  cancelServiceRequestDefinitionSubmissionAction,
   createBlankServiceRequestDefinitionAction,
+  deleteServiceRequestDefinitionSubmissionAction,
   listServiceRequestDefinitionsAction,
 } from '../../app/msp/service-requests/actions';
+
+const DEFINITION_ID = '00000000-0000-0000-0000-0000000004a1';
+const SUBMISSION_ID = '00000000-0000-0000-0000-0000000004b2';
 
 describe('service request management action permissions', () => {
   beforeEach(() => {
@@ -48,5 +53,40 @@ describe('service request management action permissions', () => {
     vi.mocked(hasPermission).mockResolvedValue(true);
 
     await expect(listServiceRequestDefinitionsAction()).rejects.toThrow('MSP user required');
+  });
+
+  // Retiring a submission is an update to the request it belongs to; removing it is a delete.
+  // Both refuse before the submission is even looked up, so the mocked knex is never touched.
+  it('denies cancelling a submission when the caller lacks service update permission', async () => {
+    vi.mocked(hasPermission).mockResolvedValue(false);
+
+    await expect(
+      cancelServiceRequestDefinitionSubmissionAction(DEFINITION_ID, SUBMISSION_ID)
+    ).rejects.toThrow('Service permission "update" required');
+  });
+
+  it('denies deleting a submission when the caller lacks service delete permission', async () => {
+    vi.mocked(hasPermission).mockResolvedValue(false);
+
+    await expect(
+      deleteServiceRequestDefinitionSubmissionAction(DEFINITION_ID, SUBMISSION_ID)
+    ).rejects.toThrow('Service permission "delete" required');
+  });
+
+  it('denies both submission mutations for authenticated client users', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      user_id: '00000000-0000-0000-0000-000000000124',
+      tenant: '00000000-0000-0000-0000-000000000999',
+      user_type: 'client',
+      roles: [],
+    } as any);
+    vi.mocked(hasPermission).mockResolvedValue(true);
+
+    await expect(
+      cancelServiceRequestDefinitionSubmissionAction(DEFINITION_ID, SUBMISSION_ID)
+    ).rejects.toThrow('MSP user required');
+    await expect(
+      deleteServiceRequestDefinitionSubmissionAction(DEFINITION_ID, SUBMISSION_ID)
+    ).rejects.toThrow('MSP user required');
   });
 });

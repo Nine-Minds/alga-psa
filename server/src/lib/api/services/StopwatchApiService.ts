@@ -23,6 +23,7 @@ import { timeSheetActionErrorFrom } from '@alga-psa/scheduling/actions/timeSheet
 import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { buildTicketTimeEntryAddedWorkflowEvent } from './timeEntryWorkflowEvents';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import {
   ConflictError,
   ForbiddenError,
@@ -152,7 +153,7 @@ export class StopwatchApiService extends BaseService<never> {
       return await db.transaction(async (trx) => {
         // The session becomes a time entry: refuse a work item the caller could not log time on (a seat
         // technician's out-of-scope ticket or unshared project), as the log path does.
-        await assertTimeEntryCreateInScope(trx, context.tenant, context.user as IUser, context.userId, {
+        await assertTimeEntryCreateInScope(trx, context.tenant, subjectFromServiceContext(context), context.userId, {
           work_item_type: data.work_item_type,
           work_item_id: data.work_item_id,
         });
@@ -209,23 +210,34 @@ export class StopwatchApiService extends BaseService<never> {
     }
   }
 
-  /** Log the session as one time entry; returns the closed session and the persisted entry row. */
+  /** Log the session (one entry per work day unless a span is given); returns the closed session and the persisted entry rows. */
   async log(
     sessionId: string,
     data: LogStopwatchData,
     context: ServiceContext,
-  ): Promise<{ session: StopwatchSessionView; time_entry: Record<string, unknown> }> {
+  ): Promise<{
+    session: StopwatchSessionView;
+    time_entry: Record<string, unknown>;
+    time_entries: Record<string, unknown>[];
+  }> {
     const db = await this.getDbForContext(context);
     let result;
     try {
       result = await db.transaction((trx) =>
-        logSession(trx, context.tenant, context.user as IUser, sessionId, data),
+        logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, data),
       );
     } catch (error) {
       throw mapStopwatchError(error);
     }
     // After commit, exactly like saveTimeEntry.
-    await publishLoggedSessionEvents(result.persisted, context);
-    return { session: result.session, time_entry: result.persisted.entry as unknown as Record<string, unknown> };
+    for (const persisted of result.persisted) {
+      await publishLoggedSessionEvents(persisted, context);
+    }
+    return {
+      session: result.session,
+      // time_entry stays the first entry for existing clients; time_entries lists every entry.
+      time_entry: result.persisted[0].entry as unknown as Record<string, unknown>,
+      time_entries: result.persisted.map((p) => p.entry as unknown as Record<string, unknown>),
+    };
   }
 }

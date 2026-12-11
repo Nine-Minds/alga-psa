@@ -165,7 +165,9 @@
       "assignedTo": "Przypisano do",
       "manufacturer": "Producent",
       "model": "Model",
-      "group": "Grupa"
+      "group": "Grupa",
+      "importSource": "Źródło importu",
+      "moreImportSources": "+{{count}} więcej"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Szukaj według nazwy, znacznika lub numeru seryjnego",
+      "searchPlaceholder": "Szukaj według nazwy, znacznika, numeru seryjnego lub identyfikatora źródłowego",
       "reset": "Resetuj",
       "status": "Status",
       "type": "Typ",
@@ -228,13 +230,16 @@
         "missing": "Ostatni wynik audytu: brakujący",
         "never": "Nigdy nie audytowano",
         "stale": "Nie audytowano od 90 dni"
-      }
+      },
+      "sourceIdPlaceholder": "Identyfikator źródłowy",
+      "sourceIdLabel": "Filtruj według identyfikatora źródłowego"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Typ: {{value}}",
       "client": "Klient: {{value}}",
-      "agent": "Agent monitorujący: {{value}}"
+      "agent": "Agent monitorujący: {{value}}",
+      "sourceId": "Identyfikator źródłowy: {{value}}"
     },
     "types": {
       "workstation": "Stacja robocza",
@@ -253,7 +258,8 @@
       "agent_status": "status agenta",
       "client_name": "nazwa klienta",
       "location": "lokalizacja",
-      "actions": "działania"
+      "actions": "działania",
+      "import_source": "źródło importu"
     },
     "print": {
       "title": "Zasoby",
@@ -418,7 +424,8 @@
       "assignedTo": "Przypisano do",
       "group": "Grupa",
       "groupSharedWorkspace": "{{name}} · wspólne stanowisko",
-      "groupBundle": "{{name}} · zestaw"
+      "groupBundle": "{{name}} · zestaw",
+      "importedFrom": "Zaimportowano z"
     },
     "typeDetails": {
       "workstation": "Szczegóły stacji roboczej",
@@ -1828,6 +1835,9 @@
     "antivirus": "Antywirus",
     "pendingPatches": "Oczekujące poprawki",
     "failedPatches": "Nieudane poprawki",
+    "vulnerabilities": "Podatności",
+    "vulnerabilitiesCritical": "{{count}} krytycznych",
+    "vulnerabilitiesOther": "+{{count}} innych",
     "lastScan": "Ostatnie skanowanie",
     "agentVersion": "Agent",
     "noRelated": "Niepowiązany z żadnym innym zasobem.",
@@ -1868,7 +1878,8 @@
     "sharedWorkspace": "Współdzielone stanowisko",
     "sharedWorkspaceValue": "{{name}} · {{count}} osób",
     "billingProfile": "Profil rozliczeniowy",
-    "lastAudited": "Ostatni audyt"
+    "lastAudited": "Ostatni audyt",
+    "importedFrom": "Zaimportowano z"
   },
   "assetTimeline": {
     "title": "Oś czasu",
@@ -1998,6 +2009,10 @@
       "tagAlreadyExists": "Ten identyfikator zasobu jest już używany lub zarezerwowany. Zeskanuj go, aby znaleźć istniejący zasób, albo wprowadź inny identyfikator.",
       "notFoundRefresh": "Nie znaleziono zasobu. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "ticketNotFound": "Nie znaleziono zgłoszenia. Mogło zostać usunięte. Odśwież stronę i spróbuj ponownie.",
+      "teamLeadNotFound": "Wybrany zespół nie ma lidera. Wybierz inny zespół lub najpierw wyznacz lidera.",
+      "teamNotFound": "Nie znaleziono zespołu. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
+      "assigneeInvalid": "Nie można przypisać co najmniej jednego z wybranych agentów. Wybierz aktywnych agentów wewnętrznych i spróbuj ponownie.",
+      "assigneeOutOfScope": "Spowodowałoby to przypisanie technikowi IT klienta pracy poza jego zakresem. Tacy technicy pracują wyłącznie nad zgłoszeniami własnego klienta, na udostępnionych im tablicach.",
       "alreadyLinkedToTicket": "Ten zasób jest już powiązany ze zgłoszeniem.",
       "clientNotFound": "Nie znaleziono klienta. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "maintenanceNotFound": "Nie znaleziono harmonogramu konserwacji. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",

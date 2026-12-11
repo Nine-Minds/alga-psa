@@ -4,6 +4,7 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { SEARCH_OBJECT_TYPES, type SearchObjectType } from '@alga-psa/types';
 
 import { resolveReadableScope } from '@alga-psa/authorization/subject';
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 
 import { registeredObjectTypes } from './index';
 import {
@@ -33,6 +34,9 @@ const SEARCH_OBJECT_TYPE_SET = new Set<string>(SEARCH_OBJECT_TYPES);
 // `required_permission` enforced by aclPredicateSql. Types whose rows can
 // require different permissions (e.g. `status` spans ticket vs project
 // statuses) list all of them so no class of user is wrongly excluded.
+// LEVERAGE: friction search-permission-strings — hand-typed `resource:action` strings with no check
+// against the RBAC permission catalog; `schedule:read` matched no role (the resource is
+// `user_schedule`) and `time:read` matches none either (`time_entry`), so those types never return.
 export const TYPE_REQUIRED_PERMISSION: Record<SearchObjectType, string | readonly string[]> = {
   client: 'client:read',
   contact: 'contact:read',
@@ -59,7 +63,7 @@ export const TYPE_REQUIRED_PERMISSION: Record<SearchObjectType, string | readonl
   service_request_definition: 'admin',
   workflow_task: 'workflow_task:read',
   interaction: 'interaction:read',
-  schedule_entry: 'schedule:read',
+  schedule_entry: 'user_schedule:read',
   time_entry: 'time:read',
   board: 'ticket:read',
   category: 'ticket:read',
@@ -124,6 +128,8 @@ export async function resolveClientAccess(
   knex: Knex,
   tenant: string,
   user: IUserWithRoles,
+  /** Shared with `resolveSearchAclPrincipal` so its cached tenant probe is reused, not repeated, for the origin-search check. */
+  requestCache?: AuthorizationRequestCache,
 ): Promise<ClientAccess> {
   if (user.user_type === 'client') {
     return { mode: 'scoped', clientIds: user.clientId ? [user.clientId] : [] };
@@ -134,6 +140,7 @@ export async function resolveClientAccess(
     user,
     clientResources: SEARCH_CLIENT_RESOURCES,
     boardResource: 'ticket',
+    requestCache,
   });
   const boards = scope.boardIds === null ? {} : { boardIds: scope.boardIds };
   const restricted = Object.entries(scope.clientIdsByResource)
@@ -154,7 +161,9 @@ export async function resolveSearchPrincipal(
   tenant: string,
   user: IUserWithRoles,
 ): Promise<SearchAclPrincipal> {
-  return resolveSearchAclPrincipal(knex, user, await resolveClientAccess(knex, tenant, user));
+  const requestCache = new RequestLocalAuthorizationCache();
+  const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
+  return resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
 }
 
 export function toSearchResultRow(
@@ -192,8 +201,9 @@ export async function runAppSearch(
 ): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
-  const clientAccess = await resolveClientAccess(knex, tenant, user);
-  const acl = await resolveSearchAclPrincipal(knex, user, clientAccess);
+  const requestCache = new RequestLocalAuthorizationCache();
+  const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
+  const acl = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
   const allowedTypes = filterTypesByPermission(requestedTypes, acl.permissions);
 
   const { hits, countsByType: typeCounts } = await runSearchPage({

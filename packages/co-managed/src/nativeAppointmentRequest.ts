@@ -6,14 +6,14 @@ import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { retainScheduleSource } from './nativeScheduleRead';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { lockCoManagedLocalAuthentication, snapshotCoManagedAuthenticatedActor, type CoManagedAuthenticatedActor } from './localAuthentication';
-import { authorizeCoManagedLocalRecord, matchesCoManagedScopeConstraints, CoManagedSharedWorkError, isCoManagedUuid } from './sharedWorkIdentity';
+import { authorizeCoManagedLocalRecord, matchesCoManagedScopeConstraints, CoManagedSharedWorkError, isCoManagedUuid, type CoManagedHomeActor } from './sharedWorkIdentity';
 import { hasCoManagedLocalPermission } from './localPermission';
 
 export function isAppointmentFieldHidden(fields: readonly string[], names: string[]) {
   return isCoManagedReadFieldHidden(fields, names.flatMap(name => [name, `values.${name}`, `appointment_requests.${name}`]));
 }
 
-async function appointmentAuthority(trx: Knex.Transaction, actor: CoManagedAuthenticatedActor, subject: AuthorizationSubject, preferred: string | null) {
+async function appointmentAuthority(trx: Knex.Transaction, actor: CoManagedHomeActor, subject: AuthorizationSubject, preferred: string | null) {
   const owner = tenantDb(trx, actor.tenant);
   const canRead = await hasCoManagedLocalPermission(trx, actor, 'user_schedule', 'read', true);
   const canUpdate = await hasCoManagedLocalPermission(trx, actor, 'user_schedule', 'update', true);
@@ -45,7 +45,7 @@ async function appointmentAuthority(trx: Knex.Transaction, actor: CoManagedAuthe
 }
 
 /** Shared root admission for appointment readers and explicit commands. */
-export async function retainNativeAppointmentRequest(trx: Knex.Transaction, actor: CoManagedAuthenticatedActor, subject: AuthorizationSubject, id: string, writing = false) {
+export async function retainNativeAppointmentRequest(trx: Knex.Transaction, actor: CoManagedHomeActor, subject: AuthorizationSubject, id: string, writing = false) {
   if (!isCoManagedUuid(id)) throw new CoManagedSharedWorkError();
   const owner = tenantDb(trx, actor.tenant);
   const source = await retainScheduleSource(trx, actor, subject, { work_item_type: 'appointment_request', work_item_id: id }, writing);

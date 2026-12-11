@@ -6,6 +6,7 @@
 import { randomUUID } from 'crypto';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import {
   buildKbArticleContentFromTicket,
   syncKbArticleClientVisibility,
@@ -216,8 +217,10 @@ export class KbArticleService extends BaseService<any> {
       countQuery = countQuery.where('article_type', filters.article_type);
     }
     if (filters.category_id) {
-      dataQuery = dataQuery.where('ka.category_id', filters.category_id);
-      countQuery = countQuery.where('category_id', filters.category_id);
+      const dataCategory = sameCategoryOrStandardCopy('ka', 'category_id', [filters.category_id], context.tenant);
+      const countCategory = sameCategoryOrStandardCopy('kb_articles', 'category_id', [filters.category_id], context.tenant);
+      dataQuery = dataQuery.whereRaw(dataCategory.sql, dataCategory.bindings);
+      countQuery = countQuery.whereRaw(countCategory.sql, countCategory.bindings);
     }
     if (filters.search) {
       const term = `%${filters.search}%`;

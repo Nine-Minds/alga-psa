@@ -52,12 +52,14 @@ import {
   formatAge,
   formatUptime,
   osLabel,
+  vulnerabilityCounts,
   warrantyPhrase,
   worstStorage,
 } from '../lib/assetSignals';
 import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
 import { AssetSignedInUserRow } from './AssetSignedInUserRow';
@@ -168,6 +170,9 @@ export function AssetBentoLayout({
 
   const pendingPatches =
     (ext?.pending_os_patches ?? 0) + (ext?.pending_software_patches ?? 0) || ext?.pending_patches;
+  // Reported by providers that collect vulnerability counts (Action1); the row
+  // stays blank for the ones that don't, like the patch rows above it.
+  const vulnerabilities = vulnerabilityCounts(ext?.system_info);
 
   const closeFooter = (
     <Button id="asset-bento-focus-done" variant="outline" onClick={() => onFocusChange(null)}>
@@ -370,6 +375,52 @@ export function AssetBentoLayout({
                     )}
                   />
                 ) : null}
+                {/* FR-K K7 / FR-J J8: import provenance from migration_identity_mappings; omitted when not imported. */}
+                {asset.import_sources && asset.import_sources.length > 0 ? (
+                  asset.import_sources.length === 1 ? (
+                    <BentoLabelValue
+                      id="asset-bento-import-source"
+                      label={t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      value={(
+                        <span className="inline-flex items-baseline justify-end gap-1.5 min-w-0">
+                          {(() => {
+                            const systemLabel = asset.import_sources[0].source_system_label
+                              || formatImportSourceSystem(asset.import_sources[0].source_system, asset.import_sources[0].namespace);
+                            return systemLabel ? <span className="truncate">{systemLabel}</span> : null;
+                          })()}
+                          <span className="font-mono text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                            {asset.import_sources[0].source_id}
+                          </span>
+                        </span>
+                      )}
+                    />
+                  ) : (
+                    <div id="asset-bento-import-source" className="space-y-1 min-w-0">
+                      <div className="text-[rgb(var(--color-text-500))]">
+                        {t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      </div>
+                      <div className="space-y-1">
+                        {asset.import_sources.map((source) => {
+                          const systemLabel = source.source_system_label
+                            || formatImportSourceSystem(source.source_system, source.namespace);
+                          return (
+                            <div
+                              key={`${source.namespace}:${source.source_id}`}
+                              className="flex items-baseline justify-between gap-2 min-w-0 text-xs"
+                            >
+                              <span className="font-medium text-[rgb(var(--color-text-800))] truncate">
+                                {systemLabel}
+                              </span>
+                              <span className="font-mono text-[rgb(var(--color-text-600))] flex-shrink-0">
+                                {source.source_id}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )
+                ) : null}
               </div>
             </BentoTile>
 
@@ -555,6 +606,23 @@ export function AssetBentoLayout({
                 <BentoLabelValue
                   label={t('assetBento.failedPatches', { defaultValue: 'Failed patches' })}
                   value={ext?.failed_patches != null ? <span className={BENTO_TONE_TEXT[ext.failed_patches > 0 ? 'bad' : 'good']}>{ext.failed_patches}</span> : undefined}
+                />
+                <BentoLabelValue
+                  id="asset-bento-security-vulnerabilities"
+                  label={t('assetBento.vulnerabilities', { defaultValue: 'Vulnerabilities' })}
+                  value={vulnerabilities ? (
+                    <>
+                      <span className={BENTO_TONE_TEXT[vulnerabilities.critical > 0 ? 'bad' : 'good']}>
+                        {t('assetBento.vulnerabilitiesCritical', { defaultValue: '{{count}} critical', count: vulnerabilities.critical })}
+                      </span>
+                      {vulnerabilities.other > 0 ? (
+                        <span className="text-[rgb(var(--color-text-400))]">
+                          {' '}
+                          {t('assetBento.vulnerabilitiesOther', { defaultValue: '+{{count}} other', count: vulnerabilities.other })}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : undefined}
                 />
                 <BentoLabelValue label={t('assetBento.lastScan', { defaultValue: 'Last scan' })} value={formatAge(ext?.last_patch_scan_at, now, t) ?? undefined} />
                 <BentoLabelValue label={t('assetBento.agentVersion', { defaultValue: 'Agent' })} value={ext?.agent_version} mono />

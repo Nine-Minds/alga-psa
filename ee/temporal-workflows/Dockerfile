@@ -25,6 +25,7 @@ COPY ee/server/src/ /app/ee/server/src/
 COPY ee/packages/workflows/package.json /app/ee/packages/workflows/package.json
 COPY ee/temporal-workflows/package*.json /app/ee/temporal-workflows/
 COPY ee/temporal-workflows/scripts/verify-oauth-runtime.mjs /app/ee/temporal-workflows/scripts/verify-oauth-runtime.mjs
+COPY ee/temporal-workflows/scripts/verify-conversion-worker.mjs /app/ee/temporal-workflows/scripts/verify-conversion-worker.mjs
 COPY tsconfig.base.json /app/tsconfig.base.json
 COPY tsconfig.json /app/tsconfig.json
 
@@ -201,6 +202,17 @@ RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = awai
 
 RUN cd /app/ee/temporal-workflows && node scripts/verify-oauth-runtime.mjs
 
+# migration_prepare runs natively in this worker: its compiled graph must load
+# (storage, migration-spec, the inventory currency lookup) and its conversion
+# thread must be able to reach the connector sources this image carries. Both
+# fail the build here rather than a tenant's import.
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationApplyHandler.js'); if (typeof m.handleMigrationApplyJob !== 'function') throw new Error('migration apply handler runtime export is missing')"
+COPY ee/temporal-workflows/scripts/verify-migration-build.mjs /app/ee/temporal-workflows/scripts/verify-migration-build.mjs
+RUN cd /app/ee/temporal-workflows && node scripts/verify-migration-build.mjs
+
+RUN cd /app/ee/temporal-workflows && node scripts/verify-conversion-worker.mjs
+
 # Quote terms must resolve their formatting dependency from the final image,
 # including the prebuilt path where .dockerignore controls which dist files ship.
 RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const { prepareQuoteTermsForDb } = await import('./dist/shared/lib/quoteTerms.js'); const blocks = [{ type: 'paragraph', content: [{ type: 'text', text: 'Terms' }] }]; const result = prepareQuoteTermsForDb({ terms_and_conditions_block: blocks }); if (result.terms_and_conditions !== 'Terms' || JSON.parse(result.terms_and_conditions_block)[0].type !== 'paragraph') throw new Error('quote terms runtime serialization failed')"
@@ -286,6 +298,17 @@ RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const posts = 
 RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/shared/services/email/inboundEmailSourceStager.js'); if (typeof m.parseStagedMimeIntoEmailDetails !== 'function') throw new Error('inbound email source stager runtime export is missing')"
 
 RUN cd /app/ee/temporal-workflows && node scripts/verify-oauth-runtime.mjs
+
+# migration_prepare runs natively in this worker: its compiled graph must load
+# (storage, migration-spec, the inventory currency lookup) and its conversion
+# thread must be able to reach the connector sources this image carries. Both
+# fail the build here rather than a tenant's import.
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationApplyHandler.js'); if (typeof m.handleMigrationApplyJob !== 'function') throw new Error('migration apply handler runtime export is missing')"
+COPY ee/temporal-workflows/scripts/verify-migration-build.mjs /app/ee/temporal-workflows/scripts/verify-migration-build.mjs
+RUN cd /app/ee/temporal-workflows && node scripts/verify-migration-build.mjs
+
+RUN cd /app/ee/temporal-workflows && node scripts/verify-conversion-worker.mjs
 
 # Quote terms must resolve their formatting dependency from the final image,
 # including the prebuilt path where .dockerignore controls which dist files ship.
