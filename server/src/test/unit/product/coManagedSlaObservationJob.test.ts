@@ -6,7 +6,6 @@ const ctx = vi.hoisted(() => ({ knex: null as any, handler: vi.fn(), filter: vi.
 const { stubModule } = vi.hoisted(() => ({ stubModule: () => new Proxy({}, { has: () => true, get: (_t, key) => typeof key !== 'string' || key === 'then' ? undefined : key === '__esModule' ? true : /^[A-Z0-9_]+$/.test(key) ? `stub:${key}` : (() => undefined) }) }));
 vi.mock('@alga-psa/jobs/handlers/autoCloseTicketsHandler', stubModule);
 vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', stubModule);
-vi.mock('@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler', stubModule);
 vi.mock('@alga-psa/jobs/handlers/cleanupTemporaryFormsJob', stubModule);
 vi.mock('@alga-psa/jobs/handlers/cleanupWebhookDeliveriesJob', stubModule);
 vi.mock('@alga-psa/jobs/handlers/dateTriggerScanHandler', stubModule);
