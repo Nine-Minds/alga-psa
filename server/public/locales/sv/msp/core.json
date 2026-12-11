@@ -929,7 +929,8 @@
         "clientUnavailable": "Den kunden är inte tillgänglig för dig.",
         "pickParty": "Välj en kontakt eller en kund för det här samtalet.",
         "badNumber": "Det är inte ett telefonnummer som vi kan lagra.",
-        "ticketUnavailable": "Det ärendet är inte tillgängligt för dig."
+        "ticketUnavailable": "Det ärendet är inte tillgängligt för dig.",
+        "interactionUnavailable": "Den interaktionen kunde inte öppnas."
       }
     },
     "quickCall": {

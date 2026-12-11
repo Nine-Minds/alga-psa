@@ -50,6 +50,26 @@ function isClientPortalUser(user: { user_type?: string }): boolean {
   return user?.user_type === 'client';
 }
 
+/** A surface this principal has no business on at all; keyed like every other refusal. */
+const accessDenied = () => ({
+  success: false as const,
+  error: 'Access denied',
+  messageKey: 'common:errors.auth.accessDenied',
+});
+
+/**
+ * A nested action's refusal with its own translation key kept: the contact and
+ * comment paths key their messages, and dropping the key here would put the one
+ * English sentence on an otherwise translated card.
+ */
+function nestedError(value: unknown): { error: string; messageKey?: string } {
+  const keyed = value as { messageKey?: unknown };
+  return {
+    error: getErrorMessage(value),
+    ...(typeof keyed?.messageKey === 'string' ? { messageKey: keyed.messageKey } : {}),
+  };
+}
+
 /** The clients and boards this agent may read, resolved once per action. */
 async function agentScope(knex: any, tenant: string, user: any) {
   const requestCache = new RequestLocalAuthorizationCache();
@@ -86,7 +106,7 @@ export const resolveCallCardParty = withAuth(async (
   },
 ): Promise<CallCardPartyResult> => {
   if (isClientPortalUser(user as any)) {
-    return { success: false, error: 'Forbidden' };
+    return accessDenied();
   }
   const { knex } = await createTenantKnex();
   if (!(await hasPermission(user as any, 'contact', 'read', knex))) {
@@ -184,7 +204,7 @@ export const saveCallerNumberToContact = withAuth(async (
   input: { contactId: string; phoneNumber: string },
 ): Promise<{ success: boolean; error?: string; messageKey?: string }> => {
   if (isClientPortalUser(user as any)) {
-    return { success: false, error: 'Forbidden' };
+    return accessDenied();
   }
   const { knex } = await createTenantKnex();
   const scope = await agentScope(knex, tenant, user);
@@ -241,7 +261,7 @@ export const saveCallerNumberToContact = withAuth(async (
   } as any);
 
   if (isActionMessageError(result) || isActionPermissionError(result)) {
-    return { success: false, error: getErrorMessage(result) };
+    return { success: false, ...nestedError(result) };
   }
   return { success: true };
 });
@@ -265,7 +285,7 @@ export const linkCallToTicket = withAuth(async (
   },
 ): Promise<{ success: boolean; error?: string; messageKey?: string; claimId?: string }> => {
   if (isClientPortalUser(user as any)) {
-    return { success: false, error: 'Forbidden' };
+    return accessDenied();
   }
   const { knex } = await createTenantKnex();
 
@@ -279,14 +299,19 @@ export const linkCallToTicket = withAuth(async (
       action: 'read',
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Ticket not found';
-    return message === 'Ticket not found'
-      ? {
-          success: false,
-          error: 'That ticket is not available to you.',
-          messageKey: 'msp/core:telephony.incomingCall.errors.ticketUnavailable',
-        }
-      : { success: false, error: message };
+    // Whatever the authorization path refused for, the agent's answer is the
+    // same one sentence — and a translated one: the raw reason goes to the log,
+    // not onto a page in somebody else's language.
+    logger.warn('[Telephony] A ticket could not be opened for a call link', {
+      tenant,
+      ticketId: input.ticketId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      success: false,
+      error: 'That ticket is not available to you.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.ticketUnavailable',
+    };
   }
 
   const telephony = await import('@alga-psa/telephony');
@@ -334,7 +359,7 @@ export const linkCallToTicket = withAuth(async (
         tenant,
         ticketId: input.ticketId,
       });
-      return { success: false, error: getErrorMessage(comment), claimId: claim.claim_id };
+      return { success: false, ...nestedError(comment), claimId: claim.claim_id };
     }
   }
 

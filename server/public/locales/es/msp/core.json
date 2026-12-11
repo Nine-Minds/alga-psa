@@ -929,7 +929,8 @@
         "clientUnavailable": "Ese cliente no está disponible para usted.",
         "pickParty": "Elija un contacto o un cliente para esta llamada.",
         "badNumber": "Ese no es un número de teléfono que podamos guardar.",
-        "ticketUnavailable": "Ese ticket no está disponible para usted."
+        "ticketUnavailable": "Ese ticket no está disponible para usted.",
+        "interactionUnavailable": "No se pudo abrir esa interacción."
       }
     },
     "quickCall": {

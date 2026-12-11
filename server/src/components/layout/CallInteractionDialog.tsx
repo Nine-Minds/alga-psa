@@ -47,12 +47,22 @@ export function CallInteractionDialog({
         setError(null);
       } catch (loadError) {
         if (!active) return;
-        setError(loadError instanceof Error ? loadError.message : String(loadError));
+        // The agent gets a sentence in their own language; the reason goes to
+        // the console, which is where a stack belongs.
+        console.error('[Telephony] The call card could not open an interaction', loadError);
+        setError(
+          t('telephony.incomingCall.errors.interactionUnavailable', {
+            defaultValue: 'That interaction could not be opened.',
+          }),
+        );
       }
     })();
     return () => {
       active = false;
     };
+    // Re-reading the interaction because the translator changed identity would
+    // be a request for nothing: the dialog loads once per interaction.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interactionId]);
 
   if (!interactionId) return null;

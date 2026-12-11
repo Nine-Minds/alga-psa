@@ -929,7 +929,8 @@
         "clientUnavailable": "Die klant is niet voor u beschikbaar.",
         "pickParty": "Kies een contactpersoon of klant voor dit gesprek.",
         "badNumber": "Dat is geen telefoonnummer dat wij kunnen opslaan.",
-        "ticketUnavailable": "Dat ticket is niet voor u beschikbaar."
+        "ticketUnavailable": "Dat ticket is niet voor u beschikbaar.",
+        "interactionUnavailable": "Die interactie kon niet worden geopend."
       }
     },
     "quickCall": {
