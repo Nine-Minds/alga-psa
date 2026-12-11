@@ -72,6 +72,8 @@ interface KBArticleListProps {
   total: number;
   totalPages: number;
   articleTags: Record<string, ITag[]>;
+  /** Per article: the clients a RESTRICTED article is visible to, named. Absent for an unrestricted one. */
+  articleClients?: Record<string, Array<{ client_id: string; client_name: string }>>;
   currentPage: number;
   pageSize: number;
   isLoading: boolean;
@@ -90,6 +92,7 @@ export default function KBArticleList({
   total,
   totalPages,
   articleTags: initialArticleTags,
+  articleClients,
   currentPage,
   pageSize,
   isLoading,
@@ -111,6 +114,43 @@ export default function KBArticleList({
     selectedIds: selectedArticles,
     onSelectedIdsChange: setSelectedArticles,
   });
+
+  /**
+   * A restricted article says so in the list, with its clients named in the
+   * tooltip. A restricted article with NO client is called out: it is visible to
+   * nobody, which is easy to arrive at by accident and invisible otherwise.
+   */
+  const restrictionClients = useCallback(
+    (articleId: string) => articleClients?.[articleId] ?? [],
+    [articleClients]
+  );
+  const restrictionLabel = useCallback(
+    (articleId: string) => {
+      const clients = restrictionClients(articleId);
+      if (clients.length === 0) {
+        return t('list.clientScope.none', { defaultValue: 'No client' });
+      }
+      if (clients.length === 1) {
+        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 client' });
+      }
+      return t('list.clientScope.clientCount', { count: clients.length, defaultValue: '{{count}} clients' });
+    },
+    [restrictionClients, t]
+  );
+  const restrictionTooltip = useCallback(
+    (articleId: string) => {
+      const clients = restrictionClients(articleId);
+      return clients.length === 0
+        ? t('list.clientScope.noneTooltip', {
+            defaultValue: 'Limited to selected clients, but none is selected, so no client can see it.',
+          })
+        : t('list.clientScope.tooltip', {
+            defaultValue: 'Only these clients can see this article: {{clients}}',
+            clients: clients.map((client) => client.client_name).join(', '),
+          });
+    },
+    [restrictionClients, t]
+  );
 
   // Local tags ref for optimistic updates from TagManager
   const articleTagsRef = useRef<Record<string, ITag[]>>(initialArticleTags);
@@ -386,9 +426,19 @@ export default function KBArticleList({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Badge className={AUDIENCE_COLORS[article.audience]}>
-                      {getAudienceLabel(article.audience)}
-                    </Badge>
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge className={AUDIENCE_COLORS[article.audience]}>
+                        {getAudienceLabel(article.audience)}
+                      </Badge>
+                      {article.client_scope === 'restricted' && (
+                        <Badge
+                          className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                          title={restrictionTooltip(article.article_id)}
+                        >
+                          {restrictionLabel(article.article_id)}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge className={STATUS_COLORS[article.status]}>

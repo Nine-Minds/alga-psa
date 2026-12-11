@@ -59,6 +59,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   // Article list data state
   const [articles, setArticles] = useState<IKBArticleWithDocument[]>([]);
   const [articleTags, setArticleTags] = useState<Record<string, ITag[]>>({});
+  const [articleClients, setArticleClients] = useState<Record<string, Array<{ client_id: string; client_name: string }>>>({});
   const [availableTags, setAvailableTags] = useState<ITag[]>([]);
   const [categories, setCategories] = useState<IKBArticleCategory[]>([]);
   const [total, setTotal] = useState(0);
@@ -95,12 +96,14 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         totalPages: number;
         articleTags: Record<string, ITag[]>;
         availableTags: ITag[];
+        articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
       };
       setArticles(data.articles);
       setTotal(data.total);
       setTotalPages(data.totalPages);
       setArticleTags(data.articleTags);
       setAvailableTags(data.availableTags);
+      setArticleClients(data.articleClients ?? {});
     } catch (error) {
       handleError(error, tRef.current('page.feedback.loadError', { defaultValue: 'Failed to load articles' }));
     } finally {
@@ -305,6 +308,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               total={total}
               totalPages={totalPages}
               articleTags={articleTags}
+              articleClients={articleClients}
               currentPage={currentPage}
               pageSize={pageSize}
               isLoading={isLoadingArticles}

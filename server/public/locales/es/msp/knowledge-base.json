@@ -120,6 +120,13 @@
         "delete": "Eliminar",
         "clear": "Limpiar selección"
       }
+    },
+    "clientScope": {
+      "none": "Ningún cliente",
+      "oneClient": "1 cliente seleccionado",
+      "clientCount": "{{count}} clientes",
+      "tooltip": "Solo estos clientes pueden ver este artículo: {{clients}}",
+      "noneTooltip": "Está limitado a clientes seleccionados, pero no hay ninguno seleccionado, por lo que ningún cliente puede verlo."
     }
   },
   "editor": {
@@ -171,7 +178,13 @@
         "category": "Categoría",
         "reviewCycle": "Ciclo de revisión",
         "nextReview": "Próxima revisión",
-        "noCategory": "Sin categoría"
+        "noCategory": "Sin categoría",
+        "clientScope": "Visible para",
+        "clientScopeAll": "Todos los clientes",
+        "clientScopeRestricted": "Clientes seleccionados",
+        "clientScopePlaceholder": "Seleccione clientes…",
+        "clientScopeEmpty": "Si no selecciona ningún cliente, ningún cliente podrá ver este artículo.",
+        "clientScopePublicConflict": "Un artículo público no puede limitarse a clientes concretos. Al guardar se eliminará la restricción."
       }
     },
     "tags": {
@@ -199,7 +212,8 @@
       "audience": "Audiencia",
       "articleType": "Tipo de artículo",
       "category": "Categoría",
-      "tags": "Etiquetas"
+      "tags": "Etiquetas",
+      "client": "Restringido al cliente"
     },
     "placeholders": {
       "search": "Buscar artículos...",
@@ -207,7 +221,8 @@
       "audience": "Seleccionar audiencia...",
       "articleType": "Seleccione tipo...",
       "category": "Seleccione categoría...",
-      "tags": "Filtrar por etiquetas..."
+      "tags": "Filtrar por etiquetas...",
+      "client": "Cualquier cliente"
     },
     "options": {
       "status": {

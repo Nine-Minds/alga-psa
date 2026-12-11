@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Configuración de políticas de servicio",
         "service_policy_alerts": "Alertas de políticas de servicio",
         "service_categories": "Categorías de servicio",
-        "document_folder_rules": "Reglas de carpetas de documentos"
+        "document_folder_rules": "Reglas de carpetas de documentos",
+        "knowledge_article_clients": "Restricciones de clientes de artículos de la base de conocimientos"
       },
       "states": {
         "uploaded": "Cargado",

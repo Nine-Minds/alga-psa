@@ -928,6 +928,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'document_share_access_log', deletion: 'ordered' },
   { table: 'document_share_links', deletion: 'ordered' },
   { table: 'kb_import_files', deletion: 'ordered' },
+  { table: 'kb_article_clients', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'kb_article_relations', deletion: 'ordered' },
   { table: 'kb_article_reviewers', deletion: 'ordered' },
   { table: 'kb_article_templates', deletion: 'ordered' },

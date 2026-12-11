@@ -10,6 +10,7 @@ import type {
   IKBArticleWithDocument,
   ArticleType,
 } from '@alga-psa/types';
+import { applyKbArticleClientScopeSql } from '@alga-psa/authorization/knowledgeBaseClientScope';
 import { getAuthenticatedClientId } from '../../lib/clientAuth';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 
@@ -76,6 +77,8 @@ export const getClientKBArticles = withAuth(
 
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      // The reader's client comes from the session, never from the browser.
+      const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
 
       // Build query for client-visible published articles
       let query = scopedDb.table('kb_articles as ka')
@@ -96,6 +99,9 @@ export const getClientKBArticles = withAuth(
         ])
         .andWhere('ka.status', 'published')
         .whereIn('ka.audience', ['client', 'public']);
+      // An article restricted to other clients is absent from the list AND
+      // from its total; the count is taken from this same query.
+      applyKbArticleClientScopeSql(query, { articleAlias: 'ka', clientIds: [readerClientId], tenant });
       scopedDb.tenantJoin(query, 'documents as d', 'd.document_id', 'ka.document_id', { type: 'left' });
 
       // Apply filters
@@ -190,6 +196,7 @@ export const getClientKBArticle = withAuth(
 
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
 
       // Try to find by ID first, then by slug
       let articleQuery = scopedDb.table('kb_articles as ka')
@@ -218,6 +225,8 @@ export const getClientKBArticle = withAuth(
             .orWhere('ka.slug', articleIdOrSlug);
         })
         .first();
+      // Both lookups — by id and by slug — go through the same restriction.
+      applyKbArticleClientScopeSql(articleQuery, { articleAlias: 'ka', clientIds: [readerClientId], tenant });
       scopedDb.tenantJoin(articleQuery, 'documents as d', 'd.document_id', 'ka.document_id', { type: 'left' });
       scopedDb.tenantJoin(articleQuery, 'document_block_content as dbc', 'dbc.document_id', 'ka.document_id', { type: 'left' });
       let article = await articleQuery;
@@ -267,12 +276,15 @@ export const recordClientKBFeedback = withAuth(
 
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
 
       // Verify article exists and is accessible
-      const article = await scopedDb.table('kb_articles')
-        .where({ article_id: articleId, status: 'published' })
-        .whereIn('audience', ['client', 'public'])
+      const articleQuery = scopedDb.table('kb_articles as ka')
+        .where({ 'ka.article_id': articleId, 'ka.status': 'published' })
+        .whereIn('ka.audience', ['client', 'public'])
         .first();
+      applyKbArticleClientScopeSql(articleQuery, { articleAlias: 'ka', clientIds: [readerClientId], tenant });
+      const article = await articleQuery;
 
       if (!article) {
         throw new Error('Article not found or not accessible');
@@ -315,6 +327,16 @@ export const getClientKBCategories = withAuth(
 
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
+
+      // A category only another client's article uses must not appear: its name
+      // would say what that article is about.
+      const categoryArticles = scopedDb.table('kb_articles as ka')
+        .select('*')
+        .whereRaw('ka.category_id::text = sc.id::text')
+        .andWhere('ka.status', 'published')
+        .whereIn('ka.audience', ['client', 'public']);
+      applyKbArticleClientScopeSql(categoryArticles, { articleAlias: 'ka', clientIds: [readerClientId], tenant });
 
       // standard_categories is a global reference table (no tenant column) — no tenant filter needed.
       // Tenant scoping comes from the kb_articles subquery which filters by tenant.
@@ -324,13 +346,7 @@ export const getClientKBCategories = withAuth(
           'sc.category_name as name',
           'sc.parent_category_uuid as parent_id',
         ])
-        .whereExists(
-          scopedDb.table('kb_articles as ka')
-            .select('*')
-            .whereRaw('ka.category_id::text = sc.id::text')
-            .andWhere('ka.status', 'published')
-            .whereIn('ka.audience', ['client', 'public'])
-        )
+        .whereExists(categoryArticles)
         .orderBy('sc.display_order', 'asc');
 
       return categoriesWithArticles as ClientKBCategory[];
@@ -362,6 +378,7 @@ export const getClientKBTags = withAuth(
 
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
       const tagMappingsQuery = scopedDb.table('tag_mappings as tm')
         .select(trx.raw('1'))
         .whereRaw('tm.tag_id = td.tag_id');
@@ -369,6 +386,8 @@ export const getClientKBTags = withAuth(
       tagMappingsQuery
         .andWhere('ka.status', 'published')
         .whereIn('ka.audience', ['client', 'public']);
+      // A tag only another client's article carries is not offered either.
+      applyKbArticleClientScopeSql(tagMappingsQuery, { articleAlias: 'ka', clientIds: [readerClientId], tenant });
 
       const tags = await scopedDb.table('tag_definitions as td')
         .distinctOn('td.tag_text')

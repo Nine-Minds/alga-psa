@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Instellingen voor servicebeleid",
         "service_policy_alerts": "Waarschuwingen voor servicebeleid",
         "service_categories": "Servicecategorieën",
-        "document_folder_rules": "Documentmapregels"
+        "document_folder_rules": "Documentmapregels",
+        "knowledge_article_clients": "Klantbeperkingen van kennisbankartikelen"
       },
       "states": {
         "uploaded": "Geüpload",

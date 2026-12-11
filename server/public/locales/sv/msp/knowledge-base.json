@@ -120,6 +120,13 @@
         "delete": "Radera",
         "clear": "Avmarkera alla"
       }
+    },
+    "clientScope": {
+      "none": "Ingen kund",
+      "oneClient": "1 vald kund",
+      "clientCount": "{{count}} kunder",
+      "tooltip": "Endast dessa kunder kan se den här artikeln: {{clients}}",
+      "noneTooltip": "Begränsad till valda kunder, men ingen är vald, så ingen kund kan se den."
     }
   },
   "editor": {
@@ -181,7 +188,13 @@
         "category": "Kategori",
         "reviewCycle": "Granskningsintervall",
         "nextReview": "Nästa granskning",
-        "noCategory": "Ingen kategori"
+        "noCategory": "Ingen kategori",
+        "clientScope": "Synlig för",
+        "clientScopeAll": "Alla kunder",
+        "clientScopeRestricted": "Valda kunder",
+        "clientScopePlaceholder": "Välj kunder …",
+        "clientScopeEmpty": "Utan vald kund kan ingen kund se den här artikeln.",
+        "clientScopePublicConflict": "En offentlig artikel kan inte begränsas till vissa kunder. Vid sparande tas begränsningen bort."
       }
     },
     "tags": {
@@ -199,7 +212,8 @@
       "audience": "Målgrupp",
       "articleType": "Artikeltyp",
       "category": "Kategori",
-      "tags": "Taggar"
+      "tags": "Taggar",
+      "client": "Begränsad till kund"
     },
     "placeholders": {
       "search": "Sök artiklar…",
@@ -207,7 +221,8 @@
       "audience": "Välj målgrupp…",
       "articleType": "Välj typ…",
       "category": "Välj kategori…",
-      "tags": "Filtrera efter taggar…"
+      "tags": "Filtrera efter taggar…",
+      "client": "Valfri kund"
     },
     "options": {
       "status": {

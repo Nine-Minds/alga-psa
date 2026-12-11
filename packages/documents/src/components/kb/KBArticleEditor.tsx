@@ -7,6 +7,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { toast } from 'react-hot-toast';
@@ -51,6 +52,7 @@ import {
   ArticleAudience,
   ArticleStatus,
 } from '../../actions/kbArticleActions';
+import type { KbArticleClientScopeValue } from '@alga-psa/types';
 import { TagManager, findTagsByEntityId, isTagActionError } from '@alga-psa/tags';
 import type { ITag } from '@alga-psa/types';
 import {
@@ -140,10 +142,20 @@ export default function KBArticleEditor({
   const [audience, setAudience] = useState<ArticleAudience>('internal');
   const [categoryId, setCategoryId] = useState<string>('');
   const [reviewCycleDays, setReviewCycleDays] = useState<string>('');
+  // The optional per-client restriction. Only meaningful for the `client`
+  // audience: internal staff always see every article and `public` means the
+  // whole internet, which a client list cannot narrow.
+  const [clientScope, setClientScope] = useState<KbArticleClientScopeValue>('all');
+  const [restrictedClientIds, setRestrictedClientIds] = useState<string[]>([]);
 
   const formatStatus = useFormatArticleStatus();
   const typeOptions: SelectOption[] = useArticleTypeOptions();
   const audienceOptions: SelectOption[] = useArticleAudienceOptions();
+
+  const clientScopeOptions: SelectOption[] = [
+    { value: 'all', label: t('editor.metadata.fields.clientScopeAll', { defaultValue: 'All clients' }) },
+    { value: 'restricted', label: t('editor.metadata.fields.clientScopeRestricted', { defaultValue: 'Selected clients' }) },
+  ];
 
   const reviewCycleOptions: SelectOption[] = REVIEW_CYCLE_OPTION_DEFAULTS.map((option) => ({
     ...option,
@@ -183,6 +195,8 @@ export default function KBArticleEditor({
       setAudience(articleData.audience);
       setCategoryId(articleData.category_id || '');
       setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+      setRestrictedClientIds(articleData.client_ids ?? []);
 
       // Load tags for the article
       try {
@@ -231,6 +245,18 @@ export default function KBArticleEditor({
       const newReviewCycleDays = reviewCycleDays ? parseInt(reviewCycleDays, 10) : null;
       if (newReviewCycleDays !== article.review_cycle_days) {
         updates.reviewCycleDays = newReviewCycleDays;
+      }
+      // A public article cannot be restricted, so moving to `public` sends the
+      // restriction off in the same call rather than letting the server refuse.
+      const nextScope: KbArticleClientScopeValue = audience === 'public' ? 'all' : clientScope;
+      const storedClientIds = article.client_ids ?? [];
+      const clientIdsChanged =
+        nextScope === 'restricted' &&
+        (restrictedClientIds.length !== storedClientIds.length ||
+          restrictedClientIds.some((id) => !storedClientIds.includes(id)));
+      if (nextScope !== (article.client_scope ?? 'all') || clientIdsChanged) {
+        updates.clientScope = nextScope;
+        updates.clientIds = nextScope === 'restricted' ? restrictedClientIds : [];
       }
 
       if (Object.keys(updates).length === 0) {
@@ -632,6 +658,53 @@ export default function KBArticleEditor({
                 }}
               />
             </div>
+
+            {/* Client restriction — only for the client audience. */}
+            {audience === 'client' && (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                  {t('editor.metadata.fields.clientScope', { defaultValue: 'Visible to' })}
+                </label>
+                <CustomSelect
+                  id="kb-editor-client-scope"
+                  options={clientScopeOptions}
+                  value={clientScope}
+                  onValueChange={(value) => {
+                    setClientScope(value as KbArticleClientScopeValue);
+                    handleMetadataChange();
+                  }}
+                />
+                {clientScope === 'restricted' && (
+                  <div className="mt-2">
+                    <AsyncClientPicker
+                      id="kb-editor-client-restriction"
+                      selectedClientIds={restrictedClientIds}
+                      onSelectedClientIdsChange={(ids) => {
+                        setRestrictedClientIds(ids);
+                        handleMetadataChange();
+                      }}
+                      placeholder={t('editor.metadata.fields.clientScopePlaceholder', {
+                        defaultValue: 'Select clients...',
+                      })}
+                    />
+                    {restrictedClientIds.length === 0 && (
+                      <p className="mt-1 text-xs text-orange-600 dark:text-orange-400">
+                        {t('editor.metadata.fields.clientScopeEmpty', {
+                          defaultValue: 'With no client selected, no client can see this article.',
+                        })}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {audience === 'public' && (article.client_scope === 'restricted' || clientScope === 'restricted') && (
+              <p className="text-xs text-orange-600 dark:text-orange-400">
+                {t('editor.metadata.fields.clientScopePublicConflict', {
+                  defaultValue: 'A public article cannot be limited to particular clients. Saving will remove the restriction.',
+                })}
+              </p>
+            )}
 
             {/* Category */}
             {categories.length > 0 && (
