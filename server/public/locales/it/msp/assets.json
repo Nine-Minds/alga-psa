@@ -2046,7 +2046,10 @@
       "removeDocuments": "Autorizzazione negata: impossibile rimuovere documenti dagli asset",
       "readAssetStatuses": "Permesso negato: impossibile leggere gli stati degli asset",
       "manageAssetStatuses": "Permesso negato: impossibile gestire gli stati degli asset",
-      "updateAssets": "Permesso negato: impossibile aggiornare gli asset"
+      "updateAssets": "Permesso negato: impossibile aggiornare gli asset",
+      "readUsers": "Autorizzazione negata: impossibile leggere gli utenti",
+      "readContacts": "Autorizzazione negata: impossibile leggere i contatti",
+      "readClients": "Autorizzazione negata: impossibile leggere i clienti"
     },
     "asset": {
       "tagAlreadyExists": "Questa etichetta del bene è già in uso o riservata. Scansionala per trovare il bene esistente oppure inserisci un’altra etichetta.",
@@ -2184,7 +2187,7 @@
     }
   },
   "contactAssets": {
-    "title": "Asset",
+    "title": "Dotazione",
     "empty": "Nessun asset assegnato a questo contatto.",
     "sharedWorkspaces": "Postazioni condivise",
     "memberCount_one": "{{count}} asset",
@@ -2652,6 +2655,82 @@
         "due": "Riconsegna prevista",
         "checkedIn": "Riconsegnato",
         "details": "Dettagli"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Dotazione",
+    "loading": "Caricamento dotazione...",
+    "viaAsset": "Tramite {{asset}}",
+    "dueDate": "Scadenza {{date}}",
+    "expiresOn": "Scade il {{date}}",
+    "quantityBadge": "Qtà {{quantity}}",
+    "installedIn": "Installato in {{asset}}",
+    "actions": {
+      "printSheet": "Stampa scheda dotazione"
+    },
+    "badges": {
+      "overdue": "Scaduto"
+    },
+    "sections": {
+      "assets": "Asset",
+      "licenseSeats": "Postazioni licenza",
+      "accessories": "Accessori",
+      "components": "Componenti"
+    },
+    "empty": {
+      "contact": "Nessuna dotazione attualmente in uso a questo contatto.",
+      "user": "Nessuna dotazione attualmente in uso a questo utente.",
+      "location": "Nessuna dotazione attualmente presente in questa sede."
+    },
+    "errors": {
+      "permissionDenied": "Non disponi dell'autorizzazione per visualizzare la dotazione in uso."
+    },
+    "sheet": {
+      "title": "Dotazione in uso — {{name}}",
+      "fallbackTitle": "Dotazione in uso",
+      "back": "Indietro",
+      "previewCaption": "Riepilogo stampabile della dotazione in uso",
+      "direct": "Diretta",
+      "holderKinds": {
+        "contact": "Contatto",
+        "user": "Utente MSP",
+        "location": "Sede cliente"
+      },
+      "fields": {
+        "holderType": "Tipo di detentore",
+        "client": "Cliente",
+        "email": "Posta elettronica",
+        "address": "Indirizzo",
+        "generatedAt": "Generato il"
+      },
+      "sections": {
+        "components": "Componenti (installati negli asset in uso)"
+      },
+      "columns": {
+        "assetName": "Nome",
+        "assetTag": "Etichetta asset",
+        "type": "Tipo",
+        "serialNumber": "Numero di serie",
+        "status": "Stato",
+        "checkedOut": "Assegnato il",
+        "dueDate": "Data di restituzione",
+        "notes": "Note",
+        "licenseName": "Licenza",
+        "manufacturer": "Produttore",
+        "expiration": "Scadenza",
+        "heldVia": "Tramite",
+        "accessoryName": "Accessorio",
+        "quantity": "Quantità",
+        "originLocation": "Magazzino di origine",
+        "componentName": "Componente",
+        "installedInAsset": "Installato nell'asset"
+      },
+      "empty": {
+        "assets": "Nessun asset attualmente in uso.",
+        "licenseSeats": "Nessuna postazione licenza attualmente in uso.",
+        "accessories": "Nessun accessorio attualmente in uso.",
+        "components": "Nessun componente installato negli asset in uso."
       }
     }
   }

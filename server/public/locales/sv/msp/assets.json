@@ -2046,7 +2046,10 @@
       "removeDocuments": "Behörighet saknas: Du kan inte ta bort dokument från tillgångar",
       "readAssetStatuses": "Åtkomst nekad: kan inte läsa tillgångsstatusar",
       "manageAssetStatuses": "Åtkomst nekad: kan inte hantera tillgångsstatusar",
-      "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar"
+      "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar",
+      "readUsers": "Åtkomst nekad: Kan inte läsa användare",
+      "readContacts": "Åtkomst nekad: Kan inte läsa kontakter",
+      "readClients": "Åtkomst nekad: Kan inte läsa kunder"
     },
     "asset": {
       "tagAlreadyExists": "Den här tillgångsetiketten används redan eller är reserverad. Skanna den för att hitta den befintliga tillgången eller ange en annan etikett.",
@@ -2184,7 +2187,7 @@
     }
   },
   "contactAssets": {
-    "title": "Tillgångar",
+    "title": "Utrustning",
     "empty": "Inga tillgångar är tilldelade den här kontakten.",
     "sharedWorkspaces": "Delade arbetsplatser",
     "memberCount_one": "{{count}} tillgång",
@@ -2652,6 +2655,82 @@
         "due": "Förväntad retur",
         "checkedIn": "Återlämnad",
         "details": "Detaljer"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Utrustning",
+    "loading": "Laddar utrustning...",
+    "viaAsset": "Genom {{asset}}",
+    "dueDate": "Förfaller {{date}}",
+    "expiresOn": "Löper ut {{date}}",
+    "quantityBadge": "Antal {{quantity}}",
+    "installedIn": "I {{asset}}",
+    "actions": {
+      "printSheet": "Skriv ut utrustningsblad"
+    },
+    "badges": {
+      "overdue": "Förfallen"
+    },
+    "sections": {
+      "assets": "Tillgångar",
+      "licenseSeats": "Licensplatser",
+      "accessories": "Tillbehör",
+      "components": "Komponenter"
+    },
+    "empty": {
+      "contact": "Denna kontakt innehar för närvarande ingen utrustning.",
+      "user": "Denna användare innehar för närvarande ingen utrustning.",
+      "location": "Denna plats innehar för närvarande ingen utrustning."
+    },
+    "errors": {
+      "permissionDenied": "Du saknar behörighet att visa innehavd utrustning."
+    },
+    "sheet": {
+      "title": "Innehavd utrustning — {{name}}",
+      "fallbackTitle": "Innehavd utrustning",
+      "back": "Tillbaka",
+      "previewCaption": "Utskriftsvänlig sammanställning av innehavd utrustning",
+      "direct": "Direkt",
+      "holderKinds": {
+        "contact": "Kontakt",
+        "user": "MSP-användare",
+        "location": "Kundplats"
+      },
+      "fields": {
+        "holderType": "Innehavartyp",
+        "client": "Kund",
+        "email": "E-post",
+        "address": "Adress",
+        "generatedAt": "Skapad"
+      },
+      "sections": {
+        "components": "Komponenter (installerade i innehavda tillgångar)"
+      },
+      "columns": {
+        "assetName": "Namn",
+        "assetTag": "Tillgångsetikett",
+        "type": "Typ",
+        "serialNumber": "Serienummer",
+        "status": "Tillstånd",
+        "checkedOut": "Utcheckad",
+        "dueDate": "Returdatum",
+        "notes": "Anteckningar",
+        "licenseName": "Licens",
+        "manufacturer": "Tillverkare",
+        "expiration": "Utgångsdatum",
+        "heldVia": "Innehas via",
+        "accessoryName": "Tillbehör",
+        "quantity": "Antal",
+        "originLocation": "Ursprungslager",
+        "componentName": "Komponent",
+        "installedInAsset": "Installerad i tillgång"
+      },
+      "empty": {
+        "assets": "Inga tillgångar innehavda för närvarande.",
+        "licenseSeats": "Inga licensplatser innehavda för närvarande.",
+        "accessories": "Inga tillbehör innehavda för närvarande.",
+        "components": "Inga komponenter installerade i innehavda tillgångar."
       }
     }
   }

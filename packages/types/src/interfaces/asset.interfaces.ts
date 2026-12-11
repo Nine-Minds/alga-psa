@@ -883,6 +883,108 @@ export interface AssetCheckoutsResult {
   checkouts: AssetCheckoutRecord[];
 }
 
+// Holder equipment read model & printable equipment-held sheet (F060, F061)
+export type EquipmentHolderKind = 'contact' | 'user' | 'location';
+
+export interface HolderEquipmentMetadata {
+  holder_kind: EquipmentHolderKind;
+  holder_id: string;
+  /** Resolved human display name; never a raw UUID. */
+  holder_name: string;
+  client_id: string | null;
+  client_name: string | null;
+  email: string | null;
+  location_address: string | null;
+  generated_at: string;
+}
+
+export interface HolderHeldAsset {
+  checkout_id: string;
+  asset_id: string;
+  /** Resolved asset display name (falling back to asset_tag); never a raw UUID. */
+  asset_name: string;
+  asset_tag: string | null;
+  asset_type: string | null;
+  serial_number: string | null;
+  asset_status: string | null;
+  client_id: string;
+  client_name: string | null;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  is_overdue: boolean;
+  checkout_note: string | null;
+  /** Set when held transitively through another held asset (e.g. dock -> laptop -> contact). */
+  held_via_asset_id: string | null;
+  /** Display name of the parent asset when transitively held. */
+  held_via_asset_name: string | null;
+}
+
+export interface HolderHeldLicenseSeat {
+  checkout_id: string;
+  license_id: string;
+  license_name: string;
+  manufacturer: string | null;
+  expiration_date: string | null;
+  seats: number;
+  client_id: string | null;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  is_overdue: boolean;
+  checkout_note: string | null;
+  /** Set when the seat is held by one of the holder's held assets. */
+  held_via_asset_id: string | null;
+  /** Display name of the holding asset when held via an asset. */
+  held_via_asset_name: string | null;
+}
+
+export interface HolderHeldAccessory {
+  checkout_id: string;
+  service_id: string;
+  product_name: string;
+  quantity: number;
+  origin_stock_location_id: string | null;
+  origin_stock_location_name: string | null;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  is_overdue: boolean;
+  checkout_note: string | null;
+}
+
+export interface HolderHeldComponent {
+  checkout_id: string;
+  service_id: string;
+  product_name: string;
+  quantity: number;
+  parent_asset_id: string;
+  parent_asset_name: string;
+  parent_asset_tag: string | null;
+  origin_stock_location_id: string | null;
+  origin_stock_location_name: string | null;
+  checked_out_at: string;
+  checkout_note: string | null;
+}
+
+export interface HolderEquipmentSummary {
+  asset_count: number;
+  license_seat_count: number;
+  accessory_line_count: number;
+  accessory_quantity_total: number;
+  component_line_count: number;
+  component_quantity_total: number;
+}
+
+export interface HolderEquipmentResult {
+  holder: HolderEquipmentMetadata;
+  summary: HolderEquipmentSummary;
+  assets: HolderHeldAsset[];
+  license_seats: HolderHeldLicenseSeat[];
+  accessories: HolderHeldAccessory[];
+  components: HolderHeldComponent[];
+}
+
 // Software licenses (FR-F F1)
 export interface SoftwareLicense {
   tenant: string;

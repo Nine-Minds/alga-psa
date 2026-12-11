@@ -8,7 +8,8 @@
       "apiKeys": "API Keys",
       "notifications": "Notifications",
       "calendar": "Calendar",
-      "keyboardShortcuts": "Keyboard Shortcuts"
+      "keyboardShortcuts": "Keyboard Shortcuts",
+      "equipment": "Equipment"
     },
     "basicInfo": {
       "title": "Basic Information"

@@ -2046,7 +2046,10 @@
       "removeDocuments": "Permiso denegado: no se pueden quitar documentos de los activos",
       "readAssetStatuses": "Permiso denegado: no se pueden leer los estados de activos",
       "manageAssetStatuses": "Permiso denegado: no se pueden gestionar los estados de activos",
-      "updateAssets": "Permiso denegado: no se pueden actualizar los activos"
+      "updateAssets": "Permiso denegado: no se pueden actualizar los activos",
+      "readUsers": "Permiso denegado: No se pueden leer usuarios",
+      "readContacts": "Permiso denegado: No se pueden leer contactos",
+      "readClients": "Permiso denegado: No se pueden leer clientes"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de activo ya está en uso o reservada. Escanéela para encontrar el activo existente o introduzca otra etiqueta.",
@@ -2184,7 +2187,7 @@
     }
   },
   "contactAssets": {
-    "title": "Activos",
+    "title": "Equipamiento",
     "empty": "No hay activos asignados a este contacto.",
     "sharedWorkspaces": "Espacios compartidos",
     "memberCount_one": "{{count}} activo",
@@ -2652,6 +2655,82 @@
         "due": "Devolución prevista",
         "checkedIn": "Devuelto",
         "details": "Detalles"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Equipamiento",
+    "loading": "Cargando equipamiento...",
+    "viaAsset": "Mediante {{asset}}",
+    "dueDate": "Vence {{date}}",
+    "expiresOn": "Caduca {{date}}",
+    "quantityBadge": "Cant. {{quantity}}",
+    "installedIn": "En {{asset}}",
+    "actions": {
+      "printSheet": "Imprimir hoja de equipamiento"
+    },
+    "badges": {
+      "overdue": "Vencido"
+    },
+    "sections": {
+      "assets": "Activos",
+      "licenseSeats": "Puestos de licencia",
+      "accessories": "Accesorios",
+      "components": "Componentes"
+    },
+    "empty": {
+      "contact": "Este contacto no tiene equipamiento asignado actualmente.",
+      "user": "Este usuario no tiene equipamiento asignado actualmente.",
+      "location": "Esta ubicación no tiene equipamiento asignado actualmente."
+    },
+    "errors": {
+      "permissionDenied": "No tiene permiso para ver el equipamiento asignado."
+    },
+    "sheet": {
+      "title": "Equipamiento en posesión — {{name}}",
+      "fallbackTitle": "Equipamiento en posesión",
+      "back": "Volver",
+      "previewCaption": "Resumen imprimible de equipamiento en posesión",
+      "direct": "Directo",
+      "holderKinds": {
+        "contact": "Contacto",
+        "user": "Usuario MSP",
+        "location": "Ubicación del cliente"
+      },
+      "fields": {
+        "holderType": "Tipo de titular",
+        "client": "Cliente",
+        "email": "Correo electrónico",
+        "address": "Dirección",
+        "generatedAt": "Generado"
+      },
+      "sections": {
+        "components": "Componentes (instalados en activos en posesión)"
+      },
+      "columns": {
+        "assetName": "Nombre",
+        "assetTag": "Etiqueta de activo",
+        "type": "Tipo",
+        "serialNumber": "Número de serie",
+        "status": "Estado",
+        "checkedOut": "Entregado",
+        "dueDate": "Fecha de devolución",
+        "notes": "Notas",
+        "licenseName": "Licencia",
+        "manufacturer": "Fabricante",
+        "expiration": "Vencimiento",
+        "heldVia": "Mediante",
+        "accessoryName": "Accesorio",
+        "quantity": "Cantidad",
+        "originLocation": "Almacén de origen",
+        "componentName": "Componente",
+        "installedInAsset": "Instalado en activo"
+      },
+      "empty": {
+        "assets": "No hay activos en posesión actualmente.",
+        "licenseSeats": "No hay puestos de licencia en posesión actualmente.",
+        "accessories": "No hay accesorios en posesión actualmente.",
+        "components": "No hay componentes instalados en activos en posesión."
       }
     }
   }

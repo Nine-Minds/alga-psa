@@ -33,3 +33,12 @@ export type {
   CheckInDialogProps,
   AssetCheckoutsPanelProps,
 } from './checkouts';
+export {
+  HolderEquipmentSection,
+  HolderEquipmentSheet,
+  buildEquipmentSheetHref,
+} from './equipment';
+export type {
+  HolderEquipmentSectionProps,
+  HolderEquipmentSheetProps,
+} from './equipment';

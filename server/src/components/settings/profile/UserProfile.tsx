@@ -27,6 +27,7 @@ import SessionManagement from '@alga-psa/auth/components/settings/security/Sessi
 import ApiKeysSetup from './ApiKeysSetup';
 import KeyboardShortcutsPanel from '@/components/keyboard-shortcuts/KeyboardShortcutsPanel';
 import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendarAvailability';
+import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
 import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
 import { toast } from 'react-hot-toast';
@@ -91,6 +92,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const tabParam = searchParams?.get('tab');
   const { isAlgaDesk, surfaceKind } = useProduct();
   const isCalendarTabAvailable = isCalendarEnterpriseEdition() && !isAlgaDesk;
+  const isEquipmentTabAvailable = !isAlgaDesk;
   
   const [user, setUser] = useState<IUserWithRoles | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,8 +112,8 @@ export default function UserProfile({ userId }: UserProfileProps) {
   
   // Determine initial tab from URL or default to "Profile"
   const initialTab = useMemo(() => {
-    return resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable });
-  }, [isCalendarTabAvailable, surfaceKind, tabParam]);
+    return resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable });
+  }, [isCalendarTabAvailable, isEquipmentTabAvailable, surfaceKind, tabParam]);
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -552,10 +554,22 @@ export default function UserProfile({ userId }: UserProfileProps) {
       label: t('profile.tabs.calendar', { defaultValue: 'Calendar' }),
       content: <CalendarProfileSettings />,
     }] : []),
+    ...(isEquipmentTabAvailable ? [{
+      id: 'equipment',
+      label: t('profile.tabs.equipment', { defaultValue: 'Equipment' }),
+      content: (
+        <HolderEquipmentSection
+          holderKind="user"
+          holderId={user.user_id}
+          id="user-profile-equipment"
+          variant="card"
+        />
+      ),
+    }] : []),
   ];
 
   // Navigation and the URL tab come from the same eligibility decision.
-  const eligibleTabIds = getEligibleProfileTabIds({ surfaceKind, isCalendarTabAvailable });
+  const eligibleTabIds = getEligibleProfileTabIds({ surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable });
   const eligibleTabs = tabContent.filter((tab) => eligibleTabIds.includes(tab.id));
 
   return (
@@ -566,21 +580,23 @@ export default function UserProfile({ userId }: UserProfileProps) {
         onTabChange={handleTabChange}
       />
 
-      {/* Action Buttons */}
-      <div className="flex justify-end items-center space-x-2">
-        {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
-          <span className="text-destructive text-sm mr-2" role="alert">
-            {t('profile.messages.error.fillRequiredFields')}
-          </span>
-        )}
-        <Button
-          id="save-button"
-          onClick={handleSave}
-          variant="default"
-        >
-          {t('profile.actions.saveChanges')}
-        </Button>
-      </div>
+      {/* Action Buttons (omitted on the read-only Equipment tab) */}
+      {activeTab !== 'equipment' && (
+        <div className="flex justify-end items-center space-x-2">
+          {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
+            <span className="text-destructive text-sm mr-2" role="alert">
+              {t('profile.messages.error.fillRequiredFields')}
+            </span>
+          )}
+          <Button
+            id="save-button"
+            onClick={handleSave}
+            variant="default"
+          >
+            {t('profile.actions.saveChanges')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

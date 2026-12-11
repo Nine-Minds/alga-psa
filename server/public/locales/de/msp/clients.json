@@ -1400,7 +1400,8 @@
         "unnamed": "Unbenannter Standort",
         "contactCount_one": "1 Kontakt",
         "contactCount_other": "{{count}} Kontakte",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Ausstattung"
       },
       "dialog": {
         "addTitle": "Neuen Standort hinzufügen",

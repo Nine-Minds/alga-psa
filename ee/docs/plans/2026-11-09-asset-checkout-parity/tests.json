@@ -261,7 +261,7 @@
   {
     "id": "T028",
     "description": "Playwright: printable equipment-held sheet for a contact lists assets, seats and accessories",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F061"
     ]
