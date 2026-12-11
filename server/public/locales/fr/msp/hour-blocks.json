@@ -132,7 +132,12 @@
     "unknownUser": "Système",
     "sourceContract": "Contrat : {{contract}}",
     "remainingValue": "Valeur des heures restantes : {{value}}",
-    "validFrom": "Valide à partir du {{date}}"
+    "validFrom": "Valide à partir du {{date}}",
+    "burnTicketLink": "Ticket n° {{number}}",
+    "burnTicketLinkWithTitle": "Ticket n° {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Tâche : {{title}}",
+    "burnTaskLinkUntitled": "Tâche du projet"
   },
   "expire": {
     "error": "Impossible de faire expirer le bloc d'heures.",

@@ -245,10 +245,21 @@ describe.runIf(enabled)('getHourBlockDetail user-name composition', () => {
 
       const start = new Date('2026-08-14T09:00:00.000Z');
       const end = new Date(start.getTime() + 60 * 60 * 1000).toISOString();
-      for (const [entryId, entryUserId] of [[entryNamedId, userWithName], [entryNullNameId, userNullName]] as const) {
+      // One ticket burn (joins must populate number + title), one ad-hoc burn
+      // (the conditional work-item joins must stay unmatched).
+      const ticketId = uuidv4();
+      const ticketNumber = `HB-DTL-${ticketId.slice(0, 8)}`;
+      await db('tickets').insert({
+        tenant, ticket_id: ticketId, client_id: clientId,
+        title: 'Email not arriving', ticket_number: ticketNumber,
+      });
+      for (const [entryId, entryUserId, workItemId, workItemType] of [
+        [entryNamedId, userWithName, ticketId, 'ticket'],
+        [entryNullNameId, userNullName, null, 'ad_hoc'],
+      ] as const) {
         await db('time_entries').insert({
           entry_id: entryId, tenant, user_id: entryUserId, service_id: serviceId,
-          work_item_id: null, work_item_type: 'ad_hoc',
+          work_item_id: workItemId, work_item_type: workItemType,
           start_time: start.toISOString(), end_time: end,
           work_date: '2026-08-14', work_timezone: 'UTC', billable_duration: 60,
           approval_status: 'APPROVED', invoiced: false, contract_line_id: null,
@@ -274,6 +285,13 @@ describe.runIf(enabled)('getHourBlockDetail user-name composition', () => {
       // The raw name fields are internal only and must not leak into the payload.
       expect(byEntry.get(entryNamedId)?.user_first_name).toBeUndefined();
       expect(byEntry.get(entryNullNameId)?.user_last_name).toBeUndefined();
+      // Burn history links: ticket burns carry the number + title joins; other
+      // work item types keep them null so the drawer shows the hours-only row.
+      expect(byEntry.get(entryNamedId)?.work_item_id).toBe(ticketId);
+      expect(byEntry.get(entryNamedId)?.ticket_number).toBe(ticketNumber);
+      expect(byEntry.get(entryNamedId)?.work_item_title).toBe('Email not arriving');
+      expect(byEntry.get(entryNullNameId)?.ticket_number).toBeNull();
+      expect(byEntry.get(entryNullNameId)?.work_item_title).toBeNull();
     } finally {
       await cleanup();
     }

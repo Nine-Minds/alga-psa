@@ -132,7 +132,12 @@
     "unknownUser": "⟦Şẏşŧḗḿ⟧",
     "sourceContract": "⟦Ƈȯƞŧřȧƈŧ: {{contract}}⟧",
     "remainingValue": "⟦Ṽȧŀŭḗ ȯƒ řḗḿȧīƞīƞɠ ħȯŭřş: {{value}}⟧",
-    "validFrom": "⟦Ṽȧŀīḓ ƒřȯḿ {{date}}⟧"
+    "validFrom": "⟦Ṽȧŀīḓ ƒřȯḿ {{date}}⟧",
+    "burnTicketLink": "⟦Ŧīƈķḗŧ #{{number}}⟧",
+    "burnTicketLinkWithTitle": "⟦Ŧīƈķḗŧ #{{number}} · {{title}}⟧",
+    "burnTicketLinkUntitled": "⟦Ŧīƈķḗŧ⟧",
+    "burnTaskLink": "⟦Ŧȧşķ: {{title}}⟧",
+    "burnTaskLinkUntitled": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧"
   },
   "expire": {
     "error": "⟦Ƈȯŭŀḓ ƞȯŧ ḗẋƥīřḗ ŧħḗ ħȯŭř ƀŀȯƈķ.⟧",
