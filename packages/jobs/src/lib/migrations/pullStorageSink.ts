@@ -178,6 +178,8 @@ class StoragePullFeedWriter implements PullFeedWriter {
   private readonly partBytes: number;
   private readonly put: (part: number, body: Buffer) => Promise<{ fileId: string }>;
   private readonly record: (part: StoredPullPart) => void;
+  /** Where this writer began; above one means earlier parts already exist. */
+  private readonly firstPart: number;
   private part: number;
   private buffered: Record<string, unknown>[] = [];
   private bufferedBytes = 0;
@@ -193,6 +195,7 @@ class StoragePullFeedWriter implements PullFeedWriter {
     record: (part: StoredPullPart) => void,
   ) {
     this.feed = feed;
+    this.firstPart = firstPart;
     this.part = firstPart;
     this.partBytes = partBytes;
     this.put = put;
@@ -215,8 +218,10 @@ class StoragePullFeedWriter implements PullFeedWriter {
 
   async close(): Promise<PullFeedStored> {
     // An empty feed is still a file the connector can read; a missing one would
-    // be reported as a missing feed.
-    if (this.buffered.length > 0 || this.parts === 0) await this.flush();
+    // be reported as a missing feed. A resumed feed already has its earlier
+    // parts, so an attempt that found nothing left to copy writes no empty
+    // tail part — assembly would only concatenate a blank line.
+    if (this.buffered.length > 0 || (this.parts === 0 && this.firstPart === 1)) await this.flush();
     return {
       feed: this.feed.feed,
       fileName: this.feed.fileName,

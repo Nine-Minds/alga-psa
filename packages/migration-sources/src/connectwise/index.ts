@@ -177,9 +177,12 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
       const settings = settingsOf(connection);
       const session = await open(connection, context);
       const feeds: PullCheckFeed[] = [];
+      /** The feed tables alone: `SR_Board` is not one of them (see below). */
       const unreadable: string[] = [];
+      /** Reported with them, but never counted as one. */
+      const unreadableExtras: string[] = [];
       try {
-        const boardChoices = await readBoards(session, options, unreadable);
+        const boardChoices = await readBoards(session, options, unreadableExtras);
         const selectedTickets = await session
           .count(selectedTicketsStatement({ since: options.since, excludeBoards: boardIds(options) }))
           .catch(() => null);
@@ -221,15 +224,19 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
                 : total,
           });
         }
+        // Only the feeds count towards "none of them": the board list is a
+        // convenience, and counting it made five unreadable tables plus an
+        // unreadable board list claim the login could read nothing at all.
         if (unreadable.length === CONNECTWISE_FEEDS.length) {
           throw new PullError('source_permission_missing',
             `This login can read none of the tables the import needs in ${settings.database}`,
             { address: session.address });
         }
+        const reported = [...unreadable, ...unreadableExtras];
         return {
           feeds,
           ...(boardChoices.length > 0 ? { boards: boardChoices } : {}),
-          ...(unreadable.length > 0 ? { unreadable } : {}),
+          ...(reported.length > 0 ? { unreadable: reported } : {}),
           address: session.address,
         };
       } catch (error) {

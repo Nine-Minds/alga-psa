@@ -101,9 +101,10 @@ A pull is the only part of the migration tooling that makes a network request,
 and it is deliberately not in the connector: a connector is pure and must
 never hold a credential. Four properties it keeps:
 
-- **Read-only.** Every request is a `GET`. There is no code path that can
-  issue `PUT`, `POST`, `PATCH` or `DELETE`, even though the APIs have write
-  endpoints.
+- **Read-only.** Every request for data is a `GET`. The one `POST` the
+  transport can make is to a source's OAuth token endpoint, when its connection
+  declares that grant — no source shipped today does. Nothing can issue `PUT`,
+  `PATCH` or `DELETE`, even though the APIs have write endpoints.
 - **Complete.** Paging follows `@odata.nextLink`, and `$skip` when the service
   sends none, until a short page ends the feed — a dump is never a silent
   first page.

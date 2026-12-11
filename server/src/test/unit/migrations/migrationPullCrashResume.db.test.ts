@@ -39,7 +39,7 @@ import type {
   PullFeedDescriptor,
   PullFeedStored,
   PullResult,
-  Puller,
+  MigrationPuller,
 } from '@alga-psa/migration-sources';
 
 const hoisted = vi.hoisted(() => {
@@ -59,7 +59,7 @@ const hoisted = vi.hoisted(() => {
     storageRoot,
     secretsRoot,
     db: undefined as Knex | undefined,
-    puller: null as Puller | null,
+    puller: null as MigrationPuller | null,
     scheduled: [] as Array<{ name: string; data: Record<string, unknown> }>,
     /** Every workflow event storage published; a part must cause none. */
     events: [] as string[],
@@ -171,7 +171,7 @@ class Killed extends Error {}
  * stored, recorded, then checkpointed — happens in the same order as in the
  * shipped pullers.
  */
-function fakePuller(kill: KillAt | null, onKill?: () => Promise<void>): Puller {
+function fakePuller(kill: KillAt | null, onKill?: () => Promise<void>): MigrationPuller {
   const check = async (): Promise<PullCheckResult> => ({
     feeds: FEEDS.map((feed) => ({
       feed: feed.feed,
@@ -257,7 +257,7 @@ function fakePuller(kill: KillAt | null, onKill?: () => Promise<void>): Puller {
       await reached('before-handoff');
       return { feeds: stored };
     },
-  } as unknown as Puller;
+  } as unknown as MigrationPuller;
 }
 
 const TENANT = randomUUID();
@@ -506,7 +506,7 @@ describe('migration_pull resumes a killed pull without losing a part', () => {
       pull: async () => {
         throw new PullError('source_unreachable', 'The source did not answer', { retryable: true });
       },
-    } as unknown as Puller;
+    } as unknown as MigrationPuller;
     await expect(attempt(jobId)).rejects.toThrow(/did not answer/);
 
     const afterFailure = await progressOf(jobId);

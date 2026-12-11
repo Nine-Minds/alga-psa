@@ -2,11 +2,13 @@
  * `@alga-psa/migration-sources` — the pullers, and the registry the job and the
  * CLI look a source up in.
  *
- * Importing this module registers every shipped puller, which is the whole of
- * "adding a source is additive": a new source is a new directory under `src/`
- * and one line below. Nothing else in the product learns its name.
+ * Importing this module registers every shipped puller: a new source is a new
+ * directory under `src/` and one line below, and nothing else *in this package*
+ * learns its name.
  *
- * See docs/reference/amp/adding-a-source.md for the checklist.
+ * It is not the only line a new source needs — the source-type list, the
+ * dialog's source menu and conversion's file validator each take one too. See
+ * docs/reference/amp/adding-a-source.md for the whole checklist.
  */
 export * from './framework';
 export { PullHttpClient, translateHttpFailure, type PullHttpAuth, type PullHttpClientOptions } from './http';

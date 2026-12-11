@@ -205,7 +205,7 @@
   {
     "id": "T020",
     "commitGroup": "C05",
-    "description": "Integration against a SQL Server container seeded with the ConnectWise tables: the statements stream to CSV in keyset batches, the corrections hold, a pull resumes from a mid-table key, and the output converts through the unmodified connectwise connector",
+    "description": "Unit against a scripted SQL session (no SQL Server container): the statements stream to CSV in keyset batches, the corrections hold, a pull resumes from a mid-table key, and the output converts through the unmodified connectwise connector. The TDS handshake and ConnectWise's physical column names are left to the operator's acceptance pull",
     "featureIds": [
       "F053",
       "F054",
@@ -218,7 +218,7 @@
   {
     "id": "T021",
     "commitGroup": "C05",
-    "description": "Integration: since and excluded boards select the expected tickets and only their notes; check returns boards with counts and names a table the login cannot read",
+    "description": "Unit against a scripted SQL session: since and excluded boards select the expected tickets and only their notes; check returns boards with counts, names a table the login cannot read, and counts only feed tables towards 'none of them'",
     "featureIds": [
       "F062",
       "F063",
@@ -229,7 +229,7 @@
   {
     "id": "T022",
     "commitGroup": "C05",
-    "description": "Integration: strict and mandatory encryption both connect; an unverified certificate is refused unless the connection opts in",
+    "description": "Unit on the driver configuration the settings produce: strict is TDS 8.0 and mandatory negotiates encryption, an unverified certificate is refused unless the connection opts in, and a teardown never waits for an event an ended connection cannot send. A live handshake needs the operator's acceptance pull",
     "featureIds": [
       "F053",
       "F058"
@@ -268,7 +268,7 @@
   {
     "id": "T026",
     "commitGroup": "C03",
-    "description": "DB integration against a real database and the real local storage provider: a pull killed after a part object is stored, after the row records it, between feeds and before the hand-off each resume into a complete copy \u2014 every part named in source_file_ids, the assembled feeds byte-identical to an uninterrupted pull with one CSV header, and no orphan object left; a resumed attempt that fails before the sink opens keeps the recorded parts; a stale attempt that wakes up after a newer one took the row overwrites nothing; cancel and the retention sweep publish no document event; and a swept pull\u2019s Try again starts from the check",
+    "description": "DB integration against a real database and the real local storage provider: a pull killed after a part object is stored, after the row records it, between feeds and before the hand-off each resume into a complete copy — every part named in source_file_ids, the assembled feeds byte-identical to an uninterrupted pull with one CSV header, and no orphan object left; a resumed attempt that fails before the sink opens keeps the recorded parts; a stale attempt that wakes up after a newer one took the row overwrites nothing; cancel and the retention sweep publish no document event; and a swept pull’s Try again starts from the check",
     "featureIds": [
       "F033",
       "F037",

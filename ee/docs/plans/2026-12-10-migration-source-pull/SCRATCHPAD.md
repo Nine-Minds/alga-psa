@@ -727,6 +727,65 @@ Still unproven by any automated test, as before: the real SQL Server TDS 8.0
 handshake and ConnectWise's physical column names. Those need the operator's
 acceptance pull.
 
+## What the fifth review found (2026-12-11)
+
+- **A SQL teardown could hang a pull instead of failing it.** `session.close()`
+  waited for an `end` event, and `close()` is called from a `finally` — which is
+  the failure path, and exactly where the driver has already ended the
+  connection: a reset socket emits `end` before anything asks it to close, and
+  `tedious`'s `close()` on a connection in its final state does nothing at all.
+  The wait never ended, so the pull stopped instead of failing and the real
+  cause was never recorded anywhere. `closePullSqlConnection` resolves at once
+  for a connection that has already ended, listens for `error` as well as
+  `end`, survives a driver that throws on close, and otherwise gives the
+  teardown a bounded wait before letting go — so the error the `finally` is
+  unwinding reaches the operator.
+- **A finished pull offered a Try again that nothing would do.** The pull record
+  on the job page decided what to show from the *job's* state, so a job whose
+  pull succeeded and whose conversion then failed printed the conversion's
+  failure sentence a second time (the preparation panel already had it) under a
+  Try again that `retryPull` refuses: copying every record again is not the
+  answer to a package that would not convert. The pull's own phase decides now.
+  The one exception is a finished copy whose part series the row can no longer
+  name — nothing is left to convert, so that one says so in its own failure
+  code's words and keeps Try again, which is the case `retryPull` already
+  allowed and nothing could reach.
+- **The review step could refuse a selection nothing could narrow.** A feed
+  whose selection is not knowable before the pull was compared at what the
+  source holds *and* labelled "selected", so an MSP Manager account with more
+  comments than `rowsPerEntity` was refused at every date — the number never
+  moved — while the advice said to choose a later date or leave boards out, and
+  MSP Manager has no boards at all. A breach now records where its number came
+  from and which of the step's options can reduce it: an upper bound warns and
+  lets the copy start (the conversion limit is enforced where the real number
+  finally exists), a count the source made still refuses, and the advice names
+  the control that will work — or says plainly that these records always come
+  across in full and the import cannot be started.
+- **The extensibility claim was false.** `adding-a-source.md` promised "no
+  change to the dialog" and "each item is a new file or one line in a
+  registry", but the dialog's source menu was a hard-coded array, and a new
+  source also needs the prepare handler's file validator, the conversion
+  worker's connector name and `SOURCE_DISPLAY_NAMES`. The source names moved
+  into one `MIGRATION_SOURCE_PICKER` list (which the saved-connections table
+  reads too, so a source is called the same thing in both places), and the
+  checklist and the HaloPSA sketch now name all nine one-line entries. What is
+  still true — no new transport, no new job state, no new form, no schema
+  change — is stated as itself.
+- **F049's table was two columns short**, and a pulled job claimed it was
+  uploaded. The saved-connections list now names the source and who saved the
+  connection (by name, with a user since deleted shown as such), and a job that
+  pulls says *Started* rather than *Uploaded*, with the conversion wait talking
+  about copied records rather than uploaded files.
+- Smaller, from the same review: the ConnectWise check no longer counts an
+  unreadable board list towards "can read none of the tables" (five unreadable
+  tables plus the board list used to trip that); a resumed feed that finds no
+  rows left no longer flushes an empty tail part; `cli.md` no longer claims
+  every request is a `GET` when the OAuth grant posts to a token endpoint; the
+  crash-resume suite imports the type the package actually exports
+  (`MigrationPuller`); and `tests.json` describes T020–T022 as the unit
+  coverage they are, with the TDS handshake and ConnectWise's physical column
+  names left to the operator's acceptance pull where they already were.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new

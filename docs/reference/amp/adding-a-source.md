@@ -13,10 +13,15 @@ and uploads the files — but never a puller without a connector, because a pull
 that produces files nothing can convert is worse than no pull.
 `registerPuller` enforces that.
 
-The point of the split, and of this document, is that **adding a source is
-additive**. No change to the dialog, the job, the state machine, the API or the
-database. The checklist below is every step, and the HaloPSA sketch at the end
-is the proof: each item is a new file or one line in a registry.
+The point of the split, and of this document, is that a source is **data to
+everything that is not the source itself**. The pull framework, the job, its
+states, the API routes, the dialog's forms and the schema do not change: the
+puller's own descriptors drive the connection form, the review step and the job
+page. What a new source does need is a handful of one-line entries in existing
+files — the registry, the source-type list, the dialog's source list, the
+file-set validator — and the checklist below names every one of them. The
+HaloPSA sketch at the end lists them again for a concrete source; count them
+before promising anyone a source is free.
 
 ## The checklist
 
@@ -60,32 +65,53 @@ is the proof: each item is a new file or one line in a registry.
 5. **Checkpoint only what is stored.** A `PullFeedWriter.write` returns
    `flushedPart`; save a checkpoint only when it is non-null. A position past
    records that are merely buffered loses them to a restart.
-6. **Register it.** One line in `packages/migration-sources/src/index.ts`:
+6. **Register the puller.** One line in
+   `packages/migration-sources/src/index.ts`:
    ```ts
    registerPuller(haloPsaPuller);
    ```
-   That is the whole wiring. The dialog reads the descriptors as data
-   (`getMigrationPullCapabilities`), so the Connect tab, the review step, the
-   job page and the API all learn the new source from the registry.
-7. **Add the strings.** `importExport.migration.pull.fields.<source>.*` for the
+   The Connect tab, the review step, the job page and the API then read the new
+   source from the registry as data (`getMigrationPullCapabilities`): no form,
+   no state and no route changes with it.
+7. **Put it where the operator can pick it.** One entry in
+   `MIGRATION_SOURCE_PICKER`
+   (`server/src/components/settings/migrations/migrationUi.ts`) with the name
+   the source goes by. That list is both the dialog's source menu and what the
+   saved-connections table calls the source; a source that is not in it cannot
+   be chosen, whatever the registry says.
+8. **Tell conversion which files are which.** A pull hands its parts to
+   `migration_prepare`, which validates the assembled file set per source:
+   - `packages/jobs/src/lib/handlers/migrationPrepareHandler.ts` — the
+     `validate` choice for the new source type;
+   - `packages/jobs/src/lib/migrations/conversionWorker.ts` — the `connector`
+     name in the `ConversionTask` union;
+   - `server/src/lib/migrations/migrationJobCreation.ts` —
+     `SOURCE_DISPLAY_NAMES` (the compiler asks for this one), plus
+     `validateFileSet` and the `sourceExport` account-key rule if the source
+     can also be uploaded by hand.
+9. **Add the strings.** `importExport.migration.pull.fields.<source>.*` for the
    field labels and help, and
    `importExport.migration.pull.connect.permission.<sourceType>` for the "what
    you need" line, in **every** locale under `server/public/locales/*/msp/settings.json`.
-   Then `node scripts/generate-pseudo-locales.cjs`,
+   A source that is also uploaded by hand needs its instructions and omissions
+   copy too, and the per-source lines in `MigrationJobsHome`'s upload tab (the
+   `accept` list and which instructions to show). Then
+   `node scripts/generate-pseudo-locales.cjs`,
    `node scripts/validate-translations.cjs` and
    `node tools/i18n/audit-all.cjs`.
-8. **Test it.** The suites in `packages/migration-sources/tests` are the
-   pattern: a fake transport (`tests/fakeSource.ts`) or a fake SQL session, a
-   `since` case that proves closure, and — the one that matters most — the
-   pulled output converting through the **unmodified** connector to known row
-   counts.
-9. **Document it.** A row in [connectors.md](connectors.md#built-in-producers)
-   for the connector, and the source's name in the `pull` table in
-   [cli.md](cli.md#pull).
+10. **Test it.** The suites in `packages/migration-sources/tests` are the
+    pattern: a fake transport (`tests/fakeSource.ts`) or a fake SQL session, a
+    `since` case that proves closure, and — the one that matters most — the
+    pulled output converting through the **unmodified** connector to known row
+    counts.
+11. **Document it.** A row in [connectors.md](connectors.md#built-in-producers)
+    for the connector, and the source's name in the `pull` table in
+    [cli.md](cli.md#pull).
 
-What you do **not** touch: `MigrationJobsHome`, `MigrationPullPanel`,
-`migrationPullHandler`, `migrationJobCreation`, the API routes, the job states,
-the failure codes, the schema.
+What you do **not** touch: the connection form, `MigrationPullPanel`, the
+review step, `migrationPullHandler`, the pull API routes, the job states, the
+failure codes, the schema — and no transport, because the HTTP and SQL clients
+in `packages/migration-sources/src` are the only two a source may use.
 
 ## Deployment settings a pull reads
 
@@ -131,14 +157,18 @@ packages/migration-sources/src/halopsa/index.ts        the puller
 packages/migration-sources/tests/haloPsaPuller.test.ts the pull, against a fake
 ```
 
-**New lines in existing files**
+**New lines in existing files** — nine, and no more than one or two each
 
 ```
-packages/migration-connectors/src/index.ts      export { haloPsaConnector }
-packages/jobs/src/lib/migrations/sourceTypes.ts 'halopsa-rest' in the list
-packages/migration-sources/src/index.ts         registerPuller(haloPsaPuller)
-server/public/locales/*/msp/settings.json       the field and permission strings
-docs/reference/amp/connectors.md, cli.md        one row each
+packages/migration-connectors/src/index.ts       export { haloPsaConnector }
+packages/jobs/src/lib/migrations/sourceTypes.ts  'halopsa-rest' in the list
+packages/migration-sources/src/index.ts          registerPuller(haloPsaPuller)
+server/src/components/.../migrationUi.ts         MIGRATION_SOURCE_PICKER entry
+server/src/lib/migrations/migrationJobCreation.ts SOURCE_DISPLAY_NAMES entry
+packages/jobs/src/lib/handlers/migrationPrepareHandler.ts  its file validator
+packages/jobs/src/lib/migrations/conversionWorker.ts       its connector name
+server/public/locales/*/msp/settings.json        the field and permission strings
+docs/reference/amp/connectors.md, cli.md         one row each
 ```
 
 **The puller itself**, in outline — the parts that are not boilerplate:
@@ -173,4 +203,6 @@ and filters the ticket collection with HaloPSA's own `?lastupdatefrom=` for
 actually stored, which is the closure rule in step 4.
 
 Three things it would **not** need, and this is the whole claim: a new
-transport, a new job state, or a line of browser code.
+transport, a new job state, or a line of browser *logic* — the one browser
+change is its name in the source list, and the connection form, the review step
+and the job page come from the descriptors above.
