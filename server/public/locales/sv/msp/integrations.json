@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "När båda sidor ändrar samma kontakt skrivs ingenting. Länken flaggas nedan och väntar på att du väljer vilken sida som ska behållas.",
         "layoutWarning": "Den här layouten är inte markerad som ”Importera som kontakter”. Så länge kontaktsynkroniseringen är på läses dess tillgångar här som personer och utesluts från tillgångsimporten.",
-        "mappingCount": "Visar {{shown}} av {{total}} länkar"
+        "mappingCount": "Visar {{shown}} av {{total}} länkar",
+        "mappingCapNote": "{{hidden}} fler länkar visas inte här."
       },
       "kbSync": {
         "title": "Synkronisering av kunskapsbasen",
@@ -1896,7 +1897,9 @@
           "resolve": "Kunde inte lösa Hudu-artikelkonflikten."
         },
         "conflictHint": "När båda sidor ändrar samma artikel skrivs ingenting. Länken flaggas nedan och väntar på att du väljer vilken sida som ska behållas.",
-        "mappingCount": "Visar {{shown}} av {{total}} länkar"
+        "issuesTitle": "Vissa artiklar kunde inte synkroniseras:",
+        "mappingCount": "Visar {{shown}} av {{total}} länkar",
+        "mappingCapNote": "{{hidden}} fler länkar visas inte här."
       }
     },
     "microsoft": {

@@ -916,3 +916,70 @@ describe('transport failure', () => {
     ).toMatchObject({ state: 'error' });
   });
 });
+
+/**
+ * A bare "1 failed" on the card is a counter, not a diagnosis — it is how a KB
+ * pull that failed on EVERY article read as a number rather than a bug. The run
+ * reports WHICH record and why, bounded, with the developer noise stripped.
+ */
+describe('per-record issues', () => {
+  it('names the article it could not pull, and keeps the reason readable', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: undefined })]);
+    getArticleMock.mockRejectedValue(
+      new Error(
+        '(0 , react_js__[app-rsc]_node_modules_next_dist_server_route_modules.js:214:71) createContext is not a function\n    at HuduKbSyncCore (/app/server/.next/server/chunks/8181.js:12:9)'
+      )
+    );
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = (await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('pull'),
+    })) as { failed: number; issues: string[] };
+
+    expect(result.failed).toBe(1);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]).toContain('Hudu article "VPN Setup Guide"');
+    expect(result.issues[0]).toContain('createContext is not a function');
+    // No stack frame, no bundled module path, no chunk name.
+    expect(result.issues[0]).not.toContain('\n');
+    expect(result.issues[0]).not.toContain('.next');
+    expect(result.issues[0]).not.toMatch(/\.js:\d+/);
+  });
+
+  it('reports a refused link instead of counting a silent failure', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
+    setHuduKbMappingRowMock.mockResolvedValue({
+      ok: false,
+      code: 'external_taken',
+      message: 'That Hudu article is already linked to another document.',
+    });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = (await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('pull'),
+    })) as { failed: number; issues: string[] };
+
+    expect(result.failed).toBe(1);
+    expect(result.issues).toEqual([
+      'Hudu article "VPN Setup Guide": That Hudu article is already linked to another document.',
+    ]);
+  });
+
+  it('bounds the list and says how many more there were', async () => {
+    const { HUDU_KB_ISSUE_LIMIT } = await loadCore();
+    const many = Array.from({ length: HUDU_KB_ISSUE_LIMIT + 3 }, (_, index) =>
+      article({ id: 100 + index, name: `Doc ${index}`, content: undefined })
+    );
+    getArticlesMock.mockResolvedValue(many);
+    getArticleMock.mockRejectedValue(new Error('Hudu returned 500.'));
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = (await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('pull'),
+    })) as { failed: number; issues: string[] };
+
+    expect(result.failed).toBe(HUDU_KB_ISSUE_LIMIT + 3);
+    expect(result.issues).toHaveLength(HUDU_KB_ISSUE_LIMIT + 1);
+    expect(result.issues.at(-1)).toBe('…and 3 more records with problems (see the server log).');
+  });
+});

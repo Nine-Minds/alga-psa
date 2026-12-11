@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "Cuando ambos lados cambian el mismo contacto, no se escribe nada. El vínculo se marca abajo y espera a que elija qué lado conservar.",
         "layoutWarning": "Este diseño no está marcado como «Importar como contactos». Mientras la sincronización de contactos esté activa, sus activos se leen aquí como personas y quedan fuera de la importación de activos.",
-        "mappingCount": "Se muestran {{shown}} de {{total}} vínculos"
+        "mappingCount": "Se muestran {{shown}} de {{total}} vínculos",
+        "mappingCapNote": "No se muestran aquí {{hidden}} vínculos más."
       },
       "kbSync": {
         "title": "Sincronización de la base de conocimientos",
@@ -1896,7 +1897,9 @@
           "resolve": "No se pudo resolver el conflicto del artículo de Hudu."
         },
         "conflictHint": "Cuando ambos lados cambian el mismo artículo, no se escribe nada. El vínculo se marca abajo y espera a que elija qué lado conservar.",
-        "mappingCount": "Se muestran {{shown}} de {{total}} vínculos"
+        "issuesTitle": "Algunos artículos no se pudieron sincronizar:",
+        "mappingCount": "Se muestran {{shown}} de {{total}} vínculos",
+        "mappingCapNote": "No se muestran aquí {{hidden}} vínculos más."
       }
     },
     "microsoft": {

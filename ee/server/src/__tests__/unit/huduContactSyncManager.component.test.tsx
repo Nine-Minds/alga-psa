@@ -298,6 +298,32 @@ describe('HuduContactSyncManager', () => {
     });
   });
 
+  /**
+   * The server clamps one request to 500 links, so past that the button had
+   * nothing left to ask for and did nothing when clicked.
+   */
+  it('stops offering "Show more" at the server cap and says how many are hidden', async () => {
+    listHuduContactMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: Array.from({ length: 500 }, (_, index) => ({
+          ...mapping,
+          mapping_id: `map-${index}`,
+        })),
+        total: 512,
+        hasMore: true,
+      },
+    });
+
+    render(<HuduContactSyncManager />);
+
+    await screen.findByText('Showing 500 of 512 links');
+    expect(document.getElementById('hudu-contact-mappings-more-btn')).toBeNull();
+    expect(document.getElementById('hudu-contact-mappings-cap-note')?.textContent).toBe(
+      '12 more links are not shown here.'
+    );
+  });
+
   it('saves the edited settings and reports success', async () => {
     setHuduContactSyncMock.mockResolvedValue({
       success: true,

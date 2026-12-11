@@ -57,6 +57,7 @@ import {
   updateHuduKbMappingMetadata,
   type HuduKbMappingMetadata,
   type HuduKbMappingRow,
+  type HuduKbMappingWriteResult,
 } from './kbMapping';
 import {
   conflictClearedPatch,
@@ -87,8 +88,15 @@ export interface HuduKbSyncCounts {
   failed: number;
 }
 
+/**
+ * How many per-record explanations one realm run reports. Same bound, and the
+ * same reason, as the contact core's HUDU_CONTACT_ISSUE_LIMIT: the summary is
+ * stored jsonb read by one card.
+ */
+export const HUDU_KB_ISSUE_LIMIT = 10;
+
 export type HuduKbSyncResult =
-  | ({ state: 'ok'; syncedAt: string } & HuduKbSyncCounts)
+  | ({ state: 'ok'; syncedAt: string; issues: string[] } & HuduKbSyncCounts)
   | { state: 'unmapped' }
   | { state: 'disabled' }
   | { state: 'error'; error: string; errorKind?: HuduErrorKind };
@@ -108,6 +116,34 @@ export function emptyKbSyncCounts(): HuduKbSyncCounts {
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Longest reason one issue line carries; the full text stays in the log. */
+const ISSUE_REASON_MAX = 180;
+
+/**
+ * A failure reason an admin can read. The raw message is developer output: a
+ * runtime error carries a stack, and a bundled module name
+ * ("…react.js__[app-rsc]… createContext is not a function") says nothing about
+ * the article that failed. Keep the first line, drop anything that looks like a
+ * frame or a module path, and bound the length.
+ */
+function issueReason(error: unknown): string {
+  const first = toErrorMessage(error).split('\n')[0] ?? '';
+  const cleaned = first
+    // Bundler/module noise: webpack ids, [app-rsc]/[server] layer tags, paths.
+    .replace(/\(?(?:webpack-internal|file|node):\/\/[^\s)]*\)?/gi, '')
+    .replace(/\[[a-z-]+\]__?/gi, '')
+    .replace(/(?:[\w.-]*\/)*[\w.-]+\.(?:m?[jt]sx?|cjs)(?::\d+(?::\d+)?)?/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  const reason = cleaned || 'the sync could not complete this record (see the server log)';
+  return reason.length > ISSUE_REASON_MAX ? `${reason.slice(0, ISSUE_REASON_MAX - 1)}…` : reason;
+}
+
+/** Why a mapping write was refused. The EE tsconfig does not narrow on `.ok`. */
+function mappingWriteMessage(write: HuduKbMappingWriteResult): string {
+  return (write as Extract<HuduKbMappingWriteResult, { ok: false }>).message;
 }
 
 function errorResult(error: unknown): Extract<HuduKbSyncResult, { state: 'error' }> {
@@ -159,6 +195,21 @@ export async function syncHuduKbRealmCore(
 
     const counts = emptyKbSyncCounts();
     const syncedAt = new Date().toISOString();
+    /**
+     * What went wrong, per record, in words an admin can act on. The card used
+     * to show a bare "1 failed" with the reason only in the server log — which
+     * is how a KB pull that failed on EVERY article looked like a counter
+     * rather than a bug. Same bounded list the contact card shows.
+     */
+    const issues: string[] = [];
+    let issuesOmitted = 0;
+    const noteIssue = (message: string): void => {
+      if (issues.length >= HUDU_KB_ISSUE_LIMIT) {
+        issuesOmitted += 1;
+        return;
+      }
+      issues.push(message);
+    };
     // A parked conflict is counted once per record, not once per direction:
     // the pull flags it and the push then finds it already flagged.
     const conflicted = new Set<string>();
@@ -295,6 +346,7 @@ export async function syncHuduKbRealmCore(
             });
             if (!write.ok) {
               counts.failed += 1;
+              noteIssue(`Hudu article "${article.name}": ${mappingWriteMessage(write)}`);
               continue;
             }
             mappingByArticleId.set(String(article.id), write.mapping);
@@ -386,6 +438,7 @@ export async function syncHuduKbRealmCore(
           });
         } catch (error) {
           counts.failed += 1;
+          noteIssue(`Hudu article "${String(article.name ?? '').trim() || `#${article.id}`}": ${issueReason(error)}`);
           logger.warn('[HuduKbSyncCore] pull article failed', {
             tenant,
             realm,
@@ -440,6 +493,7 @@ export async function syncHuduKbRealmCore(
             });
             if (!write.ok) {
               counts.failed += 1;
+              noteIssue(`Document "${document.document_name}": ${mappingWriteMessage(write)}`);
               continue;
             }
             mappingByDocumentId.set(document.document_id, write.mapping);
@@ -517,6 +571,9 @@ export async function syncHuduKbRealmCore(
           });
         } catch (error) {
           counts.failed += 1;
+          noteIssue(
+            `Document "${String(document.document_name ?? '').trim() || document.document_id}": ${issueReason(error)}`
+          );
           logger.warn('[HuduKbSyncCore] push document failed', {
             tenant,
             realm,
@@ -538,9 +595,13 @@ export async function syncHuduKbRealmCore(
       await stamp(mapping, { stale: true });
     }
 
+    if (issuesOmitted > 0) {
+      issues.push(`…and ${issuesOmitted} more records with problems (see the server log).`);
+    }
+
     logger.info('[HuduKbSyncCore] sync completed', { tenant, realm, clientId, ...counts });
 
-    return { state: 'ok', syncedAt, ...counts };
+    return { state: 'ok', syncedAt, issues, ...counts };
   } catch (error) {
     logger.error('[HuduKbSyncCore] syncHuduKbRealm failed', {
       tenant,

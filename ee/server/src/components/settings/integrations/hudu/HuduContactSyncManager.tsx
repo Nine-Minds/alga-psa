@@ -52,6 +52,12 @@ import type {
 
 /** One page of links; "Show more" asks for another page. */
 const MAPPING_PAGE_SIZE = 50;
+/**
+ * The most links one request returns (listHuduContactMappings clamps to this).
+ * Past it there is no further page to ask for, so the card says how many are
+ * not shown instead of offering a button that does nothing.
+ */
+const MAPPING_LIMIT_CAP = 500;
 
 // The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
 function isFailure<T>(
@@ -692,17 +698,25 @@ export default function HuduContactSyncManager() {
                   total: mappingTotal,
                 })}
               </p>
-              {mappingTotal > mappings.length && (
-                <Button
-                  id="hudu-contact-mappings-more-btn"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
-                  disabled={busy}
-                >
-                  {t('integrations.hudu.contactSync.buttons.showMore', { defaultValue: 'Show more' })}
-                </Button>
-              )}
+              {mappingTotal > mappings.length &&
+                (mappings.length < MAPPING_LIMIT_CAP ? (
+                  <Button
+                    id="hudu-contact-mappings-more-btn"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
+                    disabled={busy}
+                  >
+                    {t('integrations.hudu.contactSync.buttons.showMore', { defaultValue: 'Show more' })}
+                  </Button>
+                ) : (
+                  <p id="hudu-contact-mappings-cap-note" className="text-xs text-muted-foreground">
+                    {t('integrations.hudu.contactSync.mappingCapNote', {
+                      defaultValue: '{{hidden}} more links are not shown here.',
+                      hidden: mappingTotal - mappings.length,
+                    })}
+                  </p>
+                ))}
             </div>
           </div>
         )}

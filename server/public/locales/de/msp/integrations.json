@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "Wenn beide Seiten denselben Kontakt ändern, wird nichts geschrieben. Die Verknüpfung wird unten markiert und wartet darauf, dass Sie die zu behaltende Seite auswählen.",
         "layoutWarning": "Dieses Layout ist nicht als „Als Kontakte importieren“ markiert. Solange die Kontaktsynchronisierung aktiv ist, werden seine Assets hier als Personen gelesen und vom Asset-Import ausgenommen.",
-        "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt"
+        "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt",
+        "mappingCapNote": "{{hidden}} weitere Verknüpfungen werden hier nicht angezeigt."
       },
       "kbSync": {
         "title": "Wissensdatenbank-Synchronisierung",
@@ -1896,7 +1897,9 @@
           "resolve": "Der Hudu-Artikelkonflikt konnte nicht gelöst werden."
         },
         "conflictHint": "Wenn beide Seiten denselben Artikel ändern, wird nichts geschrieben. Die Verknüpfung wird unten markiert und wartet darauf, dass Sie die zu behaltende Seite auswählen.",
-        "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt"
+        "issuesTitle": "Einige Artikel konnten nicht synchronisiert werden:",
+        "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt",
+        "mappingCapNote": "{{hidden}} weitere Verknüpfungen werden hier nicht angezeigt."
       }
     },
     "microsoft": {

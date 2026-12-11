@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "Als beide kanten hetzelfde contact wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
         "layoutWarning": "Deze indeling is niet gemarkeerd als \"Importeren als contacten\". Zolang contactsynchronisatie aan staat, worden de assets hier als personen gelezen en buiten de asset-import gelaten.",
-        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven"
+        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven",
+        "mappingCapNote": "{{hidden}} andere koppelingen worden hier niet weergegeven."
       },
       "kbSync": {
         "title": "Kennisbanksynchronisatie",
@@ -1896,7 +1897,9 @@
           "resolve": "Het Hudu-artikelconflict kon niet worden opgelost."
         },
         "conflictHint": "Als beide kanten hetzelfde artikel wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
-        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven"
+        "issuesTitle": "Sommige artikelen konden niet worden gesynchroniseerd:",
+        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven",
+        "mappingCapNote": "{{hidden}} andere koppelingen worden hier niet weergegeven."
       }
     },
     "microsoft": {

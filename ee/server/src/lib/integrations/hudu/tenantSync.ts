@@ -336,6 +336,9 @@ export async function runHuduTenantSync(
         const kbRun = await syncHuduKbRealmCore(tenant, actorUserId, clientId, { config: kbConfig });
         if (kbRun.state === 'ok') {
           accumulate(summary.kb, kbRun);
+          // Which article/document failed, and why — the KB card showed a bare
+          // "1 failed" with the reason only in the log (see the contact phase).
+          noteIssues(clientId, 'kb', kbRun.issues ?? []);
         } else if (kbRun.state === 'error') {
           summary.errors.push(`${clientId} kb: ${kbRun.error}`);
         }
@@ -348,6 +351,7 @@ export async function runHuduTenantSync(
       const centralRun = await syncHuduKbRealmCore(tenant, actorUserId, null, { config: kbConfig });
       if (centralRun.state === 'ok') {
         accumulate(summary.kb, centralRun);
+        noteIssues('central', 'kb', centralRun.issues ?? []);
       } else if (centralRun.state === 'error') {
         summary.errors.push(`central kb: ${centralRun.error}`);
       }

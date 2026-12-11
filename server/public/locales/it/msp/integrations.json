@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "Quando entrambe le parti modificano lo stesso contatto, non viene scritto nulla. Il collegamento viene segnalato sotto e attende che scelga quale parte conservare.",
         "layoutWarning": "Questo layout non è contrassegnato come «Importa come contatti». Finché la sincronizzazione dei contatti è attiva, i suoi asset vengono letti qui come persone ed esclusi dall’importazione degli asset.",
-        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti"
+        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti",
+        "mappingCapNote": "Altri {{hidden}} collegamenti non sono visualizzati qui."
       },
       "kbSync": {
         "title": "Sincronizzazione della base di conoscenza",
@@ -1896,7 +1897,9 @@
           "resolve": "Non è stato possibile risolvere il conflitto dell’articolo Hudu."
         },
         "conflictHint": "Quando entrambe le parti modificano lo stesso articolo, non viene scritto nulla. Il collegamento viene segnalato sotto e attende che scelga quale parte conservare.",
-        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti"
+        "issuesTitle": "Non è stato possibile sincronizzare alcuni articoli:",
+        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti",
+        "mappingCapNote": "Altri {{hidden}} collegamenti non sono visualizzati qui."
       }
     },
     "microsoft": {

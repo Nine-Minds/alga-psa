@@ -1853,7 +1853,8 @@
         },
         "conflictHint": "Gdy obie strony zmienią ten sam kontakt, nic nie jest zapisywane. Powiązanie zostaje oznaczone poniżej i czeka, aż wybierzesz stronę do zachowania.",
         "layoutWarning": "Ten układ nie jest oznaczony jako „Importuj jako kontakty”. Dopóki synchronizacja kontaktów jest włączona, jego zasoby są tu odczytywane jako osoby i pomijane w imporcie zasobów.",
-        "mappingCount": "Wyświetlane {{shown}} z {{total}} powiązań"
+        "mappingCount": "Wyświetlane {{shown}} z {{total}} powiązań",
+        "mappingCapNote": "Kolejnych {{hidden}} powiązań nie jest tutaj wyświetlanych."
       },
       "kbSync": {
         "title": "Synchronizacja bazy wiedzy",
@@ -1904,7 +1905,9 @@
           "resolve": "Nie udało się rozwiązać konfliktu artykułu Hudu."
         },
         "conflictHint": "Gdy obie strony zmienią ten sam artykuł, nic nie jest zapisywane. Powiązanie zostaje oznaczone poniżej i czeka, aż wybierzesz stronę do zachowania.",
-        "mappingCount": "Wyświetlane {{shown}} z {{total}} powiązań"
+        "issuesTitle": "Niektórych artykułów nie udało się zsynchronizować:",
+        "mappingCount": "Wyświetlane {{shown}} z {{total}} powiązań",
+        "mappingCapNote": "Kolejnych {{hidden}} powiązań nie jest tutaj wyświetlanych."
       }
     },
     "microsoft": {

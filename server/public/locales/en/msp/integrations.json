@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
         "layoutWarning": "This layout is not marked \"Import as contacts\". While contact sync is on, its assets are read as people here and left out of the asset import.",
-        "mappingCount": "Showing {{shown}} of {{total}} links"
+        "mappingCount": "Showing {{shown}} of {{total}} links",
+        "mappingCapNote": "{{hidden}} more links are not shown here."
       },
       "kbSync": {
         "title": "Knowledge base sync",
@@ -1896,7 +1897,9 @@
           "resolve": "Failed to resolve the Hudu article conflict."
         },
         "conflictHint": "When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
-        "mappingCount": "Showing {{shown}} of {{total}} links"
+        "issuesTitle": "Some articles could not be synced:",
+        "mappingCount": "Showing {{shown}} of {{total}} links",
+        "mappingCapNote": "{{hidden}} more links are not shown here."
       }
     },
     "microsoft": {

@@ -41,6 +41,12 @@ import type { HuduConflictResolution } from '../../../../lib/integrations/hudu/c
 
 /** One page of links; "Show more" asks for another page. */
 const MAPPING_PAGE_SIZE = 50;
+/**
+ * The most links one request returns (listHuduKbMappings clamps to this). Past
+ * it there is no further page to ask for, so the card says how many are not
+ * shown instead of offering a button that does nothing.
+ */
+const MAPPING_LIMIT_CAP = 500;
 
 // The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
 function isFailure<T>(
@@ -56,6 +62,8 @@ export default function HuduKbSyncManager() {
   const [mappings, setMappings] = useState<HuduKbMappingView[]>([]);
   const [mappingTotal, setMappingTotal] = useState(0);
   const [mappingLimit, setMappingLimit] = useState(MAPPING_PAGE_SIZE);
+  /** Per-record failures from the last run — a count alone is not a diagnosis. */
+  const [runIssues, setRunIssues] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -140,6 +148,7 @@ export default function HuduKbSyncManager() {
     startRunning(async () => {
       setError(null);
       setSuccessMessage(null);
+      setRunIssues([]);
       const result = await syncAllHuduKb();
       if (isFailure(result)) {
         setError(
@@ -166,6 +175,9 @@ export default function HuduKbSyncManager() {
               defaultValue: 'Nothing to sync: enable the knowledge base sync first.',
             })
       );
+      // A count of failures is not a diagnosis: the run reports which article
+      // or document it could not sync and why.
+      setRunIssues(result.data.errors ?? []);
       await load();
     });
   };
@@ -303,6 +315,24 @@ export default function HuduKbSyncManager() {
         {error && (
           <Alert id="hudu-kb-sync-error" variant="destructive">
             <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {runIssues.length > 0 && (
+          <Alert id="hudu-kb-sync-issues" variant="warning">
+            <AlertDescription>
+              <p className="font-medium">
+                {t('integrations.hudu.kbSync.issuesTitle', {
+                  defaultValue: 'Some articles could not be synced:',
+                })}
+              </p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {runIssues.map((issue, index) => (
+                  <li key={issue} id={`hudu-kb-sync-issue-${index}`} className="text-xs">
+                    {issue}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
           </Alert>
         )}
 
@@ -472,17 +502,25 @@ export default function HuduKbSyncManager() {
                   total: mappingTotal,
                 })}
               </p>
-              {mappingTotal > mappings.length && (
-                <Button
-                  id="hudu-kb-mappings-more-btn"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
-                  disabled={busy}
-                >
-                  {t('integrations.hudu.kbSync.buttons.showMore', { defaultValue: 'Show more' })}
-                </Button>
-              )}
+              {mappingTotal > mappings.length &&
+                (mappings.length < MAPPING_LIMIT_CAP ? (
+                  <Button
+                    id="hudu-kb-mappings-more-btn"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
+                    disabled={busy}
+                  >
+                    {t('integrations.hudu.kbSync.buttons.showMore', { defaultValue: 'Show more' })}
+                  </Button>
+                ) : (
+                  <p id="hudu-kb-mappings-cap-note" className="text-xs text-muted-foreground">
+                    {t('integrations.hudu.kbSync.mappingCapNote', {
+                      defaultValue: '{{hidden}} more links are not shown here.',
+                      hidden: mappingTotal - mappings.length,
+                    })}
+                  </p>
+                ))}
             </div>
           </div>
         )}

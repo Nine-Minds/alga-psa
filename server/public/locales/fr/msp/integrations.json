@@ -1845,7 +1845,8 @@
         },
         "conflictHint": "Lorsque les deux côtés modifient le même contact, rien n’est écrit. Le lien est signalé ci-dessous et attend que vous choisissiez le côté à conserver.",
         "layoutWarning": "Cette disposition n’est pas marquée « Importer comme contacts ». Tant que la synchronisation des contacts est active, ses actifs sont lus ici comme des personnes et exclus de l’import d’actifs.",
-        "mappingCount": "Affichage de {{shown}} liens sur {{total}}"
+        "mappingCount": "Affichage de {{shown}} liens sur {{total}}",
+        "mappingCapNote": "{{hidden}} autres liens ne sont pas affichés ici."
       },
       "kbSync": {
         "title": "Synchronisation de la base de connaissances",
@@ -1896,7 +1897,9 @@
           "resolve": "Impossible de résoudre le conflit d’article Hudu."
         },
         "conflictHint": "Lorsque les deux côtés modifient le même article, rien n’est écrit. Le lien est signalé ci-dessous et attend que vous choisissiez le côté à conserver.",
-        "mappingCount": "Affichage de {{shown}} liens sur {{total}}"
+        "issuesTitle": "Certains articles n’ont pas pu être synchronisés :",
+        "mappingCount": "Affichage de {{shown}} liens sur {{total}}",
+        "mappingCapNote": "{{hidden}} autres liens ne sont pas affichés ici."
       }
     },
     "microsoft": {

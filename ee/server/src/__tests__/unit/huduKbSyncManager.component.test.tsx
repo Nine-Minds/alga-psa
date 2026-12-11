@@ -270,6 +270,60 @@ describe('HuduKbSyncManager', () => {
     await screen.findByText('4 documents created · 1 updated · 2 sent to Hudu · 1 conflicts · 0 failed');
   });
 
+  /** A count is not a diagnosis — the contact card lists reasons, so does this one. */
+  it('lists why individual records failed, not just how many', async () => {
+    syncAllHuduKbMock.mockResolvedValue({
+      success: true,
+      data: {
+        kb: {
+          created: 0,
+          updated: 0,
+          pushedCreated: 0,
+          pushedUpdated: 0,
+          skipped: 0,
+          stale: 0,
+          conflicts: 0,
+          failed: 1,
+        },
+        errors: ['client-1 kb: Hudu article "MC10 KB Check": Hudu returned 500.'],
+      },
+    });
+
+    render(<HuduKbSyncManager />);
+    await screen.findByTestId('hudu-kb-sync-direction');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync knowledge base now' }));
+
+    await screen.findByText('Some articles could not be synced:');
+    expect(document.getElementById('hudu-kb-sync-issue-0')?.textContent).toContain('MC10 KB Check');
+  });
+
+  /**
+   * The server clamps one request to 500 links, so past that the button had
+   * nothing left to ask for and did nothing when clicked.
+   */
+  it('stops offering "Show more" at the server cap and says how many are hidden', async () => {
+    listHuduKbMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: Array.from({ length: 500 }, (_, index) => ({
+          ...mapping,
+          mapping_id: `kbmap-${index}`,
+        })),
+        total: 640,
+        hasMore: true,
+      },
+    });
+
+    render(<HuduKbSyncManager />);
+
+    await screen.findByText('Showing 500 of 640 links');
+    expect(document.getElementById('hudu-kb-mappings-more-btn')).toBeNull();
+    expect(document.getElementById('hudu-kb-mappings-cap-note')?.textContent).toBe(
+      '140 more links are not shown here.'
+    );
+  });
+
   it('tells the admin nothing ran when the phase was disabled', async () => {
     syncAllHuduKbMock.mockResolvedValue({ success: true, data: { clients: 0 } });
 
