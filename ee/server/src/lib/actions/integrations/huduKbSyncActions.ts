@@ -14,7 +14,6 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex } from 'server/src/lib/db';
 import { getHuduKbSyncSettings, setHuduKbSyncSettings } from '../../integrations/hudu/syncSettings';
 import type { HuduKbSyncSettings } from '../../integrations/hudu/kbSyncConfig';
@@ -420,8 +419,7 @@ export const syncHuduClientKb = withHuduSettingsAccess(
       // tenant-wide, not client-scoped.
       if (clientId) {
         const { knex } = await createTenantKnex(tenant);
-        const clientScope = await createClientScopeContext(knex, tenant, user);
-        if (!(await clientScope.permits('client', clientId))) {
+        if (!(await permitsHuduClient(knex, tenant, user, clientId))) {
           return { success: false, error: 'You do not have access to that client.' };
         }
       }

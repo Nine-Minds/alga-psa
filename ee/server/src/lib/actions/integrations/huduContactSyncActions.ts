@@ -16,7 +16,6 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex } from 'server/src/lib/db';
 import { createHuduClient } from '../../integrations/hudu/huduClient';
 import {
@@ -51,6 +50,7 @@ import {
 import { conflictResolutionPatch } from '../../integrations/hudu/syncFingerprint';
 import {
   huduContactScopeNarrowing,
+  permitsHuduClient,
   permitsHuduContact,
 } from '../../integrations/hudu/mappingScope';
 import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
@@ -345,8 +345,7 @@ export const setHuduContactMapping = withHuduSettingsAccess(
       if (!contact?.client_id) {
         return { success: false, error: 'That contact is not attached to a client.' };
       }
-      const clientScope = await createClientScopeContext(knex, tenant, user);
-      if (!(await clientScope.permits('client', String(contact.client_id)))) {
+      if (!(await permitsHuduClient(knex, tenant, user, String(contact.client_id)))) {
         return { success: false, error: 'You do not have access to that contact’s client.' };
       }
 
@@ -543,8 +542,7 @@ export const syncHuduClientContacts = withHuduSettingsAccess(
       // run against; a co-managed seat holding that permission must still be
       // scoped to its own portfolio before this reads the client's contacts.
       const { knex } = await createTenantKnex(tenant);
-      const clientScope = await createClientScopeContext(knex, tenant, user);
-      if (!(await clientScope.permits('client', input.clientId))) {
+      if (!(await permitsHuduClient(knex, tenant, user, input.clientId))) {
         return { success: false, error: 'You do not have access to that client.' };
       }
       const result = await syncHuduClientContactsCore(tenant, user.user_id, input.clientId);
