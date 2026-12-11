@@ -88,7 +88,7 @@ import { cleanupTemporaryFormsJob } from '@alga-psa/jobs/handlers/cleanupTempora
 import {
   cleanupAiSessionKeysHandler,
   CleanupAiSessionKeysJobData,
-} from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+} from './handlers/cleanupAiSessionKeysHandler';
 import {
   renewMicrosoftCalendarWebhooks,
   verifyGoogleCalendarProvisioning,

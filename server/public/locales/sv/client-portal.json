@@ -714,7 +714,9 @@
       "cropFromWide": "Beskär från bred logotyp",
       "recropSuccess": "Logotypen har uppdaterats.",
       "recropError": "Det gick inte att uppdatera logotypen.",
-      "fileNameLabel": "Sparad fil"
+      "fileNameLabel": "Sparad fil",
+      "changeLogo": "Byt logotyp",
+      "changeAvatar": "Byt profilbild"
     },
     "validation": {
       "clientNameRequired": "Kundnamn krävs",

@@ -714,7 +714,9 @@
       "cropFromWide": "Découper depuis le logo large",
       "recropSuccess": "Symbole mis à jour.",
       "recropError": "Impossible de mettre à jour le symbole.",
-      "fileNameLabel": "Fichier stocké"
+      "fileNameLabel": "Fichier stocké",
+      "changeLogo": "Modifier le logo",
+      "changeAvatar": "Modifier l’avatar"
     },
     "validation": {
       "clientNameRequired": "Le nom de l'entreprise est obligatoire",
