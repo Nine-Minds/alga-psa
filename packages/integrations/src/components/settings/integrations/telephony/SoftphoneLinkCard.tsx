@@ -57,7 +57,9 @@ export function SoftphoneLinkCard() {
             type="button"
             variant="outline"
             size="sm"
-            aria-label={t('integrations.telephony.softphoneLink.copy', { defaultValue: 'Copy the softphone link' })}
+            // Named by its own text, described by the link it copies: an
+            // aria-label of the same key would just repeat "Copy".
+            aria-describedby="telephony-softphone-link-template"
             onClick={() => void copy()}
           >
             {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
