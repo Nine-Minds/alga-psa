@@ -4903,18 +4903,18 @@
         }
       },
       "softphoneLink": {
-        "title": "Ligação para softphone",
+        "title": "Link do softphone",
         "description": "Cole este link na configuração \"abrir URL ao atender\" da sua central telefônica. Ele abre uma tela de ticket pronta, com a pessoa que está ligando já identificada. Funciona com qualquer central, conectada aqui ou não.",
         "copy": "Copiar",
         "copied": "Copiado",
-        "hint": "Substitua {number} pelo marcador que a sua central usa para o número de quem liga. Pode também acrescentar &callId= e &direction=inbound."
+        "hint": "Substitua {number} pelo marcador que a sua central usa para o número de quem liga. Você também pode adicionar &callId= e &direction=inbound."
       },
       "autoTicketKinds": {
-        "legend": "Que chamadas",
+        "legend": "Quais chamadas",
         "answered_incoming": "Chamadas recebidas atendidas",
         "missed": "Chamadas perdidas",
         "outgoing": "Chamadas efetuadas",
-        "none": "Enquanto nenhuma caixa estiver marcada, nenhuma chamada cria um ticket automaticamente."
+        "none": "Enquanto todas as opções estiverem desmarcadas, nenhuma chamada cria ticket automaticamente."
       }
     },
     "qbd": {
