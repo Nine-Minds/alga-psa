@@ -89,6 +89,16 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
   });
 
   reg.seeder({
+    name: 'webhook-endpoint',
+    description: 'Register a webhook endpoint (e.g. the id a tenant configuration already references)',
+    params: z.object({ id: z.string().regex(/^we_[A-Za-z0-9_]+$/).optional(), url: z.string().url(), enabledEvents: z.array(z.string()).optional() }),
+    run: ({ id, url, enabledEvents }) => {
+      const { secret: _secret, ...endpoint } = core.createWebhookEndpoint({ id, url, enabled_events: enabledEvents });
+      return endpoint;
+    },
+  });
+
+  reg.seeder({
     name: 'product',
     description: 'Create or update a product that prices reference (deterministic test setup)',
     params: z.object({
@@ -204,6 +214,7 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
   });
 
   reg.stateView({ name: 'payment-methods', description: 'Attached Stripe test cards', get: () => [...core.paymentMethods.values()] });
+  reg.stateView({ name: 'webhook-endpoints', description: 'Registered webhook endpoints', get: () => [...core.webhookEndpoints.values()] });
   reg.stateView({ name: 'setup-intents', description: 'Stripe setup intents', get: () => [...core.setupIntents.values()] });
 
   reg.stateView({

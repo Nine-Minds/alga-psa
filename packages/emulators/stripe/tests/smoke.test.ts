@@ -526,6 +526,23 @@ describe('stripe emulator wire contract', { shuffle: false }, () => {
     expect(foreign).toMatchObject({ type: 'StripeInvalidRequestError', code: 'payment_method_invalid_parameter' });
   });
 
+  it('manages webhook endpoints through the SDK and delivers to registered endpoint URLs', async () => {
+    const sdk = new Stripe(SECRET_KEY, { host: new URL(base).hostname, port: Number(new URL(base).port), protocol: 'http' });
+    const created = await sdk.webhookEndpoints.create({ url: 'http://127.0.0.1:1/endpoint-a', enabled_events: ['checkout.session.completed'] });
+    expect(created).toMatchObject({ object: 'webhook_endpoint', status: 'enabled', enabled_events: ['checkout.session.completed'] });
+    expect(created.secret).toBe(WEBHOOK_SECRET);
+    const updated = await sdk.webhookEndpoints.update(created.id, { enabled_events: ['checkout.session.completed', 'payment_intent.succeeded'] });
+    expect(updated.enabled_events).toEqual(['checkout.session.completed', 'payment_intent.succeeded']);
+    expect((await sdk.webhookEndpoints.list({ limit: 100 })).data.map((endpoint) => endpoint.id)).toContain(created.id);
+    const targets = (await (await fetch(`${control}/control/stripe/state/config`)).json()).result.webhookTargets;
+    expect(targets).toContain('http://127.0.0.1:1/endpoint-a');
+    expect(await sdk.webhookEndpoints.del(created.id)).toMatchObject({ id: created.id, deleted: true });
+    const missing = await sdk.webhookEndpoints.update(created.id, { enabled_events: ['*'] }).then(() => null, (error: any) => error);
+    expect(missing).toMatchObject({ type: 'StripeInvalidRequestError', code: 'resource_missing', statusCode: 404 });
+    const after = (await (await fetch(`${control}/control/stripe/state/config`)).json()).result.webhookTargets;
+    expect(after).not.toContain('http://127.0.0.1:1/endpoint-a');
+  });
+
   it('reset restores deterministic empty state', async () => {
     await controlPost('/control/stripe/reset');
     const customers = await (await fetch(`${control}/control/stripe/state/customers`)).json();

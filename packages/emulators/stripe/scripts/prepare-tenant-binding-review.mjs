@@ -32,6 +32,11 @@ if (operation === 'reset') {
   await call('/control/stripe/seed/payment-method', {
     id: 'pm_review4089conflict', customer: 'cus_review4089conflict', isDefault: true, offSession: true, last4: '0005', brand: 'visa',
   });
+  // The QA tenant's legacy configuration already references this endpoint; auto-pay enrollment reconciles its events.
+  await call('/control/stripe/seed/webhook-endpoint', {
+    id: process.env.STRIPE_REVIEW_WEBHOOK_ENDPOINT_ID || 'we_front_18',
+    url: process.env.STRIPE_REVIEW_WEBHOOK_URL || 'http://127.0.0.1:3287/api/webhooks/stripe/payments',
+  });
   console.log('PR 4089 emulator fixtures ready: one legacy customer with a default off-session card and one customer owned by another tenant.');
 } else {
   throw new Error('Usage: node packages/emulators/stripe/scripts/prepare-tenant-binding-review.mjs [seed|mismatch|reset]');

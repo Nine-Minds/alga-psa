@@ -177,6 +177,22 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     res.json(core.listPaymentIntents(customer));
   }));
 
+  const events = (value: unknown): string[] | undefined =>
+    Array.isArray(value) ? value.map(String) : value && typeof value === 'object' ? Object.values(value as Record<string, unknown>).map(String) : undefined;
+  v1.get('/webhook_endpoints', route((_req, res) => { res.json(core.listWebhookEndpoints()); }));
+  v1.post('/webhook_endpoints', route((req, res) => {
+    const body = (req.body ?? {}) as Record<string, any>;
+    res.json(core.createWebhookEndpoint({ url: String(body.url ?? ''), enabled_events: events(body.enabled_events),
+      description: typeof body.description === 'string' ? body.description : undefined, metadata: body.metadata }));
+  }));
+  v1.get('/webhook_endpoints/:id', route((req, res) => { res.json(core.getWebhookEndpoint(String(req.params.id))); }));
+  v1.post('/webhook_endpoints/:id', route((req, res) => {
+    const body = (req.body ?? {}) as Record<string, any>;
+    res.json(core.updateWebhookEndpoint(String(req.params.id), { url: typeof body.url === 'string' ? body.url : undefined,
+      enabled_events: events(body.enabled_events), disabled: body.disabled === undefined ? undefined : body.disabled === true || body.disabled === 'true' }));
+  }));
+  v1.delete('/webhook_endpoints/:id', route((req, res) => { res.json(core.deleteWebhookEndpoint(String(req.params.id))); }));
+
   v1.post('/payment_intents', route((req, res) => {
     checkFault(core, 'payment_intents.create');
     const body = (req.body ?? {}) as Record<string, any>;

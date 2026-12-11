@@ -119,6 +119,18 @@ export interface StripePaymentIntent {
   [key: string]: unknown;
 }
 
+export interface StripeWebhookEndpoint {
+  id: string;
+  object: 'webhook_endpoint';
+  url: string;
+  enabled_events: string[];
+  status: 'enabled' | 'disabled';
+  description: string | null;
+  metadata: Record<string, string>;
+  created: number;
+  livemode: false;
+}
+
 export interface StripeProduct {
   id: string;
   object: 'product';
@@ -239,6 +251,7 @@ export class StripeEmulatorCore implements EmulatorCore {
   readonly setupIntents = new Map<string, StripeSetupIntent>();
   readonly sessions = new Map<string, StripeCheckoutSession>();
   readonly paymentIntents = new Map<string, StripePaymentIntent>();
+  readonly webhookEndpoints = new Map<string, StripeWebhookEndpoint>();
   /** Idempotency-Key -> PaymentIntent id, so retried confirmations replay the first result. */
   private readonly paymentIntentIdempotency = new Map<string, string>();
   readonly products = new Map<string, StripeProduct>();
@@ -263,6 +276,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     this.sessions.clear();
     this.paymentIntents.clear();
     this.paymentIntentIdempotency.clear();
+    this.webhookEndpoints.clear();
     this.products.clear();
     this.prices.clear();
     this.subscriptions.clear();
@@ -472,6 +486,52 @@ export class StripeEmulatorCore implements EmulatorCore {
       });
     }
     return { ...intent };
+  }
+
+  // ── Webhook endpoints ─────────────────────────────────────────────────────
+
+  /**
+   * Registers a webhook endpoint. Its URL joins the delivery targets, and the create response
+   * carries the emulator's signing secret, which is the secret deliveries are actually signed with.
+   */
+  createWebhookEndpoint(input: { id?: string; url: string; enabled_events?: string[]; description?: string; metadata?: Record<string, string> }): StripeWebhookEndpoint & { secret: string } {
+    if (!input.url) throw new StripeWireError(400, 'Missing required param: url.', 'invalid_request_error', 'parameter_missing');
+    const endpoint: StripeWebhookEndpoint = {
+      id: input.id ?? this.newId('we'), object: 'webhook_endpoint', url: input.url, enabled_events: input.enabled_events ?? ['*'],
+      status: 'enabled', description: input.description ?? null, metadata: input.metadata ?? {}, created: this.nowUnix(), livemode: false,
+    };
+    this.webhookEndpoints.set(endpoint.id, endpoint);
+    if (!this.webhookTargets.includes(endpoint.url)) this.webhookTargets.push(endpoint.url);
+    return { ...endpoint, secret: this.webhookSecret };
+  }
+
+  getWebhookEndpoint(id: string): StripeWebhookEndpoint {
+    const endpoint = this.webhookEndpoints.get(id);
+    if (!endpoint) throw new StripeWireError(404, `No such webhook endpoint: '${id}'`, 'invalid_request_error', 'resource_missing');
+    return endpoint;
+  }
+
+  updateWebhookEndpoint(id: string, input: { url?: string; enabled_events?: string[]; disabled?: boolean }): StripeWebhookEndpoint {
+    const endpoint = this.getWebhookEndpoint(id);
+    if (input.url && input.url !== endpoint.url) {
+      this.webhookTargets = this.webhookTargets.filter((target) => target !== endpoint.url);
+      endpoint.url = input.url;
+      this.webhookTargets.push(input.url);
+    }
+    if (input.enabled_events) endpoint.enabled_events = input.enabled_events;
+    if (input.disabled !== undefined) endpoint.status = input.disabled ? 'disabled' : 'enabled';
+    return { ...endpoint };
+  }
+
+  deleteWebhookEndpoint(id: string): { id: string; object: 'webhook_endpoint'; deleted: true } {
+    const endpoint = this.getWebhookEndpoint(id);
+    this.webhookEndpoints.delete(id);
+    this.webhookTargets = this.webhookTargets.filter((target) => target !== endpoint.url);
+    return { id, object: 'webhook_endpoint', deleted: true };
+  }
+
+  listWebhookEndpoints(): StripeList<StripeWebhookEndpoint> {
+    return { object: 'list', url: '/v1/webhook_endpoints', has_more: false, data: [...this.webhookEndpoints.values()].map((endpoint) => ({ ...endpoint })) };
   }
 
   // ── Products ──────────────────────────────────────────────────────────────
