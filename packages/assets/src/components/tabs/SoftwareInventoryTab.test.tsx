@@ -26,24 +26,27 @@ const swrMutate = vi.fn(async () => undefined);
 vi.mock('swr', async () => {
   const react: any = await import('react');
   const React = react.default ?? react;
+  // Named with a "use" prefix (rather than left anonymous under the `default`
+  // key) so ESLint's rules-of-hooks recognizes this as the hook it actually is.
+  function useMockSWR(key: any, fetcher: any) {
+    const [data, setData] = React.useState(undefined);
+    const serialized = key === null || key === undefined ? null : JSON.stringify(key);
+    React.useEffect(() => {
+      if (serialized === null || !fetcher) {
+        setData(undefined);
+        return;
+      }
+      let live = true;
+      Promise.resolve(fetcher())
+        .then((value: unknown) => { if (live) setData(value); })
+        .catch(() => { if (live) setData(undefined); });
+      return () => { live = false; };
+    }, [serialized]);
+    return { data };
+  }
   return {
     __esModule: true,
-    default: (key: any, fetcher: any) => {
-      const [data, setData] = React.useState(undefined);
-      const serialized = key === null || key === undefined ? null : JSON.stringify(key);
-      React.useEffect(() => {
-        if (serialized === null || !fetcher) {
-          setData(undefined);
-          return;
-        }
-        let live = true;
-        Promise.resolve(fetcher())
-          .then((value: unknown) => { if (live) setData(value); })
-          .catch(() => { if (live) setData(undefined); });
-        return () => { live = false; };
-      }, [serialized]);
-      return { data };
-    },
+    default: useMockSWR,
     useSWRConfig: () => ({ mutate: swrMutate }),
   };
 });
