@@ -33,6 +33,18 @@ describe('tenantDb facade', () => {
     );
   });
 
+  it('scopes task description upload session locks to the current tenant', () => {
+    const query = tenantDb(knex, 'tenant-1')
+      .table('project_task_description_upload_sessions')
+      .where({ session_id: 'session-1' })
+      .forUpdate()
+      .first();
+
+    expect(query.toSQL().bindings).toEqual(['tenant-1', 'session-1', 1]);
+    expect(query.toSQL().sql).toContain('"project_task_description_upload_sessions"."tenant" = ?');
+    expect(query.toSQL().sql).toContain('for update');
+  });
+
   it('registers tenant deletion helper tables in metadata', () => {
     for (const table of [
       'vectors',
