@@ -225,7 +225,7 @@ describeDb('ticket chip tag hydration (DB)', () => {
     await upsertBundleRule(db, {
       tenant: ids.tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
       resourceType: 'ticket', action: 'read', templateKey: 'own_or_assigned', constraintKey: 'hide_sensitive_fields',
-      config: { redactedFields: ['secret_alias'] }, position: 0, actorUserId: ids.actor,
+      config: { redactedFields: ['attributes.secret_alias'] }, position: 0, actorUserId: ids.actor,
     });
     await publishBundleRevision(db, { tenant: ids.tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.actor });
     const previousUser = authMocks.user;
@@ -636,7 +636,7 @@ describeDb('ticket chip tag hydration (DB)', () => {
     await upsertBundleRule(db, {
       tenant: ids.tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
       resourceType: 'ticket', action: 'read', templateKey: 'own_or_assigned', constraintKey: 'hide_sensitive_fields',
-      config: { redactedFields: ['secret_alias'] }, position: 0, actorUserId: ids.actor,
+      config: { redactedFields: ['attributes.secret_alias'] }, position: 0, actorUserId: ids.actor,
     });
     await publishBundleRevision(db, { tenant: ids.tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.actor });
     const scorerRequests: unknown[] = [];
@@ -754,7 +754,7 @@ describeDb('ticket chip tag hydration (DB)', () => {
     for (const hidden of ['DB-SECRET-TITLE', 'DB-SECRET-DESCRIPTION', 'Client One', 'Actor Chips', 'DB-SECRET-COMMENT']) {
       expect(scorerInput).not.toContain(hidden);
     }
-    expect(scorerInput).toContain('Hidden ticket');
+    expect(scorerInput).toContain('Restricted ticket');
     expect(scorerInput).toContain('comments":[]');
 
     const freshRules = vi.spyOn(bundleService, 'resolveBundleNarrowingRulesForEvaluation').mockResolvedValue([
@@ -772,7 +772,7 @@ describeDb('ticket chip tag hydration (DB)', () => {
     const master = hydrated.tickets[0];
     expect(master.client_id).toBeNull();
     expect(master.assigned_to).toBeNull();
-    expect(master.title).toBe('Hidden ticket');
+    expect(master.title).toBe('Restricted ticket');
     expect(master.client_logo_url).toBeNull();
     expect(master.bundle_child_count).toBeNull();
     expect(master.bundle_open_child_count).toBeNull();

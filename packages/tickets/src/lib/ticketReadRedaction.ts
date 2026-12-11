@@ -110,14 +110,16 @@ export function ticketReadMask(redactedFields: readonly string[]): TicketReadMas
       continue;
     }
     // Attribute key paths are projected from JSON separately from built-in ticket fields.
-    if (value === 'attributes' || value === 'ticket.attributes' || value === 'tickets.attributes') {
+    if (value === 'attributes' || value === 'ticket.attributes' || value === 'tickets.attributes' ||
+        value === 'attributes.*' || value === 'ticket.attributes.*' || value === 'tickets.attributes.*') {
       fields.add('attributes');
       continue;
     }
     if (value.startsWith('attributes.') || value.startsWith('ticket.attributes.') || value.startsWith('tickets.attributes.')) {
       const prefix = value.startsWith('tickets.') ? 'tickets.attributes.' : value.startsWith('ticket.') ? 'ticket.attributes.' : 'attributes.';
       const key = value.slice(prefix.length);
-      if (!key || key.includes('.') || key === '*') { dropResource = true; continue; }
+      if (key === '*') { fields.add('attributes'); continue; }
+      if (!key || key.includes('.')) { dropResource = true; continue; }
       attributeKeys.add(key.toLocaleLowerCase());
       continue;
     }
@@ -140,7 +142,9 @@ export function ticketReadMask(redactedFields: readonly string[]): TicketReadMas
     fields.add(canonical);
   }
   if (fields.has('ticket_id') || fields.has('ticket_number')) dropResource = true;
-  return { fields, attributeKeys, dropResource, redactDerived: redactedFields.length > 0 };
+  // A custom attribute key restriction does not hide unrelated list metadata.
+  // Built-in field and whole-object restrictions still suppress derived values.
+  return { fields, attributeKeys, dropResource, redactDerived: fields.size > 0 || dropResource };
 }
 
 export function ticketReadFieldHidden(redactedFields: readonly string[], field: string): boolean {
@@ -149,6 +153,8 @@ export function ticketReadFieldHidden(redactedFields: readonly string[], field: 
   if (field === 'description' && mask.attributeKeys.has('description')) return true;
   if (field === 'description' && mask.fields.has('attributes')) return true;
   const recordRedactions = redactedFields.filter((value) =>
+    !/^(?:(?:fields|values)\.)?(?:ticket\.)?attributes(?:\..*)?$/i.test(value.trim()) &&
+    !/^(?:(?:fields|values)\.)?tickets\.attributes(?:\..*)?$/i.test(value.trim()) &&
     !/^(?:(?:fields|values)\.)?(?:ticket\.)?attributes\./i.test(value.trim()) &&
     !/^(?:(?:fields|values)\.)?tickets\.attributes\./i.test(value.trim()),
   );

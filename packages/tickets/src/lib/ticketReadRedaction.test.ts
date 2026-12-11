@@ -70,6 +70,26 @@ describe('ticket read redaction paths', () => {
     expect(JSON.stringify(projected)).not.toContain('PRIVATE ATTRIBUTE');
   });
 
+  it.each(['attributes.*', 'ticket.attributes.*', 'tickets.attributes.*'])(
+    'masks the full attributes object without hiding unrelated ticket fields for %s',
+    (field) => {
+      const projected = redactTicketReadPayload({
+        title: 'Visible ticket title',
+        status_name: 'Open',
+        description: 'Private description',
+        attributes: { description: 'Private description', private_value: 'Private value' },
+      }, [field]);
+
+      expect(projected).toMatchObject({
+        title: 'Visible ticket title',
+        status_name: 'Open',
+        description: null,
+        attributes: null,
+      });
+      expect(JSON.stringify(projected)).not.toContain('Private value');
+    },
+  );
+
   it.each(['mystery.title', 'title.unknown', 'fields.mystery.title', 'values.mystery.title', 'FIELDS.title', '*'])(
     'fails closed for unsupported or whole-resource path %s',
     (field) => expect(ticketReadMask([field]).dropResource).toBe(true),
