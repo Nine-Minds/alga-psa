@@ -1,6 +1,6 @@
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, expect, it } from 'vitest';
 import { AmpPackageBuilder, AmpSqliteReader, sampleManifest, validateAmpPackage } from '@alga-psa/migration-sdk';
@@ -77,7 +77,7 @@ it('counts value findings and SQL reference findings beyond the retained prefix'
 
 it('preserves SQL reference totals when a connector throws its validation result', async () => {
   const dir = await directory();
-  await cp(resolve('fixtures/connectwise'), dir, { recursive: true });
+  await cp(new URL('../fixtures/connectwise', import.meta.url), dir, { recursive: true });
   await writeFile(join(dir, 'ticket_notes.csv'),
     'SR_Detail_RecID,SR_Service_RecID,Contact_RecID,Detail_Notes,Internal_Flag,Date_Created_UTC\n' +
     Array.from({ length: 1200 }, (_, i) => `${i},missing,,Note,N,1/5/2026 9:35\n`).join(''));
