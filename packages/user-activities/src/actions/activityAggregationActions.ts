@@ -549,12 +549,13 @@ async function fetchAdHocEntriesForUser(
   remainingCapacity: number,
   excludedEntryIds: string[],
   filters: ActivityFilters,
+  rangeStart: string,
+  rangeEnd: string,
   afterEntryId?: string
 ): Promise<{ entries: any[]; hasMore: boolean; nextCursor: string | null }> {
   if (filters.clientId || filters.contactId || filters.ticketNumber || filters.projectId || filters.projectIds?.length ||
-    filters.phaseId || filters.phaseIds?.length || filters.dueDateStart || filters.dueDateEnd ||
-    (filters.priority?.length && !filters.priority.some(priority => priority.toLowerCase() === 'medium')) ||
-    (filters.assignedTo?.length && !filters.assignedTo.includes(userId))) {
+    filters.phaseId || filters.phaseIds?.length ||
+    (filters.priority?.length && !filters.priority.some(priority => priority.toLowerCase() === 'medium'))) {
     return { entries: [], hasMore: false, nextCursor: null };
   }
   const scopedDb = tenantDb(knex, tenant);
@@ -569,6 +570,15 @@ async function fetchAdHocEntriesForUser(
     .whereNull('se.original_entry_id')
     .andWhere(function () {
       this.where('se.is_recurring', false).orWhereNull('se.is_recurring');
+    })
+    // Dated entries overlapping the effective calendar interval belong to the
+    // paged schedule source, including candidates that appear on later pages.
+    // Supplemental reads retain historical and dateless ad-hoc items.
+    .andWhere(function () {
+      this.whereNull('se.scheduled_start')
+        .orWhereNull('se.scheduled_end')
+        .orWhere('se.scheduled_end', '<=', rangeStart)
+        .orWhere('se.scheduled_start', '>=', rangeEnd);
     });
   if (excludedEntryIds.length > 0) query.whereNotIn('se.entry_id', excludedEntryIds);
   if (afterEntryId) query.andWhere('se.entry_id', '>', afterEntryId);
@@ -576,6 +586,14 @@ async function fetchAdHocEntriesForUser(
   if (filters.isRecurring !== undefined) filters.isRecurring ? query.andWhere('se.is_recurring', true) : query.andWhere(function () { this.where('se.is_recurring', false).orWhereNull('se.is_recurring'); });
   if (filters.workItemType) query.andWhere('se.work_item_type', filters.workItemType);
   if (filters.status?.length) query.whereIn('se.status', filters.status);
+  if (filters.dueDateStart) query.andWhere('se.scheduled_end', '>=', filters.dueDateStart);
+  if (filters.dueDateEnd) query.andWhere('se.scheduled_end', '<=', filters.dueDateEnd);
+  if (filters.assignedTo?.length) {
+    const matchingAssignees = scopedDb.table('schedule_entry_assignees as selected_sea')
+      .select('selected_sea.entry_id')
+      .whereIn('selected_sea.user_id', filters.assignedTo);
+    query.whereIn('se.entry_id', matchingAssignees);
+  }
   if (filters.createdAtStart) query.andWhere('se.created_at', '>=', filters.createdAtStart);
   if (filters.createdAtEnd) query.andWhere('se.created_at', '<=', filters.createdAtEnd);
   if (filters.search) {
@@ -713,7 +731,7 @@ export async function fetchScheduleActivitiesPage(
     const scheduleHasMore = schedulePage.hasMore || !!schedulePage.nextCursor;
     const scheduleSourceComplete = scheduleAlreadyComplete || !scheduleHasMore;
     const remainingCapacity = Math.max(0, MAX_SCHEDULE_ACTIVITY_RESULTS - datedActivities.length);
-    const adHocScope = ['activities-ad-hoc', tenant, userId, filters.isClosed ?? null, filters.isRecurring ?? null,
+    const adHocScope = ['activities-ad-hoc', tenant, userId, rangeStart, rangeEnd, filters.isClosed ?? null, filters.isRecurring ?? null,
       filters.workItemType ?? null, filters.status ?? [], filters.search ?? '', filters.clientId ?? null,
       filters.contactId ?? null, filters.ticketNumber ?? null, filters.projectId ?? null, filters.projectIds ?? [],
       filters.phaseId ?? null, filters.phaseIds ?? [], filters.dueDateStart ?? null, filters.dueDateEnd ?? null,
@@ -730,7 +748,7 @@ export async function fetchScheduleActivitiesPage(
       adHocPage = { entries: [], hasMore: true, nextCursor: filters.adHocContinuation ?? null };
     } else {
       adHocPage = await fetchAdHocEntriesForUser(knex, tenant, userId, remainingCapacity,
-        existingAdHocEntryIds, filters, adHocPosition);
+        existingAdHocEntryIds, filters, rangeStart, rangeEnd, adHocPosition);
     }
     if (adHocPage.nextCursor && adHocPage.nextCursor !== filters.adHocContinuation) {
       adHocPage.nextCursor = createScheduleReadCursor(adHocScope, { entryId: adHocPage.nextCursor }, {

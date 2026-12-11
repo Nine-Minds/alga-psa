@@ -93,7 +93,7 @@ vi.mock('@alga-psa/ui/components/ViewSwitcher', () => ({ default: () => <div dat
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (p: any) => <input {...p} /> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: ({ children }: any) => <label>{children}</label> }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
-vi.mock('./ActivitiesDataTable', () => ({ ActivitiesDataTable: (props:any) => {mocks.flatProps=props; return <div data-testid="flat-table"><span data-testid="row-count">{props.activities.length}</span><button onClick={()=>props.onPageChange(2)}>Next table page</button></div>} }));
+vi.mock('./ActivitiesDataTable', () => ({ ActivitiesDataTable: (props:any) => {mocks.flatProps=props; return <div data-testid="flat-table"><span data-testid="row-count">{props.activities.length}</span><button onClick={()=>props.onPageChange(2)}>Next table page</button><button onClick={()=>props.onPageChange(201)}>Last table page</button></div>} }));
 vi.mock('./GroupedActivitiesView', () => ({
   GroupedActivitiesView: (props: any) => {
     mocks.groupedProps = props;
@@ -247,7 +247,10 @@ describe('independent Activities continuation review probes',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Load more schedule activities'}));
     await waitFor(()=>expect(mocks.fetchActivities).toHaveBeenCalledTimes(2));
     expect(mocks.fetchActivities.mock.calls[1][1]).toBe(2);
-    expect(mocks.flatProps.activities.some((entry:any)=>entry.id==='ticket-after-base')).toBe(true);
+    expect(mocks.flatProps.totalItems).toBe(2001);
+    fireEvent.click(screen.getByRole('button',{name:'Last table page'}));
+    await waitFor(()=>expect(mocks.flatProps.currentPage).toBe(201));
+    await waitFor(()=>expect(mocks.flatProps.activities.some((entry:any)=>entry.id==='ticket-after-base')).toBe(true));
     fireEvent.click(screen.getByRole('button',{name:'Load more schedule activities'}));
     await waitFor(()=>expect(mocks.fetchActivities).toHaveBeenCalledTimes(3));
     expect(mocks.fetchActivities.mock.calls[2][0].scheduleContinuation).toBe('schedule-next');

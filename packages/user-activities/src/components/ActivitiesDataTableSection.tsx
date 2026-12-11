@@ -275,7 +275,7 @@ function formatActivityPrintDate(dateString?: string): string {
   const activityQueryKey = useMemo(() => buildLoadedKey(getEffectiveFilters(), listViewMode), [getEffectiveFilters, listViewMode]);
 
   const loadActivities = useCallback(async () => {
-    const requestId = ++activityRequestGeneration.current;
+    let requestId: number | undefined;
     try {
       const effectiveFilters = getEffectiveFilters();
 
@@ -289,6 +289,10 @@ function formatActivityPrintDate(dateString?: string): string {
         // still read the remaining rows from that aggregation before schedule
         // continuation advances its source cursor.
         const requiredCount = effectivePage * effectivePageSize;
+        // A page change covered by the local buffer is a presentation-only
+        // transition. It must not invalidate a concurrent schedule continuation.
+        if (activitiesRef.current.length >= requiredCount) return;
+        requestId = ++activityRequestGeneration.current;
         if (activitiesRef.current.length < requiredCount) {
           const result = await getActivities(effectiveFilters, effectivePage, effectivePageSize);
           if (requestId !== activityRequestGeneration.current) return;
@@ -308,6 +312,7 @@ function formatActivityPrintDate(dateString?: string): string {
         }
         return;
       }
+      requestId = ++activityRequestGeneration.current;
       scheduleBaseLoadedRef.current = false;
       setScheduleBaseLoaded(false);
       setScheduleContinuation(null);
@@ -339,11 +344,32 @@ function formatActivityPrintDate(dateString?: string): string {
       setLoadedKey(requestKey);
       setError(null);
     } catch (err) {
-      if (requestId !== activityRequestGeneration.current) return;
+      if (requestId !== undefined && requestId !== activityRequestGeneration.current) return;
       console.error(`Error loading activities:`, err);
       setError(t('table.errors.loadFailed', { defaultValue: 'Failed to load activities. Please try again later.' }));
     }
   }, [currentPage, pageSize, getActivities, getEffectiveFilters, listViewMode, t]);
+
+  const resetBufferedScheduleRead = useCallback(() => {
+    // Invalidate any in-flight base or continuation response before clearing the
+    // buffer. A late completion must not restore data from before a mutation.
+    activityRequestGeneration.current++;
+    scheduleBaseLoadedRef.current = false;
+    loadedKeyRef.current = null;
+    activitiesRef.current = [];
+    setActivities([]);
+    setTotalItems(0);
+    setScheduleBaseLoaded(false);
+    setScheduleContinuation(null);
+    setAdHocContinuation(null);
+    setScheduleHasMore(false);
+    setAdHocHasMore(false);
+    setScheduleSourceComplete(true);
+    setAdHocSourceComplete(true);
+    setScheduleRangeStart(undefined);
+    setScheduleRangeEnd(undefined);
+    setLoadingScheduleContinuation(false);
+  }, []);
 
   const loadMoreScheduleActivities = useCallback(async () => {
     if (loadingScheduleContinuation || (!scheduleHasMore && !adHocHasMore && !scheduleContinuation && !adHocContinuation)) return;
@@ -438,8 +464,9 @@ function formatActivityPrintDate(dateString?: string): string {
     const queryChanged = previousActivityQueryKey.current !== activityQueryKey;
     previousActivityQueryKey.current = activityQueryKey;
     if (queryChanged || !scheduleBaseLoaded) loadActivities();
-    return () => { activityRequestGeneration.current++; };
   }, [loadActivities, activityQueryKey]);
+
+  useEffect(() => () => { activityRequestGeneration.current++; }, []);
 
   // Memoize event handlers to prevent unnecessary re-renders
   const handleViewDetails = useCallback((activity: Activity) => {
@@ -448,9 +475,10 @@ function formatActivityPrintDate(dateString?: string): string {
 
   const handleRefresh = useCallback(() => {
     // Invalidate cache to ensure fresh data
+    resetBufferedScheduleRead();
     invalidateCache();
     loadActivities();
-  }, [loadActivities, invalidateCache]);
+  }, [loadActivities, invalidateCache, resetBufferedScheduleRead]);
 
   // Refetch when another consumer of the shared cache (the activity drawer) reports a change.
   // Skip the initial value so mounting doesn't trigger a duplicate load.
@@ -469,6 +497,7 @@ function formatActivityPrintDate(dateString?: string): string {
     try {
       await createAdHocActivity({ title });
       setAdHocTitle('');
+      resetBufferedScheduleRead();
       invalidateCache();
       await loadActivities();
     } catch (err) {
@@ -477,7 +506,7 @@ function formatActivityPrintDate(dateString?: string): string {
     } finally {
       setIsAddingAdHoc(false);
     }
-  }, [adHocTitle, isAddingAdHoc, invalidateCache, loadActivities, t]);
+  }, [adHocTitle, isAddingAdHoc, invalidateCache, loadActivities, resetBufferedScheduleRead, t]);
 
   const handleFilterChange = useCallback((newFilters: ActivityFilters) => {
     filterState.setFilters(newFilters);
@@ -530,6 +559,10 @@ function formatActivityPrintDate(dateString?: string): string {
   const filteredActivitiesForTable = useMemo(() => (
     collapseRecurringSeries(activities)
   ), [activities]);
+  const visibleActivitiesForTable = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredActivitiesForTable.slice(start, start + pageSize);
+  }, [filteredActivitiesForTable, currentPage, pageSize]);
 
   // ---- Deep-link focus ------------------------------------------------------------------
   // Resolve only once everything the answer depends on is current: the activities for the
@@ -771,7 +804,7 @@ function formatActivityPrintDate(dateString?: string): string {
           />
         ) : (
           <ActivitiesDataTable
-            activities={filteredActivitiesForTable}
+            activities={visibleActivitiesForTable}
             onViewDetails={handleViewDetails}
             onActionComplete={handleRefresh}
             isLoading={isLoading}
