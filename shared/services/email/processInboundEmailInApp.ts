@@ -87,7 +87,10 @@ export interface ProcessInboundEmailInAppOptions {
   /** Internal capability supplied only after the registered contact mailbox confirmed the exact message. */
   confirmedContact?: { contactId: string; email: string; contentSha256: string };
   /** Internal capability supplied only after the registered internal mailbox confirmed this exact native reply. */
-  confirmedInternalActor?: { userId: string; email: string; providerMessageId: string; contentSha256: string };
+  confirmedInternalActor?: {
+    userId: string; email: string; providerMessageId: string; contentSha256: string;
+    target?: { ticketId: string; matchedBy: 'reply_token' | 'thread_headers'; threadId: string | null; parentCommentId: string | null };
+  };
   /**
    * Durable pipeline execution. When present, all ticket/comment/watch-list/
    * reopen writes execute inside the provided transaction with the injected
@@ -1353,6 +1356,14 @@ export async function processInboundEmailInApp(
       }, diagnostics);
     }
 
+    const confirmedTarget = options.confirmedInternalActor?.target;
+    if (confirmedTarget && (confirmedTarget.ticketId !== params.ticketId
+      || confirmedTarget.matchedBy !== params.matchedBy
+      || confirmedTarget.threadId !== (params.threadId ?? null)
+      || confirmedTarget.parentCommentId !== (params.parentCommentId ?? null))) {
+      return withDiagnostics({ outcome: 'quarantined', reason: 'unauthorized_thread_header_sender', ticketId: params.ticketId, matchedBy: params.matchedBy }, diagnostics);
+    }
+
     const oneOffRecipients = await loadTicketOneOffRecipients(tenantId, params.ticketId);
 
     const parsedHtml = parsedEmail?.sanitizedHtml ?? emailData.body?.html;
@@ -1366,7 +1377,13 @@ export async function processInboundEmailInApp(
 
     if (matchedSenderIsInternalUser && !internalSenderTrusted
       && !confirmedInternalActorMatches(matchedSenderContact.user_id, matchedSenderContact.email)) {
-      if (params.matchedBy !== 'reply_token' || !conversationToken || classifyReplyToken(conversationToken) !== 'native') {
+      const nativeTokenReply = params.matchedBy === 'reply_token'
+        && conversationToken !== undefined
+        && classifyReplyToken(conversationToken) === 'native';
+      const nativeHeaderReply = params.matchedBy === 'thread_headers'
+        && !conversationToken
+        && Boolean(emailData.inReplyTo || emailData.references?.length);
+      if (!nativeTokenReply && !nativeHeaderReply) {
         return withDiagnostics({ outcome: 'quarantined', reason: 'unauthorized_thread_header_sender', ticketId: params.ticketId, matchedBy: params.matchedBy }, diagnostics);
       }
       const { requestInboundSenderConfirmation } = await import('@alga-psa/co-managed/inboundSenderConfirmation');
@@ -1375,13 +1392,16 @@ export async function processInboundEmailInApp(
         actor: { tenant: tenantId, userId: String(matchedSenderContact.user_id) },
         actorEmail: String(matchedSenderContact.email),
         ticketId: params.ticketId,
-        replyToken: String(conversationToken ?? ''),
+        threadId: params.threadId ?? null,
+        parentCommentId: params.parentCommentId ?? null,
+        replyToken: conversationToken ?? '',
         providerId,
         providerMessageId,
         text: canonicalReply.text,
         target: 'native',
         nativeReply: {
-          replyToken: String(conversationToken ?? ''),
+          replyToken: conversationToken ?? null,
+          matchedBy: params.matchedBy,
           providerId,
           providerMessageId,
           emailData,
@@ -1389,6 +1409,7 @@ export async function processInboundEmailInApp(
           previewHtml: canonicalReply.html,
           previewText: canonicalReply.text,
           contentSha256: canonicalReply.sha256,
+          threadId: params.threadId ?? null,
           parentCommentId: params.parentCommentId ?? null,
         },
       });

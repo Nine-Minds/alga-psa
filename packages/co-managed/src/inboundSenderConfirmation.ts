@@ -18,7 +18,8 @@ type ConfirmationPayload = {
   audience?: InboundCommentWrite['audience']; operationId?: string;
   target?: 'co-managed' | 'native';
   nativeReply?: {
-    replyToken: string;
+    replyToken: string | null;
+    matchedBy?: 'reply_token' | 'thread_headers';
     providerId: string;
     providerMessageId: string;
     emailData: import('@alga-psa/shared/interfaces/inbound-email.interfaces').EmailMessageDetails;
@@ -27,6 +28,7 @@ type ConfirmationPayload = {
     previewText: string;
     contentSha256: string;
     messageSha256: string;
+    threadId?: string | null;
     parentCommentId: string | null;
   };
   actorEmail: string;
@@ -198,8 +200,17 @@ export async function requestInboundSenderConfirmation(input: {
   target?: 'co-managed' | 'native';
   nativeReply?: Omit<NonNullable<ConfirmationPayload['nativeReply']>, 'parentCommentId' | 'messageSha256'> & { parentCommentId?: string | null };
 }): Promise<void> {
+  const nativeTokenBound = input.nativeReply?.replyToken !== null
+    && input.nativeReply?.replyToken === input.replyToken
+    && classifyReplyToken(input.replyToken) === 'native';
+  const nativeHeadersBound = input.nativeReply?.replyToken === null
+    && input.replyToken === ''
+    && input.nativeReply.matchedBy === 'thread_headers'
+    && Boolean(input.nativeReply.emailData.inReplyTo || input.nativeReply.emailData.references?.length);
   if (input.target === 'native' && (!input.nativeReply
-    || input.nativeReply.replyToken !== input.replyToken
+    || (!nativeTokenBound && !nativeHeadersBound)
+    || (input.nativeReply.matchedBy === 'reply_token' && !nativeTokenBound)
+    || (input.nativeReply.matchedBy === 'thread_headers' && !nativeHeadersBound)
     || input.nativeReply.providerId !== input.providerId
     || input.nativeReply.providerMessageId !== input.providerMessageId
     || input.nativeReply.emailData.tenant !== input.tenant
@@ -402,7 +413,11 @@ async function redeemNativeSenderConfirmation(
       || Date.parse(payload.expiresAt) <= Date.now()
       || user.tenant !== payload.actor.tenant || user.user_id !== payload.actor.userId
       || user.email?.trim().toLowerCase() !== String(row.recipient).trim().toLowerCase()
-      || native.replyToken !== payload.replyToken || classifyReplyToken(payload.replyToken) !== 'native'
+      || (native.replyToken !== null
+        ? native.replyToken !== payload.replyToken || classifyReplyToken(payload.replyToken) !== 'native'
+          || (native.matchedBy !== undefined && native.matchedBy !== 'reply_token')
+        : payload.replyToken !== '' || native.matchedBy !== 'thread_headers'
+          || !(native.emailData.inReplyTo || native.emailData.references?.length))
       || native.providerId !== payload.providerId
       || native.providerMessageId !== payload.providerMessageId
       || native.emailData.tenant !== claims.tenant
@@ -417,10 +432,12 @@ async function redeemNativeSenderConfirmation(
       const currentUser = await tenantDb(trx, claims.tenant).table('users')
         .where({ user_id: payload.actor.userId, user_type: 'internal', is_inactive: false }).first();
       if (!currentUser || String(currentUser.email ?? '').trim().toLowerCase() !== String(row.recipient).trim().toLowerCase()) return false;
-      const target = await tenantDb(trx, claims.tenant).table('email_reply_tokens')
-        .where({ token: payload.replyToken }).first('ticket_id', 'comment_id');
-      if (!target || target.ticket_id !== payload.ticketId
-        || (native.parentCommentId && target.comment_id !== native.parentCommentId)) return false;
+      if (native.replyToken !== null) {
+        const target = await tenantDb(trx, claims.tenant).table('email_reply_tokens')
+          .where({ token: payload.replyToken }).first('ticket_id', 'comment_id');
+        if (!target || target.ticket_id !== payload.ticketId
+          || (native.parentCommentId && target.comment_id !== native.parentCommentId)) return false;
+      }
       const ticket = await tenantDb(trx, claims.tenant).table('tickets').where({ ticket_id: payload.ticketId }).first();
       if (!ticket) return false;
       const roles = await tenantDb(trx, claims.tenant).table('user_roles').where({ user_id: payload.actor.userId }).select('role_id');
@@ -457,6 +474,12 @@ async function redeemNativeSenderConfirmation(
           email: String(row.recipient),
           providerMessageId: native.providerMessageId,
           contentSha256: native.contentSha256,
+          target: {
+            ticketId: payload.ticketId,
+            matchedBy: native.matchedBy ?? 'reply_token',
+            threadId: native.threadId ?? payload.threadId ?? null,
+            parentCommentId: native.parentCommentId ?? null,
+          },
         },
       });
       if ((result.outcome !== 'replied' && result.outcome !== 'deduped') || result.ticketId !== payload.ticketId || !result.commentId) return null;

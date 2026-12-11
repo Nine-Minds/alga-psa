@@ -753,6 +753,249 @@ describe('email-service boot registers co-managed inbound', () => {
     }
   }, 120_000);
 
+
+  it('confirms a native internal header-threaded reply through production MIME ingestion, reopens its ticket, and denies replay', async () => {
+    const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
+    const { approveInboundSenderConfirmation } = await import('@alga-psa/co-managed/inboundSenderConfirmation');
+    const { GmailAdapter } = await import('../../../../shared/services/email/providers/GmailAdapter');
+    const priorSecret = process.env.NEXTAUTH_SECRET, priorOrigin = process.env.APP_BASE_URL;
+    process.env.NEXTAUTH_SECRET = 'confirmation-test-secret-0123456789-abcdef';
+    process.env.APP_BASE_URL = 'https://psa.example.test';
+    const sendEmail = vi.fn(async () => ({ success: true }));
+    registerWorkflowEmailProvider({ TenantEmailService: { getInstance: () => ({ sendEmail }) },
+      StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } } } as any);
+    const actorEmail = `native-owner-${MARK}@msp.example.test`;
+    const actorId = await createUser(db, ticketTenant, { email: actorEmail, first_name: 'Native', last_name: 'Owner' });
+    const roleId = uuidv4(), permissionId = uuidv4();
+    await db('roles').insert({ tenant: ticketTenant, role_id: roleId, role_name: `Native confirmation ${MARK}`, description: 'Integration test role', msp: true, client: false });
+    await db('permissions').insert({ tenant: ticketTenant, permission_id: permissionId, resource: 'ticket', action: 'update', msp: true, client: false });
+    await db('role_permissions').insert({ tenant: ticketTenant, role_id: roleId, permission_id: permissionId });
+    await db('user_roles').insert({ tenant: ticketTenant, user_id: actorId, role_id: roleId });
+    const originalBoard = await db('boards').where({ tenant: ticketTenant }).first('inbound_reply_reopen_enabled', 'inbound_reply_reopen_cutoff_hours', 'inbound_reply_reopen_status_id', 'inbound_reply_ai_ack_suppression_enabled');
+    const ticket = await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).first('status_id', 'board_id', 'priority_id', 'client_id');
+    const inboundDefaultsId = uuidv4();
+    await db('inbound_ticket_defaults').insert({
+      id: inboundDefaultsId, tenant: ticketTenant, short_name: `native-${MARK}`, display_name: `Native ${MARK}`,
+      description: 'Native confirmation defaults', board_id: ticket.board_id, status_id: ticket.status_id,
+      priority_id: ticket.priority_id, client_id: ticket.client_id, entered_by: techId,
+      is_active: true, is_default: false, created_at: db.fn.now(), updated_at: db.fn.now(),
+    });
+    await db('email_providers').insert({
+      id: PROVIDER_ID, tenant: ticketTenant, provider_type: 'google', provider_name: `Gmail ${MARK}`,
+      mailbox: 'support@msp.example.test', is_active: true, status: 'connected', inbound_ticket_defaults_id: inboundDefaultsId,
+      created_at: db.fn.now(), updated_at: db.fn.now(),
+    });
+    let closedStatus = await db('statuses').where({ tenant: ticketTenant, board_id: ticket.board_id, status_type: 'ticket', is_closed: true }).first('status_id');
+    if (!closedStatus?.status_id) {
+      const statusId = uuidv4();
+      await db('statuses').insert({ tenant: ticketTenant, status_id: statusId, board_id: ticket.board_id, name: `Closed ${MARK}`,
+        status_type: 'ticket', is_closed: true, is_default: false, order_number: 99, created_by: techId });
+      closedStatus = { status_id: statusId };
+    }
+    const reopenedStatus = ticket?.status_id;
+    if (!closedStatus?.status_id || !reopenedStatus) throw new Error('Test ticket requires closed and open statuses.');
+    await db('boards').where({ tenant: ticketTenant }).update({ inbound_reply_reopen_enabled: true, inbound_reply_reopen_cutoff_hours: 168,
+      inbound_reply_reopen_status_id: reopenedStatus, inbound_reply_ai_ack_suppression_enabled: false });
+    await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).update({ status_id: closedStatus.status_id, is_closed: true, closed_at: new Date(Date.now() - 60_000) });
+    try {
+      const replyText = `authorized-native-header-reply-${MARK}`;
+      const outboundMessageId = `native-thread-parent-${MARK}@msp.example.test`;
+      await db('email_sending_logs').insert({ tenant: ticketTenant, provider_id: PROVIDER_ID, provider_type: 'google',
+        from_address: 'support@msp.example.test', to_addresses: JSON.stringify([actorEmail]), subject: 'Shared ticket', status: 'sent',
+        sent_at: new Date(), entity_type: 'ticket', entity_id: ticketId, rfc_message_id: `<${outboundMessageId}>` });
+      const replyHtml = `<p><strong>${replyText}</strong> <a href="https://example.com/native-status">Status</a></p>`;
+      const replyPlain = `${replyText}`;
+      const raw = Buffer.from([
+        `From: Native Owner <${actorEmail}>`, 'To: support@msp.example.test', 'Subject: Re: Shared ticket',
+        `In-Reply-To: <${outboundMessageId}>`, `References: <${outboundMessageId}>`,
+        `Message-ID: <native-confirm-${MARK}@msp.example.test>`, 'Authentication-Results: mx.google.com; dkim=pass header.d=msp.example.test',
+        'Authentication-Results: attacker.invalid; dmarc=pass header.from=msp.example.test', `AuthSource: ${actorEmail}`, `AuthAs: ${actorEmail}`,
+        'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="native-reply"', '',
+        '--native-reply', 'Content-Type: text/plain; charset=utf-8', '', replyPlain,
+        '--native-reply', 'Content-Type: text/html; charset=utf-8', '', replyHtml, '--native-reply--',
+      ].join('\r\n'));
+      const message: any = await mapParsedMimeToEmailMessageDetails({ provider: 'google', providerId: PROVIDER_ID,
+        tenant: ticketTenant, rawMimeBuffer: raw, parsed: await simpleParser(raw), fallbackMessageId: `native-confirm-${MARK}` });
+      expect(message.inReplyTo).toContain(outboundMessageId);
+      expect(message.references).toContain(`<${outboundMessageId}>`);
+      expect(message.body?.text).not.toContain('[ALGA-REPLY-TOKEN');
+      const adapter = new GmailAdapter({ id: PROVIDER_ID, tenant: ticketTenant, name: 'Gmail fixture', provider_type: 'google', mailbox: 'support@msp.example.test', folder_to_monitor: 'INBOX', active: true, webhook_notification_url: '', connection_status: 'connected', created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as any);
+      (adapter as any).gmail = { users: { messages: { get: async () => ({ data: {} }) } } };
+      expect(message.senderAuthentication?.author?.provenance).not.toBe('provider_attested_author');
+      expect(message.senderAuthentication?.contact?.authorization).toBe('untrusted');
+      expect(message.body?.html).toContain('<strong>');
+      const initial: any = await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: message });
+      expect(initial).toMatchObject({ outcome: 'quarantined', reason: 'native_sender_confirmation_requested', ticketId });
+      expect(initial.matchedBy).toBe('thread_headers');
+      expect(await sharedComments(replyText)).toHaveLength(0);
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect((sendEmail.mock.calls[0] as any)[0].to).toBe(actorEmail);
+      const url = String((sendEmail.mock.calls[0] as any)[0].templateProcessor.text).match(/https:\/\/[^\s]+/)![0];
+      const confirmationToken = new URL(url).searchParams.get('token')!;
+      expect(await approveInboundSenderConfirmation(confirmationToken, { tenant: ticketTenant, user_id: techId, user_type: 'internal', email: 'other@msp.example.test' })).toBeNull();
+      expect(await sharedComments(replyText)).toHaveLength(0);
+      const actor = { tenant: ticketTenant, user_id: actorId, user_type: 'internal', email: actorEmail };
+      const actions = await import('../../../../shared/workflow/actions/emailWorkflowActions');
+      const originalWrite = actions.createCommentFromEmail;
+      let releaseFirst!: () => void, firstAtWrite!: () => void;
+      const paused = new Promise<void>((resolve) => { firstAtWrite = resolve; });
+      const resume = new Promise<void>((resolve) => { releaseFirst = resolve; });
+      const slowWrite = vi.spyOn(actions, 'createCommentFromEmail').mockImplementationOnce(async (...args) => {
+        // The message dedupe has passed; hold the first worker before its comment write.
+        firstAtWrite();
+        await resume;
+        return originalWrite(...args);
+      });
+      const firstApproval = approveInboundSenderConfirmation(confirmationToken, actor);
+      await paused;
+      const { sourceId } = JSON.parse(Buffer.from(confirmationToken.split('.')[0], 'base64url').toString());
+      await db('co_management_deliveries').where({ tenant: ticketTenant, delivery_kind: 'sender_confirmation', source_id: sourceId })
+        .update({ updated_at: new Date(Date.now() - 61_000) });
+      let secondFinished = false;
+      const secondApproval = approveInboundSenderConfirmation(confirmationToken, actor).then(result => {
+        secondFinished = true;
+        return result;
+      });
+      try {
+        // The focused invocation runs with DB_POOL_MAX=2. Let the stale retry
+        // contend while the first redemption is paused after message dedupe.
+        await new Promise(resolve => setTimeout(resolve, 200));
+        expect(secondFinished).toBe(false);
+      } finally {
+        releaseFirst();
+        slowWrite.mockRestore();
+      }
+      let contentionTimeout: ReturnType<typeof setTimeout> | undefined;
+      const [approved, staleRetry] = await Promise.race([
+        Promise.all([firstApproval, secondApproval]),
+        new Promise<never>((_, reject) => {
+          contentionTimeout = setTimeout(() => reject(new Error('Native confirmation contention exhausted the admin pool.')), 8_000);
+        }),
+      ]).finally(() => {
+        if (contentionTimeout) clearTimeout(contentionTimeout);
+      });
+      expect(approved).toMatchObject({ ticketId });
+      expect(staleRetry).toBeNull();
+      const rows = await sharedComments(replyText);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ author_type: 'internal', user_id: actorId });
+      expect(rows[0].note).toContain('"bold":true');
+      expect(rows[0].note).toContain('https://example.com/native-status');
+      expect(await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: message })).toMatchObject({ outcome: 'deduped', ticketId });
+      expect(await sharedComments(replyText)).toHaveLength(1);
+      const reopened = await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).first('status_id', 'is_closed');
+      expect(reopened).toMatchObject({ status_id: reopenedStatus, is_closed: false });
+      expect(await approveInboundSenderConfirmation(confirmationToken, actor)).toBeNull();
+      expect(await sharedComments(replyText)).toHaveLength(1);
+
+      const recoveryToken = `native:${uuidv4()}`, recoveryText = `authorized-native-recovery-${MARK}`;
+      const recoveryHtml = `<p><strong>${recoveryText}</strong></p><p>[ALGA-REPLY-TOKEN ${recoveryToken} ticketId=${ticketId}]</p>`;
+      const recoveryPlain = `${recoveryText}\n\n[ALGA-REPLY-TOKEN ${recoveryToken} ticketId=${ticketId}]`;
+      await db('email_reply_tokens').insert({ tenant: ticketTenant, token: recoveryToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
+      const recoveryMessageId = `native-recovery-${MARK}`;
+      const recoveryRaw = Buffer.from([
+        `From: Native Owner <${actorEmail}>`, 'To: support@msp.example.test', 'Subject: Re: Shared ticket',
+        `Message-ID: <${recoveryMessageId}@msp.example.test>`, 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="native-recovery"', '',
+        '--native-recovery', 'Content-Type: text/plain; charset=utf-8', '', recoveryPlain,
+        '--native-recovery', 'Content-Type: text/html; charset=utf-8', '', recoveryHtml, '--native-recovery--',
+      ].join('\r\n'));
+      const recoveryHeaders = recoveryRaw.toString().split('\r\n').filter(line => /^[^\s:]+:/.test(line)).map(line => {
+        const colon = line.indexOf(':'); return { name: line.slice(0, colon), value: line.slice(colon + 1).trim() };
+      });
+      (adapter as any).gmail.users.messages.get = async () => ({ data: { id: recoveryMessageId, labelIds: ['INBOX'], payload: { headers: recoveryHeaders, parts: [
+        { mimeType: 'text/plain', body: { data: Buffer.from(recoveryPlain).toString('base64') } },
+        { mimeType: 'text/html', body: { data: Buffer.from(recoveryHtml).toString('base64') } },
+      ] } } });
+      (adapter as any).downloadMessageSource = async () => recoveryRaw;
+      const recoveryMessage = await adapter.getMessageDetails(recoveryMessageId);
+      expect(await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: recoveryMessage })).toMatchObject({ outcome: 'quarantined', reason: 'native_sender_confirmation_requested' });
+      const recoveryUrl = String((sendEmail.mock.calls[1] as any)[0].templateProcessor.text).match(/https:\/\/[^\s]+/)![0];
+      const recoveryConfirmationToken = new URL(recoveryUrl).searchParams.get('token')!;
+      const processModule = await import('../../../../shared/services/email/processInboundEmailInApp');
+      const originalProcess = processModule.processInboundEmailInApp;
+      const persistThenInterrupt = vi.spyOn(processModule, 'processInboundEmailInApp').mockImplementationOnce(async (...args: any[]) => {
+        await originalProcess(...args);
+        throw new Error('simulated interruption after native comment persistence');
+      });
+      await expect(approveInboundSenderConfirmation(recoveryConfirmationToken, actor)).rejects.toThrow('simulated interruption after native comment persistence');
+      persistThenInterrupt.mockRestore();
+      expect(await sharedComments(recoveryText)).toHaveLength(1);
+      expect(await approveInboundSenderConfirmation(recoveryConfirmationToken, actor)).toMatchObject({ ticketId });
+      expect(await sharedComments(recoveryText)).toHaveLength(1);
+      expect(await approveInboundSenderConfirmation(recoveryConfirmationToken, actor)).toBeNull();
+
+      // Different messages take different locks. Run enough authorized replies
+      // to occupy the entire configured admin pool if those locks use it.
+      const parallelCount = Number(process.env.DB_POOL_MAX || 5);
+      const parallelReplies: Array<{ token: string; text: string }> = [];
+      for (let index = 0; index < parallelCount; index += 1) {
+        const parallelToken = `native:${uuidv4()}`;
+        const parallelText = `authorized-native-parallel-${index}-${MARK}`;
+        const parallelId = `native-parallel-${index}-${MARK}`;
+        await db('email_reply_tokens').insert({ tenant: ticketTenant, token: parallelToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
+        const parallelPlain = recoveryPlain.replaceAll(recoveryText, parallelText).replaceAll(recoveryToken, parallelToken);
+        const parallelHtml = recoveryHtml.replaceAll(recoveryText, parallelText).replaceAll(recoveryToken, parallelToken);
+        const parallelRaw = Buffer.from(recoveryRaw.toString().replaceAll(recoveryText, parallelText)
+          .replaceAll(recoveryToken, parallelToken).replaceAll(recoveryMessageId, parallelId));
+        const parallelHeaders = recoveryHeaders.map(header => ({ ...header, value: header.value.replaceAll(recoveryMessageId, parallelId) }));
+        (adapter as any).gmail.users.messages.get = async () => ({ data: { id: parallelId, labelIds: ['INBOX'], payload: { headers: parallelHeaders, parts: [
+          { mimeType: 'text/plain', body: { data: Buffer.from(parallelPlain).toString('base64') } },
+          { mimeType: 'text/html', body: { data: Buffer.from(parallelHtml).toString('base64') } },
+        ] } } });
+        (adapter as any).downloadMessageSource = async () => parallelRaw;
+        const parallelMessage = await adapter.getMessageDetails(parallelId);
+        expect(await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: parallelMessage }))
+          .toMatchObject({ outcome: 'quarantined', reason: 'native_sender_confirmation_requested' });
+        const lastMail = sendEmail.mock.calls.at(-1) as any;
+        const parallelUrl = String(lastMail[0].templateProcessor.text).match(/https:\/\/[^\s]+/)![0];
+        parallelReplies.push({ token: new URL(parallelUrl).searchParams.get('token')!, text: parallelText });
+      }
+      let atWrite = 0;
+      let allAtWrite!: () => void, releaseWrites!: () => void;
+      const ready = new Promise<void>(resolve => { allAtWrite = resolve; });
+      const writeGate = new Promise<void>(resolve => { releaseWrites = resolve; });
+      const concurrentWrites = vi.spyOn(actions, 'createCommentFromEmail').mockImplementation(async (...args) => {
+        if (++atWrite === parallelCount) allAtWrite();
+        await writeGate;
+        return originalWrite(...args);
+      });
+      const approvals = Promise.all(parallelReplies.map(reply => approveInboundSenderConfirmation(reply.token, actor)));
+      let readyTimeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([ready, new Promise<never>((_, reject) => {
+          readyTimeout = setTimeout(() => reject(new Error('Distinct confirmations exhausted the admin pool before persistence.')), 8_000);
+        })]);
+      } finally {
+        if (readyTimeout) clearTimeout(readyTimeout);
+        releaseWrites();
+        concurrentWrites.mockRestore();
+      }
+      let writeTimeout: ReturnType<typeof setTimeout> | undefined;
+      const parallelResults = await Promise.race([approvals, new Promise<never>((_, reject) => {
+        writeTimeout = setTimeout(() => reject(new Error('Distinct confirmations could not persist at pool capacity.')), 8_000);
+      })]).finally(() => { if (writeTimeout) clearTimeout(writeTimeout); });
+      expect(parallelResults).toHaveLength(parallelCount);
+      for (const reply of parallelReplies) {
+        const comments = await sharedComments(reply.text);
+        expect(comments).toHaveLength(1);
+        expect(comments[0]).toMatchObject({ author_type: 'internal', user_id: actorId });
+        expect(await approveInboundSenderConfirmation(reply.token, actor)).toBeNull();
+      }
+    } finally {
+      await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).update({ status_id: ticket.status_id, is_closed: false, closed_at: null });
+      await db('statuses').where({ tenant: ticketTenant, board_id: ticket.board_id, name: `Closed ${MARK}` }).delete();
+      await db('boards').where({ tenant: ticketTenant }).update({ inbound_reply_reopen_enabled: originalBoard?.inbound_reply_reopen_enabled ?? false,
+        inbound_reply_reopen_cutoff_hours: originalBoard?.inbound_reply_reopen_cutoff_hours ?? 168,
+        inbound_reply_reopen_status_id: originalBoard?.inbound_reply_reopen_status_id ?? null,
+        inbound_reply_ai_ack_suppression_enabled: originalBoard?.inbound_reply_ai_ack_suppression_enabled ?? false });
+      await db('email_providers').where({ tenant: ticketTenant, id: PROVIDER_ID }).delete();
+      await db('inbound_ticket_defaults').where({ tenant: ticketTenant, id: inboundDefaultsId }).delete();
+      resetWorkflowEmailProvider();
+      if (priorSecret === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = priorSecret;
+      if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
+    }
+  }, 120_000);
+
   it('confirms an unsigned Microsoft reply from the registered requester contact before native admission and persistence', async () => {
     const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
     const { approveInboundContactSenderConfirmation } = await import('@alga-psa/co-managed/inboundSenderConfirmation');
@@ -954,6 +1197,144 @@ describe('email-service boot registers co-managed inbound', () => {
       if (priorCapability === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = priorCapability;
     }
   });
+
+
+  it('schedules failed and pending forged-header internal Microsoft confirmations for an ordinary PSA tenant', async () => {
+    const { simpleParser } = await import('mailparser');
+    const { mapParsedMimeToEmailMessageDetails } = await vi.importActual<typeof import('../../../../shared/services/email/unifiedInboundEmailQueueJobProcessor')>('../../../../shared/services/email/unifiedInboundEmailQueueJobProcessor');
+    const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
+    const { approveInboundSenderConfirmation } = await import('@alga-psa/co-managed/inboundSenderConfirmation');
+    const { PgBossJobRunner } = await import('../../lib/jobs/runners/PgBossJobRunner');
+    const { JobHandlerRegistry } = await import('../../lib/jobs/jobHandlerRegistry');
+    const { registerAllJobHandlers } = await import('../../lib/jobs/registerAllHandlers');
+    const { MAINTENANCE_FANOUT_JOB } = await import('../../lib/jobs/serverMaintenanceJobNames');
+    const { serves } = await import('@alga-psa/core/capability');
+    const plainTenant = await createTenant(db, 'Native sender confirmation', { productCode: 'psa' });
+    tenants.push(plainTenant);
+    const enteredBy = await createUser(db, plainTenant);
+    const clientId = uuidv4(), boardId = uuidv4(), statusId = uuidv4(), priorityId = uuidv4(), contactId = uuidv4(), nativeTicketId = uuidv4();
+    const contactEmail = `native-${MARK}@example.test`, actorEmail = `native-owner-${MARK}@example.test`, nativeToken = `native:${uuidv4()}`;
+    const actorId = await createUser(db, plainTenant, { email: actorEmail, first_name: 'Native', last_name: 'Owner' });
+    await db('clients').insert({ tenant: plainTenant, client_id: clientId, client_name: 'Native Client', billing_cycle: 'monthly', is_tax_exempt: false });
+    await db('contacts').insert({ tenant: plainTenant, contact_name_id: contactId, full_name: 'Native Requester', email: contactEmail, client_id: clientId, is_inactive: false });
+    await db('boards').insert({ tenant: plainTenant, board_id: boardId, board_name: 'Support', is_default: true, is_inactive: false });
+    await db('priorities').insert({ tenant: plainTenant, priority_id: priorityId, priority_name: 'High', item_type: 'ticket', color: '#EF4444', order_number: 10, created_by: enteredBy });
+    await db('statuses').insert({ tenant: plainTenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket', is_closed: false, is_default: true, order_number: 10, created_by: enteredBy });
+    await db('tickets').insert({ tenant: plainTenant, ticket_id: nativeTicketId, ticket_number: `N-${MARK}`, title: 'Native reply', client_id: clientId, contact_name_id: contactId, board_id: boardId, status_id: statusId, priority_id: priorityId, entered_by: enteredBy });
+    const roleId = uuidv4(), permissionId = uuidv4();
+    await db('roles').insert({ tenant: plainTenant, role_id: roleId, role_name: `Native confirmation ${MARK}`, description: 'Integration test role', msp: true, client: false });
+    await db('permissions').insert({ tenant: plainTenant, permission_id: permissionId, resource: 'ticket', action: 'update', msp: true, client: false });
+    await db('role_permissions').insert({ tenant: plainTenant, role_id: roleId, permission_id: permissionId });
+    await db('user_roles').insert({ tenant: plainTenant, user_id: actorId, role_id: roleId });
+    await db('email_reply_tokens').insert({ tenant: plainTenant, token: nativeToken, ticket_id: nativeTicketId, entity_type: 'ticket', recipient_email: actorEmail });
+    const text = `native-recovery-${MARK}`;
+    const raw = Buffer.from([
+      `From: Native Owner <${actorEmail}>`, 'To: support@example.test', 'Subject: Re: Native reply',
+      `Message-ID: <native-recovery-${MARK}@example.test>`,
+      'X-MS-Exchange-Organization-AuthAs: Internal',
+      `AuthSource: ${actorEmail}`, `AuthAs: ${actorEmail}`,
+      'Authentication-Results: outlook.com; dmarc=pass header.from=example.test',
+      '', `${text}\n\n[ALGA-REPLY-TOKEN ${nativeToken} ticketId=${nativeTicketId}]`,
+    ].join('\r\n'));
+    const message = await mapParsedMimeToEmailMessageDetails({ provider: 'microsoft', providerId: PROVIDER_ID, tenant: plainTenant, rawMimeBuffer: raw, parsed: await simpleParser(raw), fallbackMessageId: `native-provider-${MARK}` });
+    expect(message.senderAuthentication?.author?.authorization).toBe('confirmation_required');
+    const priorSecret = process.env.NEXTAUTH_SECRET, priorOrigin = process.env.APP_BASE_URL, priorCapability = process.env.FORCE_CAPABILITIES;
+    process.env.NEXTAUTH_SECRET = 'confirmation-test-secret-0123456789-abcdef';
+    process.env.APP_BASE_URL = 'https://psa.example.test';
+    delete process.env.FORCE_CAPABILITIES;
+    const sendEmail = vi.fn().mockResolvedValueOnce({ success: false, error: 'Temporary provider failure' }).mockResolvedValue({ success: true });
+    registerWorkflowEmailProvider({ TenantEmailService: { getInstance: () => ({ sendEmail }) }, StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } } } as any);
+    const comments = () => db('comments').where({ tenant: plainTenant, ticket_id: nativeTicketId });
+    let scheduler: InstanceType<typeof PgBossJobRunner> | undefined;
+    try {
+      expect((await serves('co-managed', plainTenant)).served).toBe(false);
+      expect(await processInbound({ tenantId: plainTenant, providerId: PROVIDER_ID, emailData: message })).toMatchObject({ outcome: 'quarantined', ticketId: nativeTicketId });
+      expect(await comments()).toHaveLength(0);
+      expect((await db('co_management_deliveries').where({ tenant: plainTenant, delivery_kind: 'sender_confirmation' }).first('state')).state).toBe('failed');
+      const pendingToken = `native:${uuidv4()}`, pendingText = `native-pending-${MARK}`;
+      await db('email_reply_tokens').insert({ tenant: plainTenant, token: pendingToken, ticket_id: nativeTicketId, entity_type: 'ticket', recipient_email: actorEmail });
+      const pendingRaw = Buffer.from([
+        `From: Native Owner <${actorEmail}>`, 'To: support@example.test', 'Subject: Re: Native reply',
+        `Message-ID: <native-pending-${MARK}@example.test>`,
+        'X-MS-Exchange-Organization-AuthAs: Internal', `AuthSource: ${actorEmail}`, `AuthAs: ${actorEmail}`,
+        'Authentication-Results: outlook.com; dmarc=pass header.from=example.test',
+        '', `${pendingText}\n\n[ALGA-REPLY-TOKEN ${pendingToken} ticketId=${nativeTicketId}]`,
+      ].join('\r\n'));
+      resetWorkflowEmailProvider();
+      const pendingMessage = await mapParsedMimeToEmailMessageDetails({ provider: 'microsoft', providerId: PROVIDER_ID, tenant: plainTenant,
+        rawMimeBuffer: pendingRaw, parsed: await simpleParser(pendingRaw), fallbackMessageId: `native-pending-${MARK}` });
+      expect(await processInbound({ tenantId: plainTenant, providerId: PROVIDER_ID, emailData: pendingMessage }))
+        .toMatchObject({ outcome: 'quarantined', ticketId: nativeTicketId });
+      expect(await comments()).toHaveLength(0);
+      const pendingDelivery = await db('co_management_deliveries').where({ tenant: plainTenant, delivery_kind: 'sender_confirmation' })
+        .whereRaw("payload->>'providerMessageId' = ?", [pendingMessage.providerIdentity || pendingMessage.id]).first('state', 'attempts');
+      expect(pendingDelivery).toMatchObject({ state: 'pending', attempts: 0 });
+      registerWorkflowEmailProvider({ TenantEmailService: { getInstance: () => ({ sendEmail }) },
+        StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } } } as any);
+      // Exercise the production fan-out handler on a real pg-boss worker. The
+      // durable catalog uses a five-minute cadence; the test shortens only the
+      // installed row to one minute so it observes a real cron dispatch promptly.
+      await registerAllJobHandlers({ includeEnterprise: false, force: true });
+      const fanout = JobHandlerRegistry.get(MAINTENANCE_FANOUT_JOB);
+      if (!fanout) throw new Error('Production maintenance fan-out handler was not registered.');
+      PgBossJobRunner.reset();
+      scheduler = await PgBossJobRunner.create();
+      await scheduler.registerHandler(fanout.config);
+      const { resolveCeMaintenanceSchedules } = await import('@alga-psa/types');
+      expect(resolveCeMaintenanceSchedules({}).find((entry: any) => entry.jobName === 'inbound-sender-confirmation-recovery')?.cron).toBe('*/5 * * * *');
+      const recoveryScheduleId = 'maintenance-fanout:inbound-sender-confirmation-recovery';
+      await scheduler.scheduleGlobalRecurringJob(MAINTENANCE_FANOUT_JOB, '*/5 * * * *', {
+        scheduleId: recoveryScheduleId, timezone: 'UTC', data: { jobName: 'inbound-sender-confirmation-recovery' },
+        queuePolicy: 'stately', expireInSeconds: 3600,
+      });
+      // Use pg-boss's real cron schedule at a one-minute test cadence to bound
+      // this integration case while preserving the production handler/queue path.
+      await scheduler.scheduleGlobalRecurringJob(MAINTENANCE_FANOUT_JOB, '* * * * *', {
+        scheduleId: recoveryScheduleId, timezone: 'UTC', data: { jobName: 'inbound-sender-confirmation-recovery' },
+        queuePolicy: 'stately', expireInSeconds: 3600,
+      });
+      await vi.waitFor(async () => {
+        expect(sendEmail).toHaveBeenCalledTimes(3);
+      }, { timeout: 75_000, interval: 250 });
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+      const retryDelivery = await db('co_management_deliveries').where({ tenant: plainTenant, delivery_kind: 'sender_confirmation' })
+        .whereRaw("payload->>'providerMessageId' = ?", [message.providerIdentity || message.id]).first('state', 'attempts');
+      expect(retryDelivery)
+        .toMatchObject({ state: 'sent', attempts: 2 });
+      const pendingSentDelivery = await db('co_management_deliveries').where({ tenant: plainTenant, delivery_kind: 'sender_confirmation' })
+        .whereRaw("payload->>'providerMessageId' = ?", [pendingMessage.providerIdentity || pendingMessage.id]).first('state', 'attempts');
+      expect(pendingSentDelivery).toMatchObject({ state: 'sent', attempts: 1 });
+      expect((sendEmail.mock.calls[1] as any)[0].to).toBe(actorEmail);
+      expect((sendEmail.mock.calls[2] as any)[0].to).toBe(actorEmail);
+      const retryUrl = String((sendEmail.mock.calls[1] as any)[0].templateProcessor.text).match(/https:\/\/[^\s]+/)![0];
+      const confirmationToken = new URL(retryUrl).searchParams.get('token')!;
+      const pendingUrl = String((sendEmail.mock.calls[2] as any)[0].templateProcessor.text).match(/https:\/\/[^\s]+/)![0];
+      const pendingConfirmationToken = new URL(pendingUrl).searchParams.get('token')!;
+      const approvedActor = { tenant: plainTenant, user_id: actorId, user_type: 'internal', email: actorEmail };
+      expect(await approveInboundSenderConfirmation(confirmationToken, approvedActor)).toMatchObject({ ticketId: nativeTicketId });
+      expect(await approveInboundSenderConfirmation(confirmationToken, approvedActor)).toBeNull();
+      expect(await comments()).toHaveLength(1);
+      expect((await comments())[0]).toMatchObject({ author_type: 'internal', user_id: actorId });
+      expect(await processInbound({ tenantId: plainTenant, providerId: PROVIDER_ID, emailData: message })).toMatchObject({ outcome: 'deduped', ticketId: nativeTicketId });
+      expect(await approveInboundSenderConfirmation(pendingConfirmationToken, approvedActor)).toMatchObject({ ticketId: nativeTicketId });
+      expect(await approveInboundSenderConfirmation(pendingConfirmationToken, approvedActor)).toBeNull();
+      expect(await comments()).toHaveLength(2);
+      expect(await comments().whereRaw('note::text ILIKE ?', [`%${pendingText}%`])).toHaveLength(1);
+      expect((await comments().whereRaw('note::text ILIKE ?', [`%${pendingText}%`]))[0]).toMatchObject({ author_type: 'internal', user_id: actorId });
+      expect(await processInbound({ tenantId: plainTenant, providerId: PROVIDER_ID, emailData: pendingMessage })).toMatchObject({ outcome: 'deduped', ticketId: nativeTicketId });
+      expect(await comments()).toHaveLength(2);
+    } finally {
+      if (scheduler) {
+        await scheduler.unscheduleGlobalRecurringJob('maintenance-fanout:inbound-sender-confirmation-recovery');
+        await scheduler.stop();
+        PgBossJobRunner.reset();
+      }
+      resetWorkflowEmailProvider();
+      if (priorSecret === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = priorSecret;
+      if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
+      if (priorCapability === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = priorCapability;
+    }
+  }, 120_000);
 
   it('confirmation rejects expiry, content changes and revoked grants, and concurrent redemption writes one comment', async () => {
     const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');

@@ -1,5 +1,74 @@
 # PR #4149 sender authentication repair
 
+## Draft Implementation rerun (2026-12-11)
+
+No plan is attached to this work item. The starting tree was clean except for preserved, pre-existing untracked artifacts. The starting local, origin, and PR #4149 heads all matched `1ed283f37417f7b98fa97e5f24b03a41845fda25`.
+
+### Newly executed evidence
+
+- Repaired the native internal sender-confirmation gate for replies matched by `In-Reply-To` or `References` when no embedded native reply token is present. The persisted confirmation binds the tenant, actor and registered mailbox, ticket, matched thread parent when present, provider message identity, original mapped message digest, and canonical content digest. Redemption uses the existing authenticated actor and admission checks, native comment writer, delivery lease, and advisory-lock concurrency boundary. A header-only confirmation does not invent an email reply token or alter the schema.
+- `cd server && DB_POOL_MAX=2 npx vitest run --config vitest.config.ts src/test/integration/emailServiceCoManagedInbound.integration.test.ts -t "confirms a native internal header-threaded reply" --reporter=dot` — **1 passed**. Production MIME mapping supplies both threading headers and no embedded token. Forged `Authentication-Results`, `AuthSource`, and `AuthAs` remain untrusted. The test verifies zero comments before approval, wrong-user denial, intended-user approval, one internal comment with canonical bold/link content, ticket reopening, duplicate-ingestion dedupe, replay denial, and overlapping approval serialization.
+- Regression sensitivity: with the former token-only gate temporarily restored, that same behavioral test failed at ingestion with `unauthorized_thread_header_sender` instead of `native_sender_confirmation_requested`; the repair was restored and the passing run recorded above.
+- The original production-Gmail native-token regression remains separate and passed independently: `confirms a native internal reply through the production Gmail adapter, reopens its ticket, and denies replay` — **1 passed, 22 skipped**. It exercises the production Gmail adapter with an embedded native reply token, intended-user approval, concurrency, replay denial, and ticket reopening.
+- The Gmail-token regression also passes immediately after the retained Google mailbox-confirmation case: `-t "google asks the registered mailbox owner|confirms a native internal reply through the production Gmail adapter"` — **2 passed, 21 skipped**. This pair passes in order; the timeout noted below occurs only when the entire integration file is run.
+- The original ordinary-PSA requester-contact recovery case remains separate and passed independently: `recovers unsigned Microsoft contact replies for a PSA tenant without co-managed participation` — **1 passed, 22 skipped**. This preserves the contact-specific recovery case without co-managed participation; the new scheduler integration verifies automatic delivery independently.
+- `cd server && DB_POOL_MAX=2 npx vitest run --config vitest.config.ts src/test/integration/emailServiceCoManagedInbound.integration.test.ts -t "schedules failed and pending forged-header internal Microsoft confirmations for an ordinary PSA tenant" --reporter=dot` — **1 passed**. Through the registered production fan-out handler and a real pg-boss worker, a failed send becomes retryable and succeeds on the next scheduled tick; separately, an intent created while the workflow email provider is unregistered remains `pending` with zero attempts and becomes `sent` after the provider is registered and the later scheduled tick fires. Both intended users approve and each persists exactly one internal comment; duplicate ingestion and token replay do not add comments. The ordinary PSA tenant has no co-managed participation. The durable CE cadence is five minutes; only the installed test schedule is shortened to one minute. This took about 80 seconds including runner setup and the scheduled tick wait.
+- The complete confirmation integration file was run twice: each run had **22 passed and the production-Gmail token case timed out at 120 seconds** in suite context. That exact original case passes alone (above); all changed header-only and scheduler cases pass alone, and the full file's contact, scheduler, and other cases passed in both attempts. This suite-context timeout remains a validation limitation, not a passing full-file result.
+- Additional current-run suites: `inboundEmailInApp.webhooks.integration.test.ts` — **47 passed**; CE schedule convergence and maintenance fan-out unit suites — **36 passed**; EE Temporal schedule-upsert suite — **3 passed** (schedule-operation stand-ins; no live Temporal cluster).
+- Current-run checks: co-managed typecheck, shared and server TypeScript checks with 14 GB heap, `npm run build:shared`, and official `NODE_OPTIONS=--max-old-space-size=14336 npm run build:ce` all **passed**. The CE build compiled the Next.js app and generated all 75 static pages; it emitted existing Turbopack warnings. No app server was started.
+
+### Repeatable review walkthrough
+
+Run from the repository root. These are behavioral tests against generated MIME and the local integration database; they do not require starting the app server. Allow roughly 10 seconds for the header-only case and up to 2 minutes for pg-boss startup plus the next scheduled cron tick.
+
+1. **Native header-threaded internal reply without a token**
+
+   ```sh
+   cd server
+   DB_POOL_MAX=2 npx vitest run --config vitest.config.ts src/test/integration/emailServiceCoManagedInbound.integration.test.ts -t "confirms a native internal header-threaded reply" --reporter=dot
+   ```
+
+   The fixture creates an outbound ticket notification with an RFC Message-ID, then maps an internal multipart reply containing matching `In-Reply-To` and `References`, forged provider/authentication claims, and no `[ALGA-REPLY-TOKEN ...]`. Observe `native_sender_confirmation_requested` and zero comments before approval; the forged headers do not authorize or bypass confirmation. A different user is refused. The registered intended user approves, and the resulting comment has internal `user_id`, canonical bold/link BlockNote content, and the configured reopened status. Duplicate ingestion, replay, and overlapping approval leave one comment. Teardown restores the prior ticket and board settings and deletes the temporary status, provider, and defaults; integration-suite teardown cleans its seeded rows.
+
+   The retained production-Gmail token regression is a separate case:
+
+   ```sh
+   cd server
+   DB_POOL_MAX=2 npx vitest run --config vitest.config.ts src/test/integration/emailServiceCoManagedInbound.integration.test.ts -t "confirms a native internal reply through the production Gmail adapter" --reporter=dot
+   ```
+
+   Expected: the production adapter fetches the token-bearing message, confirmation goes to Alice, a different actor cannot approve, and Alice's approval persists exactly one comment.
+
+2. **Ordinary PSA tenant and initial confirmation delivery**
+
+   The following scheduled case includes initial delivery and a second pending-to-sent scenario. It creates an ordinary PSA tenant with an internal ticket-updating user and no co-managed participation. The transport stand-in returns a temporary failure on the first send; inspect that `sender_confirmation` row in `failed` state and verify the comment count remains zero. The test then unregisters the workflow mail provider, ingests another confirmation, and verifies it stays `pending` with zero attempts. Re-registering the provider does not itself invoke delivery; only the subsequent scheduled dispatch sends that pending confirmation.
+
+3. **Automatic failed-send retry and pending-to-sent delivery through the CE scheduler**
+
+   ```sh
+   cd server
+   DB_POOL_MAX=2 npx vitest run --config vitest.config.ts src/test/integration/emailServiceCoManagedInbound.integration.test.ts -t "schedules failed and pending forged-header internal Microsoft confirmations for an ordinary PSA tenant" --reporter=dot
+   ```
+
+   The test registers the production fan-out handler on pg-boss and schedules `maintenance-fanout:inbound-sender-confirmation-recovery`. Its persisted production cadence is `*/5 * * * *`; the test re-upserts that one schedule at `* * * * *` so an actual cron tick arrives within 75 seconds. Do not invoke recovery directly. Observe the failed initial send transition to `sent` at `attempts: 2` and the no-provider intent transition from `pending`, `attempts: 0` to `sent`, `attempts: 1`. Both recipients must be the registered actor mailbox. Teardown unschedules the cron, stops the runner, resets the workflow mail registry and environment, and removes the created ordinary PSA tenant through suite cleanup.
+
+   The retained ordinary-PSA requester-contact recovery case remains separate:
+
+   ```sh
+   cd server
+   DB_POOL_MAX=2 npx vitest run --config vitest.config.ts src/test/integration/emailServiceCoManagedInbound.integration.test.ts -t "recovers unsigned Microsoft contact replies for a PSA tenant without co-managed participation" --reporter=dot
+   ```
+
+   That direct recovery case is not evidence of automatic scheduling; use the scheduler case above for that claim.
+
+4. **Intended-user approval, attribution, replay, and reopening**
+
+   The native header-threaded case above covers intended-user approval, internal actor attribution, reopening, and replay. The scheduled PSA case covers approval of the recovered confirmation and exactly-once persistence for an ordinary tenant. Expected final state is one comment; re-ingesting the same provider message returns `deduped` and leaves that count at one.
+
+### Newly executed evidence, historical evidence, and later live review
+
+The newly executed evidence above is limited to the named current-run integration and scheduler tests. Existing screenshots and recordings are historical and are not claimed as evidence for this revision. No fresh browser walkthrough, live Gmail/Microsoft/IMAP delivery, live DNS check, or deployed EE/Temporal scheduler execution was performed. The app server was not started or restarted. A later reviewer should first inspect the token-free header confirmation payload and pg-boss cron integration test, then execute the commands above and perform separate live provider/browser review. Do not treat the direct requester-contact recovery case or EE Temporal schedule-operation unit test as proof of automatic production delivery.
+
 ## Latest repair: mailing-list headers are candidates only
 
 Review `shared/lib/email/listRewriteSender.ts` and the queue processor first. `Authentication-Results` and `ARC-Authentication-Results` are sender-controlled MIME fields and are no longer consulted when recovering a list-rewritten sender. The recovered address is retained only as a candidate; it cannot grant contact attribution. In `processInboundEmailInApp`, contact attribution requires independently verified aligned DKIM evidence, otherwise a matching active registered contact must confirm through the native one-time mailbox flow. The confirmation is bound to tenant, actor, reply token, provider message identity, and canonical content, and native admission is repeated before persistence.
