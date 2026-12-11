@@ -142,7 +142,9 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     (provider as any).initialized = true; (provider as any).config = { from: 'agent@example.test' };
     (provider as any).transporter = { sendMail: async (mail: any) => {
       const sent = await stream.sendMail(mail);
-      messages.push(await simpleParser(sent.message as Buffer));
+      // `keepCidLinks` keeps `src="cid:…"` in the parsed HTML; the default parse rewrites every
+      // reference that matches a part into a base64 data URL, which hides what was asserted here.
+      messages.push(await simpleParser(sent.message as Buffer, { keepCidLinks: true }));
       return sent;
     } };
     const service = TenantEmailService.getInstance(tenant);
