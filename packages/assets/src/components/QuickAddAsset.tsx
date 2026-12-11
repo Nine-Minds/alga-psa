@@ -787,7 +787,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <form id="quick-add-asset-form" onSubmit={handleSubmit} className="space-y-4">
             {isMspOwned ? (
               <div>
-                <label className="block text-sm font-medium text-gray-700">
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('quickAddAsset.fields.clientRequired', { defaultValue: 'Client *' })}
                 </label>
                 <ClientPicker
