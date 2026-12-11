@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
+
 /** Opaque, query-bound position for bounded calendar occurrence reads. */
-export interface ScheduleReadPosition { entryId: string; occurrenceStart?: number }
+export interface ScheduleReadPosition { entryId: string; occurrenceStart?: number; resumeCandidate?: boolean }
 
 const VERSION = 1;
 const MAX_CURSOR_LENGTH = 2048;
@@ -16,7 +18,8 @@ function decodeBase64Url(value: string): string {
 }
 
 export function createScheduleReadCursor(scope: unknown, position: ScheduleReadPosition): string {
-  return encodeBase64Url(JSON.stringify({ v: VERSION, scope, ...position }));
+  const query = createHash('sha256').update(JSON.stringify(scope)).digest('base64url');
+  return encodeBase64Url(JSON.stringify({ v: VERSION, q: query, ...position }));
 }
 
 export function readScheduleReadCursor(cursor: string | undefined, scope: unknown): ScheduleReadPosition | null {
@@ -24,12 +27,16 @@ export function readScheduleReadCursor(cursor: string | undefined, scope: unknow
   if (cursor.length > MAX_CURSOR_LENGTH) throw new Error('Invalid schedule continuation cursor.');
   try {
     const decoded = JSON.parse(decodeBase64Url(cursor));
-    if (!decoded || decoded.v !== VERSION || JSON.stringify(decoded.scope) !== JSON.stringify(scope) ||
+    const query = createHash('sha256').update(JSON.stringify(scope)).digest('base64url');
+    if (!decoded || decoded.v !== VERSION || decoded.q !== query ||
       typeof decoded.entryId !== 'string' || !isScheduleReadUuid(decoded.entryId) ||
-      (decoded.occurrenceStart !== undefined && (!Number.isSafeInteger(decoded.occurrenceStart) || decoded.occurrenceStart < 0))) {
+      (decoded.resumeCandidate !== undefined && typeof decoded.resumeCandidate !== 'boolean') ||
+      (decoded.occurrenceStart !== undefined && (!Number.isSafeInteger(decoded.occurrenceStart) ||
+        Math.abs(decoded.occurrenceStart) > 8.64e15 || !Number.isFinite(new Date(decoded.occurrenceStart).getTime())))) {
       throw new Error();
     }
-    return { entryId: decoded.entryId, ...(decoded.occurrenceStart !== undefined ? { occurrenceStart: decoded.occurrenceStart } : {}) };
+    return { entryId: decoded.entryId, ...(decoded.occurrenceStart !== undefined ? { occurrenceStart: decoded.occurrenceStart } : {}),
+      ...(decoded.resumeCandidate !== undefined ? { resumeCandidate: decoded.resumeCandidate } : {}) };
   } catch {
     throw new Error('Invalid or mismatched schedule continuation cursor.');
   }

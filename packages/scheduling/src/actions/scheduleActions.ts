@@ -7,8 +7,8 @@ import { WorkItemType } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
-import { createScheduleReadCursor, isScheduleReadUuid, readScheduleReadCursor } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
+import { createScheduleReadCursor, isScheduleReadUuid, readScheduleReadCursor, type ScheduleReadPosition } from '@alga-psa/shared/utils/scheduleReadCursor';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import {
@@ -196,8 +196,9 @@ export const getScheduleEntries = withAuth(async (
       const narrowByPeople = technicianIds && technicianIds.length > 0;
       const narrowByCalendars = calendarIds && calendarIds.length > 0;
       const candidates = await ScheduleEntry.getCalendarCandidates(trx, tenant, {
-        start: rangeStart, end: rangeEnd, afterEntryId: position?.occurrenceStart === undefined ? position?.entryId : undefined,
-        resumeEntryId: position?.occurrenceStart === undefined ? undefined : position.entryId,
+        start: rangeStart, end: rangeEnd,
+        afterEntryId: position?.occurrenceStart === undefined && !position?.resumeCandidate ? position?.entryId : undefined,
+        resumeEntryId: position?.occurrenceStart === undefined && !position?.resumeCandidate ? undefined : position.entryId,
         technicianIds: narrowByPeople ? technicianIds : undefined, calendarIds: narrowByCalendars ? calendarIds : undefined,
         includeUnassignedAppointmentRequests: canUpdate && !!narrowByPeople,
         visibility: buildVisibilityFilter(access), limit: 500,
@@ -208,10 +209,15 @@ export const getScheduleEntries = withAuth(async (
         holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date }));
       const budget = { remaining: MAX_CALENDAR_RECURRENCE_WORK };
       const projected: IScheduleEntry[] = [];
-      let cursorPosition: { entryId: string; occurrenceStart?: number } | null = null;
+      let cursorPosition: ScheduleReadPosition | null = null;
       let outputBoundaryHasMore = false;
       for (let index = 0; index < candidates.entries.length; index++) {
         const candidate = candidates.entries[index];
+        if (candidate.is_recurring && budget.remaining < MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER) {
+          cursorPosition = { entryId: candidate.entry_id, resumeCandidate: true };
+          outputBoundaryHasMore = true;
+          break;
+        }
         const admitted = applyEntryAccess([candidate], access);
         if (!admitted.length) continue;
         const assignments = candidate.assigned_user_ids ?? [];
@@ -223,10 +229,12 @@ export const getScheduleEntries = withAuth(async (
           if (!Number.isFinite(duration) || duration <= 0) throw new Error('Recurring schedule has an invalid duration.');
           const pattern = typeof candidate.recurrence_pattern === 'string' ? JSON.parse(candidate.recurrence_pattern) : candidate.recurrence_pattern;
           const resumeAt = position?.entryId === candidate.entry_id ? position.occurrenceStart : undefined;
-          const from = new Date(Math.max(rangeStart.getTime() - duration, new Date(candidate.scheduled_start).getTime(), resumeAt ?? 0));
+          const from = new Date(Math.max(rangeStart.getTime() - duration, new Date(candidate.scheduled_start).getTime(), resumeAt ?? -8640000000000000));
+          const masterBudget = { remaining: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER };
           occurrences = generateOccurrences({ ...candidate, recurrence_pattern: pattern }, from, rangeEnd, {
-            holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK, workBudget: budget,
+            holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, workBudget: masterBudget,
           }).filter(value => resumeAt === undefined || value.getTime() > resumeAt);
+          budget.remaining -= MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER - masterBudget.remaining;
         }
         for (let occurrenceIndex = 0; occurrenceIndex < occurrences.length; occurrenceIndex++) {
           const occurrence = occurrences[occurrenceIndex];

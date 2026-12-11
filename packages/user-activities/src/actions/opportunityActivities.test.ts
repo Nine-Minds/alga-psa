@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   createTenantKnex: vi.fn(),
   tenantDb: vi.fn(),
   getScheduleActivityEntriesForUser: vi.fn(),
+  ScheduleActivityReadIncompleteError: class extends Error {},
 }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -15,6 +16,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 
 vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({
   getScheduleActivityEntriesForUser: mocks.getScheduleActivityEntriesForUser,
+  ScheduleActivityReadIncompleteError: mocks.ScheduleActivityReadIncompleteError,
 }));
 
 import { fetchOpportunityActivities, fetchScheduleActivities } from './activityAggregationActions';
@@ -144,6 +146,10 @@ describe('opportunity activity aggregation', () => {
 });
 
 describe('schedule activity aggregation', () => {
+  it('propagates bounded schedule read incompleteness instead of returning an empty section', async () => {
+    mocks.getScheduleActivityEntriesForUser.mockRejectedValueOnce(new mocks.ScheduleActivityReadIncompleteError('page incomplete'));
+    await expect(fetchScheduleActivities('owner-1', 'tenant-1', {})).rejects.toThrow('page incomplete');
+  });
   beforeEach(() => vi.clearAllMocks());
 
   it('drops opportunity_step schedule entries so timed steps are not duplicated in the feed', async () => {

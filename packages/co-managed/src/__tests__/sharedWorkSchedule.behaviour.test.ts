@@ -612,3 +612,53 @@ describe('appointment requests on a shared ticket', () => {
     });
   });
 });
+
+
+describe('bounded calendar read regressions', () => {
+  it('resumes a pre-1970 occurrence cursor without rejecting negative timestamps', async () => {
+    seedWorkspace();
+    const entryId = id(45000);
+    seedEntry({ entry_id: entryId, scheduled_start: new Date('1969-01-01T09:00:00.000Z'), scheduled_end: new Date('1969-01-01T10:00:00.000Z'),
+      is_recurring: true, recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '1969-01-01T00:00:00.000Z' } });
+    const { createScheduleReadCursor } = await import('@alga-psa/shared/utils/scheduleReadCursor');
+    const start = '1969-01-01T00:00:00.000Z', end = '1969-02-01T00:00:00.000Z';
+    const cursor = createScheduleReadCursor([TENANT, start, end, [], []], { entryId, occurrenceStart: Date.parse('1969-01-10T09:00:00.000Z') });
+    const result = await readCoManagedNativeSchedules(db, TENANT, identify, { calendar: { start, end, afterEntryId: cursor } }) as any;
+    expect(result.entries.map((entry: any) => new Date(entry.scheduled_start).getUTCDate())).toEqual(Array.from({ length: 21 }, (_, i) => i + 11));
+  });
+
+  it('returned cursors remain usable for the maximum technician and calendar filters', async () => {
+    seedWorkspace();
+    const calendarIds = Array.from({length:100}, (_, n) => id(30000+n));
+    for (let n = 0; n < 501; n++) seedEntry({ entry_id: id(10000 + n), calendar_id: calendarIds[n % calendarIds.length], scheduled_start: new Date('2025-01-01T09:00:00Z'), scheduled_end: new Date('2025-01-01T10:00:00Z') }, [TECH]);
+    const calendar = { start: '2025-01-01T00:00:00.000Z', end: '2025-01-02T00:00:00.000Z',
+      technicianIds: [USER, ...Array.from({length:99}, (_, n) => id(20000+n))],
+      calendarIds };
+    const first = await readCoManagedNativeSchedules(db, TENANT, identify, {calendar}) as any;
+    expect(first.entries).toHaveLength(500);
+    expect(first.nextCursor.length).toBeLessThan(2048);
+    const second = await readCoManagedNativeSchedules(db, TENANT, identify, {calendar: {...calendar, afterEntryId: first.nextCursor}}) as any;
+    expect(second.entries).toHaveLength(1);
+  });
+  it('collective work exhaustion continues instead of rejecting individually inexpensive series', async () => {
+    seedWorkspace();
+    for (let n = 0; n < 400; n++) seedEntry({ entry_id: id(10000 + n), is_recurring: true, scheduled_start: new Date('2025-02-01T09:00:00Z'), scheduled_end: new Date('2025-02-01T10:00:00Z'), recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-02-01T00:00:00Z', daysOfWeek: [0] } });
+    const calendar = { start: '2025-02-01T00:00:00.000Z', end: '2025-03-01T00:00:00.000Z' };
+    const seen = new Set<string>();
+    let cursor: string | undefined, pageCount = 0;
+    for (;;) {
+      const page = await readCoManagedNativeSchedules(db, TENANT, identify, { calendar: { ...calendar, afterEntryId: cursor } }) as any;
+      expect(page.handled).toBe(true);
+      for (const entry of page.entries) {
+        expect(seen.has(entry.entry_id)).toBe(false);
+        seen.add(entry.entry_id);
+      }
+      pageCount++;
+      if (!page.hasMore) break;
+      cursor = page.nextCursor;
+      expect(cursor).toBeTruthy();
+    }
+    expect(pageCount).toBeGreaterThan(1);
+    expect(seen.size).toBe(1600);
+  });
+});

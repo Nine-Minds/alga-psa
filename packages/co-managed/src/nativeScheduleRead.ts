@@ -1,8 +1,8 @@
 import type { Knex } from 'knex';
 import type { AuthorizationRecord, AuthorizationSubject } from '@alga-psa/authorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { generateOccurrences, MAX_CALENDAR_WINDOW_MS, MAX_CALENDAR_RECURRENCE_WORK, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
-import { createScheduleReadCursor, readScheduleReadCursor } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { generateOccurrences, MAX_CALENDAR_WINDOW_MS, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
+import { createScheduleReadCursor, readScheduleReadCursor, type ScheduleReadPosition } from '@alga-psa/shared/utils/scheduleReadCursor';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { lockCoManagedLocalAuthentication, snapshotCoManagedAuthenticatedActor, type CoManagedAuthenticatedActor } from './localAuthentication';
 import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid } from './sharedWorkIdentity';
@@ -134,7 +134,7 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
   const calendarIds = options.calendar?.calendarIds ? new Set(options.calendar.calendarIds) : undefined;
   const calendarScope = options.calendar ? [tenant, new Date(calendarStart!).toISOString(), new Date(calendarEnd!).toISOString(),
     [...(options.calendar.technicianIds ?? [])].sort(), [...(options.calendar.calendarIds ?? [])].sort()] : null;
-  let continuation: { entryId: string; occurrenceStart?: number } | null = null;
+  let continuation: ScheduleReadPosition | null = null;
   if (options.calendar) {
     try { continuation = readScheduleReadCursor(options.calendar.afterEntryId, calendarScope); }
     catch { throw new CoManagedSharedWorkError(); }
@@ -152,7 +152,7 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     if (options.calendar) {
       query.whereNull('original_entry_id').where('scheduled_start', '<', new Date(calendarEnd!))
         .where(query => query.where('is_recurring', true).orWhere('scheduled_end', '>', new Date(calendarStart!)));
-      if (continuation) query.where('entry_id', continuation.occurrenceStart === undefined ? '>' : '>=', continuation.entryId);
+      if (continuation) query.where('entry_id', continuation.occurrenceStart === undefined && !continuation.resumeCandidate ? '>' : '>=', continuation.entryId);
       // Technician eligibility is part of candidate selection. Unassigned
       // appointment requests remain visible to schedule managers as before.
       if (technicianIds?.size || calendarIds?.size) query.where(builder => {
@@ -182,10 +182,10 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     const hints = await query.limit(MAX_SCHEDULE_CANDIDATES + 1).select('entry_id', 'work_item_id', 'work_item_type'), entries: any[] = [];
     const hasMore = hints.length > MAX_SCHEDULE_CANDIDATES;
     const pageHints = hints.slice(0, MAX_SCHEDULE_CANDIDATES);
-    let holidays: any[] | undefined, pagePosition: { entryId: string; occurrenceStart?: number } | null = null;
+    let holidays: any[] | undefined, pagePosition: ScheduleReadPosition | null = null;
     let outputBoundaryHasMore = false;
     const recurrenceWork = { remaining: MAX_CALENDAR_RECURRENCE_WORK };
-    const calendarRows = async (row: any) => {
+    const calendarRows = async (row: any, masterBudget: { remaining: number }) => {
       if ((!options.calendar && occurrenceStart === null) || !row.is_recurring || !row.recurrence_pattern) return [row];
       const pattern = typeof row.recurrence_pattern === 'string' ? JSON.parse(row.recurrence_pattern) : row.recurrence_pattern;
       const duration = new Date(row.scheduled_end).getTime() - new Date(row.scheduled_start).getTime();
@@ -204,7 +204,7 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
         }));
       }
       const occurrences = generateOccurrences({ ...row, recurrence_pattern: pattern }, from, new Date(rangeEnd), {
-        holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK, workBudget: recurrenceWork,
+        holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, workBudget: masterBudget,
       });
       return occurrences.filter(occurrence => resumedAt === undefined || occurrence.getTime() > resumedAt).map(occurrence => ({
         ...row, entry_id: `${row.entry_id}_${occurrence.getTime()}`, original_entry_id: row.entry_id,
@@ -213,6 +213,11 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     };
     candidateLoop: for (let hintIndex = 0; hintIndex < pageHints.length; hintIndex++) {
       const hint = pageHints[hintIndex];
+      if (options.calendar && recurrenceWork.remaining < MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER) {
+        pagePosition = { entryId: hint.entry_id, resumeCandidate: true };
+        outputBoundaryHasMore = true;
+        break;
+      }
       try {
         const source = await retainScheduleSource(trx, actor, credential.subject, hint);
         const row = await owner.table('schedule_entries').where('entry_id', hint.entry_id).forShare().first();
@@ -231,7 +236,11 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
         scheduleView(row, assignments, actor, policy.redactedFields, source);
         if ((options.calendar || occurrenceStart !== null) && row.is_recurring && isScheduleFieldHidden([...policy.redactedFields, ...source.fields], ['recurrence_pattern', 'is_recurring', 'original_entry_id'])) continue;
         let projected: any[];
-        try { projected = await calendarRows(row); }
+        try {
+          const masterBudget = { remaining: options.calendar ? MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER : recurrenceWork.remaining };
+          projected = await calendarRows(row, masterBudget);
+          if (options.calendar) recurrenceWork.remaining -= MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER - masterBudget.remaining;
+        }
         catch (error) {
           if (error instanceof RecurrenceOccurrenceLimitError) throw new CoManagedScheduleLimitError();
           throw error;

@@ -23,7 +23,7 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences, RecurrenceOccurrenceLimitError } from '../utils/recurrenceUtils';
+import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange, type RecurrenceWorkBudget } from '../utils/recurrenceUtils';
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -74,6 +74,8 @@ export interface ScheduleCalendarCandidateOptions {
 }
 
 const MAX_CALENDAR_ASSIGNEES_PER_ENTRY = 100;
+const MAX_SCHEDULE_CANDIDATES = 500;
+const MAX_SCHEDULE_RESULTS = 2000;
 
 function applyVisibilityFilter(
   knexOrTrx: Knex | Knex.Transaction,
@@ -186,7 +188,8 @@ const ScheduleEntry = {
   getAssignedUserIds: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    entryIds: (string | undefined)[]
+    entryIds: (string | undefined)[],
+    maxAssignees = Number.MAX_SAFE_INTEGER
   ): Promise<Record<string, string[]>> => {
     if (!tenant) {
       throw new Error('Tenant context is required for getting schedule entry assignees');
@@ -214,11 +217,12 @@ const ScheduleEntry = {
     const assignmentsQuery = db.table('schedule_entry_assignees')
       .whereIn('entry_id', validEntryIds);
     db.tenantJoin(assignmentsQuery, 'users', 'schedule_entry_assignees.user_id', 'users.user_id');
-    const assignments = await assignmentsQuery
-      .select({
+    if (maxAssignees !== Number.MAX_SAFE_INTEGER) assignmentsQuery.limit(maxAssignees + 1);
+    const assignments = await assignmentsQuery.select({
         entry_id: 'schedule_entry_assignees.entry_id',
         user_id: 'schedule_entry_assignees.user_id',
       });
+    if (assignments.length > maxAssignees) throw new Error('Schedule assignees exceeded the calendar work limit.');
 
     // Group by entry_id
     return assignments.reduce(
@@ -227,6 +231,9 @@ const ScheduleEntry = {
           acc[curr.entry_id] = [];
         }
         acc[curr.entry_id].push(curr.user_id);
+        if (maxAssignees !== Number.MAX_SAFE_INTEGER && acc[curr.entry_id].length > MAX_CALENDAR_ASSIGNEES_PER_ENTRY) {
+          throw new Error('A schedule entry exceeds the assignee limit.');
+        }
         return acc;
       },
       {}
@@ -314,6 +321,9 @@ const ScheduleEntry = {
     if (!tenant) {
       throw new Error('Tenant context is required for getting recurring entries');
     }
+    const range = validateCalendarRange(start, end);
+    start = range.start;
+    end = range.end;
 
     // Load holidays for the tenant (unified holidays table - shared with SLA system)
     // Include global holidays (schedule_id IS NULL) that apply to all schedules
@@ -327,7 +337,10 @@ const ScheduleEntry = {
           this.whereBetween('holiday_date', [startDateStr, endDateStr])
             .orWhere('is_recurring', true);
         })
+        .orderBy('holiday_id', 'asc')
+        .limit(501)
         .select('*') as Array<Omit<IHoliday, 'holiday_date'> & { holiday_date: string | Date }>;
+      if (holidayRows.length > 500) throw new RecurrenceOccurrenceLimitError(500, holidayRows.length);
       holidays = holidayRows.flatMap((holiday) => {
         let holidayDate: string | null;
         try {
@@ -338,7 +351,8 @@ const ScheduleEntry = {
         // LEVERAGE: pattern holiday-date-normalize — schedule-entry loader keeps the same DB boundary conversion.
         return holidayDate ? [{ ...holiday, holiday_date: holidayDate } as IHoliday] : [];
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof RecurrenceOccurrenceLimitError) throw error;
       // holidays table may not exist yet — proceed without holiday filtering
     }
 
@@ -355,12 +369,21 @@ const ScheduleEntry = {
           .orWhereRaw("(recurrence_pattern->>'endDate')::date >= ?", [start])
           .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
       })
+      .orderBy('entry_id', 'asc')
+      .limit(MAX_SCHEDULE_CANDIDATES + 1)
       .select('*') as unknown as IScheduleEntry[];
+
+    if (masterEntries.length > MAX_SCHEDULE_CANDIDATES) {
+      throw new Error('Schedule recurrence candidates exceeded the calendar work limit.');
+    }
 
     if (masterEntries.length === 0) return [];
 
     // Only return virtual instances — master entries are already included in getAll()
-    return ScheduleEntry.getRecurringEntriesWithAssignments(knexOrTrx, tenant, masterEntries, start, end, holidays);
+    const entries = await ScheduleEntry.getRecurringEntriesWithAssignments(knexOrTrx, tenant, masterEntries, start, end, holidays,
+      { remaining: MAX_CALENDAR_RECURRENCE_WORK });
+    if (entries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
+    return entries;
   },
 
   /**
@@ -372,13 +395,16 @@ const ScheduleEntry = {
     entries: IScheduleEntry[],
     start: Date,
     end: Date,
-    holidays: IHoliday[] = []
+    holidays: IHoliday[] = [],
+    workBudget: RecurrenceWorkBudget = { remaining: MAX_CALENDAR_RECURRENCE_WORK }
   ): Promise<IScheduleEntry[]> => {
+    if (entries.length > MAX_SCHEDULE_CANDIDATES) throw new Error('Schedule recurrence candidates exceeded the calendar work limit.');
     const result: IScheduleEntry[] = [];
 
     // Get assigned user IDs for all master entries
     const entryIds = entries.map((e): string => e.entry_id);
-    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds);
+    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds,
+      entries.length * MAX_CALENDAR_ASSIGNEES_PER_ENTRY);
 
     for (const entry of entries) {
       if (!entry.recurrence_pattern) continue;
@@ -410,6 +436,8 @@ const ScheduleEntry = {
             : end;
         const occurrences = generateOccurrences(entry, start, effectiveEnd, {
           holidays,
+          maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER,
+          workBudget,
           // getAll excludes stored recurring masters, so all-day series must
           // materialize their first date too (including newly split masters).
           includeMaster: entry.is_all_day === true,
@@ -441,6 +469,7 @@ const ScheduleEntry = {
           );
 
         result.push(...virtualEntries);
+        if (result.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
       } catch (error) {
         if (error instanceof RecurrenceOccurrenceLimitError) throw error;
         console.error('Error processing recurring entry:', error);
@@ -464,6 +493,9 @@ const ScheduleEntry = {
     if (!tenant) {
       throw new Error('Tenant context is required for getting schedule entries');
     }
+    const range = validateCalendarRange(start, end);
+    start = range.start;
+    end = range.end;
 
     // Get all non-virtual, non-recurring-master entries.
     // Recurring masters are excluded here because they are represented
@@ -483,7 +515,9 @@ const ScheduleEntry = {
         ]);
       })
       .select('*')
-      .orderBy('scheduled_start', 'asc')) as unknown as IScheduleEntry[];
+      .orderBy('scheduled_start', 'asc')
+      .limit(MAX_SCHEDULE_RESULTS + 1)) as unknown as IScheduleEntry[];
+    if (regularEntries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
 
     // Get recurring virtual instances
     const virtualEntries = await ScheduleEntry.getRecurringEntriesInRange(
@@ -495,11 +529,13 @@ const ScheduleEntry = {
     );
 
     const allEntries = [...regularEntries, ...virtualEntries];
+    if (allEntries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
     if (allEntries.length === 0) return allEntries;
 
     // Get assigned user IDs for all non-virtual entries
     const entryIds = regularEntries.map((e): string => e.entry_id);
-    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds);
+    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds,
+      entryIds.length * MAX_CALENDAR_ASSIGNEES_PER_ENTRY);
 
     // Merge assigned user IDs into entries
     return allEntries.map(

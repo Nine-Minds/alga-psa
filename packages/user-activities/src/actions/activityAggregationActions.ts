@@ -17,7 +17,7 @@ import {
 // resolves the user from an API key, so withAuth — which reads the NextAuth session — would
 // throw and the catch below would silently drop every schedule + ad-hoc item. The caller has
 // already gated `targetUserId` via resolveActivityTarget.
-import { getScheduleActivityEntriesForUser } from '@alga-psa/scheduling/actions/scheduleActivityCore';
+import { getScheduleActivityEntriesForUser, ScheduleActivityReadIncompleteError } from '@alga-psa/scheduling/actions/scheduleActivityCore';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { ISO8601String } from '@alga-psa/types';
@@ -637,6 +637,7 @@ export async function fetchScheduleActivities(
 
     return filteredActivities;
   } catch (error) {
+    if (error instanceof ScheduleActivityReadIncompleteError) throw error;
     console.error("Error fetching schedule activities:", error);
     return [];
   }

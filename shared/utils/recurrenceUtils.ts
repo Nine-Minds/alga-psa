@@ -76,6 +76,8 @@ export interface RecurrenceWorkBudget { remaining: number }
 
 export const MAX_CALENDAR_WINDOW_MS = 366 * 24 * 60 * 60 * 1000;
 export const MAX_CALENDAR_RECURRENCE_WORK = 10000;
+/** Enough for every daily period in a supported window plus boundary work. */
+export const MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER = 512;
 export const DEFAULT_MAX_RECURRENCE_OCCURRENCES = 10000;
 
 export function validateCalendarRange(start: Date | string, end: Date | string): { start: Date; end: Date } {

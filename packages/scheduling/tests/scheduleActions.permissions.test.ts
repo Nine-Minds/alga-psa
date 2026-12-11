@@ -186,6 +186,16 @@ describe('schedule entry mutation permissions', () => {
     }
   });
 
+  it('accepts negative cursor timestamps but rejects values outside JavaScript Date bounds', async () => {
+    const { createScheduleReadCursor, readScheduleReadCursor } = await import('@alga-psa/shared/utils/scheduleReadCursor');
+    const scope = ['tenant-1', '1969-01-01T00:00:00.000Z', '1969-02-01T00:00:00.000Z', [], []];
+    const entryId = '00000000-0000-4000-8000-000000000123';
+    const historical = createScheduleReadCursor(scope, { entryId, occurrenceStart: -1 });
+    expect(readScheduleReadCursor(historical, scope)).toEqual({ entryId, occurrenceStart: -1 });
+    const outsideDate = createScheduleReadCursor(scope, { entryId, occurrenceStart: 8_640_000_000_000_001 });
+    expect(() => readScheduleReadCursor(outsideDate, scope)).toThrow(/Invalid or mismatched/);
+  });
+
   it('rejects oversized ranges before the PSA fallback queries and pages daily recurring candidates without duplicates', async () => {
     const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
     const { getScheduleEntries } = await import('../src/actions/scheduleActions');
@@ -245,6 +255,59 @@ describe('schedule entry mutation permissions', () => {
     }], hasMore: false });
     const result = await getScheduleEntries(new Date('2025-01-01T00:00:00Z'), new Date('2025-01-02T00:00:00Z'), [technicianId]);
     expect(result).toMatchObject({ success: false, error: expect.stringContaining('recurrence work limit') });
+  });
+
+  it('continues aggregate work across inexpensive recurring masters without gaps or duplicates', async () => {
+    const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
+    const { getScheduleEntries } = await import('../src/actions/scheduleActions');
+    scheduleSeam.reset();
+    const technicianId = '00000000-0000-4000-8000-000000000001';
+    const masters = Array.from({ length: 400 }, (_, index) => ({
+      ...EXISTING_ENTRY, entry_id: `00000000-0000-4000-8000-${String(10000 + index).padStart(12, '0')}`,
+      scheduled_start: new Date('2025-02-03T09:00:00.000Z'), scheduled_end: new Date('2025-02-03T10:00:00.000Z'),
+      is_recurring: true, recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-02-03T00:00:00Z', daysOfWeek: [0] },
+      assigned_user_ids: [technicianId],
+    }));
+    scheduleCalendarCandidatesMock.mockImplementation(async (_trx, _tenant, options) => {
+      const candidates = masters.filter(entry => options.resumeEntryId ? entry.entry_id >= options.resumeEntryId
+        : options.afterEntryId ? entry.entry_id > options.afterEntryId : true);
+      return { entries: candidates.slice(0, options.limit), hasMore: candidates.length > options.limit };
+    });
+    const seen = new Set<string>();
+    let cursor: string | undefined, pageCount = 0;
+    for (;;) {
+      const page = await getScheduleEntries(new Date('2025-02-01T00:00:00Z'), new Date('2025-03-01T00:00:00Z'), [technicianId], undefined, cursor);
+      expect(page.success).toBe(true);
+      if (!page.success) break;
+      for (const entry of page.entries) {
+        expect(seen.has(entry.entry_id)).toBe(false);
+        seen.add(entry.entry_id);
+      }
+      pageCount++;
+      if (!page.hasMore) break;
+      cursor = page.nextCursor ?? undefined;
+      expect(cursor).toBeTruthy();
+    }
+    expect(pageCount).toBeGreaterThan(1);
+    expect(seen.size).toBe(1600);
+  });
+
+  it('resumes a pre-1970 occurrence cursor in the PSA fallback', async () => {
+    const { scheduleSeam } = await import('../src/lib/sharedWorkScheduling');
+    const { getScheduleEntries } = await import('../src/actions/scheduleActions');
+    const { createScheduleReadCursor } = await import('@alga-psa/shared/utils/scheduleReadCursor');
+    scheduleSeam.reset();
+    const start = new Date('1969-01-01T00:00:00.000Z'), end = new Date('1969-02-01T00:00:00.000Z');
+    const entryId = '00000000-0000-4000-8000-000000000123';
+    const cursor = createScheduleReadCursor(['tenant-1', start.toISOString(), end.toISOString(), [], []],
+      { entryId, occurrenceStart: Date.parse('1969-01-10T09:00:00.000Z') });
+    scheduleCalendarCandidatesMock.mockResolvedValue({ entries: [{ ...EXISTING_ENTRY, entry_id: entryId,
+      is_recurring: true, scheduled_start: new Date('1969-01-01T09:00:00.000Z'), scheduled_end: new Date('1969-01-01T10:00:00.000Z'),
+      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '1969-01-01T00:00:00.000Z' },
+      assigned_user_ids: ['user-1'] }], hasMore: false });
+    const result = await getScheduleEntries(start, end, undefined, undefined, cursor);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.entries.map(entry => new Date(entry.scheduled_start).getUTCDate())).toEqual(Array.from({ length: 21 }, (_, i) => i + 11));
   });
 
   it('resolves an exact URL occurrence through the authenticated provider read', async () => {
