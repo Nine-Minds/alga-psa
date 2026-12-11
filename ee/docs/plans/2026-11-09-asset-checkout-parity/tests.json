@@ -12,7 +12,7 @@
   {
     "id": "T002",
     "description": "DB integration: on-loan stock units backfill to client-holder checkouts with due dates; loanOut with a contact and loanReturn go through the engine and keep stock_units mirrored; loaners-out report reads the ledger",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F004",
       "F030",

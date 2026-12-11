@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -9,6 +10,8 @@ import {
   type CheckoutItemKind,
   type CheckoutSource,
   type CheckoutState,
+  type IStockMovement,
+  type IStockUnit,
   type ProductAssetRole,
 } from '@alga-psa/types';
 import { lockStockLevel, recordStockMovement } from '../lib/inventory/stockMovements';
@@ -155,13 +158,19 @@ export interface CheckOutOptions {
   provider?: string | null;
   /** Units to check out (defaults to 1; assets must be 1; products must be a positive integer >= 1). */
   quantity?: number;
-  /** Source `stock_locations.location_id` (required for `item.kind === 'product'`). */
+  /** Source `stock_locations.location_id` (required for non-serialized `item.kind === 'product'`). */
   stockLocationId?: string | null;
+  /** Serialized loaner `stock_units.unit_id` to link and mirror (`status='on_loan'`, `loan_due_at`) inside this transaction. */
+  stockUnitId?: string | null;
+  /** Explicit borrowing client ID for loaner checkouts; verified against the resolved holder's client. */
+  borrowerClientId?: string | null;
 }
 
 export interface CheckOutResult {
   checkout: Checkout;
   previousCheckout: Checkout | null;
+  /** Stock movement written for serialized loaner checkouts (`loan_out`), when `stockUnitId` is passed. */
+  stockMovement?: IStockMovement | null;
 }
 
 export type CheckoutRef = string | { checkout_id: string } | { checkoutId: string };
@@ -174,8 +183,10 @@ export interface CheckInOptions {
   checkedInAt?: string | Date;
   /** Units to return on a product checkout (defaults to full `checkout.quantity`; `< checkout.quantity` splits the row). */
   quantity?: number;
-  /** Destination `stock_locations.location_id` for a product check-in (defaults to `checkout.origin_stock_location_id`). */
+  /** Destination `stock_locations.location_id` for a product or serialized loaner check-in (defaults to `checkout.origin_stock_location_id` for accessories). */
   stockLocationId?: string | null;
+  /** Serialized loaner `stock_units.unit_id` to return (`status='in_stock'`, clear client/due date) inside this transaction. */
+  stockUnitId?: string | null;
 }
 
 export interface CheckInResult {
@@ -186,6 +197,13 @@ export interface CheckInResult {
   previousLocationId: string | null;
   /** Updated still-open checkout row when a product check-in splits an open row; `null` on full check-in. */
   remainingCheckout?: Checkout | null;
+  /** Stock movement written for serialized loaner check-ins (`loan_in`), when `stockUnitId` is passed. */
+  stockMovement?: IStockMovement | null;
+}
+
+export interface UpdateCheckoutExpectedCheckinOptions {
+  actorUserId?: string | null;
+  stockUnitId?: string | null;
 }
 
 export type CheckoutItemOwnership = 'client' | 'msp';
@@ -869,6 +887,87 @@ type StockLocationRow = {
   is_active?: boolean | null;
 };
 
+type StockUnitLockRow = {
+  unit_id: string;
+  service_id: string;
+  status: string;
+  location_id: string | null;
+  client_id: string | null;
+  asset_id: string | null;
+  loan_due_at: string | Date | null;
+};
+
+const STOCK_UNIT_LOCK_COLUMNS = [
+  'unit_id',
+  'service_id',
+  'status',
+  'location_id',
+  'client_id',
+  'asset_id',
+  'loan_due_at',
+] as const;
+
+/**
+ * Computes the deterministic UUID that `20261206120000_create_checkouts_ledger.cjs`
+ * assigned when backfilling a pre-existing on-loan `stock_units` row:
+ * `md5('stock_units:' || unit_id::text)::uuid`.
+ */
+export function backfilledLoanerCheckoutId(unitId: string): string {
+  const hex = createHash('md5').update(`stock_units:${unitId}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+function resolveLoanerMirrorClientId(
+  resolvedHolder: ResolvedHolder,
+  borrowerClientId: string | null,
+): string | null {
+  if (borrowerClientId) {
+    if (resolvedHolder.clientId !== borrowerClientId) {
+      throw new AssetCheckoutError(
+        'holder_client_mismatch',
+        `Holder "${resolvedHolder.id}" does not belong to borrowing client "${borrowerClientId}"`,
+      );
+    }
+    return borrowerClientId;
+  }
+  return resolvedHolder.clientId ?? null;
+}
+
+async function requireActiveStockLocation(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  stockLocationId: string | null | undefined,
+  label = 'Return stock location',
+): Promise<StockLocationRow> {
+  const trimmed = typeof stockLocationId === 'string' ? stockLocationId.trim() : '';
+  if (!trimmed) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `${label} ID must be a non-empty string`,
+    );
+  }
+
+  const location = await table(trx, tenant, 'stock_locations')
+    .where({ location_id: trimmed })
+    .first<StockLocationRow>('location_id', 'name', 'location_type', 'client_id', 'is_active');
+
+  if (!location) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `${label} "${trimmed}" not found`,
+    );
+  }
+
+  if (location.is_active !== true) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `${label} "${trimmed}" is not active`,
+    );
+  }
+
+  return location;
+}
+
 async function requireAccessoryProductSettings(
   trx: Knex | Knex.Transaction,
   tenant: string,
@@ -1344,6 +1443,294 @@ async function checkInAccessoryProduct(
   };
 }
 
+async function checkOutLoanerProductUnit(
+  trx: Knex.Transaction,
+  tenant: string,
+  serviceId: string,
+  holder: CheckoutHolderRef,
+  params: {
+    stockUnitId: string;
+    borrowerClientId: string | null;
+    source: CheckoutSource;
+    now: string;
+    expectedCheckinAt: string | null;
+    actorUserId: string | null;
+    note: string | null;
+  },
+): Promise<CheckOutResult> {
+  // Lock stock_units first (matching checkIn lock order: stock_units -> checkouts -> stock_levels).
+  const unit = await table(trx, tenant, 'stock_units')
+    .where({ unit_id: params.stockUnitId })
+    .forUpdate()
+    .first<StockUnitLockRow>(...STOCK_UNIT_LOCK_COLUMNS);
+
+  if (!unit) {
+    throw new Error('Stock unit not found');
+  }
+  if (unit.status !== 'in_stock') {
+    throw new Error(`Unit must be in_stock to loan out (current status: ${unit.status})`);
+  }
+  if (unit.service_id !== serviceId) {
+    throw new AssetCheckoutError(
+      'product_not_found',
+      `Stock unit "${params.stockUnitId}" does not match product "${serviceId}"`,
+    );
+  }
+
+  const service = await table(trx, tenant, 'service_catalog')
+    .where({ service_id: serviceId })
+    .first<{ service_id: string; service_name?: string | null }>('service_id', 'service_name');
+
+  if (!service) {
+    throw new AssetCheckoutError('product_not_found', `Product "${serviceId}" not found`);
+  }
+
+  let stockLocation: StockLocationRow | undefined;
+  if (unit.location_id) {
+    stockLocation = await table(trx, tenant, 'stock_locations')
+      .where({ location_id: unit.location_id })
+      .first<StockLocationRow>('location_id', 'name', 'location_type', 'client_id', 'is_active');
+  }
+
+  const ownership: CheckoutItemOwnership = stockLocation?.client_id != null ? 'client' : 'msp';
+  const itemClientId =
+    stockLocation?.client_id != null
+      ? stockLocation.client_id
+      : await resolveDefaultCompanyClientId(trx, tenant);
+
+  const resolvedHolder = await validateAndResolveHolder(
+    trx,
+    tenant,
+    {
+      ownership,
+      clientId: itemClientId,
+      itemKind: 'product',
+      itemId: serviceId,
+    },
+    holder,
+  );
+
+  const mirrorClientId = resolveLoanerMirrorClientId(resolvedHolder, params.borrowerClientId);
+
+  const [insertedRow] = await table(trx, tenant, 'checkouts')
+    .insert({
+      tenant,
+      item_kind: 'product',
+      item_id: unit.service_id,
+      quantity: 1,
+      holder_kind: resolvedHolder.kind,
+      holder_id: resolvedHolder.id,
+      client_id: itemClientId,
+      origin_stock_location_id: unit.location_id ?? null,
+      checked_out_at: params.now,
+      checked_out_by: params.actorUserId,
+      expected_checkin_at: params.expectedCheckinAt,
+      checkout_note: params.note,
+      source: params.source,
+      state: 'open',
+      acceptance_state: 'not_required',
+    })
+    .returning('*');
+
+  const checkout = mapCheckoutRow(insertedRow);
+
+  const stockMovement = await recordStockMovement(trx, tenant, {
+    movement_type: 'loan_out',
+    service_id: unit.service_id,
+    quantity: 1,
+    unit_id: unit.unit_id,
+    from_location_id: unit.location_id ?? null,
+    source_doc_type: 'loan',
+    source_doc_id: checkout.checkout_id,
+    performed_by: params.actorUserId,
+    reason: params.note,
+    unitPatch: {
+      status: 'on_loan',
+      client_id: mirrorClientId,
+      loan_due_at: params.expectedCheckinAt,
+      location_id: null,
+    },
+  });
+
+  const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, params.actorUserId);
+  const checkedOutPayload = buildAssetCheckedOutPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName: resolvedHolder.displayName,
+    expectedCheckinAt: checkout.expected_checkin_at,
+    source: checkout.source,
+    acceptanceState: checkout.acceptance_state,
+    checkedOutAt: checkout.checked_out_at,
+    checkedOutByUserId: checkout.checked_out_by,
+    note: checkout.checkout_note,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'ASSET_CHECKED_OUT',
+        payload: checkedOutPayload,
+        ctx: checkoutCtx,
+        idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+      }),
+    `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} product=${serviceId} unit=${unit.unit_id}`,
+  );
+
+  return { checkout, previousCheckout: null, stockMovement };
+}
+
+async function checkInLoanerProductUnit(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkoutId: string,
+  initialRow: any,
+  params: {
+    stockUnitId: string;
+    requestedQuantity: number | undefined;
+    requestedStockLocationId: string | null | undefined;
+    now: string;
+    actorUserId: string | null;
+    note: string | null;
+  },
+): Promise<CheckInResult> {
+  if (params.requestedQuantity !== undefined && params.requestedQuantity !== 1) {
+    throw new AssetCheckoutError(
+      'invalid_quantity',
+      'Serialized stock unit check-ins must have quantity 1',
+    );
+  }
+
+  const targetLocation = await requireActiveStockLocation(
+    trx,
+    tenant,
+    params.requestedStockLocationId,
+    'Return stock location',
+  );
+
+  // Lock stock_units BEFORE checkouts (matching checkOut lock order: stock_units -> checkouts -> stock_levels).
+  const unit = await table(trx, tenant, 'stock_units')
+    .where({ unit_id: params.stockUnitId })
+    .forUpdate()
+    .first<StockUnitLockRow>(...STOCK_UNIT_LOCK_COLUMNS);
+
+  if (!unit) {
+    throw new Error('Stock unit not found');
+  }
+  if (unit.status !== 'on_loan') {
+    throw new Error(`Unit must be on_loan to return (current status: ${unit.status})`);
+  }
+  if (unit.service_id !== initialRow.item_id) {
+    throw new AssetCheckoutError(
+      'product_not_found',
+      `Stock unit "${params.stockUnitId}" does not match checkout product "${initialRow.item_id}"`,
+    );
+  }
+
+  const checkoutRow = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutId })
+    .forUpdate()
+    .first();
+
+  if (!checkoutRow) {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+  }
+  if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+    throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+  }
+
+  const openQuantity = Number(checkoutRow.quantity ?? 1);
+  if (openQuantity !== 1) {
+    throw new AssetCheckoutError(
+      'invalid_quantity',
+      `Serialized stock unit checkout "${checkoutId}" has unexpected quantity ${openQuantity}`,
+    );
+  }
+
+  const [closedRow] = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutId })
+    .update({
+      checked_in_at: params.now,
+      checked_in_by: params.actorUserId,
+      checkin_note: params.note,
+      state: 'closed',
+    })
+    .returning('*');
+
+  const closedCheckout = mapCheckoutRow(closedRow);
+
+  const stockMovement = await recordStockMovement(trx, tenant, {
+    movement_type: 'loan_in',
+    service_id: unit.service_id,
+    quantity: 1,
+    unit_id: unit.unit_id,
+    to_location_id: targetLocation.location_id,
+    source_doc_type: 'loan',
+    source_doc_id: closedCheckout.checkout_id,
+    performed_by: params.actorUserId,
+    reason: params.note,
+    unitPatch: {
+      status: 'in_stock',
+      location_id: targetLocation.location_id,
+      client_id: null,
+      loan_due_at: null,
+    },
+  });
+
+  const holderName = await resolveHolderDisplayName(
+    trx,
+    tenant,
+    closedCheckout.holder_kind,
+    closedCheckout.holder_id,
+  );
+  const checkedInAt = closedCheckout.checked_in_at ?? params.now;
+  const checkInCtx = checkoutEventCtx(tenant, checkedInAt, params.actorUserId);
+  const checkedInPayload = buildAssetCheckedInPayload({
+    checkoutId: closedCheckout.checkout_id,
+    itemKind: closedCheckout.item_kind,
+    itemId: closedCheckout.item_id,
+    clientId: closedCheckout.client_id,
+    quantity: closedCheckout.quantity,
+    holderKind: closedCheckout.holder_kind,
+    holderId: closedCheckout.holder_id,
+    holderName,
+    expectedCheckinAt: closedCheckout.expected_checkin_at,
+    source: closedCheckout.source,
+    acceptanceState: closedCheckout.acceptance_state,
+    checkedInAt,
+    checkedInByUserId: closedCheckout.checked_in_by,
+    note: closedCheckout.checkin_note,
+    locationId: targetLocation.location_id,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'ASSET_CHECKED_IN',
+        payload: checkedInPayload,
+        ctx: checkInCtx,
+        idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+      }),
+    `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} product=${unit.service_id} unit=${unit.unit_id}`,
+  );
+
+  return {
+    checkout: closedCheckout,
+    remainingCheckout: null,
+    status: null,
+    previousStatus: null,
+    locationId: targetLocation.location_id,
+    previousLocationId: checkoutRow.origin_stock_location_id ?? null,
+    stockMovement,
+  };
+}
+
 /**
  * Checks an asset, software license seat, or accessory product out to a holder.
  *
@@ -1446,8 +1833,43 @@ export async function checkOut(
   const actorUserId = options?.actorUserId ?? null;
   const note = options?.note ?? null;
   const transferNote = options?.transferNote ?? null;
+  const stockUnitId =
+    typeof options?.stockUnitId === 'string' && options.stockUnitId.trim()
+      ? options.stockUnitId.trim()
+      : null;
+  const borrowerClientId =
+    typeof options?.borrowerClientId === 'string' && options.borrowerClientId.trim()
+      ? options.borrowerClientId.trim()
+      : null;
 
   if (item.kind === 'product') {
+    if (stockUnitId) {
+      if (quantity !== 1) {
+        throw new AssetCheckoutError(
+          'invalid_quantity',
+          'Serialized stock unit checkouts must have quantity 1',
+        );
+      }
+
+      return withTransaction(conn, (trx) =>
+        checkOutLoanerProductUnit(
+          trx,
+          tenant,
+          itemId,
+          { kind: holder.kind, id: holderId },
+          {
+            stockUnitId,
+            borrowerClientId,
+            source,
+            now,
+            expectedCheckinAt,
+            actorUserId,
+            note,
+          },
+        ),
+      );
+    }
+
     const stockLocationId =
       typeof options?.stockLocationId === 'string' ? options.stockLocationId.trim() : '';
     if (!stockLocationId) {
@@ -1477,6 +1899,12 @@ export async function checkOut(
   }
 
   if (item.kind === 'license') {
+    if (stockUnitId) {
+      throw new AssetCheckoutError(
+        'unsupported_item_kind',
+        'Stock unit checkouts are only supported for asset or product items',
+      );
+    }
     return withTransaction(conn, async (trx) => {
       // Lock the license row FOR UPDATE first (software_licenses -> checkouts) to serialize
       // concurrent seat allocations and match `checkIn` lock order.
@@ -1600,6 +2028,29 @@ export async function checkOut(
   }
 
   return withTransaction(conn, async (trx) => {
+    let loanerUnit: StockUnitLockRow | null = null;
+    if (stockUnitId) {
+      // Lock stock_units BEFORE assets -> checkouts to match checkIn lock order.
+      const unitRow = await table(trx, tenant, 'stock_units')
+        .where({ unit_id: stockUnitId })
+        .forUpdate()
+        .first<StockUnitLockRow>(...STOCK_UNIT_LOCK_COLUMNS);
+
+      if (!unitRow) {
+        throw new Error('Stock unit not found');
+      }
+      if (unitRow.status !== 'in_stock') {
+        throw new Error(`Unit must be in_stock to loan out (current status: ${unitRow.status})`);
+      }
+      if (unitRow.asset_id !== itemId) {
+        throw new AssetCheckoutError(
+          'asset_not_found',
+          `Stock unit "${stockUnitId}" is not linked to asset "${itemId}"`,
+        );
+      }
+      loanerUnit = unitRow;
+    }
+
     const asset = await lockAssetForCheckOut(trx, tenant, itemId, {
       kind: holder.kind,
       id: holderId,
@@ -1623,6 +2074,11 @@ export async function checkOut(
         id: holderId,
       },
     );
+
+    const loanerMirrorClientId =
+      loanerUnit || borrowerClientId
+        ? resolveLoanerMirrorClientId(resolvedHolder, borrowerClientId)
+        : null;
 
     const existingOpen = await table(trx, tenant, 'checkouts')
       .where({ item_kind: 'asset', item_id: asset.asset_id })
@@ -1689,6 +2145,7 @@ export async function checkOut(
           holder_kind: resolvedHolder.kind,
           holder_id: resolvedHolder.id,
           client_id: asset.client_id,
+          ...(loanerUnit ? { origin_stock_location_id: loanerUnit.location_id ?? null } : {}),
           checked_out_at: now,
           checked_out_by: actorUserId,
           expected_checkin_at: expectedCheckinAt,
@@ -1753,6 +2210,27 @@ export async function checkOut(
       },
       changed_at: now,
     });
+
+    let stockMovement: IStockMovement | null = null;
+    if (loanerUnit) {
+      stockMovement = await recordStockMovement(trx, tenant, {
+        movement_type: 'loan_out',
+        service_id: loanerUnit.service_id,
+        quantity: 1,
+        unit_id: loanerUnit.unit_id,
+        from_location_id: loanerUnit.location_id ?? null,
+        source_doc_type: 'loan',
+        source_doc_id: checkout.checkout_id,
+        performed_by: actorUserId,
+        reason: note,
+        unitPatch: {
+          status: 'on_loan',
+          client_id: loanerMirrorClientId,
+          loan_due_at: expectedCheckinAt,
+          location_id: null,
+        },
+      });
+    }
 
     // Build all event payloads before registering after-commit hooks so any
     // payload construction error rolls back the transaction instead of failing
@@ -1867,7 +2345,11 @@ export async function checkOut(
       `ASSET_ASSIGNED checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
     );
 
-    return { checkout, previousCheckout };
+    return {
+      checkout,
+      previousCheckout,
+      ...(loanerUnit ? { stockMovement } : {}),
+    };
   });
 }
 
@@ -1907,6 +2389,10 @@ export async function checkIn(
 
   const actorUserId = options?.actorUserId ?? null;
   const note = options?.note ?? null;
+  const stockUnitId =
+    typeof options?.stockUnitId === 'string' && options.stockUnitId.trim()
+      ? options.stockUnitId.trim()
+      : null;
 
   return withTransaction(conn, async (trx) => {
     const initialRow = await table(trx, tenant, 'checkouts')
@@ -1918,6 +2404,17 @@ export async function checkIn(
     }
 
     if (initialRow.item_kind === 'product') {
+      if (stockUnitId) {
+        return checkInLoanerProductUnit(trx, tenant, checkoutId, initialRow, {
+          stockUnitId,
+          requestedQuantity,
+          requestedStockLocationId: options?.stockLocationId,
+          now,
+          actorUserId,
+          note,
+        });
+      }
+
       return checkInAccessoryProduct(trx, tenant, checkoutId, initialRow, {
         requestedQuantity,
         requestedStockLocationId: options?.stockLocationId,
@@ -1928,6 +2425,12 @@ export async function checkIn(
     }
 
     if (initialRow.item_kind === 'license') {
+      if (stockUnitId) {
+        throw new AssetCheckoutError(
+          'unsupported_item_kind',
+          'Stock unit check-ins are only supported for asset or product items',
+        );
+      }
       if (requestedQuantity !== undefined && requestedQuantity !== 1) {
         throw new AssetCheckoutError(
           'invalid_quantity',
@@ -2039,6 +2542,37 @@ export async function checkIn(
         'invalid_quantity',
         'Asset check-ins must have quantity 1',
       );
+    }
+
+    let loanerUnit: StockUnitLockRow | null = null;
+    let returnStockLocation: StockLocationRow | null = null;
+    if (stockUnitId) {
+      returnStockLocation = await requireActiveStockLocation(
+        trx,
+        tenant,
+        options?.stockLocationId,
+        'Return stock location',
+      );
+
+      // Lock stock_units BEFORE assets -> checkouts to match checkOut lock order.
+      const unitRow = await table(trx, tenant, 'stock_units')
+        .where({ unit_id: stockUnitId })
+        .forUpdate()
+        .first<StockUnitLockRow>(...STOCK_UNIT_LOCK_COLUMNS);
+
+      if (!unitRow) {
+        throw new Error('Stock unit not found');
+      }
+      if (unitRow.status !== 'on_loan') {
+        throw new Error(`Unit must be on_loan to return (current status: ${unitRow.status})`);
+      }
+      if (unitRow.asset_id !== initialRow.item_id) {
+        throw new AssetCheckoutError(
+          'asset_not_found',
+          `Stock unit "${stockUnitId}" is not linked to asset "${initialRow.item_id}"`,
+        );
+      }
+      loanerUnit = unitRow;
     }
 
     // Lock the asset row before locking the checkout row so lock acquisition order matches
@@ -2160,6 +2694,27 @@ export async function checkIn(
       changed_at: now,
     });
 
+    let stockMovement: IStockMovement | null = null;
+    if (loanerUnit && returnStockLocation) {
+      stockMovement = await recordStockMovement(trx, tenant, {
+        movement_type: 'loan_in',
+        service_id: loanerUnit.service_id,
+        quantity: 1,
+        unit_id: loanerUnit.unit_id,
+        to_location_id: returnStockLocation.location_id,
+        source_doc_type: 'loan',
+        source_doc_id: closedCheckout.checkout_id,
+        performed_by: actorUserId,
+        reason: note,
+        unitPatch: {
+          status: 'in_stock',
+          location_id: returnStockLocation.location_id,
+          client_id: null,
+          loan_due_at: null,
+        },
+      });
+    }
+
     const checkedInAt = closedCheckout.checked_in_at ?? now;
     const checkInCtx = checkoutEventCtx(tenant, checkedInAt, actorUserId);
     const checkedInPayload = buildAssetCheckedInPayload({
@@ -2219,8 +2774,191 @@ export async function checkIn(
       previousStatus: asset.status,
       locationId: nextLocationId,
       previousLocationId,
+      ...(loanerUnit ? { stockMovement } : {}),
     };
   });
+}
+
+/**
+ * Updates `checkouts.expected_checkin_at` on an open checkout inside a transaction,
+ * mirroring `stock_units.loan_due_at` when linked to an on-loan stock unit.
+ * Writes NO `stock_movements` row (a schedule update is not a physical stock movement).
+ */
+export async function updateCheckoutExpectedCheckin(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkout: CheckoutRef,
+  expectedCheckinAt: string | Date | null,
+  options?: UpdateCheckoutExpectedCheckinOptions,
+): Promise<Checkout> {
+  const checkoutId = resolveCheckoutId(checkout);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+
+  const normalizedExpectedCheckinAt =
+    expectedCheckinAt != null
+      ? normalizeTimestamp(expectedCheckinAt, 'expectedCheckinAt')
+      : null;
+
+  const explicitStockUnitId =
+    typeof options?.stockUnitId === 'string' && options.stockUnitId.trim()
+      ? options.stockUnitId.trim()
+      : null;
+
+  return withTransaction(conn, async (trx) => {
+    let mirrorUnitId: string | null = explicitStockUnitId;
+
+    if (explicitStockUnitId) {
+      // Lock stock_units BEFORE checkouts to match checkOut / checkIn lock order.
+      const unitRow = await table(trx, tenant, 'stock_units')
+        .where({ unit_id: explicitStockUnitId })
+        .forUpdate()
+        .first<Pick<StockUnitLockRow, 'unit_id' | 'status'>>('unit_id', 'status');
+
+      if (!unitRow) {
+        throw new Error('Stock unit not found');
+      }
+      if (unitRow.status !== 'on_loan') {
+        throw new Error(`Unit must be on_loan to change its due date (current status: ${unitRow.status})`);
+      }
+    } else {
+      // Best-effort lookup of any linked on-loan stock unit BEFORE locking `checkouts`
+      // so lock acquisition order always stays `stock_units -> checkouts`.
+      const linkedMove = await table(trx, tenant, 'stock_movements')
+        .where({ movement_type: 'loan_out', source_doc_type: 'loan', source_doc_id: checkoutId })
+        .whereNotNull('unit_id')
+        .orderBy('created_at', 'desc')
+        .first<{ unit_id: string }>('unit_id');
+
+      if (linkedMove?.unit_id) {
+        const candidate = await table(trx, tenant, 'stock_units')
+          .where({ unit_id: linkedMove.unit_id, status: 'on_loan' })
+          .forUpdate()
+          .first<{ unit_id: string }>('unit_id');
+        if (candidate) {
+          mirrorUnitId = candidate.unit_id;
+        }
+      } else {
+        const peek = await table(trx, tenant, 'checkouts')
+          .where({ checkout_id: checkoutId })
+          .first<{ item_kind: string; item_id: string }>('item_kind', 'item_id');
+        if (peek?.item_kind === 'asset') {
+          const assetUnit = await table(trx, tenant, 'stock_units')
+            .where({ asset_id: peek.item_id, status: 'on_loan' })
+            .forUpdate()
+            .first<{ unit_id: string }>('unit_id');
+          if (assetUnit) {
+            mirrorUnitId = assetUnit.unit_id;
+          }
+        }
+      }
+    }
+
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+    if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({
+        expected_checkin_at: normalizedExpectedCheckinAt,
+      })
+      .returning('*');
+
+    if (mirrorUnitId) {
+      await table(trx, tenant, 'stock_units')
+        .where({ unit_id: mirrorUnitId })
+        .update({
+          loan_due_at: normalizedExpectedCheckinAt,
+          updated_at: trx.fn.now(),
+        });
+    }
+
+    return mapCheckoutRow(updatedRow);
+  });
+}
+
+/**
+ * Resolves an on-loan `stock_units` row to its open `checkouts` ledger row using the
+ * S23 3-step precedence rule:
+ *   1. Latest `stock_movements` (`movement_type = 'loan_out'`, `source_doc_id IS NOT NULL`)
+ *      pointing to an open checkout.
+ *   2. Pre-S23 backfilled checkout with deterministic `md5('stock_units:' || unit_id)::uuid`.
+ *   3. Asset-backed fallback when `unit.asset_id IS NOT NULL`: open `item_kind = 'asset'`
+ *      checkout for `unit.asset_id`.
+ */
+export async function findOpenLoanerCheckoutForUnit(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  unit: Pick<IStockUnit, 'unit_id' | 'asset_id'> | string,
+): Promise<Checkout | null> {
+  let unitId: string;
+  let assetId: string | null;
+
+  if (typeof unit === 'string') {
+    unitId = unit.trim();
+    if (!unitId) return null;
+    const unitRow = await table(conn, tenant, 'stock_units')
+      .where({ unit_id: unitId })
+      .first<{ unit_id: string; asset_id: string | null }>('unit_id', 'asset_id');
+    if (!unitRow) return null;
+    assetId = unitRow.asset_id ?? null;
+  } else {
+    unitId = typeof unit?.unit_id === 'string' ? unit.unit_id.trim() : '';
+    if (!unitId) return null;
+    assetId = unit.asset_id ?? null;
+  }
+
+  // 1. Primary: latest live loan_out movement link (source_doc_id -> checkout_id).
+  const latestLoanOut = await table(conn, tenant, 'stock_movements')
+    .where({ unit_id: unitId, movement_type: 'loan_out' })
+    .whereNotNull('source_doc_id')
+    .orderBy('created_at', 'desc')
+    .orderBy('movement_id', 'desc')
+    .first<{ source_doc_id: string | null }>('source_doc_id');
+
+  if (latestLoanOut?.source_doc_id) {
+    const linked = await table(conn, tenant, 'checkouts')
+      .where({ checkout_id: latestLoanOut.source_doc_id, state: 'open' })
+      .whereNull('checked_in_at')
+      .first();
+    if (linked) {
+      return mapCheckoutRow(linked);
+    }
+  }
+
+  // 2. Pre-S23 backfill link: deterministic md5('stock_units:' || unit_id)::uuid.
+  const backfilledId = backfilledLoanerCheckoutId(unitId);
+  const backfilled = await table(conn, tenant, 'checkouts')
+    .where({ checkout_id: backfilledId, state: 'open' })
+    .whereNull('checked_in_at')
+    .first();
+  if (backfilled) {
+    return mapCheckoutRow(backfilled);
+  }
+
+  // 3. Asset-backed fallback.
+  if (assetId) {
+    const assetCheckout = await table(conn, tenant, 'checkouts')
+      .where({ item_kind: 'asset', item_id: assetId, state: 'open' })
+      .whereNull('checked_in_at')
+      .orderBy('checked_out_at', 'desc')
+      .first();
+    if (assetCheckout) {
+      return mapCheckoutRow(assetCheckout);
+    }
+  }
+
+  return null;
 }
 
 /**

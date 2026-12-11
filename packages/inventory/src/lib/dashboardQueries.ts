@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
 import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
+import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
 
 /**
  * Query layer for the redesigned Inventory dashboard ("money before lunch").
@@ -488,8 +489,11 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
 
 export interface OverdueLoanerRow {
   unit_id: string;
+  checkout_id: string;
   client_id: string | null;
   client_name: string | null;
+  contact_name_id: string | null;
+  contact_name: string | null;
   service_name: string | null;
   serial_number: string | null;
   unit_cost: number | null;
@@ -498,30 +502,49 @@ export interface OverdueLoanerRow {
 }
 
 export async function queryOverdueLoaners(db: Db, tenant: string): Promise<OverdueLoanerRow[]> {
-  const rows = await db('stock_units as su')
-    .leftJoin('clients as c', function () {
-      this.on('su.client_id', '=', 'c.client_id').andOn('su.tenant', '=', 'c.tenant');
+  const rows: any[] = await joinOpenLoanerCheckout(
+    db('stock_units as su')
+      .where({ 'su.tenant': tenant, 'su.status': 'on_loan' }),
+  )
+    .leftJoin('contacts as ct', function () {
+      this.on('ck.holder_id', '=', 'ct.contact_name_id')
+        .andOn('ck.tenant', '=', 'ct.tenant')
+        .andOnVal('ck.holder_kind', '=', 'contact');
+    })
+    .leftJoin('clients as cl', function () {
+      this.on(
+        'cl.client_id',
+        '=',
+        db.raw("COALESCE(ct.client_id, CASE WHEN ck.holder_kind = 'client' THEN ck.holder_id END, su.client_id)"),
+      ).andOn('cl.tenant', '=', 'su.tenant');
     })
     .leftJoin('service_catalog as sc', function () {
       this.on('su.service_id', '=', 'sc.service_id').andOn('su.tenant', '=', 'sc.tenant');
     })
-    .where({ 'su.tenant': tenant, 'su.status': 'on_loan' })
-    .whereNotNull('su.loan_due_at')
-    .andWhereRaw('su.loan_due_at < now()')
-    .orderBy('su.loan_due_at', 'asc')
+    .whereNotNull('ck.expected_checkin_at')
+    .andWhereRaw('ck.expected_checkin_at < now()')
+    .orderBy('ck.expected_checkin_at', 'asc')
     .select<any[]>(
       'su.unit_id as unit_id',
-      'su.client_id as client_id',
-      'c.client_name as client_name',
+      'ck.checkout_id as checkout_id',
+      db.raw(
+        "COALESCE(ct.client_id, CASE WHEN ck.holder_kind = 'client' THEN ck.holder_id END, su.client_id) as client_id",
+      ),
+      'cl.client_name as client_name',
+      db.raw("CASE WHEN ck.holder_kind = 'contact' THEN ck.holder_id ELSE NULL END as contact_name_id"),
+      'ct.full_name as contact_name',
       'sc.service_name as service_name',
       'su.serial_number as serial_number',
       'su.unit_cost as unit_cost',
-      'su.loan_due_at as due_at',
+      'ck.expected_checkin_at as due_at',
     );
   return rows.map((r) => ({
     unit_id: r.unit_id,
+    checkout_id: r.checkout_id,
     client_id: r.client_id ?? null,
     client_name: r.client_name ?? null,
+    contact_name_id: r.contact_name_id ?? null,
+    contact_name: r.contact_name ?? null,
     service_name: r.service_name ?? null,
     serial_number: r.serial_number ?? null,
     unit_cost: r.unit_cost != null ? Number(r.unit_cost) : null,

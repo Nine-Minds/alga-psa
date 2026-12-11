@@ -48,6 +48,7 @@ const h = vi.hoisted(() => {
     dbState.stock_locations = [];
     dbState.stock_levels = [];
     dbState.stock_movements = [];
+    dbState.stock_units = [];
     assetLockBatches.length = 0;
     lockLog.length = 0;
     publishWorkflowEvent.mockReset();
@@ -71,6 +72,7 @@ const h = vi.hoisted(() => {
     private nullWheres: Array<{ col: string; isNull: boolean }> = [];
     private orderings: Array<{ col: string; dir: 'asc' | 'desc' }> = [];
     private sumSpec: { col: string; alias: string } | null = null;
+    private countSpec: { alias: string } | null = null;
     private locking = false;
 
     constructor(spec: string) {
@@ -111,6 +113,11 @@ const h = vi.hoisted(() => {
       return this;
     }
 
+    whereNotNull(col: string) {
+      this.nullWheres.push({ col: strip(col), isNull: false });
+      return this;
+    }
+
     forUpdate() {
       this.locking = true;
       return this;
@@ -128,6 +135,12 @@ const h = vi.hoisted(() => {
         const col = strip(spec.trim());
         this.sumSpec = { col, alias: 'sum' };
       }
+      return this;
+    }
+
+    count(spec: string) {
+      const match = /\s+as\s+([a-zA-Z0-9_]+)\s*$/i.exec(spec);
+      this.countSpec = { alias: match ? match[1] : 'count' };
       return this;
     }
 
@@ -176,6 +189,9 @@ const h = vi.hoisted(() => {
 
     first() {
       const rows = this.filtered();
+      if (this.countSpec) {
+        return Promise.resolve({ [this.countSpec.alias]: String(rows.length) });
+      }
       if (this.sumSpec) {
         const { col, alias } = this.sumSpec;
         if (rows.length === 0) {
@@ -378,11 +394,14 @@ const { withTransaction } = await import('@alga-psa/db');
 
 const {
   AssetCheckoutError,
+  backfilledLoanerCheckoutId,
   checkIn,
   checkOut,
+  findOpenLoanerCheckoutForUnit,
   getOpenAssetCheckout,
   isAssetCheckoutError,
   resolveEffectiveContact,
+  updateCheckoutExpectedCheckin,
   validateAndResolveHolder,
 } = await import('../assetCheckoutModel');
 
@@ -2841,5 +2860,391 @@ describe('accessory product checkout & check-in (F055, F058)', () => {
       checkIn(h.knexMock, TENANT, out.checkout.checkout_id),
       'checkout_not_open',
     );
+  });
+});
+
+describe('assetCheckoutModel — S23 serialized loaner units (F030)', () => {
+  const UNIT_1 = '11111111-1111-4111-8111-111111111101';
+  const UNIT_2 = '11111111-1111-4111-8111-111111111102';
+  const UNIT_ASSET = '11111111-1111-4111-8111-111111111103';
+  const PROD_SERIALIZED = '88888888-8888-4888-8888-888888888801';
+  const STOCK_LOC_MSP_1 = '99999999-9999-4999-8999-999999999901';
+  const STOCK_LOC_MSP_2 = '99999999-9999-4999-8999-999999999902';
+  const STOCK_LOC_INACTIVE = '99999999-9999-4999-8999-999999999903';
+  const MSP_CLIENT = 'b0000000-0000-4000-8000-0000000000ff';
+  const ASSET_MSP_LOANER = 'f0000000-0000-4000-8000-0000000000aa';
+  const SHARED_MAILBOX_CONTACT = 'c0000000-0000-4000-8000-000000000099';
+
+  beforeEach(() => {
+    h.resetDb();
+    h.dbState.clients.push(
+      { tenant: TENANT, client_id: MSP_CLIENT, client_name: 'MSP Own Co' },
+      { tenant: TENANT, client_id: CLIENT_A, client_name: 'Acme Corp' },
+      { tenant: TENANT, client_id: CLIENT_B, client_name: 'Beta LLC' },
+    );
+    h.dbState.tenant_companies.push({
+      tenant: TENANT,
+      client_id: MSP_CLIENT,
+      is_default: true,
+      deleted_at: null,
+    });
+    h.dbState.contacts.push(
+      {
+        tenant: TENANT,
+        contact_name_id: CONTACT_1,
+        client_id: CLIENT_A,
+        full_name: 'Jane Acme',
+        contact_kind: 'person',
+      },
+      {
+        tenant: TENANT,
+        contact_name_id: CONTACT_B1,
+        client_id: CLIENT_B,
+        full_name: 'Bob Beta',
+        contact_kind: 'person',
+      },
+      {
+        tenant: TENANT,
+        contact_name_id: SHARED_MAILBOX_CONTACT,
+        client_id: CLIENT_A,
+        full_name: 'Support Shared',
+        contact_kind: 'shared_mailbox',
+      },
+    );
+    h.dbState.service_catalog.push({
+      tenant: TENANT,
+      service_id: PROD_SERIALIZED,
+      service_name: 'Loaner Laptop',
+    });
+    h.dbState.stock_locations.push(
+      {
+        tenant: TENANT,
+        location_id: STOCK_LOC_MSP_1,
+        name: 'Main Warehouse',
+        location_type: 'warehouse',
+        client_id: null,
+        is_active: true,
+      },
+      {
+        tenant: TENANT,
+        location_id: STOCK_LOC_MSP_2,
+        name: 'Branch Shelf',
+        location_type: 'warehouse',
+        client_id: null,
+        is_active: true,
+      },
+      {
+        tenant: TENANT,
+        location_id: STOCK_LOC_INACTIVE,
+        name: 'Closed Bin',
+        location_type: 'warehouse',
+        client_id: null,
+        is_active: false,
+      },
+    );
+    h.dbState.assets.push({
+      tenant: TENANT,
+      asset_id: ASSET_MSP_LOANER,
+      client_id: MSP_CLIENT,
+      ownership: 'msp',
+      status: 'in_stock',
+      location_id: null,
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+    });
+    h.dbState.asset_statuses.push({
+      tenant: TENANT,
+      status_id: 'st-1',
+      slug: 'in_stock',
+      label: 'In Stock',
+      kind: 'deployable',
+      is_active: true,
+      display_order: 1,
+    });
+    h.dbState.stock_units.push(
+      {
+        tenant: TENANT,
+        unit_id: UNIT_1,
+        service_id: PROD_SERIALIZED,
+        status: 'in_stock',
+        location_id: STOCK_LOC_MSP_1,
+        client_id: null,
+        asset_id: null,
+        loan_due_at: null,
+      },
+      {
+        tenant: TENANT,
+        unit_id: UNIT_2,
+        service_id: PROD_SERIALIZED,
+        status: 'in_stock',
+        location_id: STOCK_LOC_MSP_1,
+        client_id: null,
+        asset_id: null,
+        loan_due_at: null,
+      },
+      {
+        tenant: TENANT,
+        unit_id: UNIT_ASSET,
+        service_id: PROD_SERIALIZED,
+        status: 'in_stock',
+        location_id: STOCK_LOC_MSP_1,
+        client_id: null,
+        asset_id: ASSET_MSP_LOANER,
+        loan_due_at: null,
+      },
+    );
+  });
+
+  it('loans out and returns a non-asset serialized unit (client + contact), mirroring stock_units and movements', async () => {
+    const out = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'product', id: PROD_SERIALIZED },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        actorUserId: ACTOR,
+        source: 'manual',
+        expectedCheckinAt: '2027-03-01T00:00:00.000Z',
+        stockUnitId: UNIT_1,
+        borrowerClientId: CLIENT_A,
+      },
+    );
+
+    expect(out.checkout).toMatchObject({
+      item_kind: 'product',
+      item_id: PROD_SERIALIZED,
+      quantity: 1,
+      holder_kind: 'contact',
+      holder_id: CONTACT_1,
+      client_id: MSP_CLIENT,
+      origin_stock_location_id: STOCK_LOC_MSP_1,
+      expected_checkin_at: '2027-03-01T00:00:00.000Z',
+      state: 'open',
+    });
+    expect(out.stockMovement).toMatchObject({
+      movement_type: 'loan_out',
+      unit_id: UNIT_1,
+      from_location_id: STOCK_LOC_MSP_1,
+      source_doc_type: 'loan',
+      source_doc_id: out.checkout.checkout_id,
+    });
+    expect(h.dbState.stock_units.find((u) => u.unit_id === UNIT_1)).toMatchObject({
+      status: 'on_loan',
+      client_id: CLIENT_A,
+      loan_due_at: '2027-03-01T00:00:00.000Z',
+      location_id: null,
+    });
+
+    // findOpenLoanerCheckoutForUnit resolves via primary loan_out movement link
+    const found = await findOpenLoanerCheckoutForUnit(h.knexMock, TENANT, { unit_id: UNIT_1, asset_id: null });
+    expect(found?.checkout_id).toBe(out.checkout.checkout_id);
+
+    // updateCheckoutExpectedCheckin updates ledger + mirrors stock_units without adding a movement
+    const movesBeforeDueUpdate = h.dbState.stock_movements.length;
+    const updated = await updateCheckoutExpectedCheckin(
+      h.knexMock,
+      TENANT,
+      out.checkout.checkout_id,
+      '2027-04-15T00:00:00.000Z',
+      { actorUserId: ACTOR, stockUnitId: UNIT_1 },
+    );
+    expect(updated.expected_checkin_at).toBe('2027-04-15T00:00:00.000Z');
+    expect(h.dbState.stock_units.find((u) => u.unit_id === UNIT_1)?.loan_due_at).toBe('2027-04-15T00:00:00.000Z');
+    expect(h.dbState.stock_movements).toHaveLength(movesBeforeDueUpdate);
+
+    // Inactive return location is rejected
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id, {
+        actorUserId: ACTOR,
+        stockUnitId: UNIT_1,
+        stockLocationId: STOCK_LOC_INACTIVE,
+      }),
+      'invalid_stock_location',
+    );
+
+    // Return into active location closes checkout and restores unit
+    h.lockLog.length = 0;
+    const returned = await checkIn(h.knexMock, TENANT, out.checkout.checkout_id, {
+      actorUserId: ACTOR,
+      stockUnitId: UNIT_1,
+      stockLocationId: STOCK_LOC_MSP_2,
+    });
+    expect(h.lockLog.map((l) => l.table)).toEqual(['stock_units', 'checkouts']);
+    expect(returned.checkout.state).toBe('closed');
+    expect(returned.stockMovement).toMatchObject({
+      movement_type: 'loan_in',
+      unit_id: UNIT_1,
+      to_location_id: STOCK_LOC_MSP_2,
+      source_doc_type: 'loan',
+      source_doc_id: out.checkout.checkout_id,
+    });
+    expect(h.dbState.stock_units.find((u) => u.unit_id === UNIT_1)).toMatchObject({
+      status: 'in_stock',
+      location_id: STOCK_LOC_MSP_2,
+      client_id: null,
+      loan_due_at: null,
+    });
+  });
+
+  it('rejects mismatched borrower contact, shared mailbox, non-in_stock unit, and closed checkout due-date updates', async () => {
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_SERIALIZED },
+        { kind: 'contact', id: CONTACT_B1 },
+        { stockUnitId: UNIT_1, borrowerClientId: CLIENT_A },
+      ),
+      'holder_client_mismatch',
+    );
+
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_SERIALIZED },
+        { kind: 'contact', id: SHARED_MAILBOX_CONTACT },
+        { stockUnitId: UNIT_1, borrowerClientId: CLIENT_A },
+      ),
+      'shared_mailbox_contact',
+    );
+
+    h.dbState.stock_units.find((u) => u.unit_id === UNIT_2)!.status = 'allocated';
+    await expect(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_SERIALIZED },
+        { kind: 'client', id: CLIENT_A },
+        { stockUnitId: UNIT_2, borrowerClientId: CLIENT_A },
+      ),
+    ).rejects.toThrow('Unit must be in_stock to loan out (current status: allocated)');
+
+    // Closed checkout cannot update expected_checkin_at
+    h.dbState.checkouts.push({
+      tenant: TENANT,
+      checkout_id: '00000000-0000-4000-8000-00000000c105',
+      item_kind: 'product',
+      item_id: PROD_SERIALIZED,
+      quantity: 1,
+      holder_kind: 'client',
+      holder_id: CLIENT_A,
+      client_id: MSP_CLIENT,
+      checked_out_at: '2026-12-01T00:00:00.000Z',
+      checked_in_at: '2026-12-05T00:00:00.000Z',
+      state: 'closed',
+      source: 'manual',
+      acceptance_state: 'not_required',
+    });
+    await expectCheckoutError(
+      updateCheckoutExpectedCheckin(h.knexMock, TENANT, '00000000-0000-4000-8000-00000000c105', null),
+      'checkout_not_open',
+    );
+  });
+
+  it('loans out and returns an asset-backed unit and enforces lock order stock_units -> assets -> checkouts', async () => {
+    h.lockLog.length = 0;
+    const out = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP_LOANER },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        actorUserId: ACTOR,
+        stockUnitId: UNIT_ASSET,
+        borrowerClientId: CLIENT_A,
+        expectedCheckinAt: '2027-05-01T00:00:00.000Z',
+      },
+    );
+    expect(h.lockLog.map((l) => l.table)).toEqual(['stock_units', 'assets', 'checkouts']);
+    expect(out.checkout).toMatchObject({
+      item_kind: 'asset',
+      item_id: ASSET_MSP_LOANER,
+      holder_kind: 'contact',
+      holder_id: CONTACT_1,
+      client_id: MSP_CLIENT,
+      origin_stock_location_id: STOCK_LOC_MSP_1,
+    });
+    expect(h.dbState.assets.find((a) => a.asset_id === ASSET_MSP_LOANER)).toMatchObject({
+      holder_kind: 'contact',
+      holder_id: CONTACT_1,
+      contact_name_id: CONTACT_1,
+    });
+    expect(h.dbState.stock_units.find((u) => u.unit_id === UNIT_ASSET)).toMatchObject({
+      status: 'on_loan',
+      client_id: CLIENT_A,
+      loan_due_at: '2027-05-01T00:00:00.000Z',
+    });
+
+    h.lockLog.length = 0;
+    const returned = await checkIn(h.knexMock, TENANT, out.checkout.checkout_id, {
+      actorUserId: ACTOR,
+      stockUnitId: UNIT_ASSET,
+      stockLocationId: STOCK_LOC_MSP_1,
+    });
+    expect(h.lockLog.map((l) => l.table)).toEqual(['stock_units', 'assets', 'checkouts']);
+    expect(returned.checkout.state).toBe('closed');
+    expect(returned.status).toBe('in_stock');
+    expect(h.dbState.assets.find((a) => a.asset_id === ASSET_MSP_LOANER)).toMatchObject({
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+      status: 'in_stock',
+    });
+    expect(h.dbState.stock_units.find((u) => u.unit_id === UNIT_ASSET)).toMatchObject({
+      status: 'in_stock',
+      location_id: STOCK_LOC_MSP_1,
+      client_id: null,
+      loan_due_at: null,
+    });
+  });
+
+  it('resolves open loaner checkout across all 3 precedence rules (movement link, backfill md5, asset fallback)', async () => {
+    // Rule 2: backfilled checkout id = md5('stock_units:' || unit_id)
+    const backfilledId = backfilledLoanerCheckoutId(UNIT_1);
+    h.dbState.checkouts.push({
+      tenant: TENANT,
+      checkout_id: backfilledId,
+      item_kind: 'product',
+      item_id: PROD_SERIALIZED,
+      quantity: 1,
+      holder_kind: 'client',
+      holder_id: CLIENT_A,
+      client_id: MSP_CLIENT,
+      checked_out_at: '2026-11-01T00:00:00.000Z',
+      checked_in_at: null,
+      state: 'open',
+      source: 'system',
+      acceptance_state: 'not_required',
+    });
+    const viaBackfill = await findOpenLoanerCheckoutForUnit(h.knexMock, TENANT, {
+      unit_id: UNIT_1,
+      asset_id: null,
+    });
+    expect(viaBackfill?.checkout_id).toBe(backfilledId);
+
+    // Rule 3: asset-backed fallback when neither movement nor backfill matches
+    const assetCheckoutId = '00000000-0000-4000-8000-00000000a55e';
+    h.dbState.checkouts.push({
+      tenant: TENANT,
+      checkout_id: assetCheckoutId,
+      item_kind: 'asset',
+      item_id: ASSET_MSP_LOANER,
+      quantity: 1,
+      holder_kind: 'client',
+      holder_id: CLIENT_A,
+      client_id: MSP_CLIENT,
+      checked_out_at: '2026-11-05T00:00:00.000Z',
+      checked_in_at: null,
+      state: 'open',
+      source: 'manual',
+      acceptance_state: 'not_required',
+    });
+    const viaAsset = await findOpenLoanerCheckoutForUnit(h.knexMock, TENANT, {
+      unit_id: UNIT_ASSET,
+      asset_id: ASSET_MSP_LOANER,
+    });
+    expect(viaAsset?.checkout_id).toBe(assetCheckoutId);
   });
 });
