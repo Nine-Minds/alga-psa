@@ -38,17 +38,30 @@ const RETRY_FROM_SOURCE_STATES = ['rejected', 'failed'];
  * provider and the file store directly rather than `StorageService.deleteFile`:
  * these files were never documents, so they must not publish a document event
  * on the way out either.
+ *
+ * A pull's part objects are the same bytes under a different name. A pull only
+ * writes `source_file_ids` when it succeeds, so a pull that failed and was
+ * never retried or cancelled holds its parts in `pull_progress.storedParts`
+ * alone — invisible to the list below and to the abandoned-upload sweep, which
+ * walks upload sessions a pull never opens. That is tens of megabytes a feed,
+ * so both lists are read and both are cleared.
  */
 export async function cleanupMigrationSources(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasColumn('migration_jobs', 'source_file_ids')) return 0;
+  const pulls = await knex.schema.hasColumn('migration_jobs', 'pull_progress');
   const expiry = new Date(Date.now() - AMP_RETENTION.sourcePackageDays * 24 * 60 * 60 * 1000);
+  const storedParts = `jsonb_array_length(coalesce(pull_progress -> 'storedParts', '[]'::jsonb)) > 0`;
   const jobs = await tenantDb(knex, tenant)
     .table('migration_jobs')
-    .whereRaw(`jsonb_array_length(coalesce(source_file_ids, '[]'::jsonb)) > 0`)
+    .where((builder) => {
+      builder.whereRaw(`jsonb_array_length(coalesce(source_file_ids, '[]'::jsonb)) > 0`);
+      if (pulls) builder.orWhereRaw(storedParts);
+    })
     .where((builder) => builder
       .whereIn('state', PREPARED_STATES)
       .orWhere((expired) => expired.whereIn('state', RETRY_FROM_SOURCE_STATES).where('updated_at', '<=', expiry)))
-    .select('migration_job_id', 'owner_user_id', 'source_file_id', 'source_file_ids');
+    .select('migration_job_id', 'owner_user_id', 'source_file_id', 'source_file_ids',
+      ...(pulls ? ['pull_progress'] : []));
 
   let removed = 0;
   // The file store resolves its tenant from the ambient context, as every
@@ -56,7 +69,8 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
   await runWithTenant(tenant, async () => {
     for (const job of jobs) {
       const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
-      const fileIds = (Array.isArray(raw) ? raw : []).filter(
+      const parts = pullPartFileIds(job.pull_progress);
+      const fileIds = [...new Set([...(Array.isArray(raw) ? raw : []), ...parts])].filter(
         (fileId): fileId is string => typeof fileId === 'string' && fileId !== job.source_file_id,
       );
       let allGone = true;
@@ -79,10 +93,37 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
       await tenantDb(knex, tenant)
         .table('migration_jobs')
         .where({ migration_job_id: job.migration_job_id })
-        .update({ source_file_ids: JSON.stringify([]) });
+        .update({
+          source_file_ids: JSON.stringify([]),
+          // Emptied rather than removed: the feed table, the counts and the
+          // options the operator reads stay, and only the list of objects that
+          // no longer exist goes — which is also what stops a Try again from
+          // resuming into parts whose bytes are gone.
+          ...(parts.length > 0
+            ? { pull_progress: knex.raw(`jsonb_set(pull_progress, '{storedParts}', '[]'::jsonb)`) }
+            : {}),
+        });
     }
   });
   return removed;
+}
+
+/** The part objects a pull stored, whichever way the driver hands jsonb back. */
+function pullPartFileIds(raw: unknown): string[] {
+  if (raw === null || raw === undefined) return [];
+  let progress: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      progress = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  const stored = (progress as { storedParts?: unknown } | null)?.storedParts;
+  if (!Array.isArray(stored)) return [];
+  return stored
+    .map((part) => (part as { fileId?: unknown })?.fileId)
+    .filter((fileId): fileId is string => typeof fileId === 'string');
 }
 
 /** Candidate sessions per sweep: an operator abandons a handful, never thousands. */
