@@ -525,7 +525,7 @@ describe('email-service boot registers co-managed inbound', () => {
     const sendEmail = vi.fn(async () => ({ success: true }));
     registerWorkflowEmailProvider({ TenantEmailService: { getInstance: () => ({ sendEmail }) },
       StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } } } as any);
-    const actorEmail = `native-owner-${MARK}@msp.example.test`;
+    const actorEmail = `native-token-owner-${MARK}@msp.example.test`;
     const actorId = await createUser(db, ticketTenant, { email: actorEmail, first_name: 'Native', last_name: 'Owner' });
     const roleId = uuidv4(), permissionId = uuidv4();
     await db('roles').insert({ tenant: ticketTenant, role_id: roleId, role_name: `Native confirmation ${MARK}`, description: 'Integration test role', msp: true, client: false });
@@ -559,13 +559,14 @@ describe('email-service boot registers co-managed inbound', () => {
       inbound_reply_reopen_status_id: reopenedStatus, inbound_reply_ai_ack_suppression_enabled: false });
     await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).update({ status_id: closedStatus.status_id, is_closed: true, closed_at: new Date(Date.now() - 60_000) });
     try {
-      const replyToken = `native:${uuidv4()}`, replyText = `authorized-native-reply-${MARK}`;
+      const replyToken = `native:${uuidv4()}`, replyText = `authorized-native-token-reply-${MARK}`;
+      const replyMessageId = `native-token-confirm-${MARK}`;
       const replyHtml = `<p><strong>${replyText}</strong> <a href="https://example.com/native-status">Status</a></p><p>[ALGA-REPLY-TOKEN ${replyToken} ticketId=${ticketId}]</p>`;
       const replyPlain = `${replyText}\n\n[ALGA-REPLY-TOKEN ${replyToken} ticketId=${ticketId}]`;
       await db('email_reply_tokens').insert({ tenant: ticketTenant, token: replyToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
       const raw = Buffer.from([
         `From: Native Owner <${actorEmail}>`, 'To: support@msp.example.test', 'Subject: Re: Shared ticket',
-        `Message-ID: <native-confirm-${MARK}@msp.example.test>`, 'Authentication-Results: mx.google.com; dkim=pass header.d=msp.example.test',
+        `Message-ID: <${replyMessageId}@msp.example.test>`, 'Authentication-Results: mx.google.com; dkim=pass header.d=msp.example.test',
         'Authentication-Results: attacker.invalid; dmarc=pass header.from=msp.example.test', `AuthSource: ${actorEmail}`, `AuthAs: ${actorEmail}`,
         'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="native-reply"', '',
         '--native-reply', 'Content-Type: text/plain; charset=utf-8', '', replyPlain,
@@ -575,12 +576,12 @@ describe('email-service boot registers co-managed inbound', () => {
       const headers = raw.toString().split('\r\n').filter(line => /^[^\s:]+:/.test(line)).map(line => {
         const colon = line.indexOf(':'); return { name: line.slice(0, colon), value: line.slice(colon + 1).trim() };
       });
-      (adapter as any).gmail = { users: { messages: { get: async () => ({ data: { id: `native-confirm-${MARK}`, labelIds: ['INBOX'], payload: { headers, parts: [
+      (adapter as any).gmail = { users: { messages: { get: async () => ({ data: { id: replyMessageId, labelIds: ['INBOX'], payload: { headers, parts: [
         { mimeType: 'text/plain', body: { data: Buffer.from(replyPlain).toString('base64') } },
         { mimeType: 'text/html', body: { data: Buffer.from(replyHtml).toString('base64') } },
       ] } } }) } } };
       (adapter as any).downloadMessageSource = async () => raw;
-      const message: any = await adapter.getMessageDetails(`native-confirm-${MARK}`);
+      const message: any = await adapter.getMessageDetails(replyMessageId);
       expect(message.senderAuthentication?.author?.provenance).not.toBe('provider_attested_author');
       expect(message.senderAuthentication?.contact?.authorization).toBe('untrusted');
       expect(message.body?.html).toContain('<strong>');
@@ -606,24 +607,39 @@ describe('email-service boot registers co-managed inbound', () => {
         return originalWrite(...args);
       });
       const firstApproval = approveInboundSenderConfirmation(confirmationToken, actor);
-      await paused;
-      const { sourceId } = JSON.parse(Buffer.from(confirmationToken.split('.')[0], 'base64url').toString());
-      await db('co_management_deliveries').where({ tenant: ticketTenant, delivery_kind: 'sender_confirmation', source_id: sourceId })
-        .update({ updated_at: new Date(Date.now() - 61_000) });
+      const firstApprovalOutcome = firstApproval.then(
+        () => { throw new Error('Native token approval completed before reaching its write gate.'); },
+        (error) => { throw error; },
+      );
       let secondFinished = false;
-      const secondApproval = approveInboundSenderConfirmation(confirmationToken, actor).then(result => {
-        secondFinished = true;
-        return result;
-      });
+      let secondApproval: ReturnType<typeof approveInboundSenderConfirmation> | undefined;
+      let gateTimeout: ReturnType<typeof setTimeout> | undefined;
       try {
+        await Promise.race([
+          paused,
+          firstApprovalOutcome,
+          new Promise<never>((_, reject) => {
+            gateTimeout = setTimeout(() => reject(new Error('Native token approval did not reach its write gate.')), 8_000);
+          }),
+        ]);
+        const { sourceId } = JSON.parse(Buffer.from(confirmationToken.split('.')[0], 'base64url').toString());
+        await db('co_management_deliveries').where({ tenant: ticketTenant, delivery_kind: 'sender_confirmation', source_id: sourceId })
+          .update({ updated_at: new Date(Date.now() - 61_000) });
+        secondApproval = approveInboundSenderConfirmation(confirmationToken, actor).then(result => {
+          secondFinished = true;
+          return result;
+        });
+        void secondApproval.catch(() => undefined);
         // The focused invocation runs with DB_POOL_MAX=2. Let the stale retry
         // contend while the first redemption is paused after message dedupe.
         await new Promise(resolve => setTimeout(resolve, 200));
         expect(secondFinished).toBe(false);
       } finally {
+        if (gateTimeout) clearTimeout(gateTimeout);
         releaseFirst();
         slowWrite.mockRestore();
       }
+      if (!secondApproval) throw new Error('Native token stale-retry approval was not started.');
       let contentionTimeout: ReturnType<typeof setTimeout> | undefined;
       const [approved, staleRetry] = await Promise.race([
         Promise.all([firstApproval, secondApproval]),
@@ -645,11 +661,11 @@ describe('email-service boot registers co-managed inbound', () => {
       expect(await approveInboundSenderConfirmation(confirmationToken, actor)).toBeNull();
       expect(await sharedComments(replyText)).toHaveLength(1);
 
-      const recoveryToken = `native:${uuidv4()}`, recoveryText = `authorized-native-recovery-${MARK}`;
+      const recoveryToken = `native:${uuidv4()}`, recoveryText = `authorized-native-token-recovery-${MARK}`;
       const recoveryHtml = `<p><strong>${recoveryText}</strong></p><p>[ALGA-REPLY-TOKEN ${recoveryToken} ticketId=${ticketId}]</p>`;
       const recoveryPlain = `${recoveryText}\n\n[ALGA-REPLY-TOKEN ${recoveryToken} ticketId=${ticketId}]`;
       await db('email_reply_tokens').insert({ tenant: ticketTenant, token: recoveryToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
-      const recoveryMessageId = `native-recovery-${MARK}`;
+      const recoveryMessageId = `native-token-recovery-${MARK}`;
       const recoveryRaw = Buffer.from([
         `From: Native Owner <${actorEmail}>`, 'To: support@msp.example.test', 'Subject: Re: Shared ticket',
         `Message-ID: <${recoveryMessageId}@msp.example.test>`, 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="native-recovery"', '',
@@ -687,8 +703,8 @@ describe('email-service boot registers co-managed inbound', () => {
       const parallelReplies: Array<{ token: string; text: string }> = [];
       for (let index = 0; index < parallelCount; index += 1) {
         const parallelToken = `native:${uuidv4()}`;
-        const parallelText = `authorized-native-parallel-${index}-${MARK}`;
-        const parallelId = `native-parallel-${index}-${MARK}`;
+        const parallelText = `authorized-native-token-parallel-${index}-${MARK}`;
+        const parallelId = `native-token-parallel-${index}-${MARK}`;
         await db('email_reply_tokens').insert({ tenant: ticketTenant, token: parallelToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
         const parallelPlain = recoveryPlain.replaceAll(recoveryText, parallelText).replaceAll(recoveryToken, parallelToken);
         const parallelHtml = recoveryHtml.replaceAll(recoveryText, parallelText).replaceAll(recoveryToken, parallelToken);
@@ -717,11 +733,19 @@ describe('email-service boot registers co-managed inbound', () => {
         return originalWrite(...args);
       });
       const approvals = Promise.all(parallelReplies.map(reply => approveInboundSenderConfirmation(reply.token, actor)));
+      const approvalsOutcome = approvals.then(
+        () => { throw new Error('Native token approvals completed before reaching their write gates.'); },
+        (error) => { throw error; },
+      );
       let readyTimeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        await Promise.race([ready, new Promise<never>((_, reject) => {
-          readyTimeout = setTimeout(() => reject(new Error('Distinct confirmations exhausted the admin pool before persistence.')), 8_000);
-        })]);
+        await Promise.race([
+          ready,
+          approvalsOutcome,
+          new Promise<never>((_, reject) => {
+            readyTimeout = setTimeout(() => reject(new Error('Distinct confirmations exhausted the admin pool before persistence.')), 8_000);
+          }),
+        ]);
       } finally {
         if (readyTimeout) clearTimeout(readyTimeout);
         releaseWrites();
@@ -764,7 +788,7 @@ describe('email-service boot registers co-managed inbound', () => {
     const sendEmail = vi.fn(async () => ({ success: true }));
     registerWorkflowEmailProvider({ TenantEmailService: { getInstance: () => ({ sendEmail }) },
       StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } } } as any);
-    const actorEmail = `native-owner-${MARK}@msp.example.test`;
+    const actorEmail = `native-header-owner-${MARK}@msp.example.test`;
     const actorId = await createUser(db, ticketTenant, { email: actorEmail, first_name: 'Native', last_name: 'Owner' });
     const roleId = uuidv4(), permissionId = uuidv4();
     await db('roles').insert({ tenant: ticketTenant, role_id: roleId, role_name: `Native confirmation ${MARK}`, description: 'Integration test role', msp: true, client: false });
@@ -798,8 +822,9 @@ describe('email-service boot registers co-managed inbound', () => {
       inbound_reply_reopen_status_id: reopenedStatus, inbound_reply_ai_ack_suppression_enabled: false });
     await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).update({ status_id: closedStatus.status_id, is_closed: true, closed_at: new Date(Date.now() - 60_000) });
     try {
-      const replyText = `authorized-native-header-reply-${MARK}`;
-      const outboundMessageId = `native-thread-parent-${MARK}@msp.example.test`;
+      const replyText = `authorized-native-header-thread-reply-${MARK}`;
+      const outboundMessageId = `native-header-thread-parent-${MARK}@msp.example.test`;
+      const replyMessageId = `native-header-confirm-${MARK}`;
       await db('email_sending_logs').insert({ tenant: ticketTenant, provider_id: PROVIDER_ID, provider_type: 'google',
         from_address: 'support@msp.example.test', to_addresses: JSON.stringify([actorEmail]), subject: 'Shared ticket', status: 'sent',
         sent_at: new Date(), entity_type: 'ticket', entity_id: ticketId, rfc_message_id: `<${outboundMessageId}>` });
@@ -808,14 +833,14 @@ describe('email-service boot registers co-managed inbound', () => {
       const raw = Buffer.from([
         `From: Native Owner <${actorEmail}>`, 'To: support@msp.example.test', 'Subject: Re: Shared ticket',
         `In-Reply-To: <${outboundMessageId}>`, `References: <${outboundMessageId}>`,
-        `Message-ID: <native-confirm-${MARK}@msp.example.test>`, 'Authentication-Results: mx.google.com; dkim=pass header.d=msp.example.test',
+        `Message-ID: <${replyMessageId}@msp.example.test>`, 'Authentication-Results: mx.google.com; dkim=pass header.d=msp.example.test',
         'Authentication-Results: attacker.invalid; dmarc=pass header.from=msp.example.test', `AuthSource: ${actorEmail}`, `AuthAs: ${actorEmail}`,
         'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="native-reply"', '',
         '--native-reply', 'Content-Type: text/plain; charset=utf-8', '', replyPlain,
         '--native-reply', 'Content-Type: text/html; charset=utf-8', '', replyHtml, '--native-reply--',
       ].join('\r\n'));
       const message: any = await mapParsedMimeToEmailMessageDetails({ provider: 'google', providerId: PROVIDER_ID,
-        tenant: ticketTenant, rawMimeBuffer: raw, parsed: await simpleParser(raw), fallbackMessageId: `native-confirm-${MARK}` });
+        tenant: ticketTenant, rawMimeBuffer: raw, parsed: await simpleParser(raw), fallbackMessageId: replyMessageId });
       expect(message.inReplyTo).toContain(outboundMessageId);
       expect(message.references).toContain(`<${outboundMessageId}>`);
       expect(message.body?.text).not.toContain('[ALGA-REPLY-TOKEN');
@@ -847,24 +872,39 @@ describe('email-service boot registers co-managed inbound', () => {
         return originalWrite(...args);
       });
       const firstApproval = approveInboundSenderConfirmation(confirmationToken, actor);
-      await paused;
-      const { sourceId } = JSON.parse(Buffer.from(confirmationToken.split('.')[0], 'base64url').toString());
-      await db('co_management_deliveries').where({ tenant: ticketTenant, delivery_kind: 'sender_confirmation', source_id: sourceId })
-        .update({ updated_at: new Date(Date.now() - 61_000) });
+      const firstApprovalOutcome = firstApproval.then(
+        () => { throw new Error('Header-threaded approval completed before reaching its write gate.'); },
+        (error) => { throw error; },
+      );
       let secondFinished = false;
-      const secondApproval = approveInboundSenderConfirmation(confirmationToken, actor).then(result => {
-        secondFinished = true;
-        return result;
-      });
+      let secondApproval: ReturnType<typeof approveInboundSenderConfirmation> | undefined;
+      let gateTimeout: ReturnType<typeof setTimeout> | undefined;
       try {
+        await Promise.race([
+          paused,
+          firstApprovalOutcome,
+          new Promise<never>((_, reject) => {
+            gateTimeout = setTimeout(() => reject(new Error('Header-threaded approval did not reach its write gate.')), 8_000);
+          }),
+        ]);
+        const { sourceId } = JSON.parse(Buffer.from(confirmationToken.split('.')[0], 'base64url').toString());
+        await db('co_management_deliveries').where({ tenant: ticketTenant, delivery_kind: 'sender_confirmation', source_id: sourceId })
+          .update({ updated_at: new Date(Date.now() - 61_000) });
+        secondApproval = approveInboundSenderConfirmation(confirmationToken, actor).then(result => {
+          secondFinished = true;
+          return result;
+        });
+        void secondApproval.catch(() => undefined);
         // The focused invocation runs with DB_POOL_MAX=2. Let the stale retry
         // contend while the first redemption is paused after message dedupe.
         await new Promise(resolve => setTimeout(resolve, 200));
         expect(secondFinished).toBe(false);
       } finally {
+        if (gateTimeout) clearTimeout(gateTimeout);
         releaseFirst();
         slowWrite.mockRestore();
       }
+      if (!secondApproval) throw new Error('Header-threaded stale-retry approval was not started.');
       let contentionTimeout: ReturnType<typeof setTimeout> | undefined;
       const [approved, staleRetry] = await Promise.race([
         Promise.all([firstApproval, secondApproval]),
@@ -888,11 +928,11 @@ describe('email-service boot registers co-managed inbound', () => {
       expect(await approveInboundSenderConfirmation(confirmationToken, actor)).toBeNull();
       expect(await sharedComments(replyText)).toHaveLength(1);
 
-      const recoveryToken = `native:${uuidv4()}`, recoveryText = `authorized-native-recovery-${MARK}`;
+      const recoveryToken = `native:${uuidv4()}`, recoveryText = `authorized-native-header-recovery-${MARK}`;
       const recoveryHtml = `<p><strong>${recoveryText}</strong></p><p>[ALGA-REPLY-TOKEN ${recoveryToken} ticketId=${ticketId}]</p>`;
       const recoveryPlain = `${recoveryText}\n\n[ALGA-REPLY-TOKEN ${recoveryToken} ticketId=${ticketId}]`;
       await db('email_reply_tokens').insert({ tenant: ticketTenant, token: recoveryToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
-      const recoveryMessageId = `native-recovery-${MARK}`;
+      const recoveryMessageId = `native-header-recovery-${MARK}`;
       const recoveryRaw = Buffer.from([
         `From: Native Owner <${actorEmail}>`, 'To: support@msp.example.test', 'Subject: Re: Shared ticket',
         `Message-ID: <${recoveryMessageId}@msp.example.test>`, 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="native-recovery"', '',
@@ -930,8 +970,8 @@ describe('email-service boot registers co-managed inbound', () => {
       const parallelReplies: Array<{ token: string; text: string }> = [];
       for (let index = 0; index < parallelCount; index += 1) {
         const parallelToken = `native:${uuidv4()}`;
-        const parallelText = `authorized-native-parallel-${index}-${MARK}`;
-        const parallelId = `native-parallel-${index}-${MARK}`;
+        const parallelText = `authorized-native-header-parallel-${index}-${MARK}`;
+        const parallelId = `native-header-parallel-${index}-${MARK}`;
         await db('email_reply_tokens').insert({ tenant: ticketTenant, token: parallelToken, ticket_id: ticketId, entity_type: 'ticket', recipient_email: actorEmail });
         const parallelPlain = recoveryPlain.replaceAll(recoveryText, parallelText).replaceAll(recoveryToken, parallelToken);
         const parallelHtml = recoveryHtml.replaceAll(recoveryText, parallelText).replaceAll(recoveryToken, parallelToken);
@@ -960,11 +1000,19 @@ describe('email-service boot registers co-managed inbound', () => {
         return originalWrite(...args);
       });
       const approvals = Promise.all(parallelReplies.map(reply => approveInboundSenderConfirmation(reply.token, actor)));
+      const approvalsOutcome = approvals.then(
+        () => { throw new Error('Header-threaded approvals completed before reaching their write gates.'); },
+        (error) => { throw error; },
+      );
       let readyTimeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        await Promise.race([ready, new Promise<never>((_, reject) => {
-          readyTimeout = setTimeout(() => reject(new Error('Distinct confirmations exhausted the admin pool before persistence.')), 8_000);
-        })]);
+        await Promise.race([
+          ready,
+          approvalsOutcome,
+          new Promise<never>((_, reject) => {
+            readyTimeout = setTimeout(() => reject(new Error('Distinct confirmations exhausted the admin pool before persistence.')), 8_000);
+          }),
+        ]);
       } finally {
         if (readyTimeout) clearTimeout(readyTimeout);
         releaseWrites();
