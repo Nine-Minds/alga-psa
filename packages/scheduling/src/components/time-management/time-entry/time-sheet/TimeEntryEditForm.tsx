@@ -18,7 +18,7 @@ import { MinusCircle, XCircle, Info, AlertTriangle } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import { TimeEntryFormProps } from './types';
+import { TimeEntryFormProps, Service } from './types';
 import { resolvePrefilledServiceSource } from './serviceSourceBadge';
 import { calculateDuration, clampDurationToSameDay, clampDurationToZonedSameDay, formatTimeForInput, parseTimeToDate, getDurationParts, getTimeEntryValidationErrors } from './utils';
 import {
@@ -144,11 +144,21 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
 
   const serviceOptions = useMemo(() => {
     if (!services) return [];
-    return services.map((service): { value: string; label: string } => ({
+    const outOfScopeLabel = t('timeEntryForm.options.outOfScope', { defaultValue: 'Out of Scope' });
+    // Client scope (tickets): covered services first, uncovered ones in a
+    // single run under the lower "Out of Scope" heading (SearchableSelect
+    // groups by first appearance, so the uncovered options must be listed
+    // after all covered ones for the heading to sit at the bottom).
+    const toOption = (service: Service): { value: string; label: string; group?: string } => ({
       value: service.id,
-      label: service.name
-    }))
-  }, [services]);
+      label: service.name,
+      ...(service.outOfScope ? { group: outOfScopeLabel } : {}),
+    });
+    return [
+      ...services.filter((service) => !service.outOfScope).map(toOption),
+      ...services.filter((service) => service.outOfScope).map(toOption),
+    ];
+  }, [services, t]);
 
   const selectedService = useMemo(() =>
     services.find(s => s.id === entry?.service_id),

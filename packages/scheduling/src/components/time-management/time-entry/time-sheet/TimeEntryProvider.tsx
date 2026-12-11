@@ -5,7 +5,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ITimeEntry, ITimeEntryWithWorkItem, ITimePeriod, ITimePeriodView } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { TaxRegion } from '@alga-psa/types';
-import { fetchClientTaxRateForWorkItem, fetchScheduleEntryForWorkItem, fetchServicesForTimeEntry, fetchTaxRegions, resolveDefaultTicketTimeEntryService } from '../../../../actions/timeEntryActions';
+import { fetchClientTaxRateForWorkItem, fetchScheduleEntryForWorkItem, fetchServicesForTimeEntry, fetchTaxRegions, fetchTimeEntryServiceScopeFlags, resolveDefaultTicketTimeEntryService } from '../../../../actions/timeEntryActions';
 import { getClientIdForWorkItem } from '../../../../lib/contractLineDisambiguation';
 import { formatISO, parseISO } from 'date-fns';
 import { generateUUID } from '@alga-psa/core';
@@ -186,14 +186,39 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
         throw new Error(getErrorMessage(taxRegions));
       }
 
+      // Tickets: split the picker into client-scoped services and (when the
+      // scope covers only part of the catalog) an "Out of Scope" section at the
+      // bottom. Failures leave the picker ungrouped rather than blocking entry.
+      let scopedServices = services;
+      if (!operational && workItem.type === 'ticket' && clientId) {
+        try {
+          const scope = await fetchTimeEntryServiceScopeFlags(clientId);
+          if (!isActionMessageError(scope) && !isActionPermissionError(scope)
+            && !scope.coversAllLabor && scope.inScopeServiceIds.length > 0) {
+            const inScope = new Set(scope.inScopeServiceIds);
+            const outOfScopeCount = services.filter((service) => !inScope.has(service.id)).length;
+            // Only group when the split is real: some services in scope, some not.
+            if (outOfScopeCount > 0 && outOfScopeCount < services.length) {
+              scopedServices = services.map((service) => ({
+                ...service,
+                outOfScope: !inScope.has(service.id),
+              }));
+            }
+          }
+        } catch (error) {
+          console.warn('Unable to resolve time entry service scope:', error);
+        }
+      }
+
       dispatch({
         type: 'SET_INITIAL_DATA',
-        payload: { services, taxRegions },
+        payload: { services: scopedServices, taxRegions },
       });
 
-      // New ticket entries default to the client/tenant configured service (if
-      // one resolves to a service still offered in the selector). Existing
-      // entries and an explicitly supplied service are never overwritten.
+      // New ticket entries default to what the client actually holds (drawable
+      // hour-block services first, then hourly contract-line services), with
+      // the configured client/tenant defaults as fallback. Existing entries
+      // and an explicitly supplied service are never overwritten.
       const serviceIds = new Set(services.map((service) => service.id));
       let ticketDefaultServiceId = '';
       if (!operational && workItem.type === 'ticket' && !existingEntries?.length && clientId) {

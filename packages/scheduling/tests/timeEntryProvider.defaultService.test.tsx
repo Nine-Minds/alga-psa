@@ -9,6 +9,7 @@ const fetchServicesForTimeEntry = vi.fn();
 const fetchTaxRegions = vi.fn();
 const fetchClientTaxRateForWorkItem = vi.fn();
 const fetchScheduleEntryForWorkItem = vi.fn();
+const fetchTimeEntryServiceScopeFlags = vi.fn();
 const resolveDefaultTicketTimeEntryService = vi.fn();
 const getClientIdForWorkItem = vi.fn();
 const getSchedulingClientById = vi.fn();
@@ -18,6 +19,7 @@ vi.mock('../src/actions/timeEntryActions', () => ({
   fetchTaxRegions: (...args: unknown[]) => fetchTaxRegions(...args),
   fetchClientTaxRateForWorkItem: (...args: unknown[]) => fetchClientTaxRateForWorkItem(...args),
   fetchScheduleEntryForWorkItem: (...args: unknown[]) => fetchScheduleEntryForWorkItem(...args),
+  fetchTimeEntryServiceScopeFlags: (...args: unknown[]) => fetchTimeEntryServiceScopeFlags(...args),
   resolveDefaultTicketTimeEntryService: (...args: unknown[]) => resolveDefaultTicketTimeEntryService(...args),
 }));
 
@@ -55,11 +57,16 @@ const ticketWorkItem: Omit<IExtendedWorkItem, 'tenant'> = {
 };
 
 function Harness({ params }: { params: InitParams }) {
-  const { entries, initializeEntries } = useTimeEntry();
+  const { entries, services, initializeEntries } = useTimeEntry();
   useEffect(() => {
     void initializeEntries(params);
   }, [initializeEntries, params]);
-  return <div data-testid="service">{entries[0]?.service_id ?? ''}</div>;
+  return (
+    <div>
+      <div data-testid="service">{entries[0]?.service_id ?? ''}</div>
+      <div data-testid="services">{JSON.stringify(services)}</div>
+    </div>
+  );
 }
 
 function renderProvider(params: InitParams) {
@@ -78,6 +85,7 @@ describe('TimeEntryProvider default ticket service', () => {
     fetchScheduleEntryForWorkItem.mockResolvedValue(null);
     getClientIdForWorkItem.mockResolvedValue('client-1');
     getSchedulingClientById.mockResolvedValue({ client_id: 'client-1', region_code: null });
+    fetchTimeEntryServiceScopeFlags.mockResolvedValue({ inScopeServiceIds: [], coversAllLabor: true });
     resolveDefaultTicketTimeEntryService.mockResolvedValue({ serviceId: 'svc-a', source: 'client' });
   });
 
@@ -168,5 +176,51 @@ describe('TimeEntryProvider default ticket service', () => {
 
     await waitFor(() => expect(screen.getByTestId('service').textContent).toBe('svc-b'));
     expect(resolveDefaultTicketTimeEntryService).not.toHaveBeenCalled();
+  });
+
+  it('tags uncovered services out of scope when the client scope is partial', async () => {
+    fetchTimeEntryServiceScopeFlags.mockResolvedValue({ inScopeServiceIds: ['svc-a'], coversAllLabor: false });
+
+    renderProvider({
+      workItem: ticketWorkItem,
+      date: new Date('2026-09-21T09:00:00.000Z'),
+      defaultStartTime: new Date('2026-09-21T09:00:00.000Z'),
+      defaultEndTime: new Date('2026-09-21T10:00:00.000Z'),
+    });
+
+    await waitFor(() => expect(screen.getByTestId('services').textContent).not.toBe('[]'));
+    const tagged = JSON.parse(screen.getByTestId('services').textContent);
+    expect(tagged.find((service: { id: string }) => service.id === 'svc-a').outOfScope).toBeFalsy();
+    expect(tagged.find((service: { id: string }) => service.id === 'svc-b').outOfScope).toBe(true);
+  });
+
+  it('keeps the picker ungrouped when the scope covers all labor', async () => {
+    fetchTimeEntryServiceScopeFlags.mockResolvedValue({ inScopeServiceIds: ['svc-a'], coversAllLabor: true });
+
+    renderProvider({
+      workItem: ticketWorkItem,
+      date: new Date('2026-09-21T09:00:00.000Z'),
+      defaultStartTime: new Date('2026-09-21T09:00:00.000Z'),
+      defaultEndTime: new Date('2026-09-21T10:00:00.000Z'),
+    });
+
+    await waitFor(() => expect(fetchTimeEntryServiceScopeFlags).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('services').textContent).not.toBe('[]'));
+    const tagged = JSON.parse(screen.getByTestId('services').textContent);
+    expect(tagged.every((service: { outOfScope?: boolean }) => service.outOfScope === undefined)).toBe(true);
+  });
+
+  it('does not query scope flags for tickets without a client', async () => {
+    getClientIdForWorkItem.mockResolvedValue(null);
+
+    renderProvider({
+      workItem: ticketWorkItem,
+      date: new Date('2026-09-21T09:00:00.000Z'),
+      defaultStartTime: new Date('2026-09-21T09:00:00.000Z'),
+      defaultEndTime: new Date('2026-09-21T10:00:00.000Z'),
+    });
+
+    await waitFor(() => expect(screen.getByTestId('services').textContent).not.toBe('[]'));
+    expect(fetchTimeEntryServiceScopeFlags).not.toHaveBeenCalled();
   });
 });

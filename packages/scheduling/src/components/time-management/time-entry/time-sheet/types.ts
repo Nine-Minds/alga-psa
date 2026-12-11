@@ -14,6 +14,12 @@ export interface Service {
   type: string;
   tax_rate_id: string | null;
   tax_percentage: number | null;
+  /**
+   * Client scope (set by the provider for tickets): the service is covered by
+   * neither a drawable hour block nor a billable hourly contract line, so the
+   * picker lists it under the lower "Out of Scope" heading.
+   */
+  outOfScope?: boolean;
 }
 
 export interface ITimeEntryWithNew extends Omit<ITimeEntry, 'tenant'> {
