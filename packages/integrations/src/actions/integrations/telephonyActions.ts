@@ -1012,6 +1012,7 @@ const EMPTY_YEASTAR_PBX: import('@alga-psa/ee-yeastar/lib').YeastarPbxState = {
   clientId: null,
   hasClientSecret: false,
   status: 'not_configured',
+  reachable: null,
   lastCheckedAt: null,
   lastError: null,
 };

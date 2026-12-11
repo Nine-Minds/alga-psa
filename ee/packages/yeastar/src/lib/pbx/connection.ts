@@ -193,6 +193,7 @@ export async function testYeastarPbxConnection(
     pbx: {
       ...config.pbx,
       status: probe.status,
+      reachable: probe.reachable,
       lastCheckedAt: new Date().toISOString(),
       lastError: probe.error,
     },

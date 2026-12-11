@@ -245,7 +245,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
       {state.pbx.status === 'error' && state.pbx.lastError && (
         <Alert id="yeastar-pbx-last-error" variant="warning">
           <AlertDescription>
-            {/^Could not reach the PBX/.test(state.pbx.lastError)
+            {state.pbx.reachable === false
               ? t('integrations.telephony.providers.yeastar.pbx.unreachable', {
                   defaultValue:
                     'AlgaPSA could not reach the PBX address. Calls still journal from the webhook, but recordings, the extension map and click-to-call need the PBX reachable from our servers.',

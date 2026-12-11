@@ -208,6 +208,7 @@ describe('Yeastar PBX credentials', () => {
       ));
     const state = await testYeastarPbxConnection(TENANT, { fetchImpl: fetchImpl as any, store });
     expect(state.pbx.status).toBe('connected');
+    expect(state.pbx.reachable).toBe(true);
     expect(state.pbx.lastError).toBeNull();
     expect(state.pbx.lastCheckedAt).toEqual(expect.any(String));
   });
@@ -226,6 +227,8 @@ describe('Yeastar PBX credentials', () => {
       }));
     const refused = await testYeastarPbxConnection(TENANT, { fetchImpl: refusing as any, store });
     expect(refused.pbx.status).toBe('error');
+    // The card tells the two apart on this flag, not on the message's wording.
+    expect(refused.pbx.reachable).toBe(true);
     expect(refused.pbx.lastError).toMatch(/errcode 10003/);
 
     store.values.clear();
@@ -234,6 +237,7 @@ describe('Yeastar PBX credentials', () => {
     });
     const timedOut = await testYeastarPbxConnection(TENANT, { fetchImpl: unreachable as any, store });
     expect(timedOut.pbx.status).toBe('error');
+    expect(timedOut.pbx.reachable).toBe(false);
     expect(timedOut.pbx.lastError).toMatch(/Could not reach the PBX/);
   });
 

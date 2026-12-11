@@ -12,6 +12,12 @@ export interface YeastarPbxConfig {
   clientId: string | null;
   clientSecretRef: string | null;
   status: YeastarPbxStatus;
+  /**
+   * Whether the PBX answered the last probe at all: false means AlgaPSA could
+   * not reach the address, which is a different fix for the admin than
+   * credentials the PBX refused. Null before the first test.
+   */
+  reachable: boolean | null;
   lastCheckedAt: string | null;
   lastError: string | null;
 }
@@ -53,6 +59,7 @@ export function defaultYeastarPbxConfig(): YeastarPbxConfig {
     clientId: null,
     clientSecretRef: null,
     status: 'not_configured',
+    reachable: null,
     lastCheckedAt: null,
     lastError: null,
   };
@@ -83,6 +90,7 @@ function parsePbx(raw: unknown): YeastarPbxConfig {
     clientId: str(value.clientId),
     clientSecretRef: str(value.clientSecretRef),
     status: status === 'connected' || status === 'error' ? status : 'not_configured',
+    reachable: typeof value.reachable === 'boolean' ? value.reachable : null,
     lastCheckedAt: str(value.lastCheckedAt),
     lastError: str(value.lastError),
   };
