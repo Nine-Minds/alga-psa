@@ -14,7 +14,7 @@ import { createClient, createTenant, createUser } from '../../../test-utils/test
  * handed: the client side gets `recipient.isInternal = false`, the client template where one
  * exists and client-safe variables only; staff get `true` and the whole context.
  */
-type Sent = { to: string; template: string; context: any; notificationSubtypeId?: number };
+type Sent = { to: string; template: string; context: any; notificationSubtypeId?: number; quotedComment?: any };
 const sent: Sent[] = [];
 let testDb: Knex;
 
@@ -31,7 +31,8 @@ vi.mock('../../lib/db', async (importOriginal) => ({
 vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/notifications/sendEventEmail')>()),
   sendEventEmail: vi.fn(async (params: Sent) => {
-    sent.push({ to: params.to, template: params.template, context: params.context, notificationSubtypeId: params.notificationSubtypeId });
+    sent.push({ to: params.to, template: params.template, context: params.context,
+      notificationSubtypeId: params.notificationSubtypeId, quotedComment: params.quotedComment });
   }),
 }));
 
@@ -305,5 +306,45 @@ describe('ticket email audience split (integration)', () => {
     });
     expect(mailTo(CONTACT_EMAIL).context.ticket.closedBy).not.toBe('');
     expectTicketVariablesPreserved();
+  });
+
+  /** A resolution on `ticketId`, written by the desk's own agent. */
+  async function resolution(target: Desk, ticketId: string, text: string, isInternal: boolean, createdAt: Date): Promise<string> {
+    const created = await testDb.transaction((trx) => TicketModel.createComment({
+      ticket_id: ticketId, content: note(text), author_type: 'internal', author_id: target.author,
+      is_internal: isInternal, is_resolution: true,
+    } as any, target.tenant, trx));
+    await tenantDb(testDb, target.tenant).table('comments')
+      .where({ comment_id: created.comment_id }).update({ created_at: createdAt });
+    return created.comment_id;
+  }
+
+  /**
+   * Which resolution a close email quotes decides which files are prepared for its recipient, so
+   * the quoted comment has to follow the content split: the latest resolution of any visibility
+   * for staff, the latest client-visible one for everyone outside. The swap of an out-of-scope
+   * seat technician onto that client-safe rendering is covered by the subscriber unit suite, which
+   * owns the co-managed seat fixture.
+   */
+  it('ticket closed: staff quote the internal resolution, the client side only the client-visible one', async () => {
+    const ticketId = await desk.createTicket();
+    const clientVisible = await resolution(desk, ticketId, 'AUDIENCE-CLIENT-RESOLUTION', false, new Date(Date.now() - 60_000));
+    const internal = await resolution(desk, ticketId, 'AUDIENCE-INTERNAL-RESOLUTION', true, new Date());
+
+    await runWithTenant(desk.tenant, () => handlers.handleTicketClosed(event(desk.tenant, 'TICKET_CLOSED', ticketId, {
+      userId: desk.author, actorUserId: desk.author, actorType: 'USER',
+    })));
+
+    for (const staff of [ASSIGNEE_EMAIL, STAFF_WATCHER_EMAIL]) {
+      const mail = mailTo(staff);
+      expect(mail.quotedComment, staff).toEqual({ ticketId, commentId: internal, contextTarget: 'ticket.resolution' });
+      expect(mail.context.ticket.resolution, staff).toContain('AUDIENCE-INTERNAL-RESOLUTION');
+    }
+    for (const outside of [CONTACT_EMAIL, OUTSIDE_WATCHER_EMAIL]) {
+      const mail = mailTo(outside);
+      expect(mail.quotedComment, outside).toEqual({ ticketId, commentId: clientVisible, contextTarget: 'ticket.resolution' });
+      expect(mail.context.ticket.resolution, outside).toContain('AUDIENCE-CLIENT-RESOLUTION');
+      expect(JSON.stringify(mail.context), outside).not.toContain('AUDIENCE-INTERNAL-RESOLUTION');
+    }
   });
 });
