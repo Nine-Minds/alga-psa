@@ -104,6 +104,11 @@ Accounting systems check each invoice line as quantity × unit price = amount (Q
 - **Price precision per target:** QuickBooks Online 7 decimals, QuickBooks Desktop IIF 5, QuickBooks CSV 7, Xero API 4, Xero CSV 4. Xero invoice create and update requests send `?unitdp=4` so Xero accepts 4-decimal unit amounts. Line amounts stay at 2 decimals everywhere. Only repriced lines use the extra precision; every other line keeps the standard 2-decimal price formatting. The CSV and IIF precisions have not yet been verified against the real importers. See `docs/plans/2026-11-24-accounting-export-seat-quantities.md` for the precision matrix, the rounding rules and the outstanding manual checks.
 - **QuickBooks Desktop item default price.** When an export creates a new item for a repriced line, the item's `PRICE` is the current `service_prices` rate in the invoice currency (blank when there is none). It is not the prorated invoice price, and it is not the catalog's primary-currency `default_rate`. This replaces Desktop's earlier exact-match-only seat quantity patch.
 
+### Fixed-Plan Member Descriptions (all adapters)
+Fixed-plan charge expansion uses the same persisted `bundle_presentation` component for description and seat-pricing decisions. Unit-priced members export with the component's invoice-time service name; bundle-priced members retain the saved parent description. New snapshots record `hasDescriptionOverride` from the contract line's invoice description when generated, and an override keeps the saved parent text even if the contract is later edited. Exports never consult current contract configuration or catalog names for these descriptions.
+
+Older snapshots without override status, missing components, or blank component names conservatively retain the saved parent description. No historical backfill is performed. Invoice rendering is unchanged.
+
 ### QuickBooks Online Adapter Highlights
 - Transforms canonical batches into QBO invoice DTOs using `QboClientService`.
 - Resolves service, tax, and payment term mappings through the generic resolver and persists SyncToken metadata (stored in mapping `metadata`).

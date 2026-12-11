@@ -61,13 +61,13 @@ describe('buildBundleSnapshot', () => {
     serviceNames: new Map([['ws', 'Workstations'], ['srv', 'Servers'], ['gone', 'Old backup']]),
   };
   it('records no_prior_period on the first invoice', () => {
-    const snap = buildBundleSnapshot({ subtitle: ' sub ', details, previousPeriod: null });
+    const snap = buildBundleSnapshot({ subtitle: ' sub ', invoiceLineDescription: null, details, previousPeriod: null });
     expect(snap.subtitle).toBe('sub');
     expect(snap.components.every((c) => c.comparison === 'no_prior_period' && c.previousQuantity === null)).toBe(true);
     expect(snap.components.map((c) => c.name)).toEqual(['Workstations', 'Servers', 'SOC']);
   });
   it('computes previous quantities, treats new services as 0 and adds removed services at 0', () => {
-    const snap = buildBundleSnapshot({ subtitle: null, details, previousPeriod });
+    const snap = buildBundleSnapshot({ subtitle: null, invoiceLineDescription: null, details, previousPeriod });
     const by = Object.fromEntries(snap.components.map((c) => [c.serviceId, c]));
     expect(by.ws.previousQuantity).toBe(46);
     expect(by.new.previousQuantity).toBe(0);
@@ -79,12 +79,22 @@ describe('buildBundleSnapshot', () => {
     expect(built.components.some((c) => 'unitPrice' in c || 'total' in c)).toBe(false);
   });
   it('keeps raw unclamped quantities', () => {
-    const snap = buildBundleSnapshot({ subtitle: null, details: [detail('x', 'a', 'A', 0, 'bundle', '2026-01-01'), detail('y', 'b', 'B', null, 'bundle', '2026-01-02')], previousPeriod: null });
+    const snap = buildBundleSnapshot({ subtitle: null, invoiceLineDescription: null, details: [detail('x', 'a', 'A', 0, 'bundle', '2026-01-01'), detail('y', 'b', 'B', null, 'bundle', '2026-01-02')], previousPeriod: null });
     expect(snap.components.map((c) => c.quantity)).toEqual([0, null]);
   });
+  it.each([['Antivirus seats', true], [null, false], [' ', false]])(
+    'records invoice-time override status for %s',
+    (invoiceLineDescription, hasDescriptionOverride) => {
+      const snap = buildBundleSnapshot({
+        subtitle: null, invoiceLineDescription, details, previousPeriod: null,
+      });
+      expect(snap.hasDescriptionOverride).toBe(hasDescriptionOverride);
+    },
+  );
   it('splits per period when quantities differ and compares with the preceding period', () => {
     const snap = buildBundleSnapshot({
       subtitle: null,
+      invoiceLineDescription: null,
       previousPeriod: { quantitiesByServiceId: new Map([['ws', 40], ['srv', 6]]), serviceNames: new Map() },
       details: [
         detail('a1', 'ws', 'Workstations', 42, 'bundle', '2026-01-01', P1),
@@ -102,7 +112,7 @@ describe('buildBundleSnapshot', () => {
 
 describe('buildBundleComponents pricing', () => {
   it('sets totals from allocated amounts and unit rates only for unit services', () => {
-    const snap = buildBundleSnapshot({ subtitle: null, previousPeriod: null, details: [detail('d1', 'ws', 'Workstations', 10, 'unit', '2026-01-01'), detail('d2', 'srv', 'Servers', 2, 'bundle', '2026-01-02')] });
+    const snap = buildBundleSnapshot({ subtitle: null, invoiceLineDescription: null, previousPeriod: null, details: [detail('d1', 'ws', 'Workstations', 10, 'unit', '2026-01-01'), detail('d2', 'srv', 'Servers', 2, 'bundle', '2026-01-02')] });
     const built = buildBundleComponents(snap, { includePricing: true, amounts: { d1: { allocated_amount: 5000, rate: 500 }, d2: { allocated_amount: 1234, rate: 617 } } })!;
     expect(built.components[0]).toMatchObject({ total: 5000, unitPrice: 500 });
     expect(built.components[1].total).toBe(1234);

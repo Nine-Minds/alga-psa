@@ -97,6 +97,7 @@ export async function buildPreviewFixedBundles(
       total: lineCharges.reduce((sum, charge) => sum + (Number(charge.allocated_amount ?? charge.total) || 0), 0),
       snapshot: buildBundleSnapshot({
         subtitle: line?.invoice_line_subtitle ?? null,
+        invoiceLineDescription: line?.invoice_line_description ?? null,
         previousPeriod: previous.get(lineId) ?? null,
         details,
       }),
