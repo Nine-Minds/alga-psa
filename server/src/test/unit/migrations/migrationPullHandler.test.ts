@@ -405,6 +405,13 @@ describe('migration_pull: the pulling phase', () => {
     expect(state.credentials).toEqual([API_KEY]);
   });
 
+  /**
+   * The idle watch aborts the signal a cancel also aborts, so a puller cannot
+   * tell the two apart and both shipped ones answer with the cancellation —
+   * `source_pull_failed`, "The pull was cancelled" — or with
+   * `source_unreachable` if a request was in flight. The operator did not
+   * cancel and the source is reachable, so the watch names its own outcome.
+   */
   it('fails as stalled when nothing is stored for the idle period', async () => {
     vi.useFakeTimers();
     const { PULL_IDLE_MS } = await import('@alga-psa/jobs/handlers/migrationPullHandler');
@@ -412,15 +419,39 @@ describe('migration_pull: the pulling phase', () => {
       pull: async (_options, _sink, context) => {
         // A source that accepted the connection and then went quiet.
         await vi.advanceTimersByTimeAsync(PULL_IDLE_MS + 60_000);
-        if (context.signal.aborted) throw new PullError('source_pull_stalled', 'The source stopped sending data');
+        // What a real puller raises on an aborted signal, cancel or not.
+        if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
         throw new Error('the idle watch did not fire');
       },
     });
     const pending = run('pull');
-    await pending;
+    await expect(pending).rejects.toMatchObject({ code: 'source_pull_stalled' });
     vi.useRealTimers();
 
     expect(hoisted.job.state).toBe('failed');
+    expect(hoisted.job.failure_code).toBe('source_pull_stalled');
+    expect(String(hoisted.job.error)).not.toMatch(/cancelled/i);
+    // Worth resuming from the checkpoint, so the runner is asked to retry.
+    expect(progress().retryable).toBe(true);
+  });
+
+  it('fails as stalled when a request was still in flight', async () => {
+    vi.useFakeTimers();
+    const { PULL_IDLE_MS } = await import('@alga-psa/jobs/handlers/migrationPullHandler');
+    fakePuller({
+      pull: async (_options, _sink, context) => {
+        await vi.advanceTimersByTimeAsync(PULL_IDLE_MS + 60_000);
+        // The other shape: `undici` aborts the request, and the HTTP client
+        // reads that as a source that did not answer in time.
+        if (context.signal.aborted) {
+          throw new PullError('source_unreachable', 'The source did not answer in time: aborted', { retryable: true });
+        }
+        throw new Error('the idle watch did not fire');
+      },
+    });
+    await expect(run('pull')).rejects.toMatchObject({ code: 'source_pull_stalled' });
+    vi.useRealTimers();
+
     expect(hoisted.job.failure_code).toBe('source_pull_stalled');
   });
 

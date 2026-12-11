@@ -263,10 +263,14 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       let result;
       try {
         result = await puller.pull(connection, options, sink, context);
+      } catch (error) {
+        if (idle.stalled()) throw stalledPull();
+        throw error;
       } finally {
         idle.stop();
       }
 
+      if (idle.stalled()) throw stalledPull();
       if (controller.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
       const parts = sink.storedParts();
       await completePull(knex, tenantId, userId, migrationJobId, parts, result.feeds, context, result.address ?? null);
@@ -470,16 +474,36 @@ function pullContext(options: PullContextOptions): PullContext & { lastProgressA
   };
 }
 
+/**
+ * FR25's failure, named by the watch that caused it.
+ *
+ * The idle watch aborts the same signal a cancel does, so every puller answers
+ * it the only way it can — as a cancellation, or as an unreachable source if a
+ * request was in flight. Both are untrue and both point the operator at the
+ * wrong thing: nobody cancelled, and the source is reachable, it just stopped
+ * talking. Only the watch knows that, so only the watch says it.
+ */
+function stalledPull(): PullError {
+  return new PullError(
+    'source_pull_stalled',
+    `The source sent nothing for ${Math.round(PULL_IDLE_MS / 60_000)} minutes, so the pull was stopped`,
+    { retryable: true },
+  );
+}
+
 /** Abort a pull the source has told nothing for the idle period (FR25). */
 function watchForIdleness(
   context: { lastProgressAt: () => number },
   controller: AbortController,
-): { stop: () => void } {
+): { stop: () => void; stalled: () => boolean } {
+  let stalled = false;
   const timer = setInterval(() => {
-    if (Date.now() - context.lastProgressAt() > PULL_IDLE_MS) controller.abort();
+    if (Date.now() - context.lastProgressAt() <= PULL_IDLE_MS) return;
+    stalled = true;
+    controller.abort();
   }, Math.min(PULL_IDLE_MS, 60 * 1000));
   timer.unref?.();
-  return { stop: () => clearInterval(timer) };
+  return { stop: () => clearInterval(timer), stalled: () => stalled };
 }
 
 /**
