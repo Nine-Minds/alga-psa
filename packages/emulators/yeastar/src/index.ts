@@ -6,7 +6,7 @@ import { wire } from './wire';
 const yeastarEmulator: EmulatorPackage<YeastarEmulatorCore> = {
   id: 'yeastar',
   displayName: 'Yeastar P-Series',
-  defaultPort: 4110,
+  defaultPort: 4120,
   createCore: (env) => new YeastarEmulatorCore(env),
   wire,
   register,

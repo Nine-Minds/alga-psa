@@ -1,7 +1,7 @@
 /**
  * Deny-by-default gate for the one Yeastar emulator override: an `http://`
  * PBX base URL. Real P-Series PBXs are always HTTPS; only the local emulator
- * on localhost:4110 is plain HTTP, and production is a hard second lock.
+ * on localhost:4120 is plain HTTP, and production is a hard second lock.
  */
 const ENABLED_VALUES = new Set(['true', '1']);
 

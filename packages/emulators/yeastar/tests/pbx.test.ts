@@ -309,7 +309,7 @@ describe('Yeastar emulator — Webhook Event Push', () => {
 });
 
 describe('Yeastar emulator registration', () => {
-  it('T010: build-image.sh, compose.yml and the README register yeastar on 4110', () => {
+  it('T010: build-image.sh, compose.yml and the README register yeastar on 4120', () => {
     // The suite depends on this package, so leaving it out of build-image.sh
     // breaks the container the README tells people to run; and the README is
     // the only place that names YEASTAR_EMULATOR_MODE and the port together.
@@ -318,9 +318,12 @@ describe('Yeastar emulator registration', () => {
     const compose = fs.readFileSync(path.join(dir, 'compose.yml'), 'utf8');
     const readme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8');
     expect(buildImage).toMatch(/PACKAGES=\([^)]*\byeastar\b/);
-    expect(compose).toContain('4110:4110');
+    expect(compose).toContain('4120:4120');
     expect(readme).toContain('@alga-psa/emulator-yeastar');
-    expect(readme).toContain('4110');
+    // Action1 holds 4110, so pin the port to the yeastar row: a bare '4120'
+    // would pass on a neighbour's port.
+    expect(readme).toContain('`@alga-psa/emulator-yeastar` | 4120');
+    expect(readme).toContain('http://localhost:4120');
     expect(readme).toContain('YEASTAR_EMULATOR_MODE=true');
   });
 });

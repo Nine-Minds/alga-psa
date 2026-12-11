@@ -3,7 +3,7 @@ description: >-
   The Yeastar P-Series walk, end to end against a running AlgaPSA: an API
   application the Open API accepts, two extensions whose emails match internal
   users, and a recorded inbound call. Enable Yeastar in Settings → Integrations
-  → Telephony with Base URL http://localhost:4110, Client ID algasim-yeastar
+  → Telephony with Base URL http://localhost:4120, Client ID algasim-yeastar
   and Client Secret algasim-yeastar-secret (the app needs
   YEASTAR_EMULATOR_MODE=true to accept a plain-HTTP PBX), press Test — the
   extension map fills — then fill the `yeastar/configure` step below in with

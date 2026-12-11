@@ -57,7 +57,7 @@ describe('emulator suite', () => {
     const yeastar = SUITE_EMULATORS.find((emulator) => emulator.id === 'yeastar')!;
     expect(typeof yeastar.wire).toBe('function');
     expect(yeastar.serve).toBeUndefined();
-    expect(yeastar.defaultPort).toBe(4110);
+    expect(yeastar.defaultPort).toBe(4120);
   });
 
   it('runs the bundled scenarios end to end', async () => {

@@ -120,7 +120,7 @@ describe('validateYeastarPbxBaseUrl', () => {
 
   it('T004: allows http only under the emulator override', () => {
     process.env.YEASTAR_EMULATOR_MODE = 'true';
-    expect(validateYeastarPbxBaseUrl('http://localhost:4110')).toEqual({ ok: true, baseUrl: 'http://localhost:4110' });
+    expect(validateYeastarPbxBaseUrl('http://localhost:4120')).toEqual({ ok: true, baseUrl: 'http://localhost:4120' });
   });
 });
 

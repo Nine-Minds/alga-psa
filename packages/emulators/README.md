@@ -30,7 +30,7 @@ This starts every emulator on its default port and the console at
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
 | `action1` | `@alga-psa/emulator-action1` | 4110 | Action1 v3 API (`/api/3.0`): client-credentials token grant, organizations, managed endpoints with `from`/`limit` paging and the `fields=` gate on update and vulnerability counts, installed software, remote sessions, and the ETP-protected automation endpoint. Comes up with a seeded MSP fleet |
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
-| `yeastar` | `@alga-psa/emulator-yeastar` | 4110 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
+| `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
@@ -70,7 +70,7 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Webhooks | Point the integration's webhook/notification URL at `http://localhost:4030/<any path>` |
 | SMTP | Configure the SMTP provider with host `localhost`, port `4040`, no TLS |
 | 3CX | `THREECX_EMULATOR_MODE=true`, then enter `http://localhost:4070` as the PBX base URL on the 3CX integration card |
-| Yeastar | `YEASTAR_EMULATOR_MODE=true`, then enter `http://localhost:4110` as the PBX base URL on the Yeastar integration card. Webhook Event Push goes outbound: name your app's base URL, tenant slug and the card's signing secret with `action yeastar configure` (see [Yeastar P-Series](#yeastar-p-series)) |
+| Yeastar | `YEASTAR_EMULATOR_MODE=true`, then enter `http://localhost:4120` as the PBX base URL on the Yeastar integration card. Webhook Event Push goes outbound: name your app's base URL, tenant slug and the card's signing secret with `action yeastar configure` (see [Yeastar P-Series](#yeastar-p-series)) |
 | Level | `LEVELIO_API_BASE_URL=http://localhost:4080`, then save `algasim-level-key` as the Level API key. Webhooks and automations go outbound: register their target URL in the emulator (see [Level](#level)) |
 | Action1 | `ACTION1_API_BASE_URL=http://localhost:4110`, then connect with client id `algasim-action1-client` and secret `algasim-action1-secret` on any region. The variable is server-environment only; with it unset Alga reaches nothing but the five fixed https action1.com origins (see [Action1](#action1)) |
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
@@ -572,7 +572,7 @@ shows up in `pbx-contacts`.
 
 ### Yeastar P-Series
 
-The `yeastar` emulator plays both sides of the integration on port 4110.
+The `yeastar` emulator plays both sides of the integration on port 4120.
 
 **Open API (server).** AlgaPSA's PBX client dials these. Every route needs a
 `User-Agent` header — the real PBX answers 403 without one — and everything
@@ -629,7 +629,7 @@ production, where the flag is ignored). With it set:
 ```bash
 algasim seed yeastar pbx-app   -p '{"clientId":"algasim-yeastar","clientSecret":"algasim-yeastar-secret"}'
 algasim seed yeastar extension -p '{"number":"1000","email":"<an Alga user email>","callerIdName":"Ada Byron"}'
-# On the Yeastar card: PBX base URL http://localhost:4110, client id/secret as seeded,
+# On the Yeastar card: PBX base URL http://localhost:4120, client id/secret as seeded,
 # then Test connection — the extension map fills and 1000 maps to that user.
 algasim action yeastar configure -p '{"baseUrl":"http://localhost:3000","tenantSlug":"…","signingSecret":"…"}'
 algasim action yeastar send-call-state -p '{"extension":"1000","memberStatus":"ALERT","callerNumber":"+15550001111"}'
