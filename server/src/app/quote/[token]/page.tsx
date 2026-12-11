@@ -8,6 +8,7 @@ import {
   resolveQuoteRecipientLocale,
 } from '@alga-psa/billing/services';
 import { PublicQuoteReview } from '@alga-psa/client-portal/components';
+import { generateBrandingStyles } from '@alga-psa/tenancy';
 import { getTenantBrandingByTenantId } from '@alga-psa/tenancy/actions/tenant-actions/getTenantBrandingByDomain';
 import {
   loadPublicQuoteResources,
@@ -40,9 +41,31 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   const knex = await getConnection(tenant);
 
   // Allow-listed projection: nothing MSP-only can reach the client bundle.
-  const view = await loadPublicQuoteView(knex, tenant, resolved.quote.quote_id);
+  // Branding is sanitized and edition-scoped by the action; it is fetched here
+  // so every tenant-resolved branch can paint the portal tokens.
+  const [view, branding] = await Promise.all([
+    loadPublicQuoteView(knex, tenant, resolved.quote.quote_id),
+    getTenantBrandingByTenantId(tenant).catch(() => null),
+  ]);
+
+  // Mirrors server/src/lib/auth/portalBranding.tsx. Inlined rather than
+  // importing that module because it pulls in the @alga-psa/tenancy/actions
+  // barrel this route otherwise avoids.
+  const brandingStyles = branding?.computedStyles || generateBrandingStyles(branding);
+  const brandingStyle = brandingStyles ? (
+    <style
+      id="server-tenant-branding-styles"
+      dangerouslySetInnerHTML={{ __html: brandingStyles }}
+    />
+  ) : null;
+
   if (!view) {
-    return <PublicQuoteOutcomeView outcome="unknown" />;
+    return (
+      <>
+        {brandingStyle}
+        <PublicQuoteOutcomeView outcome="unknown" />
+      </>
+    );
   }
 
   // View telemetry: ok only, debounced per (link, minute). Never blocks the page.
@@ -57,10 +80,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   }
 
   const { locale } = reader;
-  const [resources, branding] = await Promise.all([
-    loadPublicQuoteResources(locale),
-    getTenantBrandingByTenantId(tenant).catch(() => null),
-  ]);
+  const resources = await loadPublicQuoteResources(locale);
 
   const status = view.quote.status;
   const decidedNotice = readOnly
@@ -72,21 +92,24 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
     : null;
 
   return (
-    <PublicQuoteReview
-      quote={view.quote}
-      items={view.items}
-      locations={view.locations}
-      locale={locale}
-      resources={resources}
-      branding={{
-        name: branding?.clientName?.trim() || null,
-        logoUrl: sameOriginLogoUrl(branding?.logoUrl),
-      }}
-      pdfHref={`/api/quote/${token}/pdf`}
-      decidedNotice={decidedNotice}
-      token={token}
-      quoteFingerprint={fingerprintPublicQuoteView(view)}
-      agreement={getCurrentQuoteAgreement()}
-    />
+    <>
+      {brandingStyle}
+      <PublicQuoteReview
+        quote={view.quote}
+        items={view.items}
+        locations={view.locations}
+        locale={locale}
+        resources={resources}
+        branding={{
+          name: branding?.clientName?.trim() || null,
+          logoUrl: sameOriginLogoUrl(branding?.logoUrl),
+        }}
+        pdfHref={`/api/quote/${token}/pdf`}
+        decidedNotice={decidedNotice}
+        token={token}
+        quoteFingerprint={fingerprintPublicQuoteView(view)}
+        agreement={getCurrentQuoteAgreement()}
+      />
+    </>
   );
 }
