@@ -63,6 +63,10 @@ vi.mock('@alga-psa/auth', async () => {
     withAuthCheck: (action: any) => async (...args: any[]) => action(null, ...args),
   };
 });
+vi.mock('@alga-psa/core/capability', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  serves: vi.fn(async () => ({ served: true })),
+}));
 
 let db: Knex;
 let tenantId: string;
@@ -233,7 +237,7 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
         create: async () => { delegatedCalls += 1; return { handled: true, value: {} }; },
         update: async () => { delegatedCalls += 1; return { handled: true, value: {} }; },
       } },
-    } as any), { workItemTypes: ['ticket'] });
+    } as any), { servesCapability: 'co-managed' });
 
     const create = await asTenant(() => service.create({
       ...body(seed.ticketId, 9), approval_status: 'APPROVED',
