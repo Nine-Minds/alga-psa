@@ -169,7 +169,12 @@ export const openQuickCallClaim = withAuth(async (
       source: input.source ?? 'card',
       knex,
     });
-    return { success: true, claimId: claim.claim_id, existingTicketId: claim.ticket_id ?? null };
+    // The other order of the race: the hangup already landed and the automatic
+    // ticket exists. Point the claim at it now, so the screen opens as "add to
+    // this ticket" instead of writing a second ticket for one call.
+    const existingTicketId = claim.ticket_id
+      ?? (await adoptAutoTicketForClaim(telephony, knex, tenant, claim));
+    return { success: true, claimId: claim.claim_id, existingTicketId };
   } catch (error) {
     // A read-only (co-managed) workspace refuses the write; the form still
     // opens read-only and the ticket path will explain the refusal on save.
@@ -227,6 +232,30 @@ async function callRecordForClaim(
 }
 
 /**
+ * The ticket the automatic path already made for this claim's call, adopted by
+ * the claim so every later step re-uses it. Returns null while the call has no
+ * ticket — which is the ordinary case, the technician getting there first.
+ */
+async function adoptAutoTicketForClaim(
+  telephony: typeof import('@alga-psa/telephony'),
+  knex: any,
+  tenant: string,
+  claim: { claim_id: string } & Parameters<
+    typeof import('@alga-psa/telephony').findCallTicketForClaim
+  >[0]['claim'],
+): Promise<string | null> {
+  const found = await telephony.findCallTicketForClaim({ knex, tenantId: tenant, claim });
+  if (!found?.ticketId) return null;
+  await telephony.settleCallTicketClaim({
+    tenantId: tenant,
+    claimId: claim.claim_id,
+    ticketId: found.ticketId,
+    knex,
+  });
+  return found.ticketId;
+}
+
+/**
  * Creates (or re-uses) the ticket for a call, files the call and the notes on
  * it, logs the time, and optionally closes it — in that order, so a failure
  * late in the sequence never costs the technician the ticket they already have.
@@ -257,6 +286,14 @@ export const saveQuickCallTicket = withAuth(async (
   // Step 1 — the ticket. A claim that already carries one (a retry, a second
   // click, or the automatic ticket having won) is re-used, never duplicated.
   let ticketId = claim?.ticket_id ?? null;
+  // Asked again here, not only when the screen opened: the hangup — and with
+  // it the automatic ticket — may have landed while the technician was typing.
+  // Reading it under the call record's lock is what makes "exactly one ticket
+  // per call" true in both orders.
+  if (!ticketId && claim) {
+    ticketId = await adoptAutoTicketForClaim(telephony, knex, tenant, claim);
+  }
+  const reusingTicket = Boolean(ticketId);
   let ticketNumber: string | undefined;
   if (ticketId) {
     try {
@@ -324,8 +361,17 @@ export const saveQuickCallTicket = withAuth(async (
         knex,
       });
       if (!attached.wonRace) {
-        // The automatic ticket got there first. Say so rather than leave two
-        // tickets for one call: the notes and time go on the one that exists.
+        // Another ticket already owns this call (an abandoned claim whose
+        // deferral was re-checked, or a second technician linking it). The
+        // notes and time follow the call rather than stand alone.
+        if (!reusingTicket) {
+          logger.warn('[Telephony] A call was ticketed twice over; the later notes follow the call', {
+            tenant,
+            claimId: claim.claim_id,
+            callTicketId: attached.ticketId,
+            writtenTicketId: ticketId,
+          });
+        }
         ticketId = attached.ticketId;
       }
     }
@@ -333,7 +379,7 @@ export const saveQuickCallTicket = withAuth(async (
   }
 
   const notes = (input.description ?? '').trim();
-  if (claim && notes && claim.ticket_id && claim.ticket_id === ticketId) {
+  if (claim && notes && reusingTicket) {
     // Re-using an existing ticket: the notes belong in a comment, since the
     // description they would have seeded is already written.
     const comment = await addTicketCommentWithCache(ticketId, notes, true, false);

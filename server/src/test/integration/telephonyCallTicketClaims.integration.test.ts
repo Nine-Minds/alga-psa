@@ -45,6 +45,7 @@ import {
   autoCreateTicketForCall,
   cancelCallTicketClaim,
   findCallRecordForClaim,
+  findCallTicketForClaim,
   ingestCanonicalCall,
   listCallsOwedAnAutoTicket,
   matchCallTicketClaim,
@@ -271,6 +272,92 @@ describe('a ticket made from the wrap-up card, after the automatic one already w
     expect(attached).toEqual({ ticketId: autoTicketId, wonRace: false });
     expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(autoTicketId);
     expect(createdTickets.count).toBe(1);
+  });
+});
+
+describe('the quick screen opened after the automatic ticket already won', () => {
+  it('adopts that ticket, so the technician cannot write a second one', async () => {
+    const call = canonical();
+    const outcome = await ingest(call);
+    const tail = await autoCreateTicketForCall({
+      tenantId: tenant,
+      callRecordId: outcome.callRecordId,
+      defaults: DEFAULTS,
+      knex: db,
+    });
+    expect(tail.status).toBe('created');
+    const autoTicketId = (tail as { ticketId: string }).ticketId;
+
+    // The technician presses "New ticket" on the wrap-up card: the claim is
+    // opened only now, with no ticket of its own.
+    const claim = await openCallTicketClaim({
+      tenantId: tenant,
+      provider: PROVIDER,
+      providerCallId: call.providerCallId,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      contactId: fixture.contactId,
+      ringAt: call.startedAt,
+      knex: db,
+    });
+    expect(claim.ticket_id).toBeNull();
+
+    // What the screen asks before it writes anything: does this call already
+    // have a ticket? It does, so the screen files notes and time onto it.
+    const found = await findCallTicketForClaim({ knex: db, tenantId: tenant, claim });
+    expect(found).toEqual({ callRecordId: outcome.callRecordId, ticketId: autoTicketId });
+    expect(createdTickets.count).toBe(1);
+  });
+});
+
+describe('a call linked to a ticket that already has call history', () => {
+  it('still reaches that ticket, and the automatic ticket stands down', async () => {
+    const ticketId = await makeTicket();
+
+    // Yesterday's call from the same caller, already filed on that ticket —
+    // exactly what makes a ticket worth linking a call to.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60_000);
+    const older = await ingest(canonical({
+      startedAt: yesterday.toISOString(),
+      endedAt: new Date(yesterday.getTime() + 60_000).toISOString(),
+    }));
+    await attachClaimTicketToCall({
+      tenantId: tenant,
+      callRecordId: older.callRecordId,
+      ticketId,
+      knex: db,
+    });
+
+    // Today's call: the agent picks that ticket on the card while the phone is
+    // still ringing, which settles a claim straight onto it.
+    const ringAt = new Date();
+    const claim = await openCallTicketClaim({
+      tenantId: tenant,
+      provider: PROVIDER,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      contactId: fixture.contactId,
+      ringAt: ringAt.toISOString(),
+      knex: db,
+    });
+    await settleCallTicketClaim({ tenantId: tenant, claimId: claim.claim_id, ticketId, knex: db });
+
+    const outcome = await ingest(canonical({
+      startedAt: new Date(ringAt.getTime() + 15_000).toISOString(),
+      endedAt: new Date(ringAt.getTime() + 95_000).toISOString(),
+    }));
+    expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(ticketId);
+
+    const tail = await autoCreateTicketForCall({
+      tenantId: tenant,
+      callRecordId: outcome.callRecordId,
+      defaults: DEFAULTS,
+      knex: db,
+    });
+    expect(tail).toEqual({ status: 'skipped', reason: 'already_ticketed' });
+    expect(createdTickets.count).toBe(0);
   });
 });
 

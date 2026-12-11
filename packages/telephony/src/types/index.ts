@@ -100,6 +100,12 @@ export interface TelephonyCallRecordRow {
   match_candidates: CallMatchCandidate[];
   interaction_id: string | null;
   ticket_id: string | null;
+  /**
+   * Where this call stands with the automatic ticket: null (nothing owed or
+   * nothing to say), 'deferred' (a technician is writing one by hand),
+   * 'done', or 'skipped'.
+   */
+  auto_ticket_state: 'deferred' | 'done' | 'skipped' | null;
   raw: Record<string, unknown>;
   artifact_status: CallArtifactStatus;
   artifact_fetch_attempts: number;

@@ -264,6 +264,28 @@ export function claimMatchesCall(
   return Math.abs(ringAt - startedAt) <= windowMs ? 'number' : null;
 }
 
+/**
+ * Has this claim already been filed on a call?
+ *
+ * Asked of the calls that carry the claim's ticket. Only a call the claim
+ * itself matches counts: a ticket the technician linked the call to usually has
+ * call history of its own already, and treating *any* of it as proof would make
+ * the claim invisible to ingestion — the automatic ticket would then add a
+ * second one and the call would never reach the ticket the technician chose.
+ * The calls that do count are the same caller inside the claim's window, which
+ * is what stops the next call from that number from being filed on this one's
+ * ticket.
+ */
+export function claimAlreadyFiled(
+  claim: Pick<
+    CallTicketClaimRow,
+    'provider' | 'provider_call_id' | 'phone_number_e164' | 'ring_at' | 'created_at'
+  >,
+  calls: readonly ClaimCallFacts[],
+): boolean {
+  return calls.some((call) => claimMatchesCall(claim, call) !== null);
+}
+
 /** A pending claim whose window has closed no longer suppresses anything. */
 function claimIsLive(claim: CallTicketClaimRow, now: Date): boolean {
   if (claim.status !== 'pending') return true;
@@ -327,14 +349,38 @@ export async function matchCallTicketClaim(
         .first('call_record_id');
       if (otherCall) continue;
     }
-    // Consumed once. A claim whose ticket is already on a call record has done
-    // its job; without this, two calls from one number minutes apart would both
-    // be filed on the ticket the technician wrote for the first.
+    // Consumed once: a claim already filed on one call must not be filed on the
+    // next one from the same number. Only a call the claim itself matches is
+    // proof of that — a ticket the agent linked this call to may have older
+    // call history, and counting that would hide the claim from ingestion.
     if (row.ticket_id) {
-      const already = await db.table('telephony_call_records')
+      const filedOn: Array<{
+        provider: string;
+        provider_call_id: string | null;
+        caller_number_e164: string | null;
+        callee_number_e164: string | null;
+        started_at: string | Date | null;
+      }> = await db.table('telephony_call_records')
         .where({ ticket_id: row.ticket_id })
-        .first('call_record_id');
-      if (already) continue;
+        .orderBy('created_at', 'desc')
+        .limit(10)
+        .select(
+          'provider',
+          'provider_call_id',
+          'caller_number_e164',
+          'callee_number_e164',
+          'started_at',
+        );
+      const consumed = claimAlreadyFiled(
+        row,
+        filedOn.map((record) => ({
+          provider: record.provider,
+          providerCallId: record.provider_call_id,
+          phoneNumbers: [record.caller_number_e164, record.callee_number_e164],
+          startedAt: record.started_at,
+        })),
+      );
+      if (consumed) continue;
     }
     candidates.push(row);
   }
@@ -371,7 +417,7 @@ export async function findCallRecordForClaim(input: {
     const exact = await db.table('telephony_call_records')
       .where({ provider: claim.provider, provider_call_id: claim.provider_call_id })
       .first('call_record_id');
-    if (exact) return exact;
+    if (exact) return { call_record_id: exact.call_record_id };
   }
   if (!claim.phone_number_e164) return null;
 
@@ -412,6 +458,38 @@ export async function findCallRecordForClaim(input: {
     if (match) return { call_record_id: row.call_record_id };
   }
   return null;
+}
+
+/**
+ * The ticket already on this claim's journaled call, if there is one.
+ *
+ * This is the other order of the race: the hangup landed first, the automatic
+ * ticket was created, and only then did the technician ask for the quick
+ * screen. Without this read they would write a second ticket for one call —
+ * the thing claims exist to prevent.
+ *
+ * Read under the record's lock, so a tail that is mid-creation is waited out
+ * rather than read as "no ticket yet".
+ */
+export async function findCallTicketForClaim(input: {
+  knex: any;
+  tenantId: string;
+  claim: Pick<
+    CallTicketClaimRow,
+    'provider' | 'provider_call_id' | 'phone_number_e164' | 'ring_at' | 'created_at'
+  >;
+}): Promise<{ callRecordId: string; ticketId: string | null } | null> {
+  const record = await findCallRecordForClaim(input);
+  if (!record) return null;
+  const locked = await tenantDb(input.knex, input.tenantId)
+    .table('telephony_call_records')
+    .where({ call_record_id: record.call_record_id })
+    .forUpdate()
+    .first('call_record_id', 'ticket_id');
+  return {
+    callRecordId: record.call_record_id,
+    ticketId: (locked?.ticket_id as string | null | undefined) ?? null,
+  };
 }
 
 /**

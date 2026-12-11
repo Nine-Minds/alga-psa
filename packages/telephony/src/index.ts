@@ -52,9 +52,11 @@ export type { IngestCanonicalCallInput, IngestCanonicalCallOutcome } from './ser
 export {
   attachClaimTicketToCall,
   cancelCallTicketClaim,
+  claimAlreadyFiled,
   claimMatchesCall,
   expireCallTicketClaims,
   findCallRecordForClaim,
+  findCallTicketForClaim,
   getCallTicketClaim,
   listCallsOwedAnAutoTicket,
   matchCallTicketClaim,

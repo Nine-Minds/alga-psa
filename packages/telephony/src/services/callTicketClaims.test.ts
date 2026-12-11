@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  claimAlreadyFiled,
   claimMatchesCall,
   CLAIM_CALL_WINDOW_MS,
   MANUAL_CALL_PROVIDER,
@@ -83,5 +84,40 @@ describe('claimMatchesCall', () => {
   it('needs a number and a start time to match on the number', () => {
     expect(claimMatchesCall(claim({ phone_number_e164: null }), call)).toBeNull();
     expect(claimMatchesCall(claim(), { ...call, startedAt: null })).toBeNull();
+  });
+});
+
+describe('claimAlreadyFiled', () => {
+  const linkClaim = claim({ ticket_id: 'ticket-1', status: 'linked' });
+
+  it('does not count the chosen ticket’s older call history', () => {
+    // "Link this call to that ticket" is the common case, and a ticket worth
+    // linking to usually has calls on it already. Counting those as proof
+    // would hide the claim from ingestion: the automatic ticket would add a
+    // second one and this call would never reach the ticket the agent chose.
+    expect(
+      claimAlreadyFiled(linkClaim, [
+        {
+          provider: '3cx',
+          providerCallId: 'yesterday',
+          phoneNumbers: ['+15551234567', null],
+          startedAt: '2026-12-10T09:00:00.000Z',
+        },
+        {
+          provider: '3cx',
+          providerCallId: 'another-caller',
+          phoneNumbers: ['+15559999999', null],
+          startedAt: '2026-12-11T09:00:05.000Z',
+        },
+      ]),
+    ).toBe(false);
+  });
+
+  it('counts the call it was already filed on, so the next call is not filed too', () => {
+    expect(claimAlreadyFiled(linkClaim, [call])).toBe(true);
+  });
+
+  it('is false with nothing filed at all', () => {
+    expect(claimAlreadyFiled(linkClaim, [])).toBe(false);
   });
 });
