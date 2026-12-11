@@ -44,7 +44,10 @@
       "resume": "Unable to resume the timer.",
       "discard": "Unable to discard the timer.",
       "alreadyOpen": "You already have a timer open. Stop or discard it first.",
-      "sheetLocked": "This time sheet is submitted or approved, so time can't be added. The timer is paused with your time intact."
+      "sheetLocked": "This time sheet is submitted or approved, so time can't be added. The timer is paused with your time intact.",
+      "boardDisabled": "The timer is turned off for this ticket's board.",
+      "workItemNotFound": "This ticket or task could not be found. It may have been deleted.",
+      "offline": "Unable to start the timer. Check your connection and try again."
     },
     "chip": {
       "start": "Start timer",
@@ -62,6 +65,13 @@
       "pause": "Pause timer",
       "resume": "Resume timer",
       "accessibilityPaused": "Timer paused on {{title}}"
+    },
+    "workItemPicker": {
+      "title": "Start timer on",
+      "search": "Search tickets and tasks",
+      "searchTickets": "Search tickets",
+      "empty": "No open tickets or tasks found.",
+      "loadError": "Unable to load tickets and tasks."
     },
     "servicePicker": {
       "title": "Pick a service",

@@ -2,6 +2,7 @@ import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { reverseCreditApplicationsForInvoice } from './creditReversal';
+import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
 import { suppressPrepaidReplenishmentForVoidedInvoice } from './prepaidAutoReplenishment';
 import { voidHourBlocksForVoidedInvoice } from '../services/prepaidBlockLifecycleService';
 import {
@@ -215,10 +216,10 @@ export async function voidInvoiceLocally(
     // Consumed-credit re-check under lock: queues behind an in-flight
     // application (lock order invoice row, then credit rows).
     if (creditIssuanceTxns.length > 0) {
-      const lockedCreditRows = await tenantDb(trx, tenant).table('credit_tracking')
-        .whereIn('transaction_id', creditIssuanceTxns.map((t: any) => t.transaction_id))
-        .forUpdate()
-        .select('amount', 'remaining_amount');
+      const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
+        tenantDb(trx, tenant).table('credit_tracking')
+          .whereIn('transaction_id', creditIssuanceTxns.map((t: any) => t.transaction_id))
+      ).select('amount', 'remaining_amount');
 
       const consumedUnderLock = lockedCreditRows.some(
         (row: any) => Number(row.remaining_amount) < Number(row.amount)

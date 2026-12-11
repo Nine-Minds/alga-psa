@@ -12,14 +12,29 @@ vi.mock('@alga-psa/storage/StorageService', () => {
   };
 });
 
-vi.mock('../lib/documentPermissions', () => ({
+vi.mock('@alga-psa/documents/lib/documentPermissions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/documents/lib/documentPermissions')>()),
+  // Target policy is exercised by documentAssociationCrossClient.integration.test.ts.
+  areDocumentUploadTargetsAuthorized: vi.fn(async () => true),
+  canUploadDocument: vi.fn(async () => true),
+}));
+
+vi.mock('@shared/lib/documentProductReadScope', () => ({
   applyDocumentProductReadScope: vi.fn(),
+}));
+vi.mock('../lib/documentPermissions', () => ({
   canReadDocument: vi.fn(async () => true),
   canReadTicketDocuments: vi.fn(async () => true),
   canUploadDocument: vi.fn(async () => true),
 }));
+vi.mock('../../../../packages/documents/src/lib/documentPermissions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../packages/documents/src/lib/documentPermissions')>()),
+  areDocumentUploadTargetsAuthorized: vi.fn(async () => true),
+  canUploadDocument: vi.fn(async () => true),
+}));
 
 vi.mock('@shared/lib/documentAuthorization', () => ({
+  isDocumentFieldRedacted: (document: object, field: string) => !Object.prototype.hasOwnProperty.call(document, field),
   authorizeAndRedactDocumentsForAction: async (_trx: unknown, _tenant: string, _user: unknown, documents: unknown[]) => documents,
 }));
 
@@ -30,7 +45,7 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (importOrigin
   isDocumentAssociationCreateAllowed: isDocumentAssociationCreateAllowedMock,
 }));
 
-vi.mock('../lib/meetingDocumentAdmission', () => ({
+vi.mock('@shared/lib/meetingDocumentAdmission', () => ({
   admitMeetingDocumentsForBrowser: async (_trx: unknown, _tenant: string, _user: unknown, documents: unknown[]) => ({ documents }),
 }));
 
@@ -227,11 +242,25 @@ describe('uploadDocument', () => {
     expect(documentAssociationCreateMock).not.toHaveBeenCalled();
   });
 
+  it('rejects a comment attachment before upload when the user cannot write to project tasks', async () => {
+    hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'project_task');
+    const formData = new FormData();
+    formData.set('file', new File(['image'], 'example.png', { type: 'image/png' }));
+    formData.set('commentAttachmentDraft', 'true');
+
+    const result = await documentActions.uploadDocument(formData, { userId: 'user-1', projectTaskId: 'task-42' });
+
+    expect(result).toMatchObject({ success: false });
+    expect(uploadFileMock).not.toHaveBeenCalled();
+    expect(knexStub.inserts).toHaveLength(0);
+  });
+
   it('keeps the existing thumbnail reference when updateDocument receives a client supplied reference', async () => {
     const existingDocument = {
       tenant: 'tenant-123',
       document_id: 'doc-existing',
       document_name: 'Before',
+      content: null,
       thumbnail_file_id: 'trusted-thumbnail',
       created_by: 'user-1',
       is_client_visible: false,
@@ -453,9 +482,10 @@ function createKnexStub() {
     };
 
     const builder: any = {
-      insert: vi.fn(async (records: any | any[]) => {
+      insert: vi.fn((records: any | any[]) => {
         const rows = Array.isArray(records) ? records : [records];
         folderRows.push(...rows);
+        return { onConflict: () => ({ ignore: async () => undefined }) };
       }),
       where: vi.fn((column: any, value?: any) => {
         if (typeof column === 'object' && column !== null) {

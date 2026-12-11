@@ -263,7 +263,8 @@
       "titleDelete": "Fel uppstod när fakturorna raderades:",
       "titleReverse": "Fel uppstod när fakturorna återfördes:",
       "loadReady": "Det gick inte att läsa in faktureringsperioderna. Försök igen.",
-      "loadHistory": "Det gick inte att läsa in historiken för återkommande fakturor. Försök igen."
+      "loadHistory": "Det gick inte att läsa in historiken för återkommande fakturor. Försök igen.",
+      "noInvoicesCreated": "Ingen faktura skapades. Uppdatera listan och kontrollera om perioden redan har fakturerats eller saknar debiterbara poster."
     },
     "loading": {
       "billingData": "Läser in faktureringsdata",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Faktureras på nästa faktura",
       "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte"
+    },
+    "billingProfile": {
+      "label": "Faktureringsprofil — {{client}}, faktura {{index}}",
+      "automatic": "Använd profilen som tilldelats det valda arbetet"
     }
   },
   "manualInvoices": {
@@ -430,12 +435,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Avtalsraden med fast avgift {{lines}} saknar avgift. Ange en avgift på avtalsraden (eller ett pris för dess tjänster i avtalsvalutan) och försök igen.",
       "FIXED_LINE_NO_SERVICES": "Avtalsraden med fast avgift {{lines}} har en avgift men ingen tjänst att debitera den på. Lägg till en tjänst på avtalsraden och försök igen.",
       "SOURCE_ALREADY_BILLED": "Vissa valda poster kan inte längre faktureras (redan fakturerade, inte godkända eller borttagna). Ladda om sidan och försök igen.",
+      "SOURCE_CHANGED": "En produkt eller tjänst med fast avgift har ändrats eller redan fakturerats. Uppdatera debiteringarna och försök igen.",
       "SOURCE_NOT_ELIGIBLE": "En vald post hör inte till det här ärendets debiterbara poster eller kan inte längre faktureras. Ladda om sidan och försök igen.",
       "SOURCE_CURRENCY_MISMATCH": "Vissa valda produkter är prissatta i en annan valuta än kundens faktureringsvaluta och kan därför inte läggas till. Fakturera dem separat i deras egen valuta.",
       "SERVICE_REQUIRED": "Tilldela en tjänst till avgiften innan du sparar.",
       "BILLING_PROFILE_NOT_FOUND": "Den valda faktureringsprofilen är inte tillgänglig för kunden. Ladda om sidan och försök igen.",
       "sessionExpired": "Din session har gått ut. Dina ändringar finns kvar här men har inte sparats. Logga in igen på en ny flik och försök sedan spara igen.",
-      "saveRefreshFailed": "Dina ändringar sparades, men fakturasidan kunde inte uppdateras helt. Läs in sidan igen för att visa den sparade fakturan."
+      "saveRefreshFailed": "Dina ändringar sparades, men fakturasidan kunde inte uppdateras helt. Läs in sidan igen för att visa den sparade fakturan.",
+      "BILLING_PROFILE_MISMATCH": "Den valda faktureringsprofilen skulle utelämna debiteringar. Antal: {{count}}. Välj faktureringsprofilen som tilldelats detta arbete eller välj raderna för varje profil separat."
     },
     "warnings": {
       "noBillingEmail": "Den här kunden saknar faktura-e-post. Fakturan kan skapas, men den kan inte skickas via e-post eller betalas online förrän du anger en fakturakontakt, en faktura-e-postadress för kunden eller en e-postadress på fakturerings- eller standardplatsen."
@@ -494,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Tjänster",
+    "excludedFixedFees_one": "{{count}} post för en tjänst med fast avgift uteslöts eftersom valutan skiljer sig från fakturans valuta.",
+    "excludedFixedFees_other": "{{count}} poster för tjänster med fast avgift uteslöts eftersom valutan skiljer sig från fakturans valuta.",
     "currencyExcluded": "Produkter som undantas eftersom deras valuta skiljer sig från {{currency}}: {{count}}.",
     "action": "Snabbfakturering",
     "title": "Snabbfakturera det här ärendet",
@@ -928,6 +938,23 @@
       "refusedCancelled": "Makulerade eller annullerade fakturor synkroniseras inte med {{provider}}.",
       "cycleFailed": "Synkroniseringen med {{provider}} misslyckades: {{reason}} Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
       "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering."
+    },
+    "paymentLink": {
+      "copy": "Kopiera betalningslänk",
+      "copied": "Betalningslänk kopierad",
+      "manualCopy": "Webbläsaren blockerade kopieringen. Kopiera betalningslänken härifrån:",
+      "reasons": {
+        "invoice-not-found": "Fakturan hittades inte.",
+        "invoice-voided": "Fakturan har annullerats och har därför ingen betalningslänk.",
+        "invoice-paid": "Fakturan är redan betald och har därför ingen betalningslänk.",
+        "invoice-not-finalized": "Fakturan har inte slutförts ännu och har därför ingen betalningslänk.",
+        "credit-note": "En kreditnota har inget att betala och har därför ingen betalningslänk.",
+        "nothing-due": "Fakturan har inget utestående belopp och har därför ingen betalningslänk.",
+        "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",
+        "online-payments-off": "Onlinebetalningar är inte aktiverade för det här kontot, så det finns ingen betalningslänk.",
+        "no-public-origin": "Ingen offentlig webbadress är konfigurerad för kundportalen, så en betalningslänk kan inte skapas.",
+        "link-unavailable": "Betalningslänken kunde inte skapas just nu. Försök igen."
+      }
     }
   },
   "templateEditor": {
@@ -1167,7 +1194,9 @@
       "send_one": "Skicka {{count}} e-postmeddelande",
       "send_other": "Skicka {{count}} e-postmeddelanden",
       "sending_one": "Skickar {{count}} faktura…",
-      "sending_other": "Skickar {{count}} fakturor…"
+      "sending_other": "Skickar {{count}} fakturor…",
+      "schedule": "Schemalägg",
+      "scheduling": "Schemalägger..."
     },
     "toasts": {
       "noValidRecipients": "Inga giltiga mottagare hittades",
@@ -1175,12 +1204,16 @@
       "sentSuccess_other": "{{count}} fakturor har skickats",
       "sentFailure_one": "Det gick inte att skicka {{count}} faktura",
       "sentFailure_other": "Det gick inte att skicka {{count}} fakturor",
-      "sentPartial": "{{successCount}} skickade, {{failureCount}} misslyckades"
+      "sentPartial": "{{successCount}} skickade, {{failureCount}} misslyckades",
+      "scheduled": "Fakturamejl schemalagt"
     },
     "errors": {
       "loadRecipients": "Det gick inte att läsa in mottagaruppgifterna",
-      "sendFailed": "Det gick inte att skicka e-postmeddelandena"
-    }
+      "sendFailed": "Det gick inte att skicka e-postmeddelandena",
+      "scheduleFailed": "Det gick inte att schemalägga fakturamejlet"
+    },
+    "invoiceCancelledRefusal": "Den här fakturan har annullerats och kan därför inte skickas med e-post.",
+    "paidReceiptNotice": "Den här fakturan är betald – e-postmeddelandet skickas som kvitto."
   },
   "generateTab": {
     "fields": {
@@ -1398,7 +1431,9 @@
           "quote-totals": "Offertsummor",
           "invoice": "Faktura",
           "customer": "Kund",
-          "tenant": "Organisation"
+          "tenant": "Organisation",
+          "work-tag": "Arbetsetikett",
+          "asset": "Tillgång"
         }
       },
       "noFieldsMatch": "Inga fält matchar sökningen.",
@@ -1457,6 +1492,11 @@
       "insertDataField": "+ Infoga datafält…",
       "searchDataFields": "Sök datafält…",
       "dataFields": "Datafält",
+      "bindingPathHint": "Ange en bindningssökväg om fältet du behöver inte finns i listan.",
+      "useFieldPicker": "Använd fältväljaren",
+      "currentField": "Aktuellt",
+      "unbound": "Inte bundet",
+      "useCustomPath": "Använd egen sökväg",
       "box": {
         "top": "Överkant",
         "right": "Höger",
@@ -2324,6 +2364,98 @@
       "tenantClient_address": {
         "label": "Organisationens adress",
         "description": "Ditt företags adress."
+      },
+      "label_recordUrl": {
+        "label": "Länk till posten",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identifierare",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Streckkodsvärde",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Kundnamn",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detalj / orsak",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Sekundär identifierare",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Serienumrets slut",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Tillgångens fullständiga serienummer",
+        "description": "Fullständigt serienummer för vald tillgång, endast tillgängligt på kundarbetsblad med stående sida som är minst 210 mm bred."
+      },
+      "label_ticketDescription": {
+        "label": "Ärendebeskrivning",
+        "description": "Ärendebeskrivning som ren text, endast tillgänglig på kundarbetsblad med stående sida som är minst 210 mm bred."
+      },
+      "label_contactName": {
+        "label": "Kontaktpersonens namn",
+        "description": "Namnet på kontaktpersonen som är kopplad till ärendet."
+      },
+      "label_contactPhone": {
+        "label": "Kontaktpersonens telefon",
+        "description": "Det primära telefonnumret till kontaktpersonen som är kopplad till ärendet."
+      },
+      "label_contactEmail": {
+        "label": "Kontaktpersonens e-post",
+        "description": "E-postadressen till kontaktpersonen som är kopplad till ärendet."
+      },
+      "label_custodyLocation": {
+        "label": "Förvaringsplats",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Nästa åtgärd",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Tillgångens namn",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Tillgångens tillverkare",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Tillgångens modell",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Tillgångens operativsystem",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Tillgångens CPU",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Tillgångens RAM",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Tillgångens lagring",
+        "description": "Datasökväg: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Företagsnamn utan logotyp",
+        "description": "Datasökväg: {{path}}"
       }
     },
     "canvas": {
@@ -2696,6 +2828,15 @@
         "clearLines": "En rad",
         "stackedLinesHint": "Varje ifylld rad visas på en egen rad. När alla rader är tomma visas kolumnens bindningsnyckel ovan.",
         "removeLine": "Ta bort rad {{index}}",
+        "valueLabels": "Ordalydelse för värden",
+        "addKnownValues": "+ Kända värden",
+        "addValueLabel": "+ Värde",
+        "valueLabelsHint": "Välj vilka ord som skrivs ut för ett värde, till exempel true → Ingår. En tom etikett skriver inte ut något.",
+        "valueLabelKey": "Värde",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Utskriven text",
+        "valueLabelTextPlaceholder": "Tom",
+        "removeValueLabel": "Ta bort ordalydelse",
         "align": "Justering",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -2829,6 +2970,8 @@
         "labelClass": "Etikettklass",
         "labelFields": "Fält som visas på etiketten",
         "labelFieldsHint": "Postlänken (QR-kod) och identifieraren visas alltid.",
+        "worksheetPageHint": "En ärendeetikett med stående sida som är minst 210 mm bred (A4, Letter, Legal eller lämpligt anpassat papper) skrivs ut som ett kundarbetsblad på en hel sida, med fälten för fullständigt serienummer och ärendebeskrivning. Mindre sidor skrivs ut som etiketter.",
+        "worksheetFieldsHint": "Om serienumrets slut döljs, döljs även hela serienumret; om detaljen döljs, döljs även ärendebeskrivningen.",
         "notSaved": "Inte sparad än",
         "savedAt": "Sparad {{time}}",
         "version": "Version"
@@ -2869,15 +3012,45 @@
       "workTag": "Arbetsetikett / Etikett",
       "stagingManifest": "Packlista",
       "rmaReturnSlip": "RMA-returfölje"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ärendets arbetsetikett",
+      "asset-identity": "Tillgångsetikett",
+      "stock-unit-identity": "Lagerenhetsetikett",
+      "staging-container": "Etikett för plocklåda",
+      "rma-work-tag": "RMA-etikett",
+      "product-identity": "Produktetikett"
+    },
+    "labelFields": {
+      "clientName": "Kundnamn",
+      "title": "Titel",
+      "detail": "Detalj / orsak",
+      "secondaryIdentifier": "Sekundär identifierare",
+      "serialSuffix": "Serienumrets slut",
+      "assetSerialNumber": "Tillgångens fullständiga serienummer",
+      "ticketDescription": "Ärendebeskrivning",
+      "custodyLocation": "Förvaringsplats",
+      "nextAction": "Nästa åtgärd",
+      "tenantLogo": "Företagslogotyp",
+      "tenantName": "Företagsnamn",
+      "productPrice": "Pris",
+      "productStorageLocation": "Lagerplats",
+      "productForLine": "För (kund / order)",
+      "productManufacturerBarcode": "Tillverkarens streckkod",
+      "productVendor": "Leverantör",
+      "productCategory": "Produktkategori",
+      "productUnitOfMeasure": "Måttenhet"
     }
   },
   "errors": {
     "permissions": {
       "invoiceUpdate": "Åtkomst nekad: Du saknar behörighet att uppdatera fakturor",
+      "invoiceFinalize": "Åtkomst nekad: behörighet att fastställa fakturor krävs",
       "invoiceDelete": "Åtkomst nekad: Du saknar behörighet att radera fakturor",
       "invoiceAccess": "Åtkomst nekad: Du saknar behörighet att komma åt fakturor",
       "otherClientInvoices": "Åtkomst nekad: Du saknar behörighet att komma åt en annan kunds fakturor",
-      "invoiceRead": "Åtkomst nekad: behörighet att läsa fakturor krävs"
+      "invoiceRead": "Åtkomst nekad: behörighet att läsa fakturor krävs",
+      "invoiceSend": "Åtkomst nekad: behörighet att skicka fakturor krävs"
     },
     "invoice": {
       "notFound": "Fakturan hittades inte",
@@ -3050,5 +3223,9 @@
     "toasts": {
       "reversed": "Betalningen återfördes"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Betalningar på {{amount}} är registrerade för den här fakturan.",
+    "overpaidWarning": "Utkastets totalsumma är lägre än det redan betalda beloppet ({{paid}}). Om du slutför fakturan blir den överbetald."
   }
 }

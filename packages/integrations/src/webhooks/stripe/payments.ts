@@ -338,11 +338,20 @@ async function handleLicenseOrderWebhook(
       .where({ submission_id: submissionId })
       .first('submitted_payload', 'tenant', 'client_id');
 
-    const tenant = submission?.tenant as string | undefined;
+    // The submission row is the primary source, but a paid order must still be issued when
+    // that row is gone (an MSP user can delete a submission), so we fall back to the tenant
+    // and client this very checkout session was created with.
+    const tenant = (submission?.tenant as string | undefined) ?? metadata.tenant;
     const clientId = (submission?.client_id as string | undefined) ?? metadata.client_id;
     if (!tenant || !clientId) {
       logger.error('[License Order Webhook] Submission not found', { submissionId });
       return { success: false, error: 'submission_not_found' };
+    }
+    if (!submission) {
+      logger.warn('[License Order Webhook] Submission row missing; using session metadata', {
+        submissionId,
+        tenant,
+      });
     }
 
     // Idempotency via payment_webhook_events (unique on tenant+provider+external id).

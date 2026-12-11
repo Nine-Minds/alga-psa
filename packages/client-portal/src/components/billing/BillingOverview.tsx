@@ -7,6 +7,7 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useSearchParams } from 'next/navigation';
 import { CustomTabs, TabContent } from '@alga-psa/ui/components/CustomTabs';
 import {
+  getClientClient,
   getClientContractLine,
   getClientInvoices,
   getClientQuotes,
@@ -130,7 +131,7 @@ const isBillingActionError = (
   isActionMessageError(value) || isActionPermissionError(value);
 
 export default function BillingOverview() {
-  const { money } = useCurrencyFormat();
+  const { money, currencyCode } = useCurrencyFormat();
   const { t } = useTranslation('features/billing');
   const { t: tPortal } = useTranslation('client-portal');
   const searchParams = useSearchParams();
@@ -196,16 +197,16 @@ export default function BillingOverview() {
     });
   }, []);
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const requestsAutopayTab = searchParams?.get('cardSetup') || tabParam === 'payment-methods';
     const targetTab = requestsAutopayTab
       ? (!autopaySettingsLoaded || autopayEnabled ? 'payment-methods' : DEFAULT_BILLING_TAB)
       : tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam) ? tabParam : DEFAULT_BILLING_TAB;
-    if (targetTab !== currentTab) {
-      setCurrentTab(targetTab);
-    }
-  }, [tabParam, currentTab, searchParams, autopayEnabled, autopaySettingsLoaded]);
+    setCurrentTab((tab) => (tab === targetTab ? tab : targetTab));
+  }, [tabParam, searchParams, autopayEnabled, autopaySettingsLoaded]);
 
   // Credit held in the MSP's accounting system: invoices can show open here
   // until the bookkeeper applies that credit, so tell the customer.
@@ -218,6 +219,23 @@ export default function BillingOverview() {
       })
       .catch(() => {
         // The notice is best-effort; billing renders without it.
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Who the exported and printed usage figures belong to. Best-effort: the
+  // tabs render without it, the printed header simply drops the field.
+  const [clientName, setClientName] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let isMounted = true;
+    getClientClient()
+      .then((client) => {
+        if (isMounted && client?.client_name) setClientName(client.client_name);
+      })
+      .catch(() => {
+        // Name is decoration on the export header, never a blocker.
       });
     return () => {
       isMounted = false;
@@ -549,7 +567,12 @@ export default function BillingOverview() {
         label: t('tabs.segments', { defaultValue: 'By segment' }),
         content: (
           <div id="segments-tab">
-            <BillingSegmentsTab formatCurrency={formatCurrency} formatDate={formatDate} />
+            <BillingSegmentsTab
+              formatCurrency={formatCurrency}
+              formatDate={formatDate}
+              portalCurrencyCode={currencyCode}
+              clientName={clientName}
+            />
           </div>
         ),
       });
@@ -567,6 +590,8 @@ export default function BillingOverview() {
               isHoursLoading={isHoursLoading}
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
+              clientName={clientName}
+              formatDate={formatDate}
             />
           </div>
         ),
@@ -585,6 +610,8 @@ export default function BillingOverview() {
               isBucketHistoryLoading={isBucketHistoryLoading}
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
+              clientName={clientName}
+              formatDate={formatDate}
             />
           </div>
         ),
@@ -593,6 +620,7 @@ export default function BillingOverview() {
     
     return tabsArray;
   }, [
+    clientName,
     contractLine,
     invoices,
     bucketUsage,
@@ -609,6 +637,7 @@ export default function BillingOverview() {
     usageMetrics,
     isUsageMetricsLoading,
     dateRange,
+    currencyCode,
     formatCurrency,
     formatDate,
     handleInvoiceClick,

@@ -13,6 +13,11 @@ export default defineConfig({
     // Workspace packages are consumed from source in the app (tsconfig paths +
     // transpilePackages); mirror that here so deep imports resolve in tests too.
     alias: [
+      // The shared workspace lives at the repository root, without a src directory.
+      {
+        find: /^@alga-psa\/shared\/(.*)$/,
+        replacement: `${path.resolve(__dirname, '../../shared')}/$1`,
+      },
       // @alga-psa/core's i18n exports live under src/lib, so the generic rule
       // below would look for them one directory too high.
       {

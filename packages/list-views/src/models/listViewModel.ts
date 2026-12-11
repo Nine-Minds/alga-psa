@@ -67,6 +67,32 @@ export const ListViewModel = {
     return visibleTo(query, userId).orderByRaw('lower(lv.name) asc');
   },
 
+  /**
+   * listVisible plus the caller's stored default for the list, in one statement. The default only
+   * matters when it names a visible view, so a list with no visible rows needs no default read.
+   * The preference join cannot multiply rows: (tenant, user_id, setting_name) is its primary key.
+   */
+  async listVisibleWithDefault(
+    trx: Knex | Knex.Transaction,
+    tenant: string,
+    listKey: ListViewKey,
+    userId: string,
+  ): Promise<{ rows: ListViewRowWithOwner[]; storedDefault: string | null }> {
+    const query = selectWithOwner(trx, tenant)
+      .leftJoin('user_preferences as up', function joinDefault() {
+        this.on('up.tenant', '=', 'lv.tenant')
+          .andOn('up.user_id', '=', trx.raw('?', [userId]))
+          .andOn('up.setting_name', '=', trx.raw('?', [listViewDefaultPreferenceKey(listKey)]));
+      })
+      .select('up.setting_value as default_setting_value')
+      .where('lv.list_key', listKey);
+    const found: Array<ListViewRowWithOwner & { default_setting_value?: unknown }> =
+      await visibleTo(query, userId).orderByRaw('lower(lv.name) asc');
+    const storedDefault = decodePreferenceString(found[0]?.default_setting_value);
+    const rows = found.map(({ default_setting_value: _default, ...row }) => row as ListViewRowWithOwner);
+    return { rows, storedDefault };
+  },
+
   /** One view, only if it is shared or owned by `userId`. */
   async findVisible(
     trx: Knex | Knex.Transaction,

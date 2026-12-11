@@ -300,7 +300,8 @@
       "titleDelete": "Se produjeron errores al eliminar las facturas:",
       "titleReverse": "Se produjeron errores al revertir las facturas:",
       "loadReady": "No se pudieron cargar los períodos de facturación. Por favor inténtelo de nuevo.",
-      "loadHistory": "No se pudo cargar el historial de facturas recurrentes. Por favor inténtelo de nuevo."
+      "loadHistory": "No se pudo cargar el historial de facturas recurrentes. Por favor inténtelo de nuevo.",
+      "noInvoicesCreated": "No se creó ninguna factura. Actualice la lista y compruebe si este período ya se facturó o no tiene conceptos por facturar."
     },
     "loading": {
       "billingData": "Cargando datos de facturación",
@@ -376,6 +377,10 @@
       },
       "nextInvoice": "Se factura en la próxima factura",
       "outsideLookback": "Fuera del período de revisión — no se factura"
+    },
+    "billingProfile": {
+      "label": "Perfil de facturación — {{client}}, factura {{index}}",
+      "automatic": "Usar el perfil asignado al trabajo seleccionado"
     }
   },
   "manualInvoices": {
@@ -467,12 +472,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "La línea de tarifa fija {{lines}} no tiene tarifa. Defina una tarifa en la línea del contrato (o un precio para sus servicios en la moneda del contrato) e inténtelo de nuevo.",
       "FIXED_LINE_NO_SERVICES": "La línea de tarifa fija {{lines}} tiene una tarifa pero ningún servicio en el que facturarla. Agregue un servicio a la línea del contrato e inténtelo de nuevo.",
       "SOURCE_ALREADY_BILLED": "Algunos elementos seleccionados ya no son facturables (ya facturados, no aprobados o eliminados). Actualiza e inténtalo de nuevo.",
+      "SOURCE_CHANGED": "Un producto o servicio de tarifa fija cambió o ya se facturó. Actualice los cargos e inténtelo de nuevo.",
       "SOURCE_NOT_ELIGIBLE": "Uno de los elementos seleccionados no pertenece a este ticket o ya no es elegible. Actualiza e inténtalo de nuevo.",
       "SOURCE_CURRENCY_MISMATCH": "Algunos productos seleccionados tienen un precio en una moneda distinta a la de facturación de este cliente, por lo que no se pueden añadir. Factúralos por separado en su propia moneda.",
       "SERVICE_REQUIRED": "Asigne un servicio a este cargo antes de guardar.",
       "BILLING_PROFILE_NOT_FOUND": "El perfil de facturación seleccionado no está disponible para este cliente. Actualice la página e inténtelo de nuevo.",
       "sessionExpired": "Su sesión ha caducado. Sus cambios siguen aquí, pero no se guardaron. Inicie sesión de nuevo en otra pestaña y luego vuelva a intentar guardar.",
-      "saveRefreshFailed": "Sus cambios se guardaron, pero la página de la factura no pudo actualizarse por completo. Recargue la página para ver la factura guardada."
+      "saveRefreshFailed": "Sus cambios se guardaron, pero la página de la factura no pudo actualizarse por completo. Recargue la página para ver la factura guardada.",
+      "BILLING_PROFILE_MISMATCH": "El perfil de facturación seleccionado excluiría cargos. Cantidad: {{count}}. Seleccione el perfil de facturación asignado a este trabajo o seleccione las líneas de cada perfil por separado."
     },
     "warnings": {
       "noBillingEmail": "Este cliente no tiene correo electrónico de facturación. La factura se puede generar, pero no se podrá enviar por correo electrónico ni pagar en línea hasta que configure un contacto de facturación, un correo electrónico de facturación del cliente o un correo electrónico en la ubicación de facturación o predeterminada."
@@ -531,6 +538,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Servicios",
+    "excludedFixedFees_one": "Se excluyó {{count}} servicio de tarifa fija porque su moneda difiere de la moneda de la factura.",
+    "excludedFixedFees_other": "Se excluyeron {{count}} servicios de tarifa fija porque su moneda difiere de la moneda de la factura.",
     "currencyExcluded": "Se excluyeron {{count}} producto(s) porque su moneda difiere de {{currency}}.",
     "action": "Factura rápida",
     "title": "Facturar rápidamente este ticket",
@@ -965,6 +975,23 @@
       },
       "change": "{{from}} → {{to}}",
       "none": "ninguno"
+    },
+    "paymentLink": {
+      "copy": "Copiar enlace de pago",
+      "copied": "Enlace de pago copiado",
+      "manualCopy": "Su navegador bloqueó la copia. Copie el enlace de pago desde aquí:",
+      "reasons": {
+        "invoice-not-found": "No se encontró esta factura.",
+        "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
+        "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
+        "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
+        "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
+        "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
+        "online-payments-off": "Los pagos en línea no están habilitados para esta cuenta, por lo que no hay enlace de pago.",
+        "no-public-origin": "No hay una dirección web pública configurada para el portal del cliente, por lo que no se puede crear un enlace de pago.",
+        "link-unavailable": "No se pudo crear el enlace de pago en este momento. Inténtelo de nuevo."
+      }
     }
   },
   "templateEditor": {
@@ -1204,7 +1231,9 @@
       "send_one": "Enviar correo electrónico {{count}}",
       "send_other": "Enviar correos electrónicos {{count}}",
       "sending_one": "Enviando factura {{count}}...",
-      "sending_other": "Enviando facturas {{count}}..."
+      "sending_other": "Enviando facturas {{count}}...",
+      "schedule": "Programar",
+      "scheduling": "Programando..."
     },
     "toasts": {
       "noValidRecipients": "No se encontraron destinatarios válidos",
@@ -1212,12 +1241,16 @@
       "sentSuccess_other": "Facturas {{count}} enviadas exitosamente",
       "sentFailure_one": "No se pudo enviar la factura {{count}}",
       "sentFailure_other": "No se pudieron enviar facturas {{count}}",
-      "sentPartial": "{{successCount}} enviado, {{failureCount}} falló"
+      "sentPartial": "{{successCount}} enviado, {{failureCount}} falló",
+      "scheduled": "Correo de factura programado"
     },
     "errors": {
       "loadRecipients": "No se pudo cargar la información del destinatario",
-      "sendFailed": "No se pudieron enviar correos electrónicos"
-    }
+      "sendFailed": "No se pudieron enviar correos electrónicos",
+      "scheduleFailed": "No se pudo programar el correo de la factura"
+    },
+    "invoiceCancelledRefusal": "Esta factura ha sido anulada, por lo que no se puede enviar por correo electrónico.",
+    "paidReceiptNotice": "Esta factura está pagada: el correo se enviará como recibo de pago."
   },
   "generateTab": {
     "fields": {
@@ -1435,7 +1468,9 @@
           "quote-totals": "Totales de cotización",
           "invoice": "Factura",
           "customer": "Cliente",
-          "tenant": "Inquilino"
+          "tenant": "Inquilino",
+          "work-tag": "Etiqueta de trabajo",
+          "asset": "Activo"
         }
       },
       "noFieldsMatch": "Ningún campo coincide.",
@@ -1494,6 +1529,11 @@
       "insertDataField": "+ Insertar campo de datos…",
       "searchDataFields": "Buscar campos de datos…",
       "dataFields": "Campos de datos",
+      "bindingPathHint": "Escriba una ruta de vinculación si el campo que necesita no aparece en la lista.",
+      "useFieldPicker": "Usar selector de campos",
+      "currentField": "Actual",
+      "unbound": "Sin vincular",
+      "useCustomPath": "Usar ruta personalizada",
       "box": {
         "top": "Arriba",
         "right": "Derecha",
@@ -2361,6 +2401,98 @@
       "tenantClient_address": {
         "label": "Dirección del tenant",
         "description": "La dirección de su empresa."
+      },
+      "label_recordUrl": {
+        "label": "Enlace al registro",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identificador",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Valor del código de barras",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_title": {
+        "label": "Título",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Nombre del cliente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detalle / motivo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Identificador secundario",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Terminación del número de serie",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Número de serie completo del activo",
+        "description": "Número de serie completo del activo seleccionado, disponible solo en hojas de trabajo de cliente a página completa."
+      },
+      "label_ticketDescription": {
+        "label": "Descripción del ticket",
+        "description": "Descripción del ticket como texto sin formato, disponible solo en hojas de trabajo de cliente a página completa."
+      },
+      "label_contactName": {
+        "label": "Nombre del contacto",
+        "description": "Nombre del contacto asignado al ticket."
+      },
+      "label_contactPhone": {
+        "label": "Teléfono del contacto",
+        "description": "Número de teléfono principal del contacto asignado al ticket."
+      },
+      "label_contactEmail": {
+        "label": "Correo electrónico del contacto",
+        "description": "Dirección de correo electrónico del contacto asignado al ticket."
+      },
+      "label_custodyLocation": {
+        "label": "Ubicación de custodia",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Próxima acción",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Nombre del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Fabricante del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Modelo del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Sistema operativo del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "CPU del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Almacenamiento del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Nombre de la empresa sin logotipo",
+        "description": "Ruta de datos: {{path}}"
       }
     },
     "canvas": {
@@ -2733,6 +2865,15 @@
         "clearLines": "Línea única",
         "stackedLinesHint": "Cada línea no vacía se muestra en su propia fila. Cuando todas las líneas están vacías, se muestra la clave de vinculación de la columna indicada arriba.",
         "removeLine": "Quitar la línea {{index}}",
+        "valueLabels": "Texto de los valores",
+        "addKnownValues": "+ Valores conocidos",
+        "addValueLabel": "+ Valor",
+        "valueLabelsHint": "Elija las palabras que se imprimen para un valor, por ejemplo true → Incluido. Una etiqueta vacía no imprime nada.",
+        "valueLabelKey": "Valor",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Texto impreso",
+        "valueLabelTextPlaceholder": "En blanco",
+        "removeValueLabel": "Quitar texto",
         "align": "Alineación",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -2866,6 +3007,8 @@
         "labelClass": "Clase de etiqueta",
         "labelFields": "Campos que se muestran en la etiqueta",
         "labelFieldsHint": "El enlace del registro (código QR) y el identificador siempre se muestran.",
+        "worksheetPageHint": "Una etiqueta de trabajo de ticket con una página vertical de al menos 210 mm de ancho (A4, Carta, Oficio o papel personalizado que cumpla el requisito) se imprime como una hoja de trabajo del cliente a página completa, con los campos de número de serie completo del activo y descripción del ticket. Las páginas más pequeñas se imprimen como etiquetas.",
+        "worksheetFieldsHint": "Ocultar la terminación de serie también oculta el número completo; ocultar el detalle también oculta la descripción del ticket.",
         "notSaved": "Aún no guardado",
         "savedAt": "Guardado {{time}}",
         "version": "Versión"
@@ -2906,6 +3049,34 @@
       "workTag": "Etiqueta de trabajo / Etiqueta",
       "stagingManifest": "Manifiesto de embalaje",
       "rmaReturnSlip": "Albarán de devolución RMA"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Etiqueta de ticket",
+      "asset-identity": "Etiqueta de activo",
+      "stock-unit-identity": "Etiqueta de unidad de inventario",
+      "staging-container": "Etiqueta de contenedor de preparación",
+      "rma-work-tag": "Etiqueta RMA",
+      "product-identity": "Etiqueta de producto"
+    },
+    "labelFields": {
+      "clientName": "Nombre del cliente",
+      "title": "Título",
+      "detail": "Detalle / motivo",
+      "secondaryIdentifier": "Identificador secundario",
+      "serialSuffix": "Terminación del número de serie",
+      "assetSerialNumber": "Número de serie completo del activo",
+      "ticketDescription": "Descripción del ticket",
+      "custodyLocation": "Ubicación de custodia",
+      "nextAction": "Próxima acción",
+      "tenantLogo": "Logotipo de la empresa",
+      "tenantName": "Nombre de la empresa",
+      "productPrice": "Precio",
+      "productStorageLocation": "Ubicación de almacenamiento",
+      "productForLine": "Para (cliente / orden)",
+      "productManufacturerBarcode": "Código de barras del fabricante",
+      "productVendor": "Proveedor",
+      "productCategory": "Categoría de producto",
+      "productUnitOfMeasure": "Unidad de medida"
     }
   },
   "errors": {
@@ -2941,10 +3112,12 @@
     },
     "permissions": {
       "invoiceUpdate": "Permiso denegado: se requiere permiso de actualización de facturas",
+      "invoiceFinalize": "Permiso denegado: se requiere permiso para finalizar facturas",
       "invoiceDelete": "Permiso denegado: se requiere permiso de eliminación de facturas",
       "invoiceAccess": "Permiso denegado: acceso a la factura denegado",
       "otherClientInvoices": "Permiso denegado: no se puede acceder a las facturas de otro cliente",
-      "invoiceRead": "Permiso denegado: se requiere permiso de lectura de facturas"
+      "invoiceRead": "Permiso denegado: se requiere permiso de lectura de facturas",
+      "invoiceSend": "Permiso denegado: se requiere permiso para enviar facturas"
     },
     "invoice": {
       "notFound": "Factura no encontrada",
@@ -3050,5 +3223,9 @@
     "toasts": {
       "reversed": "Pago revertido"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Se han registrado pagos por {{amount}} en esta factura.",
+    "overpaidWarning": "El total del borrador es inferior al importe ya pagado ({{paid}}). Al finalizarla, la factura quedará con pago en exceso."
   }
 }

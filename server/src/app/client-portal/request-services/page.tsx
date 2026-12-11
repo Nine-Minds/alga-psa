@@ -190,6 +190,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
                 pending: t('myRequests.statuses.pending'),
                 succeeded: t('myRequests.statuses.succeeded'),
                 failed: t('myRequests.statuses.failed'),
+                cancelled: t('myRequests.statuses.cancelled'),
               },
             }}
           />

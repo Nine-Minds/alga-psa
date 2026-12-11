@@ -59,6 +59,7 @@ tags:
   - name: Search
   - name: Service Catalog
   - name: Service Categories
+  - name: Service Requests
   - name: Service Types
   - name: Services
   - name: Software
@@ -375,6 +376,14 @@ components:
             - "null"
           format: date-time
         due_date:
+          type:
+            - string
+            - "null"
+        ticket_origin:
+          type:
+            - string
+            - "null"
+        source:
           type:
             - string
             - "null"
@@ -3618,78 +3627,87 @@ components:
     AssetStatsPayload:
       type: object
       properties:
-        data:
+        total_assets:
+          type: integer
+          description: Count of assets the caller can read.
+        deployed_assets:
+          type: integer
+          description: Count of readable assets whose status is a tenant asset status of
+            kind deployable.
+        assets_added_this_month:
+          type: integer
+          description: Count of readable assets created since the start of the current UTC
+            month.
+        average_asset_age_days:
+          type:
+            - integer
+            - "null"
+          description: Rounded average age in days from purchase_date, or null when no
+            readable asset has one.
+        asset_value_by_currency:
           type: object
-          properties:
-            total_assets:
-              type: integer
-              description: Total asset count for the tenant.
-            assets_added_this_month:
-              type: integer
-              description: Count of assets created since the start of the current month.
-            average_asset_age_days:
-              type:
-                - integer
-                - "null"
-              description: Rounded average age in days from purchase_date, or null when
-                unavailable.
-            total_asset_value:
-              type: number
-              description: Sum of purchase_price values, treating null as zero.
-            assets_by_type:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Counts grouped by assets.asset_type.
-            assets_by_status:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Counts grouped by assets.status.
-            assets_by_client:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Top client counts grouped by clients.client_name. The service
-                limits this grouping to 10 clients.
-            warranty_expiring_soon:
-              type: integer
-              description: Count of warranties ending within 30 days.
-            warranty_expired:
-              type: integer
-              description: Count of warranties already expired.
-            maintenance_due:
-              type: integer
-              description: Count of active maintenance schedules with next_maintenance due now
-                or earlier.
-            maintenance_overdue:
-              type: integer
-              description: Count of active maintenance schedules overdue by more than seven
-                days.
-          required:
-            - total_assets
-            - assets_added_this_month
-            - average_asset_age_days
-            - total_asset_value
-            - assets_by_type
-            - assets_by_status
-            - assets_by_client
-            - warranty_expiring_soon
-            - warranty_expired
-            - maintenance_due
-            - maintenance_overdue
-        _links:
+          additionalProperties:
+            type: integer
+          description: Sum of assets.purchase_cost in minor units (cents), keyed by
+            purchase_cost_currency. Assets without a currency count under the
+            tenant default currency; assets with no purchase_cost are not
+            counted; {} when no asset has a cost. Amounts in different
+            currencies are never added together. Omitted when purchase_cost or
+            purchase_cost_currency is redacted or closed to the caller for any
+            readable asset.
+        total_asset_value:
+          type: integer
+          description: Sum of purchase_cost in minor units (cents). Present only when
+            every valued asset shares one currency (0 in the tenant default
+            currency when no asset has a cost); omitted for mixed-currency
+            inventories and whenever asset_value_by_currency is omitted.
+        total_asset_value_currency:
+          type: string
+          description: ISO currency code of total_asset_value. Present exactly when
+            total_asset_value is present.
+        assets_by_type:
           type: object
-          properties:
-            self:
-              $ref: "#/components/schemas/HateoasLink"
-            assets:
-              $ref: "#/components/schemas/HateoasLink"
-          description: Stats links. The controller currently points these at
-            /api/v2/assets paths.
+          additionalProperties:
+            type: integer
+          description: Counts grouped by assets.asset_type.
+        assets_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Counts grouped by assets.status; assets without a status count
+            under "Unknown".
+        assets_by_client:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Counts grouped by client name; assets without a client name count
+            under "Unknown". Every client is included.
+        warranty_expiring_soon:
+          type: integer
+          description: Count of warranties ending within 30 days.
+        warranty_expired:
+          type: integer
+          description: Count of warranties already expired.
+        maintenance_due:
+          type: integer
+          description: Count of active maintenance schedules with next_maintenance due now
+            or earlier.
+        maintenance_overdue:
+          type: integer
+          description: Count of active maintenance schedules overdue by more than seven
+            days.
       required:
-        - data
-        - _links
+        - total_assets
+        - deployed_assets
+        - assets_added_this_month
+        - average_asset_age_days
+        - assets_by_type
+        - assets_by_status
+        - assets_by_client
+        - warranty_expiring_soon
+        - warranty_expired
+        - maintenance_due
+        - maintenance_overdue
     AssetStatsResponse:
       type: object
       properties:
@@ -6210,6 +6228,11 @@ components:
         client_contract_id:
           type: string
           format: uuid
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - client_id
         - contract_line_id
@@ -7045,10 +7068,7 @@ components:
             - total_clients
             - active_clients
             - inactive_clients
-            - clients_by_billing_cycle
             - clients_by_client_type
-            - total_credit_balance
-            - average_credit_balance
         meta:
           type: object
           additionalProperties: {}
@@ -8158,7 +8178,23 @@ components:
           type: boolean
           description: Invite every active contact of the client that has no client portal
             user yet. Ignored when contact_ids is given.
-      description: Supply contact_ids, or all_eligible=true. One of the two is required.
+        invitation_states:
+          type: array
+          items:
+            type: string
+            enum:
+              - expired
+              - pending
+          minItems: 1
+          description: "Narrows the contacts to those whose latest invitation is expired
+            and/or still pending — the chase-up case. A contact whose latest
+            invitation was used or revoked is in neither state, whatever older
+            invitations it has. A resend renews the link for the tenant's full
+            invitation validity. Narrower than all_eligible, and it also narrows
+            contact_ids: an id whose invitation is no longer in one of these
+            states comes back as skipped with INVITATION_STATE_MISMATCH."
+      description: Supply contact_ids, all_eligible=true, or invitation_states. One of
+        the three is required.
     BulkPortalInvitationRequest:
       type: object
       properties:
@@ -8171,6 +8207,21 @@ components:
           maxItems: 500
           description: Contacts to invite, in any client. Each contact is authorized
             against its own client.
+        invitation_states:
+          type: array
+          items:
+            type: string
+            enum:
+              - expired
+              - pending
+          minItems: 1
+          description: "Narrows the contacts to those whose latest invitation is expired
+            and/or still pending — the chase-up case. A contact whose latest
+            invitation was used or revoked is in neither state, whatever older
+            invitations it has. A resend renews the link for the tenant's full
+            invitation validity. It narrows contact_ids: an id whose invitation
+            is no longer in one of these states comes back as skipped with
+            INVITATION_STATE_MISMATCH."
       required:
         - contact_ids
     PortalInvitationResult:
@@ -8189,8 +8240,9 @@ components:
             - skipped
             - failed
           description: "sent: an invitation email went out. skipped: the contact is not
-            invitable as it stands (no email, invalid email, already a portal
-            user, shared mailbox, not in this client). failed: the invitation
+            invitable as it stands (no email, invalid email, inactive contact,
+            already a portal user, shared mailbox, not in this client, or no
+            longer in the requested invitation_states). failed: the invitation
             could not be delivered."
         invitation_id:
           type: string
@@ -8413,11 +8465,15 @@ components:
           type: number
           minimum: 0
         minimum_billable_time:
-          type: number
+          type: integer
           minimum: 0
+          description: Contract-line minimum billable whole minutes for Hourly lines; 0 =
+            no minimum.
         round_up_to_nearest:
-          type: number
-          minimum: 1
+          type: integer
+          minimum: 0
+          description: Contract-line round-up interval in whole minutes for Hourly lines;
+            0 = no rounding.
         enable_overtime:
           type: boolean
         overtime_rate:
@@ -8495,11 +8551,15 @@ components:
           type: number
           minimum: 0
         minimum_billable_time:
-          type: number
+          type: integer
           minimum: 0
+          description: Contract-line minimum billable whole minutes for Hourly lines; 0 =
+            no minimum.
         round_up_to_nearest:
-          type: number
-          minimum: 1
+          type: integer
+          minimum: 0
+          description: Contract-line round-up interval in whole minutes for Hourly lines;
+            0 = no rounding.
         enable_overtime:
           type: boolean
         overtime_rate:
@@ -8601,6 +8661,35 @@ components:
           items:
             type: object
             additionalProperties: {}
+        allow_mid_period:
+          type: boolean
+          description: Opt in to a dated, quantity-only mid-period true-up. Requires
+            quantity and mid_period_effective_date; price fields are rejected.
+        mid_period_effective_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: YYYY-MM-DD date inside an unbilled service period on which the new
+            quantity takes effect. One prorated charge or credit covers the date
+            through period end; the standing quantity changes at period end.
+        effective_period_start:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "Optional YYYY-MM-DD boundary guard: the end of the period
+            containing mid_period_effective_date. A different value is rejected
+            with MID_PERIOD_BOUNDARY_MISMATCH."
+        expected_version:
+          type: integer
+          minimum: 1
+          description: Version of the existing revision at this boundary to replace.
+            Required to replace a different change; stale values return
+            REVISION_VERSION_CONFLICT.
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Retry key. Same key and same request returns 200 with replayed=true
+            and no new charge; same key with a different request returns 409
+            IDEMPOTENCY_KEY_REUSED.
     ContractLineActivationBody:
       type: object
       properties:
@@ -8637,6 +8726,11 @@ components:
               type: number
             fixed_adjustment:
               type: number
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - source_contract_line_id
         - new_contract_line_name
@@ -9025,6 +9119,13 @@ components:
           description: Declared MIME type. The server sniffs the bytes and a recognised
             type overrides this; the storage allowlist is applied to the
             resolved type.
+        is_client_visible:
+          type: boolean
+          description: Whether the client portal can show the document. Default false
+            (internal only). Only ticket, project_task and client support true;
+            contact and asset get 400. true also needs the document:update
+            permission. The created document in the response carries the
+            resulting is_client_visible.
       required:
         - entity_type
         - entity_id
@@ -10548,6 +10649,10 @@ components:
           type: string
         isPrepayment:
           type: boolean
+        currency_code:
+          type: string
+          minLength: 3
+          maxLength: 3
       required:
         - clientId
         - items
@@ -11321,7 +11426,7 @@ components:
         limit:
           type: integer
           minimum: 1
-          maximum: 200
+          maximum: 100
     CountriesEnvelope:
       type: object
       properties:
@@ -11407,6 +11512,11 @@ components:
           format: uuid
         custom_rate:
           type: number
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - client_id
         - contract_line_id
@@ -13284,14 +13394,6 @@ components:
             - custom
             - itil
             - null
-        display_itil_impact:
-          type:
-            - boolean
-            - "null"
-        display_itil_urgency:
-          type:
-            - boolean
-            - "null"
         default_assigned_to:
           type:
             - string
@@ -13336,8 +13438,6 @@ components:
         - is_inactive
         - category_type
         - priority_type
-        - display_itil_impact
-        - display_itil_urgency
         - default_assigned_to
         - default_assigned_team_id
         - enable_live_ticket_timer
@@ -13450,6 +13550,116 @@ components:
           format: uuid
       additionalProperties: false
       description: Payload for updating a board. All fields are optional.
+    ServiceRequestCatalogQuery:
+      type: object
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        contactId:
+          type: string
+          format: uuid
+      required:
+        - clientId
+        - contactId
+    ServiceRequestSubmissionParams:
+      type: object
+      properties:
+        definitionId:
+          type: string
+          format: uuid
+      required:
+        - definitionId
+    ServiceRequestSubmissionRequest:
+      type: object
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        contactId:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: {}
+        clientSubmissionKey:
+          type: string
+          format: uuid
+      required:
+        - clientId
+        - contactId
+        - payload
+    ServiceRequestCatalogItem:
+      type: object
+      properties:
+        definitionId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        icon:
+          type:
+            - string
+            - "null"
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        categoryName:
+          type:
+            - string
+            - "null"
+        sortOrder:
+          type: number
+      required:
+        - definitionId
+        - title
+        - description
+        - icon
+        - categoryId
+        - categoryName
+        - sortOrder
+    ServiceRequestCatalogEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceRequestCatalogItem"
+      required:
+        - data
+    ServiceRequestSubmissionEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            submissionId:
+              type: string
+              format: uuid
+            executionStatus:
+              type: string
+              enum:
+                - pending
+                - succeeded
+                - failed
+                - cancelled
+            ticketId:
+              type:
+                - string
+                - "null"
+              format: uuid
+          required:
+            - submissionId
+            - executionStatus
+            - ticketId
+      required:
+        - data
     StatusIdParams:
       type: object
       properties:
@@ -13878,6 +14088,14 @@ components:
           type:
             - boolean
             - "null"
+        standard_category_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The standard category this row is the board’s copy of, or null for
+            the tenant’s own category. The same standard id appears once per
+            ITIL board.
         created_by:
           type: string
           format: uuid
@@ -14816,6 +15034,102 @@ components:
         - ticket.comment.added
         - ticket.response_state_changed
       description: Ticket-domain webhook events emitted by the eventBus subscriber.
+    WebhookEventFilterConditionV1:
+      type: object
+      properties:
+        field:
+          type: string
+          minLength: 1
+          description: Dot-path into the event `data` payload. The first segment must be a
+            payload field of a subscribed entity.
+        operator:
+          type: string
+          enum:
+            - equals
+            - not_equals
+            - contains
+            - not_contains
+            - greater_than
+            - less_than
+            - in
+            - not_in
+          description: Comparison to apply. See the conditions description for exact
+            per-operator semantics.
+        value:
+          description: Right-hand side, required for every operator. in/not_in need a
+            non-empty array of scalars; greater_than/less_than a number or
+            string; contains/not_contains a string or number; equals/not_equals
+            a string, number, boolean or null.
+      required:
+        - field
+        - operator
+    WebhookEventFilterV1:
+      type: object
+      properties:
+        entity_types:
+          type: array
+          items:
+            type: string
+            enum:
+              - ticket
+              - project
+              - client
+              - contact
+              - client_location
+              - quote
+          description: Deliver only for these payload entities (ticket, project, client,
+            contact, client_location, quote). An entity that none of the
+            subscribed event_types produces is rejected with 400, since such a
+            filter could never match.
+        entity_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: "Deliver only when the event names one of these ids: the record
+            itself or, where the event declares one, its parent (a contact or
+            client location event also matches its client_id, a quote event its
+            client_id)."
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEventFilterConditionV1"
+          description: "Conditions on the delivered payload; every entry must hold (AND).
+            `field` is a dot-path into `data`: the first segment is a payload
+            field of a subscribed entity (unknown fields are rejected with 400)
+            and later segments reach nested groups such as `comment.is_internal`
+            or `changes.status_id.new`. A field the event did not carry fails
+            the condition, including for not_equals / not_contains / not_in, so
+            nothing is delivered on data that is absent. Comparisons never
+            coerce types: equals/not_equals are strict scalar comparisons,
+            contains/not_contains are case-insensitive substring matches on
+            strings and element matches on arrays (any other field type fails
+            both forms), greater_than/less_than compare number-with-number or
+            string-with-string (lexicographic, so ISO-8601 timestamps order
+            correctly) and fail on mixed types, in/not_in test membership of the
+            supplied array by strict equality. A value whose type the operator
+            cannot use is rejected with 400. The opt-in payload sections
+            `comments`, `phases` and `task_counts` are hydrated after filtering
+            and cannot be used as condition fields. On a webhook subscribed to
+            several entities a condition therefore also blocks the entities
+            whose payload has no such field."
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Deliver only when the entity carries at least one of these tags
+            (any-of, compared case-insensitively). Only ticket, project, client
+            and contact records are taggable; a tags filter on a webhook that
+            subscribes to nothing taggable is rejected with 400, and an entity
+            with no tags never matches. A deletion event never matches a tags
+            filter, because the record's tags are already gone when it is
+            delivered.
+      description: Narrows which events reach this webhook. entity_types, entity_ids,
+        conditions and tags are AND-ed; an absent or empty part is not a
+        restriction. Filters are evaluated against the full event payload,
+        before the per-subscriber payload_fields allowlist, so narrowing the
+        delivered payload never widens the filter.
     CreateWebhookBodyV1:
       type: object
       properties:
@@ -14857,8 +15171,7 @@ components:
           additionalProperties:
             type: string
         event_filter:
-          type: object
-          additionalProperties: {}
+          $ref: "#/components/schemas/WebhookEventFilterV1"
         payload_fields:
           type:
             - object
@@ -14900,6 +15213,8 @@ components:
                   - updated_at
                   - closed_at
                   - due_date
+                  - ticket_origin
+                  - source
                   - tags
                   - comment
                   - changes
@@ -15019,24 +15334,24 @@ components:
             priority_id, priority_name, client_id, client_name, contact_name_id,
             contact_name, contact_email, assigned_to, assigned_to_name,
             assigned_team_id, board_id, board_name, category_id, subcategory_id,
-            entered_at, updated_at, closed_at, due_date, tags, comment, changes,
-            comments; project: project_name, wbs_code, description, status_id,
-            status_name, is_closed, previous_status_id, previous_status_name,
-            client_id, client_name, contact_name_id, contact_name,
-            contact_email, assigned_to, assigned_to_name, start_date, end_date,
-            budgeted_hours, url, changes, phases, task_counts, task_id,
-            phase_id, phase_name, task_name, estimated_hours, actual_hours,
-            due_date, priority_id, priority_name, tags; client: changed_fields;
-            contact: client_id, changed_fields; client_location: client_id,
-            changed_fields; quote: client_id, quote_number, version, contact_id,
-            opportunity_id, previous_status, new_status, currency_code,
-            total_amount, performed_by_type, performed_by_id, sent_at,
-            viewed_at, approved_at, accepted_at, rejected_at, expired_at,
-            converted_at, conversion_reverted_at, superseded_at, cancelled_at,
-            accepted_by_name, accepted_on_behalf, selected_optional_item_ids,
-            rejection_reason, conversion_targets, contract_id, invoice_id,
-            sales_order_id, released_invoice_id, superseded_by_quote_id,
-            next_version."
+            entered_at, updated_at, closed_at, due_date, ticket_origin, source,
+            tags, comment, changes, comments; project: project_name, wbs_code,
+            description, status_id, status_name, is_closed, previous_status_id,
+            previous_status_name, client_id, client_name, contact_name_id,
+            contact_name, contact_email, assigned_to, assigned_to_name,
+            start_date, end_date, budgeted_hours, url, changes, phases,
+            task_counts, task_id, phase_id, phase_name, task_name,
+            estimated_hours, actual_hours, due_date, priority_id, priority_name,
+            tags; client: changed_fields; contact: client_id, changed_fields;
+            client_location: client_id, changed_fields; quote: client_id,
+            quote_number, version, contact_id, opportunity_id, previous_status,
+            new_status, currency_code, total_amount, performed_by_type,
+            performed_by_id, sent_at, viewed_at, approved_at, accepted_at,
+            rejected_at, expired_at, converted_at, conversion_reverted_at,
+            superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf,
+            selected_optional_item_ids, rejection_reason, conversion_targets,
+            contract_id, invoice_id, sales_order_id, released_invoice_id,
+            superseded_by_quote_id, next_version."
         payload_transformation:
           type: object
           additionalProperties: {}
@@ -15238,10 +15553,11 @@ components:
           additionalProperties:
             type: string
         event_filter:
-          type:
-            - object
-            - "null"
-          additionalProperties: {}
+          allOf:
+            - $ref: "#/components/schemas/WebhookEventFilterV1"
+            - type:
+                - object
+                - "null"
         payload_fields:
           type:
             - object
@@ -15283,6 +15599,8 @@ components:
                   - updated_at
                   - closed_at
                   - due_date
+                  - ticket_origin
+                  - source
                   - tags
                   - comment
                   - changes
@@ -15402,24 +15720,24 @@ components:
             priority_id, priority_name, client_id, client_name, contact_name_id,
             contact_name, contact_email, assigned_to, assigned_to_name,
             assigned_team_id, board_id, board_name, category_id, subcategory_id,
-            entered_at, updated_at, closed_at, due_date, tags, comment, changes,
-            comments; project: project_name, wbs_code, description, status_id,
-            status_name, is_closed, previous_status_id, previous_status_name,
-            client_id, client_name, contact_name_id, contact_name,
-            contact_email, assigned_to, assigned_to_name, start_date, end_date,
-            budgeted_hours, url, changes, phases, task_counts, task_id,
-            phase_id, phase_name, task_name, estimated_hours, actual_hours,
-            due_date, priority_id, priority_name, tags; client: changed_fields;
-            contact: client_id, changed_fields; client_location: client_id,
-            changed_fields; quote: client_id, quote_number, version, contact_id,
-            opportunity_id, previous_status, new_status, currency_code,
-            total_amount, performed_by_type, performed_by_id, sent_at,
-            viewed_at, approved_at, accepted_at, rejected_at, expired_at,
-            converted_at, conversion_reverted_at, superseded_at, cancelled_at,
-            accepted_by_name, accepted_on_behalf, selected_optional_item_ids,
-            rejection_reason, conversion_targets, contract_id, invoice_id,
-            sales_order_id, released_invoice_id, superseded_by_quote_id,
-            next_version."
+            entered_at, updated_at, closed_at, due_date, ticket_origin, source,
+            tags, comment, changes, comments; project: project_name, wbs_code,
+            description, status_id, status_name, is_closed, previous_status_id,
+            previous_status_name, client_id, client_name, contact_name_id,
+            contact_name, contact_email, assigned_to, assigned_to_name,
+            start_date, end_date, budgeted_hours, url, changes, phases,
+            task_counts, task_id, phase_id, phase_name, task_name,
+            estimated_hours, actual_hours, due_date, priority_id, priority_name,
+            tags; client: changed_fields; contact: client_id, changed_fields;
+            client_location: client_id, changed_fields; quote: client_id,
+            quote_number, version, contact_id, opportunity_id, previous_status,
+            new_status, currency_code, total_amount, performed_by_type,
+            performed_by_id, sent_at, viewed_at, approved_at, accepted_at,
+            rejected_at, expired_at, converted_at, conversion_reverted_at,
+            superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf,
+            selected_optional_item_ids, rejection_reason, conversion_targets,
+            contract_id, invoice_id, sales_order_id, released_invoice_id,
+            superseded_by_quote_id, next_version."
         payload_transformation:
           type:
             - object
@@ -17513,6 +17831,166 @@ components:
         project_status_mapping_id as a UUID from the project task status
         mappings endpoint. The phaseId path parameter selects which phase will
         receive the task.
+    ProjectMaterialParams:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Project UUID.
+        materialId:
+          type: string
+          format: uuid
+          description: Project material UUID.
+      required:
+        - id
+        - materialId
+    ProjectMaterialResource:
+      type: object
+      properties:
+        project_material_id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        service_name:
+          type:
+            - string
+            - "null"
+        sku:
+          type:
+            - string
+            - "null"
+        quantity:
+          type: number
+        rate:
+          type: number
+          description: Integer minor units (cents).
+        currency_code:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        is_billed:
+          type: boolean
+        billed_invoice_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        billed_at:
+          type:
+            - string
+            - "null"
+        billing_destination:
+          type: string
+          enum:
+            - next_project_invoice
+            - schedule_entry
+            - separate
+            - project_completion
+            - on_hold
+        billing_schedule_entry_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        from_staging_line_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type:
+            - string
+            - "null"
+      required:
+        - project_material_id
+        - project_id
+        - client_id
+        - service_id
+        - quantity
+        - rate
+        - currency_code
+        - is_billed
+        - billing_destination
+    ProjectMaterialEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/ProjectMaterialResource"
+      required:
+        - data
+    ProjectMaterialListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMaterialResource"
+      required:
+        - data
+    ProjectMaterialCreateBody:
+      type: object
+      properties:
+        service_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          exclusiveMinimum: 0
+        rate:
+          type: number
+          minimum: 0
+        currency_code:
+          type: string
+          minLength: 3
+          maxLength: 3
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        unit_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        billing_destination:
+          type: string
+          enum:
+            - next_project_invoice
+            - schedule_entry
+            - separate
+            - project_completion
+            - on_hold
+        billing_schedule_entry_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+      required:
+        - service_id
+        - quantity
+        - rate
+        - currency_code
+      additionalProperties: false
+      description: Material to add to a project. client_id is taken from the project
+        and is rejected if sent; allow_reserved_override is not accepted. rate
+        is integer minor units. unit_id is required for serialized stock-tracked
+        products.
     ProjectTaskCommentParams:
       type: object
       properties:
@@ -18020,6 +18498,19 @@ components:
         board_id:
           type: string
           format: uuid
+        assigned_to:
+          type:
+            - string
+            - "null"
+          format: uuid
+        assigned_team_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Assigns the team lead when no primary assignee is set, preserves an
+            explicit or existing assignee, and adds active team members as
+            additional agents. A team without a lead is refused with HTTP 400.
         priority_id:
           type: string
           format: uuid
@@ -18192,6 +18683,16 @@ components:
             - string
             - "null"
           format: uuid
+        assigned_team_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Assigns the team lead when no primary assignee is set, preserves an
+            explicit or existing assignee, and adds active team members as
+            additional agents. A team without a lead is refused with HTTP 400.
+            Null clears the team while keeping the assignee and additional
+            agents.
         priority_id:
           type: string
           format: uuid
@@ -18373,6 +18874,157 @@ components:
           type: string
       required:
         - tag_text
+    WorkV1TagAssignment:
+      type: object
+      properties:
+        tag_id:
+          type: string
+          format: uuid
+        tag_text:
+          type: string
+        tagged_id:
+          type: string
+          format: uuid
+        tagged_type:
+          type: string
+          enum:
+            - contact
+            - client
+            - ticket
+            - project
+            - project_task
+            - workflow_form
+            - opportunity
+        background_color:
+          type:
+            - string
+            - "null"
+        text_color:
+          type:
+            - string
+            - "null"
+        tenant:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - tag_id
+        - tag_text
+        - tagged_id
+        - tagged_type
+        - background_color
+        - text_color
+        - tenant
+      description: REST tag assignment fields. board_id and created_by are not part of
+        this response contract.
+    WorkV1TagByIdResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/WorkV1TagAssignment"
+      required:
+        - data
+    WorkV1EntityTagsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            entity_id:
+              type: string
+              format: uuid
+            entity_type:
+              type: string
+              enum:
+                - contact
+                - client
+                - ticket
+                - project
+                - project_task
+                - workflow_form
+                - opportunity
+            tags:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkV1TagAssignment"
+            total_tags:
+              type: integer
+          required:
+            - entity_id
+            - entity_type
+            - tags
+            - total_tags
+      required:
+        - data
+    WorkV1EntityTagsCreatedResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            entity_id:
+              type: string
+              format: uuid
+            entity_type:
+              type: string
+              enum:
+                - contact
+                - client
+                - ticket
+                - project
+                - project_task
+                - workflow_form
+                - opportunity
+            tags:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkV1TagAssignment"
+            created_count:
+              type: integer
+          required:
+            - entity_id
+            - entity_type
+            - tags
+            - created_count
+      required:
+        - data
+    WorkV1EntityTagsReplacedResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            entity_id:
+              type: string
+              format: uuid
+            entity_type:
+              type: string
+              enum:
+                - contact
+                - client
+                - ticket
+                - project
+                - project_task
+                - workflow_form
+                - opportunity
+            tags:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkV1TagAssignment"
+            replaced_count:
+              type: integer
+          required:
+            - entity_id
+            - entity_type
+            - tags
+            - replaced_count
+      required:
+        - data
     WorkV1CreateTimeEntryBody:
       type: object
       properties:
@@ -19490,6 +20142,13 @@ components:
             - string
             - "null"
           format: uuid
+          description: The first time entry the session was logged as.
+        time_entry_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Every time entry the session was logged as, one per work day.
         closed_at:
           type:
             - string
@@ -19559,6 +20218,7 @@ components:
         - notes
         - status
         - time_entry_id
+        - time_entry_ids
         - closed_at
         - created_at
         - updated_at
@@ -19600,10 +20260,18 @@ components:
             time_entry:
               type: object
               additionalProperties: {}
-              description: The persisted time entry.
+              description: The persisted time entry (the first one when the session spans
+                several work days).
+            time_entries:
+              type: array
+              items:
+                type: object
+                additionalProperties: {}
+              description: Every persisted time entry, one per work day with active time.
           required:
             - session
             - time_entry
+            - time_entries
       required:
         - data
     WorkV1StopwatchConflictError:
@@ -19737,6 +20405,13 @@ components:
           type: string
           format: uuid
           description: Filter categories to this board.
+    WorkV1TicketPrioritiesQuery:
+      type: object
+      properties:
+        board_id:
+          type: string
+          format: uuid
+          description: Return only the priorities this board accepts.
     WorkV1TicketCommentUpdateBody:
       type: object
       properties:
@@ -19776,11 +20451,156 @@ components:
             - string
             - "null"
           maxLength: 1000
+        unit_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Stock unit to deliver; required for serial-numbered products.
+        billing_mode:
+          type: string
+          enum:
+            - billable
+            - non_billable
+            - contract_covered
+          description: Defaults to 'billable'. non_billable and contract_covered rows keep
+            stock/COGS/history but are never invoiced and require rate 0.
+        contract_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Covering contract; only for billing_mode 'contract_covered'. Must
+            be an active contract assigned to the ticket's client.
+        asset_ownership:
+          type:
+            - string
+            - "null"
+          enum:
+            - client
+            - msp
+            - null
+          description: Ownership ('client' or 'msp') of the asset created on delivery;
+            omit to use the product default.
       required:
         - service_id
         - quantity
         - rate
         - currency_code
+      description: Material to add to a ticket. rate is integer minor units.
+        billing_mode defaults to billable; asset_ownership applies only to
+        serialized products that create an asset on delivery.
+    WorkV1TicketMaterialResource:
+      type: object
+      properties:
+        ticket_material_id:
+          type: string
+          format: uuid
+        ticket_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        service_name:
+          type:
+            - string
+            - "null"
+        sku:
+          type:
+            - string
+            - "null"
+        is_serialized:
+          type: boolean
+        quantity:
+          type: number
+        rate:
+          type: number
+          description: Integer minor units (cents).
+        currency_code:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        is_billed:
+          type: boolean
+        billed_invoice_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        billed_at:
+          type:
+            - string
+            - "null"
+        billing_mode:
+          type: string
+          enum:
+            - billable
+            - non_billable
+            - contract_covered
+          description: billable rows invoice; non_billable and contract_covered never do.
+        contract_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        contract_name:
+          type:
+            - string
+            - "null"
+        asset_ownership:
+          type:
+            - string
+            - "null"
+          enum:
+            - client
+            - msp
+            - null
+          description: Ownership of the asset created by this material's delivery; null
+            when no asset was created. The asset is created after the
+            transaction commits, so the POST response can return null here; a
+            later GET returns the resolved value.
+        quantity_locked:
+          type: boolean
+        created_at:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type:
+            - string
+            - "null"
+      required:
+        - ticket_material_id
+        - ticket_id
+        - client_id
+        - service_id
+        - quantity
+        - rate
+        - currency_code
+        - is_billed
+        - billing_mode
+    WorkV1TicketMaterialEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/WorkV1TicketMaterialResource"
+      required:
+        - data
+    WorkV1TicketMaterialListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkV1TicketMaterialResource"
+      required:
+        - data
     WorkV1TicketChecklistItemParams:
       type: object
       properties:
@@ -19995,6 +20815,57 @@ components:
       required:
         - system
         - external_id
+    WorkV1TicketProjectLinkParams:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Ticket UUID.
+        linkId:
+          type: string
+          format: uuid
+          description: Project link UUID from project_ticket_links.link_id, as returned by
+            GET /api/v1/tickets/{id}/project-links.
+      required:
+        - id
+        - linkId
+    WorkV1TicketProjectLinkCreateBody:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+          description: Required. Project task to link the ticket to, from GET
+            /api/v1/projects/{id}/tasks or GET
+            /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project
+            are resolved server-side.
+        phase_id:
+          type: string
+          format: uuid
+          description: Optional assertion about the task's own phase, from GET
+            /api/v1/projects/{id}/phases. When sent it must be the phase that
+            task belongs to, or the request is refused with 400; it is never
+            needed, since the task resolves its own phase.
+        bill_under_project:
+          type: boolean
+          description: Whether the ticket's uninvoiced time is asked to bill as project
+            work. Defaults to true; send false to keep billing it at the
+            ticket's client.
+      required:
+        - task_id
+      description: "A link always names one project task: a link with no task would be
+        a row the product shows nowhere while still counting for billing, so
+        task_id is required and a body without it is refused with 400."
+    WorkV1TicketProjectLinkUpdateBody:
+      type: object
+      properties:
+        bill_under_project:
+          type: boolean
+          description: Required. True bills the ticket's uninvoiced time as project work;
+            false bills it at the ticket's client.
+      required:
+        - bill_under_project
     WorkV1TicketTemplateParams:
       type: object
       properties:
@@ -20094,12 +20965,18 @@ components:
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Impact, 1 (widest) to 5 (one user). Stored only when the
+            template’s board uses ITIL priorities; supplying it with
+            itil_urgency decides the priority through the ITIL matrix and any
+            priority_id is ignored.
         itil_urgency:
           type:
             - integer
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it
+            together with itil_impact; one without the other is refused.
         tags:
           type: array
           items:
@@ -20264,12 +21141,18 @@ components:
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Impact, 1 (widest) to 5 (one user). Stored only when the
+            template’s board uses ITIL priorities; supplying it with
+            itil_urgency decides the priority through the ITIL matrix and any
+            priority_id is ignored.
         itil_urgency:
           type:
             - integer
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it
+            together with itil_impact; one without the other is refused.
         tags:
           type: array
           items:
@@ -22636,6 +23519,25 @@ components:
       required:
         - id
         - evidenceId
+    OpportunityDeclarationParamsV1:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Opportunity UUID from opportunities.opportunity_id.
+        checkpoint:
+          type: string
+          enum:
+            - qualified
+            - assessment
+            - proposed
+            - verbal
+            - won
+          description: The stage checkpoint whose declaration is edited. won is refused.
+      required:
+        - id
+        - checkpoint
     OpportunityStepParamsV1:
       type: object
       properties:
@@ -22965,6 +23867,30 @@ components:
           type:
             - string
             - "null"
+        citations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                minLength: 1
+              id:
+                type: string
+                format: uuid
+            required:
+              - type
+              - id
+        refType:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        refId:
+          type:
+            - string
+            - "null"
+          format: uuid
       required:
         - stage
     WinOpportunityBodyV1:
@@ -23066,6 +23992,20 @@ components:
           type:
             - string
             - "null"
+        citations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                minLength: 1
+              id:
+                type: string
+                format: uuid
+            required:
+              - type
+              - id
         refType:
           type:
             - string
@@ -23078,6 +24018,27 @@ components:
           format: uuid
       required:
         - checkpoint
+    AmendOpportunityDeclarationBodyV1:
+      type: object
+      properties:
+        detail:
+          type:
+            - string
+            - "null"
+        citations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                minLength: 1
+              id:
+                type: string
+                format: uuid
+            required:
+              - type
+              - id
     CorrectOpportunityEvidenceBodyV1:
       type: object
       properties:
@@ -33336,7 +34297,9 @@ paths:
                 $ref: "#/components/schemas/AccessApiErrorV1"
     post:
       summary: Assign user roles
-      description: Assigns provided role_ids to user UUID.
+      description: Assigns provided role_ids to user UUID. For a client-portal user,
+        the linked contact's portal-admin flag (is_client_admin) follows the
+        client 'Admin' role and is re-derived with this change.
       tags:
         - Access Control & Users v1
       security:
@@ -33448,7 +34411,9 @@ paths:
                 $ref: "#/components/schemas/AccessApiErrorV1"
     delete:
       summary: Remove user roles
-      description: Removes provided role_ids from user UUID.
+      description: Removes provided role_ids from user UUID. For a client-portal user,
+        the linked contact's portal-admin flag (is_client_admin) follows the
+        client 'Admin' role and is re-derived with this change.
       tags:
         - Access Control & Users v1
       security:
@@ -33560,7 +34525,10 @@ paths:
                 $ref: "#/components/schemas/AccessApiErrorV1"
     put:
       summary: Replace user roles
-      description: Replaces all role links for user UUID using transaction over user_roles.
+      description: Replaces all role links for user UUID using transaction over
+        user_roles. For a client-portal user, the linked contact's portal-admin
+        flag (is_client_admin) follows the client 'Admin' role and is re-derived
+        with this change.
       tags:
         - Access Control & Users v1
       security:
@@ -35526,11 +36494,13 @@ paths:
   /api/v1/assets/stats:
     get:
       summary: Get asset statistics
-      description: Returns tenant-scoped aggregate asset statistics including total
-        counts, counts by type/status/client, warranty counts, and maintenance
-        due/overdue counts. The service runs multiple aggregate queries filtered
-        by context.tenant; assets_by_client is limited to the top 10 client
-        names. The response links currently point at /api/v2/assets paths.
+      description: "Returns aggregate statistics over the tenant assets the caller is
+        authorized to read: total and deployed counts, counts by
+        type/status/client, warranty counts, maintenance due/overdue counts, and
+        asset value from purchase_cost (minor units, grouped by currency). Each
+        asset is authorized and projected before it is counted, so fields
+        redacted for the caller never contribute; value fields are omitted
+        rather than reported as partial totals."
       tags:
         - Assets
       security:
@@ -45300,7 +46270,13 @@ paths:
       description: Inherited ApiBaseController update route for one contact_name_id.
         work_arrangement and locations[] behave as on create; locations omitted
         leaves the links untouched, an empty array removes them all, and
-        changing client_id removes them (a location never crosses clients).
+        changing client_id removes them (a location never crosses clients). A
+        different email replaces the primary address and drops the old one
+        unless it is re-sent in additional_email_addresses (sending one of the
+        contact's own additional addresses with no additional_email_addresses in
+        the body promotes it and keeps the old primary as an additional row,
+        leaving the contact's other addresses alone); an address already used by
+        another contact is refused.
       tags:
         - Contacts
       security:
@@ -46352,7 +47328,11 @@ paths:
       summary: Assign contract line to client
       description: Assigns one contract line to a client by cloning a template line
         into the client contract, using createClientContractLineSchema
-        validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.
+        validation. A template line that invoices on the client billing schedule
+        at a frequency other than the client billing cycle requires
+        divergent_frequency_resolution; without it the request is refused (400)
+        and nothing is written. Authenticated and tenant-scoped via
+        withApiKeyRouteAuth.
       tags:
         - Client Contract Lines
       security:
@@ -46805,12 +47785,13 @@ paths:
   /api/v1/clients/{id}/portal-invitations:
     post:
       summary: Invite a client's contacts to the client portal
-      description: "Sends client portal invitations for one client: either every
-        eligible contact (all_eligible) or a named subset (contact_ids)
-        validated against the client in the path. Invitations go out one at a
-        time, so a contact that cannot be invited never costs the rest of the
-        batch theirs; the response reports each contact's outcome and the
-        request is a 200 even when some were skipped or failed."
+      description: "Sends client portal invitations for one client: every eligible
+        contact (all_eligible), only those whose invitation expired or is still
+        pending (invitation_states), or a named subset (contact_ids) validated
+        against the client in the path. Invitations go out one at a time, so a
+        contact that cannot be invited never costs the rest of the batch theirs;
+        the response reports each contact's outcome and the request is a 200
+        even when some were skipped or failed."
       tags:
         - Portal Invitations
       security:
@@ -46923,8 +47904,10 @@ paths:
       summary: Invite contacts to the client portal in bulk
       description: Sends client portal invitations for the named contacts, which may
         belong to different clients; each contact is authorized against its own
-        client before anything is sent. Same per-contact result envelope as the
-        client-scoped endpoint.
+        client before anything is sent. Optional invitation_states narrows
+        contact_ids to expired and/or pending invitations using the same
+        latest-invitation rule as the client-scoped endpoint. Same per-contact
+        result envelope as the client-scoped endpoint.
       tags:
         - Portal Invitations
       security:
@@ -47546,7 +48529,16 @@ paths:
     put:
       summary: Update contract line
       description: Updates a contract line by contract_line_id using
-        updateContractLineSchema validation.
+        updateContractLineSchema validation. A line that invoices on the client
+        billing schedule (cadence_owner `client`) is billed once per client
+        billing cycle and its billing_frequency is never read, so a request that
+        SETS a billing_frequency other than the owning client billing cycle — or
+        switches cadence_owner to `client` while a divergent frequency is stored
+        — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously
+        such a value was accepted and silently ignored by the billing engine. A
+        request that repeats the stored values of an existing divergent line, or
+        that changes unrelated fields, still succeeds and leaves
+        billing_frequency untouched.
       tags:
         - Contract Lines
       security:
@@ -47603,8 +48595,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: "Invalid request payload. ACT_AS_NOT_SUPPORTED: the act-as header
-            was sent with a key that cannot act as another user."
+          description: 'Invalid request payload, or
+            `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`: error.code is that value,
+            error.message names the client billing cycle and the requested
+            frequency, and error.details carries authoredFrequency,
+            clientBillingCycle, contractCadenceSupported, choiceRequired and
+            resolutions (`["contract-cadence","client-period"]`, or
+            `["client-period"]` alone when the contract cadence cannot bill the
+            requested frequency). Nothing is written. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user.'
           content:
             application/json:
               schema:
@@ -49243,7 +50242,10 @@ paths:
       summary: Copy contract line
       description: Copies an existing contract line. Current implementation validates
         and uses `source_contract_line_id` from body, while path `{id}` is not
-        consumed by service logic.
+        consumed by service logic. A source line that invoices on the client
+        billing schedule at a frequency other than the client billing cycle
+        requires divergent_frequency_resolution; without it the request is
+        refused (400).
       tags:
         - Contract Lines
       security:
@@ -49301,8 +50303,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: "Invalid request payload. ACT_AS_NOT_SUPPORTED: the act-as header
-            was sent with a key that cannot act as another user."
+          description: "Invalid request payload, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`
+            when the copy would bill a divergent frequency on the client
+            schedule: error.details.resolutions lists the accepted
+            divergent_frequency_resolution values. Raised before anything is
+            written. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key
+            that cannot act as another user."
           content:
             application/json:
               schema:
@@ -50010,7 +51016,9 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     put:
       summary: Update contract line service
-      description: Updates service configuration for one `{id}` + `{serviceId}` pair.
+      description: "Updates service configuration for one `{id}` + `{serviceId}` pair.
+        With `allow_mid_period: true` it records a dated quantity-only true-up
+        (see docs/api/contract-line-mid-period-true-ups.md)."
       tags:
         - Contract Lines
       security:
@@ -50069,14 +51077,17 @@ paths:
               $ref: "#/components/schemas/ContractLineUpdateServiceBody"
       responses:
         "200":
-          description: Service configuration updated.
+          description: Service configuration updated. Mid-period requests also return
+            `replayed` and `unchanged` flags and the `revision`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: "Invalid request payload. ACT_AS_NOT_SUPPORTED: the act-as header
-            was sent with a key that cannot act as another user."
+          description: "VALIDATION_ERROR: invalid payload, bad date, missing quantity/date
+            with allow_mid_period, or price fields on a mid-period change.
+            ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that
+            cannot act as another user."
           content:
             application/json:
               schema:
@@ -50108,11 +51119,35 @@ paths:
                       - message
                 required:
                   - error
+        "409":
+          description: REVISION_EXISTS, REVISION_VERSION_CONFLICT or
+            IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored
+            revision for the first two.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "422":
-          description: "ACT_AS_REQUIRED: a service principal performed human work without
-            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
-            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
-            service user was given as assignee/resource."
+          description: "MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or
+            TRUE_UP_NOT_ELIGIBLE. ACT_AS_REQUIRED: a service principal performed
+            human work without the act-as header; ACT_AS_INVALID_TARGET: the
+            act-as user is missing, inactive, client or service;
+            HUMAN_WORK_ASSIGNEE_INVALID: a service user was given as
+            assignee/resource."
           content:
             application/json:
               schema:
@@ -50931,12 +51966,12 @@ paths:
         endpoint, not only MCP. Validation (size, MIME type allowlist), storage,
         the document row, the association, previews and DOCUMENT_ASSOCIATED
         events run in one shared upload core; ticket attachments also write a
-        ticket activity entry. Requires document:create and <entity>:update.
-        Errors: 400 invalid source, host not allowed (code
-        FETCH_HOST_NOT_ALLOWED; nothing is fetched and no document is created),
-        unsafe or unreachable URL (a remote error status is reported in the
-        message, never as our status), oversize, or disallowed type; 403
-        permission denied; 404 entity not found."
+        ticket activity entry. Requires document:create and <entity>:update,
+        plus document:update when is_client_visible is true. Errors: 400 invalid
+        source, host not allowed (code FETCH_HOST_NOT_ALLOWED; nothing is
+        fetched and no document is created), unsafe or unreachable URL (a remote
+        error status is reported in the message, never as our status), oversize,
+        or disallowed type; 403 permission denied; 404 entity not found."
       tags:
         - Documents
       security:
@@ -62587,10 +63622,12 @@ paths:
       summary: Search software across the fleet
       description: Searches installed software across all assets in the tenant, with
         filters for name/publisher search, category, software_type, is_managed,
-        is_security_relevant, and client_id. Paginated. Authenticated by the
-        global x-api-key middleware and tenant-scoped by the underlying withAuth
-        action (it calls the searchSoftwareFleetWide server action directly
-        rather than using a route-level controller wrapper).
+        is_security_relevant, and client_id. Paginated. The route bridges the
+        x-api-key identity into the searchSoftwareFleetWide withAuth action
+        (session callers without a key use the session), which is tenant-scoped
+        and requires asset:read and applies record-level read authorization.
+        Missing or invalid credentials return 401, a caller without asset:read
+        returns 403, and invalid parameters return 400.
       tags:
         - Software
       security:
@@ -62647,7 +63684,7 @@ paths:
         - schema:
             type: integer
             minimum: 1
-            maximum: 200
+            maximum: 100
           required: false
           name: limit
           in: query
@@ -63429,8 +64466,11 @@ paths:
     post:
       summary: Assign contract line to client (deprecated)
       description: "Assigns a contract line to a client by cloning a template line
-        into the client contract. Deprecated: use /api/v1/client-contract-lines.
-        This path is an alias kept for backwards compatibility."
+        into the client contract. A template line that invoices on the client
+        billing schedule at a frequency other than the client billing cycle
+        requires divergent_frequency_resolution; without it the request is
+        refused (400). Deprecated: use /api/v1/client-contract-lines. This path
+        is an alias kept for backwards compatibility."
       tags:
         - Contract Lines
       security:
@@ -78571,9 +79611,14 @@ paths:
                   - error
     post:
       summary: Create board
-      description: Creates a new ticket board. After creating a board, create at least
-        one status for it via POST /api/v1/statuses so tickets can be assigned
-        to the board.
+      description: "Creates a new ticket board, with the same result as creating one
+        in settings: ticket statuses (the set sent in ticket_statuses, a copy of
+        copy_ticket_statuses_from_board_id, or the standard set when neither is
+        given), a default priority of the board's own kind, and on an ITIL board
+        its own copy of the standard ITIL categories, the tenant's ITIL
+        priorities and the ITIL Standard SLA policy. category_type and
+        priority_type must match: a mixed pair is refused with 400, as is a
+        default_priority_id of the other kind."
       tags:
         - Boards
       security:
@@ -78803,8 +79848,17 @@ paths:
                   - error
     put:
       summary: Update board
-      description: Updates an existing board. All fields are optional — only send the
-        fields you want to change.
+      description: "Updates an existing board. All fields are optional — only send the
+        fields you want to change. Changing category_type or priority_type
+        switches the board type: both columns move together (a mixed pair is
+        refused with 400), switching to itil gives the tenant the ITIL
+        priorities and the board its own copy of the standard ITIL categories,
+        switching to custom is refused with 400 unless the tenant has priorities
+        of its own, and either way the board's default priority is re-picked to
+        fit its new kind. No ticket, template, schedule or SLA assignment is
+        changed by a switch. A default_priority_id of the other kind is refused
+        with 400; a board whose stored default already mismatches still saves
+        its other fields."
       tags:
         - Boards
       security:
@@ -78930,8 +79984,19 @@ paths:
                   - error
     delete:
       summary: Delete board
-      description: Deletes a board by its UUID. This will fail if the board has
-        associated tickets.
+      description: "Deletes a board by its UUID, with the board's own ticket statuses,
+        categories, auto-close and notification rules and client-portal
+        visibility assignments. A category a ticket on another board still holds
+        is kept, without a board, so that ticket keeps its value. Returns 409
+        while anything still depends on the board: it is the default board, it
+        is the target of inbound email routing, it has a dedicated outbound
+        sender route, a ticket template, a live recurring schedule, a checklist
+        apply rule or a canned response targets it, it takes part in a live
+        co-managed relationship, or tickets are still on it. The tenant's ITIL
+        priorities and the ITIL Standard SLA policy are left in place even when
+        the last ITIL board goes — over the API they are never removed, because
+        deleting them cannot be confirmed in a request; retire them in
+        settings."
       tags:
         - Boards
       security:
@@ -79030,6 +80095,258 @@ paths:
                   - error
         "404":
           description: Board not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Something still depends on the board: the default board, inbound
+            email routing, an outbound sender route, a template, a live
+            schedule, a checklist apply rule, a canned response, a live
+            co-managed relationship, or tickets still on it."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+  /api/v1/service-requests/catalog:
+    get:
+      summary: List the service requests a client contact can see
+      description: Returns the published service-request catalog exactly as the
+        contact would see it in the client portal (visibility provider and
+        audience applied). Use it to discover definitionId values for the
+        submissions endpoint. Requires client:read and contact:read.
+      tags:
+        - Service Requests
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: client
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: clientId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: contactId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      responses:
+        "200":
+          description: Catalog returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRequestCatalogEnvelope"
+        "400":
+          description: "ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that
+            cannot act as another user."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user lacks client:read or contact:read.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The contact does not exist or does not belong to the client.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive,
+            client or service."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+  /api/v1/service-requests/{definitionId}/submissions:
+    post:
+      summary: Submit a service request on behalf of a client contact
+      description: "Files a published service request for a client contact. The
+        contact is the requester (their active portal user, when one exists) and
+        the API-key user is recorded as the submitter; the ticket is entered by
+        the API-key user with origin internal/source msp. Send
+        clientSubmissionKey to make retries idempotent: a repeated key returns
+        the original submission with 200. Requires ticket:create, client:read
+        and contact:read (not service:*, which controls catalog authoring)."
+      tags:
+        - Service Requests
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: ticket
+        x-rbac-action: create
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: definitionId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        description: Client, contact and answers keyed by form field key.
+        required: true
+        content:
+          application/json:
+            description: Client, contact and answers keyed by form field key.
+            schema:
+              $ref: "#/components/schemas/ServiceRequestSubmissionRequest"
+      responses:
+        "200":
+          description: Replay of an earlier submission with the same clientSubmissionKey.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRequestSubmissionEnvelope"
+        "201":
+          description: Submission created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRequestSubmissionEnvelope"
+        "400":
+          description: "Validation failed (body or required answers).
+            ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that
+            cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user lacks ticket:create, client:read or
+            contact:read. ACT_AS_NOT_ALLOWED: the service principal is not
+            allowed to act as users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Contact not in the client, or the definition is not visible to the
+            contact.
           content:
             application/json:
               schema:
@@ -80618,8 +81935,9 @@ paths:
                   - error
     post:
       summary: Create ticket category
-      description: Creates a ticket category row for one board. Requires
-        ticket_settings:create permission.
+      description: Creates a ticket category row for one board. A board that uses the
+        standard ITIL categories owns exactly that set, so a create on it is
+        refused with 400. Requires ticket_settings:create permission.
       tags:
         - Ticket Categories
       security:
@@ -80829,8 +82147,9 @@ paths:
                   - error
     put:
       summary: Update ticket category
-      description: Updates one ticket category by category_id. Requires
-        ticket_settings:update permission.
+      description: Updates one ticket category by category_id. A standard ITIL
+        category cannot be renamed or re-parented while its board uses the
+        standard set (400). Requires ticket_settings:update permission.
       tags:
         - Ticket Categories
       security:
@@ -80946,8 +82265,9 @@ paths:
                   - error
     delete:
       summary: Delete ticket category
-      description: Deletes one ticket category by category_id. Requires
-        ticket_settings:delete permission.
+      description: Deletes one ticket category by category_id. A standard ITIL
+        category cannot be deleted while its board uses the standard set (400).
+        Requires ticket_settings:delete permission.
       tags:
         - Ticket Categories
       security:
@@ -81264,8 +82584,9 @@ paths:
   /api/v1/categories/ticket/move:
     post:
       summary: Move ticket category in hierarchy
-      description: Moves a ticket category under a new parent. Requires
-        ticket_settings:update permission.
+      description: Moves a ticket category under a new parent. A standard ITIL
+        category cannot be moved while its board uses the standard set (400).
+        Requires ticket_settings:update permission.
       tags:
         - Ticket Categories
       security:
@@ -82031,11 +83352,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -82058,11 +83385,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -82366,11 +83699,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -82393,11 +83732,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -82932,11 +84277,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -82959,11 +84310,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -83336,11 +84693,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -83363,11 +84726,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -85420,8 +86789,7 @@ paths:
                   additionalProperties:
                     type: string
                 event_filter:
-                  type: object
-                  additionalProperties: {}
+                  $ref: "#/components/schemas/WebhookEventFilterV1"
                 payload_fields:
                   type:
                     - object
@@ -85463,6 +86831,8 @@ paths:
                           - updated_at
                           - closed_at
                           - due_date
+                          - ticket_origin
+                          - source
                           - tags
                           - comment
                           - changes
@@ -85584,26 +86954,27 @@ paths:
                     client_name, contact_name_id, contact_name, contact_email,
                     assigned_to, assigned_to_name, assigned_team_id, board_id,
                     board_name, category_id, subcategory_id, entered_at,
-                    updated_at, closed_at, due_date, tags, comment, changes,
-                    comments; project: project_name, wbs_code, description,
-                    status_id, status_name, is_closed, previous_status_id,
-                    previous_status_name, client_id, client_name,
-                    contact_name_id, contact_name, contact_email, assigned_to,
-                    assigned_to_name, start_date, end_date, budgeted_hours, url,
-                    changes, phases, task_counts, task_id, phase_id, phase_name,
-                    task_name, estimated_hours, actual_hours, due_date,
-                    priority_id, priority_name, tags; client: changed_fields;
-                    contact: client_id, changed_fields; client_location:
-                    client_id, changed_fields; quote: client_id, quote_number,
-                    version, contact_id, opportunity_id, previous_status,
-                    new_status, currency_code, total_amount, performed_by_type,
-                    performed_by_id, sent_at, viewed_at, approved_at,
-                    accepted_at, rejected_at, expired_at, converted_at,
-                    conversion_reverted_at, superseded_at, cancelled_at,
-                    accepted_by_name, accepted_on_behalf,
-                    selected_optional_item_ids, rejection_reason,
-                    conversion_targets, contract_id, invoice_id, sales_order_id,
-                    released_invoice_id, superseded_by_quote_id, next_version."
+                    updated_at, closed_at, due_date, ticket_origin, source,
+                    tags, comment, changes, comments; project: project_name,
+                    wbs_code, description, status_id, status_name, is_closed,
+                    previous_status_id, previous_status_name, client_id,
+                    client_name, contact_name_id, contact_name, contact_email,
+                    assigned_to, assigned_to_name, start_date, end_date,
+                    budgeted_hours, url, changes, phases, task_counts, task_id,
+                    phase_id, phase_name, task_name, estimated_hours,
+                    actual_hours, due_date, priority_id, priority_name, tags;
+                    client: changed_fields; contact: client_id, changed_fields;
+                    client_location: client_id, changed_fields; quote:
+                    client_id, quote_number, version, contact_id,
+                    opportunity_id, previous_status, new_status, currency_code,
+                    total_amount, performed_by_type, performed_by_id, sent_at,
+                    viewed_at, approved_at, accepted_at, rejected_at,
+                    expired_at, converted_at, conversion_reverted_at,
+                    superseded_at, cancelled_at, accepted_by_name,
+                    accepted_on_behalf, selected_optional_item_ids,
+                    rejection_reason, conversion_targets, contract_id,
+                    invoice_id, sales_order_id, released_invoice_id,
+                    superseded_by_quote_id, next_version."
                 payload_transformation:
                   type: object
                   additionalProperties: {}
@@ -93243,6 +94614,346 @@ paths:
                       - message
                 required:
                   - error
+  /api/v1/projects/{id}/materials:
+    get:
+      summary: List project materials
+      description: Returns the materials (products) recorded against a project, newest
+        first, with product name and SKU. Requires project:read and read access
+        to the project.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: read
+        x-chat-callable: true
+        x-chat-display-name: List Project Materials
+        x-chat-rbac-resource: project
+        x-chat-approval-required: false
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project UUID.
+          required: true
+          description: Project UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      responses:
+        "200":
+          description: Project materials returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectMaterialListEnvelope"
+        "400":
+          description: "Invalid project identifier. ACT_AS_NOT_SUPPORTED: the act-as
+            header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user lacks project read permission.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Project not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive,
+            client or service."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+    post:
+      summary: Add a project material
+      description: Adds a product to a project with quantity, rate and currency. A
+        stock-tracked product consumes stock and a serialized product delivers
+        the picked unit_id. Insufficient stock, or stock reserved or held for a
+        sales order, is refused with 400 on quantity and nothing is written.
+        Requires project:update. Returns the created material.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-chat-callable: true
+        x-chat-display-name: Add Project Material
+        x-chat-rbac-resource: project
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project UUID.
+          required: true
+          description: Project UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectMaterialCreateBody"
+      responses:
+        "201":
+          description: Material added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectMaterialEnvelope"
+        "400":
+          description: "Invalid body (field path reported), insufficient or reserved stock
+            (path: quantity). ACT_AS_NOT_SUPPORTED: the act-as header was sent
+            with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user lacks project update permission.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Project not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+  /api/v1/projects/{id}/materials/{materialId}:
+    delete:
+      summary: Delete a project material
+      description: Deletes an unbilled material from the project and restores the
+        stock it consumed. Returns 404 if the material does not belong to the
+        project, and 409 if it has been billed. Requires project:update.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-chat-callable: true
+        x-chat-display-name: Delete Project Material
+        x-chat-rbac-resource: project
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project UUID.
+          required: true
+          description: Project UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Project material UUID.
+          required: true
+          description: Project material UUID.
+          name: materialId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      responses:
+        "204":
+          description: Material deleted and stock restored.
+        "400":
+          description: "Invalid identifier. ACT_AS_NOT_SUPPORTED: the act-as header was
+            sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user lacks project update permission.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Project not found, or the material does not belong to it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: The material has been billed and cannot be deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
   /api/v1/projects/tasks/{taskId}/comments:
     get:
       summary: List project task comments
@@ -98490,11 +100201,12 @@ paths:
           in: header
       responses:
         "200":
-          description: Operation succeeded.
+          description: Tag assignments for the entity; assignment objects omit board_id
+            and created_by.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1EntityTagsResponse"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -98615,11 +100327,134 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkV1ApiSuccess"
         "201":
-          description: Create-like operation succeeded.
+          description: Created tag assignments; assignment objects omit board_id and
+            created_by.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1EntityTagsCreatedResponse"
+        "400":
+          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: "RBAC denied for tag resource action. ACT_AS_NOT_ALLOWED: the
+            service principal is not allowed to act as users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Target resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+    put:
+      summary: Replace entity tags
+      description: Replaces the tag set attached to an entity.
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          controller-specific equivalent
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: tag
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            description: Tagged entity type from route segment.
+          required: true
+          description: Tagged entity type from route segment.
+          name: entityType
+          in: path
+        - schema:
+            type: string
+            description: Tagged entity id from route segment.
+          required: true
+          description: Tagged entity id from route segment.
+          name: entityId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkV1GenericBody"
+      responses:
+        "200":
+          description: Replacement tag assignments; assignment objects omit board_id and
+            created_by.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1EntityTagsReplacedResponse"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -98975,11 +100810,11 @@ paths:
           in: header
       responses:
         "200":
-          description: Operation succeeded.
+          description: Tag assignment. The response omits board_id and created_by.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TagByIdResponse"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -99553,10 +101388,20 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     post:
       summary: Create ticket
-      description: Creates ticket via ApiTicketController.create(). Optional
-        suppression flags make this operation silent for customer notifications
-        or for all human notifications while preserving audit, workflow, and
-        webhook records.
+      description: Creates ticket via ApiTicketController.create(). Supplying
+        assigned_team_id assigns the lead when no user is supplied and adds
+        active members as additional agents; an explicit user is preserved.
+        Teams without a lead are now refused with 400. Optional `project_task`
+        ({task_id, bill_under_project}) links the new ticket to a project task
+        in the same transaction, asking for the time later logged on it to bill
+        as project work unless bill_under_project is false — the billing
+        resolver still requires the project to belong to the ticket's own
+        client, so read bills_as_project_time from GET
+        /api/v1/tickets/{id}/project-links for the effective answer. A task that
+        does not exist, or that the caller cannot read or update, refuses the
+        create and writes no ticket. Optional suppression flags make this
+        operation silent for customer notifications or for all human
+        notifications while preserving audit, workflow, and webhook records.
       tags:
         - Work Management v1
       security:
@@ -100415,9 +102260,15 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     put:
       summary: Update ticket
-      description: Updates ticket fields. Optional suppression flags make this
-        operation silent for customer notifications or for all human
-        notifications while preserving audit, workflow, and webhook records.
+      description: Updates ticket fields. Supplying assigned_team_id preserves an
+        explicit or existing assignee, otherwise assigns the lead, and adds
+        active members as additional agents. Teams without a lead are now
+        refused with 400. Null assigned_team_id clears the team while retaining
+        the assignee and resources. Setting assigned_to to null without
+        supplying a team also removes the team and all additional agents.
+        Optional suppression flags make this operation silent for customer
+        notifications or for all human notifications while preserving audit,
+        workflow, and webhook records.
       tags:
         - Work Management v1
       security:
@@ -108017,10 +109868,14 @@ paths:
   /api/v1/stopwatch/{id}/log:
     post:
       summary: Log stopwatch as time entry
-      description: "Logs the session as exactly one time entry: start = first segment
-        start (to the minute), end = start + active duration, billable_duration
-        = active minutes (min 1). Any body field overrides the derived value.
-        The time sheet is resolved server-side from the start date; a locked
+      description: "Logs the session as one time entry per work day (in the entry user
+        timezone) that has active time: each entry starts at the first active
+        instant of that day (to the minute) and lasts the active minutes of that
+        day, ending no later than 23:59; paused time is never booked. A session
+        within one day is one entry (billable_duration = active minutes, min 1).
+        An explicit start_time/end_time in the body produces exactly one entry
+        over that span. Other body fields override the derived value. The time
+        sheet is resolved server-side from the start date; a locked
         (submitted/approved) sheet returns 409 and the session is left
         untouched."
       tags:
@@ -108146,9 +110001,11 @@ paths:
   /api/v1/tickets/priorities:
     get:
       summary: List ticket priorities
-      description: Returns the tenant ticket priorities (item_type=ticket), ordered by
-        name, each with is_from_itil_standard. A board whose priority_type is
-        itil accepts only ITIL priorities; any other board only the custom ones.
+      description: "Returns the tenant ticket priorities (item_type=ticket), ordered
+        by name, each with is_from_itil_standard and itil_priority_level. With
+        board_id, only the priorities that board accepts: a board whose
+        priority_type is itil accepts only ITIL priorities, any other board only
+        the custom ones."
       tags:
         - Work Management v1
       security:
@@ -108161,6 +110018,14 @@ paths:
         - psa
         - algadesk
       parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Return only the priorities this board accepts.
+          required: false
+          description: Return only the priorities this board accepts.
+          name: board_id
+          in: query
         - schema:
             type: string
             format: uuid
@@ -108916,9 +110781,12 @@ paths:
     post:
       summary: Upload a ticket document
       description: "Uploads a file as a document attachment to a ticket. Send
-        multipart/form-data with a `file` field. Returns the created document.
-        Multipart only: MCP and JSON clients should use `POST /api/v1/documents`
-        (or the `attach_file` MCP tool) instead."
+        multipart/form-data with a `file` field and, optionally,
+        `is_client_visible` (`true` or `false`, default `false`: internal only).
+        Client-visible needs document:update in addition to the ticket update
+        permission, and the returned document shows `is_client_visible`. Returns
+        the created document. Multipart only: MCP and JSON clients should use
+        `POST /api/v1/documents` (or the `attach_file` MCP tool) instead."
       tags:
         - Work Management v1
       security:
@@ -112475,7 +114343,11 @@ paths:
       summary: List the project tasks a ticket is linked to
       description: Returns each project task the ticket is linked to, with its
         project, phase and current status (custom status name, then project
-        status, then standard), is_closed, and when the task last changed.
+        status, then standard), is_closed, and when the task last changed. Each
+        link carries both bill_under_project (what was asked for) and
+        bills_as_project_time (what the billing resolver actually does with it —
+        false when the project belongs to another client, or when the ticket is
+        linked into more than one project and so attributes its time to none).
         Requires read on the ticket and on project; links to projects the caller
         cannot read are omitted.
       tags:
@@ -112556,6 +114428,396 @@ paths:
         "422":
           description: "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive,
             client or service."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+    post:
+      summary: Link a ticket to a project task
+      description: "Links the ticket to a project task, so the work on the ticket is
+        tracked as part of the project. Linking asks for the ticket's uninvoiced
+        time to bill as project work, which it does unless bill_under_project is
+        false. Two further conditions decide the outcome, and both are the
+        resolver's, not this request's: the project must belong to the ticket's
+        own client, and the ticket must have exactly one such link, because a
+        ticket linked into two projects attributes its time to neither. Read
+        bills_as_project_time on the returned link for the effective answer
+        rather than assuming bill_under_project settles it. A ticket may be
+        linked to several tasks; the same ticket and task pair twice returns
+        409. Needs project read and update plus ticket:read, and the caller must
+        be able to update the task's project — the same rules the Projects UI
+        applies. Returns the created link in the same shape GET
+        /api/v1/tickets/{id}/project-links returns."
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-rbac-additional-required: ticket:read
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: UUID path identifier from underlying resource tables.
+          required: true
+          description: UUID path identifier from underlying resource tables.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkV1TicketProjectLinkCreateBody"
+      responses:
+        "201":
+          description: Project link created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiSuccess"
+        "400":
+          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: "RBAC denied for ticket resource action. ACT_AS_NOT_ALLOWED: the
+            service principal is not allowed to act as users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Ticket or sub-resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+  /api/v1/tickets/{id}/project-links/{linkId}:
+    patch:
+      summary: Change whether a project link bills as project work
+      description: "Flips bill_under_project on a link that belongs to this ticket
+        (404 otherwise). Linking asks for the ticket's uninvoiced time to bill
+        as project work, which it does unless bill_under_project is false. Two
+        further conditions decide the outcome, and both are the resolver's, not
+        this request's: the project must belong to the ticket's own client, and
+        the ticket must have exactly one such link, because a ticket linked into
+        two projects attributes its time to neither. Read bills_as_project_time
+        on the returned link for the effective answer rather than assuming
+        bill_under_project settles it; setting it false hands that time back to
+        the ticket's own client billing. Invoiced time is never re-attributed
+        either way. Returns the updated link in the same shape GET
+        /api/v1/tickets/{id}/project-links returns."
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-rbac-additional-required: ticket:read
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Ticket UUID.
+          required: true
+          description: Ticket UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Project link UUID from project_ticket_links.link_id, as returned by
+              GET /api/v1/tickets/{id}/project-links.
+          required: true
+          description: Project link UUID from project_ticket_links.link_id, as returned by
+            GET /api/v1/tickets/{id}/project-links.
+          name: linkId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkV1TicketProjectLinkUpdateBody"
+      responses:
+        "200":
+          description: Project link updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiSuccess"
+        "400":
+          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: "RBAC denied for ticket resource action. ACT_AS_NOT_ALLOWED: the
+            service principal is not allowed to act as users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Ticket or sub-resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+    delete:
+      summary: Unlink a ticket from a project task
+      description: "Removes a link that belongs to this ticket (404 otherwise). Only
+        the link is deleted: the ticket and the project task both remain, as
+        does any time already logged. The ticket's uninvoiced time stops billing
+        as that project's work from then on; invoiced time is untouched. Note
+        the one case where unlinking starts attribution instead of stopping it:
+        a ticket linked into two projects attributes its time to neither, so
+        removing one of the two links leaves the remaining project carrying it."
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-rbac-additional-required: ticket:read
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Ticket UUID.
+          required: true
+          description: Ticket UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Project link UUID from project_ticket_links.link_id, as returned by
+              GET /api/v1/tickets/{id}/project-links.
+          required: true
+          description: Project link UUID from project_ticket_links.link_id, as returned by
+            GET /api/v1/tickets/{id}/project-links.
+          name: linkId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      responses:
+        "200":
+          description: Project link removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiSuccess"
+        "400":
+          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: "RBAC denied for ticket resource action. ACT_AS_NOT_ALLOWED: the
+            service principal is not allowed to act as users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Ticket or sub-resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
           content:
             application/json:
               schema:
@@ -114325,11 +116587,12 @@ paths:
           in: header
       responses:
         "200":
-          description: Ticket materials.
+          description: Ticket materials, newest first, with billing_mode, contract_id,
+            contract_name and asset_ownership.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TicketMaterialListEnvelope"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -114385,8 +116648,16 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     post:
       summary: Add a ticket material
-      description: Associates a service item (material/supply) with a ticket,
-        specifying quantity, rate, and currency. Returns the created material.
+      description: "Associates a service item (material/supply) with a ticket,
+        specifying quantity, rate, and currency. Optional billing_mode
+        (billable, non_billable, contract_covered), contract_id and
+        asset_ownership are validated by the materials core: non-billable and
+        contract-covered rows require rate 0, contract_id requires
+        contract_covered and an active contract of the ticket client. The
+        delivered asset for a serialized product is created after the
+        transaction commits, so the returned material can show asset_ownership
+        null; a later GET returns the resolved value. Returns the created
+        material."
       tags:
         - Work Management v1
       security:
@@ -114440,10 +116711,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TicketMaterialEnvelope"
         "400":
-          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
-            act-as header was sent with a key that cannot act as another user."
+          description: "Invalid body or billing combination (field path reported, e.g.
+            contract_id or rate); insufficient or reserved stock (path:
+            quantity). ACT_AS_NOT_SUPPORTED: the act-as header was sent with a
+            key that cannot act as another user."
           content:
             application/json:
               schema:
@@ -119323,7 +121596,10 @@ paths:
     post:
       summary: Attach contract line
       description: Attaches contract line to contract via addContractLine() using body
-        contract_line_id/custom_rate.
+        contract_line_id/custom_rate. A template line that invoices on the
+        client billing schedule at a frequency other than the client billing
+        cycle requires divergent_frequency_resolution; without it the request is
+        refused (400).
       tags:
         - Quotes & Contracts v1
       security:
@@ -119383,6 +121659,11 @@ paths:
                   format: uuid
                 custom_rate:
                   type: number
+                divergent_frequency_resolution:
+                  type: string
+                  enum:
+                    - contract-cadence
+                    - client-period
               required:
                 - contract_line_id
       responses:
@@ -120810,6 +123091,10 @@ paths:
       summary: Set opportunity stage
       description: Sets an open-pipeline stage through the declared-evidence flow the
         board drag uses; won and lost answer 400 pointing at /win and /lose.
+        detail and citations (interaction or document sources of this
+        opportunity) set the declaration note and sources; omitted fields keep
+        an existing declaration. refType and refId are shorthand for one
+        citation and are refused with 400 beside citations.
       tags:
         - Opportunities v1
       security:
@@ -121295,7 +123580,11 @@ paths:
   /api/v1/opportunities/{id}/evidence:
     post:
       summary: Record declared evidence
-      description: Records the declared qualified checkpoint only.
+      description: Declares a stage (identified through verbal) with an optional note
+        (detail) and citations of interactions or documents attached to this
+        opportunity. Omitted fields keep an existing declaration. refType and
+        refId are shorthand for one citation and are refused with 400 beside
+        citations.
       tags:
         - Opportunities v1
       security:
@@ -121415,7 +123704,8 @@ paths:
                 $ref: "#/components/schemas/OpportunityApiErrorV1"
     get:
       summary: List opportunity evidence
-      description: Lists append-only evidence and corrected records in recorded order.
+      description: Lists append-only evidence and corrected records in recorded order,
+        with the sources each declaration cites.
       tags:
         - Opportunities v1
       security:
@@ -121501,6 +123791,145 @@ paths:
         "422":
           description: "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive,
             client or service."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "500":
+          description: Unexpected controller or service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiErrorV1"
+  /api/v1/opportunities/{id}/declarations/{checkpoint}:
+    put:
+      summary: Edit stage declaration
+      description: Replaces the note (detail) and sources (citations) of the
+        declaration for a reached checkpoint (qualified, assessment, proposed or
+        verbal) without moving the deal and without publishing a stage-changed
+        event. Omitted fields keep their current value; null detail or an empty
+        citations array clears it. Works on closed opportunities. An unreached
+        checkpoint answers 409; won answers 400.
+      tags:
+        - Opportunities v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate()
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: opportunities
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Opportunity UUID from opportunities.opportunity_id.
+          required: true
+          description: Opportunity UUID from opportunities.opportunity_id.
+          name: id
+          in: path
+        - schema:
+            type: string
+            enum:
+              - qualified
+              - assessment
+              - proposed
+              - verbal
+              - won
+            description: The stage checkpoint whose declaration is edited. won is refused.
+          required: true
+          description: The stage checkpoint whose declaration is edited. won is refused.
+          name: checkpoint
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AmendOpportunityDeclarationBodyV1"
+      responses:
+        "200":
+          description: Operation succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiSuccessV1"
+        "400":
+          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiErrorV1"
+        "401":
+          description: API key missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiErrorV1"
+        "403":
+          description: "RBAC denied for the opportunities resource action.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiErrorV1"
+        "404":
+          description: Opportunity or nested resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiErrorV1"
+        "409":
+          description: Opportunity state conflicts with the requested operation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityApiErrorV1"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
           content:
             application/json:
               schema:
@@ -137849,45 +140278,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /api/migrations/spreadsheet:
-    post:
-      summary: POST migrations
-      description: This operation was generated automatically from the route
-        inventory. Replace with canonical OpenAPI metadata.
-      tags:
-        - migrations
-      extensions:
-        x-generated-from: docs/openapi/route-inventory.json
-        x-placeholder: true
-      x-alga-products: []
-      requestBody:
-        description: Placeholder request body
-        required: true
-        content:
-          application/json:
-            description: Placeholder request body
-            schema:
-              $ref: "#/components/schemas/PlaceholderObject"
-      responses:
-        "201":
-          description: Placeholder success response
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PlaceholderObject"
-        "401":
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /api/migrations/upload:
+  /api/migrations/jobs:
     post:
       summary: POST migrations
       description: This operation was generated automatically from the route

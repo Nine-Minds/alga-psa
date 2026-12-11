@@ -9,5 +9,6 @@ export * from './assetDrawerActions';
 export * from './assetNoteActions';
 export * from './softwareActions';
 export * from './assetCustodyActions';
+export * from './assetCheckoutActions';
 export * from './assetAuditActions';
 export * from './assetWarrantyActions';

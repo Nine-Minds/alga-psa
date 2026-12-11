@@ -1,3 +1,4 @@
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { applyCoManagedQueuePolicy } from './queuePolicy';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -165,7 +166,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
     // Native tickets in the home tenant are never part of this relation (the
     // customer tickets page lists shared work only); every projection is a
     // shared record read through its qualified relationship.
-    function projection(ownerTenant: string, name: string, relationship: any, effectiveRedactions: readonly string[], boardIds: string[] = [], handBack: { relationshipWritable: boolean; collaborateBoardIds: string[] } = { relationshipWritable: false, collaborateBoardIds: [] }) {
+    async function projection(ownerTenant: string, name: string, relationship: any, effectiveRedactions: readonly string[], boardIds: string[] = [], handBack: { relationshipWritable: boolean; collaborateBoardIds: string[] } = { relationshipWritable: false, collaborateBoardIds: [] }) {
       // Visibility is decided per relationship branch, before the union, so search, state, sort, counts and
       // export only ever see already-masked values.
       const branchVisible: Record<string, boolean> = Object.fromEntries(Object.entries(sources).map(([field, aliases]) => [field, !isCoManagedReadFieldHidden(effectiveRedactions, aliases)]));
@@ -183,15 +184,25 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       const handBackVisible = !isCoManagedReadFieldHidden(effectiveRedactions, CO_MANAGED_HANDBACK_FIELD_ALIASES);
       const owner = tenantDb(trx, ownerTenant);
       const base = owner.table('tickets as t');
+      const sourceNumberVisible = branchVisible.ticket_number && !isCoManagedReadFieldHidden(effectiveRedactions,
+        ['source_ticket_number', 'external_links', 'external_links.external_id', 'external_entity_links', 'external_entity_links.external_id']);
+      base.select({ source_number_matches: request.search && sourceNumberVisible
+        ? trx.raw('EXISTS (?)', [ticketOriginSearch(trx, ownerTenant, `%${request.search.replace(/[\\%_]/g, '\\$&')}%`)])
+        : trx.raw('false') });
       owner.tenantJoin(base, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       owner.tenantJoin(base, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
       owner.tenantJoin(base, 'co_management_ticket_work as w', 't.ticket_id', 'w.ticket_id', { type: 'left',
         on: join => join.andOn('w.relationship_id', '=', trx.raw('?', [relationship.relationship_id])) });
-      // Explicitly join the HOME facade's tenant literal, never the ticket owner's tenant.
-      home.tenantJoin(base, 'co_managed_ticket_references as r', 't.ticket_id', 'r.ticket_id', { type: 'left', tenantPredicate: 'literal',
-        on: join => join.andOn('r.customer_tenant', '=', trx.raw('?', [ownerTenant]))
-          .andOn('r.relationship_id', '=', trx.raw('?', [relationship.relationship_id]))
-          .andOn('r.client_id', '=', trx.raw('?', [relationship.sponsor_client_id])).andOn('r.work_id', '=', 'w.work_id') });
+      // The references live in the HOME tenant and the tickets in the OWNER tenant: different distribution
+      // values, so no SQL join may span them (Citus 0A000). The home references are read on their own, scoped
+      // to the home tenant, and enter the owner query as an inline relation (one bound JSON parameter), joined
+      // exactly as the table was: by ticket and work id, left, so `r.*` stays NULL for an unreferenced ticket.
+      // LEVERAGE: friction literal-tenant-join — a home-literal tenantJoin onto owner rows is a cross-tenant join; Citus needs the read split.
+      const references = await home.table('co_managed_ticket_references')
+        .where({ customer_tenant: ownerTenant, relationship_id: relationship.relationship_id, client_id: relationship.sponsor_client_id })
+        .select('reference_id', 'ticket_id', 'work_id', 'board_id', 'assigned_to', 'assigned_team_id');
+      base.joinRaw(`LEFT JOIN jsonb_to_recordset(?::jsonb) AS r(reference_id uuid, ticket_id uuid, work_id uuid, board_id uuid, assigned_to uuid, assigned_team_id uuid)
+        ON r.ticket_id = t.ticket_id AND r.work_id = w.work_id`, [JSON.stringify(references)]);
       base.where(function () {
         this.where(function () { this.whereNotNull('w.work_id').whereNull('w.grant_revoked_at'); }).orWhereIn('t.board_id', boardIds);
       });
@@ -224,7 +235,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
         ...policyColumns });
       const authorized = trx.from(base.as('q'));
       applyCoManagedQueuePolicy(authorized, subject, allRules, { resourceType: 'ticket', shared: true });
-      authorized.select('q.tenant', 'q.ticket_id', 'q.relationship_id', 'q.client_id', 'q.sig_escalated', 'q.sig_awaiting', 'q.can_hand_back');
+      authorized.select('q.source_number_matches', 'q.tenant', 'q.ticket_id', 'q.relationship_id', 'q.client_id', 'q.sig_escalated', 'q.sig_awaiting', 'q.can_hand_back');
       authorized.select(workspaceNameVisible ? 'q.workspace_name' : trx.raw('NULL::text as workspace_name'));
       // The mask travels with each row through the union so the response keeps absent keys (not nulls) per relationship.
       authorized.select(trx.raw('?::jsonb as redaction_mask', [JSON.stringify({ ...branchVisible, workspace_name: workspaceNameVisible })]));
@@ -251,7 +262,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       const relationshipWritable = Boolean(lifecycle && homeFacts && !isCoManagedReadFieldHidden(
         [...homeFacts.redactedFields, ...(lifecycle.relationship.redacted_fields ?? [])], CO_MANAGED_HANDBACK_FIELD_ALIASES) &&
         coManagedRelationshipAllowsWrite({ lifecycle: lifecycle.lifecycle, staff: { roles }, home: homeFacts.facts, visibilityMode: relationship.visibility_mode }));
-      projection(target.customer_tenant, customer.client_name, relationship, effectiveRedactions, boards.map(row => row.board_id), {
+      await projection(target.customer_tenant, customer.client_name, relationship, effectiveRedactions, boards.map(row => row.board_id), {
         relationshipWritable, collaborateBoardIds: boards.filter(row => row.can_collaborate).map(row => row.board_id) });
     }
     await assertCoManagedSessionUnexpired(trx, actor);
@@ -269,7 +280,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
     if (request.workspaceTenant) filtered.where('tenant', request.workspaceTenant);
     if (request.search) {
       const search = `%${request.search.replace(/[\\%_]/g, '\\$&')}%`;
-      filtered.where(function () { this.whereILike('title', search).orWhereILike('ticket_number', search); });
+      filtered.where(function () { this.whereILike('title', search).orWhereILike('ticket_number', search).orWhere('source_number_matches', true); });
     }
     if (request.state !== 'all') filtered.where('is_closed', request.state === 'closed');
     if (request.signal) filtered.where(request.signal === 'escalated_unassigned' ? 'sig_escalated' : 'sig_awaiting', true);

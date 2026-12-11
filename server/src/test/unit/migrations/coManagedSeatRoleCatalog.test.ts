@@ -97,10 +97,11 @@ describe('the seat role in the permission catalog', () => {
       expect(RESOURCE_CATEGORIES[resource], identity).toBe('operational');
       expect([msp, client], identity).toEqual(['msp', '-']);
     }
-    // Deleting, approving and administering stay with the MSP even on operational resources.
+    // Approving and administering stay with the MSP even on operational resources. Deleting is limited to records
+    // the seat rules let a technician remove (their time, and documents they created).
     const actions = new Set(seatRole.grants.map((grant: string) => grant.split(':')[1]));
     expect([...actions].filter((action) => !['read', 'create', 'update', 'submit', 'delete'].includes(action as string))).toEqual([]);
-    expect(seatRole.grants.filter((grant: string) => grant.endsWith(':delete'))).toEqual(['time_entry:delete']);
+    expect(seatRole.grants.filter((grant: string) => grant.endsWith(':delete')).sort()).toEqual(['document:delete', 'time_entry:delete']);
   });
 
   it('is never created by a product seed or granted by the string-keyed seed view', () => {
@@ -121,7 +122,7 @@ describe('the seat role in the permission catalog', () => {
     expect(without.missingGrants.some((grant: any) => grant.roleKey === SEAT_KEY)).toBe(false);
     expect(summarizePlan(without).unresolvedRoles.some((role: any) => role.roleKey === SEAT_KEY)).toBe(false);
 
-    const seat = { tenant: TENANT, role_id: 'seat', role_name: 'Seat Technician', msp: true, client: false };
+    const seat = { tenant: TENANT, role_id: 'seat', managed_by: 'co-managed-seat', role_name: 'Seat Technician', msp: true, client: false };
     const withRole = buildCatalogPlan({ tenantId: TENANT, product: 'psa', permissions: [], roles: [...roles, seat], rolePermissions: [] });
     expect(withRole.roleResolution.find((role: any) => role.roleKey === SEAT_KEY)).toEqual({ roleKey: SEAT_KEY, status: 'resolved', roleId: 'seat' });
     expect(withRole.missingGrants.find((grant: any) => grant.roleKey === SEAT_KEY).identities).toHaveLength(seatRole.grants.length);

@@ -46,7 +46,11 @@
     "goToDashboard": "Przejdź do panelu",
     "logoAlt": "Logo portalu klienta",
     "expandSidebar": "Rozwiń pasek boczny",
-    "collapseSidebar": "Zwiń pasek boczny"
+    "collapseSidebar": "Zwiń pasek boczny",
+    "needHelp": {
+      "title": "Potrzebujesz pomocy?",
+      "trigger": "Pokaż kontakt do wsparcia"
+    }
   },
   "devices": {
     "pageTitle": "Moje urządzenia",
@@ -155,7 +159,8 @@
           "_default": "Zgłoszenie serwisowe: {{name}}",
           "pending": "Zgłoszenie serwisowe wysłane: {{name}}",
           "succeeded": "Zgłoszenie serwisowe zrealizowane: {{name}}",
-          "failed": "Zgłoszenie serwisowe nieudane: {{name}}"
+          "failed": "Zgłoszenie serwisowe nieudane: {{name}}",
+          "cancelled": "Zgłoszenie serwisowe anulowane: {{name}}"
         },
         "appointment": {
           "_default": "Wizyta: {{name}}",
@@ -225,7 +230,11 @@
       "emailPlaceholder": "Wpisz swój e-mail",
       "sendResetButton": "Wyślij link do resetu",
       "backToLogin": "← Wróć do logowania",
-      "resetLinkSent": "Jeśli konto istnieje, wysłano link do resetu hasła."
+      "resetLinkSent": "Jeśli konto istnieje, wysłano link do resetu hasła.",
+      "rateLimited_one": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie."
     },
     "resetPassword": "Zresetuj hasło",
     "backToSignIn": "Wróć do logowania",
@@ -297,6 +306,7 @@
         "contactNotFound": "Nie znaleziono kontaktu.",
         "contactMissingEmail": "Kontakt nie ma adresu e-mail.",
         "contactInvalidEmail": "Kontakt ma nieprawidłowy adres e-mail.",
+        "contactInactive": "Ten kontakt nie jest już aktywny. Skontaktuj się z dostawcą usług.",
         "userExistsForContact": "Konto użytkownika już istnieje dla tego kontaktu.",
         "portalUserAlreadyExists": "Konto dla tego adresu e-mail już istnieje. Zaloguj się lub zresetuj hasło na stronie logowania.",
         "noDefaultClient": "Nie skonfigurowano domyślnego klienta dla tej organizacji.",
@@ -306,7 +316,9 @@
         "invitationNotFound": "Nie znaleziono zaproszenia.",
         "revokeFailed": "Nie udało się cofnąć zaproszenia. Spróbuj ponownie.",
         "batchLimitExceeded": "Zbyt wiele kontaktów w jednym żądaniu. Zaproś mniej kontaktów naraz.",
-        "noTargetsSelected": "Wybierz co najmniej jeden kontakt do zaproszenia."
+        "noTargetsSelected": "Wybierz co najmniej jeden kontakt do zaproszenia.",
+        "invitationStateMismatch": "To zaproszenie nie jest już ważne. Poproś dostawcę usług o nowe.",
+        "rateLimited": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie."
       }
     },
     "features": {
@@ -351,6 +363,10 @@
       "submitting": "Wysyłanie...",
       "invalidEmail": "Wpisz prawidłowy adres e-mail",
       "linksSent": "Sprawdź swoją skrzynkę, aby znaleźć linki logowania",
+      "rateLimited_one": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "sent": {
         "title": "Sprawdź swoją skrzynkę",
         "description": "Jeśli konto z tym adresem e-mail istnieje, wysłaliśmy Ci linki logowania do każdej organizacji, do której masz dostęp.",
@@ -979,6 +995,13 @@
       "endDate": "Data końcowa",
       "apply": "Zastosuj filtr"
     },
+    "export": {
+      "csv": "Eksportuj CSV",
+      "client": "Klient",
+      "dateRange": "Zakres dat",
+      "period": "Okres",
+      "rangeValue": "{{start}} – {{end}}"
+    },
     "usageMetrics": {
       "title": "Wskaźniki wykorzystania",
       "bucketHistoryTitle": "Historia wykorzystania pakietu godzin",
@@ -989,9 +1012,19 @@
       "empty": {
         "title": "Brak dostępnych wskaźników wykorzystania",
         "description": "W wybranym zakresie dat nie zarejestrowano wskaźników wykorzystania."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Początek okresu",
+          "periodEnd": "Koniec okresu",
+          "hoursUsed": "Wykorzystane godziny",
+          "hoursTotal": "Łączna liczba godzin",
+          "percentUsed": "% wykorzystania"
+        }
       }
     },
     "hoursByService": {
+      "title": "Godziny według usług",
       "columns": {
         "serviceType": "Typ usługi",
         "hours": "Godziny"
@@ -1074,13 +1107,24 @@
       }
     },
     "segments": {
+      "title": "Rozliczenia według segmentów",
       "allSegments": "Cała organizacja",
       "organizationTotalLabel": "Suma dla Twojej organizacji",
       "periodLabel": "{{start}} – {{end}}",
       "selectorLabel": "Pokaż",
       "empty": "Brak rozliczonych opłat w tym okresie.",
       "chargesTitle": "Opłaty w tym segmencie",
-      "noCharges": "Brak opłat w tym okresie."
+      "noCharges": "Brak opłat w tym okresie.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Razem",
+        "share": "Udział %",
+        "currency": "Waluta",
+        "description": "Opis",
+        "invoiceNumber": "Numer faktury",
+        "invoiceDate": "Data faktury",
+        "amount": "Kwota"
+      }
     }
   },
   "assets": {

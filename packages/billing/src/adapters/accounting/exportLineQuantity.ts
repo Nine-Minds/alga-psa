@@ -7,7 +7,7 @@
  * This picks a quantity and unit price that multiply back to the amount.
  */
 
-export type ExportLineQuantityStrategy = 'stored' | 'derived' | 'lump';
+export type ExportLineQuantityStrategy = 'stored' | 'repriced' | 'derived' | 'lump';
 
 export interface ExportLineQuantityInput {
   /** Stored charge quantity; numeric columns arrive as strings. */
@@ -16,6 +16,12 @@ export interface ExportLineQuantityInput {
   amountCents: number;
   /** Most decimal places the target system keeps on a line quantity. */
   maxQuantityDecimals: number;
+  /** A fixed-plan seat count that must not be replaced by a derived quantity. */
+  authoritativeQuantity?: boolean;
+  /** Allowed fractional digits on minor units (price decimals minus currency digits). */
+  maxUnitPriceFractionDigits?: number;
+  /** Target amount decimals minus currency digits; 2 for JPY at a 2dp target. */
+  lineAmountFractionDigits?: number;
 }
 
 export interface ExportLineQuantity {
@@ -35,6 +41,33 @@ const STORED_QUANTITY_DECIMALS = 2;
 export function reconcileExportLineQuantity(input: ExportLineQuantityInput): ExportLineQuantity {
   const { amountCents, unitPriceCents } = input;
   const storedQuantity = coerceQuantity(input.quantity);
+
+  if (input.authoritativeQuantity) {
+    if (storedQuantity !== null && storedQuantity > 0) {
+      if (unitPriceCents !== null && storedQuantity * unitPriceCents === amountCents) {
+        return { quantity: storedQuantity, unitPriceCents, strategy: 'stored' };
+      }
+      const price = roundTo(amountCents / storedQuantity, input.maxUnitPriceFractionDigits ?? 0);
+      const product = storedQuantity * price;
+      // Stay strictly inside the target's rounding interval. Binary arithmetic
+      // can put a decimal half-cent just below the boundary (105 × 8.7 cents
+      // is 913.4999999999999), while the serialized 105 × 0.087 rounds up.
+      // Leave room for multiplication and major-unit serialization error, and
+      // conservatively lump either boundary rather than depend on tie rules.
+      const roundingMargin = Number.EPSILON * Math.max(1, Math.abs(product), Math.abs(amountCents)) * 8;
+      const halfAmountUnit = 0.5 / 10 ** (input.lineAmountFractionDigits ?? 0);
+      const targetAmount = roundTo(amountCents, input.lineAmountFractionDigits ?? 0);
+      // Preserve both the currency's minor-unit allocation and the target's
+      // rounded amount. For BHD, 5596 minor units rounds to 5.60, whereas
+      // 99 × 0.0565 rounds to 5.59 despite being within five minor units.
+      if (Number.isFinite(price)
+        && Math.abs(product - amountCents) < 0.5 - roundingMargin
+        && Math.abs(product - targetAmount) < halfAmountUnit - roundingMargin) {
+        return { quantity: storedQuantity, unitPriceCents: price, strategy: 'repriced' };
+      }
+    }
+    return { quantity: 1, unitPriceCents: amountCents, strategy: 'lump' };
+  }
 
   if (unitPriceCents === null) {
     return { quantity: 1, unitPriceCents: amountCents, strategy: 'lump' };

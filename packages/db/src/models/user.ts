@@ -1,9 +1,10 @@
+import { assertClientPortalContactAvailable, lockClientPortalMutations } from '../lib/clientPortalContactOwnership';
+import { syncContactClientAdminFlagsForUserLinkChange } from '../lib/clientPortalAdminFlag';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import type {
   IUser,
   IRole,
-  IUserRole,
   IUserWithRoles,
   AllowlistedUserField,
   PublicUserWithRoles,
@@ -16,13 +17,8 @@ import { tenantDb } from '../lib/tenantDb';
 import { requireTenantId } from '../lib/tenantId';
 import { assertUserRoleFloor, isUserRoleFloorRejected, UserRoleFloorError } from '../lib/userRoleFloor';
 import { assertSeatTechnicianWrite } from '../lib/seatTechnicianGuard';
+import { addUserRoles, setUserRoles } from '../lib/userRoleWrites';
 import { verifyPassword } from '@alga-psa/core/encryption';
-
-interface IUserRoleWithOptionalTenant extends Omit<IUserRole, 'tenant'> {
-  user_id: string;
-  role_id: string;
-  tenant?: string | null;
-}
 
 const USER_MODEL_DISCOVERY_TENANT = '__user_model_discovery__';
 const USER_DISCOVERY_BY_EMAIL_REASON = 'user discovery by email before tenant context exists';
@@ -185,19 +181,51 @@ const User = {
     // A setup's administrator invitation is created by its worker, so a queued
     // or failed setup without one still claims the email; once the invitation
     // exists, it claims it until used (signing up makes a user, seen above).
+    // Citus refuses a join between the setup (distributed on the sponsor `tenant`) and its
+    // invitation (distributed on the customer tenant): they are not joined on the distribution
+    // column. So read the setups alone, then each customer tenant's invitations through that
+    // tenant's own co-located scope, and apply the claim predicate here.
     const setups = discovery.unscoped('co_managed_provisioning_operations as o', INTERNAL_EMAIL_CLAIM_REASON)
-      .leftJoin('user_invitations as i', function () {
-        this.on('i.tenant', 'o.customer_tenant').andOn('i.invitation_id', 'o.administrator_invitation_id');
-      })
-      .whereRaw("lower(trim(o.request->'administrator'->>'email')) = ?", [normalized])
-      .where(function () {
-        this.where(function () { this.whereNull('i.invitation_id').whereIn('o.state', ['queued', 'provisioning', 'failed']); })
-          .orWhere(function () { this.whereNotNull('i.invitation_id').whereNull('i.used_at'); });
-      });
+      .whereRaw("lower(trim(o.request->'administrator'->>'email')) = ?", [normalized]);
     if (options.excludeTenant) setups.whereNot('o.customer_tenant', options.excludeTenant);
     if (options.excludeOperationId) setups.whereNot('o.operation_id', options.excludeOperationId);
-    const setup = await setups.first('o.customer_tenant');
-    return setup ? { kind: 'pending_administrator', tenant: setup.customer_tenant } : null;
+    const candidates: Array<{
+      operation_id: string; customer_tenant: string; administrator_invitation_id: string | null; state: string; created_at: Date | string;
+    }> = await setups.select('o.operation_id', 'o.customer_tenant', 'o.administrator_invitation_id', 'o.state', 'o.created_at');
+    if (candidates.length === 0) return null;
+
+    const idsByTenant = new Map<string, Set<string>>();
+    for (const row of candidates) {
+      if (!row.administrator_invitation_id) continue;
+      const ids = idsByTenant.get(row.customer_tenant) ?? new Set<string>();
+      ids.add(row.administrator_invitation_id);
+      idsByTenant.set(row.customer_tenant, ids);
+    }
+    // invitation_id -> used_at, keyed per tenant; a missing key means the invitation row does not exist.
+    const invitations = new Map<string, Map<string, unknown>>();
+    for (const [customerTenant, ids] of idsByTenant) {
+      // Scoped to the customer tenant: one shard, by its (tenant, invitation_id) key, not every shard.
+      const rows: Array<{ invitation_id: string; used_at: unknown }> = await tenantDb(db, customerTenant)
+        .table('user_invitations')
+        .whereIn('invitation_id', [...ids])
+        .select('invitation_id', 'used_at');
+      invitations.set(customerTenant, new Map(rows.map(row => [row.invitation_id, row.used_at])));
+    }
+
+    const time = (value: Date | string) => new Date(value).getTime();
+    const ordered = [...candidates].sort((a, b) =>
+      time(a.created_at) - time(b.created_at) || (a.operation_id < b.operation_id ? -1 : a.operation_id > b.operation_id ? 1 : 0));
+    const claim = ordered.find(row => {
+      const used = row.administrator_invitation_id
+        ? invitations.get(row.customer_tenant)?.get(row.administrator_invitation_id)
+        : undefined;
+      const exists = row.administrator_invitation_id
+        ? invitations.get(row.customer_tenant)?.has(row.administrator_invitation_id) === true
+        : false;
+      if (!exists) return ['queued', 'provisioning', 'failed'].includes(row.state);
+      return used === null || used === undefined;
+    });
+    return claim ? { kind: 'pending_administrator', tenant: claim.customer_tenant } : null;
   },
 
   findUserByEmailTenantAndType: async (
@@ -277,6 +305,7 @@ const User = {
       }
 
       return await knexOrTrx.transaction(async (trx) => {
+        await assertClientPortalContactAvailable(trx, tenant, userData.user_type, userData.contact_id);
         const [insertedUser] = await tenantDb(trx, tenant).table<IUser>('users')
           .insert({
             ...userData,
@@ -285,14 +314,17 @@ const User = {
           })
           .returning('user_id');
 
-        const userRoles = roles.map((role: IRole): IUserRoleWithOptionalTenant => {
+        const roleIds = roles.map((role: IRole): string => {
           if (!role.role_id) {
             throw new Error('Invalid role: role_id is missing');
           }
-          return { user_id: insertedUser.user_id, role_id: role.role_id, tenant };
+          return role.role_id;
         });
 
-        await tenantDb(trx, tenant).table('user_roles').insert(userRoles);
+        // Re-derives contacts.is_client_admin from the roles the account is
+        // created with (client users only).
+        // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+        await addUserRoles(trx, tenant, insertedUser.user_id, roleIds);
 
         return insertedUser;
       });
@@ -323,7 +355,21 @@ const User = {
   update: async (knexOrTrx: Knex | Knex.Transaction, user_id: string, user: Partial<IUser>): Promise<void> => {
     const tenant = await requireTenantId(knexOrTrx);
     try {
-      await tenantDb(knexOrTrx, tenant).table<IUser>('users').where('user_id', user_id).update(user);
+      if (!('contact_id' in user || 'user_type' in user)) {
+        await tenantDb(knexOrTrx, tenant).table<IUser>('users').where('user_id', user_id).update(user);
+        return;
+      }
+      await knexOrTrx.transaction(async (trx) => {
+        await lockClientPortalMutations(trx, tenant);
+        const previous = await tenantDb(trx, tenant).table<IUser>('users').where({ user_id }).first();
+        if (!previous) return;
+        await assertClientPortalContactAvailable(
+          trx, tenant, user.user_type ?? previous.user_type,
+          user.contact_id !== undefined ? user.contact_id : previous.contact_id, user_id,
+        );
+        await tenantDb(trx, tenant).table<IUser>('users').where({ user_id }).update(user);
+        await syncContactClientAdminFlagsForUserLinkChange(trx, tenant, user_id, previous.contact_id);
+      });
     } catch (error) {
       logger.error(`Error updating user with id ${user_id}:`, error);
       throw error;
@@ -371,9 +417,10 @@ const User = {
 
   getReportsToSubordinateIds: async (
     knexOrTrx: Knex | Knex.Transaction,
-    managerUserId: string
+    managerUserId: string,
+    explicitTenant?: string
   ): Promise<string[]> => {
-    const tenant = await requireTenantId(knexOrTrx);
+    const tenant = explicitTenant || (await requireTenantId(knexOrTrx));
     const db = tenantDb(knexOrTrx, tenant);
     const subordinateRoot = db.table('users as u')
       .select('u.user_id', knexOrTrx.raw('1 AS depth'))
@@ -531,7 +578,7 @@ const User = {
       const db = tenantDb(knexOrTrx, tenant);
       const query = db.table('roles')
         .whereIn('user_roles.user_id', userIds)
-        .select('user_roles.user_id', 'roles.role_id', 'roles.role_name', 'roles.description', 'roles.tenant', 'roles.msp', 'roles.client');
+        .select('user_roles.user_id', 'roles.role_id', 'roles.role_name', 'roles.description', 'roles.tenant', 'roles.msp', 'roles.client', 'roles.managed_by');
       db.tenantJoin(query, 'user_roles', 'roles.role_id', 'user_roles.role_id');
       const rows = await query;
 
@@ -544,6 +591,7 @@ const User = {
           tenant: row.tenant,
           msp: row.msp,
           client: row.client,
+          managed_by: row.managed_by ?? null,
         };
 
         if (!rolesByUser.has(userId)) {
@@ -619,14 +667,9 @@ const User = {
 
       await assertSeatTechnicianWrite(knexOrTrx, tenant, [user_id], { roleIds: roles.map((role) => role.role_id) });
 
-      const db = tenantDb(knexOrTrx, tenant);
-      await db.table('user_roles').where({ user_id }).del();
-      const userRoles = roles.map((role): IUserRoleWithOptionalTenant => ({
-        user_id,
-        role_id: role.role_id,
-        tenant,
-      }));
-      await db.table('user_roles').insert(userRoles);
+      // Replaces the role set and re-derives contacts.is_client_admin from it.
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await setUserRoles(knexOrTrx, tenant, user_id, roles.map((role) => role.role_id));
     } catch (error) {
       logger.error(`Error updating roles for user with id ${user_id}:`, error);
       throw error;

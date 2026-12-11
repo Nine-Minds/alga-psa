@@ -69,7 +69,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 
 vi.mock('../../../actions/comment-actions/commentReactionActions', () => ({
   toggleCommentReaction: vi.fn(),
-  getCommentsReactionsBatch: vi.fn(async () => ({})),
+  getCommentsReactionsBatch: vi.fn(async () => ({ reactions: {}, userNames: {} })),
 }));
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
@@ -91,17 +91,17 @@ vi.mock('../useTicketRichTextUploadSession', () => ({
   }),
 }));
 
-vi.mock('../CommentItem', () => ({ default: () => null }));
+vi.mock('../CommentItem', () => ({ default: ({ conversation }: any) => <div data-testid="conversation-comment">{conversation.comment_id}</div> }));
 vi.mock('@alga-psa/ui/components/CommentThreadDrawer', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/components', () => ({
-  CommentThreadList: () => null,
-  HybridThreadNode: () => null,
-  buildCommentThreadGroups: () => [],
+vi.mock('@alga-psa/ui/components', async () => ({
+  ...await import('@alga-psa/ui/components/CommentThreadList'),
+  ...await import('@alga-psa/ui/components/HybridThreadNode'),
 }));
 
 import TicketConversation from '../TicketConversation';
 import TicketNavigation from '../TicketNavigation';
 import InlineReplyComposer from '@alga-psa/ui/components/InlineReplyComposer';
+import { TICKET_CONVERSATION_ORDER_STORAGE_KEY } from '../ticketConversationOrderPreference';
 
 function PageScope({ children }: { children?: React.ReactNode }) {
   useShortcutScope('page');
@@ -110,7 +110,7 @@ function PageScope({ children }: { children?: React.ReactNode }) {
 
 const ticket = { ticket_id: 'ticket-2', ticket_number: 'T-2', title: 'Printer down' } as any;
 
-function FullPage({ surface }: { surface: 'compose' | 'reply' }) {
+function FullPage({ surface, conversations = [] }: { surface: 'compose' | 'reply'; conversations?: any[] }) {
   return (
     <KeyboardShortcutsProvider platform="other">
       <UnsavedChangesProvider>
@@ -128,7 +128,7 @@ function FullPage({ surface }: { surface: 'compose' | 'reply' }) {
           <TicketConversation
             id="ticket-conversation"
             ticket={ticket}
-            conversations={[]}
+            conversations={conversations}
             documents={[]}
             userMap={{}}
             contactMap={{}}
@@ -395,5 +395,53 @@ describe('full-page ticket view with nothing typed', () => {
     const event = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+
+describe('standard conversation historical order', () => {
+  // jsdom's own window.localStorage is non-functional in this package's environment,
+  // so the order preference it reads/writes needs the same Map-backed stand-in the
+  // sibling TicketConversation.commentOrderPreference suite installs.
+  const storedPreferences = new Map<string, string>();
+  const localStorageMock = {
+    getItem: (key: string) => storedPreferences.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      storedPreferences.set(key, value);
+    },
+    removeItem: (key: string) => {
+      storedPreferences.delete(key);
+    },
+    clear: () => {
+      storedPreferences.clear();
+    },
+  };
+  const originalLocalStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+
+  beforeEach(() => {
+    storedPreferences.clear();
+    Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true });
+  });
+
+  afterEach(() => {
+    storedPreferences.clear();
+    if (originalLocalStorage) {
+      Object.defineProperty(window, 'localStorage', originalLocalStorage);
+    }
+  });
+
+  it('renders microsecond chronology and reverses it through the conversation control', async () => {
+    expect(window.localStorage.getItem(TICKET_CONVERSATION_ORDER_STORAGE_KEY)).toBeNull();
+    const comments = [
+      { comment_id: 'earlier', created_at: '2020-01-01T00:00:00.123100Z' },
+      { comment_id: 'later', created_at: '2020-01-01T00:00:00.123900Z' },
+    ].map(comment => ({ ...comment, note: 'Imported history', author_type: 'system', is_internal: false }));
+    render(<FullPage surface="compose" conversations={comments} />);
+    const renderedOrder = () => screen.getAllByTestId('conversation-comment').map(node => node.textContent);
+    expect(renderedOrder()).toEqual(['earlier', 'later']);
+    fireEvent.click(screen.getByText('Oldest first'));
+    await waitFor(() => expect(renderedOrder()).toEqual(['later', 'earlier']));
+    fireEvent.click(screen.getByText('Newest first'));
+    await waitFor(() => expect(renderedOrder()).toEqual(['earlier', 'later']));
   });
 });

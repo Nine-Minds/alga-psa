@@ -7,6 +7,13 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { workedMinutes } from '@alga-psa/core';
 import { isCommercialTimeEntry } from '@alga-psa/types';
+import {
+  buildSlaDeadlineExplanation,
+  type SlaDeadlineExplanation,
+  type SlaExplanationAuditRow,
+  type SlaExplanationTicketState,
+} from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
+import { authorizeTicketRecordAccess } from '../lib/ticketRecordAuthorization';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 function tenantScopedTable(
@@ -499,6 +506,100 @@ export const getTicketSlaPolicyName = withAuth(
         .first(['sp.policy_name']) as { policy_name: string | null } | undefined;
 
       return { policyName: row?.policy_name ?? null };
+    });
+    } catch (error) {
+      const expected = ticketActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  },
+);
+
+/**
+ * Evidence behind a ticket's response and resolution deadlines, for the SLA
+ * clock detail view: the inputs each clock ran on, its pauses and outcome, and
+ * the source events in order. Built only from the ticket's persisted SLA
+ * fields and its audit events — never recomputed from the policy as it is
+ * configured today — with missing historical evidence and disagreements
+ * reported explicitly.
+ *
+ * Internal users with ticket read access only. The account names the policy,
+ * targets and business hours, which stay private to the tenant that owns them.
+ */
+export const getTicketSlaDeadlineExplanation = withAuth(
+  async (
+    user,
+    { tenant },
+    ticketId: string,
+  ): Promise<SlaDeadlineExplanation | TicketActionError> => {
+    try {
+    if (!tenant) {
+      throw new Error('Tenant required');
+    }
+    if (!ticketId) {
+      throw new Error('ticketId required');
+    }
+
+    assertInternalUser(user as { user_type?: string });
+
+    const { knex } = await createTenantKnex();
+
+    // Awaited so a denial inside the transaction is returned as an action error.
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertCanReadTicket(user, trx, tenant, ticketId);
+      // Coarse RBAC is not enough for evidence this specific: apply the same
+      // per-record policy the ticket itself is read under.
+      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
+
+      const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+        .where({ ticket_id: ticketId })
+        .first([
+          'ticket_id',
+          'sla_policy_id',
+          'sla_started_at',
+          'sla_response_due_at',
+          'sla_response_at',
+          'sla_response_met',
+          'sla_resolution_due_at',
+          'sla_resolution_at',
+          'sla_resolution_met',
+          'sla_paused_at',
+          'sla_total_pause_minutes',
+        ]) as SlaExplanationTicketState | undefined;
+      if (!ticket) {
+        throw new Error('Ticket not found');
+      }
+
+      const auditQuery = tenantScopedTable(trx, 'sla_audit_log as sal', tenant)
+        .where('sal.ticket_id', ticketId)
+        .orderBy('sal.created_at', 'asc')
+        .orderBy('sal.log_id', 'asc')
+        .select(
+          'sal.log_id',
+          'sal.event_type',
+          'sal.event_data',
+          'sal.created_at',
+          'sal.triggered_by',
+          trx.raw(
+            "COALESCE(NULLIF(TRIM(CONCAT_WS(' ', NULLIF(u.first_name, ''), NULLIF(u.last_name, ''))), ''), NULLIF(u.username, '')) AS triggered_by_name",
+          ),
+        );
+      tenantDb(trx, tenant).tenantJoin(auditQuery, 'users as u', 'sal.triggered_by', 'u.user_id', { type: 'left' });
+      const auditRows = (await auditQuery) as SlaExplanationAuditRow[];
+
+      const currentPolicy = ticket.sla_policy_id
+        ? await tenantScopedTable(trx, 'sla_policies', tenant)
+            .where({ sla_policy_id: ticket.sla_policy_id })
+            .first(['sla_policy_id', 'policy_name']) as { sla_policy_id: string; policy_name: string | null } | undefined
+        : undefined;
+
+      return buildSlaDeadlineExplanation({
+        ticket,
+        auditRows,
+        currentPolicy: currentPolicy
+          ? { policyId: currentPolicy.sla_policy_id, policyName: currentPolicy.policy_name ?? null }
+          : null,
+      });
     });
     } catch (error) {
       const expected = ticketActionErrorFrom(error);

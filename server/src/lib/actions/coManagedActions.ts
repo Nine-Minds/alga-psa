@@ -12,10 +12,10 @@ import { getCoManagedManagementOptions, getCoManagedManagementStatus, changeCoMa
   getCoManagedClientOverview as readCoManagedClientOverview } from '@alga-psa/co-managed';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 import { admitCoManagedSponsor } from '../co-managed/admitSponsor';
-async function withBillingCatalogContext<T>(work: () => Promise<T>): Promise<T> {
+async function withBillingCatalogContext<T>(work: () => Promise<T>, tenantId?: string): Promise<T> {
   if (!isEnterpriseEdition()) return work();
   const { withBillingCatalogContext: run } = await import('@enterprise/lib/stripe/offerCatalog/surfaceProbe');
-  return run(work);
+  return run(work, tenantId);
 }
 
 // Enabling and management actions gate on `admits` (flag AND entitlement) before
@@ -58,7 +58,7 @@ export interface CoManagedPurchaseAvailability {
  * Pool state plus purchase availability for the account surface.
  *
  * Deliberately not behind `admits`: eligibility is an entitlement row and a purchase is how the first
- * row comes to exist. The surface gate is the kill switch, the release flag and a configured price;
+ * row comes to exist. The surface gate is the kill switch and a configured price;
  * when it is closed this returns null before reading anything, and the screen renders nothing.
  */
 export const getCoManagedPurchaseState = withAuth(async (user, { tenant }) => {
@@ -90,7 +90,7 @@ export const getCoManagedPurchaseState = withAuth(async (user, { tenant }) => {
     minimumQuantity: first.phase === 'established' ? state.allocated : Math.max(1, state.allocated),
     canPurchase: reason === 'available', canResume: reason === 'pending', reason };
   return { ...state, selfHosted, purchase: availability };
-  });
+  }, tenant);
 });
 
 export const getCoManagedProvisioningOptions = withAuth(async (user, { tenant }, search: string = '', selectedClientId?: string) => {

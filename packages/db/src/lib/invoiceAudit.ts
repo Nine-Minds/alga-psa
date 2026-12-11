@@ -3,9 +3,7 @@
  *
  * Finalize, unfinalize and delete write a row to `audit_logs` inside the SAME
  * transaction as the change, so a failed audit rolls the change back. Modelled
- * on accountingAudit.ts: the `app.current_tenant` GUC is set explicitly on the
- * transaction because `auditLog` silently no-ops when it is unset, and server
- * actions never establish it.
+ * on accountingAudit.ts: the caller supplies the owning tenant explicitly.
  *
  * Row shape: table_name = 'invoices', record_id = invoice id,
  * details = { invoiceNumber, before: {status, finalized_at}, after: {status, finalized_at} }.
@@ -62,10 +60,10 @@ export async function writeInvoiceAudit(
   operation: InvoiceAuditOperation,
   params: InvoiceAuditParams,
 ): Promise<void> {
-  await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
   const before = normalizeState(params.before);
   const after = normalizeState(params.after);
   await auditLog(trx, {
+    tenant: tenant,
     userId: params.userId ?? undefined,
     operation,
     tableName: INVOICE_AUDIT_TABLE,

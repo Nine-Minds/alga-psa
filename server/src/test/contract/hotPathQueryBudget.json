@@ -26,12 +26,12 @@
     {
       "name": "ticket.update",
       "statements": 16,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "ticket.boardMove",
       "statements": 31,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "comment.add",
@@ -40,12 +40,12 @@
     },
     {
       "name": "comment.edit",
-      "statements": 13,
+      "statements": 14,
       "locks": 2
     },
     {
       "name": "comment.delete",
-      "statements": 12,
+      "statements": 13,
       "locks": 0
     },
     {
@@ -70,7 +70,7 @@
     },
     {
       "name": "portal.ticketView",
-      "statements": 15,
+      "statements": 16,
       "locks": 0
     },
     {
@@ -85,7 +85,7 @@
     },
     {
       "name": "client.list",
-      "statements": 7,
+      "statements": 6,
       "locks": 0
     },
     {
@@ -95,8 +95,8 @@
     }
   ],
   "totals": {
-    "statements": 508,
-    "locks": 17
+    "statements": 510,
+    "locks": 19
   },
   "denylist": [
     "^co_managed_",

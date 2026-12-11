@@ -29,7 +29,8 @@ export async function resolveBoardDefaultRouting(
   if (!board) return {};
 
   const defaults: ResolvedBoardDefaults = {};
-  if (input.assigned_to === undefined && board.default_assigned_to) {
+  // An explicit team owns omitted-person resolution: its lead wins over a board user default.
+  if (input.assigned_to === undefined && !input.assigned_team_id && board.default_assigned_to) {
     try {
       await assertHumanWorkAssignee(trx, tenant, [board.default_assigned_to], {
         kind: 'ticket_draft',

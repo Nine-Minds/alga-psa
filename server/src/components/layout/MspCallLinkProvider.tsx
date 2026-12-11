@@ -19,8 +19,11 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
  */
 export function MspCallLinkProvider({
   children,
+  initialState,
 }: {
   children: React.ReactNode;
+  /** The shell's own read of the same action; the browser asks only when it is missing or failed. */
+  initialState?: PromiseLike<Awaited<ReturnType<typeof getTelephonyCallLinkState>> | null> | null;
 }) {
   const { toast } = useToast();
   const { t } = useTranslation('common');
@@ -38,7 +41,8 @@ export function MspCallLinkProvider({
       return () => { cancelled = true; };
     }
 
-    void getTelephonyCallLinkState()
+    void Promise.resolve(initialState)
+      .then((seed) => seed ?? getTelephonyCallLinkState())
       .then((result) => {
         if (!cancelled && result.success) {
           setState({
@@ -55,7 +59,7 @@ export function MspCallLinkProvider({
       });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [initialState]);
 
   const placeThreecxCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {

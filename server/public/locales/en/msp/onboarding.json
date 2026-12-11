@@ -334,7 +334,8 @@
     },
     "address": {
       "title": "Company Address",
-      "description": "Prefilled from your billing details — review and correct if needed. This address appears on your invoices and quotes.",
+      "description": "This address appears on your invoices and quotes.",
+      "prefilledFromBilling": "Some of these values were filled in from your billing details. Please review them.",
       "fields": {
         "addressLine1": {
           "label": "Address Line 1",
@@ -589,6 +590,7 @@
         "empty": "This board already has all the standard categories."
       },
       "errors": {
+        "import": "Failed to import categories. Please try again.",
         "missingParents": "Cannot import subcategories without their parent categories. Please also select: {{parents}}",
         "duplicate": "Category already exists in this board",
         "create": "Failed to create category. Please try again.",
@@ -919,7 +921,7 @@
     "supportEmail": {
       "label": "Support Email",
       "placeholder": "support@youritcompany.com",
-      "help": "Saved as your support contact address — shown to clients in the portal and used in appointment emails. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email."
+      "help": "Saved as your support contact address — used in appointment emails, and shown in the client portal’s Need help? panel once you select it under Settings > Client Portal > Branding. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email."
     },
     "finalRequirement": {
       "label": "Required:",

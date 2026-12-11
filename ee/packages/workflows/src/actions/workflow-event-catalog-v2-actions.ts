@@ -54,6 +54,7 @@ const requireWorkflowPermission = async (
 const audit = async (
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
   user: AuthUser,
+  tenant: string,
   params: {
     operation: string;
     tableName: string;
@@ -64,6 +65,7 @@ const audit = async (
   }
 ) => {
   await auditLog(knex, {
+    tenant,
     userId: user.user_id,
     operation: params.operation,
     tableName: params.tableName,
@@ -510,7 +512,7 @@ export const simulateWorkflowEventAction = withAuth(async (user, { tenant }, inp
     payloadSchemaRef: parsed.payloadSchemaRef
   });
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_simulate',
     tableName: 'workflow_runtime_events',
     recordId: uuidv4(),
@@ -604,7 +606,7 @@ export const createWorkflowFromEventAction = withAuth(async (user, { tenant }, i
 
   const created = await createWorkflowDefinitionAction({ definition });
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_attach_new_workflow',
     tableName: 'workflow_definitions',
     recordId: created.workflowId,
@@ -651,7 +653,7 @@ export const detachWorkflowTriggerFromEventAction = withAuth(async (user, { tena
     definition: nextDefinition
   });
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_detach',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -706,7 +708,7 @@ export const createCustomEventAction = withAuth(async (user, { tenant }, input: 
     tenant
   } as any);
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_custom_create',
     tableName: 'event_catalog',
     recordId: (entry as any)?.event_id ?? uuidv4(),

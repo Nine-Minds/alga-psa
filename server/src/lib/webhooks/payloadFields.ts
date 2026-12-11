@@ -42,6 +42,8 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'updated_at',
   'closed_at',
   'due_date',
+  'ticket_origin',
+  'source',
   'tags',
   'comment',
   'changes',
@@ -124,6 +126,16 @@ export const WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY = {
 export type WebhookPayloadEntity = keyof typeof WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY;
 export type SupportedPayloadField =
   (typeof WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY)[WebhookPayloadEntity][number];
+
+/**
+ * The payload entities a delivered event can carry. Shared by the OpenAPI spec
+ * and the `event_filter.entity_types` validator so the advertised enum and the
+ * accepted values cannot drift.
+ */
+export const WEBHOOK_PAYLOAD_ENTITIES = Object.keys(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY) as [
+  WebhookPayloadEntity,
+  ...WebhookPayloadEntity[],
+];
 
 /**
  * Per-entity always-required correlation keys. These never get stripped

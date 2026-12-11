@@ -26,6 +26,8 @@
  *   20260923120000_add_client_anniversary_workflow_event
  *   20261010120000_register_worker_schema_workflow_events
  *   20261016100000_seed_client_location_workflow_events
+ *   20261028020100_seed_quote_lifecycle_workflow_events
+ *   20261207070035_seed_service_request_submitted_workflow_event
  *
  * Adding a catalogued event: add the row here, add the seed migration, add the
  * schema to `workflowEventPayloadSchemas`, and add an entry to the emitter
@@ -231,6 +233,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   TASK_COMMENT_UPDATED: { schemaRef: 'payload.TaskCommentUpdated.v1' },
   TIME_ENTRY_SUBMITTED: { schemaRef: 'payload.TimeEntrySubmitted.v1' },
   TIME_ENTRY_APPROVED: { schemaRef: 'payload.TimeEntryApproved.v1' },
+  SERVICE_REQUEST_SUBMITTED: { schemaRef: 'payload.ServiceRequestSubmitted.v1' },
 } as const satisfies Record<string, { readonly schemaRef: string }>;
 
 export type WorkflowEventCatalog = typeof WORKFLOW_EVENT_CATALOG;

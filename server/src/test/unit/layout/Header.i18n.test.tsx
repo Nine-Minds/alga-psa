@@ -139,7 +139,12 @@ vi.mock('../../../components/layout/PaymentFailedBanner', () => ({
   PaymentFailedBanner: () => <div>Payment failed banner</div>,
 }));
 
+vi.mock('../../../lib/auth/currentUserGrants', () => ({
+  resolveCurrentUserGrants: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
+  getCurrentUserPermissions: vi.fn().mockResolvedValue([]),
   getCurrentUser: vi.fn().mockResolvedValue({
     user_id: 'user-1',
     user_type: 'internal',
@@ -277,7 +282,7 @@ describe('Header i18n wiring', () => {
     expect(screen.getByText('Ajouter un produit au catalogue')).toBeInTheDocument();
   });
 
-  it('opens documentation and support in new tabs and the Nine Minds ticket dialog in place', () => {
+  it('opens documentation and support in new tabs and the Nine Minds ticket dialog in place', async () => {
     render(
       <Header
         sidebarOpen={true}
@@ -306,7 +311,8 @@ describe('Header i18n wiring', () => {
     expect(screen.queryByText('Vendor support dialog')).not.toBeInTheDocument();
 
     fireEvent.click(submitTicket);
-    expect(screen.getByText('Vendor support dialog')).toBeInTheDocument();
+    // The dialog's code loads on first open.
+    expect(await screen.findByText('Vendor support dialog')).toBeInTheDocument();
   });
 
   it('shows the workflow Quick Ask trigger in the header when AI is available on workflow editor routes', () => {

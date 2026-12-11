@@ -47,7 +47,8 @@
     "statuses": {
       "pending": "Oczekuje",
       "succeeded": "Zakończone",
-      "failed": "Nieudane"
+      "failed": "Nieudane",
+      "cancelled": "Anulowane"
     },
     "noTicket": "Brak zgłoszenia"
   },
@@ -66,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "Zgłoszenie wysłane",
       "service_request_submission_execution_succeeded": "Przetwarzanie zakończone",
-      "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się"
+      "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się",
+      "service_request_submission_cancelled": "Zgłoszenie anulowane"
     },
     "unnamedAttachment": "Załącznik"
   },

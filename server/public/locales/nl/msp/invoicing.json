@@ -263,7 +263,8 @@
       "titleDelete": "Er zijn fouten opgetreden bij het verwijderen van facturen:",
       "titleReverse": "Er zijn fouten opgetreden bij het terugdraaien van facturen:",
       "loadReady": "Kan factureringsperioden niet laden. Probeer het opnieuw.",
-      "loadHistory": "Kan terugkerende factuurgeschiedenis niet laden. Probeer het opnieuw."
+      "loadHistory": "Kan terugkerende factuurgeschiedenis niet laden. Probeer het opnieuw.",
+      "noInvoicesCreated": "Er is geen factuur aangemaakt. Vernieuw de lijst en controleer of deze periode al is gefactureerd of geen factureerbare posten bevat."
     },
     "loading": {
       "billingData": "Factureringsgegevens laden",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Wordt gefactureerd op de volgende factuur",
       "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd"
+    },
+    "billingProfile": {
+      "label": "Facturatieprofiel — {{client}}, factuur {{index}}",
+      "automatic": "Het profiel gebruiken dat aan het geselecteerde werk is toegewezen"
     }
   },
   "manualInvoices": {
@@ -430,12 +435,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Voor de vastetariefregel {{lines}} is geen tarief ingesteld. Stel een tarief in op de contractregel (of een prijs voor de bijbehorende services in de contractvaluta) en probeer het opnieuw.",
       "FIXED_LINE_NO_SERVICES": "Vaste-tariefregel {{lines}} heeft een tarief maar geen dienst om het op te factureren. Voeg een dienst toe aan de contractregel en probeer het opnieuw.",
       "SOURCE_ALREADY_BILLED": "Sommige geselecteerde items zijn niet meer factureerbaar (al gefactureerd, niet goedgekeurd of verwijderd). Vernieuw en probeer opnieuw.",
+      "SOURCE_CHANGED": "Een product of service met een vast tarief is gewijzigd of al gefactureerd. Vernieuw de posten en probeer het opnieuw.",
       "SOURCE_NOT_ELIGIBLE": "Een geselecteerd item hoort niet bij dit ticket of is niet langer in aanmerking komend. Vernieuw en probeer opnieuw.",
       "SOURCE_CURRENCY_MISMATCH": "Sommige geselecteerde producten zijn geprijsd in een andere valuta dan de factuurvaluta van deze klant en kunnen niet worden toegevoegd. Factureer ze apart in hun eigen valuta.",
       "SERVICE_REQUIRED": "Wijs een dienst toe aan deze kostenpost voordat u opslaat.",
       "BILLING_PROFILE_NOT_FOUND": "Het geselecteerde facturatieprofiel is niet beschikbaar voor deze klant. Vernieuw de pagina en probeer het opnieuw.",
       "sessionExpired": "Uw sessie is verlopen. Uw wijzigingen staan hier nog, maar zijn niet opgeslagen. Meld u opnieuw aan in een nieuw tabblad en probeer daarna opnieuw op te slaan.",
-      "saveRefreshFailed": "Uw wijzigingen zijn opgeslagen, maar de factuurpagina kon niet volledig worden vernieuwd. Herlaad de pagina om de opgeslagen factuur te bekijken."
+      "saveRefreshFailed": "Uw wijzigingen zijn opgeslagen, maar de factuurpagina kon niet volledig worden vernieuwd. Herlaad de pagina om de opgeslagen factuur te bekijken.",
+      "BILLING_PROFILE_MISMATCH": "Het geselecteerde facturatieprofiel zou kostenposten uitsluiten. Aantal: {{count}}. Kies het facturatieprofiel dat aan dit werk is toegewezen of selecteer de regels van elk profiel afzonderlijk."
     },
     "warnings": {
       "noBillingEmail": "Deze klant heeft geen factuur-e-mailadres. De factuur kan worden gegenereerd, maar kan pas per e-mail worden verzonden of online worden betaald als u een factuurcontact, een factuur-e-mailadres van de klant of een e-mailadres op de factuur- of standaardlocatie instelt."
@@ -494,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} regel voor een service met een vast tarief is uitgesloten omdat de valuta afwijkt van de factuurvaluta.",
+    "excludedFixedFees_other": "{{count}} regels voor services met een vast tarief zijn uitgesloten omdat hun valuta afwijkt van de factuurvaluta.",
     "currencyExcluded": "{{count}} product(en) uitgesloten omdat hun valuta afwijkt van {{currency}}.",
     "action": "Snelfactuur",
     "title": "Dit ticket snel factureren",
@@ -928,6 +938,23 @@
       "refusedCancelled": "Ongeldig gemaakte of geannuleerde facturen worden niet met {{provider}} gesynchroniseerd.",
       "cycleFailed": "Synchronisatie met {{provider}} mislukt: {{reason}} De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
       "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd."
+    },
+    "paymentLink": {
+      "copy": "Betaallink kopiëren",
+      "copied": "Betaallink gekopieerd",
+      "manualCopy": "Uw browser heeft het kopiëren geblokkeerd. Kopieer de betaallink hier:",
+      "reasons": {
+        "invoice-not-found": "Deze factuur is niet gevonden.",
+        "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
+        "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
+        "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
+        "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
+        "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
+        "online-payments-off": "Online betalingen zijn niet ingeschakeld voor dit account, dus er is geen betaallink.",
+        "no-public-origin": "Er is geen openbaar webadres ingesteld voor het klantenportaal, dus er kan geen betaallink worden gemaakt.",
+        "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw."
+      }
     }
   },
   "templateEditor": {
@@ -1167,7 +1194,9 @@
       "send_one": "Stuur {{count}} e-mail",
       "send_other": "Stuur {{count}} e-mails",
       "sending_one": "{{count}}-factuur verzenden...",
-      "sending_other": "{{count}}-facturen verzenden..."
+      "sending_other": "{{count}}-facturen verzenden...",
+      "schedule": "Plannen",
+      "scheduling": "Bezig met plannen..."
     },
     "toasts": {
       "noValidRecipients": "Geen geldige ontvangers gevonden",
@@ -1175,12 +1204,16 @@
       "sentSuccess_other": "{{count}} facturen succesvol verzonden",
       "sentFailure_one": "Kan {{count}}-factuur niet verzenden",
       "sentFailure_other": "Kan {{count}}-facturen niet verzenden",
-      "sentPartial": "{{successCount}} verzonden, {{failureCount}} mislukt"
+      "sentPartial": "{{successCount}} verzonden, {{failureCount}} mislukt",
+      "scheduled": "Factuure-mail ingepland"
     },
     "errors": {
       "loadRecipients": "Kan de gegevens van de ontvanger niet laden",
-      "sendFailed": "Het verzenden van e-mails is niet gelukt"
-    }
+      "sendFailed": "Het verzenden van e-mails is niet gelukt",
+      "scheduleFailed": "Factuure-mail inplannen mislukt"
+    },
+    "invoiceCancelledRefusal": "Deze factuur is geannuleerd en kan daarom niet per e-mail worden verzonden.",
+    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs."
   },
   "generateTab": {
     "fields": {
@@ -1398,7 +1431,9 @@
           "quote-totals": "Offertetotalen",
           "invoice": "Factuur",
           "customer": "Klant",
-          "tenant": "Tenant"
+          "tenant": "Tenant",
+          "work-tag": "Werklabel",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "Geen velden gevonden.",
@@ -1457,6 +1492,11 @@
       "insertDataField": "+ Gegevensveld invoegen…",
       "searchDataFields": "Gegevensvelden zoeken…",
       "dataFields": "Gegevensvelden",
+      "bindingPathHint": "Voer een bindingspad in als het gewenste veld niet in de lijst staat.",
+      "useFieldPicker": "Veldkiezer gebruiken",
+      "currentField": "Huidig",
+      "unbound": "Niet gekoppeld",
+      "useCustomPath": "Aangepast pad gebruiken",
       "box": {
         "top": "Boven",
         "right": "Rechts",
@@ -2324,6 +2364,98 @@
       "tenantClient_address": {
         "label": "Tenant-adres",
         "description": "Het adres van uw bedrijf."
+      },
+      "label_recordUrl": {
+        "label": "Link naar record",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identificatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcodewaarde",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Klantnaam",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / reden",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Secundaire identificatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Einde serienummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Volledig serienummer van asset",
+        "description": "Volledig serienummer van het geselecteerde asset, alleen beschikbaar op klantenwerkbladen met een staande pagina van minstens 210 mm breed."
+      },
+      "label_ticketDescription": {
+        "label": "Ticketbeschrijving",
+        "description": "Ticketbeschrijving als platte tekst, alleen beschikbaar op klantenwerkbladen met een staande pagina van minstens 210 mm breed."
+      },
+      "label_contactName": {
+        "label": "Naam van contactpersoon",
+        "description": "Naam van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_contactPhone": {
+        "label": "Telefoon van contactpersoon",
+        "description": "Primair telefoonnummer van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_contactEmail": {
+        "label": "E-mail van contactpersoon",
+        "description": "E-mailadres van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_custodyLocation": {
+        "label": "Bewaarlocatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Volgende actie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Assetnaam",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Fabrikant van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Assetmodel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Besturingssysteem van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "CPU van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Opslag van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Bedrijfsnaam zonder logo",
+        "description": "Gegevenspad: {{path}}"
       }
     },
     "canvas": {
@@ -2696,6 +2828,15 @@
         "clearLines": "Enkele regel",
         "stackedLinesHint": "Elke niet-lege regel wordt op een eigen rij weergegeven. Wanneer alle regels leeg zijn, wordt de hierboven vermelde bindingssleutel van de kolom weergegeven.",
         "removeLine": "Regel {{index}} verwijderen",
+        "valueLabels": "Tekst voor waarden",
+        "addKnownValues": "+ Bekende waarden",
+        "addValueLabel": "+ Waarde",
+        "valueLabelsHint": "Kies de woorden die voor een waarde worden afgedrukt, bijvoorbeeld true → Inbegrepen. Een leeg label drukt niets af.",
+        "valueLabelKey": "Waarde",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Afgedrukte tekst",
+        "valueLabelTextPlaceholder": "Leeg",
+        "removeValueLabel": "Tekst verwijderen",
         "align": "Uitlijning",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -2829,6 +2970,8 @@
         "labelClass": "Labelklasse",
         "labelFields": "Velden die op het label worden getoond",
         "labelFieldsHint": "De recordlink (QR-code) en de identificatie worden altijd getoond.",
+        "worksheetPageHint": "Een ticketlabel met een staande pagina van minstens 210 mm breed (A4, Letter, Legal of geschikt aangepast papier) wordt als klantenwerkblad op een volledig vel afgedrukt, met velden voor het volledige serienummer van het asset en de ticketbeschrijving. Kleinere pagina’s worden als labels afgedrukt.",
+        "worksheetFieldsHint": "Als u het einde van het serienummer verbergt, wordt ook het volledige serienummer verborgen; als u het detail verbergt, ook de ticketbeschrijving.",
         "notSaved": "Nog niet opgeslagen",
         "savedAt": "Opgeslagen {{time}}",
         "version": "Versie"
@@ -2869,15 +3012,45 @@
       "workTag": "Werklabel / Label",
       "stagingManifest": "Paklijst",
       "rmaReturnSlip": "RMA-retourbon"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticketwerklabel",
+      "asset-identity": "Assetlabel",
+      "stock-unit-identity": "Voorraadlabel",
+      "staging-container": "Label voor verzamelcontainer",
+      "rma-work-tag": "RMA-label",
+      "product-identity": "Productlabel"
+    },
+    "labelFields": {
+      "clientName": "Klantnaam",
+      "title": "Titel",
+      "detail": "Detail / reden",
+      "secondaryIdentifier": "Secundaire identificatie",
+      "serialSuffix": "Einde serienummer",
+      "assetSerialNumber": "Volledig serienummer van asset",
+      "ticketDescription": "Ticketbeschrijving",
+      "custodyLocation": "Bewaarlocatie",
+      "nextAction": "Volgende actie",
+      "tenantLogo": "Bedrijfslogo",
+      "tenantName": "Bedrijfsnaam",
+      "productPrice": "Prijs",
+      "productStorageLocation": "Opslaglocatie",
+      "productForLine": "Voor (klant / order)",
+      "productManufacturerBarcode": "Streepjescode van de fabrikant",
+      "productVendor": "Leverancier",
+      "productCategory": "Productcategorie",
+      "productUnitOfMeasure": "Maateenheid"
     }
   },
   "errors": {
     "permissions": {
       "invoiceUpdate": "Toestemming geweigerd: bijwerkrechten voor facturen vereist",
+      "invoiceFinalize": "Toestemming geweigerd: finalisatierechten voor facturen vereist",
       "invoiceDelete": "Toestemming geweigerd: verwijderrechten voor facturen vereist",
       "invoiceAccess": "Toestemming geweigerd: toegang tot de factuur geweigerd",
       "otherClientInvoices": "Toestemming geweigerd: facturen van een andere klant zijn niet toegankelijk",
-      "invoiceRead": "Toegang geweigerd: leesrechten voor facturen vereist"
+      "invoiceRead": "Toegang geweigerd: leesrechten voor facturen vereist",
+      "invoiceSend": "Toestemming geweigerd: toestemming voor het verzenden van facturen is vereist"
     },
     "invoice": {
       "notFound": "Factuur niet gevonden",
@@ -3050,5 +3223,9 @@
     "toasts": {
       "reversed": "Betaling teruggedraaid"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Er zijn betalingen van {{amount}} geregistreerd voor deze factuur.",
+    "overpaidWarning": "Het totaal van het concept is lager dan het reeds betaalde bedrag ({{paid}}). Bij het definitief maken is deze factuur te veel betaald."
   }
 }

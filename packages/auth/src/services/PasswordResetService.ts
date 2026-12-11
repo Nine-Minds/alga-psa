@@ -1,5 +1,6 @@
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { isInteractiveUserType } from '@alga-psa/types';
+import { isInteractiveUserType, type IUser } from '@alga-psa/types';
+import type { ResetUserType, ResolvedResetSubject, ResetSubject } from '../lib/passwordReset/types';
 import { checkPasswordResetLimit, formatRateLimitError } from '../lib/security/rateLimiting';
 import crypto from 'crypto';
 import { Knex } from 'knex';
@@ -33,6 +34,39 @@ export interface TokenVerificationResult {
 }
 
 const PASSWORD_RESET_TENANT_DISCOVERY = 'tenant-discovery';
+const INVALID_TOKEN = 'Invalid or expired reset token';
+
+/** Thrown inside a redeem transaction to roll the token claim back with the refused work. */
+class ResetWorkRefused extends Error {}
+
+type LiveTokenRow = PasswordResetToken & { tenant: string };
+
+function toVerificationResult({ row, resolved }: { row: LiveTokenRow; resolved: ResolvedResetSubject }): TokenVerificationResult {
+  const { subject, user } = resolved;
+  return {
+    valid: true,
+    tenant: subject.tenant,
+    user: {
+      user_id: subject.user_id,
+      username: user.username,
+      email: user.email,
+      first_name: user.first_name ?? '',
+      last_name: user.last_name ?? undefined,
+      user_type: subject.user_type,
+    },
+    token: {
+      token_id: row.token_id,
+      user_id: row.user_id,
+      token_hash: row.token_hash, // the hash, never the plaintext
+      email: row.email,
+      user_type: row.user_type,
+      expires_at: row.expires_at,
+      created_at: row.created_at,
+      used_at: row.used_at,
+      metadata: row.metadata,
+    },
+  };
+}
 
 function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant: string) {
   return tenantDb(conn, tenant).table(table);
@@ -53,8 +87,111 @@ export class PasswordResetService {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
+  /** True when `token` has the shape this service mints (64 hex characters). */
+  static isServiceToken(token: string): boolean {
+    return /^[0-9a-f]{64}$/i.test(token);
+  }
+
   /**
-   * Create a new password reset token with transaction support
+   * Fingerprint of a user's stored password hash. A token remembers the
+   * fingerprint it was minted against and is dead once the password changes,
+   * whichever path changed it.
+   */
+  static passwordFingerprint(hashedPassword: string | null | undefined): string {
+    return crypto.createHash('sha256').update(`password-reset:${hashedPassword ?? ''}`).digest('hex');
+  }
+
+  /**
+   * Mint a token for one subject: hashed at rest, bound to the subject's tenant
+   * and user_id, valid for one hour, single use, and only for the password the
+   * user has now. Any earlier unused token for the user is invalidated.
+   *
+   * The rate limit is the caller's: a request that fans out over several tenants
+   * is one request and is charged once before subjects are resolved.
+   *
+   * Returns the plaintext token (the only time it exists), or null when the
+   * subject no longer names an active interactive user with that email and type.
+   */
+  static async issueToken(subject: ResetSubject): Promise<string | null> {
+    if (!isInteractiveUserType(subject.user_type)) {
+      return null;
+    }
+    const { knex } = await createTenantKnex(subject.tenant);
+    const minted = await withTransaction(knex, (trx) => this.issueTokenInTransaction(trx, subject));
+    return minted?.token ?? null;
+  }
+
+  private static async issueTokenInTransaction(
+    trx: Knex.Transaction,
+    subject: ResetSubject
+  ): Promise<{ token: string; tokenId: string } | null> {
+    const { tenant } = subject;
+
+    // Clean up expired tokens for this tenant before creating a new one
+    // This helps keep the table clean without relying on scheduled jobs
+    await tenantScopedTable(trx, 'password_reset_tokens', tenant)
+      .where('expires_at', '<', trx.fn.now())
+      .del();
+
+    const user = await tenantScopedTable(trx, 'users', tenant)
+      .where({ user_id: subject.user_id })
+      .select('user_id', 'email', 'user_type', 'is_inactive', 'hashed_password')
+      .first();
+    if (
+      !user ||
+      user.is_inactive ||
+      user.user_type !== subject.user_type ||
+      !isInteractiveUserType(user.user_type) ||
+      String(user.email).trim().toLowerCase() !== subject.email
+    ) {
+      return null;
+    }
+
+    const token = this.generateSecureToken();
+
+    await this.invalidateOutstandingTokens(trx, tenant, user.user_id, 'new_token_requested');
+
+    const [row] = await tenantScopedTable(trx, 'password_reset_tokens', tenant).insert({
+      tenant,
+      user_id: user.user_id,
+      token_hash: this.hashToken(token), // Store the hash, not the plaintext
+      email: subject.email,
+      user_type: subject.user_type,
+      // Use DB time for expiration: now() + 1 hour
+      expires_at: trx.raw("now() + interval '1 hour'"),
+      metadata: {
+        ip_address: null,
+        user_agent: null,
+        requested_by: user.user_id,
+        password_fingerprint: this.passwordFingerprint(user.hashed_password),
+      },
+    }).returning(['token_id', 'user_id']); // Don't return the hash
+
+    return { token, tokenId: row.token_id };
+  }
+
+  /** Spends every unused token of one user. */
+  private static async invalidateOutstandingTokens(
+    trx: Knex.Transaction,
+    tenant: string,
+    userId: string,
+    reason: string
+  ): Promise<void> {
+    await tenantScopedTable(trx, 'password_reset_tokens', tenant)
+      .where({ user_id: userId, used_at: null })
+      .update({
+        used_at: trx.fn.now(),
+        metadata: trx.raw('metadata || ?', [JSON.stringify({
+          invalidated: true,
+          invalidated_at: new Date().toISOString(),
+          reason,
+        })]),
+      });
+  }
+
+  /**
+   * Create a new password reset token with transaction support.
+   * Rate-limited per email; resolves the user inside `tenant` only.
    */
   static async createResetTokenWithTransaction(
     email: string,
@@ -81,70 +218,25 @@ export class PasswordResetService {
         return { success: false, error: errorMessage };
       }
 
-      // Clean up expired tokens for this tenant before creating a new one
-      // This helps keep the table clean without relying on scheduled jobs
-      await tenantScopedTable(trx, 'password_reset_tokens', tenant)
-        .where('expires_at', '<', trx.fn.now())
-        .del();
-
-      // Find user by email and type (using transaction)
+      const normalizedEmail = email.trim().toLowerCase();
       const user = await tenantScopedTable(trx, 'users', tenant)
-        .where({ 
-          email: email.toLowerCase(),
-          user_type: userType,
-          is_inactive: false
-        })
+        .where({ email: normalizedEmail, user_type: userType, is_inactive: false })
+        .select('user_id')
         .first();
 
-      if (!user || !isInteractiveUserType(user.user_type)) {
+      const minted = user
+        ? await this.issueTokenInTransaction(trx, {
+            tenant,
+            user_id: user.user_id,
+            email: normalizedEmail,
+            user_type: userType,
+          })
+        : null;
+      if (!minted) {
         // Don't reveal if user exists or not for security
         return { success: true, tokenId: 'dummy', token: 'dummy', userId: 'dummy' };
       }
-
-      // Generate secure token
-      const token = this.generateSecureToken();
-      const tokenHash = this.hashToken(token);
-
-      // Invalidate any existing unused tokens for this user (using transaction)
-      await tenantScopedTable(trx, 'password_reset_tokens', tenant)
-        .where({
-          user_id: user.user_id,
-          used_at: null
-        })
-        .update({
-          used_at: trx.fn.now(),
-          metadata: trx.raw('metadata || ?', [JSON.stringify({ 
-            invalidated: true, 
-            invalidated_at: new Date().toISOString(),
-            reason: 'new_token_requested'
-          })])
-        });
-
-      // Create new reset token (using transaction)
-      const [resetToken] = await tenantScopedTable(trx, 'password_reset_tokens', tenant)
-        .insert({
-          tenant,
-          user_id: user.user_id,
-          token_hash: tokenHash,  // Store the hash, not the plaintext
-          email: user.email,
-          user_type: userType,
-          // Use DB time for expiration: now() + 1 hour
-          expires_at: trx.raw("now() + interval '1 hour'"),
-          metadata: {
-            ip_address: null, // Will be set by the action layer if available
-            user_agent: null, // Will be set by the action layer if available
-            requested_by: user.user_id
-          }
-        })
-        .returning(['token_id', 'user_id']);  // Don't return the hash
-
-      return {
-        success: true,
-        tokenId: resetToken.token_id,
-        token: token,  // Return the plaintext token (only time it's visible)
-        userId: resetToken.user_id
-      };
-
+      return { success: true, tokenId: minted.tokenId, token: minted.token, userId: user.user_id };
     } catch (error) {
       console.error('Error creating password reset token:', error);
       return { success: false, error: 'Failed to create reset token' };
@@ -188,114 +280,159 @@ export class PasswordResetService {
 
   /**
    * Verify a password reset token
+   *
+   * The token is the credential: its hash names exactly one row, and that row's
+   * tenant and user_id are the only tenant and user it can ever act on. The
+   * tenant is read off the token's own row (PASSWORD_RESET_TENANT_DISCOVERY);
+   * nothing the caller supplies can redirect it.
+   *
    * @param token - The token to verify
-   * @param tenantId - Optional tenant ID for connection context. Token lookup will find the actual tenant.
+   * @param tenantId - Connection context only; it does not restrict which tenant's token is accepted.
    */
   static async verifyToken(token: string, tenantId?: string): Promise<TokenVerificationResult> {
     try {
       const { knex } = await createTenantKnex(tenantId);
-
-      // Hash the provided token to compare with stored hash
-      const tokenHash = this.hashToken(token);
-
-      // Use withTransaction helper for proper connection management
       return await withTransaction(knex, async (trx) => {
-        // First, find the token to get its tenant
-        // This initial query needs to scan all shards, but it's necessary
-        // to determine which tenant the token belongs to
-        const tokenInfo = await tenantDb(trx, PASSWORD_RESET_TENANT_DISCOVERY)
-          .unscoped('password_reset_tokens', 'tenant discovery from password reset token')
-          .where({
-            token_hash: tokenHash,  // Compare hashes
-            used_at: null
-          })
-          .where('expires_at', '>', trx.fn.now())
-          .select('tenant', 'user_id')
-          .first();
-
-        if (!tokenInfo) {
-          return { 
-            valid: false, 
-            error: 'Invalid or expired reset token' 
-          };
-        }
-
-        const tokenTenant = tokenInfo.tenant;
-
-        // Clean up expired tokens for this tenant (single-shard query)
-        await tenantScopedTable(trx, 'password_reset_tokens', tokenTenant)
-          .where('expires_at', '<', trx.fn.now())
-          .del();
-        
-        // Now fetch the full token with user info (single-shard query)
-        const tokenTenantDb = tenantDb(trx, tokenTenant);
-        const resetTokenQuery = tokenTenantDb.table('password_reset_tokens as prt');
-        const resetToken = await tokenTenantDb.tenantJoin(
-          resetTokenQuery,
-          'users as u',
-          'prt.user_id',
-          'u.user_id'
-        )
-          .where({
-            'prt.token_hash': tokenHash,  // Compare hashes
-            'prt.used_at': null
-          })
-          .where('prt.expires_at', '>', trx.fn.now())
-          .select(
-            'prt.*',
-            'u.username',
-            'u.email as user_email',
-            'u.first_name',
-            'u.last_name',
-            'u.user_type'
-          )
-          .first();
-
-        if (!resetToken) {
-          return { 
-            valid: false, 
-            error: 'Invalid or expired reset token' 
-          };
-        }
-
-        // A token never authorises a password write on a non-interactive user, whatever
-        // was stored on the token row.
-        if (!isInteractiveUserType(resetToken.user_type)) {
-          return {
-            valid: false,
-            error: 'Invalid or expired reset token'
-          };
-        }
-
-        return {
-          valid: true,
-          tenant: (resetToken as any).tenant,
-          user: {
-            user_id: resetToken.user_id,
-            username: resetToken.username,
-            email: resetToken.user_email,
-            first_name: resetToken.first_name,
-            last_name: resetToken.last_name,
-            user_type: resetToken.user_type
-          },
-          token: {
-            token_id: resetToken.token_id,
-            user_id: resetToken.user_id,
-            token_hash: resetToken.token_hash,  // Return the hash, not plaintext
-            email: resetToken.email,
-            user_type: resetToken.user_type,
-            expires_at: resetToken.expires_at,
-            created_at: resetToken.created_at,
-            used_at: resetToken.used_at,
-            metadata: resetToken.metadata
-          }
-        };
+        const found = await this.loadLiveToken(trx, token);
+        return found ? toVerificationResult(found) : { valid: false, error: INVALID_TOKEN };
       });
-
     } catch (error) {
       console.error('Error verifying password reset token:', error);
       return { valid: false, error: 'Failed to verify token' };
     }
+  }
+
+  /**
+   * The subject a live token names, without spending it. Null for an unknown,
+   * expired, used or stale token (indistinguishable on purpose).
+   */
+  static async resolveToken(token: string): Promise<ResolvedResetSubject | null> {
+    if (!this.isServiceToken(token)) {
+      return null;
+    }
+    try {
+      const { knex } = await createTenantKnex();
+      return await withTransaction(knex, async (trx) => {
+        const found = await this.loadLiveToken(trx, token);
+        return found ? found.resolved : null;
+      });
+    } catch (error) {
+      console.error('Error resolving password reset token:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Spend a token exactly once. In one transaction: find the live token, claim
+   * it (row-locked, so two concurrent redeemers cannot both win), run `work`
+   * against the subject the token row names, then invalidate every other unused
+   * token of that user. If `work` returns false or throws, the claim rolls back
+   * with it and the token stays usable.
+   *
+   * `work` must scope its writes to `resolved.subject.tenant` and
+   * `resolved.subject.user_id`; both come from the token row, never the caller.
+   */
+  static async redeemToken(
+    token: string,
+    work: (trx: Knex.Transaction, resolved: ResolvedResetSubject) => Promise<boolean>
+  ): Promise<boolean> {
+    if (!this.isServiceToken(token)) {
+      return false;
+    }
+    try {
+      const { knex } = await createTenantKnex();
+      return await withTransaction(knex, async (trx) => {
+        const found = await this.loadLiveToken(trx, token);
+        if (!found) {
+          return false;
+        }
+        const { subject } = found.resolved;
+
+        const claimed = await tenantScopedTable(trx, 'password_reset_tokens', subject.tenant)
+          .where({ token_id: found.row.token_id, user_id: subject.user_id, used_at: null })
+          .update({
+            used_at: trx.fn.now(),
+            metadata: trx.raw('metadata || ?', [JSON.stringify({ used: true, used_at: new Date().toISOString() })]),
+          });
+        if (claimed !== 1) {
+          return false;
+        }
+
+        if (!(await work(trx, found.resolved))) {
+          // Refusing a reset must not burn the link.
+          throw new ResetWorkRefused();
+        }
+
+        await this.invalidateOutstandingTokens(trx, subject.tenant, subject.user_id, 'password_reset_completed');
+        return true;
+      });
+    } catch (error) {
+      if (!(error instanceof ResetWorkRefused)) {
+        console.error('Error redeeming password reset token:', error);
+      }
+      return false;
+    }
+  }
+
+  /**
+   * The live token row for `token` and the subject it names, or null. Live means:
+   * unused, unexpired, minted against the user's current password, and naming an
+   * active interactive user whose email and type still match the token.
+   */
+  private static async loadLiveToken(
+    trx: Knex.Transaction,
+    token: string
+  ): Promise<{ row: LiveTokenRow; resolved: ResolvedResetSubject } | null> {
+    const tokenHash = this.hashToken(token);
+
+    // Learn the token's tenant from its own row. This is the one cross-tenant
+    // read; every query after it is scoped to that tenant.
+    const tokenInfo = await tenantDb(trx, PASSWORD_RESET_TENANT_DISCOVERY)
+      .unscoped('password_reset_tokens', 'tenant discovery from password reset token')
+      .where({ token_hash: tokenHash, used_at: null })
+      .where('expires_at', '>', trx.fn.now())
+      .select('tenant')
+      .first();
+    if (!tokenInfo) {
+      return null;
+    }
+    const tenant: string = tokenInfo.tenant;
+
+    // Clean up expired tokens for this tenant (single-shard query)
+    await tenantScopedTable(trx, 'password_reset_tokens', tenant)
+      .where('expires_at', '<', trx.fn.now())
+      .del();
+
+    const row = (await tenantScopedTable(trx, 'password_reset_tokens', tenant)
+      .where({ token_hash: tokenHash, used_at: null })
+      .where('expires_at', '>', trx.fn.now())
+      .first()) as LiveTokenRow | undefined;
+    if (!row) {
+      return null;
+    }
+
+    const user = (await tenantScopedTable(trx, 'users', tenant)
+      .where({ user_id: row.user_id })
+      .first()) as (IUser & { hashed_password?: string | null }) | undefined;
+    const tokenEmail = String(row.email ?? '').trim().toLowerCase();
+    if (
+      !user ||
+      user.is_inactive ||
+      !isInteractiveUserType(user.user_type) ||
+      user.user_type !== row.user_type ||
+      String(user.email ?? '').trim().toLowerCase() !== tokenEmail ||
+      row.metadata?.password_fingerprint !== this.passwordFingerprint(user.hashed_password)
+    ) {
+      return null;
+    }
+
+    return {
+      row,
+      resolved: {
+        subject: { tenant, user_id: user.user_id, email: tokenEmail, user_type: user.user_type as ResetUserType },
+        user,
+      },
+    };
   }
 
   /**

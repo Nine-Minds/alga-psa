@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  user: { user_id: 'internal-1', user_type: 'internal', roles: [] as any[] },
+  user: { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-a', roles: [] as any[] },
   tenant: 'tenant-a',
   permissions: new Set<string>(),
   row: {
@@ -19,6 +19,7 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: async (_user: unknown, resource: string, action: string) => state.permissions.has(`${resource}:${action}`),
 }));
 vi.mock('@alga-psa/db', () => ({
+  getConnection: async () => ({}),
   ensureMiscellaneousService: vi.fn(),
   createTenantKnex: async (tenant?: string) => ({ knex: {}, tenant: tenant ?? state.tenant }),
   tenantDb: (_knex: any, tenant: string) => ({
@@ -42,11 +43,11 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getCurrentUserPermissions: async () => [...state.permissions] }));
 vi.mock('@alga-psa/core/server', () => ({ featureFlags: { isEnabled: async () => true } }));
 
-import { getTenantSettings, getTenantTimezoneAuth, setTenantTimezone, updateExperimentalFeatures, updateTenantOnboardingStatus } from '../../../../../packages/tenancy/src/actions/tenant-settings-actions/tenantSettingsActions';
+import { getTenantSettings, getTenantTimezoneAuth, setTenantTimezone, updateExperimentalFeatures, updateTenantOnboardingStatus, updateTenantSettings } from '../../../../../packages/tenancy/src/actions/tenant-settings-actions/tenantSettingsActions';
 
 describe('tenant settings action authorization', () => {
   beforeEach(() => {
-    state.user = { user_id: 'internal-1', user_type: 'internal', roles: [] };
+    state.user = { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-a', roles: [] };
     state.tenant = 'tenant-a';
     state.permissions = new Set();
     state.calls = [];
@@ -70,7 +71,7 @@ describe('tenant settings action authorization', () => {
     await expect(getTenantTimezoneAuth()).rejects.toThrow('Cannot read tenant timezone');
     expect(state.calls).toEqual([]);
 
-    state.user = { user_id: 'internal-1', user_type: 'internal', roles: [] };
+    state.user = { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-a', roles: [] };
     state.permissions.clear();
     await expect(getTenantTimezoneAuth()).rejects.toThrow('Cannot read tenant timezone');
     expect(state.calls).toEqual([]);
@@ -103,12 +104,24 @@ describe('tenant settings action authorization', () => {
     expect(state.calls).toEqual([]);
   });
 
+  it('requires settings:update before the general settings writer reads or persists tenant data', async () => {
+    await expect(updateTenantSettings({ theme: 'private' })).resolves.toHaveProperty('permissionError');
+    expect(state.calls).toEqual([]);
+
+    state.permissions.add('settings:update');
+    await expect(updateTenantSettings({ theme: 'managed' })).resolves.toBeUndefined();
+    expect(state.calls.find((call) => call.operation === 'insert')).toMatchObject({
+      tenant: 'tenant-a',
+      values: { tenant: 'tenant-a', settings: JSON.stringify({ timezone: 'UTC', secret: 'stored-secret', theme: 'managed' }) },
+    });
+  });
+
   it('rejects portal and unauthorized mutations, validates timezone, and scopes authorized writes to auth tenant', async () => {
     state.user = { user_id: 'portal-1', user_type: 'client', roles: [] };
     await expect(setTenantTimezone('America/New_York')).resolves.toHaveProperty('permissionError');
     expect(state.calls).toEqual([]);
 
-    state.user = { user_id: 'internal-1', user_type: 'internal', roles: [] };
+    state.user = { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-a', roles: [] };
     state.permissions.add('settings:update');
     await expect(setTenantTimezone('EST')).resolves.toHaveProperty('actionError');
     expect(state.calls).toEqual([]);

@@ -341,6 +341,63 @@ const TEMPLATES = [
     },
   },
 
+  // ── ticket-board-client-reply-unassigned ─────────────────────────────
+  // Sent to users selected by a board notification rule when a client replies
+  // on a ticket that has no assignee (client-reply trigger).
+  {
+    templateName: 'ticket-board-client-reply-unassigned',
+    subtypeName: 'ticket-board-client-reply-unassigned',
+    translations: {
+      en: { title: 'Client reply, nobody assigned on {{boardName}}', message: '{{contactName}} ({{clientName}}) replied to ticket #{{ticketId}} "{{ticketTitle}}" on board {{boardName}}. The ticket has no assignee: {{commentPreview}}' },
+      fr: { title: 'Réponse du client, ticket non assigné sur {{boardName}}', message: '{{contactName}} ({{clientName}}) a répondu au ticket #{{ticketId}} "{{ticketTitle}}" sur le tableau {{boardName}}. Le ticket n\'a pas de responsable : {{commentPreview}}' },
+      es: { title: 'Respuesta del cliente, ticket sin asignar en {{boardName}}', message: '{{contactName}} ({{clientName}}) respondió al ticket #{{ticketId}} "{{ticketTitle}}" en el tablero {{boardName}}. El ticket no tiene responsable asignado: {{commentPreview}}' },
+      de: { title: 'Kundenantwort, Ticket ohne Zuweisung auf {{boardName}}', message: '{{contactName}} ({{clientName}}) hat auf Ticket #{{ticketId}} "{{ticketTitle}}" auf dem Board {{boardName}} geantwortet. Das Ticket ist niemandem zugewiesen: {{commentPreview}}' },
+      nl: { title: 'Reactie van de klant, ticket niet toegewezen op {{boardName}}', message: '{{contactName}} ({{clientName}}) heeft gereageerd op ticket #{{ticketId}} "{{ticketTitle}}" op bord {{boardName}}. Het ticket is aan niemand toegewezen: {{commentPreview}}' },
+      it: { title: 'Risposta del cliente, ticket non assegnato su {{boardName}}', message: '{{contactName}} ({{clientName}}) ha risposto al ticket #{{ticketId}} "{{ticketTitle}}" sulla bacheca {{boardName}}. Il ticket non è assegnato a nessuno: {{commentPreview}}' },
+      pl: { title: 'Odpowiedź klienta, zgłoszenie nieprzypisane na tablicy {{boardName}}', message: '{{contactName}} ({{clientName}}) odpowiedział(a) na zgłoszenie #{{ticketId}} "{{ticketTitle}}" na tablicy {{boardName}}. Zgłoszenie nie ma przypisanej osoby: {{commentPreview}}' },
+      pt: { title: 'Resposta do cliente, ticket sem responsável em {{boardName}}', message: '{{contactName}} ({{clientName}}) respondeu ao ticket #{{ticketId}} "{{ticketTitle}}" no quadro {{boardName}}. O ticket não tem responsável: {{commentPreview}}' },
+      sv: { title: 'Kundsvar, ärendet är otilldelat på {{boardName}}', message: '{{contactName}} ({{clientName}}) svarade på ärende #{{ticketId}} ”{{ticketTitle}}” på tavlan {{boardName}}. Ärendet är inte tilldelat någon: {{commentPreview}}' },
+    },
+  },
+
+  // ── ticket-board-customer-reply ──────────────────────────────────────
+  // Sent to users selected by a board notification rule when a customer replies
+  // to a ticket matching the rule's customer-reply trigger.
+  {
+    templateName: 'ticket-board-customer-reply',
+    subtypeName: 'ticket-board-customer-reply',
+    translations: {
+      en: { title: 'Customer reply on {{boardName}}', message: '{{contactName}} ({{clientName}}) replied to ticket #{{ticketId}} "{{ticketTitle}}" on board {{boardName}}: {{commentPreview}}' },
+      fr: { title: 'Réponse du client sur {{boardName}}', message: '{{contactName}} ({{clientName}}) a répondu au ticket #{{ticketId}} "{{ticketTitle}}" sur le tableau {{boardName}} : {{commentPreview}}' },
+      es: { title: 'Respuesta del cliente en {{boardName}}', message: '{{contactName}} ({{clientName}}) respondió al ticket #{{ticketId}} "{{ticketTitle}}" en el tablero {{boardName}}: {{commentPreview}}' },
+      de: { title: 'Kundenantwort auf {{boardName}}', message: '{{contactName}} ({{clientName}}) hat auf Ticket #{{ticketId}} "{{ticketTitle}}" auf dem Board {{boardName}} geantwortet: {{commentPreview}}' },
+      nl: { title: 'Reactie van de klant op {{boardName}}', message: '{{contactName}} ({{clientName}}) heeft gereageerd op ticket #{{ticketId}} "{{ticketTitle}}" op bord {{boardName}}: {{commentPreview}}' },
+      it: { title: 'Risposta del cliente su {{boardName}}', message: '{{contactName}} ({{clientName}}) ha risposto al ticket #{{ticketId}} "{{ticketTitle}}" sulla bacheca {{boardName}}: {{commentPreview}}' },
+      pl: { title: 'Odpowiedź klienta na tablicy {{boardName}}', message: '{{contactName}} ({{clientName}}) odpowiedział(a) na zgłoszenie #{{ticketId}} "{{ticketTitle}}" na tablicy {{boardName}}: {{commentPreview}}' },
+      pt: { title: 'Resposta do cliente em {{boardName}}', message: '{{contactName}} ({{clientName}}) respondeu ao ticket #{{ticketId}} "{{ticketTitle}}" no quadro {{boardName}}: {{commentPreview}}' },
+      sv: { title: 'Kundsvar på {{boardName}}', message: '{{contactName}} ({{clientName}}) svarade på ärende #{{ticketId}} ”{{ticketTitle}}” på tavlan {{boardName}}: {{commentPreview}}' },
+    },
+  },
+
+  // ── ticket-board-unassigned-escalation ───────────────────────────────
+  // Sent to users selected by a board notification rule when a ticket remains
+  // unassigned past the rule's escalation threshold.
+  {
+    templateName: 'ticket-board-unassigned-escalation',
+    subtypeName: 'ticket-board-unassigned-escalation',
+    translations: {
+      en: { title: 'Unassigned ticket reminder on {{boardName}}', message: 'Ticket #{{ticketId}} "{{ticketTitle}}" for {{clientName}} on board {{boardName}} has been unassigned for {{elapsedMinutes}} minutes (reminder {{reminderNumber}})' },
+      fr: { title: 'Rappel de ticket non assigné sur {{boardName}}', message: 'Le ticket #{{ticketId}} "{{ticketTitle}}" pour {{clientName}} sur le tableau {{boardName}} est sans responsable depuis {{elapsedMinutes}} minutes (rappel {{reminderNumber}})' },
+      es: { title: 'Recordatorio de ticket sin asignar en {{boardName}}', message: 'El ticket #{{ticketId}} "{{ticketTitle}}" de {{clientName}} en el tablero {{boardName}} lleva {{elapsedMinutes}} minutos sin asignar (recordatorio {{reminderNumber}})' },
+      de: { title: 'Erinnerung für nicht zugewiesenes Ticket auf {{boardName}}', message: 'Ticket #{{ticketId}} "{{ticketTitle}}" für {{clientName}} auf dem Board {{boardName}} ist seit {{elapsedMinutes}} Minuten nicht zugewiesen (Erinnerung {{reminderNumber}})' },
+      nl: { title: 'Herinnering niet-toegewezen ticket op {{boardName}}', message: 'Ticket #{{ticketId}} "{{ticketTitle}}" voor {{clientName}} op bord {{boardName}} is al {{elapsedMinutes}} minuten niet toegewezen (herinnering {{reminderNumber}})' },
+      it: { title: 'Promemoria ticket non assegnato su {{boardName}}', message: 'Il ticket #{{ticketId}} "{{ticketTitle}}" per {{clientName}} sulla bacheca {{boardName}} è senza assegnatario da {{elapsedMinutes}} minuti (promemoria {{reminderNumber}})' },
+      pl: { title: 'Przypomnienie o nieprzypisanym zgłoszeniu na tablicy {{boardName}}', message: 'Zgłoszenie #{{ticketId}} "{{ticketTitle}}" dla {{clientName}} na tablicy {{boardName}} pozostaje nieprzypisane od {{elapsedMinutes}} min (przypomnienie {{reminderNumber}})' },
+      pt: { title: 'Lembrete de ticket sem responsável em {{boardName}}', message: 'O ticket #{{ticketId}} "{{ticketTitle}}" de {{clientName}} no quadro {{boardName}} está sem responsável há {{elapsedMinutes}} minutos (lembrete {{reminderNumber}})' },
+      sv: { title: 'Påminnelse om otilldelat ärende på {{boardName}}', message: 'Ärende #{{ticketId}} ”{{ticketTitle}}” för {{clientName}} på tavlan {{boardName}} har varit otilldelat i {{elapsedMinutes}} minuter (påminnelse {{reminderNumber}})' },
+    },
+  },
+
   // ── ticket-handed-to-client-it ───────────────────────────────────────
   // Co-managed seat: MSP staff handed a ticket to the client's technicians.
   {

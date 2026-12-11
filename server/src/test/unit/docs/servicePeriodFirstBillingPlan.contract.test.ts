@@ -110,7 +110,14 @@ const persistedReaderExclusions = new Set([
 // inventory snapshot was taken; they are excluded from the snapshot equality
 // check so the inventory remains an accurate record of its point in time.
 const billingCycleAlignmentPostInventoryRefs = new Set([
+  // Atomic quick-add contract saves extracted preset copying into a shared
+  // transactional service after the pass-0 snapshot.
+  'packages/billing/src/services/contractLinePresetCopyService.ts',
   'packages/billing/src/services/quoteConversionService.ts',
+  // Quote-to-contract quantity parity moved line construction into a shared
+  // builder and added alignment comparison coverage after the pass-0 snapshot.
+  'shared/billingClients/quoteToContractLines.ts',
+  'server/src/test/infrastructure/billing/quotes/quoteConversion.test.ts',
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
@@ -136,6 +143,17 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Hourly minimum/rounding defaults moved onto the contract line
+  // (fix/contract_hourly_defaults); the detailed-projection regression test
+  // seeds billing_cycle_alignment on its row fixtures and landed after the
+  // pass-0 snapshot.
+  'packages/billing/tests/contractLineDetailedHourlyTermsProjection.test.ts',
+  // Contract renewal automation (feature/contract_renewal_automation) seeds
+  // billing_cycle_alignment on cloned renewal-draft and auto-renewed contract
+  // fixtures; it landed after the pass-0 snapshot.
+  'packages/billing/tests/renewalDraftClone.db.test.ts',
+  'packages/jobs/tests/autoRenewalExtension.db.test.ts',
+  'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -152,6 +170,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // Hot-path budget clock regression evaluates the calendar month-end close policy
+  // against an arrears window carrying service-period bounds.
+  'server/src/test/contract/hotPathQueryBudget.db.test.ts',
   // alga-2026-0003012: shared invoice field policy classifies service-period fields for create and update.
   'server/src/lib/api/schemas/invoiceFieldPolicy.ts',
   // Bundle presentation compares component quantities across billed periods.
@@ -177,6 +198,10 @@ const servicePeriodPostInventoryRefs = new Set([
   // alga-2026-0002684: cadence Prepaid Block reads the client-cadence billed recurring periods.
   'shared/billingClients/billedClientCadenceRecurringPeriods.ts',
   'shared/billingClients/resolveFixedLineRate.ts',
+  // Recurring contract valuation derives the service period containing the
+  // valuation date so a monthly value is priced on the same window the engine
+  // bills; it reads the persisted boundaries when one exists.
+  'shared/billingClients/contractValuationPeriods.ts',
   // alga-2026-0002499: contract-scoped client-cadence billed-boundary regression test.
   'server/src/test/unit/billing/clientCadenceContractBoundary.regeneration.test.ts',
   // alga-2026-0002499: generation guard now reads the contract-scoped billed boundary.
@@ -298,7 +323,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/billing/tests/accounting/accountingExportValidation.rules.test.ts',
   'packages/billing/tests/automaticInvoices.groupedParentRows.test.tsx',
   'packages/billing/tests/recurringApprovalBlockers.servicePeriodBoundary.test.ts',
-  'packages/integrations/src/lib/xero/__tests__/xeroInvoiceMapping.test.ts',
+  'server/src/test/unit/accounting/xeroInvoiceMapping.test.ts',
   // Two-way Xero reconciliation fixtures persist export-line service periods;
   // this suite was introduced after the pass-0 snapshot.
   'server/src/test/integration/accounting/xeroInboundReconciliation.integration.test.ts',
@@ -331,6 +356,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/unit/billing/billingEngine.endExclusiveQueries.test.ts',
   'server/src/test/unit/billing/bucketUsageService.periods.test.ts',
   'server/src/test/unit/billing/contractPurchaseOrderSupport.ui.test.tsx',
+  // Default billing settings fallback regression suite builds recurring
+  // service-period selector-input fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/unit/billing/invoiceGeneration.defaultBillingSettingsFallback.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.duplicate.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.emptyResult.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.selectorInputGenerate.test.ts',
@@ -388,7 +416,11 @@ const servicePeriodPostInventoryRefs = new Set([
   // with the single-transaction contract line save (alga-2026-0002714).
   'packages/billing/src/lib/billing/contractLineUpdate.ts',
   'packages/billing/src/actions/invoiceActions.ts',
-  'packages/billing/src/lib/billing/compute/contractInvoiceAdjustments.ts',
+  // The adjustment evaluator itself moved to shared/billingClients so recurring
+  // valuation and the simulator settle discounts through the same code as
+  // invoice generation; the compute module is now a re-export with no readers
+  // of its own.
+  'shared/billingClients/contractInvoiceAdjustments.ts',
   'packages/billing/src/lib/billing/compute/contractInvoiceAdjustments.test.ts',
   'packages/billing/src/services/contractInvoiceAdjustments.db.test.ts',
   'packages/billing/tests/partialPeriodInvoiceDescription.test.ts',
@@ -409,6 +441,42 @@ const servicePeriodPostInventoryRefs = new Set([
   // materialization and coverage-audit actions above, they landed after the pass-0 snapshot.
   'packages/billing/src/actions/arrearsOnlyLineGaps.ts',
   'packages/billing/src/actions/arrearsOnlyLineRepair.ts',
+  // Accounting export projects persisted recurring-detail service periods onto
+  // export lines through one shared module, used by both the invoice selector
+  // and validation, so fixed lines with several service periods export correctly.
+  'packages/billing/src/services/accountingExportServicePeriods.ts',
+  'server/src/test/integration/accounting/fixedLineMultiServicePeriods.integration.test.ts',
+  'server/src/test/unit/accounting/accountingExportServicePeriods.test.ts',
+  // Hourly minimum/rounding defaults moved onto the contract line
+  // (fix/contract_hourly_defaults); these regression suites seed
+  // servicePeriodStart/End on their time-charge fixtures and landed after
+  // the pass-0 snapshot.
+  'packages/billing/tests/contractLinesHourlyTerms.test.tsx',
+  'server/src/test/integration/api/contractLineService.routes.integration.test.ts',
+  // Contract renewal automation (feature/contract_renewal_automation) activates
+  // successor renewal drafts and splits the final cycle's remaining recurring
+  // service periods across the expiring and renewed contracts; it landed after
+  // the pass-0 snapshot.
+  'packages/billing/src/services/renewalActivationService.ts',
+  'packages/billing/src/services/renewalServicePeriodRemainder.ts',
+  'packages/billing/tests/renewalServicePeriodRemainder.test.ts',
+  'packages/billing/tests/renewalDraftClone.db.test.ts',
+  'packages/jobs/tests/autoRenewalExtension.db.test.ts',
+  'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
+  'server/src/test/unit/billing/renewalActivationCompletion.db.test.ts',
+  // Catalog pricebooks & CSV bulk import/reactivation impact preview/apply flows
+  // resolve effective service periods when previewing contract-line rate changes.
+  'packages/billing/src/lib/catalog/previewCatalogPriceChanges.ts',
+  'server/scripts/prepare-pricebook-review-periods.ts',
+  'server/src/components/settings/billing/PriceBookImportDialog.tsx',
+  'server/src/components/settings/billing/PriceBooksTab.tsx',
+  'server/src/lib/migrations/priceBookImportActions.ts',
+  'server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts',
+  'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
+  'server/src/test/integration/billing/priceBookLifecycle.integration.test.ts',
+  'server/src/test/integration/billing/pricebookCatalogPricing.integration.test.ts',
+  'server/src/test/unit/PriceBooksTab.i18n.test.tsx',
+  'server/src/test/unit/PriceBooksTab.reactivationImpact.test.tsx',
 ]);
 
 // Files whose persisted service-period field references were removed after the

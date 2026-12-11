@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Für dieses Produkt existieren bereits Bestandseinstellungen. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "invalidDefaultAssetOwnership": "Wählen Sie einen gültigen Standardwert für den Asset-Besitz.",
       "invalidKitPricingMode": "Wählen Sie einen gültigen Preismodus für das Kit.",
       "productNotFound": "Produkt nicht gefunden. Es wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "productsOnly": "Die Bestandsführung kann nur für Produkte aktiviert werden.",
@@ -1276,7 +1277,12 @@
     "title": "Bestellungen",
     "unnamedProduct": "Unbenanntes Produkt",
     "vendorRequired": "Lieferant ist erforderlich",
-    "vendorsLoadError": "Lieferanten konnten nicht geladen werden."
+    "vendorsLoadError": "Lieferanten konnten nicht geladen werden.",
+    "labels": {
+      "offer": "{{quantity}} × {{product}} erhalten. Dafür Etiketten drucken?",
+      "printProduct": "Produktetiketten drucken",
+      "printUnits": "Einheitenetiketten drucken ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA-Fall eröffnet.",
@@ -1497,7 +1503,8 @@
       "reopening": "Wird wieder geöffnet…",
       "cancelSalesOrder": "Kundenauftrag stornieren",
       "moreActions": "Weitere Aktionen",
-      "orderPdfs": "Auftrags-PDFs"
+      "orderPdfs": "Auftrags-PDFs",
+      "printLabel": "Etikett drucken"
     },
     "addSalesOrder": "Kundenauftrag hinzufügen",
     "allocationMode": {
@@ -1604,6 +1611,9 @@
     "fromQuote": "Aus Angebot",
     "fulfillDialog": {
       "allocatedToThis": "Diesem Auftrag zugeordnet",
+      "assetOwnership": "Asset-Eigentümer",
+      "assetOwnershipClient": "Im Besitz des Kunden",
+      "assetOwnershipMsp": "Im Besitz des MSP",
       "hardHeldMany": "{{count}} Einheiten sind durch andere Aufträge fest reserviert und werden nicht angezeigt.",
       "hardHeldOne": "{{count}} Einheit ist durch andere Aufträge fest reserviert und wird nicht angezeigt.",
       "loadingUnits": "Einheiten werden geladen…",
@@ -1692,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Etikett drucken",
       "receive": "Erfassen"
     },
     "badge": {
       "serial": "Seriennummer"
+    },
+    "bulk": {
+      "printLabels": "Etiketten drucken",
+      "selectAll": "Alle Produkte auswählen",
+      "selectedCount": "{{count}} ausgewählt"
     },
     "clearFilters": "Filter zurücksetzen",
     "columns": {
@@ -1724,6 +1740,7 @@
     },
     "loadLocationsFailed": "Standorte konnten nicht geladen werden.",
     "loadProductsFailed": "Produkte konnten nicht geladen werden.",
+    "linkedProductNotTracked": "Für dieses Produkt wird kein Bestand verfolgt, daher ist hier nichts zu sehen. Aktivieren Sie die Bestandsverfolgung dafür unter Abrechnung → Produkte.",
     "needsAttention": "Erfordert Aufmerksamkeit",
     "rebuild": {
       "button": "Bestands-Caches neu aufbauen",
@@ -1943,6 +1960,10 @@
       "dispatched": "Versendet",
       "received": "Empfangen",
       "cancelled": "Storniert"
+    },
+    "printLabels": "Etiketten drucken",
+    "labels": {
+      "noLines": "Dieser Transfer hat keine Positionen zum Etikettieren."
     }
   },
   "vendorBills": {

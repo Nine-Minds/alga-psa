@@ -58,6 +58,18 @@ describe('sortTimelineNodes', () => {
     sortTimelineNodes(nodes, 'asc');
     expect(nodes.map((n) => n.sortId)).toEqual(snapshot);
   });
+
+  it('orders mixed-precision comments and activity by instant before breaking real ties', () => {
+    const nodes = [
+      node('2026-06-01T10:00:00.123900Z', 'a-later', 'reply'),
+      node('2026-06-01T10:00:00.123Z', 'z-earlier', 'reply'),
+      node('2026-06-01T12:00:00.123000+02:00', 'b-tie', 'system'),
+      node('2026-06-01T10:00:00.123100Z', 'c-middle', 'system'),
+    ];
+    const ascending = ['b-tie', 'z-earlier', 'c-middle', 'a-later'];
+    expect(sortTimelineNodes(nodes, 'asc').map(n => n.sortId)).toEqual(ascending);
+    expect(sortTimelineNodes(nodes, 'desc').map(n => n.sortId)).toEqual([...ascending].reverse());
+  });
 });
 
 describe('laneCounts and filterByLane', () => {

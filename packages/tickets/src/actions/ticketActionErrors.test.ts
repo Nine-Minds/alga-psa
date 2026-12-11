@@ -9,6 +9,7 @@ describe('ticketActionErrorFrom', () => {
     );
 
     expect(result).toEqual({
+      messageKey: 'features/tickets:errors.action.assigneeInvalid',
       actionError: 'One or more selected agents cannot be assigned. Choose active internal agents and try again.',
     });
     expect(JSON.stringify(result)).not.toContain('00000000-0000-4000-8000-000000000000');
@@ -20,6 +21,7 @@ describe('ticketActionErrorFrom', () => {
     );
 
     expect(result).toEqual({
+      messageKey: 'features/tickets:errors.action.assigneeOutOfScope',
       actionError:
         "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
     });

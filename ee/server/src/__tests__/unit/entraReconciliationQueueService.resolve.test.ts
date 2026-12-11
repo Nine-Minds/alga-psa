@@ -15,11 +15,11 @@ vi.mock('@ee/lib/integrations/entra/sync/contactLinkRepository', () => ({
   upsertEntraContactLinkActive: upsertEntraContactLinkActiveMock,
 }));
 
-vi.mock('@alga-psa/shared/models/contactModel', () => ({
-  ContactModel: {
-    createContact: createContactMock,
-  },
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  createContactAs: createContactMock,
 }));
+
+const actor = { user_id: 'resolver-117', user_type: 'internal', tenant: 'tenant-117' } as any;
 
 describe('reconciliationQueueService resolve flows', () => {
   beforeEach(() => {
@@ -168,6 +168,7 @@ describe('reconciliationQueueService resolve flows', () => {
     const result = await resolveEntraQueueToNewContact({
       tenantId: 'tenant-117',
       queueItemId: 'queue-117',
+      actor,
       resolvedBy: 'resolver-117',
     });
 
@@ -175,14 +176,18 @@ describe('reconciliationQueueService resolve flows', () => {
       queueItemId: 'queue-117',
       contactNameId: 'contact-117',
     });
+    expect(createContactMock).toHaveBeenCalledTimes(1);
     expect(createContactMock).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
-        full_name: 'User 117',
-        email: 'user117@example.com',
-        client_id: 'client-117',
-      }),
-      'tenant-117',
-      expect.anything()
+        tenant: 'tenant-117',
+        actor,
+        input: expect.objectContaining({
+          full_name: 'User 117',
+          email: 'user117@example.com',
+          client_id: 'client-117',
+        }),
+      })
     );
     expect(upsertEntraContactLinkActiveMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -205,6 +210,57 @@ describe('reconciliationQueueService resolve flows', () => {
         resolved_by: 'resolver-117',
       })
     );
+  });
+
+  it('resolve-new: a refused create (no contact:create, or client out of scope) writes no link and resolves no queue item', async () => {
+    const queueFirstMock = vi.fn(async () => ({
+      queue_item_id: 'queue-119',
+      managed_tenant_id: 'managed-119',
+      client_id: 'client-119',
+      entra_tenant_id: 'entra-tenant-119',
+      entra_object_id: 'entra-object-119',
+      user_principal_name: 'user119@example.com',
+      display_name: 'User 119',
+      email: 'user119@example.com',
+      status: 'open',
+    }));
+    const queueUpdateMock = vi.fn(async () => 1);
+    createContactMock.mockRejectedValue(new Error('Permission denied: Cannot create contacts'));
+
+    const trxMock = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'entra_contact_reconciliation_queue') {
+          return withTenantScope({
+            where: vi.fn(() => ({ first: queueFirstMock, update: queueUpdateMock })),
+          });
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      { fn: { now: vi.fn(() => 'db-now') } }
+    ) as any;
+
+    createTenantKnexMock.mockResolvedValue({
+      knex: {
+        transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<unknown>) => cb(trxMock)),
+      },
+    });
+
+    const { resolveEntraQueueToNewContact } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-119',
+        queueItemId: 'queue-119',
+        actor: { user_id: 'no-create', user_type: 'internal', tenant: 'tenant-119' } as any,
+        resolvedBy: 'no-create',
+      })
+    ).rejects.toThrow('Permission denied: Cannot create contacts');
+
+    expect(createContactMock).toHaveBeenCalledTimes(1);
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(queueUpdateMock).not.toHaveBeenCalled();
   });
 
   it('T118: resolve-to-existing rejects cross-client and cross-tenant contact targets', async () => {

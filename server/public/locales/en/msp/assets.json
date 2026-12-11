@@ -165,7 +165,9 @@
       "assignedTo": "Assigned to",
       "manufacturer": "Manufacturer",
       "model": "Model",
-      "group": "Group"
+      "group": "Group",
+      "importSource": "Import source",
+      "moreImportSources": "+{{count}} more"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Search by name, tag, or serial number",
+      "searchPlaceholder": "Search by name, tag, serial number, or source ID",
       "reset": "Reset",
       "status": "Status",
       "type": "Type",
@@ -228,13 +230,16 @@
         "missing": "Last audit: missing",
         "never": "Never audited",
         "stale": "Not audited in 90 days"
-      }
+      },
+      "sourceIdPlaceholder": "Source ID",
+      "sourceIdLabel": "Filter by source ID"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Type: {{value}}",
       "client": "Client: {{value}}",
-      "agent": "Agent: {{value}}"
+      "agent": "Agent: {{value}}",
+      "sourceId": "Source ID: {{value}}"
     },
     "types": {
       "workstation": "Workstation",
@@ -253,7 +258,8 @@
       "agent_status": "agent status",
       "client_name": "client name",
       "location": "location",
-      "actions": "actions"
+      "actions": "actions",
+      "import_source": "import source"
     },
     "print": {
       "title": "Assets",
@@ -418,7 +424,8 @@
       "assignedTo": "Assigned to",
       "group": "Group",
       "groupSharedWorkspace": "{{name}} · shared workspace",
-      "groupBundle": "{{name}} · bundle"
+      "groupBundle": "{{name}} · bundle",
+      "importedFrom": "Imported from"
     },
     "typeDetails": {
       "workstation": "Workstation details",
@@ -1826,6 +1833,9 @@
     "antivirus": "Antivirus",
     "pendingPatches": "Pending patches",
     "failedPatches": "Failed patches",
+    "vulnerabilities": "Vulnerabilities",
+    "vulnerabilitiesCritical": "{{count}} critical",
+    "vulnerabilitiesOther": "+{{count}} other",
     "lastScan": "Last scan",
     "agentVersion": "Agent",
     "noRelated": "Not linked to any other asset.",
@@ -1866,7 +1876,8 @@
     "sharedWorkspace": "Shared workspace",
     "sharedWorkspaceValue": "{{name}} · {{count}} people",
     "billingProfile": "Billing profile",
-    "lastAudited": "Last audited"
+    "lastAudited": "Last audited",
+    "importedFrom": "Imported from"
   },
   "assetTimeline": {
     "title": "Timeline",
@@ -1996,6 +2007,10 @@
       "tagAlreadyExists": "This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.",
       "notFoundRefresh": "Asset not found. It may have been deleted. Please refresh and try again.",
       "ticketNotFound": "Ticket not found. It may have been deleted. Please refresh and try again.",
+      "teamLeadNotFound": "The selected team does not have a team lead. Choose another team or assign a lead first.",
+      "teamNotFound": "Team not found. It may have been deleted. Please refresh and try again.",
+      "assigneeInvalid": "One or more selected agents cannot be assigned. Choose active internal agents and try again.",
+      "assigneeOutOfScope": "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
       "alreadyLinkedToTicket": "This asset is already linked to the ticket.",
       "clientNotFound": "Client not found. It may have been deleted. Please refresh and try again.",
       "maintenanceNotFound": "Maintenance schedule not found. It may have been deleted. Please refresh and try again.",

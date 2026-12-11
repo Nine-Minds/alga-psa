@@ -4,6 +4,8 @@
     "userActivities": "User Activities",
     "tickets": "Tickets",
     "serviceRequests": "Service Requests",
+    "serviceRequestsManage": "Manage Requests",
+    "serviceRequestsSubmit": "Submit on behalf of…",
     "surveys": "Surveys",
     "projects": "Projects",
     "projectsAll": "All Projects",
@@ -113,6 +115,8 @@
     "signOut": "Sign out",
     "coManaged": "Co-managed IT",
     "coManagedArchive": "Co-managed archive",
+    "coManagedSla": "SLA priority mappings",
+    "coManagedExport": "Export workspace",
     "coManagedAdministration": "Access & administration",
     "assetsAudits": "Site audits"
   },
@@ -569,6 +573,10 @@
         "product": {
           "label": "Product",
           "description": "Add a new product to your catalog"
+        },
+        "serviceRequest": {
+          "label": "Service request",
+          "description": "Submit a service request for a client contact"
         }
       }
     },
@@ -870,5 +878,22 @@
     "loading": "Loading workspace…",
     "navigation": "Customer workspace",
     "passwordError": "Unable to check password status. Please reload this page."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Incoming call",
+      "unknownCaller": "Unknown caller",
+      "noNumber": "No caller ID",
+      "extension": "Ringing extension {{dn}}",
+      "openTickets": "Open tickets",
+      "recentInteractions": "Recent interactions",
+      "openContact": "Open contact",
+      "openClient": "Open client",
+      "newTicket": "New ticket",
+      "createContact": "Create contact",
+      "dismiss": "Dismiss",
+      "answer": "Answer",
+      "answerFailed": "The PBX could not answer the call"
+    }
   }
 }

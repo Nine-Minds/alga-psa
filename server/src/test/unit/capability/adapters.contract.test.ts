@@ -45,7 +45,6 @@ describe('capability adapters', () => {
 
   beforeEach(() => {
     vi.stubEnv('FORCE_CAPABILITIES', '');
-    vi.stubEnv('FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE', undefined);
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
     vi.stubEnv('DISABLE_FEATURE_FLAGS', 'false');
     vi.clearAllMocks();
