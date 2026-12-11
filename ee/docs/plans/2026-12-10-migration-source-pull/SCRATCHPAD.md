@@ -577,6 +577,67 @@ package, not from memory —
   upload, because that is all it does. The test's Dialog double renders the
   title, which is why nothing had caught it.
 
+## What the third review found (2026-12-11)
+
+- **The saved-connection table was invisible to `tenantDb`.** Every read and
+  write went through `requireTenantTableScope`, which throws for any table
+  absent from `tenantTableMetadata.ts`, so the Connect tab rendered (its
+  capabilities come from the puller registry, not the database) and then failed
+  on the first request: no pull could ever run. All sixty-odd new unit tests
+  missed it because each one mocks `@alga-psa/db` wholesale, and that mock
+  answers `table()` for any name. The table is now declared in the registry, in
+  `TENANT_TABLE_MANIFEST` (free placement — its only restrictive FK is the
+  tenant one), in the Temporal deletion literal and in the generated FK
+  snapshot, and `migrationPullTenantTables.test.ts` builds the query through
+  the *real* registry so no future table can repeat it. The golden order is 650.
+  The per-connection secrets have no tenant-deletion path of their own, which
+  is the established pattern for every per-row tenant secret in the repo
+  (compare `ee/server/src/lib/integrations/unifi/credentials/credentialStore.ts`):
+  `tenant_secrets` goes with the tenant, and an explicit removal deletes its own.
+- **`nx affected -t typecheck` was red.** The three deployment-setting readers
+  declared `NodeJS.ProcessEnv`, which this repo augments to require `NODE_ENV`,
+  so the eight literals in `pullRunners.test.ts` were TS2345s. They only look
+  keys up, so the parameter is a read-only string lookup now
+  (`PullDeploymentSettings`), which `process.env` still satisfies.
+- **Two pulls started close together deadlocked each other for ever.**
+  `startPull` sets a row to `pulling` before any attempt exists, and the
+  one-pull-per-tenant guard read that state, so two rows that both reached
+  `pulling` first each deferred on the other — and `deferPull`'s own
+  `updated_at` stamp kept `reclaimAbandonedPreparations` off both. Both jobs
+  sat on "Copying records…" with only Cancel to get out. The guard reads a
+  claim marker (`pull_progress.claimedAt`) that only a live attempt writes, with
+  the heartbeat stamp as its liveness proof; a waiting row holds none and a dead
+  runner's goes stale. `AMP_PULL_ALREADY_RUNNING` stays unused: its copy
+  promises the job will start when the other finishes, which is what the
+  deferral now actually does.
+- **A pulled job that failed *after* the pull lost its diagnostics.**
+  `isPullStage` was true for any failed or cancelled job with a pull record, and
+  `completePull` always leaves one — so a job whose *conversion* failed, or one
+  cancelled at the apply queue, rendered the pull panel instead of the
+  preparation-failure panel, hiding the only explanation of what went wrong, and
+  its Try again re-downloaded every feed from part one. The pull's own `phase`
+  decides now, as `isMigrationPullStage` beside the rest of the state-to-UI
+  mapping, and `retryPull` refuses a pull that already finished.
+- **A failed pull's parts were never swept.** `source_file_ids` is written only
+  on success, so a pull that failed held its parts in
+  `pull_progress.storedParts` alone — invisible to `cleanupMigrationSources`
+  (which selects on `source_file_ids`) and to `cleanupOrphanedMigrationUploads`
+  (which walks upload sessions a pull never opens). The source sweep reads both
+  lists now under the same retention policy and empties both, clearing only the
+  object list and not the record the job page reads.
+- **The idle timeout never reported `source_pull_stalled`.** It aborts the same
+  signal a cancel aborts, so both shipped pullers answered with "The pull was
+  cancelled" — or `source_unreachable` with a request in flight — and FR25's
+  code and copy were unreachable for any real source while the stored message
+  blamed the operator. The watch records that the abort was its own and names
+  the outcome itself, retryable so Try again resumes.
+- **`down()` deleted customer rows.** It removed every job with
+  `source_origin = 'pull'`, destroying import history nobody asked it to, and
+  would have aborted half-way: `migration_identity_mappings.migration_job_id`
+  declares no `ON DELETE`, so an applied pulled job raises a violation after
+  both tables are already dropped. The rollback is schema-only, guarded by a
+  suite that reads the migration as source.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new
