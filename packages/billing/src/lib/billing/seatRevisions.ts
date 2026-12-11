@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
+import { resolveContractCadenceAnchorStart } from './contractLineWindow';
 import { tenantDb } from '@alga-psa/db';
 import { onlyPublishedPriceBookRows } from '../catalog/priceBooks';
 import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
@@ -283,7 +284,16 @@ export async function validateProspectivePricingBoundary(trx: Knex.Transaction, 
     }
     return rejectBilledSeatBoundary({trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary});
   }
-  const anchor = last?.service_period_start ?? assignments[0]?.start_date;
+  // Contract cadence anchors on the line's own start, which the editor may pin
+  // to the assignment start or to the line start (cadence_anchor).
+  const contractAnchor = line.cadence_owner === 'contract' && assignments[0]
+    ? resolveContractCadenceAnchorStart({
+        assignmentStart: assignments[0].start_date,
+        lineStart: line.start_date,
+        cadenceAnchor: line.cadence_anchor,
+      })
+    : null;
+  const anchor = last?.service_period_start ?? contractAnchor ?? assignments[0]?.start_date;
   if (!anchor) return assignments.length ? 'Materialize a service period to establish the pricing boundary.' : null;
   const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
   const months = ({monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12} as Record<string, number>)[frequency];

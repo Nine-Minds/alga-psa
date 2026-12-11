@@ -172,6 +172,31 @@ describe('Create Custom dialog: Prepaid Block option', () => {
     });
   });
 
+  it.each([
+    ['Contract line schedule', 'contract', 'line'],
+    ['Contract anniversary', 'contract', 'assignment'],
+    ['Client schedule', 'client', 'assignment'],
+  ])('saves the selected %s cadence and clears any previous line anchor', async (label, owner, anchor) => {
+    openPrepaid();
+    change('custom-line-prepaid-block-hours', '40');
+    fireEvent.click(screen.getByRole('button', { name: 'Contract line schedule' }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    if (owner === 'contract') {
+      fireEvent.click(screen.getByRole('button', { name: 'Annually' }));
+    }
+    save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith(
+      'contract-1',
+      expect.objectContaining({
+        cadence_owner: owner,
+        cadence_anchor: anchor,
+        billing_frequency: owner === 'contract' ? 'annually' : 'monthly',
+        contract_line_type: 'Hourly',
+        prepaid_block: expect.objectContaining({ block_minutes: 2400 }),
+      }),
+    ));
+  });
+
   it('blocks the save with a message when the block size is missing', async () => {
     openPrepaid();
     save();

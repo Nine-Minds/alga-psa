@@ -66,6 +66,8 @@ export interface ContractLineEditDraft {
      * period a flagged mismatch actually bills on.
      */
     billing_frequency?: IContractLine['billing_frequency'];
+    /** 'line' = contract line schedule; only meaningful with cadence_owner 'contract'. */
+    cadence_anchor?: IContractLine['cadence_anchor'];
     minimum_billable_time?: number | null;
     round_up_to_nearest?: number | null;
     location_id?: string | null;
@@ -117,7 +119,7 @@ export const getContractLineEditVersion = withAuth(async (
 });
 
 const LINE_FIELDS = [
-  'billing_timing', 'cadence_owner', 'billing_frequency', 'minimum_billable_time', 'round_up_to_nearest',
+  'billing_timing', 'cadence_owner', 'billing_frequency', 'cadence_anchor', 'minimum_billable_time', 'round_up_to_nearest',
   'location_id', 'invoice_line_description', 'invoice_line_subtitle', 'start_date', 'end_date',
 ] as const;
 
@@ -311,6 +313,13 @@ export const saveContractLineEdit = withAuth(async (
       for (const key of LINE_FIELDS) {
         if (key in draft.line) (linePatch as Record<string, unknown>)[key] = (draft.line as Record<string, unknown>)[key];
       }
+      if (
+        linePatch.cadence_anchor !== undefined
+        && linePatch.cadence_anchor !== 'assignment'
+        && linePatch.cadence_anchor !== 'line'
+      ) {
+        throw new Error(`Invalid cadence anchor "${String(linePatch.cadence_anchor)}"; expected "assignment" or "line".`);
+      }
 
       // `billing_frequency` and `cadence_owner` are resolved by the shared
       // recurring authoring policy inside updateContractLineInTransaction:
@@ -324,6 +333,7 @@ export const saveContractLineEdit = withAuth(async (
         billing_timing: lineRow.billing_timing,
         cadence_owner: lineRow.cadence_owner,
         billing_frequency: lineRow.billing_frequency,
+        cadence_anchor: lineRow.cadence_anchor,
         start_date: normalizeContractLineDate(lineRow.start_date),
         end_date: normalizeContractLineDate(lineRow.end_date),
       };
@@ -397,6 +407,7 @@ export const saveContractLineEdit = withAuth(async (
         // re-shapes nothing and must not rematerialize.
         (before.billing_frequency !== after.billing_frequency
           && (after.cadence_owner ?? 'client') === 'contract') ||
+        before.cadence_anchor !== after.cadence_anchor ||
         before.start_date !== normalizeContractLineDate(after.start_date) ||
         before.end_date !== normalizeContractLineDate(after.end_date);
       if (periodShapeChanged) {
