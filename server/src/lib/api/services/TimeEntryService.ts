@@ -114,6 +114,16 @@ export class TimeEntryService extends BaseService<any> {
     }
   }
 
+  /** Lifecycle fields must be rejected before a registered source can receive a generic write. */
+  private assertNoApprovalStatusInjection(data: object): void {
+    if (Object.prototype.hasOwnProperty.call(data, 'approval_status')) {
+      throw new ValidationError('Validation failed', [{
+        path: ['approval_status'],
+        message: 'approval_status is managed by the time-sheet lifecycle',
+      }]);
+    }
+  }
+
   protected applyFilters(query: Knex.QueryBuilder, filters: Record<string, any>, knex?: Knex, tenant?: string): Knex.QueryBuilder {
     if (!filters) return query;
 
@@ -285,6 +295,7 @@ export class TimeEntryService extends BaseService<any> {
   }
 
   async create(data: CreateTimeEntryData, context: ServiceContext): Promise<any> {
+    this.assertNoApprovalStatusInjection(data);
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId, workItemType: data.work_item_type, workItemId: data.work_item_id }, 'entries', 'create', [data, context]);
     if (delegated.handled) return delegated.value;
@@ -423,6 +434,7 @@ export class TimeEntryService extends BaseService<any> {
   }
 
   async update(id: string, data: UpdateTimeEntryData, context: ServiceContext): Promise<any> {
+    this.assertNoApprovalStatusInjection(data);
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'update', [id, data, context]);
     if (delegated.handled) return delegated.value;
