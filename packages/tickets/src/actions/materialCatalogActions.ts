@@ -34,13 +34,19 @@ import {
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
+  type ActionMessageErrorShape,
+  type ActionPermissionErrorShape,
 } from '@alga-psa/ui/lib/errorHandling';
+import { MATERIAL_CONTRACT_UNAVAILABLE_KEY, MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE } from '../lib/ticketMaterialErrors';
 
 type TicketMaterialActionError = ActionMessageError | ActionPermissionError;
 
 function ticketMaterialActionErrorFrom(error: unknown): TicketMaterialActionError | null {
   if (error instanceof TicketRecordAccessDeniedError) {
     return permissionError(error.message);
+  }
+  if (error instanceof MaterialValidationError && error.path === 'contract_id') {
+    return actionError(MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE, MATERIAL_CONTRACT_UNAVAILABLE_KEY);
   }
   if (error instanceof Error) {
     if (error instanceof CodedError && error.code === 'TICKET_MATERIAL_EDIT') {
@@ -159,13 +165,15 @@ export const getServicePrices = withAuth(async (
   user,
   { tenant },
   serviceId: string
-): Promise<IServicePrice[]> => {
-  if (!isMspPrincipalUserType(user.user_type)) return [];
+): Promise<IServicePrice[] | ActionPermissionErrorShape> => {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: MSP ticket access required');
+  }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     if (!await hasPermission(user, 'service', 'read', trx)
       || !await hasPermission(user, 'inventory', 'read', trx)) {
-      return [];
+      return permissionError('Permission denied: service catalog and inventory read required');
     }
     return queryServicePrices(trx, tenant, serviceId);
   });
@@ -266,7 +274,7 @@ export const listClientActiveContractsForMaterial = withAuth(async (
   user,
   { tenant },
   clientId: string
-): Promise<Array<{ contract_id: string; contract_name: string }> | TicketMaterialActionError> => {
+): Promise<Array<{ contract_id: string; contract_name: string }> | ActionMessageErrorShape | ActionPermissionErrorShape> => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
   }
@@ -278,6 +286,35 @@ export const listClientActiveContractsForMaterial = withAuth(async (
   }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, (trx: Knex.Transaction) => queryActiveClientContracts(trx, tenant, clientId));
+});
+
+/**
+ * The client's own default currency (clients.default_currency_code), or null when none is set.
+ * Read under ticket permissions so the ticket add form can price a priceless material in the client's currency.
+ */
+// LEVERAGE: pattern default-currency-read — same single-column currency read as billingCurrencyActions' tenant-default-currency-read, here per client under ticket:read
+export const getClientDefaultCurrencyForMaterial = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<string | null | ActionMessageErrorShape | ActionPermissionErrorShape> => {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: MSP ticket access required');
+  }
+  if (!await hasPermission(user, 'ticket', 'read')) {
+    return permissionError('Permission denied: ticket read required');
+  }
+  if (!z.string().uuid().safeParse(clientId).success) {
+    return actionError('A valid client is required.', 'features/tickets:errors.material.invalidClient');
+  }
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const row = await tenantDb(trx, tenant)
+      .table('clients')
+      .where({ client_id: clientId })
+      .first('default_currency_code') as { default_currency_code: string | null } | undefined;
+    return row?.default_currency_code?.trim() || null;
+  });
 });
 
 export const deleteTicketMaterial = withAuth(async (
@@ -334,6 +371,9 @@ export const updateTicketMaterial = withAuth(async (
     billing_mode: z.enum(['billable', 'non_billable', 'contract_covered']).optional(),
     contract_id: z.string().uuid().nullable().optional(),
   }).safeParse(input);
+  if (!parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'contract_id')) {
+    return actionError(MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE, MATERIAL_CONTRACT_UNAVAILABLE_KEY);
+  }
   if (!parsed.success || !z.string().uuid().safeParse(materialId).success) {
     return actionError('Enter a positive whole-number quantity and a description of at most 2,000 characters.', 'features/tickets:chargeEdit.errors.invalidInput');
   }
