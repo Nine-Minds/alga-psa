@@ -7,17 +7,20 @@ export class StripeWireError extends Error {
     message: string,
     public readonly errorType: 'invalid_request_error' | 'authentication_error' | 'api_error' | 'card_error' = 'invalid_request_error',
     public readonly code?: string,
+    /** Additional Stripe error fields (decline_code, payment_intent, ...). */
+    public readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = 'StripeWireError';
   }
 
-  toEnvelope(): { error: { type: string; code?: string; message: string } } {
+  toEnvelope(): { error: { type: string; code?: string; message: string; [key: string]: unknown } } {
     return {
       error: {
         type: this.errorType,
         ...(this.code ? { code: this.code } : {}),
         message: this.message,
+        ...this.details,
       },
     };
   }
@@ -106,13 +109,13 @@ export interface StripePaymentIntent {
   object: 'payment_intent';
   amount: number;
   currency: string;
-  status: 'requires_payment_method' | 'requires_action' | 'processing' | 'succeeded' | 'canceled';
+  status: 'requires_payment_method' | 'requires_confirmation' | 'requires_action' | 'processing' | 'succeeded' | 'canceled';
   customer: string;
   metadata: Record<string, string>;
   payment_method: string | null;
   setup_future_usage?: 'on_session' | 'off_session' | null;
   created: number;
-  last_payment_error?: { type: string; code: string; message: string };
+  last_payment_error?: { type: string; code: string; message: string; decline_code?: string };
   [key: string]: unknown;
 }
 
@@ -236,6 +239,8 @@ export class StripeEmulatorCore implements EmulatorCore {
   readonly setupIntents = new Map<string, StripeSetupIntent>();
   readonly sessions = new Map<string, StripeCheckoutSession>();
   readonly paymentIntents = new Map<string, StripePaymentIntent>();
+  /** Idempotency-Key -> PaymentIntent id, so retried confirmations replay the first result. */
+  private readonly paymentIntentIdempotency = new Map<string, string>();
   readonly products = new Map<string, StripeProduct>();
   readonly prices = new Map<string, StripePrice>();
   readonly subscriptions = new Map<string, StripeSubscription>();
@@ -257,6 +262,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     this.setupIntents.clear();
     this.sessions.clear();
     this.paymentIntents.clear();
+    this.paymentIntentIdempotency.clear();
     this.products.clear();
     this.prices.clear();
     this.subscriptions.clear();
@@ -408,6 +414,64 @@ export class StripeEmulatorCore implements EmulatorCore {
     const data = [...this.paymentIntents.values()].filter((intent) => !customerId || intent.customer === customerId)
       .map((intent) => ({ ...intent }));
     return { object: 'list', url: '/v1/payment_intents', has_more: false, data };
+  }
+
+  /**
+   * Creates and confirms an off-session PaymentIntent against a saved card, as autopay does.
+   * Stripe test-card semantics: a card ending 0002 is declined (402 card_error) and one ending
+   * 3184 needs authentication (402 authentication_required); any other attached card succeeds.
+   * A repeated Idempotency-Key replays the original intent, or its original decline.
+   */
+  createPaymentIntent(input: {
+    amount: number; currency: string; customer: string; payment_method: string; confirm?: boolean;
+    off_session?: boolean; metadata?: Record<string, string>; description?: string; idempotencyKey?: string;
+  }): StripePaymentIntent {
+    const replayId = input.idempotencyKey ? this.paymentIntentIdempotency.get(input.idempotencyKey) : undefined;
+    const replay = replayId ? this.paymentIntents.get(replayId) : undefined;
+    if (replay) return this.settleConfirmation(replay);
+
+    if (!Number.isInteger(input.amount) || input.amount <= 0) {
+      throw new StripeWireError(400, 'Invalid positive integer', 'invalid_request_error', 'parameter_invalid_integer');
+    }
+    this.getCustomer(input.customer);
+    const method = this.getPaymentMethod(input.payment_method);
+    if (method.customer !== input.customer) {
+      throw new StripeWireError(400, `The payment method ${method.id} does not belong to customer ${input.customer}.`,
+        'invalid_request_error', 'payment_method_invalid_parameter');
+    }
+    const intent: StripePaymentIntent = {
+      id: this.newId('pi'), object: 'payment_intent', amount: input.amount, currency: input.currency.toLowerCase(),
+      status: 'requires_confirmation', customer: input.customer,
+      metadata: input.metadata ?? {}, payment_method: method.id, description: input.description ?? null,
+      off_session: input.off_session === true, created: this.nowUnix(), livemode: false,
+    };
+    if (input.confirm) {
+      const last4 = method.card.last4;
+      if (last4 === '0002') {
+        intent.status = 'requires_payment_method';
+        intent.last_payment_error = { type: 'card_error', code: 'card_declined', message: 'Your card was declined.', decline_code: 'generic_decline' };
+      } else if (last4 === '3184') {
+        intent.status = 'requires_action';
+        intent.last_payment_error = { type: 'card_error', code: 'authentication_required', message: 'This payment requires authentication.' };
+      } else {
+        intent.status = 'succeeded';
+      }
+    }
+    this.paymentIntents.set(intent.id, intent);
+    if (input.idempotencyKey) this.paymentIntentIdempotency.set(input.idempotencyKey, intent.id);
+    return this.settleConfirmation(intent);
+  }
+
+  /** Stripe reports a failed off-session confirmation as a 402 carrying the intent. */
+  private settleConfirmation(intent: StripePaymentIntent): StripePaymentIntent {
+    const error = intent.last_payment_error;
+    if (error && intent.status !== 'succeeded') {
+      throw new StripeWireError(402, error.message, 'card_error', error.code, {
+        ...(error.decline_code ? { decline_code: error.decline_code } : {}),
+        payment_intent: { ...intent },
+      });
+    }
+    return { ...intent };
   }
 
   // ── Products ──────────────────────────────────────────────────────────────

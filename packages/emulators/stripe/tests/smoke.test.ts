@@ -500,6 +500,32 @@ describe('stripe emulator wire contract', { shuffle: false }, () => {
     expect(event.data.object.id).toBe(session.id);
   });
 
+  it('confirms off-session PaymentIntents against saved cards with Stripe decline semantics and idempotent replay', async () => {
+    const sdk = new Stripe(SECRET_KEY, { host: new URL(base).hostname, port: Number(new URL(base).port), protocol: 'http' });
+    await controlPost('/control/stripe/seed/customer', { id: 'cus_autopay', email: 'autopay@example.invalid' });
+    await controlPost('/control/stripe/seed/payment-method', { id: 'pm_autopay_ok', customer: 'cus_autopay', last4: '4242' });
+    await controlPost('/control/stripe/seed/payment-method', { id: 'pm_autopay_decline', customer: 'cus_autopay', last4: '0002' });
+    await controlPost('/control/stripe/seed/customer', { id: 'cus_autopay_other', email: 'other@example.invalid' });
+
+    const params = { amount: 12500, currency: 'usd', customer: 'cus_autopay', payment_method: 'pm_autopay_ok',
+      off_session: true, confirm: true, metadata: { tenant_id: 'tenant_a', invoice_id: 'inv_1' } };
+    const first = await sdk.paymentIntents.create(params, { idempotencyKey: 'autopay-attempt-1' });
+    expect(first).toMatchObject({ status: 'succeeded', amount: 12500, customer: 'cus_autopay', payment_method: 'pm_autopay_ok',
+      metadata: { tenant_id: 'tenant_a', invoice_id: 'inv_1' } });
+    const replay = await sdk.paymentIntents.create(params, { idempotencyKey: 'autopay-attempt-1' });
+    expect(replay.id).toBe(first.id);
+    expect((await sdk.paymentIntents.list({ customer: 'cus_autopay' })).data.map((intent) => intent.id)).toEqual([first.id]);
+
+    const declined = await sdk.paymentIntents.create({ ...params, payment_method: 'pm_autopay_decline' }, { idempotencyKey: 'autopay-attempt-2' })
+      .then(() => null, (error: any) => error);
+    expect(declined).toMatchObject({ type: 'StripeCardError', code: 'card_declined', statusCode: 402 });
+    expect(declined.raw.decline_code).toBe('generic_decline');
+    expect(declined.payment_intent).toMatchObject({ status: 'requires_payment_method', payment_method: 'pm_autopay_decline' });
+
+    const foreign = await sdk.paymentIntents.create({ ...params, customer: 'cus_autopay_other' }).then(() => null, (error: any) => error);
+    expect(foreign).toMatchObject({ type: 'StripeInvalidRequestError', code: 'payment_method_invalid_parameter' });
+  });
+
   it('reset restores deterministic empty state', async () => {
     await controlPost('/control/stripe/reset');
     const customers = await (await fetch(`${control}/control/stripe/state/customers`)).json();

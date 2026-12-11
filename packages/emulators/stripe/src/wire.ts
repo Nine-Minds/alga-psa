@@ -177,6 +177,23 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     res.json(core.listPaymentIntents(customer));
   }));
 
+  v1.post('/payment_intents', route((req, res) => {
+    checkFault(core, 'payment_intents.create');
+    const body = (req.body ?? {}) as Record<string, any>;
+    const header = req.headers['idempotency-key'];
+    res.json(core.createPaymentIntent({
+      amount: Number(body.amount),
+      currency: String(body.currency ?? ''),
+      customer: String(body.customer ?? ''),
+      payment_method: String(body.payment_method ?? ''),
+      confirm: body.confirm === true || body.confirm === 'true',
+      off_session: body.off_session === true || body.off_session === 'true',
+      metadata: (body.metadata ?? {}) as Record<string, string>,
+      description: typeof body.description === 'string' ? body.description : undefined,
+      idempotencyKey: typeof header === 'string' && header ? header : undefined,
+    }));
+  }));
+
   v1.post('/checkout/sessions', route((req, res) => {
     checkFault(core, 'checkout.sessions.create');
     const body = (req.body ?? {}) as Record<string, any>;
