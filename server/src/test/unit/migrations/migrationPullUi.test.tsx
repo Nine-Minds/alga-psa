@@ -455,7 +455,12 @@ describe('saved connections', () => {
 
   it('pulls again with the same account key and the previous pull as the since date', async () => {
     const onJobCreated = await renderCard([connection]);
-    expect(screen.getByTestId('amp-pull-connections').textContent).toContain('Northwind');
+    const listed = screen.getByTestId('amp-pull-connections').textContent ?? '';
+    expect(listed).toContain('Northwind');
+    // What is stored is keyed by the puller's field names; what the operator
+    // reads is the label the form used for the same field.
+    expect(listed).toContain('API address: https://api.mspmanager.com/odata');
+    expect(listed).not.toContain('baseUrl');
 
     await act(async () => { fireEvent.click(screen.getByText('Pull again')); });
 
