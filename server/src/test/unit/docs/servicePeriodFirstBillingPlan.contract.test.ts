@@ -235,6 +235,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // service-period windows; added after the pass-0 snapshot.
   'packages/billing/src/lib/prepaidBlockDueWork.ts',
   'server/src/test/unit/billing/prepaidBlockAcceptance.db.test.ts',
+  'server/src/test/unit/billing/prepaidBlockDueWork.test.ts',
   'packages/billing/tests/prepaidBlockDueWork.db.test.ts',
   'packages/billing/tests/prepaidBlockInvoicing.db.test.ts',
   // alga-2026-0002684: prepaid-block charge rules and compute (shared by the

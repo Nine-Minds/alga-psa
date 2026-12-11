@@ -1,7 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IRecurringDueWorkRow, ISO8601String } from '@alga-psa/types';
-import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { buildRecurringDueWorkRow } from '@alga-psa/shared/billingClients/recurringDueWork';
 import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
 import { ensureUtcMidnightIsoDate, getBillingPeriodForDate } from '@alga-psa/shared/billingClients/billingCycleAnchors';
@@ -25,9 +24,10 @@ import { dateOnlyToUtcMidnightIso, toDateOnly as toDateOnlyValue } from './prepa
  *    materialized (e.g. a client whose only live line is a Prepaid Block line),
  *    the window the client's billing schedule (cycle type + anchor) yields for
  *    due_date;
- *  - contract-cadence lines: the contract-cadence recurring_service_periods
- *    invoice window of the same contract that contains due_date (falling back to
- *    the earliest not-yet-invoiced one ending after it).
+ *  - contract-cadence lines: the issuing line's contract-cadence service period
+ *    containing due_date, used as an advance window for the block fee. The
+ *    Hourly stream's invoice window is in arrears and must not postpone a block
+ *    that is due now. Other lines' periods must not choose this line's window.
  *
  * billing_cycle_id decision: block rows carry billingCycleId = null, so a block
  * invoice is created without invoices.billing_cycle_id. A stamped cycle counts as
@@ -189,33 +189,25 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
       const clientName: string | null = issuance.client_name ?? null;
 
       if (contractCadence) {
-        const baseQuery = () => {
-          const q = db.table('recurring_service_periods as rsp');
-          db.tenantJoin(q, 'contract_lines as rcl', 'rcl.contract_line_id', 'rsp.obligation_id');
-          return q
-            .where('rcl.contract_id', issuance.contract_id)
-            .where('rsp.cadence_owner', 'contract')
-            .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
-            .orderBy('rsp.invoice_window_start', 'asc')
-            .orderBy('rsp.invoice_window_end', 'asc');
-        };
-        type WindowRow = { invoice_window_start: unknown; invoice_window_end: unknown } | undefined;
-        // The window containing the due date, even when its Fixed rows are already invoiced.
-        let window = await baseQuery()
-          .where('rsp.invoice_window_start', '<=', dueDate)
-          .where('rsp.invoice_window_end', '>', dueDate)
-          .first('rsp.invoice_window_start', 'rsp.invoice_window_end') as WindowRow;
+        // A consumption block is a dated advance charge, independent of the
+        // line's hourly arrears stream, including when that stream is invoiced.
+        const window = await db.table('recurring_service_periods as rsp')
+          .where('rsp.obligation_id', issuance.contract_line_id)
+          .where('rsp.cadence_owner', 'contract')
+          .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
+          .where('rsp.service_period_start', '<=', dueDate)
+          .where('rsp.service_period_end', '>', dueDate)
+          .orderBy('rsp.service_period_start', 'asc')
+          .orderBy('rsp.service_period_end', 'asc')
+          .first('rsp.service_period_start', 'rsp.service_period_end') as
+          { service_period_start: unknown; service_period_end: unknown } | undefined;
         if (!window) {
-          window = await baseQuery()
-            .whereIn('rsp.lifecycle_state', [...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES])
-            .whereNull('rsp.invoice_charge_detail_id')
-            .where('rsp.invoice_window_end', '>', dueDate)
-            .first('rsp.invoice_window_start', 'rsp.invoice_window_end') as WindowRow;
+          throw new Error(
+            `No live service period contains ${dueDate} for prepaid block line ${issuance.contract_line_id}; sync its recurring service periods before invoicing.`,
+          );
         }
-        // Contract cadence not materialized yet: no window to list under.
-        if (!window) continue;
-        windowStart = toDateOnly(window.invoice_window_start);
-        windowEnd = toDateOnly(window.invoice_window_end);
+        windowStart = toDateOnly(window.service_period_start);
+        windowEnd = toDateOnly(window.service_period_end);
       } else {
         const window = await resolveClientCadenceWindowContaining(trx, tenant, issuance.client_id, dueDate);
         windowStart = window.start;
