@@ -109,7 +109,7 @@ import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
 import { createTicketQuerySchema } from '../lib/ticketQuerySchema';
-import { hiddenTicketFields, interpretTicketRedactions, isTicketFieldHidden, projectTicketRow, TICKET_FIELD_PROJECTIONS, type TicketRedactionInterpretation } from '../lib/ticketFieldProjection';
+import { interpretTicketRedactions, isTicketFieldHidden, projectTicketRow, TICKET_FIELD_PROJECTIONS, type TicketRedactionInterpretation } from '../lib/ticketFieldProjection';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
 import { getClientContactVisibilityContext } from '../lib/clientPortalVisibility.server';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -1896,8 +1896,8 @@ function buildTicketListItemsQuery(
       nullable('closed_at', 'timestamptz', 't.closed_at'), nullable('due_date', 'timestamptz', 't.due_date'),
       nullable('is_closed', 'boolean', 't.is_closed'),
       hiddenFields.has('attributes') ? trx.raw('NULL::jsonb as attributes')
-        : hiddenAttributes.size > 0 || hiddenFields.has('description')
-          ? trx.raw(`${hiddenFields.has('description') ? "jsonb_set(" : ""}(SELECT COALESCE(jsonb_object_agg(attribute.key, attribute.value), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(COALESCE(t.attributes, '{}'::jsonb)) = 'object' THEN COALESCE(t.attributes, '{}'::jsonb) ELSE '{}'::jsonb END) AS attribute(key, value) WHERE lower(attribute.key) <> ALL(?::text[]))${hiddenFields.has('description') ? ", '{description}', 'null'::jsonb)" : ""} as attributes`, [[...hiddenAttributes].map((key) => key.toLowerCase())])
+        : hiddenAttributes.size > 0
+          ? trx.raw(`(SELECT COALESCE(jsonb_object_agg(attribute.key, attribute.value), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(COALESCE(t.attributes, '{}'::jsonb)) = 'object' THEN COALESCE(t.attributes, '{}'::jsonb) ELSE '{}'::jsonb END) AS attribute(key, value) WHERE lower(attribute.key) <> ALL(?::text[])) as attributes`, [[...hiddenAttributes].map((key) => key.toLowerCase())])
           : 't.attributes',
       nullable('master_ticket_id', 'uuid', 't.master_ticket_id'), nullable('tenant', 'uuid', 't.tenant'),
       nullable('itil_impact', 'text', 't.itil_impact'), nullable('itil_urgency', 'text', 't.itil_urgency'), nullable('itil_priority_level', 'integer', 't.itil_priority_level'),
@@ -2037,9 +2037,10 @@ async function attachLatestActivityActors(
   tenant: string,
   ticketListItems: ITicketListItem[],
   ticketIds: string[],
-  redactions: ReadonlyMap<string, readonly string[]> = new Map()
+  interpretations: ReadonlyMap<string, TicketRedactionInterpretation>
 ): Promise<void> {
-  const visibleItems = ticketListItems.filter((ticket) => !hiddenTicketFields(redactions.get(ticket.ticket_id!) ?? []).has('latest_activity_actor'));
+  const visibleItems = ticketListItems.filter((ticket) =>
+    !interpretations.get(ticket.ticket_id!)!.hiddenFields.has('latest_activity_actor'));
   const visibleIds = visibleItems.map((ticket) => ticket.ticket_id!).filter(Boolean);
   if (visibleIds.length === 0) {
     return;
@@ -2113,13 +2114,15 @@ async function enrichTicketListItems(
   trx: Knex.Transaction,
   tenant: string,
   ticketListItems: ITicketListItem[],
-  redactions: ReadonlyMap<string, readonly string[]> = new Map(),
   interpretations: ReadonlyMap<string, TicketRedactionInterpretation> = new Map()
 ): Promise<TicketListRowsWithMetadata> {
   // Fetch metadata in parallel: avatar URLs, team avatar URLs, ticket tags
   const ticketIds = ticketListItems
     .map((t: ITicketListItem) => t.ticket_id)
     .filter((id: string | undefined): id is string => id !== undefined);
+  const emptyInterpretation = interpretTicketRedactions([]);
+  const interpretationFor = (id: string) => interpretations.get(id) ?? emptyInterpretation;
+  const resolvedInterpretations = new Map(ticketIds.map((id) => [id, interpretationFor(id)] as const));
 
   const agentUserIds = new Set<string>();
   ticketListItems.forEach((ticket: ITicketListItem) => {
@@ -2159,7 +2162,7 @@ async function enrichTicketListItems(
     teamIds.size > 0
       ? getEntityImageUrlsBatch('team', Array.from(teamIds), tenant)
       : Promise.resolve(new Map<string, string | null>()),
-    ticketIds.filter((id) => !hiddenTicketFields(redactions.get(id) ?? []).has('ticket_tags')).length > 0
+    ticketIds.filter((id) => !resolvedInterpretations.get(id)!.hiddenFields.has('ticket_tags')).length > 0
       ? tenantDb(trx, tenant)
           .tenantJoin(
             tenantScopedTable(trx, 'tag_mappings as tm', tenant),
@@ -2167,7 +2170,7 @@ async function enrichTicketListItems(
             'tm.tag_id',
             'td.tag_id'
           )
-          .whereIn('tm.tagged_id', ticketIds.filter((id) => !hiddenTicketFields(redactions.get(id) ?? []).has('ticket_tags')))
+          .whereIn('tm.tagged_id', ticketIds.filter((id) => !resolvedInterpretations.get(id)!.hiddenFields.has('ticket_tags')))
           .where('tm.tagged_type', 'ticket')
           .select(
             'tm.mapping_id',
@@ -2196,15 +2199,14 @@ async function enrichTicketListItems(
       : null;
   });
 
-  await attachLatestActivityActors(trx, tenant, ticketListItems, ticketIds, redactions);
+  await attachLatestActivityActors(trx, tenant, ticketListItems, ticketIds, resolvedInterpretations);
 
   // Enrichment can add derived actor/avatar/tag values after SQL projection. Apply the same
   // semantic projection to the final row before any value or metadata is returned.
   const projectedRows = ticketListItems.flatMap((ticket) => {
     const projected = projectTicketRow(
       ticket as unknown as Record<string, unknown>,
-      redactions.get(ticket.ticket_id!) ?? [],
-      interpretations.get(ticket.ticket_id!)
+      resolvedInterpretations.get(ticket.ticket_id!)!
     );
     return projected ? [projected as unknown as ITicketListItem] : [];
   });
@@ -2237,9 +2239,7 @@ async function enrichTicketListItems(
   const finalAgents = new Set(projectedRows.flatMap((ticket) => [ticket.assigned_to, ...(ticket.additional_agents ?? []).map((agent) => agent.user_id)].filter((id): id is string => Boolean(id))));
   const finalTeams = new Set(projectedRows.flatMap((ticket) => ticket.assigned_team_id ? [ticket.assigned_team_id] : []));
   const finalTags = Object.fromEntries(Object.entries(ticketTags).filter(([id]) => {
-    const rowRedactions = redactions.get(id) ?? [];
-    const tagProjection = TICKET_FIELD_PROJECTIONS.find((projection) => projection.field === 'ticket_tags')!;
-    return finalIds.has(id) && !isTicketFieldHidden(rowRedactions, tagProjection);
+    return finalIds.has(id) && !resolvedInterpretations.get(id)?.hiddenFields.has('ticket_tags');
   }));
   return {
     tickets: projectedRows,
@@ -2494,7 +2494,7 @@ export const loadTicketListItemsByIds = withAuth(async (
         .map((id) => byId.get(id))
         .filter((row): row is any => Boolean(row));
 
-      return enrichTicketListItems(trx, tenant, mapTicketListItems(ordered), redactionsById, interpretationsById);
+      return enrichTicketListItems(trx, tenant, mapTicketListItems(ordered), interpretationsById);
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {

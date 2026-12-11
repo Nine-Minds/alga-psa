@@ -429,6 +429,111 @@ describeDb('ticket chip tag hydration (DB)', () => {
     expect(JSON.stringify(row)).not.toContain('SMOKE4050-ATTRIBUTE-STATUS');
   });
 
+  it.each(['description', 'ticket.description', 'tickets.description'])(
+    'suppresses scorer text for built-in %s restrictions', async (redaction) => {
+      const original = await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).first('attributes');
+      await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).update({ attributes: {
+        description: 'RESTRICTED-DESCRIPTION-LOWER',
+        DESCRIPTION: 'RESTRICTED-DESCRIPTION-UPPER',
+        DeScRiPtIoN: 'RESTRICTED-DESCRIPTION-MIXED',
+        visible_alias: 'PRESERVED-DESCRIPTION-RELATED-ATTRIBUTE',
+      } });
+      try {
+        const redactions = new Map([[ids.A, [redaction]]]);
+        const candidates = await runWithTenant(ids.tenant, () => db.transaction((trx) => loadTicketCandidates(
+          trx, ids.tenant, authMocks.user, [ids.A], redactions
+        )));
+        let scoreRequest: unknown;
+        await scoreBatch({ systemOne: async (request: unknown) => {
+          scoreRequest = request;
+          return { model: 'db-test', answers: { c0: { type: 'noul', noul: 0.9 } }, usage: { input_tokens: 1 } } as never;
+        } } as never, ticketSmartSearch.relevance, 'incident', candidates, new AbortController().signal);
+        const scorerInput = JSON.stringify(scoreRequest);
+        for (const secret of ['RESTRICTED-DESCRIPTION-LOWER', 'RESTRICTED-DESCRIPTION-UPPER', 'RESTRICTED-DESCRIPTION-MIXED']) {
+          expect(scorerInput).not.toContain(secret);
+        }
+      } finally {
+        await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).update({ attributes: original.attributes });
+      }
+    }
+  );
+
+  it.each(['description', 'ticket.description', 'tickets.description'])(
+    'removes every description key from hydration for built-in %s restrictions', async (redaction) => {
+      const original = await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).first('attributes');
+      await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).update({ attributes: {
+        description: 'RESTRICTED-DESCRIPTION-LOWER',
+        DESCRIPTION: 'RESTRICTED-DESCRIPTION-UPPER',
+        DeScRiPtIoN: 'RESTRICTED-DESCRIPTION-MIXED',
+        visible_alias: 'PRESERVED-DESCRIPTION-RELATED-ATTRIBUTE',
+      } });
+      try {
+        const hydrated: any = await ticketSmartSearch.hydrateRows(base, [ids.A], new Map([[ids.A, [redaction]]]));
+        const row = hydrated.rows.find((ticket: any) => ticket.ticket_id === ids.A);
+        expect(row.attributes).toEqual({ visible_alias: 'PRESERVED-DESCRIPTION-RELATED-ATTRIBUTE' });
+        expect(JSON.stringify(row)).not.toContain('RESTRICTED-DESCRIPTION-');
+      } finally {
+        await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).update({ attributes: original.attributes });
+      }
+    }
+  );
+
+  it('keeps qualified attributes.description scoped to JSON while masking all key casings', async () => {
+    const original = await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).first('attributes');
+    await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).update({ attributes: {
+      description: 'PERMITTED-BUILT-IN-SCORER-DESCRIPTION',
+      DESCRIPTION: 'RESTRICTED-QUALIFIED-DESCRIPTION-UPPER',
+      DeScRiPtIoN: 'RESTRICTED-QUALIFIED-DESCRIPTION-MIXED',
+      visible_alias: 'PRESERVED-QUALIFIED-ATTRIBUTE',
+    } });
+    try {
+      const redactions = new Map([[ids.A, ['attributes.description']]]);
+      const candidates = await runWithTenant(ids.tenant, () => db.transaction((trx) => loadTicketCandidates(
+        trx, ids.tenant, authMocks.user, [ids.A], redactions
+      )));
+      let scoreRequest: unknown;
+      await scoreBatch({ systemOne: async (request: unknown) => {
+        scoreRequest = request;
+        return { model: 'db-test', answers: { c0: { type: 'noul', noul: 0.9 } }, usage: { input_tokens: 1 } } as never;
+      } } as never, ticketSmartSearch.relevance, 'incident', candidates, new AbortController().signal);
+      expect(JSON.stringify(scoreRequest)).toContain('PERMITTED-BUILT-IN-SCORER-DESCRIPTION');
+
+      const hydrated: any = await ticketSmartSearch.hydrateRows(base, [ids.A], redactions);
+      expect(hydrated.rows[0].attributes).toEqual({ visible_alias: 'PRESERVED-QUALIFIED-ATTRIBUTE' });
+    } finally {
+      await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.A }).update({ attributes: original.attributes });
+    }
+  });
+
+  it('keeps derived metadata under qualified custom-key restrictions and suppresses it under built-in restrictions', async () => {
+    const original = await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.M }).first('attributes', 'updated_by', 'updated_at');
+    await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.M }).update({ attributes: {
+      visible_alias: 'PRESERVED-DERIVED-ATTRIBUTE',
+      ticket_tags: 'RESTRICTED-TICKET-TAGS-CUSTOM-VALUE',
+      latest_activity_actor: 'RESTRICTED-ACTIVITY-ACTOR-CUSTOM-VALUE',
+    }, updated_by: ids.actor, updated_at: new Date('2026-01-01T01:00:00.000Z') });
+    try {
+      const customRedactions = new Map([[ids.M, ['attributes.ticket_tags', 'attributes.latest_activity_actor']]]);
+      const custom: any = await ticketSmartSearch.hydrateRows(base, [ids.M], customRedactions);
+      const customRow = custom.rows[0];
+      expect(customRow.attributes).toEqual({ visible_alias: 'PRESERVED-DERIVED-ATTRIBUTE' });
+      expect(customRow.latest_activity_actor).toMatchObject({ name: 'Actor Chips' });
+      expect(custom.metadata.ticketTags[ids.M]).toEqual([expect.objectContaining({ tag_text: 'urgent', tagged_id: ids.M })]);
+      expect(JSON.stringify(custom)).not.toContain('RESTRICTED-TICKET-TAGS-CUSTOM-VALUE');
+      expect(JSON.stringify(custom)).not.toContain('RESTRICTED-ACTIVITY-ACTOR-CUSTOM-VALUE');
+
+      const builtIn: any = await optimized.loadTicketListItemsByIds(base, [ids.M], {
+        [ids.M]: ['ticket_tags', 'latest_activity_actor'],
+      });
+      expect(builtIn.tickets[0].latest_activity_actor).toBeNull();
+      expect(builtIn.metadata.ticketTags[ids.M]).toBeUndefined();
+    } finally {
+      await db('tickets').where({ tenant: ids.tenant, ticket_id: ids.M }).update({
+        attributes: original.attributes, updated_by: original.updated_by, updated_at: original.updated_at,
+      });
+    }
+  });
+
   it('preserves permitted attributes when qualified custom keys are absent from some authorized tickets', async () => {
     const redactions = new Map([
       [ids.A, ['attributes.title', 'attributes.status_id']],

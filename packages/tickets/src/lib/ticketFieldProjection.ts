@@ -101,6 +101,10 @@ export function hiddenTicketFields(redactions: readonly string[]): Set<string> {
   return hidden;
 }
 
+function isResourceWideTicketRedaction(redaction: string): boolean {
+  return ['ticket', 'tickets', 'ticket.*', 'tickets.*'].includes(redaction.trim().toLowerCase());
+}
+
 /** Resolve policy names against stable ticket fields and custom keys declared by policy. */
 export function interpretTicketRedactions(
   redactions: readonly string[],
@@ -112,6 +116,13 @@ export function interpretTicketRedactions(
   for (const raw of redactions) {
     if (typeof raw !== 'string' || raw.trim() === '') throw new Error('Unsupported empty ticket redaction');
     const name = raw.trim();
+    if (isResourceWideTicketRedaction(name)) {
+      for (const projection of TICKET_FIELD_PROJECTIONS) {
+        for (const field of [projection.field, ...projection.sources, ...projection.aliases]) hiddenFields.add(field);
+      }
+      hiddenFields.add('ticket_id');
+      continue;
+    }
     if (/^(?:tickets?\.)?attributes$/i.test(name)) {
       hiddenFields.add('attributes');
       continue;
@@ -129,16 +140,13 @@ export function interpretTicketRedactions(
         throw new Error(`Unsupported ticket redaction: ${name}`);
       }
       hiddenAttributes.add(attributeName.toLowerCase());
-      if (attributeName.toLowerCase() === 'description') {
-        for (const field of hiddenTicketFields(['description'])) hiddenFields.add(field);
-      }
       continue;
     }
     const fieldMatch = TICKET_FIELD_PROJECTIONS.some((projection) =>
       isTicketFieldHidden([name], projection));
     if (fieldMatch) {
       for (const field of hiddenTicketFields([name])) hiddenFields.add(field);
-      if (name.toLowerCase() === 'description') hiddenAttributes.add('description');
+      if (hiddenFields.has('description')) hiddenAttributes.add('description');
     } else if (supportedCustomKeysLower.has(name.toLowerCase())) {
       hiddenAttributes.add(name.toLowerCase());
     } else {
@@ -161,7 +169,7 @@ export function redactTicketAttributes(
   if (!attributes) return attributes ?? null;
   const { hiddenFields, hiddenAttributes } = interpretTicketRedactions(redactions, supportedCustomKeys);
   if (hiddenFields.has('attributes')) return null;
-  return Object.fromEntries(Object.entries(attributes).filter(([key]) => !hiddenAttributes.has(key)));
+  return Object.fromEntries(Object.entries(attributes).filter(([key]) => !hiddenAttributes.has(key.toLowerCase())));
 }
 
 function setPathValue(target: Record<string, unknown>, path: string, value: unknown): void {
@@ -178,15 +186,11 @@ function setPathValue(target: Record<string, unknown>, path: string, value: unkn
 /** Applies the same semantic projection after list enrichment has attached derived fields. */
 export function projectTicketRow<T extends Record<string, unknown>>(
   row: T,
-  redactions: readonly string[],
-  interpretation?: TicketRedactionInterpretation
+  interpretation: TicketRedactionInterpretation
 ): T | null {
-  const resourceWide = redactions.some((redaction) => ['ticket', 'tickets', 'ticket.*', 'tickets.*'].includes(redaction.toLowerCase()));
   const projected: Record<string, unknown> = { ...row };
   for (const projection of TICKET_FIELD_PROJECTIONS) {
-    if (!(resourceWide || (interpretation
-      ? interpretation.hiddenFields.has(projection.field)
-      : isTicketFieldHidden(redactions, projection)))) continue;
+    if (!interpretation.hiddenFields.has(projection.field)) continue;
     if (projection.field === 'ticket_id') return null;
     for (const alias of projection.aliases) {
       if (alias.includes('.')) setPathValue(projected, alias, projection.neutral ?? null);
