@@ -15,7 +15,7 @@ import { hiddenTicketFields } from '@alga-psa/tickets/lib/ticketFieldProjection'
 import { runWithTenant } from '@alga-psa/db';
 import * as bundleService from '@alga-psa/authorization/bundles/service';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
-import { authorizeTicketIdsWithRedactions } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { getTicketReadTargetsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 
 /**
  * Chip tag hydration (T019, T020): list rows and expanded bundle children carry contact_tags and
@@ -233,9 +233,9 @@ describeDb('ticket chip tag hydration (DB)', () => {
     const originalAttributes = await db('tickets').where({ tenant: ids.tenant }).whereIn('ticket_id', [ids.A, ids.B])
       .select('ticket_id', 'attributes');
     try {
-      const authorized = await authorizeTicketIdsWithRedactions([ids.A, ids.B, ids.C]);
+      const authorized = await getTicketReadTargetsByIds([ids.A, ids.B, ids.C]);
       expect(authorized).toHaveLength(3);
-      const redactions = new Map(authorized.map(({ ticketId, redactedFields }) => [ticketId, redactedFields]));
+      const redactions = new Map(authorized.map(({ id, redactedFields }) => [id, redactedFields]));
       const candidates = await runWithTenant(ids.tenant, () => db.transaction((trx) => loadTicketCandidates(
         trx, ids.tenant, authMocks.user, [ids.A, ids.B, ids.C], redactions
       )));
@@ -652,11 +652,11 @@ describeDb('ticket chip tag hydration (DB)', () => {
     });
     const client = vi.spyOn(typesafeClient, 'resolveTypeSafeClient').mockResolvedValue({ systemOne } as never);
     try {
-      const authorized = await authorizeTicketIdsWithRedactions(streamedIds);
+      const authorized = await getTicketReadTargetsByIds(streamedIds);
       expect(authorized).toHaveLength(11);
       const definition = {
         ...ticketSmartSearch,
-        enumerate: async () => authorized.map(({ ticketId, redactedFields }) => ({ id: ticketId, redactedFields })),
+        enumerate: async () => authorized.map(({ id, redactedFields }) => ({ id, redactedFields })),
       };
       const events = [];
       await runWithTenant(ids.tenant, async () => {

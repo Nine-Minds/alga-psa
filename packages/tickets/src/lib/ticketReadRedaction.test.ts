@@ -46,6 +46,30 @@ describe('ticket read redaction paths', () => {
     expect(ticketReadMask(['fields.clientName.future']).dropResource).toBe(true);
   });
 
+  it('projects restricted attribute keys case-insensitively while preserving built-in fields and permitted keys', () => {
+    const row = {
+      title: 'Visible ticket title',
+      status_name: 'Open',
+      description: 'Restricted description',
+      attributes: {
+        title: 'PRIVATE ATTRIBUTE TITLE',
+        STATUS_ID: 'private-status-id',
+        DeScRiPtIoN: 'PRIVATE ATTRIBUTE DESCRIPTION',
+        visible_alias: 'preserved',
+      },
+    };
+
+    const projected = redactTicketReadPayload(row, [
+      'attributes.title', 'ticket.attributes.status_id', 'tickets.attributes.description',
+    ]);
+
+    expect(projected.title).toBe('Visible ticket title');
+    expect(projected.status_name).toBe('Open');
+    expect(projected.description).toBeNull();
+    expect(projected.attributes).toEqual({ visible_alias: 'preserved' });
+    expect(JSON.stringify(projected)).not.toContain('PRIVATE ATTRIBUTE');
+  });
+
   it.each(['mystery.title', 'title.unknown', 'fields.mystery.title', 'values.mystery.title', 'FIELDS.title', '*'])(
     'fails closed for unsupported or whole-resource path %s',
     (field) => expect(ticketReadMask([field]).dropResource).toBe(true),
