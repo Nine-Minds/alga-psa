@@ -3450,5 +3450,22 @@
     "loading": "Kategorien werden geladen...",
     "loadError": "Kategorien konnten nicht geladen werden. Bitte erneut versuchen.",
     "retry": "Erneut versuchen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Angehängte Dateien:",
+    "providerLimit": "Einige Dateien konnten wegen der Beschränkungen des E-Mail-Anbieters nicht angehängt werden. Laden Sie sie innerhalb einer Stunde herunter, indem Sie die E-Mail-Adresse bestätigen, die diese Nachricht erhalten hat. Ein Kundenportal-Konto ist nicht erforderlich.",
+    "downloadPreamble": "Laden Sie die Anhänge innerhalb einer Stunde herunter (bestätigen Sie dazu die E-Mail-Adresse des Empfängers; kein Kundenportal-Konto erforderlich):",
+    "download": {
+      "title": "Anhang herunterladen",
+      "verifyIntro": "Bestätigen Sie Ihre E-Mail-Adresse, um diesen Anhang herunterzuladen. Ein Kundenportal-Konto ist nicht erforderlich.",
+      "codeIntro": "Geben Sie den sechsstelligen Code ein, der an die E-Mail-Adresse gesendet wurde, die den Link zum Anhang erhalten hat. Falls innerhalb einer Minute kein Code ankommt, öffnen Sie den Link in Ihrer E-Mail erneut, um einen neuen anzufordern.",
+      "emailLabel": "E-Mail-Adresse",
+      "codeLabel": "Code aus der E-Mail",
+      "sendCode": "Bestätigungscode senden",
+      "submit": "Herunterladen",
+      "unavailable": "Der Link zum Anhang ist ungültig, abgelaufen oder nicht mehr verfügbar.",
+      "codeEmailSubject": "Ihr Code zum Herunterladen des Anhangs",
+      "codeEmailBody": "Ihr Code zum Herunterladen des Anhangs lautet {{code}}. Er läuft in zehn Minuten ab. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail."
+    }
   }
 }

@@ -176,7 +176,7 @@ export async function prepareCommentAttachmentEmail(input: {
       html = html.replace(new RegExp(`<img\\b[^>]*${document.file_id}[^>]*>`, 'gi'), `<a href="${escape(url)}">${escape(name)}</a>`);
     }
   }
-  const prose = attachmentEmailProse(input.locale);
+  const prose = await attachmentEmailProse(input.locale);
   const explanation = prose.providerLimit;
   if (attachedNames.length) html += `<p>${escape(prose.attachedFiles)}</p><ul>${attachedNames.map(name => `<li>${escape(name)}</li>`).join('')}</ul>`;
   if (links.length) html += `<p>${explanation}</p><ul>${links.join('')}</ul>`;

@@ -3596,5 +3596,22 @@
     "loading": "Carregando categorias...",
     "loadError": "Não foi possível carregar as categorias. Tente novamente.",
     "retry": "Tentar novamente"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Anexos:",
+    "providerLimit": "Não foi possível anexar alguns arquivos devido aos limites do provedor de email. Baixe-os em até uma hora verificando o endereço de email que recebeu esta mensagem. Não é necessário ter uma conta no portal do cliente.",
+    "downloadPreamble": "Baixe os anexos em até uma hora (verifique o endereço de email do destinatário; não é necessário ter uma conta no portal do cliente):",
+    "download": {
+      "title": "Baixar anexo",
+      "verifyIntro": "Verifique seu endereço de email para baixar este anexo. Não é necessário ter uma conta no portal do cliente.",
+      "codeIntro": "Digite o código de seis dígitos enviado para o endereço de email que recebeu o link do anexo. Se nenhum código chegar em um minuto, abra o link do seu email novamente para solicitar outro.",
+      "emailLabel": "Endereço de email",
+      "codeLabel": "Código do email",
+      "sendCode": "Enviar código de verificação",
+      "submit": "Baixar",
+      "unavailable": "O link do anexo é inválido, expirou ou não está mais disponível.",
+      "codeEmailSubject": "Seu código para baixar o anexo",
+      "codeEmailBody": "Seu código para baixar o anexo é {{code}}. Ele expira em dez minutos. Se você não o solicitou, ignore este email."
+    }
   }
 }

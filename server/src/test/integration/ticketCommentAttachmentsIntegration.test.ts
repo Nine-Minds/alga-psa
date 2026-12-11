@@ -365,6 +365,11 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect((await GET(request())).status).toBe(403);
       routeSession.user = null;
       expect(await (await GET(request())).text()).toContain('A portal account is not required');
+      // The page is written in the visitor's own language, out of the shipped locale pack, and says
+      // nothing about who the message was addressed to.
+      const german = await (await GET(new NextRequest(request().url, { headers: { 'accept-language': 'de-DE,de;q=0.9' } }))).text();
+      expect(german).toContain('lang="de"');
+      expect(german).not.toContain('A portal account is not required');
       expect(storage).toHaveBeenCalledTimes(1);
     } finally { connection.mockRestore(); storage.mockRestore(); }
   });

@@ -625,7 +625,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
               db: knex, tenantId: params.tenantId, ticketId: attachmentTicketId,
               html: prepared.html, cidScope: 'comment',
             });
-            if (prepared.downloadLinks.length) attachmentDownloadText = `\n${attachmentEmailProse(recipientLocale).downloadPreamble}\n` + prepared.downloadLinks.join('\n');
+            if (prepared.downloadLinks.length) attachmentDownloadText = `\n${(await attachmentEmailProse(recipientLocale)).downloadPreamble}\n` + prepared.downloadLinks.join('\n');
             // The prepared body is rebuilt from the comment row, never from the queued payload, so
             // it supersedes the caller's own rendering of the same text and its inline parts.
             params = { ...params, attachments: [...inlined.attachments, ...prepared.attachments],

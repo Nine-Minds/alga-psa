@@ -3450,5 +3450,22 @@
     "loading": "Laddar kategorier...",
     "loadError": "Det gick inte att ladda kategorier. Försök igen.",
     "retry": "Försök igen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Bilagor:",
+    "providerLimit": "Vissa filer kunde inte bifogas på grund av e-postleverantörens gränser. Ladda ner dem inom en timme genom att verifiera den e-postadress som tog emot det här meddelandet. Du behöver inget konto i kundportalen.",
+    "downloadPreamble": "Ladda ner bilagorna inom en timme (verifiera mottagarens e-postadress; du behöver inget konto i kundportalen):",
+    "download": {
+      "title": "Ladda ner bilaga",
+      "verifyIntro": "Verifiera din e-postadress för att ladda ner den här bilagan. Du behöver inget konto i kundportalen.",
+      "codeIntro": "Ange den sexsiffriga koden som skickades till den e-postadress som fick länken till bilagan. Om ingen kod kommer inom en minut öppnar du länken i din e-post igen för att begära en ny.",
+      "emailLabel": "E-postadress",
+      "codeLabel": "Kod från e-postmeddelandet",
+      "sendCode": "Skicka verifieringskod",
+      "submit": "Ladda ner",
+      "unavailable": "Länken till bilagan är ogiltig, har gått ut eller är inte längre tillgänglig.",
+      "codeEmailSubject": "Din kod för att ladda ner bilagan",
+      "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
+    }
   }
 }

@@ -3596,5 +3596,22 @@
     "loading": "Cargando categorías...",
     "loadError": "No se pudieron cargar las categorías. Inténtelo de nuevo.",
     "retry": "Reintentar"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Archivos adjuntos:",
+    "providerLimit": "Algunos archivos no se pudieron adjuntar por los límites del proveedor de correo electrónico. Descárguelos en el plazo de una hora verificando la dirección de correo electrónico que recibió este mensaje. No necesita una cuenta del portal del cliente.",
+    "downloadPreamble": "Descargue los archivos adjuntos en el plazo de una hora (verifique la dirección de correo electrónico del destinatario; no necesita una cuenta del portal del cliente):",
+    "download": {
+      "title": "Descargar archivo adjunto",
+      "verifyIntro": "Verifique su dirección de correo electrónico para descargar este archivo adjunto. No necesita una cuenta del portal del cliente.",
+      "codeIntro": "Ingrese el código de seis dígitos enviado a la dirección de correo electrónico que recibió el enlace del archivo adjunto. Si no llega ningún código en un minuto, abra el enlace desde su correo electrónico otra vez para solicitar uno nuevo.",
+      "emailLabel": "Dirección de correo electrónico",
+      "codeLabel": "Código del correo electrónico",
+      "sendCode": "Enviar código de verificación",
+      "submit": "Descargar",
+      "unavailable": "El enlace del archivo adjunto no es válido, venció o ya no está disponible.",
+      "codeEmailSubject": "Su código para descargar el archivo adjunto",
+      "codeEmailBody": "Su código para descargar el archivo adjunto es {{code}}. Vence en diez minutos. Si no lo solicitó, ignore este correo electrónico."
+    }
   }
 }
