@@ -31,7 +31,3 @@ export function resolveTicketCallPhoneWithSource(
   if (input.clientPhone) return { phone: input.clientPhone, source: 'client' };
   return null;
 }
-
-export function resolveTicketCallPhone(input: TicketCallPhoneInput): string | null {
-  return resolveTicketCallPhoneWithSource(input)?.phone ?? null;
-}

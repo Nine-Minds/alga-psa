@@ -522,8 +522,12 @@ export async function attachClaimTicketToCall(input: {
       .whereNull('ticket_id')
       .update({ ticket_id: input.ticketId, auto_ticket_state: 'skipped', updated_at: trx.fn.now() });
     if (record.interaction_id) {
+      // Only an interaction nobody has filed yet, exactly as the automatic
+      // path does it: a call someone already moved onto another ticket by hand
+      // stays where they put it.
       await db.table('interactions')
         .where({ interaction_id: record.interaction_id })
+        .whereNull('ticket_id')
         .update({ ticket_id: input.ticketId });
     }
     return { ticketId: input.ticketId, wonRace: true };
