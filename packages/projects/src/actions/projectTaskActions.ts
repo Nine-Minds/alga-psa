@@ -1,6 +1,6 @@
 'use server';
 
-import { lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
+import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { Knex } from 'knex';
@@ -2423,6 +2423,7 @@ export const duplicateTaskToPhase = withAuth(async (
 
             // 5. Create the new task
             const newTask = await ProjectTaskModel.addTask(trx, tenant, newPhaseId, newTaskData);
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTaskData);
 
             // 5. Optionally duplicate related data
             // Duplicate Checklist Items

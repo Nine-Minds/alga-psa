@@ -91,7 +91,7 @@ function projectTemplateActionErrorFrom(error: unknown): ProjectTemplateActionEr
 
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied')) {
-      return permissionError(error.message);
+      return permissionError(error.message, /description/i.test(error.message) ? 'projects:errors.permissions.descriptionImages' : undefined);
     }
     if (
       EXPECTED_TEMPLATE_ACTION_MESSAGES.some((message) => error.message === message) ||
@@ -480,7 +480,7 @@ export const applyTemplate = withAuth(async (
         client_id: projectData.client_id,
         assigned_to: projectData.assigned_to,
       });
-      return applyProjectTemplate(trx, tenant, templateId, projectData);
+      return applyProjectTemplate(trx, tenant, templateId, projectData, user);
     });
 
     const createdAt = new Date();

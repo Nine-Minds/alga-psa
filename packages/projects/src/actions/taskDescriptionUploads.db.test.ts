@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const auth = vi.hoisted(() => ({
   user: { user_id: '', tenant: '', user_type: 'internal' },
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
-  db: null as any, deleteFile: vi.fn(), failChecklist: false,
+  db: null as any, deleteFile: vi.fn(), failChecklist: false, lookupPhase: false,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args), localizeActionError: (error: unknown) => error, withOptionalAuth: (fn: any) => fn }));
@@ -37,15 +37,15 @@ vi.mock('../models/projectTask', () => ({ default: {
 } }));
 vi.mock('../models/project', () => ({ default: {
   getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),
-  getPhaseById: async () => null, // Workflow payloads are covered by their own suite.
+  getPhaseById: async (trx: any, tenant: string, phaseId: string) => auth.lookupPhase ? trx('project_phases').where({ tenant, phase_id: phaseId }).first() : null,
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
   assertProjectMutationAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied: Cannot edit this project'); },
   createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
 }));
-import { addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from './projectTaskActions';
 
-import { lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
+import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 
@@ -79,7 +79,9 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await migration.up(db);
     await db.schema.createTable('projects', t => { t.uuid('tenant'); t.uuid('project_id'); });
     await db.schema.createTable('project_phases', t => { t.uuid('tenant'); t.uuid('phase_id'); t.uuid('project_id'); });
-    await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); });
+    await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); t.text('order_key'); t.uuid('project_status_mapping_id'); t.uuid('assigned_to'); t.text('task_type_key'); t.integer('estimated_hours'); t.date('start_date'); t.date('due_date'); });
+    await db.schema.createTable('project_status_mappings', t => { t.uuid('tenant'); t.uuid('project_status_mapping_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.text('custom_name'); });
+    for (const table of ['statuses', 'standard_statuses']) await db.schema.createTable(table, t => { t.uuid('tenant'); t.uuid(table === 'statuses' ? 'status_id' : 'standard_status_id'); t.text('name'); t.boolean('is_closed'); });
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
       t.boolean('is_client_visible').defaultTo(false);
@@ -99,7 +101,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
   });
   beforeEach(async () => {
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
-    auth.failChecklist = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
+    auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
     for (const table of ['document_associations', DESCRIPTION_SESSIONS, 'documents', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
     scope = { sessionId: randomUUID(), phaseId };
@@ -343,4 +345,82 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await expect(save()).rejects.toThrow();
     expect(await db('project_tasks')).toHaveLength(0);
   });
+  it.each(['rich', 'markdown', 'legacy JSON'])('associates copied %s images with the destination without rewriting blocks', async format => {
+    await upload(); await save();
+    const destinationId = randomUUID();
+    const description = format === 'rich' ? serializeTaskDescriptions(blocks) : { description: format === 'legacy JSON' ? JSON.stringify(blocks) : serializeTaskDescriptions(blocks).description };
+    await withTransaction(db, async trx => {
+      await trx('project_tasks').insert({ tenant: auth.tenant, task_id: destinationId, phase_id: phaseId, ...description });
+      await associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, destinationId, description);
+      // A retried association is idempotent.
+      await associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, destinationId, description);
+    });
+    expect(await db('document_associations').where({ entity_id: destinationId })).toHaveLength(1);
+    expect(await db('document_associations').where({ entity_id: taskId })).toHaveLength(1);
+    expect((await db('project_tasks').where({ task_id: destinationId }).first()).description).toBe(description.description);
+    await discardTaskDescriptionImages(scope);
+    expect(await db('documents')).toHaveLength(1);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+  it.each(['document:read', 'document:update', 'document:associate', 'record', 'tenant', 'missing actor'])('rolls back a copied task when image sharing is denied: %s', async denial => {
+    await upload(); await save();
+    auth.denied = denial;
+    if (denial === 'record') auth.documentAllowed = false;
+    const destinationId = randomUUID();
+    const user = denial === 'missing actor' ? undefined : { ...auth.user, tenant: denial === 'tenant' ? randomUUID() : auth.tenant };
+    await expect(withTransaction(db, async trx => {
+      await trx('project_tasks').insert({ tenant: auth.tenant, task_id: destinationId, phase_id: phaseId });
+      await associateCopiedTaskDescriptionImages(trx, auth.tenant, user as any, destinationId, serializeTaskDescriptions(blocks));
+    })).rejects.toThrow('Permission denied');
+    expect(await db('project_tasks').where({ task_id: destinationId })).toHaveLength(0);
+    expect(await db('document_associations')).toHaveLength(1);
+  });
+  it('does not copy pending images or foreign tenant URLs', async () => {
+    await upload();
+    await expect(db.transaction(trx => associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, taskId, serializeTaskDescriptions(blocks)))).rejects.toThrow('Cannot share');
+    await db('documents').update({ tenant: randomUUID() });
+    await expect(db.transaction(trx => associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, taskId, serializeTaskDescriptions(blocks)))).rejects.toThrow('no longer available');
+    expect(await db('document_associations')).toHaveLength(0);
+  });
+  it('saves another pasted image using a fresh session after a committed save', async () => {
+    await upload(); await save();
+    const originalScope = scope;
+    const nextId = randomUUID(); const nextFile = randomUUID();
+    scope = { sessionId: randomUUID(), phaseId, taskId };
+    await db.transaction(async trx => {
+      await lockTaskDescriptionSession(trx, auth.tenant, auth.user as any, scope);
+      await trx('documents').insert({ tenant: auth.tenant, document_id: nextId, file_id: nextFile, created_by: auth.user.user_id, mime_type: 'image/png' });
+      await trx(DESCRIPTION_SESSIONS).where({ session_id: scope.sessionId }).update({ document_ids: JSON.stringify([nextId]) });
+    });
+    const latest = [...blocks, { type: 'image', props: { url: `/api/documents/view/${nextFile}` } }];
+    const updated = await updateTaskWithChecklist(taskId, serializeTaskDescriptions(latest), scope) as any;
+    expect(JSON.parse(updated.description_rich_text)).toEqual(latest);
+    await discardTaskDescriptionImages(originalScope); await discardTaskDescriptionImages(scope);
+    expect(await db('document_associations')).toHaveLength(2);
+    expect(await db('documents')).toHaveLength(2);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('duplicates through the real action transaction with image sharing (denied=%s)', async denied => {
+    await upload(); await save();
+    const destinationPhase = randomUUID();
+    const destinationProject = randomUUID();
+    const statusId = randomUUID();
+    await db('projects').insert({ tenant: auth.tenant, project_id: destinationProject });
+    await db('project_phases').insert({ tenant: auth.tenant, phase_id: destinationPhase, project_id: destinationProject });
+    await db('project_tasks').where({ task_id: taskId }).update({ task_name: 'Source', project_status_mapping_id: statusId });
+    auth.lookupPhase = true;
+    if (denied) auth.denied = 'document:update';
+    const copied = await duplicateTaskToPhase(taskId, destinationPhase, { newStatusMappingId: statusId }) as any;
+    if (denied) {
+      expect(copied.permissionError).toBeTruthy();
+      expect(await db('project_tasks').where({ phase_id: destinationPhase })).toHaveLength(0);
+      expect(await db('document_associations')).toHaveLength(1);
+    } else {
+      expect(copied.phase_id).toBe(destinationPhase);
+      expect(JSON.parse(copied.description_rich_text)).toEqual(blocks);
+      expect(await db('document_associations').where({ entity_id: copied.task_id })).toHaveLength(1);
+    }
+  });
+
 });

@@ -812,6 +812,7 @@ export default function TaskForm({
           return;
         }
         if (!updatedTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(updatedTask.task_id);
         await descriptionUploads.reconcileSaved();
         onSubmit(updatedTask);
       }
@@ -1132,6 +1133,7 @@ export default function TaskForm({
         }
 
         if (!resultTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(resultTask.task_id);
 
         // Save any temporarily stored additional agents (added while task had no primary agent)
         if (tempTaskResources.length > 0) {
@@ -1176,6 +1178,7 @@ export default function TaskForm({
         }
 
         if (!resultTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(resultTask.task_id);
         if (resultTask) {
           committedTaskRef.current = resultTask;
           const createdTaskId = resultTask.task_id;

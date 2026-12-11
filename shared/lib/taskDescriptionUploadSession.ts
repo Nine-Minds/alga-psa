@@ -8,6 +8,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { loadAuthorizedDocumentById } from './documentAccess';
+import { convertMarkdownToBlocks } from './utils/markdownToBlocks';
 
 export interface TaskDescriptionUploadScope {
   sessionId: string;
@@ -113,34 +114,7 @@ export async function commitTaskDescriptionImages(
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
       throw new Error('Permission denied: Cannot use this description image');
     }
-    const [association] = await db.table('document_associations').insert({
-      tenant, document_id: doc.document_id, entity_id: taskId, entity_type: 'project_task',
-    }).onConflict().ignore().returning('association_id');
-    // A committed inline image is part of the client-visible task description.
-    // Only this session's referenced uploads inherit that visibility; unused
-    // drafts and previously saved documents retain their existing policy.
-    // Document reads still enforce tenant, client scope and document RBAC.
-    await db.table('documents').where({ document_id: doc.document_id }).update({ is_client_visible: true });
-    if (association) {
-      const occurredAt = new Date().toISOString();
-      registerAfterCommit(trx, () => publishWorkflowEvent({
-        eventType: 'DOCUMENT_ASSOCIATED',
-        payload: buildDocumentAssociatedPayload({
-          documentId: doc.document_id, entityType: 'project_task', entityId: taskId,
-          associatedByUserId: user.user_id, associatedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER', actorUserId: user.user_id } },
-        idempotencyKey: `document_associated:${association.association_id}`,
-      }), 'taskDescriptionImages: DOCUMENT_ASSOCIATED');
-      registerAfterCommit(trx, () => publishEvent({
-        eventType: 'DOCUMENT_UPDATED',
-        payload: {
-          tenantId: tenant, occurredAt, documentId: doc.document_id,
-          updatedByUserId: user.user_id, updatedAt: occurredAt,
-          changedFields: ['document_associations', 'is_client_visible'],
-        },
-      }), 'taskDescriptionImages: DOCUMENT_UPDATED');
-    }
+    await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId, true);
   }
   await db.table(DESCRIPTION_SESSIONS).where({ session_id: session.session_id }).update({
     state: session.state === 'discarded' ? 'discarded' : 'saved', committed_task_id: taskId,
@@ -178,5 +152,75 @@ export async function validateTaskDescriptionImageReferences(
     if (!await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
       throw new Error('Permission denied: Cannot read this description image');
     }
+  }
+}
+
+/** Association and visibility events are emitted only after the destination commits. */
+async function associateDescriptionImage(
+  trx: Knex.Transaction, tenant: string, user: IUser, documentId: string, taskId: string,
+  makeClientVisible = false,
+) {
+  const db = tenantDb(trx, tenant);
+  const [association] = await db.table('document_associations').insert({
+    tenant, document_id: documentId, entity_id: taskId, entity_type: 'project_task',
+  }).onConflict().ignore().returning('association_id');
+  // Copies preserve the existing document visibility policy.
+  if (makeClientVisible) await db.table('documents').where({ document_id: documentId }).update({ is_client_visible: true });
+  if (association) {
+    const occurredAt = new Date().toISOString();
+    registerAfterCommit(trx, () => publishWorkflowEvent({
+      eventType: 'DOCUMENT_ASSOCIATED',
+      payload: buildDocumentAssociatedPayload({
+        documentId, entityType: 'project_task', entityId: taskId,
+        associatedByUserId: user.user_id, associatedAt: occurredAt,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER', actorUserId: user.user_id } },
+      idempotencyKey: `document_associated:${association.association_id}`,
+    }), 'taskDescriptionImages: DOCUMENT_ASSOCIATED');
+    registerAfterCommit(trx, () => publishEvent({
+      eventType: 'DOCUMENT_UPDATED',
+      payload: {
+        tenantId: tenant, occurredAt, documentId,
+        updatedByUserId: user.user_id, updatedAt: occurredAt,
+        changedFields: makeClientVisible ? ['document_associations', 'is_client_visible'] : ['document_associations'],
+      },
+    }), 'taskDescriptionImages: DOCUMENT_UPDATED');
+  }
+}
+
+/** Copying an inline URL also grants destination access, so authorize it as sharing. */
+export async function associateCopiedTaskDescriptionImages(
+  trx: Knex.Transaction, tenant: string, user: IUser | undefined, taskId: string,
+  description: { description?: string | null; description_rich_text?: string | null },
+) {
+  const legacy = description.description ?? '';
+  const content = description.description_rich_text ?? (/^\s*\[\s*\{/.test(legacy) ? legacy : JSON.stringify(convertMarkdownToBlocks(legacy)));
+  const ids = [...descriptionImageIds(content)];
+  if (!ids.length) return;
+  if (!user || user.tenant !== tenant ||
+      !await hasPermission(user, 'document', 'read', trx) ||
+      !await hasPermission(user, 'document', 'update', trx) ||
+      !await isDocumentAssociationCreateAllowed(trx, {
+        tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
+      })) throw new Error('Permission denied: Cannot share description images');
+  // Same table-before-document order as discard. A pending session's image must
+  // never be shared through a copy, even by its uploader.
+  await trx.raw('LOCK TABLE project_tasks IN ROW EXCLUSIVE MODE');
+  const db = tenantDb(trx, tenant);
+  const documents = await db.table('documents')
+    .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids))
+    .orderBy('document_id').forUpdate().select('*');
+  if (ids.some(id => !documents.some(doc => doc.document_id === id || doc.file_id === id))) {
+    throw new Error('A description image is no longer available');
+  }
+  for (const doc of documents) {
+    const pending = await db.table(DESCRIPTION_SESSIONS)
+      .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
+    if (pending || !doc.mime_type?.startsWith('image/') ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+      throw new Error('Permission denied: Cannot share this description image');
+    }
+    await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
   }
 }

@@ -1,3 +1,5 @@
+import type { IUser } from '@alga-psa/types';
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { addDays } from 'date-fns';
@@ -42,6 +44,7 @@ export async function applyProjectTemplate(
   tenant: string,
   templateId: string,
   projectData: ApplyProjectTemplateInput,
+  user?: IUser,
 ): Promise<string> {
   const validatedData = validateData(applyTemplateSchema, { template_id: templateId, ...projectData });
   const options = {
@@ -450,6 +453,7 @@ export async function applyProjectTemplate(
           .insert(taskInsertData)
           .returning('*');
 
+        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, templateTask);
         taskMap.set(templateTask.template_task_id, newTask.task_id);
       } catch (taskError) {
         console.error(`[applyTemplate] Failed to insert task "${templateTask.task_name}":`, taskError);

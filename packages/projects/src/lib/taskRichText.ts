@@ -1,5 +1,6 @@
 import type { PartialBlock } from '@blocknote/core';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
+import { convertMarkdownToBlocks } from '@shared/lib/utils/markdownToBlocks';
 
 const DEFAULT_BLOCK: PartialBlock[] = [
   {
@@ -69,6 +70,12 @@ export function parseTaskRichTextContent(
     } catch {
       // Fall through to plain text handling
     }
+  }
+
+  // Markdown-only writers (REST/workflows) do not carry editor JSON. Recover
+  // standalone images from their projection without changing legacy plain text.
+  if (/^\s*!\[.*?\]\(.*?\)\s*$/m.test(content)) {
+    return convertMarkdownToBlocks(content) as PartialBlock[];
   }
 
   // Plain text: wrap in a paragraph block

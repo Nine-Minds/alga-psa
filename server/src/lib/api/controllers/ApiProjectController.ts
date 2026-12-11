@@ -2079,9 +2079,8 @@ export class ApiProjectController extends ApiBaseController {
           const raw = await req.json();
           const data = updateProjectTaskSchema.parse(raw);
 
-          // When the API updates description (markdown), null out
-          // description_rich_text so the UI falls back to the new
-          // markdown instead of showing stale rich text.
+          // Clear stale editor content on Markdown replacement. The service
+          // preserves rich content when the saved projection is unchanged.
           const updatePayload = data.description !== undefined
             ? { ...data, description_rich_text: null }
             : data;

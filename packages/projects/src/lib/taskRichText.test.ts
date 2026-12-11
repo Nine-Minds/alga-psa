@@ -293,3 +293,17 @@ describe('serializeTaskDescriptions', () => {
     expect(isTaskRichTextEmpty(reloaded)).toBe(false);
   });
 });
+
+
+describe('Markdown-only description replacements', () => {
+  it('reloads text-image-text and image-only projections as rendered images', () => {
+    const image: PartialBlock = { type: 'image', props: { url: '/api/documents/view/123', name: 'Screenshot' } };
+    for (const blocks of [[image], [paragraph('Before'), image, paragraph('After')]]) {
+      const stored = serializeTaskDescriptions(blocks);
+      const reloaded = parseTaskRichTextContent(stored.description);
+      expect(reloaded.map(block => block.type)).toEqual(blocks.map(block => block.type));
+      expect(reloaded.find(block => block.type === 'image')?.props).toMatchObject({ url: '/api/documents/view/123' });
+      expect(serializeTaskDescriptions(reloaded).description).toBe(stored.description);
+    }
+  });
+});

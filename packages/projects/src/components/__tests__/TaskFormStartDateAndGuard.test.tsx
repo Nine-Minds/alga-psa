@@ -454,12 +454,15 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     await waitFor(() => expect(discard).toHaveBeenCalledOnce());
     await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
     expect(onClose).not.toHaveBeenCalled();
-    liveEditorBlocks = [...liveEditorBlocks!, { type: 'paragraph', content: [{ type: 'text', text: 'Keep this edit', styles: {} }] }];
+    upload.mockResolvedValue({ success: true, document: { document_id: 'second-image', file_id: 'second-file', mime_type: 'image/png' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'second.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks).toHaveLength(3));
     submit(container);
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledTimes(2);
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description_rich_text: JSON.stringify(liveEditorBlocks) }));
-    expect(upload).toHaveBeenCalledOnce();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[1][1].sessionId).not.toBe(upload.mock.calls[0][1].sessionId);
   });
 
   it('blocks submission during upload and recovers an ambiguously committed create on retry', async () => {

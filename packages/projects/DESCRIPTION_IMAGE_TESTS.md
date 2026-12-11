@@ -65,8 +65,8 @@ Follow-up review fixes (mc15)
   The workflow idempotency key uses the association ID; save retries do not
   emit duplicate association events. Rolled-back saves emit neither event.
 - Kanban, list and task-section portal readers use RichTextViewer. Workflow
-  description replacement clears stale rich blocks, including when the
-  submitted Markdown matches the existing projection. Thrown discard errors
+  description replacement clears stale rich blocks when the submitted Markdown
+  changes; equivalent projections retain their editor structure. Thrown discard errors
   use the translated cleanup message and retain uploads for retry.
 - 124 tests across 11 focused suites passed: project form, description/comment
   paste, shared upload session, rich-text Markdown, portal readers, document
@@ -77,3 +77,22 @@ Follow-up review fixes (mc15)
   storage were removed. No shared infrastructure or customer data was changed.
 - Browser clipboard paste and image loading remain blocked: no authorized
   isolated TASK_DESCRIPTION_TEST_URL is configured. No browser was launched.
+
+Description compatibility and recovery review (mc15)
+
+- Workflow and REST updates preserve rich content for unchanged Markdown.
+  Markdown-only replacements reload standalone image blocks in order.
+- Task duplication and template application associate referenced image documents
+  with the destination task in its transaction. Sharing requires document
+  read/update and destination association permission; pending/foreign images
+  are rejected. Existing document visibility is preserved. Opportunity template
+  conversion carries its authenticated actor through the same path.
+- Further pastes after a committed save use a new server upload session, including
+  after linking/cleanup failures or a lost response. Previous sessions remain
+  tracked for cleanup; explicit upload denials do not prevent cancellation.
+- Focused regressions cover REST/workflow compatibility, client scope, real task
+  duplication, nested/legacy image references, rollback, and continued paste.
+  Browser clipboard execution still requires the isolated runtime above.
+- 150 tests across 11 focused suites passed, including 40 PostgreSQL cases.
+  The disposable `description-copy-review-mc15` container and its storage were
+  removed. No app browser or shared infrastructure was used.

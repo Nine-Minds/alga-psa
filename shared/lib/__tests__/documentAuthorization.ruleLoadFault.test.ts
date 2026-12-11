@@ -126,6 +126,15 @@ describe('client access to committed task-description images', () => {
     await expect(authorizeAndRedactDocuments(trx, 't1', { ...clientUser, clientId: 'another-client' }, [image], undefined, associations)).resolves.toEqual([]);
   });
 
+  it('allows the destination client only after the copied task is associated', async () => {
+    state.projectTasks = [{ task_id: 'task-1', client_id: 'client-1' }, { task_id: 'task-2', client_id: 'client-2' }];
+    const destinationUser = { ...clientUser, clientId: 'client-2' };
+    await expect(authorizeAndRedactDocuments(trx, 't1', destinationUser, [image], undefined, associations)).resolves.toEqual([]);
+    const copied = new Map([['image-1', [...associations.get('image-1')!, { document_id: 'image-1', entity_type: 'project_task', entity_id: 'task-2' }]]]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', destinationUser, [image], undefined, copied)).resolves.toEqual([image]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', { ...clientUser, clientId: 'client-3' }, [image], undefined, copied)).resolves.toEqual([]);
+  });
+
   it('keeps session-owned drafts inaccessible even if marked client-visible', async () => {
     state.projectTasks = [{ task_id: 'task-1', client_id: 'client-1' }];
     state.descriptionSessions = [{ tenant: 't1', created_by: 'uploader', state: 'open', document_ids: ['image-1'] }];

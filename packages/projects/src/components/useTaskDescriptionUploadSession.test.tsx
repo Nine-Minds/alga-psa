@@ -94,13 +94,23 @@ describe('task description upload lifecycle', () => {
     let finish!: (value: unknown) => void;
     h.upload.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
     let pending!: Promise<unknown>;
-    act(() => { pending = h.result.current.uploadFile(image()).catch(error => error); });
+    await act(async () => { pending = h.result.current.uploadFile(image()).catch(error => error); });
     expect(h.result.current.hasPendingWork()).toBe(true);
     let cancel!: Promise<void>;
     act(() => { cancel = Promise.resolve(h.result.current.requestDiscard()); });
     expect(h.onDiscard).not.toHaveBeenCalled();
     await act(async () => { finish({ success: true, document }); await pending; await cancel; });
     expect(h.discard).toHaveBeenCalledOnce();
+    expect(h.onDiscard).toHaveBeenCalledOnce();
+  });
+
+  it('allows cancel after an upload is explicitly denied without claiming a draft', async () => {
+    const h = setup();
+    h.upload.mockResolvedValue({ permissionError: 'Permission denied' });
+    await act(async () => { await expect(h.result.current.uploadFile(image())).rejects.toThrow('Permission denied'); });
+    expect(h.result.current.saveArgs()).toEqual([]);
+    await act(async () => { await h.result.current.requestDiscard(); });
+    expect(h.discard).not.toHaveBeenCalled();
     expect(h.onDiscard).toHaveBeenCalledOnce();
   });
 
@@ -121,5 +131,57 @@ describe('task description upload lifecycle', () => {
     expect(h.result.current.draftClipboardImages).toHaveLength(1);
     await act(async () => { await h.result.current.reconcileSaved(); });
     expect(h.result.current.draftClipboardImages).toEqual([]);
+  });
+});
+
+
+describe('pasting after a committed save needs recovery', () => {
+  it('still retries earlier cleanup when the next paste is denied', async () => {
+    const h = setup();
+    await act(async () => { await h.result.current.uploadFile(image()); });
+    h.status.mockResolvedValue({ state: 'saved', taskId: 'saved-task' });
+    h.discard.mockResolvedValue({ deletedDocumentIds: [], failures: [{ documentId: 'unused', reason: 'offline' }] });
+    await act(async () => { await expect(h.result.current.reconcileSaved()).rejects.toThrow('unused images'); });
+    h.upload.mockResolvedValueOnce({ permissionError: 'Denied' });
+    await act(async () => { await expect(h.result.current.uploadFile(image())).rejects.toThrow('Denied'); });
+    await act(async () => { await expect(h.result.current.reconcileSaved()).rejects.toThrow('unused images'); });
+    expect(h.discard).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([false, true])('uses the committed task after a text-only create (earlier upload failed=%s)', async failed => {
+    const h = setup();
+    if (failed) {
+      h.upload.mockResolvedValueOnce({ success: false, error: 'Upload rejected' });
+      await act(async () => { await expect(h.result.current.uploadFile(image())).rejects.toThrow('Upload rejected'); });
+    }
+    h.result.current.recordSavedTask('saved-task');
+    await act(async () => { await h.result.current.uploadFile(image()); });
+    expect(h.upload.mock.calls.at(-1)![1]).toMatchObject({ taskId: 'saved-task' });
+    if (failed) expect(h.upload.mock.calls[1][1].sessionId).not.toBe(h.upload.mock.calls[0][1].sessionId);
+    expect(await h.result.current.committedTaskId()).toBe('saved-task');
+  });
+
+  it.each(['linking', 'reconciliation', 'lost response'])('opens a new session after %s failure and retains old cleanup', async failure => {
+    const h = setup();
+    await act(async () => { await h.result.current.uploadFile(image()); });
+    const oldScope = h.result.current.saveArgs()[0]!;
+    h.status.mockImplementation(async scope => scope.sessionId === oldScope.sessionId
+      ? { state: 'saved', taskId: 'saved-task' } : { state: 'open', taskId: null });
+    if (failure === 'reconciliation') {
+      h.discard.mockResolvedValueOnce({ deletedDocumentIds: [], failures: [{ documentId: 'unused', reason: 'storage offline' }] });
+      await act(async () => { await expect(h.result.current.reconcileSaved()).rejects.toThrow('unused images'); });
+    }
+    // Simultaneous pastes must rotate only once, even with the old BlockNote callback.
+    const paste = h.result.current.uploadFile;
+    await act(async () => { await Promise.all([paste(image()), paste(image())]); });
+    const newScope = h.result.current.saveArgs()[0]!;
+    expect(newScope).toEqual({ ...oldScope, sessionId: expect.any(String), taskId: 'saved-task' });
+    expect(newScope.sessionId).not.toBe(oldScope.sessionId);
+    expect(h.upload.mock.calls.slice(1).map(call => call[1].sessionId)).toEqual([newScope.sessionId, newScope.sessionId]);
+    expect(await h.result.current.committedTaskId()).toBe('saved-task');
+    h.discard.mockClear();
+    await act(async () => { await h.result.current.requestDiscard(); });
+    expect(h.discard.mock.calls.map(call => call[0])).toEqual([oldScope, newScope]);
+    expect(h.onDiscard).toHaveBeenCalledOnce();
   });
 });

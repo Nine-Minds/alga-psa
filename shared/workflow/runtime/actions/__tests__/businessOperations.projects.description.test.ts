@@ -45,13 +45,19 @@ async function update(patch: Record<string, unknown>) {
 }
 
 describe('workflow task description replacement', () => {
-  it.each(['Replacement text', 'Existing Markdown', null])('clears stale editor images when description is %s', async description => {
+  it.each(['Replacement text', null])('clears stale editor images when description is %s', async description => {
     const result = await update({ description }) as any;
     expect(state.task.description).toBe(description);
     expect(state.task.description_rich_text).toBeNull();
     expect(result.no_op).toBe(false);
     expect(result.changed_fields).toContain('description_rich_text');
     expect(state.audit).toHaveBeenCalled();
+  });
+  it('preserves rich content when the Markdown projection is unchanged', async () => {
+    const result = await update({ description: state.task.description }) as any;
+    expect(state.task.description_rich_text).toBe(originalBlocks);
+    expect(result.no_op).toBe(true);
+    expect(state.updates).not.toHaveBeenCalled();
   });
   it('preserves saved editor content when only the task name changes', async () => {
     await update({ task_name: 'After' });

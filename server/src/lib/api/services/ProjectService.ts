@@ -999,6 +999,11 @@ export class ProjectService extends BaseService<IProject> {
           ...writableData,
           updated_at: new Date()
         };
+        // REST supplies Markdown and clears the internal editor field. Preserve
+        // the richer representation when the projection itself did not change.
+        if (writableData.description !== undefined && writableData.description === beforeTask.description) {
+          updateData.description_rich_text = beforeTask.description_rich_text;
+        }
   
         // Human-work guard: only when this write changes assigned_to (legacy references untouched).
         const requestedAssignee = (updateData as { assigned_to?: string | null }).assigned_to;
