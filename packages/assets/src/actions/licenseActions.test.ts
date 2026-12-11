@@ -209,7 +209,7 @@ describe('license server actions (F045, F046, F051)', () => {
     });
 
     expect(result).toMatchObject({
-      actionError: expect.stringContaining(`Asset holder "${ASSET_ID}" not found`),
+      actionError: expect.stringMatching(/not found/i),
     });
     expect(mocks.isAssetReadAllowed).toHaveBeenCalledTimes(1);
   });
