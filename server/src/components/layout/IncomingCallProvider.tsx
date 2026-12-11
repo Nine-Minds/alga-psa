@@ -136,6 +136,9 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
           contactId: party.contactId ?? null,
           clientId: party.clientId ?? null,
           numberE164: entry.call.numberE164 ?? null,
+          // A claim already open for this call carries the pick into the
+          // journal, so the call is filed on the party the agent chose.
+          claimId: entry.claimId ?? null,
         });
         if (!result.success) {
           toast({

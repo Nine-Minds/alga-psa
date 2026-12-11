@@ -77,7 +77,13 @@ async function agentScope(knex: any, tenant: string, user: any) {
 export const resolveCallCardParty = withAuth(async (
   user,
   { tenant },
-  input: { contactId?: string | null; clientId?: string | null; numberE164?: string | null },
+  input: {
+    contactId?: string | null;
+    clientId?: string | null;
+    numberE164?: string | null;
+    /** The call's claim, when one is already open: the pick belongs on it. */
+    claimId?: string | null;
+  },
 ): Promise<CallCardPartyResult> => {
   if (isClientPortalUser(user as any)) {
     return { success: false, error: 'Forbidden' };
@@ -137,6 +143,24 @@ export const resolveCallCardParty = withAuth(async (
   if (contact) tickets = await lookups.loadOpenTickets({ contactId: contact.id });
   if (tickets.length === 0 && client) tickets = await lookups.loadOpenTickets({ clientId: client.id });
   const interactions = contact ? await lookups.loadRecentInteractions(contact.id) : [];
+
+  // The pick is the agent correcting who is on the phone, so it must reach the
+  // journaled call: ingestion files the interaction to the claim's party. Only
+  // a claim this agent already opened is touched — picking a caller is not
+  // itself a promise to write a ticket, so it never opens one.
+  if (input.claimId) {
+    const telephony = await import('@alga-psa/telephony');
+    const claim = await telephony.getCallTicketClaim(tenant, input.claimId, knex);
+    if (claim && claim.user_id === (user as any).user_id && claim.status === 'pending') {
+      await telephony.setCallTicketClaimParty({
+        tenantId: tenant,
+        claimId: claim.claim_id,
+        contactId: contact?.id ?? null,
+        clientId: client?.id ?? null,
+        knex,
+      });
+    }
+  }
 
   return {
     success: true,
