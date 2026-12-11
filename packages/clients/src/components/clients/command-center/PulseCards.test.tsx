@@ -469,7 +469,8 @@ describe('RecordCard', () => {
     const onOpen = vi.fn();
     const data = {
       clientName: 'Acme Corp', url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null,
-      defaultContactId: null, inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
+      defaultContactId: null, defaultContactGroupName: null, defaultContactGroupId: null,
+      inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
     };
 
     const { rerender } = render(
@@ -498,7 +499,8 @@ describe('RecordCard', () => {
         id="rec"
         data={{
           clientName: null, url: null, accountManagerName: 'Dorothy Gale', defaultContactName: 'Glinda Good',
-          defaultContactId: null, inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
+          defaultContactId: null, defaultContactGroupName: null, defaultContactGroupId: null,
+          inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
         }}
         onOpen={vi.fn()}
         onOpenAdditionalInfo={null}
@@ -596,7 +598,7 @@ describe('RecordCard', () => {
   it('opens the default contact group when there is a handler and a resolved group', () => {
     const onOpenContactGroup = vi.fn();
     const data = {
-      url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+      clientName: null, url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
       defaultContactGroupName: 'Support Team', defaultContactGroupId: 'group-1',
       inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
     };
