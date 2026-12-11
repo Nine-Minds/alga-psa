@@ -1,14 +1,11 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
-import { broadcastTelephonyIncomingCall } from '@alga-psa/notifications/realtime/internalNotificationBroadcaster';
-import type { CallMatchResult } from '@alga-psa/telephony/types';
-import {
-  buildIncomingCallPayload,
-  createIncomingCallLookups,
-  type ThreecxCallEvent,
-} from './threecxCallEventHandler';
+import type { IncomingCallEventInput } from '@alga-psa/telephony/services/incomingCallPayload';
+import { broadcastIncomingCallForUser } from './incomingCallBroadcast';
 
 export const YEASTAR_CALL_EVENT_JOB = 'process-yeastar-call-event';
+
+export const YEASTAR_PROVIDER = 'yeastar';
 export const YEASTAR_EXTENSION_REFRESH_JOB = 'refresh-yeastar-extensions';
 
 export interface YeastarCallEvent {
@@ -36,16 +33,6 @@ type EeYeastarModule = {
   syncYeastarExtensions: (tenantId: string) => Promise<unknown>;
 };
 
-type TelephonyModule = {
-  matchCallParty: (input: {
-    knex: any;
-    tenantId: string;
-    phoneNumber: string | null | undefined;
-    defaultCountryCode?: string | null;
-  }) => Promise<CallMatchResult>;
-  resolveTenantPhoneCountryCode: (knex: any, tenantId: string) => Promise<string | null>;
-};
-
 const isEnterpriseEdition =
   (process.env.EDITION ?? '').toLowerCase() === 'ee' ||
   (process.env.EDITION ?? '').toLowerCase() === 'enterprise' ||
@@ -53,13 +40,13 @@ const isEnterpriseEdition =
 
 /**
  * The 30011 event carries no participant id, so the call id identifies the
- * card on both the ring and the close; the extension stands in for the DN the
- * 3CX payload builder expects, and direct control is never offered because
- * Yeastar has no answer-on-behalf API.
+ * card on both the ring and the close; the extension stands in for the DN.
+ * Direct control is never offered because Yeastar has no answer-on-behalf API.
  */
-function toIncomingCallEvent(event: YeastarCallEvent): ThreecxCallEvent {
+export function toIncomingCallEvent(event: YeastarCallEvent): IncomingCallEventInput {
   return {
     kind: event.kind,
+    provider: YEASTAR_PROVIDER,
     dn: event.extension,
     participantId: event.callId,
     callId: event.callId,
@@ -95,20 +82,11 @@ export async function processYeastarCallEvent(data: YeastarCallEventJobData): Pr
       return;
     }
 
-    const telephony = (await import('@alga-psa/telephony')) as TelephonyModule;
-    const defaultCountryCode =
-      data.event.kind === 'ringing' ? await telephony.resolveTenantPhoneCountryCode(knex, data.tenantId) : null;
-    const lookups = createIncomingCallLookups({
+    await broadcastIncomingCallForUser({
       knex,
       tenantId: data.tenantId,
-      defaultCountryCode,
-      matchCallParty: telephony.matchCallParty,
-    });
-    const message = await buildIncomingCallPayload(toIncomingCallEvent(data.event), lookups, defaultCountryCode);
-
-    await broadcastTelephonyIncomingCall(data.tenantId, userId, {
-      event: message.event,
-      call: message.call as unknown as Record<string, unknown>,
+      userId,
+      event: toIncomingCallEvent(data.event),
     });
   });
 }
