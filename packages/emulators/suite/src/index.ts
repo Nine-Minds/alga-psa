@@ -9,6 +9,7 @@ import threecx from '@alga-psa/emulator-threecx';
 import yeastar from '@alga-psa/emulator-yeastar';
 import levelio from '@alga-psa/emulator-levelio';
 import huntress from '@alga-psa/emulator-huntress';
+import action1 from '@alga-psa/emulator-action1';
 import type { EmulatorPackage } from '@alga-psa/emulator-host';
 
 /** Every emulator in the suite. New emulators register here. */
@@ -24,4 +25,5 @@ export const SUITE_EMULATORS: EmulatorPackage[] = [
   yeastar as EmulatorPackage,
   levelio as EmulatorPackage,
   huntress as EmulatorPackage,
+  action1 as EmulatorPackage,
 ];

@@ -47,7 +47,8 @@
     "statuses": {
       "pending": "⟦Ƥḗƞḓīƞɠ⟧",
       "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
-      "failed": "⟦Ƒȧīŀḗḓ⟧"
+      "failed": "⟦Ƒȧīŀḗḓ⟧",
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
     },
     "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧"
   },
@@ -66,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "⟦Řḗʠŭḗşŧ şŭƀḿīŧŧḗḓ⟧",
       "service_request_submission_execution_succeeded": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƈȯḿƥŀḗŧḗḓ⟧",
-      "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧"
+      "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧",
+      "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧"
     },
     "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧"
   },

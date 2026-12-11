@@ -104,7 +104,8 @@
         "section": "Avsnitt",
         "text": "Instruktioner",
         "callout": "Framhävd notis",
-        "divider": "Avdelare"
+        "divider": "Avdelare",
+        "rating": "Betyg"
       },
       "visibility": {
         "title": "Visa när…",
@@ -131,9 +132,11 @@
           "is-true": "är markerad / sant",
           "is-false": "är avmarkerad / falskt",
           "has-value": "har ett värde",
-          "is-empty": "är tomt"
+          "is-empty": "är tomt",
+          "at-most": "är högst",
+          "at-least": "är minst"
         },
-        "advancedJson": "Avancerat (JSON)",
+        "advancedJson": "Redigera som JSON",
         "advancedJsonHelp": "Hela den sparade konfigurationen, inklusive kontextstandarder. Synlighetsregler ändras enklast med ”Visa när…” på varje fält. Osparade ändringar här förkastas om en regel ändras där."
       },
       "openBuilder": "Öppna formulärbyggaren",
@@ -190,14 +193,53 @@
         "save": "Spara arbetsflödesinställningar"
       },
       "advanced": {
-        "title": "Avancerat formulärbeteende",
+        "title": "Visa eller dölj fält (avancerat)",
         "config": "Inställningar för formulärbeteende (JSON-objekt)",
-        "save": "Spara inställningar för formulärbeteende"
+        "save": "Spara inställningar för formulärbeteende",
+        "help": {
+          "whatItIs": "Den här panelen lagrar fältens synlighet och förifyllda värden som JSON. ”Visa när…” på varje fält är det vanliga sättet att ställa in synlighet. Använd panelen för massändringar och för contextDefaults, som saknar annan redigerare.",
+          "ruleShapeTitle": "Synlighetsregler",
+          "ruleShape": "Varje post i visibilityRules har dessa egenskaper. value behövs bara för operatorerna equals och not-equals.",
+          "ruleAll": "Alla villkor för ett fält måste uppfyllas. Villkor kombineras bara med AND.",
+          "ruleNone": "Ett fält utan villkor visas alltid.",
+          "ruleSource": "source är en fältnyckel eller en av context.requesterUserId, context.clientId och context.contactId.",
+          "ruleEarlier": "Ett fält som används som source bör ligga tidigare i formuläret än det fält det styr. Ett senare fält accepteras men stöds inte, och det kanske inte beter sig som förväntat eftersom fälten utvärderas uppifrån och ned.",
+          "ruleHidden": "Ett dolt fält räknas som tomt. Om du döljer ett styrande fält utvärderas de fält som beror på det också mot ett tomt värde, så de döljs eller visas beroende på det resultatet.",
+          "ruleHiddenAnswers": "Svar i dolda fält, inklusive förifyllda värden, skickas inte med begäran.",
+          "operatorsTitle": "Operatorer",
+          "operatorsIntro": "operator måste vara något av följande:",
+          "contextTitle": "Förifyllda värden (contextDefaults)",
+          "contextIntro": "contextDefaults kopplar en fältnyckel till fältets startvärde. Följande platshållare ersätts med uppgifter om den kundanvändare som öppnar formuläret:",
+          "placeholders": {
+            "clientId": "den begärande användarens kund",
+            "contactId": "den begärande användarens kontakt (tom om det saknas)",
+            "requesterUserId": "den begärande användaren"
+          },
+          "timingTitle": "När det gäller",
+          "timing": "Förifyllda värden fylls i när kunden öppnar formuläret. Villkor kontrolleras i webbläsaren medan kunden fyller i formuläret och kontrolleras igen vid inskickning.",
+          "editionTitle": "Tillgänglighet",
+          "edition": "Den här panelen kräver Enterprise-leverantören för avancerat formulärbeteende.",
+          "examplesTitle": "Exempel",
+          "examples": {
+            "showWhen": {
+              "title": "Visa ”Tell us more” bara när ”Reason” är lika med ”Other”"
+            },
+            "hideWhen": {
+              "title": "Dölj ”Company” när ”I am the end user” är ikryssad"
+            },
+            "clientScoped": {
+              "title": "Visa ”Site code” bara för en kund och förifyll ”Client reference” med kundens ID",
+              "note": "Ersätt exemplets kund-ID med ID:t för din kund. Öppna kunden i MSP-portalen och kopiera ID:t från adressen, /msp/clients/<kund-ID>. Det förifyllda värdet är ett ID, och kunden kan se och redigera det i formuläret."
+            }
+          },
+          "copy": "Kopiera",
+          "copied": "Exemplet kopierades",
+          "copyFailed": "Det gick inte att kopiera exemplet"
+        }
       },
       "visibility": {
-        "title": "Synlighetsinställningar",
-        "config": "Synlighetsinställningar (JSON-objekt)",
-        "save": "Spara synlighetsinställningar",
+        "title": "Vem som kan se det här formuläret",
+        "description": "Styr vilka kundanvändare som kan öppna den här begäran. Det visar eller döljer inte svar inuti formuläret.",
         "audience": {
           "removedReferences": "Otillgängliga målgruppsval har tagits bort. Granska och spara målgruppen.",
           "reference_client_id": "Kund",
@@ -289,8 +331,17 @@
       "title": "Inskickade förfrågningar",
       "empty": "Inga förfrågningar har skickats in för den här definitionen ännu.",
       "viewDetail": "Visa detaljer",
+      "cancel": "Avbryt förfrågan",
+      "delete": "Ta bort",
       "detailTitle": "Detaljer om inskickad förfrågan",
       "submissionId": "ID för inskickad förfrågan",
+      "status": "Status",
+      "statuses": {
+        "pending": "Väntande",
+        "succeeded": "Lyckades",
+        "failed": "Misslyckades",
+        "cancelled": "Avbruten"
+      },
       "requesterUser": "Användare som skickade förfrågan",
       "client": "Kund",
       "contact": "Kontakt",
@@ -305,10 +356,20 @@
       "historyTitle": "Historik",
       "historyEmpty": "Ingen historik har registrerats för den här förfrågan.",
       "historyActor": "av {{actor}}",
+      "deleteDialog": {
+        "title": "Ta bort inskickad förfrågan",
+        "message": "”{{name}}” tas bort permanent, tillsammans med sina bilagor och mappningskörningar. Beställaren ser den inte längre. Det går inte att ångra.",
+        "confirm": "Ta bort inskickad förfrågan"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Den här förfrågan har en pågående Stripe-betalning och måste finnas kvar så att betalningen kan kopplas till den. Avbryt förfrågan i stället.",
+        "licenseOrderLicenseIssued": "Den här förfrågan innehåller uppgifterna om den utfärdade licensen och måste finnas kvar. Avbryt förfrågan i stället."
+      },
       "historyOperations": {
         "service_request_submission_created": "Inskickad förfrågan skapad",
         "service_request_submission_execution_succeeded": "Utförandet lyckades",
         "service_request_submission_execution_failed": "Utförandet misslyckades",
+        "service_request_submission_cancelled": "Inskickad förfrågan avbruten",
         "service_request_submission_mapping_applied": "Svarsmappning tillämpad",
         "service_request_submission_mapping_field_applied": "Mappat fält uppdaterat",
         "service_request_submission_mapping_field_failed": "Uppdatering av mappat fält misslyckades"
@@ -317,11 +378,11 @@
         "title": "Svarsmappning",
         "description": "Tillämpa den publicerade svarsmappningen för att uppdatera kontot och dess tillgångar utifrån den här inskickade förfrågan. Det ursprungliga svaret ändras aldrig.",
         "noPublishedMapping": "Det finns ingen publicerad svarsmappning för den här definitionen. Publicera en i avsnittet Svarsmappning ovan.",
-        "preview": "Förhandsgranska",
-        "previewing": "Förhandsgranskar…",
+        "preview": "Testkörning",
+        "previewing": "Testkörning pågår…",
         "apply": "Tillämpa mappning",
         "applying": "Tillämpar…",
-        "previewTitle": "Förhandsgranskning (inga ändringar sparas) · mappning v{{version}}",
+        "previewTitle": "Testkörning (inga ändringar sparas) · mappning v{{version}}",
         "resultsTitle": "Tillämpade körningar",
         "noRuns": "Ingen mappning har tillämpats på den här inskickade förfrågan ännu.",
         "runLabel": "Körning {{date}} · {{status}}",
@@ -437,7 +498,7 @@
         "saveFailed": "Det gick inte att spara mappningsregeln",
         "removeFailed": "Det gick inte att ta bort mappningsregeln",
         "publishFailed": "Det gick inte att publicera svarsmappningen",
-        "previewFailed": "Det gick inte att förhandsgranska svarsmappningen",
+        "previewFailed": "Det gick inte att testköra svarsmappningen",
         "applyFailed": "Det gick inte att tillämpa svarsmappningen",
         "applied": "Svarsmappningen har tillämpats"
       }
@@ -486,7 +547,9 @@
       "formBehaviorConfigUpdated": "Inställningarna för formulärbeteende har uppdaterats",
       "visibilityConfigUpdated": "Synlighetsinställningarna har uppdaterats",
       "audienceUpdated": "Målgrupp uppdaterad",
-      "definitionDeleted": "Tjänstebegäran-formuläret har tagits bort"
+      "definitionDeleted": "Tjänstebegäran-formuläret har tagits bort",
+      "submissionCancelled": "Den inskickade förfrågan har avbrutits",
+      "submissionDeleted": "Den inskickade förfrågan har tagits bort"
     },
     "error": {
       "loadFailed": "Det gick inte att läsa in tjänsteförfrågningar",
@@ -507,11 +570,11 @@
       "workflowConfigurationInvalid": "Ogiltig JSON för arbetsflödesinställningar",
       "formBehaviorNotObject": "Inställningarna för formulärbeteende måste vara ett JSON-objekt",
       "formBehaviorInvalid": "Ogiltig JSON för formulärbeteende",
-      "visibilityNotObject": "Synlighetsinställningarna måste vara ett JSON-objekt",
-      "visibilityInvalid": "Ogiltig JSON för synlighet",
       "saveAllPartial": "Det gick inte att spara vissa avsnitt: {{sections}}",
       "audienceSaveFailed": "Det gick inte att uppdatera målgruppen",
-      "deleteFailed": "Det gick inte att ta bort tjänstebegäran-formuläret"
+      "deleteFailed": "Det gick inte att ta bort tjänstebegäran-formuläret",
+      "submissionCancelFailed": "Det gick inte att avbryta den inskickade förfrågan",
+      "submissionDeleteFailed": "Det gick inte att ta bort den inskickade förfrågan"
     }
   },
   "designer": {
@@ -648,6 +711,9 @@
       },
       "divider": {
         "description": "En linje mellan element"
+      },
+      "rating": {
+        "description": "Ett betyg på en skala, som emoji, stjärnor eller siffror"
       }
     },
     "inspector": {
@@ -714,7 +780,9 @@
         "is-true": "ikryssad",
         "is-false": "inte ikryssad",
         "has-value": "besvarad",
-        "is-empty": "lämnad tom"
+        "is-empty": "lämnad tom",
+        "at-most": "högst",
+        "at-least": "minst"
       },
       "addVisibilityRule": "Lägg till ett villkor",
       "formSettings": {
@@ -728,7 +796,17 @@
         "submitLabel": "Text på skicka-knappen",
         "submitLabelPlaceholder": "Skicka förfrågan",
         "successMessage": "Vad som visas efter att det skickats",
-        "successMessagePlaceholder": "Tack — förfrågan har kommit fram och vi hör av oss."
+        "successMessagePlaceholder": "Tack — förfrågan har kommit fram och vi hör av oss.",
+        "appearance": "Färger",
+        "appearanceHelp": "Lämna en färg oinställd för att behålla färgerna på sidan där formuläret visas.",
+        "appearanceClear": "Rensa",
+        "appearanceContrastWarning": "{{first}} på {{second}} har kontrasten {{ratio}}:1, vilket är svårt att läsa.",
+        "appearanceColors": {
+          "accent": "Knappar",
+          "pageBackground": "Sidbakgrund",
+          "cardBackground": "Formulärbakgrund",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Börja med det här svaret",
       "startWithThisAnswerHelp": "Formuläret öppnas med detta ifyllt. Det går att ändra.",
@@ -739,7 +817,45 @@
       "legacyRuleOutsideBuilder": "Elementet har även en regel som satts utanför byggaren och fortsätter att gälla.",
       "renameBreaksTemplates": "Ärendets rubrik eller beskrivning hänvisar fortfarande till ”{{key}}”. Uppdatera det på begärandesidan.",
       "renameKeyEmpty": "En svarsnyckel kan inte vara tom. Den tidigare nyckeln gäller fortfarande.",
-      "renameKeyTaken": "En annan fråga använder redan svarsnyckeln ”{{key}}”. Den tidigare nyckeln gäller fortfarande."
+      "renameKeyTaken": "En annan fråga använder redan svarsnyckeln ”{{key}}”. Den tidigare nyckeln gäller fortfarande.",
+      "rating": {
+        "title": "Betyg",
+        "description": "Skalan som den här frågan besvaras på. Dess tecken och texter är också de som visas i inbjudningsmejlet.",
+        "marks": "Tecken",
+        "marksOptions": {
+          "stars": "Stjärnor",
+          "numbers": "Siffror",
+          "emojis": "Emojier"
+        },
+        "scale": "Skala",
+        "scaleOption": "1 till {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Dåligt",
+            "2": "Bra",
+            "3": "Utmärkt"
+          },
+          "5": {
+            "1": "Mycket dåligt",
+            "2": "Dåligt",
+            "3": "Genomsnittligt",
+            "4": "Bra",
+            "5": "Utmärkt"
+          },
+          "10": {
+            "1": "Uselt",
+            "2": "Mycket dåligt",
+            "3": "Dåligt",
+            "4": "Under genomsnittet",
+            "5": "Genomsnittligt",
+            "6": "Över genomsnittet",
+            "7": "Bra",
+            "8": "Mycket bra",
+            "9": "Utmärkt",
+            "10": "Perfekt"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Svaren på den här skärmen sparas ingenstans. Regler och kontroller fungerar precis som för en kund.",

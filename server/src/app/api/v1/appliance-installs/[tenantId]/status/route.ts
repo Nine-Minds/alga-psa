@@ -1,0 +1,16 @@
+/**
+ * Appliance Console API — /api/v1/appliance-installs/:tenantId/status. Delegates to the EE route; 403 edition gate in CE.
+ */
+
+import { createEeRouteDelegate } from '@/lib/api/eeRouteDelegate';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const delegate = createEeRouteDelegate(
+  'appliance-installs',
+  'v1/appliance-installs/:tenantId/status',
+  () => import('@enterprise/app/api/v1/appliance-installs/[tenantId]/status/route'),
+);
+
+export const POST = delegate('POST');

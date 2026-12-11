@@ -650,4 +650,69 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].updatedItems).toEqual([expect.objectContaining({ item_id: 'credit-1', quantity: 5, rate: -10000 })]);
   });
+
+  it('re-fetches adjustment snapshot and updates rendered line billing_profile_id when refreshKey increments', async () => {
+    mocks.profiles.mockResolvedValue([
+      { billing_profile_id: 'profile-a', client_id: 'client-1', name: 'Head Office', is_default: true, is_active: true },
+      { billing_profile_id: 'profile-b', client_id: 'client-1', name: 'Branch Office', is_default: false, is_active: true },
+    ]);
+    const manualChargeBefore = {
+      item_id: 'manual-profile-1',
+      invoice_id: 'invoice-1',
+      service_id: 'svc-1',
+      description: 'Profile-following charge',
+      quantity: 1,
+      unit_price: 5000,
+      total_price: 5000,
+      net_amount: 5000,
+      tax_amount: 0,
+      is_manual: true,
+      is_discount: false,
+      is_taxable: false,
+      billing_profile_id: 'profile-a',
+    };
+    const manualChargeAfter = {
+      ...manualChargeBefore,
+      billing_profile_id: 'profile-b',
+    };
+    mocks.snapshot
+      .mockResolvedValueOnce({ ...invoice, billing_profile_id: 'profile-a', invoice_charges: [...invoice.invoice_charges, manualChargeBefore] })
+      .mockResolvedValueOnce({ ...invoice, billing_profile_id: 'profile-b', invoice_charges: [...invoice.invoice_charges, manualChargeAfter] });
+
+    const view = render(
+      <ManualInvoices
+        services={services}
+        invoice={invoice}
+        variant="draftAdjustments"
+        refreshKey={0}
+        onGenerateSuccess={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.getElementById('item-manual-profile-1')).toBeTruthy());
+    fireEvent.click(document.getElementById('item-manual-profile-1')!);
+
+    await waitFor(() => {
+      const select = document.getElementById('line-item-billing-profile-select') as HTMLSelectElement | null;
+      expect(select?.value).toBe('profile-a');
+    });
+
+    // Simulate header billing profile save incrementing refreshKey without unmounting.
+    view.rerender(
+      <ManualInvoices
+        services={services}
+        invoice={invoice}
+        variant="draftAdjustments"
+        refreshKey={1}
+        onGenerateSuccess={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+      const select = document.getElementById('line-item-billing-profile-select') as HTMLSelectElement | null;
+      expect(select?.value).toBe('profile-b');
+    });
+  });
 });

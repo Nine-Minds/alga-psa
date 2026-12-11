@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -142,5 +142,66 @@ describe('connectwise-psa-csv', () => {
         namespace: 'fixture.example',
       })
     ).rejects.toThrow(/missing required file/);
+  });
+
+  it('keeps the package valid when rows point at records the converter skipped', async () => {
+    const inputDir = join(workDir, 'skipped-references');
+    await mkdir(inputDir);
+    const write = (name: string, lines: string[]) => writeFile(join(inputDir, name), `${lines.join('\n')}\n`);
+    await write('companies.csv', ['Company_RecID,Company_Name,Website_URL,PhoneNbr', '1,Acme,,']);
+    await write('sites.csv', [
+      'Site_RecID,Company_RecID,Site_Name,Address_Line1,Address_Line2,City,State_ID,Zip,Country',
+      '1,1,Main,,,,,,',
+    ]);
+    await write('contacts.csv', [
+      'Contact_RecID,Company_RecID,First_Name,Last_Name,Email,Phone,Title',
+      '10,1,Ada,Lovelace,ada@example.com,,',
+      '11,1,No,Email,,,',
+    ]);
+    await write('service_tickets.csv', [
+      'SR_Service_RecID,Company_RecID,Contact_RecID,Summary,Detail_Description,Status_Description,Urgency,SR_Board_Name,Date_Entered_UTC,Last_Update_UTC,Date_Closed_UTC',
+      '100,1,10,Printer jam,,,,,,,',
+      '101,1,11,Requester has no email,,,,,,,',
+      '102,1,10,,,,,,,,',
+    ]);
+    await write('ticket_notes.csv', [
+      'SR_Detail_RecID,SR_Service_RecID,Contact_RecID,Detail_Notes,Internal_Flag,Date_Created_UTC',
+      '1000,100,11,Author has no email,,',
+      '1001,102,10,Ticket has no title,,',
+      '1002,100,10,Ends with a NUL\u0000,,',
+      `1003,100,10,${'é'.repeat(40000)},,`,
+    ]);
+    await write('configurations.csv', [
+      'Config_RecID,Company_RecID,Config_Name,Config_Type,Serial_Nbr,Manufacturer_Name,Model_Nbr,Purchase_Date',
+      '1,1,Laptop,,,,,',
+    ]);
+
+    const outputPath = join(workDir, 'skipped-references.amp');
+    const { rowCounts, diagnostics } = await connectwisePsaCsvConnector.produce({
+      inputDir,
+      outputPath,
+      namespace: 'skipped',
+    });
+
+    expect(rowCounts).toMatchObject({ contacts: 1, tickets: 2, ticket_comments: 3 });
+    const codes = (diagnostics ?? []).map((diagnostic) => diagnostic.code);
+    expect(codes.filter((code) => code === 'CSV_REFERENCE_CLEARED')).toHaveLength(2);
+    expect(codes.filter((code) => code === 'CSV_REFERENCED_ROW_SKIPPED')).toHaveLength(1);
+    expect(codes).not.toContain('CSV_UNRESOLVED_REFERENCE');
+    expect(codes.filter((code) => code === 'CSV_TEXT_TRUNCATED')).toHaveLength(1);
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const tickets = reader.allRows('tickets');
+      expect(tickets.find((row) => row.source_record_id === '101')?.requester_package_record_id ?? null).toBeNull();
+      const comments = reader.allRows('ticket_comments');
+      expect(comments.map((row) => row.source_record_id).sort()).toEqual(['1000', '1002', '1003']);
+      // 80,000 bytes of two-byte characters: cut to the 64 KiB limit on a character boundary.
+      expect(comments.find((row) => row.source_record_id === '1003')?.body).toBe('é'.repeat(32768));
+      expect(comments.find((row) => row.source_record_id === '1000')?.author_package_record_id ?? null).toBeNull();
+      expect(comments.find((row) => row.source_record_id === '1002')?.body).toBe('Ends with a NUL');
+    } finally {
+      reader.close();
+    }
   });
 });

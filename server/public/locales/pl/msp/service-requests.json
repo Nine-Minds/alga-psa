@@ -104,7 +104,8 @@
         "section": "Sekcja",
         "text": "Instrukcje",
         "callout": "Wyróżniona notatka",
-        "divider": "Separator"
+        "divider": "Separator",
+        "rating": "Ocena"
       },
       "visibility": {
         "title": "Pokaż, gdy…",
@@ -131,9 +132,11 @@
           "is-true": "jest zaznaczone / prawda",
           "is-false": "jest niezaznaczone / fałsz",
           "has-value": "ma wartość",
-          "is-empty": "jest puste"
+          "is-empty": "jest puste",
+          "at-most": "jest nie więcej niż",
+          "at-least": "jest co najmniej"
         },
-        "advancedJson": "Zaawansowane (JSON)",
+        "advancedJson": "Edytuj jako JSON",
         "advancedJsonHelp": "Pełna zapisana konfiguracja, w tym wartości domyślne kontekstu. Reguły widoczności łatwiej zmieniać w edytorze „Pokaż, gdy…” przy każdym polu. Niezapisane zmiany w tym miejscu zostaną odrzucone, jeśli zmienisz tam regułę."
       },
       "openBuilder": "Otwórz kreator formularza",
@@ -190,14 +193,53 @@
         "save": "Zapisz ustawienia workflow"
       },
       "advanced": {
-        "title": "Zaawansowane zachowanie formularza",
+        "title": "Pokazywanie lub ukrywanie pól (zaawansowane)",
         "config": "Konfiguracja zachowania formularza (obiekt JSON)",
-        "save": "Zapisz konfigurację zachowania formularza"
+        "save": "Zapisz konfigurację zachowania formularza",
+        "help": {
+          "whatItIs": "Ten panel zapisuje widoczność pól i wstępnie wypełnione wartości w formacie JSON. „Pokaż, gdy…” przy każdym polu to standardowy sposób konfigurowania widoczności. Użyj tego panelu do zbiorczych zmian oraz do contextDefaults, które nie mają innego edytora.",
+          "ruleShapeTitle": "Reguły widoczności",
+          "ruleShape": "Każdy wpis w visibilityRules ma te właściwości. value jest potrzebne tylko dla operatorów equals i not-equals.",
+          "ruleAll": "Wszystkie warunki pola muszą być spełnione. Warunki łączy się wyłącznie operatorem AND.",
+          "ruleNone": "Pole bez warunku jest zawsze widoczne.",
+          "ruleSource": "source to klucz pola albo jedna z wartości context.requesterUserId, context.clientId i context.contactId.",
+          "ruleEarlier": "Pole użyte jako source powinno występować w formularzu wcześniej niż pole, którym steruje. Pole późniejsze jest akceptowane, ale nieobsługiwane i może nie działać zgodnie z oczekiwaniami, ponieważ pola są oceniane od góry do dołu.",
+          "ruleHidden": "Ukryte pole jest traktowane jak puste. Jeśli ukryjesz pole sterujące, pola od niego zależne są również oceniane względem pustej wartości, więc są ukrywane lub pokazywane zależnie od tego wyniku.",
+          "ruleHiddenAnswers": "Odpowiedzi w ukrytych polach, w tym wstępnie wypełnione wartości, nie są wysyłane razem ze zgłoszeniem.",
+          "operatorsTitle": "Operatory",
+          "operatorsIntro": "operator musi być jedną z wartości:",
+          "contextTitle": "Wstępnie wypełnione wartości (contextDefaults)",
+          "contextIntro": "contextDefaults przypisuje kluczowi pola wartość początkową tego pola. Poniższe symbole zastępcze są zamieniane na dane użytkownika klienta, który otwiera formularz:",
+          "placeholders": {
+            "clientId": "klient użytkownika zgłaszającego",
+            "contactId": "kontakt użytkownika zgłaszającego (puste, jeśli go nie ma)",
+            "requesterUserId": "użytkownik zgłaszający"
+          },
+          "timingTitle": "Kiedy to działa",
+          "timing": "Wstępnie wypełnione wartości są ustawiane, gdy klient otwiera formularz. Warunki są sprawdzane w przeglądarce w trakcie wypełniania formularza oraz ponownie przy wysyłaniu.",
+          "editionTitle": "Dostępność",
+          "edition": "Ten panel wymaga dostawcy zaawansowanego zachowania formularza w wersji Enterprise.",
+          "examplesTitle": "Przykłady",
+          "examples": {
+            "showWhen": {
+              "title": "Pokaż „Tell us more” tylko wtedy, gdy „Reason” jest równe „Other”"
+            },
+            "hideWhen": {
+              "title": "Ukryj „Company”, gdy zaznaczono „I am the end user”"
+            },
+            "clientScoped": {
+              "title": "Pokaż „Site code” tylko dla jednego klienta i wstępnie wypełnij „Client reference” identyfikatorem klienta",
+              "note": "Zastąp przykładowy identyfikator klienta identyfikatorem swojego klienta. Otwórz klienta w portalu MSP i skopiuj identyfikator z adresu, /msp/clients/<identyfikator klienta>. Wstępnie wypełniona wartość to identyfikator, który klient widzi i może edytować w formularzu."
+            }
+          },
+          "copy": "Kopiuj",
+          "copied": "Skopiowano przykład",
+          "copyFailed": "Nie udało się skopiować przykładu"
+        }
       },
       "visibility": {
-        "title": "Konfiguracja widoczności",
-        "config": "Konfiguracja widoczności (obiekt JSON)",
-        "save": "Zapisz konfigurację widoczności",
+        "title": "Kto może zobaczyć ten formularz",
+        "description": "Określa, którzy użytkownicy klienta mogą otworzyć to zgłoszenie. Nie pokazuje ani nie ukrywa odpowiedzi wewnątrz formularza.",
         "audience": {
           "removedReferences": "Niedostępne pozycje odbiorców zostały usunięte. Sprawdź i zapisz odbiorców.",
           "reference_client_id": "Klient",
@@ -289,8 +331,17 @@
       "title": "Przesłane zgłoszenia",
       "empty": "Brak przesłanych zgłoszeń dla tej definicji.",
       "viewDetail": "Zobacz szczegóły",
+      "cancel": "Anuluj zgłoszenie",
+      "delete": "Usuń",
       "detailTitle": "Szczegóły przesłanego zgłoszenia",
       "submissionId": "ID przesłanego zgłoszenia",
+      "status": "Status",
+      "statuses": {
+        "pending": "Oczekuje",
+        "succeeded": "Zakończone",
+        "failed": "Nieudane",
+        "cancelled": "Anulowane"
+      },
       "requesterUser": "Zgłaszający użytkownik",
       "client": "Klient",
       "contact": "Kontakt",
@@ -305,10 +356,20 @@
       "historyTitle": "Historia",
       "historyEmpty": "Brak zarejestrowanej historii dla tego zgłoszenia.",
       "historyActor": "przez {{actor}}",
+      "deleteDialog": {
+        "title": "Usuń przesłane zgłoszenie",
+        "message": "„{{name}}” zostanie trwale usunięte wraz z załącznikami i przebiegami mapowania. Osoba zgłaszająca przestanie je widzieć. Tej operacji nie można cofnąć.",
+        "confirm": "Usuń przesłane zgłoszenie"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "To zgłoszenie ma trwającą płatność Stripe i musi zostać zachowane, aby można było do niego dopasować płatność. Zamiast tego anuluj zgłoszenie.",
+        "licenseOrderLicenseIssued": "To zgłoszenie zawiera dane wydanej licencji i musi zostać zachowane. Zamiast tego anuluj zgłoszenie."
+      },
       "historyOperations": {
         "service_request_submission_created": "Zgłoszenie utworzone",
         "service_request_submission_execution_succeeded": "Wykonanie powiodło się",
         "service_request_submission_execution_failed": "Wykonanie nie powiodło się",
+        "service_request_submission_cancelled": "Zgłoszenie anulowane",
         "service_request_submission_mapping_applied": "Zastosowano mapowanie odpowiedzi",
         "service_request_submission_mapping_field_applied": "Zaktualizowano zmapowane pole",
         "service_request_submission_mapping_field_failed": "Zmapowane pole nie powiodło się"
@@ -317,11 +378,11 @@
         "title": "Mapowanie odpowiedzi",
         "description": "Zastosuj opublikowane mapowanie odpowiedzi, aby zaktualizować konto i jego zasoby na podstawie tego zgłoszenia. Oryginalna odpowiedź nigdy nie jest zmieniana.",
         "noPublishedMapping": "Brak opublikowanego mapowania odpowiedzi dla tej definicji. Opublikuj je w sekcji „Mapowanie odpowiedzi” powyżej.",
-        "preview": "Podgląd",
-        "previewing": "Generowanie podglądu…",
+        "preview": "Próbne uruchomienie",
+        "previewing": "Trwa próbne uruchomienie…",
         "apply": "Zastosuj mapowanie",
         "applying": "Stosowanie…",
-        "previewTitle": "Podgląd (bez zapisu zmian) · mapowanie v{{version}}",
+        "previewTitle": "Próbne uruchomienie (bez zapisu zmian) · mapowanie v{{version}}",
         "resultsTitle": "Zastosowane uruchomienia",
         "noRuns": "Do tego zgłoszenia nie zastosowano jeszcze mapowania.",
         "runLabel": "Uruchomienie {{date}} · {{status}}",
@@ -439,7 +500,7 @@
         "saveFailed": "Nie udało się zapisać reguły mapowania",
         "removeFailed": "Nie udało się usunąć reguły mapowania",
         "publishFailed": "Nie udało się opublikować mapowania odpowiedzi",
-        "previewFailed": "Nie udało się wygenerować podglądu mapowania",
+        "previewFailed": "Próbne uruchomienie mapowania nie powiodło się",
         "applyFailed": "Nie udało się zastosować mapowania odpowiedzi",
         "applied": "Zastosowano mapowanie odpowiedzi"
       }
@@ -488,7 +549,9 @@
       "formBehaviorConfigUpdated": "Zaktualizowano konfigurację zachowania formularza",
       "visibilityConfigUpdated": "Zaktualizowano konfigurację widoczności",
       "audienceUpdated": "Odbiorcy zaktualizowani",
-      "definitionDeleted": "Formularz zgłoszenia usługi został usunięty"
+      "definitionDeleted": "Formularz zgłoszenia usługi został usunięty",
+      "submissionCancelled": "Przesłane zgłoszenie zostało anulowane",
+      "submissionDeleted": "Przesłane zgłoszenie zostało usunięte"
     },
     "error": {
       "loadFailed": "Nie udało się wczytać zgłoszeń serwisowych",
@@ -509,11 +572,11 @@
       "workflowConfigurationInvalid": "Nieprawidłowy kod JSON konfiguracji workflow",
       "formBehaviorNotObject": "Konfiguracja zachowania formularza musi być obiektem JSON",
       "formBehaviorInvalid": "Nieprawidłowy JSON zachowania formularza",
-      "visibilityNotObject": "Konfiguracja widoczności musi być obiektem JSON",
-      "visibilityInvalid": "Nieprawidłowy JSON widoczności",
       "saveAllPartial": "Nie udało się zapisać niektórych sekcji: {{sections}}",
       "audienceSaveFailed": "Nie udało się zaktualizować odbiorców",
-      "deleteFailed": "Nie udało się usunąć formularza zgłoszenia usługi"
+      "deleteFailed": "Nie udało się usunąć formularza zgłoszenia usługi",
+      "submissionCancelFailed": "Nie udało się anulować przesłanego zgłoszenia",
+      "submissionDeleteFailed": "Nie udało się usunąć przesłanego zgłoszenia"
     }
   },
   "designer": {
@@ -650,6 +713,9 @@
       },
       "divider": {
         "description": "Linia między elementami"
+      },
+      "rating": {
+        "description": "Wynik w skali, pokazany jako emoji, gwiazdki lub liczby"
       }
     },
     "inspector": {
@@ -716,7 +782,9 @@
         "is-true": "zaznaczone",
         "is-false": "niezaznaczone",
         "has-value": "wypełnione",
-        "is-empty": "pozostawione puste"
+        "is-empty": "pozostawione puste",
+        "at-most": "nie więcej niż",
+        "at-least": "co najmniej"
       },
       "addVisibilityRule": "Dodaj warunek",
       "formSettings": {
@@ -730,7 +798,17 @@
         "submitLabel": "Napis na przycisku wysyłania",
         "submitLabelPlaceholder": "Wyślij zgłoszenie",
         "successMessage": "Co pokazać po wysłaniu",
-        "successMessagePlaceholder": "Dziękujemy — zgłoszenie dotarło, wkrótce się odezwiemy."
+        "successMessagePlaceholder": "Dziękujemy — zgłoszenie dotarło, wkrótce się odezwiemy.",
+        "appearance": "Kolory",
+        "appearanceHelp": "Pozostaw kolor nieustawiony, aby zachować kolory strony, na której pojawia się formularz.",
+        "appearanceClear": "Wyczyść",
+        "appearanceContrastWarning": "{{first}} na {{second}} ma kontrast {{ratio}}:1, co utrudnia czytanie.",
+        "appearanceColors": {
+          "accent": "Przyciski",
+          "pageBackground": "Tło strony",
+          "cardBackground": "Tło formularza",
+          "text": "Tekst"
+        }
       },
       "startWithThisAnswer": "Zacznij od tej odpowiedzi",
       "startWithThisAnswerHelp": "Formularz otworzy się z tym wypełnionym. Można to zmienić.",
@@ -741,7 +819,45 @@
       "legacyRuleOutsideBuilder": "Ten element ma też regułę ustawioną poza kreatorem, która nadal obowiązuje.",
       "renameBreaksTemplates": "Temat lub opis zgłoszenia nadal odwołuje się do „{{key}}”. Popraw to na stronie wniosku.",
       "renameKeyEmpty": "Klucz odpowiedzi nie może być pusty. Poprzedni klucz pozostaje w użyciu.",
-      "renameKeyTaken": "Inne pytanie używa już klucza odpowiedzi „{{key}}”. Poprzedni klucz pozostaje w użyciu."
+      "renameKeyTaken": "Inne pytanie używa już klucza odpowiedzi „{{key}}”. Poprzedni klucz pozostaje w użyciu.",
+      "rating": {
+        "title": "Ocena",
+        "description": "Skala, w której odpowiada się na to pytanie. Jej symbole i opisy pojawiają się też w e-mailu z zaproszeniem.",
+        "marks": "Symbole",
+        "marksOptions": {
+          "stars": "Gwiazdki",
+          "numbers": "Liczby",
+          "emojis": "Emotikony"
+        },
+        "scale": "Skala",
+        "scaleOption": "1 do {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Słabo",
+            "2": "Dobrze",
+            "3": "Doskonale"
+          },
+          "5": {
+            "1": "Bardzo słabo",
+            "2": "Słabo",
+            "3": "Średnio",
+            "4": "Dobrze",
+            "5": "Doskonale"
+          },
+          "10": {
+            "1": "Fatalnie",
+            "2": "Bardzo słabo",
+            "3": "Słabo",
+            "4": "Poniżej średniej",
+            "5": "Średnio",
+            "6": "Powyżej średniej",
+            "7": "Dobrze",
+            "8": "Bardzo dobrze",
+            "9": "Doskonale",
+            "10": "Perfekcyjnie"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Odpowiedzi na tym ekranie nigdzie nie trafiają. Reguły i sprawdzenia działają dokładnie tak, jak u klienta.",

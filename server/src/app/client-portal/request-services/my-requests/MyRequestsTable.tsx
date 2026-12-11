@@ -12,7 +12,7 @@ import { getSubmissionStatusPresentation } from '../submissionStatusPresentation
 export interface MyRequestsTableRow {
   submission_id: string;
   request_name: string;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
@@ -33,6 +33,7 @@ interface MyRequestsTableLabels {
     pending: string;
     succeeded: string;
     failed: string;
+    cancelled: string;
   };
 }
 

@@ -1,4 +1,5 @@
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
+import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
   normalizeDateOnly,
@@ -13,7 +14,7 @@ import {
   mspManagerEntityCoverage,
   type MspManagerFeed,
 } from './feeds';
-import { readFeedFile, type FeedFile } from './read';
+import { MspManagerMissingFeedsError, describeWorkbookGaps, readFeedFile, readWorkbookFeeds, type FeedFile, type WorkbookFeedSpec } from './read';
 import { emailDomain, emailLocalPart, htmlToPlainText, looksLikeHtml, odataDatePart } from './values';
 
 /**
@@ -61,6 +62,31 @@ function feedColumns(feed: MspManagerFeed): string[] {
 
 const USER_COLUMNS = ['UserId', 'FirstName', 'LastName', 'DisplayName', 'EmailAddress'] as const;
 
+/** How each feed's worksheet is recognized inside a single workbook. */
+const WORKBOOK_FEED_SPECS: readonly WorkbookFeedSpec[] = [
+  ...MSPMANAGER_FEEDS.map((feed) => ({
+    feed: feed.feed,
+    keyColumn: Object.keys(feed.mapping).find((column) => feed.mapping[column] === 'source_record_id') as string,
+    columns: Object.keys(feed.mapping),
+  })),
+  { feed: MSPMANAGER_LOOKUP_FEEDS[0], keyColumn: 'UserId', columns: USER_COLUMNS },
+];
+
+/** A feed's own file, else its worksheet in the workbook; both at once is ambiguous. */
+async function feedSource(
+  inputDir: string,
+  workbook: Map<string, FeedFile>,
+  feed: string,
+  expectedColumns: readonly string[],
+): Promise<FeedFile | null> {
+  const file = await readFeedFile(inputDir, feed, expectedColumns);
+  const sheet = workbook.get(feed);
+  if (file && sheet) {
+    throw new Error(`MSP Manager feed ${feed} has duplicate exports: ${file.label} and ${sheet.label}. Keep one export per feed.`);
+  }
+  return file ?? sheet ?? null;
+}
+
 export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
   name: 'mspmanager-odata',
   version: CONNECTOR_VERSION,
@@ -94,12 +120,15 @@ export const mspManagerODataConnector: AmpConnector = {
     requireNonEmpty(namespace, 'namespace');
 
     const extraDiagnostics: CsvConversionDiagnostic[] = [];
-    const users = await readUsers(inputDir, extraDiagnostics);
+    // Feeds saved together as one workbook; a per-feed file may not duplicate a sheet.
+    const workbookFeeds = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS);
+    const workbook = workbookFeeds.feeds;
+    const users = await readUsers(inputDir, workbook, extraDiagnostics);
 
     const files = new Map<string, FeedFile>();
     const missing: string[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
-      const file = await readFeedFile(inputDir, feed.feed, feedColumns(feed));
+      const file = await feedSource(inputDir, workbook, feed.feed, feedColumns(feed));
       if (!file) {
         missing.push(feed.feed);
         continue;
@@ -107,10 +136,14 @@ export const mspManagerODataConnector: AmpConnector = {
       files.set(feed.feed, file);
     }
     if (missing.length > 0) {
-      throw new Error(
+      if (workbookFeeds.workbook) {
+        throw new MspManagerMissingFeedsError(describeWorkbookGaps(workbookFeeds, missing), missing);
+      }
+      throw new MspManagerMissingFeedsError(
         `MSP Manager dump directory ${inputDir} is missing feed(s): ${missing.join(', ')}. ` +
-          `Expected ${MSPMANAGER_FEEDS.map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx ` +
-          `(run "alga-migrate mspmanager pull" to download them).`
+          `Expected ${MSPMANAGER_FEEDS.map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +
+          `or as worksheets of one workbook (run "alga-migrate mspmanager pull" to download them).`,
+        missing
       );
     }
 
@@ -149,10 +182,11 @@ export const mspManagerODataConnector: AmpConnector = {
     });
 
     if (!result.valid) {
-      throw new Error(
+      throw new AmpConnectorValidationError(
         `mspmanager-odata produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
-          `Inspect ${outputPath} with "alga-migrate validate".`
+          `Inspect ${outputPath} with "alga-migrate validate".`,
+        result.validation.diagnostics
       );
     }
 
@@ -172,9 +206,10 @@ interface UserIdentity {
  */
 async function readUsers(
   inputDir: string,
+  workbook: Map<string, FeedFile>,
   diagnostics: CsvConversionDiagnostic[],
 ): Promise<Map<string, UserIdentity>> {
-  const file = await readFeedFile(inputDir, MSPMANAGER_LOOKUP_FEEDS[0], USER_COLUMNS);
+  const file = await feedSource(inputDir, workbook, MSPMANAGER_LOOKUP_FEEDS[0], USER_COLUMNS);
   if (!file) {
     diagnostics.push({
       severity: 'info',

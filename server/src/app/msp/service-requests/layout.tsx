@@ -14,7 +14,8 @@ export default async function Layout({ children }: Readonly<LayoutProps>) {
   return (
     <>
       {children}
-      <LocalDrawerOutlet />
+      {/* Submission detail opens the full ticket view in a drawer. */}
+      <LocalDrawerOutlet workspaceContent />
     </>
   );
 }

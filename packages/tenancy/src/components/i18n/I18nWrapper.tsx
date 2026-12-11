@@ -1,7 +1,7 @@
 'use client';
 
 import { detectClientLocale, getBootstrapLoadingText, I18nProvider } from '@alga-psa/ui/lib/i18n/client';
-import { SupportedLocale, LOCALE_CONFIG, getNamespacesForRoute } from '@alga-psa/core/i18n/config';
+import { SupportedLocale, LOCALE_CONFIG, getNamespacesForRoute, isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { getHierarchicalLocaleAction } from '../../actions';
@@ -12,6 +12,7 @@ interface I18nWrapperProps {
   portal?: 'msp' | 'client';
   /** Server-embedded namespace resources for the current route (no HTTP fetch). */
   preloadedResources?: Record<string, Record<string, unknown>>;
+  preloadedFallbackResources?: Record<string, Record<string, unknown>>;
   /** Allow auth forms to render with fallback copy while locale resources load. */
   renderChildrenWhileLoading?: boolean;
 }
@@ -21,6 +22,7 @@ export function I18nWrapper({
   initialLocale,
   portal = 'msp',
   preloadedResources,
+  preloadedFallbackResources,
   renderChildrenWhileLoading = false,
 }: I18nWrapperProps) {
   const [locale, setLocale] = useState<SupportedLocale>(
@@ -66,6 +68,8 @@ export function I18nWrapper({
       portal={portal}
       namespaces={namespaces}
       preloadedResources={preloadedResources}
+      preloadedFallbackResources={preloadedFallbackResources}
+      renderFromSeed={portal === 'msp' && isDirectoryListRoute(pathname ?? '')}
       renderChildrenWhileLoading={renderChildrenWhileLoading}
     >
       {children}

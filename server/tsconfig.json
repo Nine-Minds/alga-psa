@@ -76,6 +76,12 @@
         "../packages/db/src/*",
         "../packages/db/src/lib/*"
       ],
+      "@alga-psa/event-schemas": [
+        "../packages/event-schemas/src"
+      ],
+      "@alga-psa/event-schemas/*": [
+        "../packages/event-schemas/src/*"
+      ],
       "@alga-psa/validation": [
         "../packages/validation/src"
       ],
@@ -130,6 +136,12 @@
       ],
       "@alga-psa/formatting/*": [
         "../packages/formatting/src/*"
+      ],
+      "@alga-psa/forms": [
+        "../packages/forms/src"
+      ],
+      "@alga-psa/forms/*": [
+        "../packages/forms/src/*"
       ],
       "@alga-psa/core": [
         "../packages/core/src"

@@ -878,5 +878,22 @@
     "loading": "Arbeitsbereich wird geladen…",
     "navigation": "Kundenarbeitsbereich",
     "passwordError": "Der Passwortstatus konnte nicht geprüft werden. Bitte laden Sie diese Seite neu."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Eingehender Anruf",
+      "unknownCaller": "Unbekannter Anrufer",
+      "noNumber": "Keine Rufnummer",
+      "extension": "Nebenstelle {{dn}} klingelt",
+      "openTickets": "Offene Tickets",
+      "recentInteractions": "Letzte Interaktionen",
+      "openContact": "Kontakt öffnen",
+      "openClient": "Kunden öffnen",
+      "newTicket": "Neues Ticket",
+      "createContact": "Kontakt erstellen",
+      "dismiss": "Schließen",
+      "answer": "Annehmen",
+      "answerFailed": "Die PBX konnte den Anruf nicht annehmen"
+    }
   }
 }

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -42,6 +44,7 @@ import {
 } from '@alga-psa/billing/actions/contractReportActions';
 import type { CurrencyAmount } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -54,6 +57,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -100,8 +104,12 @@ const BUCKET_USAGE_COLUMNS_PREF_KEY = 'billing.reports.bucketUsage.columnVisibil
 
 type BucketUsageStatusFilter = 'all' | 'active' | 'expired' | 'voided';
 
-const ContractReports: React.FC = () => {
+const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
+  // Hosted in the reports hub: the hub's header already carries this report's title and its Print
+  // button, so the ones below stand aside rather than printing the heading twice. The contract book is
+  // a snapshot, so there is no window to take — being hosted is the whole of what the prop says here.
+  const hosted = hostedRange !== undefined;
   const { formatCurrency, formatDate, locale } = useFormatters();
   const { currencyCode: tenantCurrency } = useCurrencyFormat();
   const [activeReport, setActiveReport] = useState('revenue');
@@ -112,6 +120,22 @@ const ContractReports: React.FC = () => {
   const [summary, setSummary] = useState<ContractReportSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
+
+  // Export the four contract tables as loaded; null until they are, so the hub's button stays disabled.
+  useRegisterReportCsv(
+    useMemo(
+      () =>
+        summary
+          ? () =>
+              buildContractReportsCsv(
+                { revenueData, expirationData, bucketUsageData, hourBlockUsageData, summary },
+                t,
+              )
+          : null,
+      [revenueData, expirationData, bucketUsageData, hourBlockUsageData, summary, t],
+    ),
+  );
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -129,6 +153,7 @@ const ContractReports: React.FC = () => {
       try {
         setIsLoading(true);
         setError(null);
+        setNoAccess(null);
 
         const [revenue, expiration, bucketUsage, hourBlockUsage, summaryData] = await Promise.all([
           getContractRevenueReport(),
@@ -139,7 +164,15 @@ const ContractReports: React.FC = () => {
         ]);
         const expectedLoadError = [revenue, expiration, bucketUsage, hourBlockUsage, summaryData].find(isReturnedActionError);
         if (expectedLoadError) {
-          setError(getErrorMessage(expectedLoadError));
+          // A refusal from the report catalog — a plan floor, a missing permission, a client scope this
+          // report cannot be narrowed to — is a boundary, not a fault: it reads as the catalogued
+          // sentence rather than under a destructive "Error Loading Reports" banner. Anything else is a
+          // real failure and keeps the alert.
+          if (isReportAccessRefusal(expectedLoadError)) {
+            setNoAccess(getErrorMessage(expectedLoadError));
+          } else {
+            setError(getErrorMessage(expectedLoadError));
+          }
           return;
         }
 
@@ -633,10 +666,13 @@ const ContractReports: React.FC = () => {
     );
   }
 
-  // Show error state
-  if (error) {
+  // The catalog refusing this role, this plan or this client scope: the sentence stands in for the
+  // report, with no alarm around it, and the Profitability sub-tab keeps its own refusal state for the
+  // cases where only it is refused.
+  if (noAccess) {
     return (
       <div className="space-y-6">
+        {hosted ? null : (
         <div>
           <h2 className="text-2xl font-bold mb-2">
             {t('contractReports.title', { defaultValue: 'Contract Reports' })}
@@ -647,6 +683,31 @@ const ContractReports: React.FC = () => {
             })}
           </p>
         </div>
+        )}
+
+        <p id="contract-reports-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+          {noAccess}
+        </p>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="space-y-6">
+        {hosted ? null : (
+        <div>
+          <h2 className="text-2xl font-bold mb-2">
+            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {t('contractReports.description', {
+              defaultValue: 'Analyze contract performance, revenue, and utilization metrics',
+            })}
+          </p>
+        </div>
+        )}
 
         <Alert variant="destructive">
           <AlertDescription>
@@ -662,6 +723,7 @@ const ContractReports: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {hosted ? null : (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold mb-2">
@@ -678,6 +740,7 @@ const ContractReports: React.FC = () => {
           <PrintButton id="contract-reports-print" size="sm" variant="outline" />
         )}
       </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -990,5 +1053,122 @@ const ContractReports: React.FC = () => {
     </div>
   );
 };
+
+/** Every contract table the screen shows, each as its own block in one file. */
+export function buildContractReportsCsv(
+  data: {
+    revenueData: ContractRevenue[];
+    expirationData: ContractExpiration[];
+    bucketUsageData: BucketUsage[];
+    hourBlockUsageData: HourBlockUsage[];
+    summary: ContractReportSummary;
+  },
+  t: (key: string, options?: Record<string, unknown>) => string,
+): CsvDocument {
+  return {
+    filename: csvFilename(['contract-reports']),
+    sections: [
+      {
+        title: t('reportsPage.reportCatalog.contractReports.title', { defaultValue: 'Contract Reports' }),
+        headers: [
+          t('reportsPage.table.metric', { defaultValue: 'Metric' }),
+          t('reportsPage.table.value', { defaultValue: 'Value' }),
+        ],
+        rows: [
+          [
+            t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' }),
+            data.summary.activeContractCount,
+          ],
+          [
+            t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' }),
+            data.summary.atRiskDecisionCount,
+          ],
+          ...data.summary.fixedMrrByCurrency.map((amount) => [
+            `${t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' })} (${amount.currencyCode})`,
+            amount.totalCents / 100,
+          ]),
+          ...data.summary.ytdRevenueByCurrency.map((amount) => [
+            `${t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' })} (${amount.currencyCode})`,
+            amount.totalCents / 100,
+          ]),
+        ],
+      },
+      {
+        title: t('contractReports.tabs.revenue', { defaultValue: 'Contract Revenue' }),
+        headers: [
+          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.currency', { defaultValue: 'Currency' }),
+          t('reportsPage.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
+          t('reportsPage.table.billedYtd', { defaultValue: 'Billed YTD' }),
+          t('reportsPage.table.status', { defaultValue: 'Status' }),
+        ],
+        rows: data.revenueData.map((row) => [
+          row.contract_name,
+          row.client_name,
+          row.currency_code,
+          row.monthly_recurring / 100,
+          row.total_billed_ytd / 100,
+          row.status,
+        ]),
+      },
+      {
+        title: t('contractReports.tabs.expiration', { defaultValue: 'Expiration' }),
+        headers: [
+          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.endDate', { defaultValue: 'End date' }),
+          t('reportsPage.table.daysUntil', { defaultValue: 'Days until' }),
+          t('reportsPage.table.currency', { defaultValue: 'Currency' }),
+          t('reportsPage.table.monthlyValue', { defaultValue: 'Monthly value' }),
+        ],
+        rows: data.expirationData.map((row) => [
+          row.contract_name,
+          row.client_name,
+          row.end_date,
+          row.days_until_expiration,
+          row.currency_code,
+          row.monthly_value / 100,
+        ]),
+      },
+      {
+        title: t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket Hours' }),
+        headers: [
+          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }),
+          t('reportsPage.table.usedHours', { defaultValue: 'Used hours' }),
+          t('reportsPage.table.remainingHours', { defaultValue: 'Remaining hours' }),
+          t('reportsPage.table.utilization', { defaultValue: 'Utilization' }),
+          t('reportsPage.table.overageHours', { defaultValue: 'Overage hours' }),
+        ],
+        rows: data.bucketUsageData.map((row) => [
+          row.contract_name,
+          row.client_name,
+          row.total_hours,
+          row.used_hours,
+          row.remaining_hours,
+          row.utilization_percentage,
+          row.overage_hours,
+        ]),
+      },
+      {
+        title: t('reportsPage.sections.hourBlockUsage', { defaultValue: 'Hour block usage' }),
+        headers: [
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }),
+          t('reportsPage.table.usedHours', { defaultValue: 'Used hours' }),
+          t('reportsPage.table.remainingHours', { defaultValue: 'Remaining hours' }),
+        ],
+        rows: data.hourBlockUsageData.map((row) => [
+          row.client_name,
+          row.total_hours,
+          row.used_hours,
+          row.remaining_hours,
+        ]),
+      },
+    ],
+  };
+}
 
 export default ContractReports;

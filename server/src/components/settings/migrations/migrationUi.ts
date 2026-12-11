@@ -4,11 +4,19 @@ import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
-} from '@/lib/migrations/migrationUploadErrors';
+} from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
+import {
+  MIGRATION_FAILURE_CODES,
+  type MigrationFailureCode,
+} from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import type {
   MigrationEntityProgress,
+  MigrationFieldOwnership,
+  MigrationFieldResolution,
   MigrationJobState,
+  MigrationMatchKey,
   MigrationOutcomeClaim,
+  MigrationPlannedOutcome,
   MigrationSkipProvenance,
 } from '@/lib/migrations/types';
 
@@ -20,6 +28,7 @@ export interface MigrationStateBadge {
 
 export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBadge> = {
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
+  converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
   needs_configuration: { label: 'Needs configuration', variant: 'warning' },
   rejected: { label: 'Rejected', variant: 'error' },
@@ -166,6 +175,7 @@ export const MIGRATION_ENTITY_LABELS = {
   ticket_comments: 'Ticket comments',
   assets: 'Assets',
   products: 'Products',
+  catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
   people: 'People',
   work_boards: 'Boards',
@@ -298,6 +308,7 @@ export const MIGRATION_STEP_LABELS: Record<MigrationStep, string> = {
 export function migrationStepForState(state: MigrationJobState): MigrationStep | null {
   switch (state) {
     case 'uploaded':
+    case 'converting':
     case 'inspecting':
       return 'inspect';
     case 'needs_configuration':
@@ -323,6 +334,7 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
 export function migrationStepsAvailable(state: MigrationJobState): MigrationStep[] {
   switch (state) {
     case 'uploaded':
+    case 'converting':
     case 'inspecting':
       return ['inspect'];
     case 'needs_configuration':
@@ -346,7 +358,7 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
 
 /** States that change on their own and therefore warrant polling. */
 export function isMigrationStateTransient(state: MigrationJobState): boolean {
-  return ['uploaded', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
+  return ['uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
 }
 
 /** Trigger a browser download of in-memory text (CSV/JSON report exports). */
@@ -395,7 +407,19 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
   'Migration job scheduling completed without returning a job id.': {
     key: 'importExport.migration.errors.schedulingFailed',
     defaultValue: 'Migration job scheduling completed without returning a job id.',
-  }
+  },
+  'All reconciliation conflicts must be resolved before running the migration.': {
+    key: 'importExport.migration.errors.unresolvedConflicts',
+    defaultValue: 'All reconciliation conflicts must be resolved before running the migration.',
+  },
+  'Staged migration record not found': {
+    key: 'importExport.migration.errors.stagedRecordNotFound',
+    defaultValue: 'Staged migration record not found.',
+  },
+  'Invalid conflict resolution.': {
+    key: 'importExport.migration.errors.invalidConflictResolution',
+    defaultValue: 'Invalid conflict resolution.',
+  },
 };
 
 /** Keep error state untranslated so existing errors follow locale changes. */
@@ -410,15 +434,41 @@ export function migrationDisplayErrorMessage(error: MigrationDisplayError, trans
   return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
 }
 
+const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
+
+/**
+ * Production builds replace a thrown server error with a placeholder and a
+ * digest. The digest is the only useful part: it finds the server log line.
+ */
+function maskedServerErrorReference(error: Error): string | null | undefined {
+  const digest = (error as { digest?: unknown }).digest;
+  if (typeof digest === 'string' && digest.length > 0) return digest;
+  return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
+}
+
 /** Known action failures are localized; unknown server diagnostics stay intact. */
 export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
   if (!(error instanceof Error) || !error.message) return fallback;
+  const reference = maskedServerErrorReference(error);
+  if (reference !== undefined) {
+    const detail = reference
+      ? translate('importExport.migration.errors.serverNoDetailsReference', {
+          defaultValue: 'The server could not complete the request and returned no details. Try again in a moment. If it keeps happening, give support the reference {{reference}}.',
+          reference,
+        })
+      : translate('importExport.migration.errors.serverNoDetails', {
+          defaultValue: 'The server could not complete the request and returned no details. Try again in a moment.',
+        });
+    return `${fallback} ${detail}`;
+  }
   const copy = Object.hasOwn(MIGRATION_ACTION_ERRORS, error.message) ? MIGRATION_ACTION_ERRORS[error.message] : undefined;
   if (copy) return translate(copy.key, { defaultValue: copy.defaultValue });
   const stateErrors = [
     { pattern: /^Configuration cannot change while the job is (\w+)\.$/, key: 'configurationState', defaultValue: 'Configuration cannot change while the job is {{state}}.' },
     { pattern: /^Job in state (\w+) cannot be preflighted\.$/, key: 'preflightState', defaultValue: 'A job in state {{state}} cannot be preflighted.' },
     { pattern: /^Job in state (\w+) cannot be cancelled\.$/, key: 'cancelState', defaultValue: 'A job in state {{state}} cannot be cancelled.' },
+    { pattern: /^Conflict resolutions cannot change while the job is (\w+)\.$/, key: 'conflictResolutionState', defaultValue: 'Conflict resolutions cannot change while the job is {{state}}.' },
+    { pattern: /^Field overrides cannot change while the job is (\w+)\.$/, key: 'fieldOverrideState', defaultValue: 'Field overrides cannot change while the job is {{state}}.' },
   ];
   for (const entry of stateErrors) {
     const match = error.message.match(entry.pattern);
@@ -505,6 +555,14 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.invalidSpreadsheet',
     defaultValue: 'That spreadsheet could not be read. Check that it is a valid CSV or XLSX file and try again.',
   },
+  PRICE_BOOK_INVALID: {
+    key: 'importExport.migration.errors.priceBookInvalid',
+    defaultValue: 'The price book could not be created. Check its name, that its effective date is today or later, and that the name is not already used with another date.',
+  },
+  PRICE_BOOK_PERMISSION_DENIED: {
+    key: 'importExport.migration.errors.priceBookPermissionDenied',
+    defaultValue: 'You need permission to view billing to import a price book.',
+  },
   AMP_NOT_SQLITE: {
     key: 'importExport.migration.errors.notAmpPackage',
     defaultValue: 'That file is not an AMP package. Upload a .amp file.',
@@ -513,9 +571,20 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.unsupportedAmpFormat',
     defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
   },
+  // The caller supplies {{megabytes}}.
   AMP_LIMIT_EXCEEDED: {
     key: 'importExport.migration.errors.tooLarge',
-    defaultValue: 'This upload is larger than the maximum allowed size.',
+    defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
+  },
+  // The conversion ceiling, not the storage one; the caller supplies {{megabytes}}.
+  AMP_CONVERSION_SIZE_EXCEEDED: {
+    key: 'importExport.migration.errors.conversionTooLarge',
+    defaultValue: 'Files that have to be converted must total {{megabytes}} MB or less. Split this export into smaller imports and upload them one after another.',
+  },
+  // The caller supplies {{files}}.
+  AMP_SOURCE_FILES_UNKNOWN: {
+    key: 'importExport.migration.errors.sourceFilesUnknown',
+    defaultValue: 'Some uploaded files are no longer available: {{files}}. Select the files again and retry the upload.',
   },
   AMP_UPLOAD_SIZE_MISMATCH: {
     key: 'importExport.migration.errors.sizeMismatch',
@@ -524,6 +593,11 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS: {
     key: 'importExport.migration.errors.noRecognizedHeaders',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and try again.',
+  },
+  // Shown as the heading above the returned diagnostics.
+  AMP_PACKAGE_REJECTED: {
+    key: 'importExport.migration.errors.packageRejected',
+    defaultValue: 'The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:',
   },
   AMP_PACKAGE_NO_IMPORTABLE_RECORDS: {
     key: 'importExport.migration.errors.noImportableRecords',
@@ -540,6 +614,14 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_UPLOAD_FAILED: {
     key: 'importExport.migration.errors.uploadFailed',
     defaultValue: 'The package could not be uploaded. Please try again.',
+  },
+  AMP_SOURCE_TYPE_NOT_ALLOWED: {
+    key: 'importExport.migration.errors.sourceTypeNotAllowed',
+    defaultValue: 'That file type cannot be used as a migration source. Upload CSV, XLSX, OData JSON or .amp files.',
+  },
+  AMP_UPLOAD_INTERRUPTED: {
+    key: 'importExport.migration.errors.uploadInterrupted',
+    defaultValue: 'The upload was interrupted before it finished. Select the files again and retry.',
   },
 };
 
@@ -559,6 +641,86 @@ export function migrationUploadErrorCopy(code: string): MigrationUploadErrorCopy
 
 /** Every code the routes emit, exposed so a test can assert copy coverage. */
 export const MIGRATION_UPLOAD_CODES: readonly MigrationUploadErrorCode[] = MIGRATION_UPLOAD_ERROR_CODES;
+
+/**
+ * Why preparing a job failed, in the operator's language (F032). The job row
+ * carries a code; this is the only place it becomes a sentence.
+ */
+const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorCopy> = {
+  memory_limit: {
+    key: 'importExport.migration.failures.memoryLimit',
+    defaultValue: 'This import needed more memory than one conversion may use. Split the export into smaller files and try again.',
+  },
+  conversion_timeout: {
+    key: 'importExport.migration.failures.conversionTimeout',
+    defaultValue: 'Converting this import took too long and was stopped. Split the export into smaller files and try again.',
+  },
+  conversion_failed: {
+    key: 'importExport.migration.failures.conversionFailed',
+    defaultValue: 'This import could not be converted. Check the export files and try again.',
+  },
+  conversion_worker_unavailable: {
+    key: 'importExport.migration.failures.workerUnavailable',
+    defaultValue: 'This deployment cannot run migration conversion. Ask your administrator to check the background worker.',
+  },
+  scheduling_failed: {
+    key: 'importExport.migration.failures.schedulingFailed',
+    defaultValue: 'Preparation could not be started. Upload the files again, and ask your administrator to check the background worker.',
+  },
+  preparation_abandoned: {
+    key: 'importExport.migration.failures.preparationAbandoned',
+    defaultValue: 'Preparing this import stopped before it finished, usually because the background worker restarted. Upload the files again.',
+  },
+  package_rejected: {
+    key: 'importExport.migration.failures.packageRejected',
+    defaultValue: 'The converted package did not pass validation. Nothing was staged.',
+  },
+  package_too_large: {
+    key: 'importExport.migration.failures.packageTooLarge',
+    defaultValue: 'The converted package is larger than this deployment accepts. Split the export into smaller imports.',
+  },
+  source_unreadable: {
+    key: 'importExport.migration.failures.sourceUnreadable',
+    defaultValue: 'One of the uploaded files could not be read. Export it again and retry.',
+  },
+  source_missing: {
+    key: 'importExport.migration.failures.sourceMissing',
+    defaultValue: 'The uploaded files are no longer available. Upload them again.',
+  },
+  spreadsheet_unrecognized: {
+    key: 'importExport.migration.failures.spreadsheetUnrecognized',
+    defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
+  },
+  unsupported_format: {
+    key: 'importExport.migration.failures.unsupportedFormat',
+    defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
+  },
+  no_importable_records: {
+    key: 'importExport.migration.failures.noImportableRecords',
+    defaultValue: 'This import contained no records that could be staged.',
+  },
+  checksum_mismatch: {
+    key: 'importExport.migration.failures.checksumMismatch',
+    defaultValue: 'The stored package changed after it was validated, so nothing was staged. Upload it again.',
+  },
+  staging_failed: {
+    key: 'importExport.migration.failures.stagingFailed',
+    defaultValue: 'The validated package could not be staged. Please try again.',
+  },
+};
+
+/** The translated reason a job failed, or null when it carries no code. */
+export function migrationFailureMessage(
+  code: string | null | undefined,
+  translate: MigrationTranslate,
+): string | null {
+  if (!code || !Object.hasOwn(MIGRATION_FAILURE_COPY, code)) return null;
+  const copy = MIGRATION_FAILURE_COPY[code as MigrationFailureCode];
+  return translate(copy.key, { defaultValue: copy.defaultValue });
+}
+
+/** Every failure code, exposed so a test can assert copy coverage. */
+export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {
@@ -731,14 +893,129 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Location records missing required address fields: {{count}}.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
+  RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
+  ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
 };
+
+export const MIGRATION_MATCH_KEY_LABELS: Record<MigrationMatchKey, string> = {
+  identity_mapping: 'Already migrated',
+  serial: 'Serial number',
+  mac: 'MAC address',
+  asset_tag: 'Asset tag',
+  hostname_or_name: 'Hostname / name',
+  email: 'Email',
+  name: 'Name',
+  name_and_address: 'Name & address',
+  sku: 'SKU',
+};
+
+export function migrationMatchKeyLabel(
+  matchKey: MigrationMatchKey | null | undefined,
+  translate: MigrationTranslate
+): string | null {
+  if (!matchKey || !Object.hasOwn(MIGRATION_MATCH_KEY_LABELS, matchKey)) return null;
+  return translate(`importExport.migration.preflight.matchKeys.${matchKey}`, {
+    defaultValue: MIGRATION_MATCH_KEY_LABELS[matchKey],
+  });
+}
+
+export const MIGRATION_OUTCOME_LABELS: Record<MigrationPlannedOutcome, string> = {
+  conflict: 'Conflicts',
+  matched: 'Matched',
+  new: 'New',
+  skipped: 'Skipped',
+};
+
+export function migrationOutcomeLabel(
+  outcome: MigrationPlannedOutcome,
+  translate: MigrationTranslate
+): string {
+  return translate(`importExport.migration.preflight.outcomes.${outcome}`, {
+    defaultValue: MIGRATION_OUTCOME_LABELS[outcome],
+  });
+}
+
+export const MIGRATION_FIELD_OWNERSHIP_LABELS: Record<MigrationFieldOwnership, string> = {
+  rmm_owned: 'RMM-owned',
+  importer_owned: 'Importer-owned',
+  fill_empty: 'Fill empty',
+};
+
+export function migrationFieldOwnershipLabel(
+  ownership: MigrationFieldOwnership,
+  translate: MigrationTranslate
+): string {
+  return translate(`importExport.migration.preflight.fieldOwnership.${ownership}`, {
+    defaultValue: MIGRATION_FIELD_OWNERSHIP_LABELS[ownership],
+  });
+}
+
+export const MIGRATION_FIELD_RESOLUTION_LABELS: Record<MigrationFieldResolution, string> = {
+  keep_existing: 'Keep existing',
+  apply_incoming: 'Use incoming',
+};
+
+export function migrationFieldResolutionLabel(
+  resolution: MigrationFieldResolution,
+  translate: MigrationTranslate
+): string {
+  return translate(`importExport.migration.preflight.fieldResolution.${resolution}`, {
+    defaultValue: MIGRATION_FIELD_RESOLUTION_LABELS[resolution],
+  });
+}
+
+const MIGRATION_DIFF_FIELD_LABELS: Record<string, string> = {
+  name: 'Name',
+  serial_number: 'Serial number',
+  manufacturer: 'Manufacturer',
+  model: 'Model',
+  asset_tag: 'Asset tag',
+  purchase_date: 'Purchase date',
+  warranty_end_date: 'Warranty end date',
+  purchase_cost: 'Purchase cost',
+  purchase_cost_currency: 'Purchase currency',
+  order_number: 'Order number',
+  vendor_id: 'Vendor',
+  notes_document_id: 'Notes document',
+  location_id: 'Location',
+  contact_name_id: 'Assigned contact',
+  status: 'Status',
+  url: 'Website',
+  phone: 'Phone',
+  client_since: 'Client since',
+  address_line2: 'Address line 2',
+  state_province: 'State / Province',
+  postal_code: 'Postal code',
+  role: 'Role / Title',
+  work_phone: 'Work phone',
+  mobile_phone: 'Mobile phone',
+};
+
+export function migrationDiffFieldLabel(field: string, translate: MigrationTranslate): string {
+  if (Object.hasOwn(MIGRATION_DIFF_FIELD_LABELS, field)) {
+    return translate(`importExport.migration.preflight.fields.${field}`, {
+      defaultValue: MIGRATION_DIFF_FIELD_LABELS[field],
+    });
+  }
+  if (field.startsWith('attributes.')) {
+    const key = field.slice('attributes.'.length).replace(/_/g, ' ').trim();
+    const formatted = key ? key.charAt(0).toUpperCase() + key.slice(1) : field;
+    return translate('importExport.migration.preflight.fields.customAttribute', {
+      defaultValue: 'Custom field: {{name}}',
+      name: formatted,
+    });
+  }
+  return field;
+}
 const COUNTED_DIAGNOSTICS = new Set([
   'PRODUCT_SKU_MATCHES_EXISTING',
   'VENDOR_PRODUCT_UNRESOLVED',
   'ORPHAN_NO_DEFAULT_CLIENT',
   'LOCATION_REQUIRED_ADDRESS_MISSING',
-  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING'
+  'ASSET_CUSTOM_FIELD_REQUIRED_MISSING',
+  'RECONCILIATION_CONFLICT',
+  'ASSET_TAG_CONFLICT',
 ]);
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
@@ -748,7 +1025,7 @@ export function migrationDiagnosticMessage(
 ): string {
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
       (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
-      (diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' && !diagnostic.entityType) ||
+      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
       (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and

@@ -31,7 +31,7 @@ export const getSharedTicketSlaAction = withAuth(async (user, { tenant }, resour
 /**
  * Handoff commands are two-sided, so their gate is side-aware (like L2's `withCoManagedHeld`): the customer side
  * (session tenant === resource.tenant) is never entitled and only ever `serves`; the sponsor side must still be
- * `admits`-ted. The side comes from the resource and the session tenant alone, so a forced-off or flag-off tenant
+ * `admits`-ted. The side comes from the resource and the session tenant alone, so a forced-off or unentitled tenant
  * is refused before any co-managed table is read. The adapter is called inline: its tenant must be the session's.
  */
 const isCustomerSide = (tenant: string, resource: CoManagedSharedResource) =>

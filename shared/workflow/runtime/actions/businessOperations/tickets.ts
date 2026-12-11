@@ -12,6 +12,8 @@ import {
 } from '../../../../lib/tickets/ticketLifecycleEvents';
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
+import { associateAssetWithTicket } from '../../../../services/assets/assetTicketAssociation';
+import { findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
 import { auditCloseRulesBypassIfGated } from '../../../../lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import { addChecklistItemsToTicket, applyChecklistTemplateToTicket, type AddChecklistItemInput } from '../../../../lib/ticketChecklists';
@@ -445,7 +447,7 @@ export function registerTicketActions(): void {
       operation: 'create',
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
-        ...(input.contact_id ? ['contact_id'] : []),
+        ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -480,6 +482,8 @@ export function registerTicketActions(): void {
         'contact',
         ['client_id']
       ),
+      use_client_default_contact: z.boolean().default(false)
+        .describe("Use the client's default contact when no contact is set (skipped when the client has none)"),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -593,6 +597,12 @@ export function registerTicketActions(): void {
         input.assignment,
       );
 
+      // An explicit contact always wins over the client's default.
+      const contactId = input.contact_id
+        ?? (input.use_client_default_contact
+          ? await findValidClientDefaultContactId(tx.trx, tx.tenantId, input.client_id)
+          : null);
+
       let created: { ticketId: string; ticketNumber: string };
       try {
         created = await createTicketWithSideEffects(tx.trx, tx.tenantId, {
@@ -607,7 +617,7 @@ export function registerTicketActions(): void {
             title: input.title,
             description: input.description ?? '',
             client_id: input.client_id,
-            contact_id: input.contact_id ?? undefined,
+            contact_id: contactId ?? undefined,
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
@@ -1542,6 +1552,27 @@ export function registerTicketActions(): void {
         throw error;
       }
 
+      // An asset link also has to land where the product reads it: every
+      // asset↔ticket surface (the ticket's Assets panel, the device's linked
+      // tickets and service history, both REST sides, mobile) reads
+      // `asset_associations`, and nothing reads `ticket_entity_links` above —
+      // so a workflow reported a linked device that was nowhere to be seen.
+      // The generic row stays (projects.ts shares it, and it keeps the
+      // authored `link_type` verbatim). `relationship_type` is the asset
+      // surface's own vocabulary, Affected or Related, so anything else is
+      // recorded as 'affected', the product's default for a ticket link.
+      if (input.entity_type === 'asset') {
+        await associateAssetWithTicket(
+          tx.trx,
+          tx.tenantId,
+          input.entity_id,
+          input.ticket_id,
+          nowIso,
+          input.link_type === 'related' ? 'related' : 'affected',
+          tx.actorUserId
+        );
+      }
+
       await writeRunAudit(ctx, tx, {
         operation: 'workflow_action:tickets.link_entities',
         changedData: { ticket_id: input.ticket_id, entity_type: input.entity_type, entity_id: input.entity_id, link_type: input.link_type },
@@ -1651,12 +1682,14 @@ export function registerTicketActions(): void {
     subcategory_name: z.string().nullable().describe('Subcategory name'),
     assigned_to: withWorkflowPicker(uuidSchema.nullable(), 'Assigned technician', 'user'),
     assigned_to_name: z.string().nullable().describe('Assigned technician name'),
+    assigned_team_id: uuidSchema.nullable().describe('Assigned team'),
     entered_at: isoDateTimeSchema.nullable().describe('Created at'),
     updated_at: isoDateTimeSchema.nullable().describe('Last updated at'),
     closed_at: isoDateTimeSchema.nullable().describe('Closed at'),
     is_closed: z.boolean().nullable().describe('Is closed'),
     due_date: isoDateTimeSchema.nullable().describe('Due date'),
     ticket_origin: z.string().nullable().describe('Where the ticket came from (internal, client_portal, inbound_email, api, recurring)'),
+    source: z.string().nullable().describe('Ticket source (e.g. email, portal, ninjaone, tacticalrmm, workflow)'),
     recurrence: z.object({
       definition_id: z.string().describe('Recurring schedule (definition) ID'),
       occurrence_id: z.string().describe('Recurring occurrence ID'),
@@ -1862,12 +1895,14 @@ export function registerTicketActions(): void {
         category_id: ticket.category_id ?? null,
         subcategory_id: ticket.subcategory_id ?? null,
         assigned_to: ticket.assigned_to ?? null,
+        assigned_team_id: ticket.assigned_team_id ?? null,
         entered_at: ticket.entered_at ? new Date(ticket.entered_at).toISOString() : null,
         updated_at: ticket.updated_at ? new Date(ticket.updated_at).toISOString() : null,
         closed_at: ticket.closed_at ? new Date(ticket.closed_at).toISOString() : null,
         is_closed: ticket.is_closed ?? null,
         due_date: toIsoOrNull(ticket.due_date),
         ticket_origin: ticket.ticket_origin ?? null,
+        source: ticket.source ?? null,
         recurrence: provenance
           ? { definition_id: provenance.definitionId, occurrence_id: provenance.occurrenceId, occurrence_date: provenance.occurrenceDate }
           : null,

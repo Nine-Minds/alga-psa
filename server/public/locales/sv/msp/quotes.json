@@ -267,7 +267,8 @@
     "readOnlyNotice": "Den här offerten är skrivskyddad. Skapa en ny version för att göra ändringar.",
     "validation": {
       "clientRequired": "Kund krävs",
-      "titleRequired": "Titel krävs om offerten inte skapas från en mall"
+      "titleRequired": "Titel krävs om offerten inte skapas från en mall",
+      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
     },
     "header": {
       "editTemplate": "Redigera offertmall",
@@ -921,7 +922,8 @@
       "missingField": "Ett obligatoriskt offertfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt offertfält saknas: {{field}}.",
       "templateCannotBeAccepted": "Offertmallar kan inte markeras som accepterade",
-      "onlySentCanBeAccepted": "Endast skickade offerter kan markeras som accepterade"
+      "onlySentCanBeAccepted": "Endast skickade offerter kan markeras som accepterade",
+      "priceRequired": "Ange ett uttryckligt artikelpris i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
     },
     "emailLinkReview": {
       "invalidLifetime": "Länkens giltighetstid måste vara ett heltal timmar mellan 24 och 2160"

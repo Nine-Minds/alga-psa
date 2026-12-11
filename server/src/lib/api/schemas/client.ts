@@ -269,10 +269,10 @@ export const clientStatsResponseSchema = z.object({
   total_clients: z.number(),
   active_clients: z.number(),
   inactive_clients: z.number(),
-  clients_by_billing_cycle: z.record(z.string(), z.number()),
+  clients_by_billing_cycle: z.record(z.string(), z.number()).optional(),
   clients_by_client_type: z.record(z.string(), z.number()),
-  total_credit_balance: z.number(),
-  average_credit_balance: z.number()
+  total_credit_balance: z.number().optional(),
+  average_credit_balance: z.number().optional()
 });
 
 // Export types for TypeScript

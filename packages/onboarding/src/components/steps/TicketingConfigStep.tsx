@@ -3677,7 +3677,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           />
           <p className="text-xs text-gray-600">
             {t('ticketingConfigStep.supportEmail.help', {
-              defaultValue: 'Saved as your support contact address — shown to clients in the portal and used in appointment emails. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email.'
+              defaultValue: 'Saved as your support contact address — used in appointment emails, and shown in the client portal’s Need help? panel once you select it under Settings > Client Portal > Branding. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email.'
             })}
           </p>
         </div>

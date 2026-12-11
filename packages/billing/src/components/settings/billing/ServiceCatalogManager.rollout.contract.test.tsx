@@ -11,6 +11,8 @@
  *     so legacy `unreviewed` lines had no route to reclassification.
  */
 import React from 'react';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -18,15 +20,18 @@ import '@testing-library/jest-dom';
 const getServicesMock = vi.hoisted(() => vi.fn());
 const updateServiceMock = vi.hoisted(() => vi.fn());
 const updateServicePricingMock = vi.hoisted(() => vi.fn());
+const previewServicePriceRemovalMock = vi.hoisted(() => vi.fn());
 const getServiceContractUsageMock = vi.hoisted(() => vi.fn());
 const applyServicePriceChangeMock = vi.hoisted(() => vi.fn());
 const previewServicePriceChangeMock = vi.hoisted(() => vi.fn());
 const previewRateReclassificationMock = vi.hoisted(() => vi.fn());
 const applyRateReclassificationMock = vi.hoisted(() => vi.fn());
+const removalLocaleState = vi.hoisted(() => ({ values: null as null | Record<string, string> }));
 
 const tMock = vi.hoisted(() => (
   (key: string, options?: { defaultValue?: string; [token: string]: unknown }) => {
-    let value = options?.defaultValue ?? key;
+    const resourceKey = key.split('.').at(-1) ?? key;
+    let value = removalLocaleState.values?.[resourceKey] ?? options?.defaultValue ?? key;
     for (const [token, replacement] of Object.entries(options ?? {})) {
       if (token !== 'defaultValue') {
         value = value.replace(`{{${token}}}`, String(replacement));
@@ -40,6 +45,7 @@ vi.mock('../../../actions/serviceActions', () => ({
   getServices: (...args: unknown[]) => getServicesMock(...args),
   updateService: (...args: unknown[]) => updateServiceMock(...args),
   updateServicePricing: (...args: unknown[]) => updateServicePricingMock(...args),
+  previewServicePriceRemoval: (...args: unknown[]) => previewServicePriceRemovalMock(...args),
   deleteService: vi.fn(async () => ({ success: true })),
   getServiceTypesForSelection: vi.fn(async () => [
     { id: 'type-1', name: 'Managed Services', is_standard: false },
@@ -255,6 +261,16 @@ afterEach(() => {
 
 function configureMocks() {
   vi.clearAllMocks();
+  removalLocaleState.values = null;
+  previewServicePriceRemovalMock.mockResolvedValue({
+    removedCount: 0,
+    currentRetiredCount: 0,
+    ordinaryFutureClearedCount: 0,
+    preservedHistoricalCount: 0,
+    preservedPublishedBookCount: 0,
+    currencies: [],
+    priceBookNames: [],
+  });
   getServicesMock.mockResolvedValue({
     services: [service],
     totalCount: 1,
@@ -406,6 +422,130 @@ describe('ServiceCatalogManager rates follow the currency exponent', () => {
         prices: [{ currency_code: 'JPY', rate: 50 }],
       }),
     );
+  });
+});
+
+describe('ServiceCatalogManager currency retirement confirmation', () => {
+  beforeEach(configureMocks);
+
+  it('shows exact removal outcomes and submits the same currency set in English', async () => {
+    getServicesMock.mockResolvedValue({
+      services: [{
+        ...service,
+        prices: [
+          { ...service.prices[0], currency_code: 'USD', rate: 10000 },
+          { ...service.prices[0], price_id: 'price-cad', currency_code: 'CAD', rate: 17000 },
+        ],
+      }],
+      totalCount: 1,
+      page: 1,
+      pageSize: 10,
+    });
+    previewServicePriceRemovalMock.mockResolvedValue({
+      removedCount: 2,
+      currentRetiredCount: 1,
+      ordinaryFutureClearedCount: 1,
+      preservedHistoricalCount: 2,
+      preservedPublishedBookCount: 1,
+      currencies: ['CAD'],
+      priceBookNames: ['North Valley future book'],
+    });
+    await openEditDialog();
+    fireEvent.click(document.getElementById('remove-price-1') as HTMLButtonElement);
+    fireEvent.click(document.getElementById('save-button') as HTMLButtonElement);
+
+    await waitFor(() => expect(document.body.textContent).toContain('Retire current prices'));
+    expect(document.body.textContent).toContain('retires 1 current price row(s)');
+    expect(document.body.textContent).toContain('retains 2 earlier historical row(s)');
+    expect(document.body.textContent).toContain('clears 1 ordinary future price row(s)');
+    expect(document.body.textContent).toContain('preserves 1 future published price book row(s)');
+    expect(document.body.textContent).toContain('North Valley future book');
+    expect(previewServicePriceRemovalMock).toHaveBeenCalledWith('svc-1', ['USD']);
+    expect(updateServicePricingMock).not.toHaveBeenCalled();
+
+    fireEvent.click(document.getElementById('service-catalog-remove-prices-dialog-confirm') as HTMLButtonElement);
+    await waitFor(() => expect(updateServicePricingMock).toHaveBeenCalledWith(
+      'svc-1', expect.any(Object), [{ currency_code: 'USD', rate: 10000 }],
+    ));
+  });
+
+  it('renders the same persisted removal counts in French', async () => {
+    const resources = JSON.parse(readFileSync(
+      path.resolve(__dirname, '../../../../../../server/public/locales/fr/msp/billing-settings.json'),
+      'utf8',
+    ));
+    removalLocaleState.values = resources.serviceCatalog.removePrices;
+    getServicesMock.mockResolvedValue({
+      services: [{ ...service, prices: [
+        { ...service.prices[0], currency_code: 'USD', rate: 10000 },
+        { ...service.prices[0], price_id: 'price-cad', currency_code: 'CAD', rate: 17000 },
+      ] }],
+      totalCount: 1, page: 1, pageSize: 10,
+    });
+    previewServicePriceRemovalMock.mockResolvedValue({
+      removedCount: 2,
+      currentRetiredCount: 1,
+      ordinaryFutureClearedCount: 1,
+      preservedHistoricalCount: 2,
+      preservedPublishedBookCount: 1,
+      currencies: ['CAD'],
+      priceBookNames: ['North Valley future book'],
+    });
+    await openEditDialog();
+    fireEvent.click(document.getElementById('remove-price-1') as HTMLButtonElement);
+    fireEvent.click(document.getElementById('save-button') as HTMLButtonElement);
+
+    await waitFor(() => expect(document.body.textContent).toContain('Retirer les prix actuels'));
+    expect(document.body.textContent).toContain('retire 1 ligne(s)');
+    expect(document.body.textContent).toContain('conserve 2 ancienne(s)');
+    expect(document.body.textContent).toContain('supprime 1 ligne(s)');
+    expect(document.body.textContent).toContain('préserve 1 ligne(s)');
+  });
+
+  const localesDir = path.resolve(__dirname, '../../../../../../server/public/locales');
+  const removalLocales = readdirSync(localesDir).filter((locale) =>
+    existsSync(path.join(localesDir, locale, 'msp/billing-settings.json')));
+
+  it('ships the removal confirmation in every locale', () => {
+    expect(removalLocales).toEqual(expect.arrayContaining(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']));
+  });
+
+  it.each(removalLocales)('renders every distinct writer count and the preserved book in %s', async (locale) => {
+    const resources = JSON.parse(readFileSync(path.join(localesDir, locale, 'msp/billing-settings.json'), 'utf8'));
+    const removePrices = resources.serviceCatalog.removePrices as Record<string, string>;
+    // Each writer outcome is a separate placeholder, so a translation cannot
+    // drop or merge one of the counts the save actually applies.
+    for (const token of ['retired', 'history', 'cleared', 'bookRows', 'books']) {
+      expect(removePrices.message.split(`{{${token}}}`)).toHaveLength(2);
+    }
+    removalLocaleState.values = removePrices;
+    getServicesMock.mockResolvedValue({
+      services: [{ ...service, prices: [
+        { ...service.prices[0], currency_code: 'USD', rate: 10000 },
+        { ...service.prices[0], price_id: 'price-cad', currency_code: 'CAD', rate: 17000 },
+      ] }],
+      totalCount: 1, page: 1, pageSize: 10,
+    });
+    previewServicePriceRemovalMock.mockResolvedValue({
+      removedCount: 4,
+      currentRetiredCount: 1,
+      preservedHistoricalCount: 2,
+      ordinaryFutureClearedCount: 3,
+      preservedPublishedBookCount: 4,
+      currencies: ['CAD'],
+      priceBookNames: ['North Valley future book'],
+    });
+    await openEditDialog();
+    fireEvent.click(document.getElementById('remove-price-1') as HTMLButtonElement);
+    fireEvent.click(document.getElementById('save-button') as HTMLButtonElement);
+
+    await waitFor(() => expect(document.body.textContent).toContain(removePrices.title));
+    const expected = removePrices.message
+      .replace('{{retired}}', '1').replace('{{history}}', '2')
+      .replace('{{cleared}}', '3').replace('{{bookRows}}', '4')
+      .replace('{{books}}', ' (North Valley future book)');
+    expect(document.body.textContent).toContain(expected);
+    expect(updateServicePricingMock).not.toHaveBeenCalled();
   });
 });
 

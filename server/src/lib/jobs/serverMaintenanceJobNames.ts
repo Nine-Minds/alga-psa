@@ -17,6 +17,7 @@ export const SERVER_MAINTENANCE_JOBS = {
   createClientContractLineCycles: 'create-client-contract-line-cycles',
   rmmPollingReconcile: 'rmm-polling-reconcile',
   generateRecurringTickets: 'generate-recurring-tickets',
+  boardUnassignedEscalationSweep: 'board-unassigned-escalation-sweep',
   // Registered by registerCoManagedUploadCleanup (gated on the `co-managed` capability); inert when it is off.
   coManagedUploadCleanup: 'co-managed-upload-cleanup',
 } as const;

@@ -3,6 +3,8 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
   actionError,
@@ -1381,6 +1383,7 @@ function applyAllFactsToAccumulator(acc: MetricAccumulator, facts: FactBundle) {
 }
 
 async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0], tenant: string | null | undefined, input: ProfitabilityDateInput) {
+  // billing:read is the long-standing cost-rate gate and stays the permission this report asks for.
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
@@ -1390,6 +1393,10 @@ async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0],
   if (isProfitabilityActionError(dateInput)) return dateInput;
   const { startDate, endDate } = dateInput;
   const { knex } = await createTenantKnex();
+  // The catalog entry adds internal-only, the tier floor, and the refusal for a client-restricted
+  // viewer — the fact queries below are hand-written CTE SQL, so there is no root table to narrow.
+  const refused = await reportAccessRefusal(user as IUserWithRoles, tenantId, 'profitability', knex);
+  if (refused) return refused;
   return fetchFacts(knex, tenantId, startDate, endDate);
 }
 

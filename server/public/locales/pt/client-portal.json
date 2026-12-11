@@ -40,7 +40,11 @@
     "goToDashboard": "Vá para o painel",
     "logoAlt": "Logotipo do Portal do Cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Recolher barra lateral"
+    "collapseSidebar": "Recolher barra lateral",
+    "needHelp": {
+      "title": "Precisa de ajuda?",
+      "trigger": "Mostrar contato de suporte"
+    }
   },
   "devices": {
     "pageTitle": "Meus dispositivos",
@@ -149,7 +153,8 @@
           "_default": "Solicitação de serviço: {{name}}",
           "pending": "Solicitação de serviço enviada: {{name}}",
           "succeeded": "Solicitação de serviço atendida: {{name}}",
-          "failed": "Falha na solicitação de serviço: {{name}}"
+          "failed": "Falha na solicitação de serviço: {{name}}",
+          "cancelled": "Solicitação de serviço cancelada: {{name}}"
         },
         "appointment": {
           "_default": "Nomeação: {{name}}",
@@ -980,6 +985,13 @@
       "endDate": "Data final",
       "apply": "Aplicar filtro"
     },
+    "export": {
+      "csv": "Exportar CSV",
+      "client": "Cliente",
+      "dateRange": "Intervalo de datas",
+      "period": "Período",
+      "rangeValue": "{{start}} a {{end}}"
+    },
     "usageMetrics": {
       "title": "Métricas de uso",
       "bucketHistoryTitle": "Histórico de uso do banco de horas",
@@ -990,9 +1002,19 @@
       "empty": {
         "title": "Nenhuma métrica de uso disponível",
         "description": "Não há métricas de uso registradas para o intervalo de datas selecionado."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Início do período",
+          "periodEnd": "Fim do período",
+          "hoursUsed": "Horas usadas",
+          "hoursTotal": "Total de horas",
+          "percentUsed": "% usado"
+        }
       }
     },
     "hoursByService": {
+      "title": "Horas por serviço",
       "columns": {
         "serviceType": "Tipo de serviço",
         "hours": "Horas"
@@ -1075,13 +1097,24 @@
       }
     },
     "segments": {
+      "title": "Faturamento por segmento",
       "allSegments": "Toda a organização",
       "organizationTotalLabel": "Total da sua organização",
       "periodLabel": "{{start}} a {{end}}",
       "selectorLabel": "Mostrar",
       "empty": "Sem encargos faturados neste período.",
       "chargesTitle": "Encargos deste segmento",
-      "noCharges": "Sem encargos neste período."
+      "noCharges": "Sem encargos neste período.",
+      "columns": {
+        "segment": "Segmento",
+        "total": "Total",
+        "share": "Participação %",
+        "currency": "Moeda",
+        "description": "Descrição",
+        "invoiceNumber": "Número da fatura",
+        "invoiceDate": "Data da fatura",
+        "amount": "Valor"
+      }
     }
   },
   "assets": {

@@ -921,7 +921,7 @@
     "supportEmail": {
       "label": "E-mail de support",
       "placeholder": "support@votreentreprise.com",
-      "help": "Enregistrée comme adresse de contact du support — visible par vos clients dans le portail et utilisée dans les e-mails de rendez-vous. Pour transformer automatiquement les e-mails entrants en tickets, connectez une boîte aux lettres plus tard dans Paramètres > E-mail."
+      "help": "Enregistrée comme adresse de contact du support — utilisée dans les e-mails de rendez-vous et affichée dans le panneau « Besoin d'aide ? » du portail client dès que vous la sélectionnez dans Paramètres > Portail client > Image de marque. Pour transformer automatiquement les e-mails entrants en tickets, connectez une boîte aux lettres plus tard dans Paramètres > E-mail."
     },
     "finalRequirement": {
       "label": "Obligatoire :",

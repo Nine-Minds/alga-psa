@@ -15,11 +15,9 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: string }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { t } = useTranslation('msp/integrations');
-  // LEVERAGE: friction notification-socket-instances — this and NotificationBell are
-  // two hook instances, so two sockets and two tokens per tab (enableInbox: false
-  // keeps this one from also doubling the inbox reads). The layer is a refcounted
-  // provider registry keyed by `tenant:userId`.
+  const { t } = useTranslation('msp/core');
+  // Shares the bell's socket and token (notificationSignalTransport); enableInbox: false keeps this
+  // instance from also doubling the inbox reads.
   const { incomingCall, dismissIncomingCall } = useInternalNotifications({
     tenant,
     userId,

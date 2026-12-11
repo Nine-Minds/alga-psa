@@ -241,7 +241,10 @@
       "settings": {
         "title": "Enquête-instellingen"
       },
-      "title": "Enquêtes"
+      "title": "Enquêtes",
+      "formBuilder": {
+        "title": "Antwoordformulier enquête"
+      }
     },
     "tickets": {
       "export": {

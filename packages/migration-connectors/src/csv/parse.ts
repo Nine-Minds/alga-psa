@@ -73,7 +73,32 @@ async function parseXlsx(path: string): Promise<ParsedSheet> {
   if (!worksheet) {
     throw new Error(`XLSX file ${path} contains no worksheets.`);
   }
+  const sheet = worksheetToSheet(worksheet);
+  if (!sheet) {
+    throw new Error(`XLSX file ${path}: the first row of worksheet "${worksheet.name}" has no headers.`);
+  }
+  return sheet;
+}
 
+/** A worksheet's name plus its parsed contents. */
+export interface ParsedWorksheet extends ParsedSheet {
+  name: string;
+}
+
+/** Every worksheet with a header row, in workbook order; sheets without one are skipped. */
+export async function parseXlsxSheets(path: string): Promise<ParsedWorksheet[]> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(path);
+  const sheets: ParsedWorksheet[] = [];
+  for (const worksheet of workbook.worksheets) {
+    const sheet = worksheetToSheet(worksheet);
+    if (sheet) sheets.push({ name: worksheet.name, ...sheet });
+  }
+  return sheets;
+}
+
+/** Null when the first row has no headers. */
+function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
   const headerRow = worksheet.getRow(1);
   const headersByColumn = new Map<number, string>();
   for (let column = 1; column <= headerRow.cellCount; column += 1) {
@@ -83,7 +108,7 @@ async function parseXlsx(path: string): Promise<ParsedSheet> {
     }
   }
   if (headersByColumn.size === 0) {
-    throw new Error(`XLSX file ${path}: the first row of worksheet "${worksheet.name}" has no headers.`);
+    return null;
   }
 
   const rows: Array<Record<string, string>> = [];

@@ -34,6 +34,10 @@ vi.mock('@alga-psa/db/admin', () => ({
 
 vi.mock('@alga-psa/workflows/runtime/core', async () => {
   const { applyRedactions, safeSerialize } = await import('@alga-psa/shared/workflow/runtime/utils/redactionUtils');
+  // The real input validator, not a parse passthrough: the activity's refusal
+  // of a bad step input is the behaviour under test here, so it has to be the
+  // shipped one.
+  const { parseActionInput } = await import('@alga-psa/shared/workflow/runtime/validation/actionInputValidation');
   return {
     WorkflowRuntimeV2: class WorkflowRuntimeV2 {},
     workflowDefinitionSchema: {
@@ -47,6 +51,7 @@ vi.mock('@alga-psa/workflows/runtime/core', async () => {
     getNodeTypeRegistry: () => ({
       get: vi.fn(),
     }),
+    parseActionInput,
     generateIdempotencyKey: () => 'generated-idempotency-key',
     initializeWorkflowRuntimeV2: mocks.initializeWorkflowRuntimeV2,
     createSecretResolverFromProvider: (provider: unknown) => provider,
