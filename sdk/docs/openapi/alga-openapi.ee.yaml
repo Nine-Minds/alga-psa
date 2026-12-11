@@ -80972,15 +80972,19 @@ paths:
   /api/v1/search:
     get:
       summary: Unified full-text search
-      description: "Full-text search across all indexed business records (tickets,
+      description: Full-text search across all indexed business records (tickets,
         clients, contacts, projects, assets, invoices, contracts, documents,
         knowledge-base articles, and more) backed by the shared
-        app_search_index. Results are tenant-scoped and filtered by the API key
-        user's permissions: a coarse per-type permission gate plus a per-row
-        access-control check, so only records the user could see in-app are
-        returned. No dedicated search permission is required — any valid API key
-        may call this endpoint. Client-portal API keys are automatically scoped
-        to their own client."
+        app_search_index. Results are tenant-scoped and filtered by the
+        effective user's permissions, authorization bundles (including
+        API-key-scoped bundles), and per-record visibility and field redactions,
+        so only records and fields the caller could read in-app are returned.
+        When a service principal calls this endpoint acting on behalf of a user
+        (act-as), results are bounded by the intersection of the effective
+        user's and the calling principal's permissions and record access. No
+        dedicated search permission is required — any valid API key may call
+        this endpoint. Client-portal API keys are automatically scoped to their
+        own client.
       tags:
         - Search
       security:

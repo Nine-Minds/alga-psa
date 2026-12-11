@@ -62,7 +62,7 @@ describe('ApiSearchController.search', () => {
     expect(mocks.runAppSearch).not.toHaveBeenCalled();
   });
 
-  it('parses query params and delegates to runAppSearch with the authenticated user', async () => {
+  it('parses query params and delegates to runAppSearch with the full authenticated context', async () => {
     const controller = new ApiSearchController();
     const user = { user_id: 'u1', tenant: 'tenant-1', user_type: 'internal' };
     const req = new NextRequest(
@@ -71,7 +71,14 @@ describe('ApiSearchController.search', () => {
     );
 
     vi.spyOn(controller as any, 'authenticate').mockResolvedValue(
-      Object.assign(req, { context: { tenant: 'tenant-1', user } }),
+      Object.assign(req, {
+        context: {
+          tenant: 'tenant-1',
+          user,
+          apiKeyId: 'key-1',
+          viaPrincipalUserId: 'svc-1',
+        },
+      }),
     );
 
     const searchResult = {
@@ -89,7 +96,7 @@ describe('ApiSearchController.search', () => {
     expect(mocks.runAppSearch).toHaveBeenCalledWith(
       { fake: 'knex' },
       'tenant-1',
-      user,
+      { user, apiKeyId: 'key-1', viaPrincipalUserId: 'svc-1' },
       { query: 'laptop', types: ['ticket', 'project'], limit: 5, sort: 'recent' },
     );
   });

@@ -16,12 +16,11 @@ import {
 } from '../chat/registry/apiRegistry.schema';
 import { runRegistrySearch, type RegistrySearchHit } from '@alga-psa/agent-tooling/registry/searchResult';
 import { verifyResultVisibility } from '@alga-psa/search/acl';
-import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
+import { buildAuthorizedSearchIndex } from '@alga-psa/search/authorizedRelation';
+import { filterSearchableTypes, resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
 import {
-  countSearchMatches,
-  countSearchMatchesByType,
   encodeSearchCursor,
-  runSearchQuery,
+  runSearchPage,
 } from '@alga-psa/search/query';
 import { SEARCH_OBJECT_TYPES, type IUserWithRoles, type SearchObjectType } from '@alga-psa/types';
 import { TemporaryApiKeyService } from './temporaryApiKeyService';
@@ -1213,6 +1212,8 @@ export class ChatCompletionsService {
     tenantId?: string;
     userId?: string;
     currentUser?: Record<string, unknown>;
+    apiKeyId?: string | null;
+    viaPrincipalUserId?: string | null;
   }) {
     const query = typeof args.query === 'string' ? args.query.trim() : '';
     if (!query) {
@@ -1230,7 +1231,7 @@ export class ChatCompletionsService {
           typeof value === 'string' && (SEARCH_OBJECT_TYPES as readonly string[]).includes(value),
         )
       : [];
-    const allowedTypes = requestedTypes.length > 0 ? requestedTypes : [...SEARCH_OBJECT_TYPES];
+    const candidateTypes = requestedTypes.length > 0 ? requestedTypes : [...SEARCH_OBJECT_TYPES];
     const limit = Math.max(
       1,
       Math.min(
@@ -1252,39 +1253,38 @@ export class ChatCompletionsService {
           return { error: 'Unable to search business data without a matching authenticated user.' };
         }
 
-        const principal = await resolveSearchPrincipal(knex, tenantId, currentUser as unknown as IUserWithRoles);
-        const [hits, totalCount, countsByType] = await Promise.all([
-          runSearchQuery({
-            knex,
-            tenant: tenantId,
-            query,
-            allowedTypes,
-            limit: limit + 1,
-            cursor,
-            sort,
-            includeSnippets: true,
-            acl: principal,
-          }),
-          countSearchMatches({
-            knex,
-            tenant: tenantId,
-            query,
-            allowedTypes,
-            acl: principal,
-          }),
-          countSearchMatchesByType({
-            knex,
-            tenant: tenantId,
-            query,
-            allowedTypes,
-            acl: principal,
-          }),
-        ]);
+        const principal = await resolveSearchPrincipal(knex, tenantId, {
+          user: currentUser as unknown as IUserWithRoles,
+          apiKeyId: context.apiKeyId ?? null,
+          viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+        });
+        const permittedTypes = filterSearchableTypes(candidateTypes, principal);
+        const authorized = await buildAuthorizedSearchIndex({
+          knex,
+          tenant: tenantId,
+          query,
+          allowedTypes: permittedTypes,
+          acl: principal,
+        });
+
+        const { hits, countsByType } = await runSearchPage({
+          knex,
+          tenant: tenantId,
+          query,
+          allowedTypes: authorized.allowedTypes,
+          limit: limit + 1,
+          cursor,
+          sort,
+          includeSnippets: true,
+          acl: principal,
+          searchIndex: authorized.searchIndex,
+        });
 
         const visible = await verifyResultVisibility(knex, principal, hits);
         const pageHits = visible.slice(0, limit);
         const last = pageHits[pageHits.length - 1];
         const nextCursor = visible.length > limit && last ? encodeSearchCursor(last) : undefined;
+        const totalCount = Object.values(countsByType).reduce((sum, count) => sum + count, 0);
 
         return {
           query,

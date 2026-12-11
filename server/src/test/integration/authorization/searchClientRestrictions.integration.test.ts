@@ -13,6 +13,7 @@
  *    narrowed principal from resolveSearchPrincipal.
  */
 import { randomUUID } from 'node:crypto';
+import { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { TestContext } from '../../../../test-utils/testContext';
@@ -20,11 +21,15 @@ import { createClient, createUser } from '../../../../test-utils/testDataFactory
 
 const dbMocks = vi.hoisted(() => ({ knex: undefined as unknown }));
 
-// The re-index job opens its own tenant connection; in the test it must be the suite database.
+// The re-index job and REST search controller open tenant connections; in the test they must use the suite database.
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   return { ...actual, createTenantKnex: async () => ({ knex: dbMocks.knex, tenant: undefined }) };
 });
+
+vi.mock('../../../lib/db/db', () => ({
+  getConnection: async () => dbMocks.knex,
+}));
 
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import {
@@ -33,12 +38,14 @@ import {
   publishBundleRevision,
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
-import { resolveClientAccess, resolveSearchPrincipal, runAppSearch } from '@alga-psa/search/runAppSearch';
+import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authorization/assetReadAuthorization';
+import { resolveClientAccess, resolveSearchPrincipal, runAppSearch, runAppTypeaheadSearch } from '@alga-psa/search/runAppSearch';
 import { aclPredicateSql } from '@alga-psa/search/acl';
 import { getIndexer } from '@alga-psa/search';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import type { IUserWithRoles, SearchObjectType } from '@alga-psa/types';
+import { SEARCH_OBJECT_TYPES, type IUserWithRoles, type SearchObjectType } from '@alga-psa/types';
 import { searchClientScopeReindexHandler } from '../../../lib/jobs/handlers/searchClientScopeReindexHandler';
+import { ApiSearchController } from '../../../lib/api/controllers/ApiSearchController';
 
 const helpers = TestContext.createHelpers();
 const HOOK_TIMEOUT = 900_000;
@@ -47,9 +54,22 @@ const TERM = 'zorblaxsearchterm';
 const SEARCH_PERMISSIONS = [
   ['client', 'read'],
   ['contact', 'read'],
+  ['user', 'read'],
   ['ticket', 'read'],
+  ['project', 'read'],
+  ['asset', 'read'],
+  ['sales_order', 'read'],
+  ['purchase_order', 'read'],
+  ['inventory', 'read'],
+  ['invoice', 'read'],
+  ['contract', 'read'],
   ['interaction', 'read'],
   ['document', 'read'],
+  ['kb', 'read'],
+  ['service_catalog', 'read'],
+  ['service_request', 'read'],
+  ['workflow_task', 'read'],
+  ['user_schedule', 'read'],
   ['time', 'read'],
 ] as const;
 const ALL_TYPES: SearchObjectType[] = ['client', 'contact', 'ticket', 'interaction', 'document', 'time_entry'];
@@ -288,8 +308,6 @@ describe('search respects client and board restrictions (T018)', () => {
         ['document', s.documentId],
         ['time_entry', s.timeEntryId],
       ] as const) {
-        // Tickets were scoped by their indexer before S17; the legacy rows above cleared it, but the job only owns the five new types.
-        if (type === 'ticket') continue;
         expect(once).toContain(`${type}:${id}:${s.clientId}`);
       }
     }
@@ -424,5 +442,443 @@ describe('search respects client and board restrictions (T018)', () => {
     }
     expect(statements).toHaveLength(1);
     expect(statements[0]).not.toMatch(/from "clients"/i);
+  }, HOOK_TIMEOUT);
+
+  it('T002 hides unassigned (NULL-scope) and other-client assets under a selected-clients asset bundle and agrees with canonical asset read', async () => {
+    const assetTerm = 'assetscopetestterm';
+    const assetAId = randomUUID();
+    const assetBId = randomUUID();
+    const unassignedIndexAssetId = randomUUID();
+
+    await insertRow('assets', {
+      asset_id: assetAId,
+      asset_tag: `TAG-A-${assetAId.slice(0, 6)}`,
+      name: `${assetTerm} alpha workstation`,
+      serial_number: `SN-A-${assetAId.slice(0, 6)}`,
+      status: 'active',
+      asset_type: 'workstation',
+      client_id: a.clientId,
+      ownership: 'client',
+    });
+    await insertRow('assets', {
+      asset_id: assetBId,
+      asset_tag: `TAG-B-${assetBId.slice(0, 6)}`,
+      name: `${assetTerm} bravo workstation`,
+      serial_number: `SN-B-${assetBId.slice(0, 6)}`,
+      status: 'active',
+      asset_type: 'workstation',
+      client_id: b.clientId,
+      ownership: 'client',
+    });
+
+    const docA = await getIndexer('asset')!.loadOne(db, tenant, assetAId);
+    const docB = await getIndexer('asset')!.loadOne(db, tenant, assetBId);
+    await upsertSearchDoc(db, docA!);
+    await upsertSearchDoc(db, docB!);
+    // Legacy/unassigned asset index row with NULL client_scope_id (previously leaked via NULL_SCOPE_OR_IN_SET).
+    await upsertSearchDoc(db, {
+      tenant,
+      objectType: 'asset',
+      objectId: unassignedIndexAssetId,
+      title: `${assetTerm} unassigned asset`,
+      url: `/msp/assets/${unassignedIndexAssetId}`,
+      acl: { requiredPermission: 'asset:read', clientScopeId: undefined },
+      sourceUpdatedAt: new Date(),
+    });
+    // Also test a real Client-B asset whose index row has a stale NULL client_scope_id.
+    await table('app_search_index').where({ object_type: 'asset', object_id: assetBId }).update({ client_scope_id: null });
+
+    const res = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, assetOnlyUser, { query: assetTerm, types: ['asset'], limit: 50 }),
+    );
+    expect(res.results.map((r) => r.id)).toEqual([assetAId]);
+    expect(res.groups.asset).toBe(1);
+    expect(res.totalCount).toBe(1);
+
+    // Agrees with canonical filterReadableAssets.
+    const assetCtx = await createAssetReadContext(db, tenant, assetOnlyUser);
+    const canonical = await filterReadableAssets(db, tenant, assetCtx, [
+      { asset_id: assetAId, client_id: a.clientId },
+      { asset_id: assetBId, client_id: b.clientId },
+      { asset_id: unassignedIndexAssetId, client_id: null },
+    ]);
+    expect(canonical.map((row) => row.asset_id)).toEqual([assetAId]);
+  }, HOOK_TIMEOUT);
+
+  it('T003 closed bundle naming only ticket read denies every other SEARCH_OBJECT_TYPES entry across full search, typeahead, and REST', async () => {
+    const closedTerm = 'closedbundlealltypesterm';
+    await reindexTickets();
+
+    // Seed an invoice + item + annotation for client A, plus a searchable index row for EVERY SEARCH_OBJECT_TYPES entry.
+    const invoiceId = randomUUID();
+    const invoiceItemId = randomUUID();
+    const invoiceAnnotationId = randomUUID();
+    await insertRow('invoices', {
+      invoice_id: invoiceId,
+      invoice_number: `INV-${invoiceId.slice(0, 8)}`,
+      invoice_date: '2026-01-10',
+      due_date: '2026-02-10',
+      total_amount: 500,
+      subtotal: 500,
+      tax: 0,
+      status: 'draft',
+      is_manual: true,
+      is_prepayment: false,
+      client_id: a.clientId,
+      currency_code: 'USD',
+      invoice_type: 'standard',
+      draft_adjustment_revision: 0,
+    });
+    await insertRow('invoice_items', {
+      item_id: invoiceItemId,
+      invoice_id: invoiceId,
+      description: `${closedTerm} line item`,
+      quantity: 1,
+      unit_price: 500,
+      total_price: 500,
+    });
+    await insertRow('invoice_annotations', {
+      annotation_id: invoiceAnnotationId,
+      invoice_id: invoiceId,
+      user_id: ctx.user.user_id,
+      content: `${closedTerm} annotation`,
+      is_internal: false,
+    });
+
+    // Seed a ticket + public comment on client A that SHOULD match.
+    const allowedTicketId = randomUUID();
+    const allowedCommentId = randomUUID();
+    const threadId = randomUUID();
+    await insertRow('tickets', {
+      ticket_id: allowedTicketId,
+      ticket_number: `CLB-${allowedTicketId.slice(0, 6)}`,
+      title: `${closedTerm} alpha ticket`,
+      client_id: a.clientId,
+      board_id: a.boardId,
+    });
+    await insertRow('comment_threads', {
+      thread_id: threadId,
+      ticket_id: allowedTicketId,
+      root_comment_id: allowedCommentId,
+      is_internal: false,
+      collaboration_audience: 'requester',
+    });
+    await insertRow('comments', {
+      comment_id: allowedCommentId,
+      ticket_id: allowedTicketId,
+      thread_id: threadId,
+      user_id: ctx.user.user_id,
+      note: `${closedTerm} alpha comment`,
+      is_internal: false,
+      is_resolution: false,
+      is_system_generated: false,
+      publish_state: 'published',
+    });
+
+    const ticketDoc = await getIndexer('ticket')!.loadOne(db, tenant, allowedTicketId);
+    const commentDoc = await getIndexer('ticket_comment')!.loadOne(db, tenant, allowedCommentId);
+    const invDoc = await getIndexer('invoice')!.loadOne(db, tenant, invoiceId);
+    const invItemDoc = await getIndexer('invoice_item')!.loadOne(db, tenant, invoiceItemId);
+    const invAnnDoc = await getIndexer('invoice_annotation')!.loadOne(db, tenant, invoiceAnnotationId);
+    for (const d of [ticketDoc, commentDoc, invDoc, invItemDoc, invAnnDoc]) {
+      await upsertSearchDoc(db, d!);
+    }
+
+    // Also seed a matching index row for every remaining SearchObjectType so all 31 types have candidates.
+    const alreadySeeded = new Set<SearchObjectType>(['ticket', 'ticket_comment', 'invoice', 'invoice_item', 'invoice_annotation']);
+    for (const objectType of SEARCH_OBJECT_TYPES) {
+      if (alreadySeeded.has(objectType)) continue;
+      await upsertSearchDoc(db, {
+        tenant,
+        objectType,
+        objectId: randomUUID(),
+        title: `${closedTerm} ${objectType}`,
+        body: `${closedTerm} body ${objectType}`,
+        url: `/msp/test/${objectType}`,
+        acl: { clientScopeId: a.clientId },
+        sourceUpdatedAt: new Date(),
+      });
+    }
+
+    // 1. Full search across ALL 31 types
+    const fullRes = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, closedTicketUser, { query: closedTerm, types: [...SEARCH_OBJECT_TYPES], limit: 100 }),
+    );
+    expect(new Set(fullRes.results.map((r) => r.type))).toEqual(new Set(['ticket', 'ticket_comment']));
+    expect(new Set(fullRes.results.map((r) => r.id))).toEqual(new Set([allowedTicketId, allowedCommentId]));
+    expect(fullRes.totalCount).toBe(2);
+    for (const objectType of SEARCH_OBJECT_TYPES) {
+      if (objectType === 'ticket' || objectType === 'ticket_comment') {
+        expect(fullRes.groups[objectType]).toBe(1);
+      } else {
+        expect(fullRes.groups[objectType], `closed bundle must zero count for ${objectType}`).toBe(0);
+      }
+    }
+
+    // 2. Typeahead across ALL 31 types
+    const typeaheadRes = await runWithTenant(tenant, () =>
+      runAppTypeaheadSearch(db, tenant, closedTicketUser, { query: closedTerm, types: [...SEARCH_OBJECT_TYPES] }),
+    );
+    expect(new Set(typeaheadRes.results.map((r) => r.id))).toEqual(new Set([allowedTicketId, allowedCommentId]));
+    expect(typeaheadRes.totalCount).toBe(2);
+
+    // 3. REST GET /api/v1/search across ALL 31 types
+    const controller = new ApiSearchController();
+    const restReq = new NextRequest(
+      `http://localhost:3000/api/v1/search?query=${encodeURIComponent(closedTerm)}&types=${SEARCH_OBJECT_TYPES.join(',')}&limit=100`,
+      { headers: { 'x-api-key': 'test-key' } },
+    );
+    vi.spyOn(controller as any, 'authenticate').mockResolvedValue(
+      Object.assign(restReq, { context: { tenant, user: closedTicketUser, apiKeyId: null, viaPrincipalUserId: null } }),
+    );
+    const restResponse = await controller.search()(restReq);
+    expect(restResponse.status).toBe(200);
+    const restBody = await restResponse.json();
+    expect(new Set(restBody.data.results.map((r: any) => r.id))).toEqual(new Set([allowedTicketId, allowedCommentId]));
+    expect(restBody.data.groups.invoice).toBe(0);
+    expect(restBody.data.groups.invoice_item).toBe(0);
+    expect(restBody.data.groups.invoice_annotation).toBe(0);
+    expect(restBody.data.totalCount).toBe(2);
+  }, HOOK_TIMEOUT);
+
+  it('T006 & T016 portal user finds own client/contact (including location/city), interaction, time_entry, document, schedule_entry after backfill and never client B', async () => {
+    const portalTerm = 'portalscopeterm';
+    const cityA = 'alphapolisunique';
+    const cityB = 'bravopolisunique';
+
+    // Create portal user for Client A with client-flagged permissions for the tested types.
+    const portalUserId = await createUser(db, tenant, { first_name: 'PortalAlpha', user_type: 'client' });
+    const portalRoleId = randomUUID();
+    await insertRow('roles', { role_id: portalRoleId, role_name: 'portal-scope-role', msp: false, client: true });
+    for (const [resource, action] of [
+      ['client', 'read'],
+      ['contact', 'read'],
+      ['interaction', 'read'],
+      ['time', 'read'],
+      ['document', 'read'],
+      ['user_schedule', 'read'],
+    ] as const) {
+      const pid = randomUUID();
+      await insertRow('permissions', { permission_id: pid, resource, action, msp: false, client: true });
+      await insertRow('role_permissions', { role_id: portalRoleId, permission_id: pid });
+    }
+    await insertRow('user_roles', { user_id: portalUserId, role_id: portalRoleId });
+    const portalRow = await table('users').where({ user_id: portalUserId }).first();
+    const portalUser = { ...portalRow, clientId: a.clientId, contact_id: a.contactId, roles: [{ role_id: portalRoleId }] } as unknown as IUserWithRoles;
+
+    // Seed locations + contact_locations for Client A & Client B contacts (T016).
+    const locAId = randomUUID();
+    const locBId = randomUUID();
+    await insertRow('client_locations', {
+      location_id: locAId,
+      client_id: a.clientId,
+      location_name: `${portalTerm} Alpha HQ`,
+      address_line1: '100 Alpha Way',
+      city: cityA,
+      country_code: 'US',
+      country_name: 'United States',
+    });
+    await insertRow('client_locations', {
+      location_id: locBId,
+      client_id: b.clientId,
+      location_name: `${portalTerm} Bravo HQ`,
+      address_line1: '200 Bravo Way',
+      city: cityB,
+      country_code: 'US',
+      country_name: 'United States',
+    });
+    await insertRow('contact_locations', { contact_name_id: a.contactId, location_id: locAId, is_primary: true });
+    await insertRow('contact_locations', { contact_name_id: b.contactId, location_id: locBId, is_primary: true });
+
+    // Make documents client-visible for portal read check.
+    await table('documents').whereIn('document_id', [a.documentId, b.documentId]).update({ is_client_visible: true });
+
+    // Seed time entries owned by portalUser so ownership doesn't mask client scope.
+    const portalTimeA = randomUUID();
+    const portalTimeB = randomUUID();
+    for (const [entryId, ticketId, label] of [
+      [portalTimeA, a.ticketId, 'alpha'],
+      [portalTimeB, b.ticketId, 'bravo'],
+    ] as const) {
+      await insertRow('time_entries', {
+        entry_id: entryId,
+        user_id: portalUserId,
+        work_item_id: ticketId,
+        work_item_type: 'ticket',
+        start_time: new Date('2026-01-06T09:00:00Z'),
+        end_time: new Date('2026-01-06T10:00:00Z'),
+        work_date: '2026-01-06',
+        work_timezone: 'UTC',
+        notes: `${TERM} ${label} portal time`,
+      });
+    }
+
+    // Seed schedule entries tied to Client A & Client B tickets (F006) assigned to portalUser.
+    const schedA = randomUUID();
+    const schedB = randomUUID();
+    for (const [entryId, ticketId, label] of [
+      [schedA, a.ticketId, 'alpha'],
+      [schedB, b.ticketId, 'bravo'],
+    ] as const) {
+      await insertRow('schedule_entries', {
+        entry_id: entryId,
+        title: `${TERM} ${label} schedule`,
+        work_item_id: ticketId,
+        work_item_type: 'ticket',
+        scheduled_start: new Date('2026-01-06T09:00:00Z'),
+        scheduled_end: new Date('2026-01-06T10:00:00Z'),
+        status: 'scheduled',
+        is_private: false,
+        is_all_day: false,
+      });
+      await insertRow('schedule_entry_assignees', { entry_id: entryId, user_id: portalUserId });
+    }
+
+    // Index all as legacy (NULL client_scope_id) first.
+    await indexAsLegacy('contact', a.contactId);
+    await indexAsLegacy('contact', b.contactId);
+    await indexAsLegacy('time_entry', portalTimeA);
+    await indexAsLegacy('time_entry', portalTimeB);
+    await indexAsLegacy('schedule_entry', schedA);
+    await indexAsLegacy('schedule_entry', schedB);
+
+    const portalTypes: SearchObjectType[] = ['client', 'contact', 'interaction', 'time_entry', 'document', 'schedule_entry'];
+
+    // Before backfill: legacy NULL-scope rows are hidden (fail closed).
+    const beforeBackfill = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: TERM, types: portalTypes, limit: 100 }),
+    );
+    expect(beforeBackfill.results).toEqual([]);
+    expect(beforeBackfill.totalCount).toBe(0);
+
+    // Run backfill once, verify idempotency on second run.
+    await reindex();
+    const afterFirst = await scopes();
+    expect(afterFirst).toContain(`schedule_entry:${schedA}:${a.clientId}`);
+    expect(afterFirst).toContain(`schedule_entry:${schedB}:${b.clientId}`);
+    await reindex();
+    expect(await scopes()).toEqual(afterFirst);
+
+    // After backfill: portal user finds ONLY Client A records across all 6 types.
+    const afterBackfill = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: TERM, types: portalTypes, limit: 100 }),
+    );
+    const seenIds = new Set(afterBackfill.results.map((r) => r.id));
+    for (const id of [a.clientId, a.contactId, a.interactionId, portalTimeA, a.documentId, schedA]) {
+      expect(seenIds.has(id), `portal user should see Client A record ${id}`).toBe(true);
+    }
+    for (const id of [b.clientId, b.contactId, b.interactionId, portalTimeB, b.documentId, schedB]) {
+      expect(seenIds.has(id), `portal user must NOT see Client B record ${id}`).toBe(false);
+    }
+    expect(afterBackfill.totalCount).toBe(afterBackfill.results.length);
+
+    // T016: Client A portal user searching Client B's contact name or location/city gets 0 hits and 0 counts;
+    // searching Client A's location/city finds Client A's contact.
+    const cityASearch = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: cityA, types: ['contact'], limit: 50 }),
+    );
+    expect(cityASearch.results.map((r) => r.id)).toEqual([a.contactId]);
+    expect(cityASearch.groups.contact).toBe(1);
+
+    const cityBSearch = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: cityB, types: ['contact'], limit: 50 }),
+    );
+    expect(cityBSearch.results).toEqual([]);
+    expect(cityBSearch.groups.contact).toBe(0);
+    expect(cityBSearch.totalCount).toBe(0);
+
+    const bravoNameSearch = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: 'bravo contact', types: ['contact'], limit: 50 }),
+    );
+    expect(bravoNameSearch.results).toEqual([]);
+    expect(bravoNameSearch.groups.contact).toBe(0);
+  }, HOOK_TIMEOUT);
+
+  it('T008 excludes project_task_comment for client-portal principals while internal users still find task comments', async () => {
+    const taskCommentTerm = 'internalmsptaskcommentsecret';
+    const projectAId = randomUUID();
+    const phaseAId = randomUUID();
+    const taskAId = randomUUID();
+    const commentAId = randomUUID();
+    const threadAId = randomUUID();
+
+    const existingProjStatus = await table('statuses').where({ status_type: 'project' }).first<{ status_id: string }>('status_id');
+    const projectStatusId = existingProjStatus?.status_id ?? randomUUID();
+    if (!existingProjStatus) {
+      await insertRow('statuses', {
+        status_id: projectStatusId,
+        name: `Active-${projectStatusId.slice(0, 6)}`,
+        status_type: 'project',
+        order_number: 999,
+      });
+    }
+
+    await insertRow('projects', {
+      project_id: projectAId,
+      project_number: `PRJ-${projectAId.slice(0, 6)}`,
+      project_name: 'Alpha Migration Project',
+      status: projectStatusId,
+      wbs_code: `WBS-${projectAId.slice(0, 8)}`,
+      client_id: a.clientId,
+    });
+    await insertRow('project_phases', {
+      phase_id: phaseAId,
+      project_id: projectAId,
+      phase_name: 'Phase 1',
+      status: 'active',
+      order_number: 1,
+      wbs_code: '1.1',
+    });
+    await insertRow('project_tasks', {
+      task_id: taskAId,
+      phase_id: phaseAId,
+      task_name: 'Cutover Task',
+      wbs_code: '1.1.1',
+      task_type_key: 'task',
+    });
+    await insertRow('comment_threads', {
+      thread_id: threadAId,
+      project_task_id: taskAId,
+      root_comment_id: commentAId,
+      is_internal: true,
+    });
+    await insertRow('project_task_comments', {
+      task_comment_id: commentAId,
+      task_id: taskAId,
+      thread_id: threadAId,
+      user_id: ctx.user.user_id,
+      author_type: 'internal',
+      note: `${taskCommentTerm} internal MSP discussion`,
+      markdown_content: `${taskCommentTerm} internal MSP discussion`,
+    });
+
+    const doc = await getIndexer('project_task_comment')!.loadOne(db, tenant, commentAId);
+    expect(doc).not.toBeNull();
+    await upsertSearchDoc(db, doc!);
+
+    // Seed portal user with project:read for Client A.
+    const portalUserId = await createUser(db, tenant, { first_name: 'PortalProj', user_type: 'client' });
+    const portalRoleId = randomUUID();
+    const permId = randomUUID();
+    await insertRow('roles', { role_id: portalRoleId, role_name: 'portal-proj-role', msp: false, client: true });
+    await insertRow('permissions', { permission_id: permId, resource: 'project', action: 'read', msp: false, client: true });
+    await insertRow('role_permissions', { role_id: portalRoleId, permission_id: permId });
+    await insertRow('user_roles', { user_id: portalUserId, role_id: portalRoleId });
+    const portalRow = await table('users').where({ user_id: portalUserId }).first();
+    const portalUser = { ...portalRow, clientId: a.clientId, contact_id: a.contactId, roles: [{ role_id: portalRoleId }] } as unknown as IUserWithRoles;
+
+    const portalRes = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: taskCommentTerm, types: ['project_task_comment'], limit: 20 }),
+    );
+    expect(portalRes.results).toEqual([]);
+    expect(portalRes.groups.project_task_comment).toBe(0);
+    expect(portalRes.totalCount).toBe(0);
+
+    // Internal user with project:read still finds the task comment.
+    const internalRes = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, unrestrictedUser, { query: taskCommentTerm, types: ['project_task_comment'], limit: 20 }),
+    );
+    expect(internalRes.results.map((r) => r.id)).toEqual([commentAId]);
+    expect(internalRes.groups.project_task_comment).toBe(1);
   }, HOOK_TIMEOUT);
 });

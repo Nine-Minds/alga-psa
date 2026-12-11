@@ -12,6 +12,8 @@ export default defineConfig({
   entry: [
     'src/index.ts',
     'src/acl.ts',
+    'src/policy.ts',
+    'src/authorizedRelation.ts',
     'src/normalize.ts',
     'src/query.ts',
     'src/runAppSearch.ts',
