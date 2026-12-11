@@ -1037,7 +1037,9 @@ describe('telephony link-to-ticket', () => {
       await expect(placeYeastarCall({ phoneNumber: '(555) 123-4567', ticketId: 'ticket-1' }))
         .resolves.toEqual({ success: true });
 
-      expect(dialYeastarMock).toHaveBeenCalledWith('tenant-1', { caller: '1000', callee: '+15551234567' });
+      // Bare digits, like the 3CX path: a PBX outbound route matches digit
+      // patterns, not a leading `+`.
+      expect(dialYeastarMock).toHaveBeenCalledWith('tenant-1', { caller: '1000', callee: '15551234567' });
       expect(callIntents).toHaveLength(1);
       // provider_user_id is the Alga user id for a PBX provider: that is what
       // the 30012 mapper resolves from the dialing extension, so the call-end

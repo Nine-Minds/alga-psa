@@ -1222,7 +1222,11 @@ export const placeYeastarCall = withAuth(async (
 
   try {
     const ee = await import('@alga-psa/ee-yeastar/lib');
-    await ee.dialYeastarCall(tenant, { caller: yeastar.extension, callee: destination });
+    // `call/dial` places the call as if the extension dialled it, so the callee
+    // goes through the PBX outbound route, which matches digit patterns. Send
+    // bare digits, like the 3CX path above: a leading `+` is not something a
+    // dial plan matches by default.
+    await ee.dialYeastarCall(tenant, { caller: yeastar.extension, callee: destination.replace(/^\+/, '') });
     return { success: true };
   } catch (error) {
     const message =

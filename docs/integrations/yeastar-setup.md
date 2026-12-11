@@ -117,6 +117,12 @@ the same board, status and priority defaults as the other telephony providers.
 | A recording on a call-end event | A `recording` artifact on the call, downloaded through `recording/download`. An unreachable PBX is retried on a widening backoff for six hours after the call; the call itself stays intact and the artifact then settles as unavailable. |
 | — | **Call via Yeastar** on phone numbers, which dials `call/dial` from the user's own extension. Dialing from a ticket attributes the resulting call to that ticket. |
 
+The dialled number is sent as bare digits (`15551234567`, not `+15551234567`),
+because `call/dial` places the call as if the extension had dialled it and the
+PBX outbound route matches digit patterns. If your outbound routes expect a
+prefix (a leading `9`, say), add it to the route's dial pattern rather than to
+the numbers stored in AlgaPSA.
+
 ## Disconnecting
 
 **Remove** in the PBX API section deletes both stored secrets (client secret and

@@ -184,19 +184,19 @@ describe('Yeastar emulator — Open API', () => {
       await fetch(api('/call/dial', tokenValue), {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...UA },
-        body: JSON.stringify({ caller: '1000', callee: '+15551230000' }),
+        body: JSON.stringify({ caller: '1000', callee: '15551230000' }),
       })
     ).json();
     expect(dialed.errcode).toBe(0);
     expect(await state('dials')).toEqual([
-      expect.objectContaining({ caller: '1000', callee: '+15551230000' }),
+      expect.objectContaining({ caller: '1000', callee: '15551230000' }),
     ]);
 
     const refused = await (
       await fetch(api('/call/dial', tokenValue), {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...UA },
-        body: JSON.stringify({ caller: '9999', callee: '+15551230000' }),
+        body: JSON.stringify({ caller: '9999', callee: '15551230000' }),
       })
     ).json();
     expect(refused.errcode).not.toBe(0);
