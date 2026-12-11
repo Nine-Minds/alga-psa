@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { PullError } from '../src/framework';
 import {
   closePullSqlConnection,
+  installStrictTrustOverride,
   openPullSqlSession,
   pullSqlDriverConfig,
   readKeysetBatches,
@@ -238,6 +239,142 @@ describe('keyset batching', () => {
       statement: () => ({ sql: 'SELECT 1' }),
       onBatch: () => undefined,
     })).rejects.toThrowError(/cancelled/);
+  });
+});
+
+/**
+ * The certificate opt-in, in the mode the form offers first.
+ *
+ * The driver reads `trustServerCertificate` only where it negotiates
+ * encryption; a `strict` connection's TLS is established by its own
+ * `wrapWithTls`, which passes no `rejectUnauthorized`, so Node verified and the
+ * toggle did nothing — against the self-signed certificate an on-prem SQL
+ * Server generates for itself, which is the whole reason the toggle exists.
+ * These cases pin the handshake this module makes instead, and the tripwire
+ * that catches a driver upgrade moving the method out from under it.
+ */
+describe('a strict connection told to accept an unprovable certificate', () => {
+  /** A TLS socket that answers one event, asynchronously, as a real one does. */
+  const fakeTlsSocket = (settle: 'secureConnect' | 'error' | 'none', error?: Error) => {
+    const listeners = new Map<string, Array<(thrown?: Error) => void>>();
+    const socket = {
+      destroyed: false,
+      once(event: string, listener: (thrown?: Error) => void) {
+        listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+        return socket;
+      },
+      removeListener(event: string, listener: (thrown?: Error) => void) {
+        listeners.set(event, (listeners.get(event) ?? []).filter((other) => other !== listener));
+        return socket;
+      },
+      destroy() { socket.destroyed = true; },
+      emit(event: string, thrown?: Error) {
+        for (const listener of [...(listeners.get(event) ?? [])]) listener(thrown);
+      },
+      start() {
+        if (settle === 'none') return;
+        setImmediate(() => socket.emit(settle, error));
+      },
+    };
+    return socket;
+  };
+
+  /** A driver connection with the method the override replaces. */
+  const fakeDriverConnection = () => ({
+    wrapWithTls: async () => { throw new Error('the driver\'s own handshake, which verifies'); },
+  });
+
+  const wrap = (connection: { wrapWithTls?: unknown }, socket: unknown, signal?: AbortSignal) =>
+    (connection.wrapWithTls as (socket: unknown, signal?: AbortSignal) => Promise<unknown>)(socket, signal);
+
+  it('makes the handshake itself, with verification off', async () => {
+    const connection = fakeDriverConnection();
+    const plain = { kind: 'the pinned socket' };
+    const encrypted = fakeTlsSocket('secureConnect');
+    const asked: Array<Record<string, unknown>> = [];
+
+    expect(installStrictTrustOverride(connection, settings({ trustServerCertificate: true }), {
+      tlsConnect: (options) => {
+        asked.push(options);
+        encrypted.start();
+        return encrypted;
+      },
+    })).toBe(true);
+
+    await expect(wrap(connection, plain)).resolves.toBe(encrypted);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({
+      // The opt-in, doing what the toggle says it does.
+      rejectUnauthorized: false,
+      // Still TDS 8.0, over the socket the address policy pinned.
+      ALPNProtocols: ['tds/8.0'],
+      socket: plain,
+      host: 'cw.example.com',
+      servername: 'cw.example.com',
+    });
+    expect(asked[0].secureOptions).toEqual(expect.any(Number));
+  });
+
+  it('sends no server name when the operator typed an address', async () => {
+    const connection = fakeDriverConnection();
+    const encrypted = fakeTlsSocket('secureConnect');
+    const asked: Array<Record<string, unknown>> = [];
+    installStrictTrustOverride(connection, { host: '203.0.113.9' }, {
+      tlsConnect: (options) => { asked.push(options); encrypted.start(); return encrypted; },
+    });
+    await wrap(connection, {});
+    expect(asked[0].servername).toBe('');
+  });
+
+  it('fails the handshake, and the socket with it, when TLS cannot be established', async () => {
+    const connection = fakeDriverConnection();
+    const encrypted = fakeTlsSocket('error', new Error('wrong version number'));
+    installStrictTrustOverride(connection, settings({ trustServerCertificate: true }), {
+      tlsConnect: () => { encrypted.start(); return encrypted; },
+    });
+    await expect(wrap(connection, {})).rejects.toThrowError(/wrong version number/);
+    expect(encrypted.destroyed).toBe(true);
+  });
+
+  it('gives up when the pull is cancelled mid-handshake', async () => {
+    const connection = fakeDriverConnection();
+    const encrypted = fakeTlsSocket('none');
+    const controller = new AbortController();
+    installStrictTrustOverride(connection, settings({ trustServerCertificate: true }), {
+      tlsConnect: () => encrypted,
+    });
+    const handshake = wrap(connection, {}, controller.signal);
+    // After the override has had a turn, so the abort arrives at a listener.
+    await new Promise((resolve) => setImmediate(resolve));
+    controller.abort(new Error('the pull was cancelled'));
+    await expect(handshake).rejects.toThrowError(/cancelled/);
+    expect(encrypted.destroyed).toBe(true);
+  });
+
+  it('refuses a driver with no handshake to replace rather than claim it waived verification', () => {
+    expect(installStrictTrustOverride({}, settings({ trustServerCertificate: true }))).toBe(false);
+  });
+
+  it('still has a handshake to replace in the installed driver', async () => {
+    // The tripwire: if an upgrade moves or renames this, a strict connection
+    // that opted in would be refused with a message saying so, and this case
+    // says where to look.
+    const tedious = await import('tedious');
+    expect(typeof (tedious.Connection.prototype as unknown as { wrapWithTls?: unknown }).wrapWithTls)
+      .toBe('function');
+  });
+
+  it('installs without disturbing a connection that will fail anyway', async () => {
+    // Through the real session opener and the real driver: the override is
+    // installed before `connect()`, and what comes back is the connection
+    // failure, not a refusal to try.
+    const error = await openPullSqlSession({
+      settings: settings({ host: '10.0.0.42', port: 1, trustServerCertificate: true }),
+      policy: { allowPrivateAddresses: true },
+      connectTimeoutMs: 250,
+    }).catch((thrown) => thrown) as PullError;
+    expect(error).toBeInstanceOf(PullError);
+    expect(error.code).not.toBe('source_tls_failed');
   });
 });
 

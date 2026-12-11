@@ -21,7 +21,9 @@
  * TLS is not optional (FR35). `strict` is TDS 8.0, which cloud-hosted
  * ConnectWise requires; `mandatory` is negotiated encryption. Trusting an
  * unverified certificate is an explicit choice on the connection, recorded in
- * its summary and shown as a warning on the job.
+ * its summary and shown as a warning on the job — and honoured in both modes,
+ * which for `strict` means `installStrictTrustOverride` makes the handshake the
+ * driver would otherwise make with a verification it has no flag to turn off.
  */
 import net from 'node:net';
 import { UnsafeUrlError, type LookupFn } from '@alga-psa/core/net/safeFetch';
@@ -123,6 +125,16 @@ export const openPullSqlSession: PullSqlOpener = async (options) => {
     },
   });
 
+  // On a strict connection the driver ignores the certificate opt-in, so this
+  // session makes that handshake itself — or refuses, rather than connect while
+  // the job claims verification was waived.
+  if (settings.encryption === 'strict' && settings.trustServerCertificate
+    && !installStrictTrustOverride(connection as unknown as TlsWrappingConnection, settings)) {
+    throw new PullError('source_tls_failed',
+      'This installation\'s SQL Server driver cannot be asked to accept an unverified certificate on a '
+      + 'strict (TDS 8.0) connection. Choose negotiated encryption on the connection instead.');
+  }
+
   await new Promise<void>((resolve, reject) => {
     connection.once('connect', (error?: Error) => (error
       ? reject(translateSqlFailure(error, settings, resolved.address))
@@ -206,6 +218,8 @@ export function pullSqlDriverConfig(
       // what Azure-hosted SQL Server requires. 'mandatory' is the negotiated
       // encryption older servers offer — never no encryption at all (FR35).
       encrypt: settings.encryption === 'strict' ? 'strict' : true,
+      // Read by the driver on the negotiated path only; a strict connection's
+      // handshake is `installStrictTrustOverride`'s to make.
       trustServerCertificate: settings.trustServerCertificate,
       // FR47: this session reads, and says so to the server.
       readOnlyIntent: true,
@@ -218,6 +232,95 @@ export function pullSqlDriverConfig(
       rowCollectionOnRequestCompletion: false,
     },
   };
+}
+
+/** Only what the certificate opt-in needs of a driver connection. */
+export interface TlsWrappingConnection {
+  /** `tedious`' own strict handshake, the method this replaces. */
+  wrapWithTls?: unknown;
+}
+
+/** Enough of a TLS socket to await its handshake; the driver's type is dynamic. */
+interface TlsSocketLike {
+  once(event: string, listener: (error?: Error) => void): unknown;
+  removeListener(event: string, listener: (error?: Error) => void): unknown;
+  destroy(): void;
+}
+
+export type TlsConnectFn = (options: Record<string, unknown>) => TlsSocketLike;
+
+/**
+ * Make the certificate opt-in mean something on a strict connection.
+ *
+ * `tedious` honours `trustServerCertificate` only where it negotiates
+ * encryption after the prelogin: there it builds `rejectUnauthorized` from the
+ * flag. A `strict` connection is TLS *before* the prelogin, established by the
+ * driver's own `wrapWithTls`, and that `tls.connect` call passes no
+ * `rejectUnauthorized` at all — so Node verifies, and the opt-in is silently
+ * ignored (the same in the installed 19.2.2 and in 20.4.4, so there is no
+ * version to upgrade to). An on-prem SQL Server's auto-generated certificate is
+ * self-signed, which made the mode the form offers first the one mode in which
+ * "accept a certificate this server cannot prove" could not be accepted — and
+ * the job then said it had been.
+ *
+ * So this connection makes that handshake: the driver's own options, down to
+ * the empty-fragment workaround older servers need, plus the verification the
+ * operator asked to do without. Assigned to the instance, which is what
+ * `connectOnPort` calls it on; a driver that no longer has the method to
+ * replace returns false here and is refused rather than connected, so `strict`
+ * plus the opt-in either waives verification or says it could not.
+ */
+export function installStrictTrustOverride(
+  connection: TlsWrappingConnection,
+  settings: Pick<PullSqlConnectionSettings, 'host'>,
+  deps: { tlsConnect?: TlsConnectFn } = {},
+): boolean {
+  if (typeof connection.wrapWithTls !== 'function') return false;
+  connection.wrapWithTls = async (socket: net.Socket, signal?: AbortSignal): Promise<TlsSocketLike> => {
+    const connect = deps.tlsConnect
+      ?? ((await import('node:tls')).connect as unknown as TlsConnectFn);
+    const { constants } = await import('node:crypto');
+    return new Promise<TlsSocketLike>((resolve, reject) => {
+      if (signal?.aborted === true) {
+        reject(signal.reason instanceof Error ? signal.reason : new Error('The connection was cancelled'));
+        return;
+      }
+      const encrypted = connect({
+        host: settings.host,
+        socket,
+        ALPNProtocols: ['tds/8.0'],
+        // What the driver sends: the name as typed, and nothing when the
+        // operator typed an address, which no certificate has a name for.
+        servername: net.isIP(settings.host) ? '' : settings.host,
+        // The opt-in, finally doing what it says.
+        rejectUnauthorized: false,
+        // The driver's own secure context sets this: older SQL Server instances
+        // on older Windows trip over OpenSSL's BEAST workaround, and a browser
+        // exploit is not this connection's problem.
+        secureOptions: constants.SSL_OP_DONT_INSERT_EMPTY_FRAGMENTS,
+      });
+      const done = (error?: Error): void => {
+        encrypted.removeListener('error', onError);
+        encrypted.removeListener('secureConnect', onConnect);
+        signal?.removeEventListener('abort', onAbort);
+        if (!error) {
+          resolve(encrypted);
+          return;
+        }
+        encrypted.destroy();
+        reject(error);
+      };
+      const onError = (error?: Error): void => done(error ?? new Error('The encrypted connection failed'));
+      const onConnect = (): void => done();
+      const onAbort = (): void => done(
+        signal?.reason instanceof Error ? signal.reason : new Error('The connection was cancelled'),
+      );
+      encrypted.once('error', onError);
+      encrypted.once('secureConnect', onConnect);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  };
+  return true;
 }
 
 /** How long a teardown may take before the pull stops waiting for it. */
