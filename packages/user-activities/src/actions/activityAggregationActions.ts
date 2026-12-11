@@ -661,6 +661,9 @@ function toIsoOrNull(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+const HIDDEN_PROJECT_TASK_STATUS = 'Hidden';
+const UNKNOWN_PROJECT_TASK_STATUS = 'Unknown';
+
 export async function fetchProjectActivities(
   userId: string,
   tenantId: string,
@@ -695,7 +698,7 @@ export async function fetchProjectActivities(
     const clientIdsByTask = new Map(tasks.map(({ task, clientId }: any) => [task.task_id, clientId]));
     const priorityIdsByTask = new Map(tasks.map(({ task }: any) => [task.task_id, task.priority_id]));
     const taskTagsHiddenByTask = new Map(tasks.map(({ task, taskTagsHidden }: any) => [task.task_id, Boolean(taskTagsHidden)]));
-    const activities: ProjectTaskActivity[] = tasks.map(({ task, projectName, projectIsClosed, phaseName, statusName, statusColor, isClosed, priorityName, priorityColor }: any): ProjectTaskActivity => {
+    const activities: ProjectTaskActivity[] = tasks.map(({ task, projectName, projectIsClosed, phaseName, statusName, statusColor, isClosed, priorityName, priorityColor, statusHidden }: any): ProjectTaskActivity => {
       // Map priority from project task to ActivityPriority
       let priority: ActivityPriority;
       switch (priorityName?.toLowerCase()) {
@@ -717,7 +720,9 @@ export async function fetchProjectActivities(
         title: task.task_name,
         description: task.description || undefined,
         type: ActivityType.PROJECT_TASK,
-        status: statusName || 'To Do', // Use the status name from standard_statuses
+        status: statusHidden
+          ? HIDDEN_PROJECT_TASK_STATUS
+          : (statusName || UNKNOWN_PROJECT_TASK_STATUS),
         statusColor: statusColor || '#3b82f6', // Use the blue color for consistency
         // A task is effectively closed when its own status is closed OR its project is closed.
         isClosed: Boolean(isClosed) || Boolean(projectIsClosed),

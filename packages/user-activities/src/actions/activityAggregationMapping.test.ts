@@ -177,6 +177,7 @@ beforeEach(() => {
       const row = rowsRef.value.find((candidate) => candidate.task_id === taskId);
       return { task: row, projectName: row?.project_name, projectIsClosed: row?.project_is_closed, phaseName: row?.phase_name,
         statusName: authorizationMode.value === 'redacted' ? null : row?.status_name, isClosed: row?.is_closed, priorityName: row?.priority_name, priorityColor: row?.priority_color,
+        statusHidden: authorizationMode.value === 'redacted',
         taskTagsHidden: Boolean(taskTagsHiddenRef.value[taskId]),
         ...(authorizationMode.value === 'redacted' ? { task: { ...row, task_name: 'Project task', description: null, wbs_code: null, project_status_mapping_id: null }, phaseName: 'Project phase' } : {}) };
     }).filter((entry) => entry.task));
@@ -204,12 +205,27 @@ describe('fetchProjectActivities mapping', () => {
     });
   });
 
-  it('falls back to a default status when the task has none', async () => {
+  it('shows a neutral unknown label when the task genuinely has no status', async () => {
     setRows([projectTaskRow({ status_name: null })]);
 
     const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, { user_id: 'reader-1', user_type: 'internal' } as any);
 
-    expect(activity.status).toBe('To Do');
+    expect(activity.status).toBe('Unknown');
+    expect(activity.status).not.toBe('To Do');
+  });
+
+  it('shows a neutral hidden indicator for a redacted status instead of fabricating "To Do", then restores it', async () => {
+    const reader = { user_id: 'reader-1', user_type: 'internal' } as any;
+    setRows([projectTaskRow({ status_name: 'In Progress' })]);
+
+    authorizationMode.value = 'redacted';
+    const [redacted] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, reader);
+    expect(redacted.status).toBe('Hidden');
+    expect(redacted.status).not.toBe('To Do');
+
+    authorizationMode.value = 'allowed';
+    const [restored] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, reader);
+    expect(restored.status).toBe('In Progress');
   });
 
   it('treats a task in a closed project as closed', async () => {

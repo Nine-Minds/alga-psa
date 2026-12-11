@@ -259,6 +259,30 @@ describe('authorized project task activity projection', () => {
     expect(masked.taskTagsHidden).toBe(true);
   });
 
+  it('reports the task status hidden, including through mapping aliases', async () => {
+    const identities = [{ taskId: 'task-1', projectId: 'project-1' }];
+
+    const [allowed] = await loadAuthorizedProjectTaskActivities(trx, 'tenant-1', reader, identities);
+    expect(allowed.statusHidden).toBe(false);
+
+    for (const redaction of [
+      'project_tasks.status_name',
+      'mapping_id',
+      'project_status_mapping_id',
+      'statusMappingId',
+      'values.project_status_mapping_id',
+    ]) {
+      state.redactedFields = [redaction];
+      const [masked] = await loadAuthorizedProjectTaskActivities(trx, 'tenant-1', reader, identities);
+      expect(masked.statusHidden, redaction).toBe(true);
+      expect(masked, redaction).toMatchObject({ statusName: null, statusColor: null });
+    }
+
+    state.redactedFields = ['task_name'];
+    const [unrelated] = await loadAuthorizedProjectTaskActivities(trx, 'tenant-1', reader, identities);
+    expect(unrelated.statusHidden).toBe(false);
+  });
+
   it('omits identities outside the tenant or authorized project', async () => {
     expect(await loadAuthorizedProjectTaskActivities(trx, 'tenant-2', reader, [
       { taskId: 'task-1', projectId: 'project-1' },

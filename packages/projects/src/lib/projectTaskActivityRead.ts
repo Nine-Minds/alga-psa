@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import type { IUserWithRoles, IProjectTask } from '@alga-psa/types';
 import { loadAuthorizedProjectPhase } from './projectPhaseReadProjection';
-import { loadAuthorizedProjectTasks } from './projectTaskReadProjection';
+import { loadAuthorizedProjectTasks, projectTaskHiddenColumns } from './projectTaskReadProjection';
 import { loadAuthorizedProjectProjections } from './projectReadProjection';
 import { coManagedColumnHidden, coManagedProjectTagsHidden } from '@alga-psa/co-managed/projectFieldMask';
 
@@ -17,6 +17,8 @@ export interface AuthorizedProjectTaskActivity {
   priorityName: string | null;
   priorityColor: string | null;
   statusColor: string | null;
+  /** True when the task's status is redacted, so callers must not present a fabricated status. */
+  statusHidden: boolean;
   /** True when this project's tag collection is redacted, so task-tag membership must not be used as a filter signal. */
   taskTagsHidden: boolean;
 }
@@ -46,6 +48,7 @@ export async function loadAuthorizedProjectTaskActivities(
     const taskIds = taskIdsByProject.get(projectId) ?? [];
     const tasks = await loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields, taskIds);
     const taskTagsHidden = coManagedProjectTagsHidden(redactedFields);
+    const statusHidden = projectTaskHiddenColumns(redactedFields).has('status_name');
     for (const task of tasks) {
       const phase = task.phase_id
         ? await loadAuthorizedProjectPhase(trx, tenant, task.phase_id, redactedFields)
@@ -61,6 +64,7 @@ export async function loadAuthorizedProjectTaskActivities(
         priorityName: task.priority_name ?? null,
         priorityColor: task.priority_color ?? null,
         statusColor: task.status_color ?? null,
+        statusHidden,
         taskTagsHidden,
       });
     }

@@ -15,6 +15,30 @@ function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant:
   return tenantDb(conn, tenant).table(table);
 }
 
+const PROJECT_TASK_SELECTED_FIELDS = [
+  'tenant', 'task_id', 'phase_id', 'task_name', 'description', 'description_rich_text', 'assigned_to',
+  'assigned_team_id', 'estimated_hours', 'actual_hours', 'project_status_mapping_id', 'created_at', 'updated_at',
+  'wbs_code', 'order_key', 'start_date', 'due_date', 'priority_id', 'task_type_key', 'service_id',
+] as const;
+
+// Every selected column participates in masking, including columns without display aliases.
+const PROJECT_TASK_MASK_COLUMNS = {
+  ...Object.fromEntries(PROJECT_TASK_SELECTED_FIELDS.map((field) => [field, []])),
+  ...CO_MANAGED_TASK_COLUMNS,
+};
+
+/**
+ * The task columns a reader's redactions hide. This is the same decision the SQL projection uses to null a
+ * column, including redactions expressed through display aliases and source fields (e.g. a hidden
+ * `project_status_mapping_id` also hides `status_name`).
+ */
+export function projectTaskHiddenColumns(redactedFields: readonly string[]): Set<string> {
+  const effectiveRedactions = coManagedRedactionsWithDependencies(
+    redactedFields, 'project_tasks', CO_MANAGED_TASK_FIELD_DEPENDENCIES, PROJECT_TASK_MASK_COLUMNS,
+  );
+  return coManagedHiddenColumns(effectiveRedactions, 'project_tasks', PROJECT_TASK_MASK_COLUMNS);
+}
+
 export async function loadAuthorizedProjectTasks(
   trx: Knex.Transaction,
   tenant: string,
@@ -30,22 +54,12 @@ export async function loadAuthorizedProjectTasks(
   priority_name: string | null;
   priority_color: string | null;
 }>> {
-  const fields = [
-    'tenant', 'task_id', 'phase_id', 'task_name', 'description', 'description_rich_text', 'assigned_to',
-    'assigned_team_id', 'estimated_hours', 'actual_hours', 'project_status_mapping_id', 'created_at', 'updated_at',
-    'wbs_code', 'order_key', 'start_date', 'due_date', 'priority_id', 'task_type_key', 'service_id',
-  ];
-  // Every selected column participates in masking, including columns without display aliases.
-  const columns = {
-    ...Object.fromEntries(fields.map((field) => [field, []])),
-    ...CO_MANAGED_TASK_COLUMNS,
-  };
   const effectiveRedactions = coManagedRedactionsWithDependencies(
-    redactedFields, 'project_tasks', CO_MANAGED_TASK_FIELD_DEPENDENCIES, columns,
+    redactedFields, 'project_tasks', CO_MANAGED_TASK_FIELD_DEPENDENCIES, PROJECT_TASK_MASK_COLUMNS,
   );
   const mask = coManagedProjectFamilyMask(effectiveRedactions, 'project_task');
   if (mask.dropRow) return [];
-  const hidden = coManagedHiddenColumns(effectiveRedactions, 'project_tasks', columns);
+  const hidden = projectTaskHiddenColumns(redactedFields);
   if (mask.body) {
     hidden.add('description');
     hidden.add('description_rich_text');
@@ -81,7 +95,7 @@ export async function loadAuthorizedProjectTasks(
   if (taskIds) query.whereIn('project_tasks.task_id', taskIds);
   const rows = await query
     .select(
-      ...fields.filter((field) => field !== 'task_name').map((field) => maskColumn(field, field === 'estimated_hours' || field === 'actual_hours' ? 'numeric' :
+      ...PROJECT_TASK_SELECTED_FIELDS.filter((field) => field !== 'task_name').map((field) => maskColumn(field, field === 'estimated_hours' || field === 'actual_hours' ? 'numeric' :
         ['created_at', 'updated_at', 'start_date', 'due_date'].includes(field) ? 'timestamptz' : 'text')),
       taskName,
       'project_phases.project_id as project_id',
