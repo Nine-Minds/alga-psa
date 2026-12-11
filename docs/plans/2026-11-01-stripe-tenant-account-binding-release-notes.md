@@ -6,18 +6,17 @@ The saved credentials are verified and bound to their Stripe account. Existing t
 
 ## Who is affected and how to check before upgrading
 
-A tenant depends on the removed fallback only if it has Stripe payment activity (customer mappings, saved cards, autopay enrollments or open payment links) but no enabled Stripe configuration with its own secret key. Run this read-only check on the application database before upgrading; any tenant it returns must connect its own Stripe account in **Billing settings → Integrations → Payments** first:
+After this change a tenant can take Stripe payments only if it has an enabled Stripe configuration whose own secret key can actually be read. Two kinds of tenant lose payments:
 
-```sql
-SELECT t.tenant,
-       (SELECT count(*) FROM client_payment_customers c WHERE c.tenant = t.tenant AND c.provider_type = 'stripe') AS stripe_customer_mappings,
-       (SELECT count(*) FROM payment_methods m WHERE m.tenant = t.tenant AND m.provider_type = 'stripe' AND NOT m.is_deleted) AS saved_cards
-FROM (SELECT DISTINCT tenant FROM client_payment_customers WHERE provider_type = 'stripe'
-      UNION SELECT DISTINCT tenant FROM payment_methods WHERE provider_type = 'stripe' AND NOT is_deleted) t
-WHERE NOT EXISTS (
-  SELECT 1 FROM payment_provider_configs p
-  WHERE p.tenant = t.tenant AND p.provider_type = 'stripe' AND p.is_enabled AND p.credentials_vault_path IS NOT NULL
-);
+- tenants with Stripe payment activity — customer mappings, active saved cards, enabled auto-pay profiles, or open (active, unexpired) Stripe payment links — and no enabled, readable tenant credentials;
+- tenants whose enabled configuration points at a secret that is missing or unreadable, or that lacks a publishable key. This is checked even when there is no activity yet.
+
+A database query alone cannot find the second kind, because the configuration row only stores a pointer to the secret. Run the read-only audit before upgrading. It reads every tenant's secret through the application's own secret provider (env, filesystem or Vault, as configured) and never prints secret values. From `ee/server`, with the server's database and secret-provider environment:
+
+```bash
+npx tsx scripts/stripe-fallback-continuity-audit.ts --out=stripe-continuity.json
 ```
 
-For the hosted service, a read-only inventory taken on 2026-11-22 found every enabled Stripe configuration (30) holds its own tenant key, each key verifies to a distinct Stripe account, none equals the platform key, and every tenant with saved cards or autopay enrollments (3 tenants, 27 enrollments) has enabled tenant credentials. Two tenants with only historical customer mappings have disabled configurations and no active cards or open links; they are unaffected until they reconnect. Tenants with their own keys are bound to the verified account on first use, so their payments and autopay continue without action.
+The command exits with code 0 when no tenant is at risk and 2 when at least one is. Each at-risk tenant is listed with its credential state (`no-config`, `disabled`, `no-credential-pointer`, `missing-secret`, `secret-read-error` or `missing-publishable-key`) and its activity counts. Every listed tenant must connect its own Stripe account in **Billing settings → Integrations → Payments** before the upgrade, or accept that its payments stop until it does.
+
+For the hosted service, a read-only inventory on 2026-11-22 (before this audit existed) read the secret behind each of the 30 enabled Stripe configurations: all were present and each verified to a distinct Stripe account other than the platform account. Every tenant with saved cards or auto-pay enrollments (3 tenants, 27 enrollments) had enabled tenant credentials. Two tenants with only historical customer mappings had disabled configurations, no active cards and no open links. That inventory did not look for tenants whose only Stripe activity is an open payment link, so run the audit above against the hosted service before rollout. Tenants with their own readable keys are bound to their verified account on first use, so their payments and auto-pay continue without action.
