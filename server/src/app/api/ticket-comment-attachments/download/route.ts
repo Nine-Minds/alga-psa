@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { StorageService } from '@alga-psa/storage/StorageService';
@@ -18,7 +18,7 @@ const cookieName = 'attachment-verification';
  * inside it, so a Bcc recipient is never disclosed.
  */
 function verificationPage(token: string, code = false, message = '', email = '') {
-  return new NextResponse(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Download attachment</title></head><body><main><h1>Download attachment</h1><p>${escape(message || (code ? 'Enter the six-digit code sent to the email address that received the attachment link.' : 'Verify your email to download this attachment. A portal account is not required.'))}</p><form method="post"><input type="hidden" name="token" value="${escape(token)}">${email ? `<input type="hidden" name="email" value="${escape(email)}">` : ''}<input type="hidden" name="action" value="${code ? 'verify' : 'send'}">${code ? '<label for="attachment-code">Email code</label><input id="attachment-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>' : '<label for="attachment-email">Email address</label><input id="attachment-email" name="email" type="email" autocomplete="email">'}<button id="attachment-verify-submit" type="submit">${code ? 'Download' : 'Send verification code'}</button></form></main></body></html>`, { headers: { ...headers, 'Referrer-Policy': 'same-origin', 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" } });
+  return new NextResponse(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Download attachment</title></head><body><main><h1>Download attachment</h1><p>${escape(message || (code ? 'Enter the six-digit code sent to the email address that received the attachment link. If no code arrives within a minute, open the link from your email again to request another.' : 'Verify your email to download this attachment. A portal account is not required.'))}</p><form method="post"><input type="hidden" name="token" value="${escape(token)}">${email ? `<input type="hidden" name="email" value="${escape(email)}">` : ''}<input type="hidden" name="action" value="${code ? 'verify' : 'send'}">${code ? '<label for="attachment-code">Email code</label><input id="attachment-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>' : '<label for="attachment-email">Email address</label><input id="attachment-email" name="email" type="email" autocomplete="email">'}<button id="attachment-verify-submit" type="submit">${code ? 'Download' : 'Send verification code'}</button></form></main></body></html>`, { headers: { ...headers, 'Referrer-Policy': 'same-origin', 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" } });
 }
 const denied = () => new NextResponse('Attachment link is invalid, expired, or no longer available.', { status: 403, headers });
 async function download(document: any, tenant: string) {
@@ -68,21 +68,36 @@ export async function POST(request: NextRequest) {
     // audience admits is sent a code, and a stranger's address typed into the form neither rotates
     // the nonce nor invalidates a code the recipient is about to enter.
     const browser = request.cookies.get(cookieName)?.value || randomBytes(32).toString('base64url');
-    if (authorized) try {
-      await issueAttachmentChallenge(knex, claims, token, secret, async code => {
-        const text = `Your attachment download code is ${code}. It expires in ten minutes. If you did not request it, ignore this email.`;
-        const ticket = await tenantDb(knex, claims.tenant).table('tickets')
-          .where({ ticket_id: claims.ticketId }).first('board_id');
-        const result = await TenantEmailService.getInstance(claims.tenant).sendEmail({
-          mailClass: 'ticket',
-          boardId: ticket?.board_id,
-          tenantId: claims.tenant, to: address,
-          templateProcessor: new StaticTemplateProcessor('Your attachment download code', `<p>${text}</p>`, text),
-        });
-        if (!result.success || result.queued) throw new Error('Verification email could not be sent.');
-      }, Date.now(), address, browser);
-    } catch {
-      // Throttled, or the code email failed: the answer still says nothing about the address.
+    const issueCode = async () => {
+      try {
+        await issueAttachmentChallenge(knex, claims, token, secret, async code => {
+          const text = `Your attachment download code is ${code}. It expires in ten minutes. If you did not request it, ignore this email.`;
+          const ticket = await tenantDb(knex, claims.tenant).table('tickets')
+            .where({ ticket_id: claims.ticketId }).first('board_id');
+          const result = await TenantEmailService.getInstance(claims.tenant).sendEmail({
+            mailClass: 'ticket',
+            boardId: ticket?.board_id,
+            tenantId: claims.tenant, to: address,
+            templateProcessor: new StaticTemplateProcessor('Your attachment download code', `<p>${text}</p>`, text),
+          });
+          if (!result.success || result.queued) throw new Error('Verification email could not be sent.');
+        }, Date.now(), address, browser);
+      } catch {
+        // Throttled, or the code email failed: the answer still says nothing about the address. The
+        // code page says a code that does not arrive within the minute can be requested again,
+        // which is the only signal a throttled recipient can be given without naming the address.
+      }
+    };
+    // Issuing and emailing a code is work only an admitted address causes, so it happens after this
+    // response: how long the answer took must not reveal what its status, body and cookie refuse
+    // to. Outside a request scope — a handler called directly rather than served — `after` throws,
+    // and the work is awaited instead.
+    if (authorized) {
+      try {
+        after(issueCode);
+      } catch {
+        await issueCode();
+      }
     }
     const response = verificationPage(token, true, '', entered);
     response.cookies.set(cookieName, browser, { httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'strict', maxAge: 600, path: '/api/ticket-comment-attachments/download' });

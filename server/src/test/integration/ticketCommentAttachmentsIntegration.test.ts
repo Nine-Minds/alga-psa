@@ -629,8 +629,13 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       // answer "is this address on the message?" on its own. Both answers hand this browser its
       // own nonce back untouched.
       const page = (html: string) => html.replace(/name="email" value="[^"]*"/, 'name="email"');
+      const knownPage = await known.text();
       expect(refused.status).toBe(known.status);
-      expect(page(await refused.text())).toBe(page(await known.text()));
+      expect(page(await refused.text())).toBe(page(knownPage));
+      // A request the throttle turned away is answered by this same page, so the page itself has to
+      // say what to do when no code arrives: the only signal a recipient can be given without
+      // naming the address.
+      expect(knownPage).toContain('open the link from your email again to request another');
       expect(refused.headers.get('set-cookie')).toBe(known.headers.get('set-cookie'));
       expect(known.headers.get('set-cookie')).toContain(`${browserCookie};`);
       expect(codes.has(stranger)).toBe(false);
