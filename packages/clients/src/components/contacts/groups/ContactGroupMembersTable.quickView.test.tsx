@@ -50,6 +50,7 @@ const member: IContactGroupMember = {
   email: 'jane@example.com',
   phone_numbers: [],
   is_inactive: false,
+  added_at: '2026-01-01T00:00:00Z',
 };
 
 describe('ContactGroupMembersTable member links', () => {
