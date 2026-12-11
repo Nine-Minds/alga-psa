@@ -24,7 +24,11 @@ import {
   handleMigrationPrepareJob,
   MigrationPrepareJobData,
 } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
-import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import {
+  handleMigrationPullJob,
+  MigrationPullJobData,
+} from '@alga-psa/jobs/handlers/migrationPullHandler';
+import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -503,6 +507,26 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
+    },
+    registerOpts
+  );
+
+  // AMP migration pull: copying a source system's records into the job's
+  // source files. In Community there is no Temporal worker, so pg-boss runs it
+  // inside this process; the work is streamed and I/O-bound, which is the only
+  // protection that gives (NFR3). Retries are safe and are how a pull resumes:
+  // it continues from its checkpoint and never re-stores a part.
+  JobHandlerRegistry.register<MigrationPullJobData & BaseJobData>(
+    {
+      name: MIGRATION_PULL_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPullJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      // A pull has no total limit of its own (FR25); the idle timeout inside
+      // the handler is what ends one that has stopped making progress. This is
+      // the host's own ceiling, generous enough for a large account.
+      timeoutMs: 12 * 60 * 60 * 1000,
     },
     registerOpts
   );

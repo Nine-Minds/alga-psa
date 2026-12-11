@@ -336,4 +336,57 @@ first, in their own commit:
   database is provisioned for this card, and the modules already have that kind
   of test (`migrationJobCreationRoute.test.ts`, `migrationPrepareHandler.test
   .ts`); the routes, the validation and the writes exercised are the real ones.
-  Recorded here because the plan asked for integration tests.
+  Recorded here because the plan asked for integration tests. The same applies
+  to T010–T014 in C03.
+
+## C03 as built (2026-12-11)
+
+- **No stale-takeover window on the pulling phase.** `migration_prepare` claims
+  `converting` only when the stamp is older than five minutes. A pull cannot:
+  a Temporal retry starts seconds after the attempt that died, and *that retry
+  is how a pull resumes*, so a takeover window would turn every resume into a
+  silent no-op. The claim is the row's state (`connecting` for the check,
+  `pulling` for the copy), the runner guarantees one live attempt per job, and
+  the heartbeat still stamps `updated_at` so an abandoned pull is visible.
+  Written up in the handler so the difference from prepare is not read as an
+  oversight.
+- **CSV assembly is a plain concatenation.** The scratchpad and a comment in
+  `serializePullPart` both said later parts "drop their header" — but the
+  serializer never writes one after part 1. `DropFirstLine` therefore deleted a
+  *data row* from every part after the first; `pullPartAssembly.test.ts` caught
+  it on the first run. Nothing may be dropped on the way back, because a data
+  row that happened to equal the header would go with it.
+- **The JSON envelope is stripped in bytes, not text.** The assembler holds
+  back the last 32 bytes of each part so the closing `] }` never reaches the
+  output. Decoding that tail as UTF-8 would mangle a character split across the
+  boundary, so the trim scans bytes (a continuation byte is never `]`, `}` or
+  whitespace). There is a test with accented text padded to land on it.
+- **Progress, checkpoints and idleness.** Progress is written at most every 5 s
+  and always when a feed finishes; a *checkpoint* is never throttled, since it
+  is what a restart reads. `PULL_IDLE_MS` (15 min with no stored batch) replaces
+  a total time limit, as FR25 asks.
+- **Cancel is a row change**, which the attempt notices on its heartbeat tick,
+  aborts on, and answers by discarding its stored parts. `connecting` and
+  `pull_review` have nothing running and nothing stored, so the state change is
+  the whole of it.
+- **Where the four operator actions live.** `/api/migrations/<jobId>/pull`
+  (`recount`, `start`, `cancel`, `retry`), not server actions, because the
+  browser must receive a *code*: a production build replaces thrown server
+  error text, and the migration UI used to parse those messages. The one read
+  path — the saved-connections list — is a server action, like
+  `listMigrationJobs`. `start` recounts instead of starting when the options
+  have changed since the last count, rather than copying against numbers that
+  no longer describe the selection.
+- **EE wiring.** Native registration beside `migration_prepare`, in
+  `ACTIVITY_RETRYING_JOBS` (a retry is a resume), a 24 h start-to-close with a
+  5-minute heartbeat timeout in `generic-job-workflow.ts`, and the puller
+  package added to the worker's `package.json`, `tsconfig.json` paths and
+  `verify-migration-build.mjs` entries. The server registers the handler for
+  Community's pg-boss only; in Enterprise nothing can reach it, because the
+  server executes forwarded job names only and this one is not forwarded.
+- Commands: `npx -y node@22 node_modules/vitest/vitest.mjs run` in
+  `packages/jobs` (assembly 6, sink 6), `server` (`src/test/unit/migrations/`
+  109 files, 647 tests) and `ee/temporal-workflows`
+  (`migration-apply-forwarding.test.ts`, 10). The four `*.db.test.ts` files in
+  the server folder need a Postgres on 5472 and are skipped here, as no runtime
+  environment is provisioned for this card.

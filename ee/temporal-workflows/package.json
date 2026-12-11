@@ -44,6 +44,7 @@
     "@alga-psa/marketing": "file:../../packages/marketing",
     "@alga-psa/migration-connectors": "file:../../packages/migration-connectors",
     "@alga-psa/migration-sdk": "file:../../packages/migration-sdk",
+    "@alga-psa/migration-sources": "file:../../packages/migration-sources",
     "@alga-psa/migration-spec": "file:../../packages/migration-spec",
     "@alga-psa/search": "file:../../packages/search",
     "@alga-psa/shared": "file:../../shared",

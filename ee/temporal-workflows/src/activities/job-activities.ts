@@ -36,6 +36,7 @@ import {
 // itself happens in a worker thread this handler starts, so the activity thread
 // stays responsive while a large export converts.
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker
@@ -50,6 +51,7 @@ const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
+const MIGRATION_PULL_JOB = 'migration_pull';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
@@ -73,6 +75,10 @@ const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
   MIGRATION_PREPARE_JOB,
   MIGRATION_APPLY_JOB,
+  // A pull rethrows only what another attempt could get further with, and a
+  // retry is how it resumes: it continues from its checkpoint and re-downloads
+  // nothing already stored (FR24).
+  MIGRATION_PULL_JOB,
 ]);
 
 // Configure logger
@@ -366,6 +372,36 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
   } catch (error) {
     logger.error('Failed to register migration prepare handler', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+  // AMP pulling is native for the same reason preparation is, and one more:
+  // the connection target is the operator's, so a pull is outbound traffic to
+  // a customer-named address. It leaves from this worker, never from a web pod
+  // (FR23/NFR2), which is also why the addresses the operator allowlists are
+  // the worker's. The activity heartbeats with the checkpoint, so a lost worker
+  // is detected promptly and the retry resumes from it.
+  try {
+    selfTenantedJobHandlers.add(MIGRATION_PULL_JOB);
+    registerJobHandlerForActivities(MIGRATION_PULL_JOB, async (jobId, data) => {
+      const activity = Context.current();
+      logNativeMigration(activity, 'handleMigrationPullJob', jobId);
+      const heartbeat = () => {
+        try { activity.heartbeat({ migrationJobId: data.migrationJobId, phase: data.phase ?? 'check' }); }
+        catch { /* the activity is gone; the handler's own cancellation watch ends it */ }
+      };
+      heartbeat();
+      const timer = setInterval(heartbeat, 30_000);
+      timer.unref();
+      try {
+        await handleMigrationPullJob(jobId, data as never);
+      } finally {
+        clearInterval(timer);
+      }
+    });
+  } catch (error) {
+    logger.error('Failed to register migration pull handler', {
       error: error instanceof Error ? error.message : String(error),
     });
     throw error;

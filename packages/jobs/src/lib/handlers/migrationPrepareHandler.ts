@@ -57,6 +57,11 @@ import {
   type MigrationFailureCode,
 } from '../migrations/migrationFailure';
 import { downloadMigrationSources } from '../migrations/migrationSourceFiles';
+import {
+  assemblePullFeed,
+  groupPullParts,
+  isPullPartName,
+} from '../migrations/pullPartAssembly';
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
 import { packageDigest } from '../migrations/packageFile';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
@@ -372,11 +377,17 @@ async function conversionFor(
   // the uploaded file names, and the set is re-checked here: the files were
   // validated at job creation, but the job row is what this attempt reads.
   const rows = await uploadedNames(fileIds);
-  const validated = (sourceType === 'connectwise-psa-csv' ? validateConnectWiseFiles : validateMspManagerFiles)(
-    rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null },
-  );
-  const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
-  await downloadMigrationSources(requests, directory);
+  const validate = sourceType === 'connectwise-psa-csv' ? validateConnectWiseFiles : validateMspManagerFiles;
+  if (rows.some((row) => isPullPartName(row.name))) {
+    // A pulled job's sources are the part objects a pull stored (FR22), so the
+    // feed the connector reads is the assembly of its parts. The file set is
+    // validated by feed name, with each feed's size the sum of its parts.
+    await assemblePulledSources(rows, directory, validate);
+  } else {
+    const validated = validate(rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null });
+    const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
+    await downloadMigrationSources(requests, directory);
+  }
   return {
     kind: 'connector',
     connector: sourceType,
@@ -384,6 +395,49 @@ async function conversionFor(
     outputPath,
     namespace: mspManagerImportNamespace(tenant, job.source_account_key ?? 'default'),
   };
+}
+
+/**
+ * Write a pulled job's part objects into `directory` as the feed files the
+ * connector expects, streaming (FR22/FR5).
+ *
+ * The file set is checked the same way an upload's is — by the connector's own
+ * allowlist — but on the feed names the parts assemble to, so a pull that
+ * stored four parts of `TicketsView.json` satisfies the same rule as one
+ * uploaded file of that name. Nothing is held in memory: each part is streamed
+ * out of storage and through the envelope-stripping transform into the open
+ * feed file.
+ */
+async function assemblePulledSources(
+  rows: readonly { fileId: string; name: string; size: number }[],
+  directory: string,
+  validate: typeof validateMspManagerFiles,
+): Promise<void> {
+  const grouped = groupPullParts(rows.map((row) => ({
+    name: row.name,
+    open: async () => {
+      const storage = new StorageService();
+      try {
+        return await storage.getFileReadStream(row.fileId);
+      } catch (error) {
+        throw new ConversionWorkerError('source_missing',
+          `A pulled part of this import is no longer stored (${row.name}): ${error instanceof Error ? error.message : String(error)}`);
+      }
+    },
+  })));
+
+  const feeds = [...grouped.entries()].map(([feedFile, parts]) => ({
+    name: feedFile,
+    size: parts.reduce((total, part) => total + (rows.find((row) => row.name === part.name)?.size ?? 0), 0),
+  }));
+  validate(feeds, { maxTotalBytes: null });
+
+  for (const [feedFile, parts] of grouped) {
+    const assembled = await assemblePullFeed(feedFile, parts, directory);
+    logger.info('[migration_prepare] assembled a pulled feed', {
+      feed: assembled.name, parts: assembled.parts, bytes: assembled.bytes,
+    });
+  }
 }
 
 /** The uploaded name and size behind each file id, in the job's order. */

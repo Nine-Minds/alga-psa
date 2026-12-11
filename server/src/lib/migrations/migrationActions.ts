@@ -18,6 +18,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
+import { listSourceConnections } from './sourceConnections';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
@@ -42,6 +43,7 @@ import {
   type MigrationPullOptionsRecord,
   type MigrationPullProgress,
   type MigrationSkipProvenance,
+  type MigrationSourceConnectionSummary,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
@@ -120,6 +122,22 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
     );
 
   return jobs.map((job) => toSummary(job, entities));
+}
+
+/**
+ * The operator's saved connections to source systems (FR13), for the list and
+ * for **Pull again**. Never a secret: the summary is the non-secret half of a
+ * connection and there is no read path to the credential at all.
+ *
+ * A read action, like `listMigrationJobs`; the four things that *change* a pull
+ * go through `/api/migrations/<jobId>/pull` instead, because those have to
+ * return a failure code the browser can translate and a production build
+ * replaces thrown server error text.
+ */
+export async function listMigrationSourceConnections(): Promise<MigrationSourceConnectionSummary[]> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return listSourceConnections(knex, tenant);
 }
 
 /**

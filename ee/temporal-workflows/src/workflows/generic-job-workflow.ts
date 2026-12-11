@@ -158,6 +158,19 @@ const migrationPrepareActivities = proxyActivities<{
   },
 });
 
+// A pull has no total limit of its own (FR25): a 500,000-record account at the
+// rate one real source answered is most of a day, and the idle timeout inside
+// the handler is what ends a pull that has stopped making progress. The
+// activity therefore gets a generous start-to-close and heartbeats with its
+// checkpoint, so a lost worker is noticed in minutes rather than hours and the
+// retry resumes from the last stored batch instead of starting over.
+const MIGRATION_PULL_JOB = 'migration_pull';
+const migrationPullActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '24h',
+  heartbeatTimeout: '5m',
+  retry: { maximumAttempts: 4, initialInterval: '30s', maximumInterval: '5m', backoffCoefficient: 2 },
+});
+
 // Apply resumes committed records through its identity ledger. Heartbeats
 // detect a lost worker promptly; the workflow budget covers all three attempts.
 const MIGRATION_APPLY_JOB = 'migration_apply';
@@ -293,9 +306,11 @@ export async function genericJobWorkflow(
       ? kbArticleImportActivities
       : jobName === MIGRATION_PREPARE_JOB
         ? migrationPrepareActivities
-        : jobName === MIGRATION_APPLY_JOB
-          ? migrationApplyActivities
-          : activities;
+        : jobName === MIGRATION_PULL_JOB
+          ? migrationPullActivities
+          : jobName === MIGRATION_APPLY_JOB
+            ? migrationApplyActivities
+            : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

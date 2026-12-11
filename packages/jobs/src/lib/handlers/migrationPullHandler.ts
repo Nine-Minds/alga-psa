@@ -1,0 +1,490 @@
+/**
+ * `migration_pull` — copying a source system's records into a job's source
+ * files, off the web process.
+ *
+ * Two phases, one handler. The first authenticates and counts (`check`) and
+ * stops in `pull_review`, because filtering by board needs the list of boards
+ * and that only exists after connecting; the review step is also where the
+ * selection is compared with what conversion can take (FR26). The second,
+ * scheduled when the operator starts the pull, streams every feed into object
+ * storage as ordered part objects and hands the job to `migration_prepare` —
+ * the same hand-off an upload makes, so everything after this point is the
+ * existing path.
+ *
+ * It lives in `@alga-psa/jobs` for the same reason `migration_prepare` does:
+ * the Temporal worker runs it natively and cannot load the Next server tree
+ * (FR23/NFR2). In Community there is no worker, so pg-boss runs it inside the
+ * server process; the work is streamed and I/O-bound, which is the only
+ * protection there (NFR3).
+ *
+ * The credential is read from the tenant secret provider on every attempt
+ * (FR15) and never enters a job row, a job payload, a log line or an error
+ * message (FR18).
+ */
+import type { Knex } from 'knex';
+import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import {
+  PullError,
+  createRedactingLogger,
+  normalizePullOptions,
+  pullSecretValues,
+  requirePuller,
+  scrubSecrets,
+  type PullCheckpoint,
+  type PullContext,
+  type PullFeedProgress,
+  type PullOptions,
+  type ValidatedPullConnection,
+} from '@alga-psa/migration-sources';
+import { getJobRunner } from '../jobRunnerAccessor';
+import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '../migrations/migrationJobNames';
+import { isMigrationFailureCode, type MigrationFailureCode } from '../migrations/migrationFailure';
+import { resolvePullConnection } from '../migrations/pullConnections';
+import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
+import { pullReviewProgress } from '../migrations/pullReview';
+import type {
+  MigrationPullFeedStatus,
+  MigrationPullProgress,
+} from '../migrations/types';
+
+export interface MigrationPullJobData extends Record<string, unknown> {
+  tenantId: string;
+  userId: string;
+  migrationJobId: string;
+  /** `check` counts and stops for the operator; `pull` copies. */
+  phase?: 'check' | 'pull';
+}
+
+/** How often a live attempt stamps the row, so an abandoned one is visible. */
+export const PULL_HEARTBEAT_MS = 30 * 1000;
+
+/**
+ * Nothing stored for this long and the pull is given up on (FR25). A pull has
+ * no total limit — a 500,000-record account takes most of a day — so this
+ * replaces one: progress, not duration, is what says it is still working.
+ */
+export const PULL_IDLE_MS = 15 * 60 * 1000;
+
+/** Progress is written at most this often; a batch is reported every page. */
+export const PULL_PROGRESS_WRITE_MS = 5 * 1000;
+
+/** A second pull for the same tenant waits this long and asks again (NFR5). */
+export const PULL_TENANT_BUSY_DEFER_MS = 60 * 1000;
+
+interface MigrationPullJobRow {
+  migration_job_id: string;
+  state: string;
+  owner_user_id: string;
+  source_type: string | null;
+  source_origin: string | null;
+  source_connection_id: string | null;
+  pull_options: unknown;
+  pull_progress: unknown;
+}
+
+export async function handleMigrationPullJob(jobId: string, data: MigrationPullJobData): Promise<void> {
+  const { tenantId, migrationJobId, userId } = data ?? ({} as MigrationPullJobData);
+  const phase = data?.phase === 'pull' ? 'pull' : 'check';
+  if (!tenantId) throw new Error('tenantId is required in job payload');
+  if (!migrationJobId) throw new Error('migrationJobId is required in job payload');
+  if (!userId) throw new Error('userId is required in job payload');
+
+  await runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex(tenantId);
+    const db = () => tenantDb(knex, tenantId);
+    const job: MigrationPullJobRow | undefined = await db()
+      .table('migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .first();
+    if (!job) throw new Error(`Migration job ${migrationJobId} was not found for tenant ${tenantId}`);
+    if (job.source_origin !== 'pull' || !job.source_connection_id) {
+      logger.warn('[migration_pull] job does not pull from a connection', {
+        tenant: tenantId, migrationJobId, origin: job.source_origin,
+      });
+      return;
+    }
+
+    const claimable = phase === 'check' ? ['connecting'] : ['pulling'];
+    if (!claimable.includes(job.state)) {
+      // The operator cancelled, or this delivery is a duplicate of one that
+      // already moved the job on. Either way there is nothing to do, and
+      // nothing to fail.
+      logger.info('[migration_pull] nothing to do', { tenant: tenantId, migrationJobId, phase, state: job.state });
+      return;
+    }
+
+    // One pull per tenant (NFR5): a second waits rather than competing for the
+    // source's rate limit and the host's sockets.
+    if (phase === 'pull' && await anotherPullIsRunning(knex, tenantId, migrationJobId)) {
+      await deferPull(tenantId, userId, migrationJobId);
+      return;
+    }
+
+    /**
+     * The claim is the row's state, stamped by the heartbeat below. There is
+     * deliberately no stale-takeover window on the pulling phase, unlike
+     * `migration_prepare`: the job runner already runs one attempt of a job at
+     * a time, and a window long enough to outlive a worker restart would make
+     * a legitimate Temporal retry — which starts seconds later and is how a
+     * pull resumes — a silent no-op.
+     */
+    await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      failure_code: null,
+      error: null,
+      updated_at: knex.fn.now(),
+    });
+
+    const heartbeat = setInterval(() => {
+      void db().table('migration_jobs')
+        .where({ migration_job_id: migrationJobId })
+        .whereIn('state', ['connecting', 'pulling'])
+        .update({ updated_at: knex.fn.now() })
+        .catch((error: unknown) => {
+          logger.warn('[migration_pull] could not stamp the claim', { tenant: tenantId, migrationJobId, error });
+        });
+    }, PULL_HEARTBEAT_MS);
+    heartbeat.unref?.();
+
+    const controller = new AbortController();
+    /** A cancel from the job page is a row change; the attempt watches for it (FR28). */
+    const cancellation = setInterval(() => {
+      void db().table('migration_jobs').where({ migration_job_id: migrationJobId }).first('state')
+        .then((row: { state?: string } | undefined) => {
+          if (row?.state === 'cancelled') controller.abort();
+        })
+        .catch(() => undefined);
+    }, PULL_HEARTBEAT_MS);
+    cancellation.unref?.();
+
+    let connection: ValidatedPullConnection | null = null;
+    let sink: PullStorageSink | null = null;
+    try {
+      const puller = requirePuller(String(job.source_type));
+      const options = normalizePullOptions(puller.options, parsePullOptions(job.pull_options));
+      // Read afresh, this attempt, from the provider: a Temporal retry and a
+      // Try again days later both need it, and a connection the operator has
+      // since removed fails as exactly that (FR15/FR17).
+      ({ connection } = await resolvePullConnection(knex, tenantId, job.source_connection_id, puller.fields));
+      const secrets = pullSecretValues(connection);
+      const progress = parsePullProgress(job.pull_progress);
+      const context = pullContext({
+        knex, tenant: tenantId, migrationJobId, secrets, controller, progress,
+      });
+
+      if (phase === 'check') {
+        const checked = await puller.check(connection, options, context);
+        await db().table('migration_jobs')
+          .where({ migration_job_id: migrationJobId, state: 'connecting' })
+          .update({
+            state: 'pull_review',
+            pull_progress: JSON.stringify(pullReviewProgress(puller.feeds, checked, progress)),
+            updated_at: knex.fn.now(),
+          });
+        logger.info('[migration_pull] checked', {
+          tenant: tenantId, migrationJobId, feeds: checked.feeds.length,
+          boards: checked.boards?.length ?? 0, unreadable: checked.unreadable?.length ?? 0,
+        });
+        return;
+      }
+
+      sink = new PullStorageSink({
+        tenant: tenantId,
+        userId,
+        migrationJobId,
+        existing: progress?.storedParts ?? [],
+      });
+      const idle = watchForIdleness(context, controller);
+      let result;
+      try {
+        result = await puller.pull(connection, options, sink, context);
+      } finally {
+        idle.stop();
+      }
+
+      if (controller.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
+      const parts = sink.storedParts();
+      await completePull(knex, tenantId, userId, migrationJobId, parts, result.feeds, context, result.address ?? null);
+      logger.info('[migration_pull] pulled', {
+        tenant: tenantId, migrationJobId, feeds: result.feeds.length, parts: parts.length,
+        records: result.feeds.reduce((total, feed) => total + feed.records, 0),
+      });
+    } catch (error) {
+      const cancelled = await isCancelled(knex, tenantId, migrationJobId);
+      if (cancelled) {
+        // Nothing the operator cancelled is kept: the parts go, and the job
+        // stays `cancelled` rather than becoming a failure they did not cause.
+        await sink?.discard();
+        await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+          pull_progress: JSON.stringify({
+            ...(parsePullProgress(job.pull_progress) ?? { phase: 'failed', feeds: [] }),
+            phase: 'failed',
+            storedParts: [],
+            finishedAt: new Date().toISOString(),
+          }),
+          updated_at: knex.fn.now(),
+        });
+        logger.info('[migration_pull] cancelled; stored parts removed', { tenant: tenantId, migrationJobId });
+        return;
+      }
+      const secrets = connection ? pullSecretValues(connection) : [];
+      await failPull(knex, tenantId, migrationJobId, error, secrets, sink?.storedParts() ?? []);
+      logger.error('[migration_pull] failed', {
+        tenant: tenantId, migrationJobId, phase,
+        failureCode: pullFailureCode(error),
+        error: scrubSecrets(error instanceof Error ? error.message : String(error), secrets),
+      });
+      // Only a failure another attempt could get further with is reported to
+      // the runner; the attempt resumes from the checkpoint (FR24).
+      if (error instanceof PullError && error.retryable) throw error;
+    } finally {
+      clearInterval(heartbeat);
+      clearInterval(cancellation);
+    }
+  });
+}
+
+/** Hand the job back for later, unclaimed, when the tenant is already pulling. */
+async function deferPull(tenantId: string, userId: string, migrationJobId: string): Promise<void> {
+  const runner = await getJobRunner();
+  await runner.scheduleJobAt(MIGRATION_PULL_JOB, {
+    tenantId,
+    userId,
+    migrationJobId,
+    phase: 'pull',
+    metadata: { user_id: userId, migrationJobId },
+  }, new Date(Date.now() + PULL_TENANT_BUSY_DEFER_MS));
+  logger.info('[migration_pull] tenant already pulling; deferred', {
+    tenant: tenantId, migrationJobId, deferredMs: PULL_TENANT_BUSY_DEFER_MS,
+  });
+}
+
+async function anotherPullIsRunning(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
+  const row = await tenantDb(knex, tenant)
+    .table('migration_jobs')
+    .where({ state: 'pulling' })
+    .whereNot({ migration_job_id: migrationJobId })
+    .first('migration_job_id');
+  return Boolean(row);
+}
+
+async function isCancelled(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
+  const row = await tenantDb(knex, tenant)
+    .table('migration_jobs')
+    .where({ migration_job_id: migrationJobId })
+    .first('state');
+  return row?.state === 'cancelled';
+}
+
+interface PullContextOptions {
+  knex: Knex;
+  tenant: string;
+  migrationJobId: string;
+  secrets: readonly string[];
+  controller: AbortController;
+  progress: MigrationPullProgress | null;
+}
+
+/**
+ * What the puller is given: a signal, a logger that cannot print a credential,
+ * a checkpoint store on the job row, and a throttled progress callback.
+ */
+function pullContext(options: PullContextOptions): PullContext & { lastStoredAt: () => number } {
+  const { knex, tenant, migrationJobId, secrets, controller } = options;
+  const db = () => tenantDb(knex, tenant);
+  let progress: MigrationPullProgress = options.progress
+    ? { ...options.progress, phase: 'pulling', startedAt: options.progress.startedAt ?? new Date().toISOString() }
+    : { phase: 'pulling', feeds: [], startedAt: new Date().toISOString() };
+  let lastWrite = 0;
+  let lastStoredAt = Date.now();
+
+  const write = async (force: boolean): Promise<void> => {
+    const now = Date.now();
+    if (!force && now - lastWrite < PULL_PROGRESS_WRITE_MS) return;
+    lastWrite = now;
+    await db().table('migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .whereIn('state', ['connecting', 'pulling'])
+      .update({ pull_progress: JSON.stringify(progress), updated_at: knex.fn.now() })
+      .catch((error: unknown) => {
+        logger.warn('[migration_pull] could not write progress', { tenant, migrationJobId, error });
+      });
+  };
+
+  return {
+    signal: controller.signal,
+    logger: createRedactingLogger(secrets, {
+      info: (message, fields) => logger.info(message, { tenant, migrationJobId, ...fields }),
+      warn: (message, fields) => logger.warn(message, { tenant, migrationJobId, ...fields }),
+      error: (message, fields) => logger.error(message, { tenant, migrationJobId, ...fields }),
+    }),
+    checkpoints: {
+      load: async () => {
+        const row = await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).first('pull_progress');
+        return parsePullProgress(row?.pull_progress)?.checkpoint ?? null;
+      },
+      save: async (checkpoint: PullCheckpoint) => {
+        progress = { ...progress, checkpoint };
+        // A checkpoint is the one thing that must not be throttled away: it is
+        // what a restart reads.
+        await write(true);
+      },
+    },
+    onProgress: async (feed: PullFeedProgress) => {
+      const feeds = [...progress.feeds];
+      const index = feeds.findIndex((candidate) => candidate.feed === feed.feed);
+      const existing: MigrationPullFeedStatus | undefined = index >= 0 ? feeds[index] : undefined;
+      if (feed.received > (existing?.received ?? 0)) lastStoredAt = Date.now();
+      const updated: MigrationPullFeedStatus = {
+        feed: feed.feed,
+        fileName: feed.fileName,
+        atSource: feed.atSource ?? existing?.atSource ?? null,
+        selected: feed.selected ?? existing?.selected ?? null,
+        received: feed.received,
+        parts: feed.parts,
+        state: feed.state,
+      };
+      if (index >= 0) feeds[index] = updated;
+      else feeds.push(updated);
+      progress = { ...progress, feeds };
+      await write(feed.state === 'stored');
+    },
+    lastStoredAt: () => lastStoredAt,
+  };
+}
+
+/** Abort a pull that has stored nothing for the idle period (FR25). */
+function watchForIdleness(
+  context: { lastStoredAt: () => number },
+  controller: AbortController,
+): { stop: () => void } {
+  const timer = setInterval(() => {
+    if (Date.now() - context.lastStoredAt() > PULL_IDLE_MS) controller.abort();
+  }, Math.min(PULL_IDLE_MS, 60 * 1000));
+  timer.unref?.();
+  return { stop: () => clearInterval(timer) };
+}
+
+/**
+ * The hand-off (FR29): the stored parts become the job's source files, the
+ * state becomes `uploaded`, and `migration_prepare` is scheduled. From here a
+ * pulled job and an uploaded one are the same job.
+ */
+async function completePull(
+  knex: Knex,
+  tenant: string,
+  userId: string,
+  migrationJobId: string,
+  parts: readonly StoredPullPart[],
+  feeds: readonly { feed: string; fileName: string; records: number; parts: number }[],
+  context: PullContext,
+  address: string | null,
+): Promise<void> {
+  const db = () => tenantDb(knex, tenant);
+  const row = await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).first('pull_progress');
+  const progress = parsePullProgress(row?.pull_progress) ?? { phase: 'pulling' as const, feeds: [] };
+  const stored: MigrationPullProgress = {
+    ...progress,
+    phase: 'stored',
+    feeds: progress.feeds.map((feed) => {
+      const finished = feeds.find((candidate) => candidate.feed === feed.feed);
+      return finished
+        ? { ...feed, received: finished.records, parts: finished.parts, state: 'stored' as const }
+        : feed;
+    }),
+    storedParts: [...parts],
+    checkpoint: null,
+    ...(address ? { addresses: [address] } : {}),
+    finishedAt: new Date().toISOString(),
+  };
+  await db().table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: 'pulling' })
+    .update({
+      state: 'uploaded',
+      source_file_ids: JSON.stringify(parts.map((part) => part.fileId)),
+      pull_progress: JSON.stringify(stored),
+      updated_at: knex.fn.now(),
+    });
+
+  try {
+    const runner = await getJobRunner();
+    await runner.scheduleJob(MIGRATION_PREPARE_JOB, {
+      tenantId: tenant,
+      userId,
+      migrationJobId,
+      metadata: { user_id: userId, migrationJobId },
+    });
+  } catch (error) {
+    context.logger.error('[migration_pull] could not schedule preparation', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    await db().table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'uploaded' })
+      .update({
+        state: 'failed',
+        failure_code: 'scheduling_failed' satisfies MigrationFailureCode,
+        error: 'The pulled files could not be handed to conversion',
+        updated_at: knex.fn.now(),
+      });
+    throw error;
+  }
+}
+
+async function failPull(
+  knex: Knex,
+  tenant: string,
+  migrationJobId: string,
+  error: unknown,
+  secrets: readonly string[],
+  parts: readonly StoredPullPart[],
+): Promise<void> {
+  const db = () => tenantDb(knex, tenant);
+  const row = await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).first('pull_progress');
+  const progress = parsePullProgress(row?.pull_progress) ?? { phase: 'failed' as const, feeds: [] };
+  const address = error instanceof PullError ? error.address : null;
+  // A source error is where a credential most often reappears, so the message
+  // is scrubbed before it is stored and before it is logged (FR18).
+  const message = scrubSecrets(error instanceof Error ? error.message : String(error), secrets).slice(0, 2000);
+  await db().table('migration_jobs')
+    .where({ migration_job_id: migrationJobId })
+    .whereIn('state', ['connecting', 'pulling'])
+    .update({
+      state: 'failed',
+      failure_code: pullFailureCode(error),
+      error: message,
+      pull_progress: JSON.stringify({
+        ...progress,
+        phase: 'failed',
+        storedParts: [...parts],
+        ...(address ? { failedFromAddress: address } : {}),
+        finishedAt: new Date().toISOString(),
+      }),
+      completed_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    })
+    .catch((updateError: unknown) => {
+      logger.error('[migration_pull] could not record the failure', { tenant, migrationJobId, updateError });
+    });
+}
+
+function pullFailureCode(error: unknown): MigrationFailureCode {
+  if (error instanceof PullError && isMigrationFailureCode(error.code)) return error.code;
+  return 'source_pull_failed';
+}
+
+function parsePullOptions(raw: unknown): PullOptions {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const options = value as { since?: unknown; excludeBoards?: unknown };
+  return {
+    since: typeof options.since === 'string' ? options.since : null,
+    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
+  };
+}
+
+export function parsePullProgress(raw: unknown): MigrationPullProgress | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const progress = value as MigrationPullProgress;
+  return { ...progress, feeds: Array.isArray(progress.feeds) ? progress.feeds : [] };
+}

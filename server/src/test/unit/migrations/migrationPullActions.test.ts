@@ -1,0 +1,242 @@
+/**
+ * T010 (the operator's half) — the four pull actions, driven through
+ * `/api/migrations/<jobId>/pull`.
+ *
+ * The decisions under test are the ones an operator meets: changing the options
+ * recounts rather than starting against numbers that no longer apply; a
+ * selection above the conversion limits cannot be started and says so with a
+ * code; cancel works in all three pull states; and **Try again** resumes a pull
+ * that had stored something and re-checks one that had not.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hoisted = vi.hoisted(() => ({
+  job: {} as Record<string, unknown>,
+  connection: {} as Record<string, unknown>,
+  updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
+  scheduled: [] as Array<[string, Record<string, unknown>]>,
+  hasPermission: vi.fn(async () => true),
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: vi.fn(async () => null) })),
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
+  tenantDb: () => ({
+    table: (name: string) => {
+      const state: { where: Record<string, unknown>; whereIn?: [string, string[]] } = { where: {} };
+      const row = () => (name === 'migration_source_connections' ? hoisted.connection : hoisted.job);
+      const matches = (): boolean => {
+        for (const [column, value] of Object.entries(state.where)) if (row()[column] !== value) return false;
+        if (state.whereIn && !state.whereIn[1].includes(String(row()[state.whereIn[0]]))) return false;
+        return true;
+      };
+      const builder: Record<string, unknown> = {
+        where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
+        whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
+        first: async () => (matches() ? row() : undefined),
+        update: async (update: Record<string, unknown>) => {
+          if (!matches()) return 0;
+          hoisted.updates.push({ where: { ...state.where }, update });
+          Object.assign(row(), update);
+          return 1;
+        },
+      };
+      return builder;
+    },
+  }),
+}));
+
+vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn(async () => undefined) }));
+vi.mock('@/lib/jobs/JobRunnerFactory', () => ({
+  getJobRunner: vi.fn(async () => ({
+    scheduleJob: vi.fn(async (name: string, data: Record<string, unknown>) => {
+      hoisted.scheduled.push([name, data]);
+      return { jobId: 'runner-job-1' };
+    }),
+  })),
+}));
+vi.mock('@alga-psa/user-composition/actions', () => ({
+  getCurrentUser: vi.fn(async () => ({ tenant: 'tenant-1', user_id: 'user-1' })),
+}));
+vi.mock('@alga-psa/auth', () => ({ hasPermission: hoisted.hasPermission }));
+
+const JOB = 'job-1';
+
+const post = async (body: unknown) => {
+  const { POST } = await import('@/app/api/migrations/[jobId]/pull/route');
+  return POST(
+    new Request(`http://localhost/api/migrations/${JOB}/pull`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ jobId: JOB }) },
+  );
+};
+
+const reviewProgress = (overrides: Record<string, unknown> = {}) => JSON.stringify({
+  phase: 'review',
+  feeds: [
+    { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 0, parts: 0, state: 'pending' },
+    { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 10, selected: 4, received: 0, parts: 0, state: 'pending' },
+  ],
+  limits: { rowsPerEntity: 5_000_000, rowsPerPackage: 20_000_000, breaches: [] },
+  ...overrides,
+});
+
+beforeEach(() => {
+  hoisted.job = {
+    migration_job_id: JOB,
+    state: 'pull_review',
+    source_type: 'mspmanager-odata',
+    source_origin: 'pull',
+    source_connection_id: 'conn-1',
+    pull_options: JSON.stringify({ since: '2026-06-01', excludeBoards: [] }),
+    pull_progress: reviewProgress(),
+  };
+  hoisted.connection = { connection_id: 'conn-1', source_type: 'mspmanager-odata' };
+  hoisted.updates.length = 0;
+  hoisted.scheduled.length = 0;
+  hoisted.hasPermission.mockResolvedValue(true);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('the job page\'s pull actions', () => {
+  it('starts the reviewed selection and schedules the pulling phase', async () => {
+    const response = await post({ action: 'start' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ state: 'pulling' });
+    expect(hoisted.job.state).toBe('pulling');
+    expect(JSON.parse(String(hoisted.job.pull_progress)).startedAt).toEqual(expect.any(String));
+    expect(hoisted.scheduled).toEqual([[
+      'migration_pull',
+      expect.objectContaining({ migrationJobId: JOB, phase: 'pull', tenantId: 'tenant-1' }),
+    ]]);
+  });
+
+  it('refuses to start a selection larger than conversion can take', async () => {
+    hoisted.job.pull_progress = reviewProgress({
+      limits: {
+        rowsPerEntity: 5_000_000,
+        rowsPerPackage: 20_000_000,
+        breaches: [{ scope: 'entity', feed: 'TicketsView', selected: 6_000_000, limit: 5_000_000 }],
+      },
+    });
+    const response = await post({ action: 'start' });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('AMP_PULL_OVER_LIMIT');
+    expect(hoisted.job.state).toBe('pull_review');
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('recounts instead of starting when the options have changed', async () => {
+    const response = await post({ action: 'start', pullOptions: { since: '2026-09-01' } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    expect(hoisted.job.state).toBe('connecting');
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: '2026-09-01', excludeBoards: [] });
+    // Counting runs in the job, never from the browser, so the check is
+    // scheduled rather than performed here.
+    expect(hoisted.scheduled).toEqual([[
+      'migration_pull', expect.objectContaining({ phase: 'check' }),
+    ]]);
+  });
+
+  it('recounts with a new since date on request', async () => {
+    const response = await post({ action: 'recount', pullOptions: { since: '2026-01-01' } });
+
+    expect(response.status).toBe(200);
+    expect(hoisted.job.state).toBe('connecting');
+    expect(JSON.parse(String(hoisted.job.pull_options)))
+      .toEqual({ since: '2026-01-01', excludeBoards: [] });
+  });
+
+  it('refuses an option this source cannot apply', async () => {
+    const unparseable = await post({ action: 'recount', pullOptions: { since: 'the day before yesterday' } });
+    expect(unparseable.status).toBe(400);
+    expect((await unparseable.json()).error).toBe('AMP_PULL_OPTION_UNSUPPORTED');
+
+    // MSP Manager's API has no boards, so excluding one is refused rather than
+    // quietly ignored — the operator asked for something it cannot do.
+    const boards = await post({ action: 'recount', pullOptions: { since: null, excludeBoards: ['board-2'] } });
+    expect(boards.status).toBe(400);
+    expect((await boards.json()).error).toBe('AMP_PULL_OPTION_UNSUPPORTED');
+
+    expect(hoisted.job.state).toBe('pull_review');
+  });
+
+  it('cancels from connecting, from review and from pulling', async () => {
+    for (const state of ['connecting', 'pull_review', 'pulling']) {
+      hoisted.job.state = state;
+      const response = await post({ action: 'cancel' });
+      expect(response.status, state).toBe(200);
+      expect(hoisted.job.state, state).toBe('cancelled');
+    }
+    // ... and not from a state where there is no pull to cancel.
+    hoisted.job.state = 'completed';
+    const refused = await post({ action: 'cancel' });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toBe('AMP_PULL_STATE_INVALID');
+  });
+
+  it('resumes a failed pull that had stored something, and re-checks one that had not', async () => {
+    hoisted.job.state = 'failed';
+    hoisted.job.failure_code = 'source_unreachable';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'failed',
+      feeds: [],
+      checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 3 },
+      storedParts: [{ feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 }],
+      failedFromAddress: '203.0.113.9',
+    });
+    const resumed = await post({ action: 'retry' });
+
+    expect(resumed.status).toBe(200);
+    expect(await resumed.json()).toEqual({ state: 'pulling' });
+    expect(hoisted.job.failure_code).toBeNull();
+    // The checkpoint survives, which is what makes Try again a resume (FR24).
+    expect(JSON.parse(String(hoisted.job.pull_progress)).checkpoint).toMatchObject({ nextPart: 3 });
+    expect(JSON.parse(String(hoisted.job.pull_progress)).failedFromAddress).toBeNull();
+    expect(hoisted.scheduled.at(-1)![1]).toMatchObject({ phase: 'pull' });
+
+    hoisted.job.state = 'failed';
+    hoisted.job.pull_progress = JSON.stringify({ phase: 'failed', feeds: [] });
+    const rechecked = await post({ action: 'retry' });
+    expect(await rechecked.json()).toEqual({ state: 'connecting' });
+    expect(hoisted.scheduled.at(-1)![1]).toMatchObject({ phase: 'check' });
+  });
+
+  it('refuses an action on a job that does not pull, and an unknown action', async () => {
+    hoisted.job.source_origin = 'upload';
+    hoisted.job.source_connection_id = null;
+    const uploaded = await post({ action: 'start' });
+    expect(uploaded.status).toBe(400);
+    expect((await uploaded.json()).error).toBe('AMP_PULL_STATE_INVALID');
+
+    const nonsense = await post({ action: 'teleport' });
+    expect(nonsense.status).toBe(400);
+    expect((await nonsense.json()).error).toBe('AMP_PULL_STATE_INVALID');
+  });
+
+  it('needs import_export:manage', async () => {
+    hoisted.hasPermission.mockResolvedValue(false);
+    const response = await post({ action: 'start' });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe('IMPORT_EXPORT_PERMISSION_DENIED');
+    expect(hoisted.scheduled).toEqual([]);
+  });
+});

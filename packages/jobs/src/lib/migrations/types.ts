@@ -117,6 +117,21 @@ export interface MigrationPullLimitBreach {
   limit: number;
 }
 
+/**
+ * One part object a pull stored. The job row keeps the series so a resumed
+ * attempt never stores a part twice and the hand-off to conversion can name
+ * the files; `migration_prepare` assembles them per feed.
+ */
+export interface MigrationPullStoredPart {
+  feed: string;
+  /** The file the connector reads once the parts are assembled. */
+  fileName: string;
+  part: number;
+  fileId: string;
+  records: number;
+  bytes: number;
+}
+
 /** Where a pull continues from; the job's copy of the puller's checkpoint. */
 export interface MigrationPullCheckpoint {
   completedFeeds: string[];
@@ -149,6 +164,8 @@ export interface MigrationPullProgress {
     breaches: MigrationPullLimitBreach[];
   };
   checkpoint?: MigrationPullCheckpoint | null;
+  /** The part objects stored so far, so a retry never stores one twice. */
+  storedParts?: MigrationPullStoredPart[];
   startedAt?: string | null;
   finishedAt?: string | null;
   /** The connection opted into an unverified certificate (FR35). */

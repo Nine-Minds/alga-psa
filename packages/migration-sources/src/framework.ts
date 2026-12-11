@@ -262,7 +262,8 @@ export function serializePullPart(
   const columns = feed.columns ?? [];
   if (columns.length === 0) throw new Error(`CSV feed ${feed.feed} declares no columns`);
   const lines = records.map((record) => columns.map((column) => csvCell(record[column])).join(','));
-  // Only the first part carries the header: assembly drops it from the rest.
+  // Only part one carries the header, so assembling a feed is a plain
+  // concatenation and no line is ever dropped on the way back.
   return part === 1 ? `${[columns.join(','), ...lines].join('\n')}\n` : `${lines.join('\n')}\n`;
 }
 
