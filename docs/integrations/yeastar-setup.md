@@ -114,8 +114,8 @@ the same board, status and priority defaults as the other telephony providers.
 | Call End Details with status NO ANSWER, BUSY, VOICEMAIL or ABANDONED on an inbound call | The same, journaled as a missed call. Voicemail audio is not captured. |
 | Call End Details for an internal call | Nothing: both parties are extensions, so there is no contact to file against. |
 | Call Status Changed (30011) | The incoming-call card for the mapped user: ringing on ALERT/RING, connected on ANSWER, closed on BYE. |
-| A recording on a call-end event | A `recording` artifact on the call, downloaded through `recording/download`. An unreachable PBX leaves the call intact and the artifact unavailable. |
-| — | **Call with Yeastar** on phone numbers, which dials `call/dial` from the user's own extension. Dialing from a ticket attributes the resulting call to that ticket. |
+| A recording on a call-end event | A `recording` artifact on the call, downloaded through `recording/download`. An unreachable PBX is retried on a widening backoff for six hours after the call; the call itself stays intact and the artifact then settles as unavailable. |
+| — | **Call via Yeastar** on phone numbers, which dials `call/dial` from the user's own extension. Dialing from a ticket attributes the resulting call to that ticket. |
 
 ## Disconnecting
 
