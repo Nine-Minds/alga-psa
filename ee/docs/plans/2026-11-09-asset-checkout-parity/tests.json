@@ -195,7 +195,7 @@
   {
     "id": "T021",
     "description": "DB integration: license seat checkout to contact, user and asset holders; refuses beyond seat count; non-reassignable refuses check-in",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F044",
       "F047"

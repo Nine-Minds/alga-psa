@@ -355,7 +355,7 @@
   {
     "id": "F044",
     "description": "Migration creates software_licenses with seats, client, software catalog link, manufacturer, vendor, licensed-to, purchase and expiry fields, reassignable flag and acceptance default",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F1"
     ]
@@ -380,7 +380,7 @@
   {
     "id": "F047",
     "description": "Engine supports license items: seats check out to contact, user or asset holders, refusing beyond seat count; non-reassignable licenses refuse seat check-in",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F2",
       "FR-F F3"

@@ -595,6 +595,7 @@ const TENANT_TABLE_METADATA = {
   user_content_mutes: { scope: 'tenant' },
   users: { scope: 'tenant' },
   software_catalog: { scope: 'tenant' },
+  software_licenses: { scope: 'tenant' },
   v_asset_software_details: { scope: 'tenant' },
   vectors: { scope: 'tenant' },
   webhook_deliveries: { scope: 'tenant' },
