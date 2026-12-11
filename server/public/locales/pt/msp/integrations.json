@@ -4904,7 +4904,7 @@
       },
       "softphoneLink": {
         "title": "Ligação para softphone",
-        "description": "Cole isto na configuração «abrir URL ao atender» da sua central telefónica. Abre um ecrã de ticket pronto, com quem liga já identificado. Funciona com qualquer central, ligada aqui ou não.",
+        "description": "Cole este link na configuração \"abrir URL ao atender\" da sua central telefônica. Ele abre uma tela de ticket pronta, com a pessoa que está ligando já identificada. Funciona com qualquer central, conectada aqui ou não.",
         "copy": "Copiar",
         "copied": "Copiado",
         "hint": "Substitua {number} pelo marcador que a sua central usa para o número de quem liga. Pode também acrescentar &callId= e &direction=inbound."
