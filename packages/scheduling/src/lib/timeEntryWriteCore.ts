@@ -258,21 +258,19 @@ export async function persistTimeEntry(
   const validatedTimeEntry = input.entry;
   const actorUserId = actor.user_id;
   let timeEntryUserId = validatedTimeEntry.user_id || actorUserId;
+  let originalEntryParentId: string | null | undefined;
 
   if (validatedTimeEntry.entry_id) {
     const existing = await tenantScopedDb.table('time_entries')
       .where({ entry_id: validatedTimeEntry.entry_id })
-      .select('user_id', 'invoiced', 'time_sheet_id')
+      .select('user_id', 'time_sheet_id')
       .first();
 
     if (!existing) {
       throw new Error(`Original time entry with ID ${validatedTimeEntry.entry_id} not found for update.`);
     }
 
-    if (existing.invoiced) {
-      throw new Error('This time entry has already been invoiced and cannot be modified.');
-    }
-
+    originalEntryParentId = existing.time_sheet_id;
     timeEntryUserId = existing.user_id;
   }
 
@@ -423,11 +421,8 @@ export async function persistTimeEntry(
     sheetIdsToLock.add(cleanedEntry.time_sheet_id);
   }
   if (entry_id) {
-    const originalSheet = await tenantScopedDb.table('time_entries')
-      .where({ entry_id })
-      .first('time_sheet_id');
-    if (originalSheet?.time_sheet_id) {
-      sheetIdsToLock.add(originalSheet.time_sheet_id);
+    if (originalEntryParentId) {
+      sheetIdsToLock.add(originalEntryParentId);
     }
   }
   const lockedSheetStatuses = new Map<string, string>();
@@ -450,13 +445,44 @@ export async function persistTimeEntry(
   }
 
   // Lock an existing row only after its parent sheets, matching the lifecycle engine's
-  // sheet-then-entries order. Its lifecycle status is retained on edits; new entries
-  // inherit the locked parent sheet's trusted state (or DRAFT without a sheet).
+  // sheet-then-entries order. Re-read canonical parent, lifecycle and invoicing state
+  // under this lock: the pre-lock parent read only determines candidate sheet locks.
+  // Its lifecycle status is retained on edits; new entries inherit the locked parent
+  // sheet's trusted state (or DRAFT without a sheet).
   const originalEntry = entry_id
-    ? await tenantScopedDb.table('time_entries').where({ entry_id }).forUpdate().first('approval_status')
+    ? await tenantScopedDb.table('time_entries')
+      .where({ entry_id })
+      .forUpdate()
+      .first(
+        'time_sheet_id',
+        'approval_status',
+        'invoiced',
+        'user_id',
+        'billable_duration',
+        'work_item_id',
+        'work_item_type',
+        'service_id',
+        'start_time',
+        'end_time',
+        'contract_line_id',
+      )
     : undefined;
   if (entry_id && !originalEntry) {
     throw new Error(`Original time entry with ID ${entry_id} not found for update.`);
+  }
+  if (entry_id && originalEntry!.time_sheet_id !== originalEntryParentId) {
+    throw new Error('Validation failed: Time entry sheet changed during save; retry the operation.');
+  }
+  if (originalEntry?.time_sheet_id && !lockedSheetStatuses.has(originalEntry.time_sheet_id)) {
+    throw new Error('Validation failed: Time entry sheet changed during save; retry the operation.');
+  }
+  if (originalEntry?.invoiced) {
+    throw new Error('This time entry has already been invoiced and cannot be modified.');
+  }
+  // A sibling request does not reopen every entry on its sheet. Only the reviewed
+  // entry (or its sheet) can return an approved entry to an editable lifecycle state.
+  if (originalEntry && !editableStatuses.has(originalEntry.approval_status)) {
+    throw new Error('Validation failed: Time entry is not editable');
   }
   cleanedEntry.approval_status = originalEntry?.approval_status
     ?? (cleanedEntry.time_sheet_id ? lockedSheetStatuses.get(cleanedEntry.time_sheet_id) : undefined)
@@ -473,15 +499,7 @@ export async function persistTimeEntry(
   } | null = null;
   if (entry_id) {
     // Fetch original entry before update to calculate delta
-    const originalEntryForUpdate = await tenantScopedDb.table('time_entries')
-      .where({ entry_id })
-      .select('billable_duration', 'work_item_id', 'work_item_type', 'service_id', 'start_time', 'end_time', 'contract_line_id')
-      .first();
-    // If original entry not found, maybe throw error or handle gracefully?
-    // Throwing error for now as update shouldn't happen if original is gone.
-    if (!originalEntryForUpdate) {
-         throw new Error(`Original time entry with ID ${entry_id} not found for update.`);
-    }
+    const originalEntryForUpdate = originalEntry!;
     oldDuration = originalEntryForUpdate.billable_duration || 0;
     oldEntrySpan = originalEntryForUpdate;
 

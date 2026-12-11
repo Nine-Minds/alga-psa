@@ -89,7 +89,7 @@ function createDbStub(config: DbStubConfig) {
   };
 
   const db: any = (table: string) => {
-    const state: { criteria?: Record<string, any>; selectColumns?: string[] } = {};
+    const state: { criteria?: Record<string, any>; selectColumns?: string[]; forUpdate?: boolean } = {};
 
     const builder: any = {
       where(criteria: Record<string, any>) {
@@ -97,6 +97,7 @@ function createDbStub(config: DbStubConfig) {
         return builder;
       },
       forUpdate() {
+        state.forUpdate = true;
         return builder;
       },
       select(...columns: string[]) {
@@ -109,6 +110,13 @@ function createDbStub(config: DbStubConfig) {
         }
 
         if (table === 'time_entries') {
+          if (state.forUpdate) {
+            return Promise.resolve({
+              ...config.existingEntry,
+              approval_status: config.existingEntry.approval_status ?? 'DRAFT',
+              billable_duration: config.initialBillableDuration ?? 0,
+            });
+          }
           if (state.selectColumns?.includes('billable_duration')) {
             return Promise.resolve({ billable_duration: config.initialBillableDuration ?? 0 });
           }
