@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { PullError } from '../src/framework';
 import {
+  closePullSqlConnection,
   openPullSqlSession,
   pullSqlDriverConfig,
   readKeysetBatches,
@@ -237,5 +238,66 @@ describe('keyset batching', () => {
       statement: () => ({ sql: 'SELECT 1' }),
       onBatch: () => undefined,
     })).rejects.toThrowError(/cancelled/);
+  });
+});
+
+/**
+ * Closing a session runs from a `finally`, so it runs while a failure is being
+ * reported. A teardown that waits for an event the driver has already sent (or
+ * will never send) does not fail the pull — it stops it, with no cause recorded
+ * anywhere, until the activity's own timeout notices hours later.
+ */
+describe('closing a SQL session', () => {
+  const fakeConnection = (overrides: Partial<{ closed: boolean; endsOnClose: boolean; throwsOnClose: boolean }> = {}) => {
+    const listeners = new Map<string, Array<() => void>>();
+    const connection = {
+      closed: overrides.closed ?? false,
+      closeCalls: 0,
+      once(event: string, listener: () => void) {
+        listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+        return connection;
+      },
+      emit(event: string) {
+        for (const listener of listeners.get(event) ?? []) listener();
+      },
+      close() {
+        connection.closeCalls += 1;
+        if (overrides.throwsOnClose) throw new Error('Connection is already closed');
+        if (overrides.endsOnClose !== false) connection.emit('end');
+      },
+    };
+    return connection;
+  };
+
+  it('resolves when the driver ends the connection', async () => {
+    const connection = fakeConnection();
+    await expect(closePullSqlConnection(connection, 50)).resolves.toBeUndefined();
+    expect(connection.closeCalls).toBe(1);
+  });
+
+  it('does not wait for an `end` a connection that already ended cannot send', async () => {
+    const connection = fakeConnection({ closed: true });
+    await expect(closePullSqlConnection(connection, 50)).resolves.toBeUndefined();
+    // Nothing is asked of a connection the driver has already finished with.
+    expect(connection.closeCalls).toBe(0);
+  });
+
+  it('gives up on a teardown that never answers instead of hanging the pull', async () => {
+    const connection = fakeConnection({ endsOnClose: false });
+    const started = Date.now();
+    await expect(closePullSqlConnection(connection, 20)).resolves.toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('resolves when `error` is the only thing left to arrive', async () => {
+    const connection = fakeConnection({ endsOnClose: false });
+    const closing = closePullSqlConnection(connection, 5_000);
+    connection.emit('error');
+    await expect(closing).resolves.toBeUndefined();
+  });
+
+  it('resolves when the driver throws on close', async () => {
+    const connection = fakeConnection({ throwsOnClose: true });
+    await expect(closePullSqlConnection(connection, 5_000)).resolves.toBeUndefined();
   });
 });

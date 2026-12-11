@@ -171,10 +171,7 @@ export const openPullSqlSession: PullSqlOpener = async (options) => {
       return value;
     },
     async close() {
-      await new Promise<void>((resolve) => {
-        connection.once('end', () => resolve());
-        connection.close();
-      });
+      await closePullSqlConnection(connection);
     },
   };
   return session;
@@ -221,6 +218,62 @@ export function pullSqlDriverConfig(
       rowCollectionOnRequestCompletion: false,
     },
   };
+}
+
+/** How long a teardown may take before the pull stops waiting for it. */
+const CLOSE_TIMEOUT_MS = 10_000;
+
+/** Only what closing needs; the driver's own type is behind a dynamic import. */
+interface ClosablePullSqlConnection {
+  close(): void;
+  once(event: string, listener: () => void): unknown;
+  /** `tedious` sets this when the connection has ended, however it ended. */
+  closed?: boolean;
+}
+
+/**
+ * Close a session, and never wait for ever to do it.
+ *
+ * `close()` is called from a `finally`, which means it runs on the failure path
+ * too — and that is exactly where the driver has already ended the connection:
+ * a socket that was reset emits `end` before anything asks it to close, and
+ * `close()` on a connection that is already in its final state does nothing at
+ * all. Waiting for a second `end` that cannot come turned a failed pull into a
+ * pull that hung until the activity timed out, with the real cause — a refused
+ * login, a dropped connection — never recorded. A connection that has already
+ * ended resolves at once; one that will not end is given a bounded wait and
+ * then let go, so the error the `finally` is unwinding is the one the operator
+ * is told about.
+ */
+export function closePullSqlConnection(
+  connection: ClosablePullSqlConnection,
+  timeoutMs: number = CLOSE_TIMEOUT_MS,
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (connection.closed === true) {
+      resolve();
+      return;
+    }
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    // A pending teardown timer must not be a reason for the process to live on.
+    (timer as unknown as { unref?: () => void }).unref?.();
+    connection.once('end', finish);
+    // The other way a driver connection ends. Listening for it also keeps a
+    // teardown-time socket error from reaching the process as unhandled.
+    connection.once('error', finish);
+    try {
+      connection.close();
+    } catch {
+      finish();
+    }
+  });
 }
 
 /** A socket to the validated address, and to nothing else. */
