@@ -9,7 +9,7 @@ const FIELD_ALIASES: Record<string, readonly string[]> = {
   ticket_number: ['ticket_number', 'tickets.ticket_number', 'number'],
   title: ['title', 'tickets.title'],
   url: ['url', 'tickets.url'],
-  description: ['description', 'tickets.description', 'attributes.description'],
+  description: ['description', 'ticket.description', 'tickets.description', 'attributes.description'],
   attributes: ['attributes', 'tickets.attributes'],
   entered_by: ['entered_by', 'tickets.entered_by'],
   updated_by: ['updated_by', 'tickets.updated_by'],

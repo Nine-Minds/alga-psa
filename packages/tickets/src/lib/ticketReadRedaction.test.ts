@@ -40,6 +40,12 @@ describe('ticket read redaction paths', () => {
     });
   });
 
+  it('normalizes ticket.description as the built-in description field', () => {
+    expect(ticketReadMask(['ticket.description']).dropResource).toBe(false);
+    expect(ticketReadFieldHidden(['ticket.description'], 'description')).toBe(true);
+    expect(redactTicketReadPayload({ description: 'Private description' }, ['ticket.description']).description).toBeNull();
+  });
+
   it('uses exact aliases from the shared projector for non-list spellings', () => {
     expect(ticketReadMask(['fields.clientName']).dropResource).toBe(false);
     expect(ticketReadFieldHidden(['fields.clientName'], 'client_name')).toBe(true);
