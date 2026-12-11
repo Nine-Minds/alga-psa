@@ -69,10 +69,10 @@ export default function MspTicketDetailsContainerClient({
   const renderCreateProjectTask = useCallback(
     ({ ticket, additionalAgents }: { ticket: any; additionalAgents?: { user_id: string; name: string }[] }) => (
       <>
-        {ticket.ticket_id && (
-          <TicketLinkedTasksBadge ticketId={ticket.ticket_id} initialTasks={linkedTasksStream} />
-        )}
         <MspProjectDataSourceProvider>
+          {ticket.ticket_id && (
+            <TicketLinkedTasksBadge ticketId={ticket.ticket_id} initialTasks={linkedTasksStream} />
+          )}
           <CreateTaskFromTicketDialog ticket={{ ...ticket, additional_agents: additionalAgents }} />
         </MspProjectDataSourceProvider>
         <LinkTicketToTaskDialog ticket={ticket} />

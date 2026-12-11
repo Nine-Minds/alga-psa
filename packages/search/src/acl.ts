@@ -5,6 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 import type { IDocument, IUser, IUserWithRoles } from '@alga-psa/types';
 import { authorizeAndRedactDocuments } from '@alga-psa/shared/lib/documentAuthorization';
+import { deniedTaskDescriptionDrafts } from '@alga-psa/shared/lib/taskDescriptionDraftAuthorization';
 import type { Knex } from 'knex';
 import {
   commentAudienceSql,
@@ -556,11 +557,13 @@ for (const objectType of ['client', 'contact', 'interaction', 'time_entry'] as c
 }
 
 registerSearchVisibilityVerifier('document', async (knex, user, row) => {
+  if (!user.tenant) return false;
   const document = await tenantScopedRoot<{ document_id: string; created_by: string | null; is_client_visible: boolean | null }>(knex, user, 'documents')
     .select('document_id', 'created_by', 'is_client_visible')
     .where('document_id', row.id)
     .first();
   if (!document) return false;
+  if ((await deniedTaskDescriptionDrafts(knex, user.tenant, user.userId, [row.id])).has(row.id)) return false;
   if (!(await clientOwnedRecordVisible(knex, user, 'document', row.id))) return false;
   // A principal the kernel narrows beyond its clients (a seat technician: client-visible documents, and only
   // those attached to tickets in scope) gets the document read decision itself. Everyone else is done above.

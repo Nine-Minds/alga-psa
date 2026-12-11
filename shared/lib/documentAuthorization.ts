@@ -8,6 +8,7 @@ import { canReadPublishedKnowledgeBase } from '@alga-psa/authorization/knowledge
 import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authorization/assetReadAuthorization';
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import { deniedTaskDocuments } from './taskDocumentAuthorization';
+import { deniedTaskDescriptionDrafts } from './taskDescriptionDraftAuthorization';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -419,14 +420,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
-  const descriptionDrafts = await tenantDb(trx, tenant).table('project_task_description_upload_sessions')
-    .where(builder => {
-      for (const document of documents) builder.orWhereRaw('document_ids @> ?::jsonb', [JSON.stringify([document.document_id])]);
-    }).select('document_ids', 'created_by', 'state');
-  for (const session of descriptionDrafts) {
-    if (session.created_by !== user.user_id || (session.state === 'discarded' && action !== 'delete')) {
-      for (const id of session.document_ids as string[]) deniedDocuments.add(id);
-    }
+  for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
+    deniedDocuments.add(id);
   }
 
 

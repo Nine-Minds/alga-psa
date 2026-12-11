@@ -1,6 +1,7 @@
 'use server';
 
 import { Knex } from 'knex';
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/shared/db';
 import { withAuth } from '@alga-psa/auth';
@@ -983,6 +984,10 @@ export const importPhasesAndTasks = withAuth(async (
               service_id: taskData.service_id,
               task_type_key: taskData.task_type_key,
               project_status_mapping_id: taskStatusMappingId,
+            });
+
+            await associateCopiedTaskDescriptionImages(taskTrx, tenant, user, newTask.task_id, {
+              description: taskData.description,
             });
 
             // Apply tags if present (using transaction for atomicity)

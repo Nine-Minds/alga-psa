@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
+import type { IUser } from '@alga-psa/types';
+import { associateCopiedTaskDescriptionImages } from '../../../../lib/taskDescriptionUploadSession';
 import { v4 as uuidv4 } from 'uuid';
 import { generateKeyBetween } from 'fractional-indexing';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
@@ -2458,6 +2460,11 @@ export function registerProjectActions(): void {
         if (taskColumns.has('order_key') && orderKey) copiedTaskRow.order_key = orderKey;
 
         await tenantScopedTable(tx, 'project_tasks').insert(copiedTaskRow);
+        const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+        await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, copiedTaskId, {
+          description: sourceTaskRow.description,
+          description_rich_text: sourceTaskRow.description_rich_text,
+        });
 
         let copiedChecklistCount = 0;
         if (input.copy_checklist) {

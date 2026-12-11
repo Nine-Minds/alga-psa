@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ task: {} as Record<string, unknown>, columns: [] as string[], updates: vi.fn(), audit: vi.fn() }));
+const state = vi.hoisted(() => ({ task: {} as Record<string, unknown>, columns: [] as string[], updates: vi.fn(), audit: vi.fn(), inserts: vi.fn(), share: vi.fn() }));
 function query(table: string): any {
   const rows = () => table === 'information_schema.columns' ? state.columns.map(column_name => ({ column_name })) : [];
   const builder: any = {
-    where: () => builder, select: () => builder,
-    first: async () => table.startsWith('project_tasks') ? { ...state.task } : table === 'projects' ? { project_id: state.task.project_id } : { user_type: 'internal' },
+    where: () => builder, select: () => builder, count: () => builder,
+    insert: async (row: any) => { state.inserts(row); return []; },
+    first: async () => table.startsWith('project_tasks') ? { ...state.task } : table === 'projects' ? { project_id: state.task.project_id } : table === 'project_phases' ? { phase_id: state.task.phase_id, project_id: state.task.project_id } : { user_id: 'actor', tenant: 'tenant', user_type: 'internal' },
     update: async (patch: any) => { state.updates(patch); Object.assign(state.task, patch); return 1; },
     then: (resolve: any, reject: any) => Promise.resolve(rows()).then(resolve, reject),
     catch: () => Promise.resolve(rows()),
   };
   return builder;
 }
+vi.mock('../../../../lib/taskDescriptionUploadSession', () => ({ associateCopiedTaskDescriptionImages: (...args: any[]) => state.share(...args) }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ table: query, tenantJoin: (_query: any) => _query }) }));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
@@ -36,7 +38,7 @@ const originalBlocks = JSON.stringify([{ type: 'image', props: { url: '/api/docu
 beforeEach(() => {
   state.task = { task_id: 'd58f0209-ec42-4dd3-bc81-87fb4a853b74', project_id: '6e6ab7b9-5dd1-4f70-af35-0f16efbc761e', phase_id: '80df5802-57a1-4458-808c-0d7a5efad656', task_name: 'Before', description: 'Existing Markdown', description_rich_text: originalBlocks };
   state.columns = ['task_name', 'description', 'description_rich_text'];
-  state.updates.mockClear(); state.audit.mockClear();
+  state.updates.mockClear(); state.audit.mockClear(); state.inserts.mockClear(); state.share.mockReset().mockResolvedValue(undefined);
 });
 registerProjectActions();
 async function update(patch: Record<string, unknown>) {
@@ -68,5 +70,26 @@ describe('workflow task description replacement', () => {
     state.columns = ['task_name', 'description'];
     await update({ description: 'Replacement' });
     expect(state.updates).toHaveBeenCalledWith(expect.not.objectContaining({ description_rich_text: null }));
+  });
+});
+
+describe('workflow description image copying', () => {
+  async function duplicate() {
+    const action = getActionRegistryV2().get('projects.duplicate_task', 1)!;
+    return action.handler({ source_task_id: state.task.task_id, target_phase_id: state.task.phase_id } as any, {} as any);
+  }
+  it.each([originalBlocks, null])('shares rich or Markdown images in the task transaction', async rich => {
+    state.task.description_rich_text = rich;
+    state.task.description = 'before\n\n![Screenshot](/api/documents/view/saved-image)\n\nafter';
+    const result = await duplicate() as any;
+    expect(state.share).toHaveBeenCalledWith(query, 'tenant', { user_id: 'actor', tenant: 'tenant', user_type: 'internal' }, result.task_id, {
+      description: state.task.description, description_rich_text: rich,
+    });
+    expect(state.inserts).toHaveBeenCalledWith(expect.objectContaining({ task_id: result.task_id, description_rich_text: rich }));
+  });
+  it('propagates image sharing denial out of the transaction before reporting success', async () => {
+    state.share.mockRejectedValue(new Error('Permission denied: Cannot share description images'));
+    await expect(duplicate()).rejects.toThrow('Cannot share description images');
+    expect(state.audit).not.toHaveBeenCalled();
   });
 });

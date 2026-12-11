@@ -118,3 +118,27 @@ Parent access, cleanup concurrency and CSV review (mc15)
 - The disposable `description-review-pg-mc15` container was removed after testing.
   Browser clipboard/image-loading verification remains blocked by the missing
   authorized isolated runtime and authenticated browser state. No browser ran.
+
+Linked-task entry points, copy writers and search privacy review (mc15)
+
+- The ticket linked-task badge receives the MSP description adapter and carries
+  its current data source into the drawer outlet. Restricted sources stay
+  restricted. Component coverage opens the badge and renders the detached drawer.
+- Workflow task duplication and CSV task import use the existing authorized image
+  association helper in the destination transaction/savepoint. PostgreSQL cases
+  cover destination-only readers, document read/update/association denial,
+  record denial, pending uploads and foreign-tenant URLs, with task rollback.
+- Document access and search share the pending-upload ownership check. Ordinary
+  staff cannot discover another user's unsaved image metadata; discarded images
+  stay hidden even from the uploader. Saved images resume normal search policy.
+- 214 focused tests across 18 suites passed, including 57 PostgreSQL cases,
+  task form/description/comment paste, shared upload sessions, composition,
+  document/search authorization, CSV import/export and workflow replacement.
+  The shared upload suite requires jsdom; an initial Node-environment invocation
+  failed before exercising the hook and passed when rerun with jsdom.
+- Database tests use real transactions, locks and tenant joins with mocked
+  authorization decisions, workflow actor resolution, file storage and minimal
+  task-model adapters. No full application build or real storage provider ran.
+- The disposable `description-writer-review-mc15` container and its storage were
+  removed. Browser clipboard/image-loading verification remains blocked by the
+  missing authorized isolated runtime and authenticated state. No browser ran.
