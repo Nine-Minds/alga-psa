@@ -2,6 +2,7 @@
 
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { loadAuthorizedDocumentById } from '@shared/lib/documentAccess';
@@ -12,23 +13,27 @@ export async function uploadTaskDescriptionImage(formData: FormData, scope: Task
   return uploadDocument(formData, { userId: scope.userId, taskDescriptionUpload: scope });
 }
 
-/** Also resolves ambiguous saves: a saved session is durable and can never be discarded. */
+/** A committed task remains durable even after the session's unused images are discarded. */
 export const getTaskDescriptionUploadStatus = withAuth(async (user, { tenant }, scope: TaskDescriptionUploadScope) => {
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async trx => {
     const session = await lockTaskDescriptionSession(trx, tenant, user, scope);
-    return { state: session.state as 'open' | 'saved' | 'discarded', taskId: session.committed_task_id as string | null };
+    return { state: (session.committed_task_id ? 'saved' : session.state) as 'open' | 'saved' | 'discarded', taskId: session.committed_task_id as string | null };
   });
 });
 
 export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, scope: TaskDescriptionUploadScope) => {
   const { knex } = await createTenantKnex();
+  // Claim discard durably before irreversible storage operations. If the cleanup
+  // transaction rolls back, its remaining documents must never become saveable
+  // drafts again. A committed task is still recoverable through committed_task_id.
+  await withTransaction(knex, async trx => {
+    await lockTaskDescriptionSession(trx, tenant, user, scope);
+    await tenantDb(trx, tenant).table(DESCRIPTION_SESSIONS).where({ session_id: scope.sessionId }).update({ state: 'discarded' });
+  });
   return withTransaction(knex, async trx => {
     const session = await lockTaskDescriptionSession(trx, tenant, user, scope);
     const db = tenantDb(trx, tenant);
-    if (session.state === 'open') {
-      await db.table(DESCRIPTION_SESSIONS).where({ session_id: scope.sessionId }).update({ state: 'discarded' });
-    }
     const deletedDocumentIds: string[] = [];
     const failures: Array<{ documentId: string; reason: string }> = [];
     // Coordinate even legacy description/comment writers that do not own a session.
@@ -53,12 +58,13 @@ export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, sc
         deletedDocumentIds.push(documentId);
         continue;
       }
-      if (doc.created_by !== user.user_id || !await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'delete', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+      if (!await hasPermission(user, 'document', 'delete', trx) || doc.created_by !== user.user_id || !await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'delete', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
         failures.push({ documentId, reason: 'Permission denied: Cannot delete this image' });
         continue;
       }
       try {
-        // A savepoint retains the document and session entry if storage cleanup fails.
+        // A savepoint retains retry metadata if storage cleanup fails. The durable
+        // discard claim prevents reusing bytes that storage may already have removed.
         await trx.transaction(async cleanup => {
           const scoped = tenantDb(cleanup, tenant);
           for (const fileId of [...new Set([doc.file_id, doc.preview_file_id, doc.thumbnail_file_id].filter(Boolean))] as string[]) {

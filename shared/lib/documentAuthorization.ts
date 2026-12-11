@@ -418,7 +418,7 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   const foreignDescriptionDrafts = await tenantDb(trx, tenant).table('project_task_description_upload_sessions')
-    .whereNot({ created_by: user.user_id }).whereIn('state', ['open', 'discarded'])
+    .whereNot({ created_by: user.user_id })
     .where(builder => {
       for (const document of documents) builder.orWhereRaw('document_ids @> ?::jsonb', [JSON.stringify([document.document_id])]);
     }).select('document_ids');

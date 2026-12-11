@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Permission denied: You cannot use these task description images.",
       "createProject": "Permission denied: Cannot create project",
       "readProject": "Permission denied: Cannot read project",
       "updateProject": "Permission denied: Cannot update project",

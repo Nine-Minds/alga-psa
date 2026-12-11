@@ -1,5 +1,7 @@
 'use client';
 
+import { MspProjectDataSourceProvider } from '../projects/MspProjectDataSourceProvider';
+
 import React, { useCallback } from 'react';
 import TicketDetailsContainer from '@alga-psa/tickets/components/ticket/TicketDetailsContainer';
 import { useTicketDataSource } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
@@ -70,7 +72,9 @@ export default function MspTicketDetailsContainerClient({
         {ticket.ticket_id && (
           <TicketLinkedTasksBadge ticketId={ticket.ticket_id} initialTasks={linkedTasksStream} />
         )}
-        <CreateTaskFromTicketDialog ticket={{ ...ticket, additional_agents: additionalAgents }} />
+        <MspProjectDataSourceProvider>
+          <CreateTaskFromTicketDialog ticket={{ ...ticket, additional_agents: additionalAgents }} />
+        </MspProjectDataSourceProvider>
         <LinkTicketToTaskDialog ticket={ticket} />
       </>
     ),

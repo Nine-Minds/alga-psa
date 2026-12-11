@@ -7,9 +7,9 @@ import { createRequire } from 'node:module';
 const auth = vi.hoisted(() => ({
   user: { user_id: '', tenant: '', user_type: 'internal' },
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
-  db: null as any, deleteFile: vi.fn(),
+  db: null as any, deleteFile: vi.fn(), failChecklist: false,
 }));
-vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args) }));
+vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args), localizeActionError: (error: unknown) => error, withOptionalAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
 vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({ createProjectReadAuthorizer: async () => async () => auth.projectAllowed }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
@@ -21,8 +21,29 @@ vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: { deleteFil
 vi.mock('@alga-psa/documents/actions/documentActions', () => ({ uploadDocument: vi.fn() }));
 vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTenantKnex: async () => ({ knex: auth.db }) }));
 
+// Exercise the real action transaction boundaries with a minimal task model:
+// its SQL uses the action's transaction, without unrelated scheduling fixtures.
+vi.mock('../models/projectTask', () => ({ default: {
+  addTask: async (trx: any, tenant: string, phaseId: string, data: any) => (await trx('project_tasks').insert({
+    tenant, task_id: randomUUID(), phase_id: phaseId, ...data,
+  }).returning('*'))[0],
+  updateTask: async (trx: any, tenant: string, taskId: string, data: any) => (await trx('project_tasks').where({ tenant, task_id: taskId }).update(data).returning('*'))[0],
+  getTaskById: (trx: any, tenant: string, taskId: string) => trx('project_tasks').where({ tenant, task_id: taskId }).first(),
+  deleteChecklistItems: async () => undefined,
+  addChecklistItem: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
+} }));
+vi.mock('../models/project', () => ({ default: {
+  getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),
+  getPhaseById: async () => null, // Workflow payloads are covered by their own suite.
+} }));
+vi.mock('../lib/projectReadAuthorization', () => ({
+  assertProjectMutationAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied: Cannot edit this project'); },
+  createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
+}));
+import { addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+
 import { lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
-import { discardTaskDescriptionImages } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
+import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 
 const url = process.env.TASK_DESCRIPTION_TEST_DATABASE_URL;
@@ -55,7 +76,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await migration.up(db);
     await db.schema.createTable('projects', t => { t.uuid('tenant'); t.uuid('project_id'); });
     await db.schema.createTable('project_phases', t => { t.uuid('tenant'); t.uuid('phase_id'); t.uuid('project_id'); });
-    await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); });
+    await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); });
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
       t.uuid('preview_file_id'); t.uuid('thumbnail_file_id'); t.primary(['tenant', 'document_id']);
@@ -72,7 +93,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     if (db) { await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]); await db.destroy(); }
   });
   beforeEach(async () => {
-    auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
+    auth.failChecklist = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
     for (const table of ['document_associations', DESCRIPTION_SESSIONS, 'documents', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
     scope = { sessionId: randomUUID(), phaseId };
@@ -95,6 +116,32 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
   }
 
+  it('real create/update actions roll back image commits and save later retry edits', async () => {
+    await upload();
+    auth.failChecklist = true;
+    await expect(addTaskToPhase(phaseId, { task_name: 'Draft', ...serializeTaskDescriptions(blocks) }, [{}] as any, scope)).rejects.toThrow('checklist write failed');
+    expect(await db('project_tasks')).toHaveLength(0);
+    expect(await db('document_associations')).toHaveLength(0);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+    auth.failChecklist = false;
+    const created = await addTaskToPhase(phaseId, { task_name: 'Draft', ...serializeTaskDescriptions(blocks) }, [], scope) as any;
+    expect(created.task_id).toBeTruthy();
+    const laterBlocks = [...blocks, { type: 'paragraph', content: [{ type: 'text', text: 'After response lost', styles: {} }] }];
+    const updated = await updateTaskWithChecklist(created.task_id, { task_name: 'Retry edit', ...serializeTaskDescriptions(laterBlocks) }, scope) as any;
+    expect(updated.task_name).toBe('Retry edit');
+    expect(parseTaskRichTextContent(updated.description_rich_text)).toEqual(laterBlocks);
+    expect(await db('project_tasks')).toHaveLength(1);
+    expect(await db('document_associations')).toHaveLength(1);
+    await discardTaskDescriptionImages(scope);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+  it('real actions return localized permission errors without consuming pending uploads', async () => {
+    await upload(); auth.denied = 'document:create';
+    const result = await addTaskToPhase(phaseId, { task_name: 'Denied', ...serializeTaskDescriptions(blocks) }, [], scope);
+    expect(result).toMatchObject({ messageKey: 'projects:errors.permissions.descriptionImages' });
+    expect(await db('project_tasks')).toHaveLength(0);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+  });
   it('atomically saves and reloads ordered, nested images and their properties', async () => {
     await upload(); await save();
     const saved = await db('project_tasks').first();
@@ -123,6 +170,58 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect(await db('documents')).toHaveLength(1);
     expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
     expect(await db('documents')).toHaveLength(0);
+  });
+  it('requires document delete permission independently of ownership and upload permission', async () => {
+    await upload(); auth.denied = 'document:delete';
+    expect((await discardTaskDescriptionImages(scope)).failures).toHaveLength(1);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+    expect(await db('documents')).toHaveLength(1);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+    auth.denied = '';
+    expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
+    expect(await db('documents')).toHaveLength(0);
+  });
+  it('keeps only unused images private after save and failed cleanup', async () => {
+    await upload();
+    const unusedId = randomUUID(); const unusedFile = randomUUID();
+    await db('documents').insert({ tenant: auth.tenant, document_id: unusedId, file_id: unusedFile, created_by: auth.user.user_id, mime_type: 'image/png' });
+    await db(DESCRIPTION_SESSIONS).update({ document_ids: JSON.stringify([documentId, unusedId]) });
+    await save();
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([unusedId]);
+    auth.deleteFile.mockRejectedValueOnce(new Error('storage unavailable'));
+    expect((await discardTaskDescriptionImages(scope)).failures).toHaveLength(1);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([unusedId]);
+    const unusedContent = JSON.stringify([{ type: 'image', props: { url: `/api/documents/view/${unusedFile}` } }]);
+    await expect(db.transaction(trx => validateTaskDescriptionImageReferences(trx, auth.tenant, auth.user as any, unusedContent))).rejects.toThrow('another description session');
+    await discardTaskDescriptionImages(scope);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([]);
+    expect((await db('documents')).map(d => d.document_id)).toEqual([documentId]);
+  });
+  it('keeps discard durable if SQL fails after storage has removed bytes', async () => {
+    await upload();
+    await db.raw(`CREATE FUNCTION reject_cleanup_mc15() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'cleanup commit failed'; END $$`);
+    await db.raw(`CREATE TRIGGER reject_cleanup_mc15 BEFORE UPDATE OF document_ids ON ${DESCRIPTION_SESSIONS} FOR EACH ROW EXECUTE FUNCTION reject_cleanup_mc15()`);
+    try {
+      await expect(discardTaskDescriptionImages(scope)).rejects.toThrow('cleanup commit failed');
+      expect(auth.deleteFile).toHaveBeenCalledOnce();
+      expect(await db('documents')).toHaveLength(1); // SQL deletion rolled back.
+      expect((await db(DESCRIPTION_SESSIONS).first()).state).toBe('discarded');
+      await expect(save()).rejects.toThrow(); // Deleted bytes cannot become a saved image.
+      expect(await db('project_tasks')).toHaveLength(0);
+    } finally {
+      await db.raw(`DROP TRIGGER reject_cleanup_mc15 ON ${DESCRIPTION_SESSIONS}`);
+      await db.raw('DROP FUNCTION reject_cleanup_mc15()');
+    }
+    expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
+  });
+  it('recovers a committed task after durable discard and accepts later text edits', async () => {
+    await upload();
+    const created = await addTaskToPhase(phaseId, { task_name: 'Saved', ...serializeTaskDescriptions(blocks) }, [], scope) as any;
+    await discardTaskDescriptionImages(scope);
+    expect(await getTaskDescriptionUploadStatus(scope)).toEqual({ state: 'saved', taskId: created.task_id });
+    const updated = await updateTaskWithChecklist(created.task_id, { task_name: 'Later', ...serializeTaskDescriptions(blocks) }, scope) as any;
+    expect(updated.task_name).toBe('Later');
+    expect(auth.deleteFile).not.toHaveBeenCalled();
   });
   it('cleans an image removed before save without deleting a shared file', async () => {
     await upload();

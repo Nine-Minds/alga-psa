@@ -435,6 +435,33 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(discard).toHaveBeenCalledOnce();
   });
 
+  it('saves edits made after an edit reconciliation failure instead of closing with stale content', async () => {
+    const upload = vi.fn().mockResolvedValue({ success: true, document: { document_id: 'edit-image', file_id: 'edit-file', mime_type: 'image/png' } });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    const discard = vi.fn().mockRejectedValueOnce(new Error('Cleanup response lost')).mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const get = vi.fn().mockResolvedValue(existingTask);
+    descriptionSource = { ...nativeProjectDataSource, tasks: { ...nativeProjectDataSource.tasks, get }, descriptionUploads: { upload, status, discard } };
+    vi.mocked(projectTaskActions.updateTaskWithChecklist).mockImplementation(async (_id, data) => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return { ...existingTask, ...data } as any;
+    });
+    const onClose = vi.fn(); const onSubmit = vi.fn();
+    const { container } = renderForm({ onClose, onSubmit });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks).toHaveLength(2));
+    submit(container);
+    await waitFor(() => expect(discard).toHaveBeenCalledOnce());
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    liveEditorBlocks = [...liveEditorBlocks!, { type: 'paragraph', content: [{ type: 'text', text: 'Keep this edit', styles: {} }] }];
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledTimes(2);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description_rich_text: JSON.stringify(liveEditorBlocks) }));
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
   it('blocks submission during upload and recovers an ambiguously committed create on retry', async () => {
     let finish!: (value: any) => void;
     const upload = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve; }));
@@ -447,7 +474,10 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
       throw new Error('Response lost after commit');
     });
     const onClose = vi.fn();
-    const { container } = renderForm({ task: undefined, mode: 'create', onClose });
+    const { container } = renderForm({ task: undefined, mode: 'create', onClose, prefillData: {
+      assigned_to: 'user-1', additional_agents: [{ user_id: 'user-2', name: 'Additional Agent' }],
+      pendingTicketLink: { ticket_id: 'ticket-1', ticket_number: 'T-1', title: 'Source ticket' },
+    } as any });
     await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
     fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Image description' } });
     fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
@@ -460,11 +490,18 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     await waitFor(() => expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce());
     await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
     expect(onClose).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Edited after ambiguous save' } });
+    liveEditorBlocks = [...liveEditorBlocks!, { type: 'paragraph', content: [{ type: 'text', text: 'A later edit', styles: {} }] }];
     submit(container);
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledWith('task-1', expect.objectContaining({
+      task_name: 'Edited after ambiguous save', description_rich_text: JSON.stringify(liveEditorBlocks),
+    }), expect.objectContaining({ sessionId: expect.any(String) }));
     expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
     expect(upload).toHaveBeenCalledOnce();
     expect(get).toHaveBeenCalledWith('task-1');
+    expect(projectTaskActions.addTicketLinkAction).toHaveBeenCalledWith('project-1', 'task-1', 'ticket-1', 'phase-1', true);
+    expect(projectTaskActions.addTaskResourcesAction).toHaveBeenCalledWith('task-1', ['user-2']);
     expect(discard).toHaveBeenCalledOnce();
   });
 

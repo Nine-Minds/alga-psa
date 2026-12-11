@@ -48,6 +48,8 @@ import { useCommentDraft } from "../features/ticketDetail/hooks/useCommentDraft"
 import { useTimeEntry } from "../features/ticketDetail/hooks/useTimeEntry";
 import { getApiErrorMessage } from "../features/ticketDetail/utils";
 import type { MentionSuggestionItem } from "../features/ticketRichText/MentionSuggestionList";
+import { TicketRichTextEditor } from "../features/ticketRichText/TicketRichTextEditor";
+import { taskDescriptionContent } from "../features/projects/taskDescriptionContent";
 import { WorkItemTimerChip } from "../features/timer/components/TicketTimerChip";
 import { useTimer } from "../features/timer/TimerContext";
 import { formatMinutesDuration } from "../features/timer/timerLogic";
@@ -83,6 +85,7 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
   const { colors, spacing, typography } = useTheme();
   const { showToast } = useToast();
   const { taskId, activity } = route.params;
+  const [descriptionHeight, setDescriptionHeight] = useState(180);
   const config = useMemo(() => getAppConfig(), []);
   const { session, refreshSession } = useAuth();
   const { features } = useCapabilities();
@@ -546,9 +549,16 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
         ) : null}
 
         <Text style={{ ...typography.caption, color: colors.textSecondary, marginTop: spacing.lg }}>{t("projectTask.descriptionLabel")}</Text>
-        <Text style={{ ...typography.body, color: description ? colors.text : colors.textSecondary, marginTop: spacing.xs }}>
-          {description ?? t("projectTask.noDescription")}
-        </Text>
+        {description ? <TicketRichTextEditor
+          content={taskDescriptionContent(description)}
+          editable={false}
+          height={descriptionHeight}
+          scrollEnabled={false}
+          imageAuth={imageAuth}
+          onContentHeight={({ height }) => setDescriptionHeight(Math.ceil(height))}
+        /> : <Text style={{ ...typography.body, color: colors.textSecondary, marginTop: spacing.xs }}>
+          {t("projectTask.noDescription")}
+        </Text>}
 
         {canAct ? (
           <>

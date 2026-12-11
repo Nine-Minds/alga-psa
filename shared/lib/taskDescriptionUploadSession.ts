@@ -89,7 +89,9 @@ export async function commitTaskDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, session: any, taskId: string,
   content: string | null | undefined,
 ) {
-  if (session.state !== 'open') throw new Error('Description upload session is no longer open');
+  if (session.state !== 'open' && !(['saved', 'discarded'].includes(session.state) && session.committed_task_id === taskId)) {
+    throw new Error('Description upload session is no longer open');
+  }
   const db = tenantDb(trx, tenant);
   const ids = descriptionImageIds(content);
   const documents = session.document_ids.length
@@ -97,6 +99,7 @@ export async function commitTaskDescriptionImages(
     : [];
   if (documents.length !== session.document_ids.length) throw new Error('A pending description image is no longer available');
   const referenced = documents.filter(doc => ids.has(doc.file_id?.toLowerCase()) || ids.has(doc.document_id.toLowerCase()));
+  if (referenced.length && session.state === 'discarded') throw new Error('Description images were discarded');
   if (referenced.length && !await isDocumentAssociationCreateAllowed(trx, {
     tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
   })) throw new Error('Permission denied: Cannot associate description images');
@@ -109,7 +112,12 @@ export async function commitTaskDescriptionImages(
       tenant, document_id: doc.document_id, entity_id: taskId, entity_type: 'project_task',
     }).onConflict().ignore();
   }
-  await db.table(DESCRIPTION_SESSIONS).where({ session_id: session.session_id }).update({ state: 'saved', committed_task_id: taskId });
+  await db.table(DESCRIPTION_SESSIONS).where({ session_id: session.session_id }).update({
+    state: session.state === 'discarded' ? 'discarded' : 'saved', committed_task_id: taskId,
+    // Only committed images leave draft ownership. Unused uploads remain private,
+    // even if cleanup fails after the task transaction commits.
+    document_ids: JSON.stringify(session.document_ids.filter((id: string) => !referenced.some(doc => doc.document_id === id))),
+  });
 }
 
 /** Applies to every description write, even when a client omits its session argument. */
@@ -130,8 +138,8 @@ export async function validateTaskDescriptionImageReferences(
   for (const doc of docs) {
     const owner = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
-    if (owner && owner.state !== 'saved' &&
-        (owner.session_id !== sessionId || owner.created_by !== user.user_id || owner.state !== 'open')) {
+    if (owner &&
+        (owner.session_id !== sessionId || owner.created_by !== user.user_id || owner.state === 'discarded')) {
       throw new Error('Permission denied: Image belongs to another description session');
     }
     if (!await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant))) {

@@ -10,7 +10,8 @@ exports.up = async function (knex) {
     table.jsonb('document_ids').notNullable().defaultTo('[]');
     table.timestamp('created_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
     table.check("state IN ('open', 'saved', 'discarded')");
-    table.check("(state = 'saved') = (committed_task_id IS NOT NULL)");
+    // Discard closes unused drafts; it never erases an already committed task.
+    table.check("state = 'discarded' OR ((state = 'saved') = (committed_task_id IS NOT NULL))");
     table.primary(['tenant', 'session_id']);
     table.index(['tenant', 'created_by', 'state']);
   });

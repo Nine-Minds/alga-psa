@@ -121,7 +121,8 @@ function projectTaskActionErrorFrom(error: unknown): ProjectTaskActionError | nu
             return actionError('Task not found');
         }
         if (error.message.includes('Permission denied')) {
-            return permissionError(error.message);
+            const descriptionPermission = /description|Description|Cannot edit this (project|task)|Cannot read the saved task/.test(error.message);
+            return permissionError(error.message, descriptionPermission ? 'projects:errors.permissions.descriptionImages' : undefined);
         }
         if (EXPECTED_PROJECT_TASK_ERROR_PREFIXES.some((message) => error.message.startsWith(message))) {
             return actionError(error.message);
@@ -649,9 +650,11 @@ export const updateTaskWithChecklist = withAuth(async (
             const { publishWorkflowEvent, publishEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
             const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
-            if (descriptionSession && descriptionSession.task_id !== taskId) throw new Error('Description session task mismatch');
-            if (descriptionSession?.state === 'saved') return ProjectTaskModel.getTaskById(trx, tenant, taskId);
-            if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description session was discarded');
+            if (descriptionSession && (descriptionSession.committed_task_id ?? descriptionSession.task_id) !== taskId) throw new Error('Description session task mismatch');
+            if (descriptionSession?.state === 'discarded' && !descriptionSession.committed_task_id) throw new Error('Description session was discarded');
+            if (descriptionSession?.committed_task_id && !await hasPermission(user, 'project_task', 'update', trx)) {
+                throw new Error('Permission denied: Cannot update task description images');
+            }
 
             const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
             if (!existingTask) {
@@ -803,7 +806,7 @@ export const addTaskToPhase = withAuth(async (
             await checkPermission(user, 'project', 'update', trx);
             const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
             if (descriptionSession && (descriptionSession.task_id || descriptionSession.phase_id !== phaseId)) throw new Error('Description session phase mismatch');
-            if (descriptionSession?.state === 'saved') return ProjectTaskModel.getTaskById(trx, tenant, descriptionSession.committed_task_id);
+            if (descriptionSession?.committed_task_id) return ProjectTaskModel.getTaskById(trx, tenant, descriptionSession.committed_task_id);
             if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description session was discarded');
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {

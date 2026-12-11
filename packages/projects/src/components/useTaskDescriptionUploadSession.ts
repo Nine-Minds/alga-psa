@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { generateUUID } from '@alga-psa/core';
 import { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
@@ -9,6 +10,7 @@ import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 export function useTaskDescriptionUploadSession(
   phaseId: string, taskId: string | undefined, userId: string, editable: boolean, onDiscard: () => void,
 ) {
+  const { t } = useTranslation('features/tickets');
   const { descriptionUploads } = useProjectDataSource();
   const [scope] = useState(() => ({ sessionId: generateUUID(), phaseId, ...(taskId ? { taskId } : {}) }));
   const attempted = useRef(false);
@@ -16,6 +18,7 @@ export function useTaskDescriptionUploadSession(
   const reconciling = useRef(false);
   const session = useRichTextUploadSession({
     componentLabel: 'TaskDescription',
+    translate: (key, options) => t(key, options),
     scope: { entityType: 'project_task', entityId: scope.sessionId },
     userId,
     trackDraftUploads: true,

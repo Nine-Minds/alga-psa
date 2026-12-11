@@ -774,6 +774,7 @@ export const duplicateTemplate = withAuth(async (
             template_phase_id: newPhaseId,
             task_name: task.task_name,
             description: task.description,
+            description_rich_text: task.description_rich_text,
             estimated_hours: task.estimated_hours,
             duration_days: task.duration_days,
             start_offset_days: task.start_offset_days ?? null,

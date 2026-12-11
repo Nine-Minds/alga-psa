@@ -213,15 +213,25 @@ export default function TaskForm({
   const liveDescription = () => serializeTaskDescriptions(
     (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent,
   );
+  const committedTaskRef = useRef<IProjectTask | null>(null);
+  // Keep completed post-create work across reconciliation and linking retries.
+  const completedCreateWork = useRef(new Map<string, unknown>());
+  const finishCreateWork = async <T,>(key: string, work: () => Promise<T>): Promise<T> => {
+    if (completedCreateWork.current.has(key)) return completedCreateWork.current.get(key) as T;
+    const result = await work();
+    if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+    completedCreateWork.current.set(key, result);
+    return result;
+  };
   const recoverDescriptionSave = async () => {
-    const committedId = await descriptionUploads.committedTaskId();
-    if (!committedId) return false;
+    const committedId = committedTaskRef.current?.task_id ?? await descriptionUploads.committedTaskId();
+    if (!committedId) return null;
     const saved = await projectSource.tasks.get(committedId);
     if (!saved || isReturnedActionError(saved)) throw new Error('Could not reload the saved task. Please retry.');
-    await descriptionUploads.reconcileSaved();
-    onSubmit(saved);
-    onClose();
-    return true;
+    committedTaskRef.current = saved;
+    // Recovery identifies the task; the normal submission path still saves the
+    // latest fields and completes pending links, resources, dependencies and tags.
+    return saved;
   };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
@@ -760,9 +770,11 @@ export default function TaskForm({
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      if (await recoverDescriptionSave()) return;
+      const recoveredTask = await recoverDescriptionSave();
       // For cross-project moves, let moveTaskToPhase handle status mapping
-      const movedTask = await moveTaskToPhase(
+      const movedTask = recoveredTask?.phase_id === selectedPhaseId && (isCrossProjectMove || recoveredTask.project_status_mapping_id === selectedStatusId)
+        ? recoveredTask
+        : await moveTaskToPhase(
         task.task_id,
         selectedPhaseId,
         isCrossProjectMove ? undefined : selectedStatusId // Only pass status ID for same-project moves
@@ -981,7 +993,7 @@ export default function TaskForm({
     setIsSubmitting(true);
 
     try {
-      if (await recoverDescriptionSave()) return;
+      const recoveredTask = await recoverDescriptionSave();
       let resultTask: IProjectTask | null = null;
 
       // Convert empty string to null for database
@@ -1155,7 +1167,9 @@ export default function TaskForm({
         };
 
         // Create the task first
-        resultTask = await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
+        resultTask = recoveredTask
+          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistItems }, ...descriptionUploads.saveArgs())
+          : await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
@@ -1163,17 +1177,19 @@ export default function TaskForm({
 
         if (!resultTask) throw new Error('Task save failed. Please retry.');
         if (resultTask) {
+          committedTaskRef.current = resultTask;
+          const createdTaskId = resultTask.task_id;
           let linkingFailed = false;
           try {
             if (assignedTeamId) {
-              const assignResult = await assignTeamToProjectTask(resultTask.task_id, assignedTeamId);
+              const assignResult = await finishCreateWork(`team:${assignedTeamId}`, () => assignTeamToProjectTask(createdTaskId, assignedTeamId));
               if (isReturnedActionError(assignResult)) {
                 throw new Error(getErrorMessage(assignResult));
               }
             }
             // Add task resources
             if (tempTaskResources.length > 0) {
-              const resourceResult = await addTaskResourcesAction(resultTask.task_id, tempTaskResources.map(r => r.additional_user_id));
+              const resourceResult = await finishCreateWork(`resources:${tempTaskResources.map(r => r.additional_user_id).sort().join(',')}`, () => addTaskResourcesAction(createdTaskId, tempTaskResources.map(r => r.additional_user_id)));
               if (isReturnedActionError(resourceResult)) {
                 throw new Error(getErrorMessage(resourceResult));
               }
@@ -1181,7 +1197,7 @@ export default function TaskForm({
 
             // Add ticket links using the actual task ID and phase ID
             for (const link of pendingTicketLinks) {
-              const linkResult = await addTicketLinkAction(phase.project_id, resultTask.task_id, link.ticket_id, phase.phase_id, link.bill_under_project ?? true);
+              const linkResult = await finishCreateWork(`ticket:${link.ticket_id}`, () => addTicketLinkAction(phase.project_id, createdTaskId, link.ticket_id, phase.phase_id, link.bill_under_project ?? true));
               if (isReturnedActionError(linkResult)) {
                 throw new Error(getErrorMessage(linkResult));
               }
@@ -1190,7 +1206,8 @@ export default function TaskForm({
             // Create document associations for pending documents
             if (pendingDocuments.length > 0) {
               const documentIds = pendingDocuments.map(d => d.document_id);
-              await createDocumentAssociations(resultTask.task_id, 'project_task', documentIds);
+              await finishCreateWork(`documents:${documentIds.slice().sort().join(',')}`, () => createDocumentAssociations(createdTaskId, 'project_task', documentIds));
+              setPendingDocuments([]);
             }
 
             // Save pending dependencies
@@ -1198,7 +1215,7 @@ export default function TaskForm({
             if (dependenciesRef.current) {
               const pendingDeps = dependenciesRef.current.getPendingDependencies();
               for (const dep of pendingDeps) {
-                const dependencyResult = await addTaskDependency(resultTask.task_id, dep.targetTaskId, dep.dependencyType, 0, undefined);
+                const dependencyResult = await finishCreateWork(`dependency:${dep.targetTaskId}:${dep.dependencyType}`, () => addTaskDependency(createdTaskId, dep.targetTaskId, dep.dependencyType, 0, undefined));
                 if (isReturnedActionError(dependencyResult)) {
                   throw new Error(getErrorMessage(dependencyResult));
                 }
@@ -1213,17 +1230,21 @@ export default function TaskForm({
           let createdTags: typeof resultTask.tags = [];
           if (pendingTags.length > 0) {
             try {
-              createdTags = await createTagsForEntity(resultTask.task_id, 'project_task', pendingTags);
+              createdTags = await finishCreateWork(`tags:${JSON.stringify(pendingTags)}`, () => createTagsForEntity(createdTaskId, 'project_task', pendingTags));
               if (createdTags.length < pendingTags.length) {
+                completedCreateWork.current.delete(`tags:${JSON.stringify(pendingTags)}`);
+                linkingFailed = true;
                 toast.error(taskFormT('tagCreationPartialFailure', '{{count}} tag(s) could not be created', {
                   count: pendingTags.length - createdTags.length,
                 }));
               }
             } catch (tagError) {
-              console.error("Error creating task tags:", tagError);
+              handleError(tagError, taskFormT('linkingPartialFailure', 'Task created but failed to link some items'));
+              linkingFailed = true;
             }
           }
 
+          if (linkingFailed) return;
           await descriptionUploads.reconcileSaved();
           // Submit task with tags
           onSubmit({ ...resultTask, tags: createdTags });

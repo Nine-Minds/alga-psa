@@ -17,7 +17,7 @@ vi.mock('@alga-psa/db', () => ({
       const rows = () => (table === state.failingTable
         ? Promise.reject(new Error(`${table} lookup failed`))
         : Promise.resolve(table === 'project_task_description_upload_sessions'
-          ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && states.includes(row.state))
+          ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && (!states.length || states.includes(row.state)))
           : []));
       const query: any = {
         where: () => query,
@@ -91,14 +91,18 @@ describe('document reads when the subject cannot be resolved', () => {
 });
 
 describe('pending task-description document ownership', () => {
-  it("hides another uploader's uncommitted images even from a document reader", async () => {
-    state.descriptionSessions = [{ tenant: 't1', created_by: 'someone-else', state: 'open', document_ids: ['d2'] }];
+  it.each(['open', 'saved', 'discarded'])("hides another uploader's pending images in a %s session", async sessionState => {
+    state.descriptionSessions = [{ tenant: 't1', created_by: 'someone-else', state: sessionState, document_ids: ['d2'] }];
     await expect(authorizeAndRedactDocuments(trx, 't1', user, documents)).resolves.toEqual([documents[0]]);
+  });
+
+  it('allows committed images after they leave session ownership', async () => {
+    state.descriptionSessions = [{ tenant: 't1', created_by: 'someone-else', state: 'saved', document_ids: [] }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', user, documents)).resolves.toEqual(documents);
   });
 
   it.each([
     { tenant: 't1', created_by: 'u1', state: 'open' },
-    { tenant: 't1', created_by: 'someone-else', state: 'saved' },
     { tenant: 'other-tenant', created_by: 'someone-else', state: 'open' },
   ])('keeps ordinary authorization for owned, committed and foreign-tenant sessions: %o', async session => {
     state.descriptionSessions = [{ ...session, document_ids: ['d2'] }];

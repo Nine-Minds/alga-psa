@@ -2,10 +2,13 @@
 import React from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'react-hot-toast';
 import { useTaskDescriptionUploadSession } from './useTaskDescriptionUploadSession';
 import { ProjectDataSourceProvider } from '../context/ProjectDataSourceContext';
 import { nativeProjectDataSource } from '../lib/nativeProjectDataSource';
 
+const translate = vi.hoisted(() => vi.fn((key: string) => `translated:${key}`));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: translate }) }));
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 afterEach(cleanup);
 const image = () => new File(['pixels'], 'image.png', { type: 'image/png' });
@@ -62,6 +65,16 @@ describe('task description upload lifecycle', () => {
     expect(h.result.current.draftClipboardImages).toHaveLength(1);
     await act(async () => { await h.result.current.requestDiscard(); });
     expect(h.onDiscard).toHaveBeenCalledOnce();
+  });
+
+  it('uses translated cleanup success and failure messages', async () => {
+    const h = setup();
+    await act(async () => { await h.result.current.uploadFile(image()); });
+    h.discard.mockResolvedValueOnce({ deletedDocumentIds: [], failures: [{ documentId: document.document_id, reason: 'denied' }] });
+    await act(async () => { await h.result.current.requestDiscard(); });
+    expect(toast.error).toHaveBeenCalledWith('translated:messages.pastedImagesDeleteFailed');
+    await act(async () => { await h.result.current.requestDiscard(); });
+    expect(toast.success).toHaveBeenCalledWith('translated:messages.pastedImagesDeleted');
   });
 
   it('drains uploads that finish during cancellation before closing', async () => {

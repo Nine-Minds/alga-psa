@@ -1,5 +1,7 @@
 'use client';
 
+import { MspProjectDataSourceProvider } from '../projects/MspProjectDataSourceProvider';
+
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
 import {
   SchedulingCrossFeatureProvider,
@@ -78,16 +80,18 @@ export function MspSchedulingCrossFeatureProvider({ children }: { children: Reac
   );
 
   renderTaskEditRef.current = (props: SchedulingTaskEditRenderProps) => (
-    <TaskEdit
-      task={props.task}
-      phase={props.phase}
-      phases={props.phases}
-      users={props.users}
-      inDrawer={props.inDrawer}
-      onClose={props.onClose}
-      onTaskUpdated={props.onTaskUpdated}
-      projectTreeData={props.projectTreeData}
-    />
+    <MspProjectDataSourceProvider>
+      <TaskEdit
+        task={props.task}
+        phase={props.phase}
+        phases={props.phases}
+        users={props.users}
+        inDrawer={props.inDrawer}
+        onClose={props.onClose}
+        onTaskUpdated={props.onTaskUpdated}
+        projectTreeData={props.projectTreeData}
+      />
+    </MspProjectDataSourceProvider>
   );
 
   const renderTicketDetails = useCallback(
