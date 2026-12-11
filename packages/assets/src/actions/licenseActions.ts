@@ -1,0 +1,233 @@
+'use server';
+
+import { ZodError } from 'zod';
+import { withAuth, hasPermission } from '@alga-psa/auth';
+import {
+  createAssetReadContext,
+  isAssetReadAllowed,
+  type AssetAuthUser,
+  type AssetAuthorizationInput,
+} from '@alga-psa/authorization/assetReadAuthorization';
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import type {
+  CheckInLicenseSeatInput,
+  CheckOutLicenseSeatInput,
+  CreateSoftwareLicenseInput,
+  LicenseProductKeyRevealResult,
+  LicenseSeatStatusFilter,
+  ListSoftwareLicensesFilters,
+  SoftwareLicenseListResult,
+  SoftwareLicenseSeat,
+  SoftwareLicenseView,
+  UpdateSoftwareLicenseInput,
+} from '@alga-psa/types';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  checkInLicenseSeatService,
+  checkOutLicenseSeatService,
+  createLicenseService,
+  deleteLicenseService,
+  getLicenseService,
+  listLicenseSeatsService,
+  listLicensesService,
+  revealLicenseProductKeyService,
+  updateLicenseService,
+} from '../lib/licenses/service';
+import {
+  assetActionErrorFrom,
+  assetValidationError,
+  type AssetActionError,
+} from './assetActionErrors';
+
+function mapLicenseActionError(error: unknown): AssetActionError {
+  if (error instanceof ZodError) {
+    return assetValidationError(
+      error.issues.map((issue) => ({
+        code: issue.code,
+        path: issue.path.filter(
+          (segment): segment is string | number => typeof segment === 'string' || typeof segment === 'number',
+        ),
+        message: issue.message,
+      })),
+    );
+  }
+  const expected = assetActionErrorFrom(error);
+  if (expected) {
+    return expected;
+  }
+  throw error;
+}
+
+export const listLicenses = withAuth(async (
+  user,
+  { tenant },
+  filters: ListSoftwareLicensesFilters = {},
+): Promise<SoftwareLicenseListResult | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'read'))) {
+    return permissionError('Permission denied: Cannot read software licenses');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await listLicensesService(knex, tenant, filters);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const getLicense = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+): Promise<SoftwareLicenseView | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'read'))) {
+    return permissionError('Permission denied: Cannot read software licenses');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await getLicenseService(knex, tenant, licenseId);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const createLicense = withAuth(async (
+  user,
+  { tenant },
+  input: CreateSoftwareLicenseInput,
+): Promise<SoftwareLicenseView | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'create'))) {
+    return permissionError('Permission denied: Cannot create software licenses');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await createLicenseService(knex, tenant, input);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const updateLicense = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+  input: UpdateSoftwareLicenseInput,
+): Promise<SoftwareLicenseView | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'update'))) {
+    return permissionError('Permission denied: Cannot update software licenses');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await updateLicenseService(knex, tenant, licenseId, input);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const deleteLicense = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+): Promise<{ deleted: true; license_id: string } | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'delete'))) {
+    return permissionError('Permission denied: Cannot delete software licenses');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await deleteLicenseService(knex, tenant, licenseId);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const revealLicenseProductKey = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+): Promise<LicenseProductKeyRevealResult | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'update'))) {
+    return permissionError('Permission denied: Cannot reveal software license product keys');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await revealLicenseProductKeyService(knex, tenant, licenseId);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const listLicenseSeats = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+  options?: { status?: LicenseSeatStatusFilter },
+): Promise<SoftwareLicenseSeat[] | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'read'))) {
+    return permissionError('Permission denied: Cannot read software license seats');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await listLicenseSeatsService(knex, tenant, licenseId, options);
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const checkOutLicenseSeat = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+  input: CheckOutLicenseSeatInput,
+): Promise<SoftwareLicenseSeat | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'update'))) {
+    return permissionError('Permission denied: Cannot check out software license seats');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await checkOutLicenseSeatService(knex, tenant, licenseId, input, {
+      actorUserId: user.user_id,
+      defaultSource: 'manual',
+      assertAssetHolderReadable: async (trx, assetId) => {
+        const holderAsset = await tenantDb(trx, tenant)
+          .table('assets')
+          .where({ asset_id: assetId })
+          .first<AssetAuthorizationInput>('asset_id', 'client_id');
+        if (!holderAsset) {
+          return false;
+        }
+        const readContext = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
+        return isAssetReadAllowed(trx, tenant, readContext, holderAsset);
+      },
+    });
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+export const checkInLicenseSeat = withAuth(async (
+  user,
+  { tenant },
+  licenseId: string,
+  checkoutId: string,
+  input?: CheckInLicenseSeatInput,
+): Promise<SoftwareLicenseSeat | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'update'))) {
+    return permissionError('Permission denied: Cannot check in software license seats');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    return await checkInLicenseSeatService(knex, tenant, licenseId, checkoutId, input, {
+      actorUserId: user.user_id,
+    });
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});

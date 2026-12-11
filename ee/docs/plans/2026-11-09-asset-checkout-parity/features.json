@@ -363,7 +363,7 @@
   {
     "id": "F045",
     "description": "License product keys are stored through the tenant secret provider, masked in UI and API, and revealed only with license:update",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F1",
       "Security / Permissions"
@@ -372,7 +372,7 @@
   {
     "id": "F046",
     "description": "license RBAC resource with create/read/update/delete is added to default roles",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]
@@ -413,7 +413,7 @@
   {
     "id": "F051",
     "description": "REST CRUD for licenses plus seat checkout and check-in, with OpenAPI docs",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F6"
     ]

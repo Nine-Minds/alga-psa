@@ -12,3 +12,4 @@ export * from './assetCustodyActions';
 export * from './assetCheckoutActions';
 export * from './assetAuditActions';
 export * from './assetWarrantyActions';
+export * from './licenseActions';

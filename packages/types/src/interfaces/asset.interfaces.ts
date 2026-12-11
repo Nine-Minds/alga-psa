@@ -875,6 +875,111 @@ export interface SoftwareLicense {
   updated_at: string;
 }
 
+export type LicenseSeatHolderKind = 'contact' | 'user' | 'asset';
+export type LicenseSeatStatusFilter = 'open' | 'closed' | 'all';
+
+/**
+ * Software license view returned by list, detail, create, and update operations.
+ * Product keys are never returned in plaintext here — only presence and a masked preview.
+ */
+export interface SoftwareLicenseView extends SoftwareLicense {
+  seats_used: number;
+  seats_available: number;
+  has_product_key: boolean;
+  product_key_masked: string | null;
+  client_name: string | null;
+  software_name: string | null;
+  vendor_name: string | null;
+}
+
+export interface SoftwareLicenseSeat extends Checkout {
+  holder_name: string | null;
+  holder_email?: string | null;
+  checked_out_by_name?: string | null;
+  checked_in_by_name?: string | null;
+}
+
+export interface CreateSoftwareLicenseInput {
+  name: string;
+  client_id?: string | null;
+  software_id?: string | null;
+  manufacturer?: string | null;
+  vendor_id?: string | null;
+  seats?: number;
+  /** Stored exclusively via tenant secret provider; never persisted in PostgreSQL. */
+  product_key?: string | null;
+  licensed_to_name?: string | null;
+  licensed_to_email?: string | null;
+  purchase_date?: string | null;
+  purchase_cost?: number | null;
+  purchase_cost_currency?: string | null;
+  order_number?: string | null;
+  expiration_date?: string | null;
+  termination_date?: string | null;
+  notes?: string | null;
+  reassignable?: boolean;
+  requires_acceptance?: boolean;
+}
+
+export interface UpdateSoftwareLicenseInput {
+  name?: string;
+  client_id?: string | null;
+  software_id?: string | null;
+  manufacturer?: string | null;
+  vendor_id?: string | null;
+  seats?: number;
+  /** Omit to leave existing key untouched; pass null or empty string to delete; pass non-empty string to set/rotate. */
+  product_key?: string | null;
+  licensed_to_name?: string | null;
+  licensed_to_email?: string | null;
+  purchase_date?: string | null;
+  purchase_cost?: number | null;
+  purchase_cost_currency?: string | null;
+  order_number?: string | null;
+  expiration_date?: string | null;
+  termination_date?: string | null;
+  notes?: string | null;
+  reassignable?: boolean;
+  requires_acceptance?: boolean;
+}
+
+export interface ListSoftwareLicensesFilters {
+  client_id?: string;
+  software_id?: string;
+  vendor_id?: string;
+  search?: string;
+  reassignable?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface SoftwareLicenseListResult {
+  licenses: SoftwareLicenseView[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface LicenseProductKeyRevealResult {
+  license_id: string;
+  product_key: string | null;
+}
+
+export interface CheckOutLicenseSeatInput {
+  holder: {
+    kind: LicenseSeatHolderKind;
+    id: string;
+  };
+  expected_checkin_at?: string | null;
+  checkout_note?: string | null;
+  requires_acceptance?: boolean;
+  source?: CheckoutSource;
+}
+
+export interface CheckInLicenseSeatInput {
+  checkin_note?: string | null;
+}
+
 // Asset status registry (tenant-managed lifecycle list)
 /**
  * Lifecycle bucket a status belongs to. Metrics that mean "deployed" use
