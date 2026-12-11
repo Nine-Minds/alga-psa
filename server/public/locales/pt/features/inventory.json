@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Sala, unidade, andar (opcional)",
     "title": "Localizações de Estoque",
     "type": {
+      "clientSite": "Local do cliente",
       "office": "Escritório",
       "other": "Outro",
       "van": "Veículo",

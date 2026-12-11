@@ -363,7 +363,8 @@
     "audits": "Audyty",
     "individuals": "Osoby",
     "groups": "Grupy",
-    "submitServiceRequest": "Prześlij zgłoszenie usługi"
+    "submitServiceRequest": "Prześlij zgłoszenie usługi",
+    "editDetails": "Edytuj szczegóły"
   },
   "clientCommandCenter": {
     "cards": {
@@ -508,7 +509,8 @@
       "clientSince": "Klient od",
       "defaultContact": "Kontakt domyślny",
       "edit": "Edytuj",
-      "unset": "nie ustawiono"
+      "unset": "nie ustawiono",
+      "clientName": "Nazwa klienta"
     },
     "service": {
       "newTicket": "Nowe zgłoszenie",

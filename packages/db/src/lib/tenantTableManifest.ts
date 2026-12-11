@@ -482,7 +482,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'stock_transfers', deletion: 'ordered' },
   { table: 'purchase_orders', deletion: 'ordered', clientKeyed: { by: 'column', column: 'drop_ship_client_id' } },
   { table: 'document_templates', deletion: 'ordered', scope: { scope: 'tenant' } },
-  { table: 'stock_locations', deletion: 'ordered' },
+  { table: 'stock_locations', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'app_search_index', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_scope_id', enforced: false } },
   { table: 'workflow_task_history', deletion: 'ordered' },
   { table: 'workflow_form_schemas', deletion: 'ordered' },

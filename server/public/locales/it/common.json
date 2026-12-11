@@ -1956,7 +1956,10 @@
     "teamsCall": "Chiama in Microsoft Teams",
     "threecxCall": "Chiama tramite 3CX",
     "threecxDialing": "Chiamata in corso dal tuo interno 3CX",
-    "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata"
+    "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata",
+    "yeastarCall": "Chiama tramite Yeastar",
+    "yeastarDialing": "Chiamata in corso dal tuo interno Yeastar",
+    "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata"
   },
   "unsavedChangesGuard": {
     "title": "Annullare le modifiche non salvate?",

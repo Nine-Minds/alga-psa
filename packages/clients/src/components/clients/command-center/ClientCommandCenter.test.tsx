@@ -112,7 +112,7 @@ const pulse = (overrides: Partial<ClientPulse> = {}): ClientPulse => ({
   documents: { totalCount: 0, recent: [] },
   notes: { hasNotes: false, previewLines: [], lastEditedAt: null },
   record: {
-    url: 'example.com', accountManagerName: null, defaultContactName: null, defaultContactId: null,
+    clientName: 'Acme Corp', url: 'example.com', accountManagerName: null, defaultContactName: null, defaultContactId: null,
     defaultContactGroupName: null, defaultContactGroupId: null,
     inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
   },
@@ -177,6 +177,29 @@ describe('ClientCommandCenter', () => {
     renderCenter();
     expect(await screen.findAllByText('+1 320 252 1658 ext. 42')).toHaveLength(2);
     expect(document.getElementById('cc-identity')).toHaveTextContent('+1 320 252 1658 ext. 42');
+  });
+
+  describe('record card permission gating', () => {
+    it('shows the Edit action and clickable client name row when canUpdateClient is true', async () => {
+      const onTabUrlChange = vi.fn();
+      renderCenter({ canUpdateClient: true, onTabUrlChange });
+
+      const nameButton = await screen.findByRole('button', { name: 'Acme Corp' });
+      expect(document.getElementById('cc-card-record-open')).toHaveTextContent('Edit');
+
+      fireEvent.click(nameButton);
+      expect(await screen.findByText('Details view')).toBeInTheDocument();
+      expect(onTabUrlChange).toHaveBeenCalledWith('details');
+    });
+
+    it('hides RecordCard edit triggers when canUpdateClient is false', async () => {
+      renderCenter({ canUpdateClient: false });
+
+      await waitFor(() => expect(document.getElementById('cc-card-record')).not.toBeNull());
+      expect(document.getElementById('cc-card-record-open')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Acme Corp' })).toBeNull();
+      expect(screen.getByText('Acme Corp')).toBeInTheDocument();
+    });
   });
 
   describe('deep links', () => {

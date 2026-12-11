@@ -1956,7 +1956,10 @@
     "teamsCall": "Ligar no Microsoft Teams",
     "threecxCall": "Ligar via 3CX",
     "threecxDialing": "Discando a partir do seu ramal 3CX",
-    "threecxFailed": "O PBX não conseguiu fazer a chamada"
+    "threecxFailed": "O PBX não conseguiu fazer a chamada",
+    "yeastarCall": "Ligar via Yeastar",
+    "yeastarDialing": "Discando a partir do seu ramal Yeastar",
+    "yeastarFailed": "O PBX não conseguiu fazer a chamada"
   },
   "unsavedChangesGuard": {
     "title": "Descartar alterações não guardadas?",

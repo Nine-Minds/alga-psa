@@ -4800,6 +4800,53 @@
             "cancel": "Cancelar",
             "save": "Crear contacto"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registra las llamadas de Yeastar P-Series como interacciones, muestra quién llama al técnico cuya extensión suena y permite marcar desde AlgaPSA.",
+          "permission": "Necesita el permiso de configuración del sistema para gestionar la integración de Yeastar.",
+          "copy": "Copiar",
+          "tierRequired": "La telefonía Yeastar requiere el plan Pro.",
+          "pbx": {
+            "title": "API de la centralita",
+            "help": "Cree una aplicación de API en la centralita, en «Integrations → API», y pegue aquí su Client ID y su Client Secret. Las grabaciones, la asignación de extensiones y la marcación con un clic requieren que AlgaPSA alcance la dirección de la centralita.",
+            "baseUrl": "Dirección de la centralita",
+            "clientId": "Id. de cliente",
+            "clientSecret": "Secreto de cliente",
+            "replaceSecret": "Reemplazar",
+            "save": "Guardar credenciales",
+            "test": "Probar conexión",
+            "clear": "Quitar",
+            "connected": "Conectado",
+            "lastChecked": "Última comprobación",
+            "notConnectedHint": "Conecte la API de la centralita arriba para usar esta función.",
+            "unreachable": "AlgaPSA no pudo alcanzar la dirección de la centralita. Las llamadas se siguen registrando desde el webhook, pero las grabaciones, la asignación de extensiones y la marcación con un clic requieren que nuestros servidores alcancen la centralita.",
+            "refused": "La centralita rechazó estas credenciales. Revise el Client ID y el Client Secret de la aplicación de API."
+          },
+          "webhook": {
+            "title": "Envío de eventos por webhook",
+            "help": "En la centralita, agregue un «Webhook Event Push» en «Integrations → API» con esta URL y el método POST, seleccione los eventos «Call Status Changed» y «Call End Details», pegue abajo el secreto de firma que generó la centralita y pulse «Test» en la centralita.",
+            "url": "URL del webhook",
+            "secret": "Secreto de firma de la centralita",
+            "save": "Guardar secreto de firma",
+            "verified": "Verificado",
+            "notVerified": "Aún sin verificar",
+            "verifiedAt": "Verificado",
+            "awaiting": "Esperando el primer evento firmado de la centralita.",
+            "callStatusMonitor": "Las tarjetas en tiempo real necesitan «Call Status Monitor» habilitado en los troncales de la centralita. Sin eso, las llamadas se registran al terminar, pero nadie ve la tarjeta de llamada entrante."
+          },
+          "extensions": {
+            "title": "Extensiones",
+            "sync": "Sincronizar desde la centralita",
+            "lastSync": "Última sincronización",
+            "empty": "Aún no se han sincronizado extensiones.",
+            "emptyAfterSync": "La centralita no devolvió extensiones; revise los permisos de la aplicación de API.",
+            "extension": "Extensión",
+            "pbxUser": "Usuario de la centralita",
+            "algaUser": "Usuario de AlgaPSA",
+            "unmapped": "Sin asignar",
+            "auto": "asignado por correo"
+          }
         }
       },
       "subscriptionExpires": "La suscripción se renueva antes de",

@@ -7,7 +7,16 @@ import type { AssetOwnership } from './assetCustody.interfaces';
  * Monetary fields are integer cents (bigint in the DB, surfaced as number here).
  */
 
-export type StockLocationType = 'warehouse' | 'van' | 'office' | 'other';
+export type StockLocationType = 'warehouse' | 'van' | 'office' | 'client_site' | 'other';
+
+export type ProductAssetRole = 'none' | 'accessory' | 'consumable' | 'component';
+
+export const PRODUCT_ASSET_ROLES = [
+  'none',
+  'accessory',
+  'consumable',
+  'component',
+] as const satisfies readonly ProductAssetRole[];
 
 export type StockUnitStatus =
   | 'in_stock'
@@ -31,6 +40,8 @@ export type StockMovementType =
   | 'rma_in'
   | 'loan_out'
   | 'loan_in'
+  | 'issue_out'
+  | 'issue_in'
   | 'retire';
 
 export type StockMovementSourceDocType =
@@ -42,6 +53,7 @@ export type StockMovementSourceDocType =
   | 'rma'
   | 'transfer'
   | 'loan'
+  | 'checkout'
   | 'manual';
 
 export type PurchaseOrderStatus = 'draft' | 'open' | 'partially_received' | 'received' | 'cancelled';
@@ -125,6 +137,8 @@ export interface IStockLocation extends TenantEntity {
   location_id: string;
   name: string;
   location_type: StockLocationType;
+  /** Owning client for client-site spare pools (`null` = MSP stock location). */
+  client_id?: string | null;
   assigned_user_id?: string | null;
   manager_user_id?: string | null;
   // Optional physical address (warehouse/office have one; a Vehicle location does not).
@@ -173,6 +187,10 @@ export interface IProductInventorySettings extends TenantEntity {
   default_asset_metadata?: Record<string, unknown> | null;
   /** Ownership applied to assets auto-created on delivery ('client' | 'msp'); null/absent resolves to 'client'. Column arrives with the asset-ownership slice. */
   default_asset_ownership?: AssetOwnership | null;
+  /** Checkout role for tracked products ('none' | 'accessory' | 'consumable' | 'component'). */
+  asset_role?: ProductAssetRole;
+  /** Whether portal users can request this product via service requests. */
+  requestable?: boolean;
   created_at?: string | Date;
   updated_at?: string | Date;
 }

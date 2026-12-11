@@ -333,7 +333,8 @@
     "audits": "〖Ȧŭḓīŧş ···〗",
     "individuals": "〖Īƞḓīṽīḓŭȧŀş ·····〗",
     "groups": "〖Ɠřȯŭƥş ···〗",
-    "submitServiceRequest": "〖Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ ·········〗"
+    "submitServiceRequest": "〖Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ ·········〗",
+    "editDetails": "〖Ḗḓīŧ ḓḗŧȧīŀş ·····〗"
   },
   "clientCommandCenter": {
     "cards": {
@@ -454,7 +455,8 @@
       "clientSince": "〖Ƈŀīḗƞŧ şīƞƈḗ ·····〗",
       "defaultContact": "〖Ḓḗƒȧŭŀŧ ƈȯƞŧȧƈŧ ······〗",
       "edit": "〖Ḗḓīŧ ··〗",
-      "unset": "〖ƞȯŧ şḗŧ ···〗"
+      "unset": "〖ƞȯŧ şḗŧ ···〗",
+      "clientName": "〖Ƈŀīḗƞŧ ƞȧḿḗ ·····〗"
     },
     "service": {
       "newTicket": "〖Ƞḗẇ ŧīƈķḗŧ ····〗",

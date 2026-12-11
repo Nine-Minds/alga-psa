@@ -14,6 +14,8 @@ services:
       - "4070:4070" # threecx (3CX CRM engine client: dials the AlgaPSA 3CX routes)
       - "4080:4080" # levelio (Level v2 REST API; native webhooks + automation HTTP requests go outbound)
       - "4090:4090" # huntress (Huntress v1 API: account, organizations, agents, incident reports, escalations)
+      - "4110:4110" # action1 (Action1 v3 API under /api/3.0)
+      - "4120:4120" # yeastar (P-Series Open API + signed Webhook Event Push back to AlgaPSA)
       - "9500:9500" # control API + console
     environment:
       # Seeds (clients, users, meetings, calls) survive a container restart.

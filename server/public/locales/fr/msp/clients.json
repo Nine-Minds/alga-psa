@@ -333,7 +333,8 @@
     "audits": "Audits",
     "individuals": "Individus",
     "groups": "Groupes",
-    "submitServiceRequest": "Soumettre une demande de service"
+    "submitServiceRequest": "Soumettre une demande de service",
+    "editDetails": "Modifier les détails"
   },
   "clientCommandCenter": {
     "cards": {
@@ -454,7 +455,8 @@
       "clientSince": "Client depuis",
       "defaultContact": "Contact par défaut",
       "edit": "Modifier",
-      "unset": "non défini"
+      "unset": "non défini",
+      "clientName": "Nom du client"
     },
     "service": {
       "newTicket": "Nouveau ticket",

@@ -929,6 +929,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'stock_levels', parent: 'service_catalog', column: 'service_id', deleteRule: 'RESTRICT', name: 'stock_levels_tenant_service_id_foreign' },
   { child: 'stock_levels', parent: 'stock_locations', column: 'location_id', deleteRule: 'RESTRICT', name: 'stock_levels_tenant_location_id_foreign' },
   { child: 'stock_levels', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'stock_levels_tenant_foreign' },
+  { child: 'stock_locations', parent: 'clients', column: 'client_id', deleteRule: 'NO ACTION', name: 'stock_locations_client_fk' },
   { child: 'stock_locations', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'stock_locations_tenant_foreign' },
   { child: 'stock_locations', parent: 'users', column: 'assigned_user_id', deleteRule: 'NO ACTION', name: 'stock_locations_tenant_assigned_user_id_foreign' },
   { child: 'stock_locations', parent: 'users', column: 'manager_user_id', deleteRule: 'NO ACTION', name: 'stock_locations_tenant_manager_user_id_foreign' },

@@ -24,6 +24,7 @@ const h = vi.hoisted(() => {
   const TENANT = 'a0000000-0000-4000-8000-00000000000a';
   const dbState: Record<string, Row[]> = {};
   const assetLockBatches: string[][] = [];
+  const lockLog: Array<{ table: string; rows: Row[] }> = [];
   const afterCommitQueues = new WeakMap<object, Array<{ hook: () => void | Promise<void>; label?: string }>>();
   const publishWorkflowEvent = vi.fn().mockResolvedValue(undefined);
   const lockOrder: string[] = [];
@@ -42,7 +43,13 @@ const h = vi.hoisted(() => {
     dbState.checkouts = [];
     dbState.asset_statuses = [];
     dbState.asset_history = [];
+    dbState.service_catalog = [];
+    dbState.product_inventory_settings = [];
+    dbState.stock_locations = [];
+    dbState.stock_levels = [];
+    dbState.stock_movements = [];
     assetLockBatches.length = 0;
+    lockLog.length = 0;
     publishWorkflowEvent.mockReset();
     publishWorkflowEvent.mockResolvedValue(undefined);
     lockOrder.length = 0;
@@ -159,11 +166,11 @@ const h = vi.hoisted(() => {
     }
 
     private recordLocks(rows: Row[]) {
-      if (this.locking) {
-        lockOrder.push(this.table);
-        if (this.table === 'assets') {
-          assetLockBatches.push(rows.map((r) => String(r.asset_id)));
-        }
+      if (!this.locking) return;
+      lockLog.push({ table: this.table, rows: rows.map((r) => ({ ...r })) });
+      lockOrder.push(this.table);
+      if (this.table === 'assets') {
+        assetLockBatches.push(rows.map((r) => String(r.asset_id)));
       }
     }
 
@@ -204,14 +211,32 @@ const h = vi.hoisted(() => {
                 acceptance_request_id: null,
                 origin_stock_location_id: null,
               }
-            : {};
+            : this.table === 'stock_movements'
+              ? {
+                  movement_id: `mv-${uuid}`,
+                  created_at: '2026-12-10T12:00:00.000Z',
+                }
+              : {};
         return { ...defaults, ...row };
       });
 
+      let conflictCols: string[] | null = null;
+      let ignoreConflicts = false;
+
       const run = () => {
         if (insertHook) insertHook(this.table, incoming);
-        this.rows.push(...incoming);
-        return incoming.map((row) => ({ ...row }));
+        const inserted: Row[] = [];
+        for (const row of incoming) {
+          if (ignoreConflicts && conflictCols) {
+            const exists = this.rows.some((existing) =>
+              conflictCols!.every((col) => existing[col] === row[col]),
+            );
+            if (exists) continue;
+          }
+          this.rows.push(row);
+          inserted.push({ ...row });
+        }
+        return inserted;
       };
 
       let settled: Promise<Row[]> | null = null;
@@ -223,6 +248,15 @@ const h = vi.hoisted(() => {
       };
 
       const builder: any = {
+        onConflict: (cols: string | string[]) => {
+          conflictCols = Array.isArray(cols) ? cols : [cols];
+          return {
+            ignore: () => {
+              ignoreConflicts = true;
+              return builder;
+            },
+          };
+        },
         returning: () => execute(),
         then: (resolve: (v: any) => void, reject?: (r: unknown) => void) =>
           execute().then(resolve, reject),
@@ -233,7 +267,19 @@ const h = vi.hoisted(() => {
     update(patch: Row) {
       const rows = this.filtered();
       const updated = rows.map((row) => {
-        Object.assign(row, patch);
+        for (const [key, value] of Object.entries(patch)) {
+          if (value && typeof value === 'object' && (value as any).__raw) {
+            const sql = String((value as any).sql ?? '');
+            const bindings = Array.isArray((value as any).bindings) ? (value as any).bindings : [];
+            if (sql.includes('quantity_on_hand + ?')) {
+              row[key] = Number(row[key] ?? 0) + Number(bindings[0] ?? 0);
+            } else {
+              row[key] = value;
+            }
+          } else {
+            row[key] = value;
+          }
+        }
         return { ...row };
       });
       const builder: any = {
@@ -268,6 +314,7 @@ const h = vi.hoisted(() => {
     TENANT,
     dbState,
     assetLockBatches,
+    lockLog,
     lockOrder,
     afterCommitQueues,
     publishWorkflowEvent,
@@ -696,7 +743,7 @@ describe('isAssetCheckoutError', () => {
 describe('checkOut validation', () => {
   it('rejects unsupported item kinds', async () => {
     await expectCheckoutError(
-      checkOut(h.knexMock, TENANT, { kind: 'product', id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 }),
+      checkOut(h.knexMock, TENANT, { kind: '' as any, id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 }),
       'unsupported_item_kind',
     );
     await expectCheckoutError(
@@ -937,8 +984,8 @@ describe('checkIn validation and status/location resolution', () => {
 
     h.dbState.checkouts.push({
       tenant: TENANT,
-      checkout_id: 'co-product',
-      item_kind: 'product',
+      checkout_id: 'co-unknown',
+      item_kind: 'unknown',
       item_id: ASSET_1,
       holder_kind: 'contact',
       holder_id: CONTACT_1,
@@ -946,7 +993,7 @@ describe('checkIn validation and status/location resolution', () => {
       state: 'open',
       checked_in_at: null,
     });
-    await expectCheckoutError(checkIn(h.knexMock, TENANT, 'co-product'), 'unsupported_item_kind');
+    await expectCheckoutError(checkIn(h.knexMock, TENANT, 'co-unknown'), 'unsupported_item_kind');
 
     const { checkout } = await checkOut(
       h.knexMock,
@@ -2356,5 +2403,443 @@ describe('software license checkOut and checkIn (F047 / T021)', () => {
 
       expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('accessory product checkout & check-in (F055, F058)', () => {
+  const MSP_CLIENT = 'b0000000-0000-4000-8000-000000000099';
+  const PROD_ACCESSORY = '55000000-0000-4000-8000-000000000001';
+  const PROD_NONE = '55000000-0000-4000-8000-000000000002';
+  const PROD_CONSUMABLE = '55000000-0000-4000-8000-000000000003';
+  const PROD_COMPONENT = '55000000-0000-4000-8000-000000000004';
+  const PROD_SERIALIZED = '55000000-0000-4000-8000-000000000005';
+  const PROD_UNTRACKED = '55000000-0000-4000-8000-000000000006';
+  const STOCK_LOC_CLIENT_A = '66000000-0000-4000-8000-000000000001';
+  const STOCK_LOC_CLIENT_A2 = '66000000-0000-4000-8000-000000000002';
+  const STOCK_LOC_MSP = '66000000-0000-4000-8000-000000000003';
+  const STOCK_LOC_MSP_VAN = '66000000-0000-4000-8000-000000000004';
+  const STOCK_LOC_INACTIVE = '66000000-0000-4000-8000-000000000005';
+
+  beforeEach(() => {
+    h.dbState.clients.push({ tenant: TENANT, client_id: MSP_CLIENT, client_name: 'MSP Internal' });
+    h.dbState.tenant_companies.push({
+      tenant: TENANT,
+      client_id: MSP_CLIENT,
+      is_default: true,
+      deleted_at: null,
+    });
+    h.dbState.service_catalog.push(
+      { tenant: TENANT, service_id: PROD_ACCESSORY, service_name: 'USB-C Headset' },
+      { tenant: TENANT, service_id: PROD_NONE, service_name: 'Plain Cable' },
+      { tenant: TENANT, service_id: PROD_CONSUMABLE, service_name: 'Toner Cartridge' },
+      { tenant: TENANT, service_id: PROD_COMPONENT, service_name: '16GB DDR5 RAM' },
+      { tenant: TENANT, service_id: PROD_SERIALIZED, service_name: 'Serialized Switch' },
+      { tenant: TENANT, service_id: PROD_UNTRACKED, service_name: 'Untracked Mouse' },
+    );
+    h.dbState.product_inventory_settings.push(
+      { tenant: TENANT, service_id: PROD_ACCESSORY, track_stock: true, is_serialized: false, asset_role: 'accessory' },
+      { tenant: TENANT, service_id: PROD_NONE, track_stock: true, is_serialized: false, asset_role: 'none' },
+      { tenant: TENANT, service_id: PROD_CONSUMABLE, track_stock: true, is_serialized: false, asset_role: 'consumable' },
+      { tenant: TENANT, service_id: PROD_COMPONENT, track_stock: true, is_serialized: false, asset_role: 'component' },
+      { tenant: TENANT, service_id: PROD_SERIALIZED, track_stock: true, is_serialized: true, asset_role: 'accessory' },
+      { tenant: TENANT, service_id: PROD_UNTRACKED, track_stock: false, is_serialized: false, asset_role: 'accessory' },
+    );
+    h.dbState.stock_locations.push(
+      { tenant: TENANT, location_id: STOCK_LOC_CLIENT_A, name: 'Acme Spare Pool', location_type: 'client_site', client_id: CLIENT_A, is_active: true },
+      { tenant: TENANT, location_id: STOCK_LOC_CLIENT_A2, name: 'Acme Annex Pool', location_type: 'client_site', client_id: CLIENT_A, is_active: true },
+      { tenant: TENANT, location_id: STOCK_LOC_MSP, name: 'Main Warehouse', location_type: 'warehouse', client_id: null, is_active: true },
+      { tenant: TENANT, location_id: STOCK_LOC_MSP_VAN, name: 'Tech Van', location_type: 'van', client_id: null, is_active: true },
+      { tenant: TENANT, location_id: STOCK_LOC_INACTIVE, name: 'Decommissioned Shelf', location_type: 'warehouse', client_id: null, is_active: false },
+    );
+    h.dbState.stock_levels.push(
+      { tenant: TENANT, service_id: PROD_ACCESSORY, location_id: STOCK_LOC_CLIENT_A, quantity_on_hand: 10, reserved_quantity: 0, held_quantity: 0 },
+      { tenant: TENANT, service_id: PROD_ACCESSORY, location_id: STOCK_LOC_MSP, quantity_on_hand: 5, reserved_quantity: 0, held_quantity: 0 },
+    );
+  });
+
+  it('validates quantities, stock locations, product settings, roles, serialized flag, and holder kinds', async () => {
+    for (const badQty of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expectCheckoutError(
+        checkOut(
+          h.knexMock,
+          TENANT,
+          { kind: 'product', id: PROD_ACCESSORY },
+          { kind: 'contact', id: CONTACT_1 },
+          { quantity: badQty, stockLocationId: STOCK_LOC_CLIENT_A },
+        ),
+        'invalid_quantity',
+      );
+    }
+
+    // Asset checkout/check-in rejects quantity !== 1
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_1 },
+        { quantity: 2 },
+      ),
+      'invalid_quantity',
+    );
+    const assetCo = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+    );
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, assetCo.checkout.checkout_id, { quantity: 2 }),
+      'invalid_quantity',
+    );
+
+    // Asset holder rejected for accessory products
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'asset', id: ASSET_2 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'invalid_holder_kind',
+    );
+
+    // Missing / inactive stock location
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'contact', id: CONTACT_1 },
+      ),
+      'invalid_stock_location',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'contact', id: CONTACT_1 },
+        { stockLocationId: 'missing-loc' },
+      ),
+      'invalid_stock_location',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'contact', id: CONTACT_1 },
+        { stockLocationId: STOCK_LOC_INACTIVE },
+      ),
+      'invalid_stock_location',
+    );
+
+    // Missing / untracked / non-accessory / serialized products
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: '   ' },
+        { kind: 'contact', id: CONTACT_1 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'product_not_found',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: 'missing-prod' },
+        { kind: 'contact', id: CONTACT_1 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'product_not_found',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_UNTRACKED },
+        { kind: 'contact', id: CONTACT_1 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'product_not_tracked',
+    );
+    for (const nonAccessory of [PROD_NONE, PROD_CONSUMABLE, PROD_COMPONENT]) {
+      await expectCheckoutError(
+        checkOut(
+          h.knexMock,
+          TENANT,
+          { kind: 'product', id: nonAccessory },
+          { kind: 'contact', id: CONTACT_1 },
+          { stockLocationId: STOCK_LOC_CLIENT_A },
+        ),
+        'unsupported_product_role',
+      );
+    }
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_SERIALIZED },
+        { kind: 'contact', id: CONTACT_1 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'serialized_product_not_supported',
+    );
+  });
+
+  it('enforces client-owned vs MSP-owned stock pool ownership and default company lookup', async () => {
+    // Client-owned pool rejects another client's contact, location, and client holders
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'contact', id: CONTACT_B1 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'location', id: LOCATION_B1 },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'client', id: CLIENT_B },
+        { stockLocationId: STOCK_LOC_CLIENT_A },
+      ),
+      'holder_client_mismatch',
+    );
+
+    // Client-owned pool accepts same-client contact and sets client_id = CLIENT_A
+    const clientOut = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'product', id: PROD_ACCESSORY },
+      { kind: 'contact', id: CONTACT_1 },
+      { quantity: 3, stockLocationId: STOCK_LOC_CLIENT_A, actorUserId: ACTOR, note: 'New hires' },
+    );
+    expect(clientOut.previousCheckout).toBeNull();
+    expect(clientOut.checkout).toMatchObject({
+      item_kind: 'product',
+      item_id: PROD_ACCESSORY,
+      quantity: 3,
+      holder_kind: 'contact',
+      holder_id: CONTACT_1,
+      client_id: CLIENT_A,
+      origin_stock_location_id: STOCK_LOC_CLIENT_A,
+      state: 'open',
+    });
+
+    // MSP-owned pool allows any client's contact and records tenant default company as client_id
+    const mspOut = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'product', id: PROD_ACCESSORY },
+      { kind: 'contact', id: CONTACT_B1 },
+      { quantity: 2, stockLocationId: STOCK_LOC_MSP, actorUserId: ACTOR },
+    );
+    expect(mspOut.checkout.client_id).toBe(MSP_CLIENT);
+    expect(mspOut.checkout.origin_stock_location_id).toBe(STOCK_LOC_MSP);
+
+    // MSP-owned pool fails fast when tenant has no active default company
+    h.dbState.tenant_companies.length = 0;
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'contact', id: CONTACT_B1 },
+        { quantity: 1, stockLocationId: STOCK_LOC_MSP },
+      ),
+      'missing_default_company',
+    );
+  });
+
+  const stockLevel = (serviceId: string, locationId: string) =>
+    h.dbState.stock_levels.find((l) => l.service_id === serviceId && l.location_id === locationId);
+
+  it('refuses checkouts that exceed on-hand, held, or reserved free stock while allowing exact-to-zero', async () => {
+    const level = stockLevel(PROD_ACCESSORY, STOCK_LOC_MSP)!;
+    level.quantity_on_hand = 5;
+    level.held_quantity = 2;
+    level.reserved_quantity = 1;
+
+    // Exceeds on-hand
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'user', id: USER_1 },
+        { quantity: 6, stockLocationId: STOCK_LOC_MSP },
+      ),
+      'insufficient_stock',
+    );
+    // Dips into held (onHand - held = 3)
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'user', id: USER_1 },
+        { quantity: 4, stockLocationId: STOCK_LOC_MSP },
+      ),
+      'insufficient_stock',
+    );
+    // Dips into reserved (free = 2)
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'product', id: PROD_ACCESSORY },
+        { kind: 'user', id: USER_1 },
+        { quantity: 3, stockLocationId: STOCK_LOC_MSP },
+      ),
+      'insufficient_stock',
+    );
+
+    // Exact free quantity (2) succeeds and leaves quantity_on_hand = 3 (free = 0)
+    const ok = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'product', id: PROD_ACCESSORY },
+      { kind: 'user', id: USER_1 },
+      { quantity: 2, stockLocationId: STOCK_LOC_MSP, actorUserId: ACTOR },
+    );
+    expect(ok.checkout.quantity).toBe(2);
+    expect(stockLevel(PROD_ACCESSORY, STOCK_LOC_MSP)?.quantity_on_hand).toBe(3);
+    expect(h.dbState.stock_movements).toHaveLength(1);
+    expect(h.dbState.stock_movements[0]).toMatchObject({
+      movement_type: 'issue_out',
+      service_id: PROD_ACCESSORY,
+      from_location_id: STOCK_LOC_MSP,
+      to_location_id: null,
+      quantity: 2,
+      source_doc_type: 'checkout',
+      source_doc_id: ok.checkout.checkout_id,
+      performed_by: ACTOR,
+    });
+  });
+
+  it('supports full check-in, partial split check-in, lock ordering, and check-in validation', async () => {
+    const out = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'product', id: PROD_ACCESSORY },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        quantity: 5,
+        stockLocationId: STOCK_LOC_CLIENT_A,
+        actorUserId: ACTOR,
+        note: 'Initial kit',
+        expectedCheckinAt: '2027-02-01T00:00:00.000Z',
+        source: 'manual',
+      },
+    );
+    expect(stockLevel(PROD_ACCESSORY, STOCK_LOC_CLIENT_A)?.quantity_on_hand).toBe(5);
+
+    // Over-quantity and invalid quantities rejected
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id, { quantity: 6 }),
+      'invalid_quantity',
+    );
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id, { quantity: 0 }),
+      'invalid_quantity',
+    );
+    // Incompatible return stock location (MSP location for client-owned origin) rejected
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id, {
+        quantity: 2,
+        stockLocationId: STOCK_LOC_MSP,
+      }),
+      'invalid_stock_location',
+    );
+
+    // Partial check-in of 2 units splits the checkout row
+    h.lockLog.length = 0;
+    const partial = await checkIn(h.knexMock, TENANT, out.checkout.checkout_id, {
+      quantity: 2,
+      actorUserId: ACTOR,
+      note: 'Returned 2 spares',
+    });
+
+    // Deadlock-free lock order: stock_levels BEFORE checkouts
+    expect(h.lockLog.map((e) => e.table)).toEqual(['stock_levels', 'checkouts']);
+
+    expect(partial.checkout).toMatchObject({
+      item_kind: 'product',
+      item_id: PROD_ACCESSORY,
+      quantity: 2,
+      state: 'closed',
+      holder_kind: 'contact',
+      holder_id: CONTACT_1,
+      client_id: CLIENT_A,
+      origin_stock_location_id: STOCK_LOC_CLIENT_A,
+      checkout_note: 'Initial kit',
+      checkin_note: 'Returned 2 spares',
+      checked_out_by: ACTOR,
+      checked_in_by: ACTOR,
+    });
+    expect(partial.checkout.checkout_id).not.toBe(out.checkout.checkout_id);
+    expect(partial.remainingCheckout).toMatchObject({
+      checkout_id: out.checkout.checkout_id,
+      quantity: 3,
+      state: 'open',
+      checked_in_at: null,
+    });
+    expect(stockLevel(PROD_ACCESSORY, STOCK_LOC_CLIENT_A)?.quantity_on_hand).toBe(7);
+
+    const partialMove = h.dbState.stock_movements.at(-1);
+    expect(partialMove).toMatchObject({
+      movement_type: 'issue_in',
+      service_id: PROD_ACCESSORY,
+      to_location_id: STOCK_LOC_CLIENT_A,
+      from_location_id: null,
+      quantity: 2,
+      source_doc_type: 'checkout',
+      source_doc_id: partial.checkout.checkout_id,
+    });
+
+    // Final check-in of remaining 3 units (to compatible sibling client stock pool)
+    const full = await checkIn(h.knexMock, TENANT, out.checkout.checkout_id, {
+      actorUserId: ACTOR,
+      stockLocationId: STOCK_LOC_CLIENT_A2,
+      note: 'Final return to annex',
+    });
+    expect(full.checkout).toMatchObject({
+      checkout_id: out.checkout.checkout_id,
+      quantity: 3,
+      state: 'closed',
+      checkin_note: 'Final return to annex',
+    });
+    expect(full.remainingCheckout).toBeNull();
+    expect(full.locationId).toBe(STOCK_LOC_CLIENT_A2);
+    expect(full.previousLocationId).toBe(STOCK_LOC_CLIENT_A);
+
+    const annexLevel = h.dbState.stock_levels.find(
+      (l) => l.service_id === PROD_ACCESSORY && l.location_id === STOCK_LOC_CLIENT_A2,
+    );
+    expect(annexLevel?.quantity_on_hand).toBe(3);
+
+    // Already-closed checkout is rejected
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id),
+      'checkout_not_open',
+    );
   });
 });

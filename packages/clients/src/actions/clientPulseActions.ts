@@ -461,6 +461,7 @@ async function fetchRecord(
   ]);
 
   return {
+    clientName: clientRow.client_name ?? null,
     url: clientRow.url ?? null,
     accountManagerName: formatUserName(clientRow),
     defaultContactName: defaultContact?.full_name ?? null,
@@ -1184,6 +1185,7 @@ export const getClientPulse = withAuth(async (
       .where({ 'c.tenant': tenant, 'c.client_id': clientId })
       .select(
         'c.client_id',
+        'c.client_name',
         'c.created_at',
         'c.client_since',
         'c.url',

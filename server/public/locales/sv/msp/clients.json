@@ -333,7 +333,8 @@
     "audits": "Inventeringar",
     "individuals": "Individer",
     "groups": "Grupper",
-    "submitServiceRequest": "Skicka in servicebegäran"
+    "submitServiceRequest": "Skicka in servicebegäran",
+    "editDetails": "Redigera detaljer"
   },
   "clientCommandCenter": {
     "cards": {
@@ -454,7 +455,8 @@
       "clientSince": "Kund sedan",
       "defaultContact": "Standardkontakt",
       "edit": "Redigera",
-      "unset": "inte angivet"
+      "unset": "inte angivet",
+      "clientName": "Kundnamn"
     },
     "service": {
       "newTicket": "Nytt ärende",

@@ -12,6 +12,10 @@ type EeThreecxModule = {
   getThreecxProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
 };
 
+type EeYeastarModule = {
+  getYeastarProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
+};
+
 type EeTeamsPsaModule = {
   getTeamsTicketCreationDefaults: (params: { tenantId: string }) => Promise<{ boardId: string | null; statusId: string | null }>;
   resolveDefaultPriorityIdForBoard: (tenantId: string, boardId: string) => Promise<string | null>;
@@ -83,14 +87,21 @@ export async function processTelephonyCanonicalCall(
       }
     }
 
-    const [threecx, teamsPsa] = await Promise.all([
-      import('@alga-psa/ee-threecx/lib') as Promise<EeThreecxModule>,
-      import('@alga-psa/ee-microsoft-teams/lib') as Promise<EeTeamsPsaModule>,
-    ]);
+    const teamsPsa = (await import('@alga-psa/ee-microsoft-teams/lib')) as EeTeamsPsaModule;
+
+    // The auto-ticket policy lives on the provider's own row, so each adapter
+    // that ingests through this handler reads its own toggle.
+    const getAutoCreateTickets = async (): Promise<boolean> => {
+      if (data.record.provider === 'yeastar') {
+        const yeastar = (await import('@alga-psa/ee-yeastar/lib')) as EeYeastarModule;
+        return (await yeastar.getYeastarProviderState(data.tenantId)).autoCreateTickets;
+      }
+      const threecx = (await import('@alga-psa/ee-threecx/lib')) as EeThreecxModule;
+      return (await threecx.getThreecxProviderState(data.tenantId)).autoCreateTickets;
+    };
 
     await runTelephonyAutoTicketTail(data.tenantId, outcome, {
-      getAutoCreateTickets: async () =>
-        (await threecx.getThreecxProviderState(data.tenantId)).autoCreateTickets,
+      getAutoCreateTickets,
       getTicketDefaults: () => teamsPsa.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
       getPriorityForBoard: (boardId) => teamsPsa.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
     });

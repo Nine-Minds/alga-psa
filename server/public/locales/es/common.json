@@ -1956,7 +1956,10 @@
     "teamsCall": "Llamar en Microsoft Teams",
     "threecxCall": "Llamar mediante 3CX",
     "threecxDialing": "Marcando desde su extensión de 3CX",
-    "threecxFailed": "La centralita no pudo realizar la llamada"
+    "threecxFailed": "La centralita no pudo realizar la llamada",
+    "yeastarCall": "Llamar mediante Yeastar",
+    "yeastarDialing": "Marcando desde su extensión de Yeastar",
+    "yeastarFailed": "La centralita no pudo realizar la llamada"
   },
   "unsavedChangesGuard": {
     "title": "¿Descartar los cambios sin guardar?",

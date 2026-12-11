@@ -1956,7 +1956,10 @@
     "teamsCall": "Call in Microsoft Teams",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
-    "threecxFailed": "The PBX could not place the call"
+    "threecxFailed": "The PBX could not place the call",
+    "yeastarCall": "Call via Yeastar",
+    "yeastarDialing": "Dialing from your Yeastar extension",
+    "yeastarFailed": "The PBX could not place the call"
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",

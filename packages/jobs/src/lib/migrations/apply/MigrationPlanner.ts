@@ -280,12 +280,14 @@ export class MigrationPlanner {
     reason: { code: string; message: string }
   ): Promise<{ count: number; sample: string[] }> {
     const db = tenantDb(this.knex, this.tenant);
+    // Grouped: a caller's top-level OR must not escape the tenant/job/entity scope.
     const base = () =>
-      where(
-        db
-          .table('migration_staged_records')
-          .where({ migration_job_id: migrationJobId, entity_type: entityType })
-      );
+      db
+        .table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: entityType })
+        .where((query) => {
+          where(query);
+        });
     const sampleRows = await base()
       .orderBy('package_record_id')
       .limit(SAMPLE_LIMIT)
@@ -819,9 +821,9 @@ export class MigrationPlanner {
     return issues;
   }
 
-  /** Locations are created through the client domain model, whose address
-   * invariant is stricter than AMP's portable optional address fields. Flag
-   * incompatible records during dry-run rather than failing an apply batch. */
+  /** The client location model needs an address AMP treats as optional. Such
+   * locations are left out (a client needs no location) and the rest imports;
+   * appliers drop references to them. */
   private async checkLocationRequirements(migrationJobId: string): Promise<PreflightIssue[]> {
     const db = tenantDb(this.knex, this.tenant);
     const rows = await db
@@ -848,9 +850,9 @@ export class MigrationPlanner {
       }
     );
     return [{
-      severity: 'blocking',
+      severity: 'warning',
       code: 'LOCATION_REQUIRED_ADDRESS_MISSING',
-      message: `${count} location record(s) are missing target-required address fields.`,
+      message: `${count} location record(s) are missing target-required address fields and will not be imported.`,
       entityType: 'locations',
       recordCount: blocked.count,
       sampleRecordIds: blocked.sample,

@@ -1298,4 +1298,28 @@ describe('executeClientMerge contract handling', () => {
       contractDecisions: [{ clientContractId: 'cc-1', choice: 'cutover', cutoverDate: '2025-06-01' }],
     })).rejects.toBeInstanceOf(ClientMergeBlockedError);
   });
+
+  it('moves client-owned stock_locations to the target while leaving MSP stock locations unkeyed', async () => {
+    table('stock_locations').push(
+      { tenant: TENANT, location_id: 'loc-msp', name: 'Main Warehouse', location_type: 'warehouse', client_id: null },
+      { tenant: TENANT, location_id: 'loc-src-site', name: 'North Spare Cage', location_type: 'client_site', client_id: 'source' },
+      { tenant: TENANT, location_id: 'loc-tgt-site', name: 'Group Spare Cage', location_type: 'client_site', client_id: 'target' },
+    );
+
+    const preview = await previewClientMerge(fakeTrx, TENANT, {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+    expect(preview.counts['stock location']).toBe(1);
+
+    const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+    expect(result.counts['stock location']).toBe(1);
+
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-msp')).toMatchObject({ client_id: null });
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-src-site')).toMatchObject({ client_id: 'target' });
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-tgt-site')).toMatchObject({ client_id: 'target' });
+  });
 });

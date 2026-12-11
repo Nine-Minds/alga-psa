@@ -333,7 +333,8 @@
     "audits": "Inventuren",
     "individuals": "Einzelpersonen",
     "groups": "Gruppen",
-    "submitServiceRequest": "Serviceanfrage einreichen"
+    "submitServiceRequest": "Serviceanfrage einreichen",
+    "editDetails": "Details bearbeiten"
   },
   "clientCommandCenter": {
     "cards": {
@@ -454,7 +455,8 @@
       "clientSince": "Kunde seit",
       "defaultContact": "Standardkontakt",
       "edit": "Bearbeiten",
-      "unset": "nicht gesetzt"
+      "unset": "nicht gesetzt",
+      "clientName": "Kundenname"
     },
     "service": {
       "newTicket": "Neues Ticket",

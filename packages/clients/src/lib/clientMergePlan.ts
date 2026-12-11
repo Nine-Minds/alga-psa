@@ -459,6 +459,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   // resolves the invoice client from, so an order left behind would raise an
   // invoice against the tombstone and its empty system-managed default profile.
   { table: 'sales_orders', label: 'sales order' },
+  { table: 'stock_locations', label: 'stock location' },
   { table: 'stock_units', label: 'stock unit' },
   { table: 'rma_cases', label: 'RMA case' },
 

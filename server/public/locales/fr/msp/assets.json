@@ -1762,7 +1762,8 @@
       "name": "Nom",
       "version": "Version",
       "publisher": "Éditeur",
-      "installDate": "Date d'installation"
+      "installDate": "Date d'installation",
+      "actions": "Actions"
     },
     "empty": "Aucun logiciel trouvé correspondant à votre recherche.",
     "noInventory": "Aucun inventaire logiciel n'a encore été collecté pour cet appareil.",
@@ -1770,6 +1771,50 @@
     "totalItems": "Total des articles : {{count}}",
     "values": {
       "unknown": "Inconnu"
+    },
+    "actions": {
+      "add": "Ajouter un logiciel",
+      "edit": "Modifier",
+      "remove": "Retirer"
+    },
+    "rmmNotice": "La liste des logiciels de cet appareil est synchronisée depuis son RMM. Les modifications manuelles peuvent être remplacées lors de la prochaine synchronisation.",
+    "dialog": {
+      "addTitle": "Ajouter un logiciel",
+      "editTitle": "Modifier le logiciel",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "clear": "Effacer",
+      "clearHint": "Un champ vide efface la valeur enregistrée pour cet appareil.",
+      "installDatePlaceholder": "Sélectionnez une date",
+      "identityLocked": "Le nom et l'éditeur identifient le logiciel lui-même. Pour les modifier, retirez cette entrée et ajoutez le titre correct.",
+      "categoryLabel": "Catégorie",
+      "categoryTenantWide": "La catégorie appartient au logiciel lui-même : la modifier vaut pour tous les appareils dotés de ce logiciel.",
+      "categories": {
+        "none": "Sans catégorie",
+        "communication": "Communication",
+        "creative": "Création",
+        "runtime": "Environnement d'exécution",
+        "driver": "Pilote"
+      },
+      "errors": {
+        "nameRequired": "Un nom de logiciel est requis.",
+        "nameUnsupported": "Un nom de logiciel doit contenir des lettres A-Z, des chiffres, '.', '+' ou '-'.",
+        "saveFailed": "Impossible d'enregistrer cette entrée de logiciel."
+      }
+    },
+    "remove": {
+      "title": "Retirer le logiciel",
+      "message": "{{name}} sera marqué comme désinstallé sur cet appareil. Son historique d'installation est conservé."
+    },
+    "success": {
+      "added": "Logiciel ajouté",
+      "updated": "Logiciel mis à jour",
+      "removed": "Logiciel marqué comme désinstallé"
+    },
+    "errors": {
+      "removeFailed": "Impossible de marquer ce logiciel comme désinstallé.",
+      "softwareNotFound": "Cette entrée de logiciel n'existe plus. Veuillez actualiser la page et réessayer.",
+      "updateDenied": "Vous n'avez pas l'autorisation de modifier les logiciels de cet appareil."
     }
   },
   "alerts": {
@@ -2510,5 +2555,104 @@
     "createPrint": "Créer et imprimer la paire",
     "modePrint": "Imprimer de nouvelles étiquettes",
     "modeResume": "Reprendre depuis une étiquette"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contact",
+      "user": "Utilisateur",
+      "location": "Emplacement",
+      "asset": "Actif",
+      "client": "Client"
+    },
+    "acceptance": {
+      "pending": "Acceptation en attente",
+      "accepted": "Accepté",
+      "declined": "Refusé",
+      "notRequired": "Non requise"
+    },
+    "sources": {
+      "manual": "Manuel",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Lot",
+      "import": "Importation",
+      "merge": "Fusion",
+      "system": "Système",
+      "request": "Demande",
+      "receiving": "Réception",
+      "delivery": "Livraison",
+      "staging": "Préparation"
+    },
+    "actions": {
+      "checkOut": "Attribuer",
+      "checkIn": "Restituer"
+    },
+    "badges": {
+      "overdue": "En retard"
+    },
+    "states": {
+      "open": "Ouvert"
+    },
+    "holderRow": {
+      "heldBy": "Détenu par",
+      "available": "Disponible",
+      "dueDate": "Échéance {{date}}"
+    },
+    "checkOut": {
+      "title": "Attribuer un actif",
+      "holderKindLabel": "Attribuer à",
+      "expectedCheckinLabel": "Date de restitution prévue",
+      "noteLabel": "Note",
+      "submit": "Attribuer",
+      "submitting": "Attribution...",
+      "success": "Actif attribué",
+      "emptyAssets": "Aucun autre actif disponible pour ce client",
+      "placeholders": {
+        "selectUser": "Sélectionner un utilisateur",
+        "selectLocation": "Sélectionner un emplacement",
+        "selectAsset": "Sélectionner un actif",
+        "searchAssets": "Rechercher des actifs du client...",
+        "expectedCheckin": "Date de retour facultative",
+        "note": "Note d’attribution facultative"
+      },
+      "errors": {
+        "holderRequired": "Sélectionnez un détenteur avant d’attribuer l’actif.",
+        "failed": "Impossible d’attribuer l’actif."
+      }
+    },
+    "checkIn": {
+      "title": "Restituer l’actif",
+      "checkingInFrom": "Restitution depuis :",
+      "statusLabel": "Statut après restitution",
+      "locationLabel": "Emplacement de retour (facultatif)",
+      "keepCurrentLocation": "Conserver l’emplacement actuel",
+      "noteLabel": "Note d’état",
+      "submit": "Restituer",
+      "submitting": "Restitution...",
+      "success": "Actif restitué",
+      "placeholders": {
+        "note": "Note d’état ou de retour facultative"
+      },
+      "errors": {
+        "failed": "Impossible de restituer l’actif."
+      }
+    },
+    "panel": {
+      "title": "Attributions",
+      "empty": "Aucune attribution enregistrée pour cet actif pour le moment.",
+      "loadError": "Impossible de charger l’historique des attributions.",
+      "showAll": "Tout afficher ({{count}})",
+      "showLess": "Afficher moins",
+      "byActor": "par {{name}}",
+      "outNotePrefix": "Sortie :",
+      "inNotePrefix": "Retour :",
+      "columns": {
+        "holder": "Détenteur",
+        "checkedOut": "Attribué le",
+        "due": "Restitution prévue",
+        "checkedIn": "Restitué le",
+        "details": "Détails"
+      }
+    }
   }
 }

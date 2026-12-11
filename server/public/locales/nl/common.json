@@ -1956,7 +1956,10 @@
     "teamsCall": "Bellen in Microsoft Teams",
     "threecxCall": "Bellen via 3CX",
     "threecxDialing": "Bellen vanaf uw 3CX-toestel",
-    "threecxFailed": "De PBX kon de oproep niet plaatsen"
+    "threecxFailed": "De PBX kon de oproep niet plaatsen",
+    "yeastarCall": "Bellen via Yeastar",
+    "yeastarDialing": "Bellen vanaf uw Yeastar-toestel",
+    "yeastarFailed": "De PBX kon de oproep niet plaatsen"
   },
   "unsavedChangesGuard": {
     "title": "Niet-opgeslagen wijzigingen negeren?",

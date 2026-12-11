@@ -1956,7 +1956,10 @@
     "teamsCall": "Ring i Microsoft Teams",
     "threecxCall": "Ring via 3CX",
     "threecxDialing": "Ringer från din 3CX-anknytning",
-    "threecxFailed": "Det gick inte att ringa samtalet via telefonväxeln"
+    "threecxFailed": "Det gick inte att ringa samtalet via telefonväxeln",
+    "yeastarCall": "Ring via Yeastar",
+    "yeastarDialing": "Ringer från din Yeastar-anknytning",
+    "yeastarFailed": "Det gick inte att ringa samtalet via telefonväxeln"
   },
   "unsavedChangesGuard": {
     "title": "Förkasta osparade ändringar?",

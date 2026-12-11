@@ -465,12 +465,59 @@ describe('NotesCard', () => {
 });
 
 describe('RecordCard', () => {
+  it('renders Client name as the first row, clickable when onOpen is provided and plain text when null', () => {
+    const onOpen = vi.fn();
+    const data = {
+      clientName: 'Acme Corp', url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null,
+      defaultContactId: null, inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
+    };
+
+    const { rerender } = render(
+      <RecordCard id="rec" data={data} onOpen={onOpen} onOpenAdditionalInfo={null} t={t} />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Client name');
+    expect(items[0]).toHaveTextContent('Acme Corp');
+
+    const nameButton = document.getElementById('rec-row-client-name');
+    expect(nameButton).not.toBeNull();
+    expect(nameButton).toHaveTextContent('Acme Corp');
+    fireEvent.click(nameButton!);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    rerender(<RecordCard id="rec" data={data} onOpen={null} onOpenAdditionalInfo={null} t={t} />);
+    expect(document.getElementById('rec-row-client-name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Acme Corp' })).toBeNull();
+    expect(screen.getByText('Acme Corp')).toBeInTheDocument();
+  });
+
+  it('shows not set fallback when clientName is null', () => {
+    render(
+      <RecordCard
+        id="rec"
+        data={{
+          clientName: null, url: null, accountManagerName: 'Dorothy Gale', defaultContactName: 'Glinda Good',
+          defaultContactId: null, inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
+        }}
+        onOpen={vi.fn()}
+        onOpenAdditionalInfo={null}
+        t={t}
+      />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Client name');
+    expect(items[0]).toHaveTextContent('not set');
+    expect(document.getElementById('rec-row-client-name')).toBeNull();
+  });
+
   it('marks unset facts rather than hiding the row', () => {
     render(
       <RecordCard
         id="rec"
         data={{
-          url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null, defaultContactId: null,
+          clientName: 'Acme Corp', url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null, defaultContactId: null,
           defaultContactGroupName: null, defaultContactGroupId: null,
           inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
         }}
@@ -491,7 +538,7 @@ describe('RecordCard', () => {
         <RecordCard
           id="rec"
           data={{
-            url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+            clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
             defaultContactGroupName: null, defaultContactGroupId: null,
             inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
           }}
@@ -512,7 +559,7 @@ describe('RecordCard', () => {
       <RecordCard
         id="rec"
         data={{
-          url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+          clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
           defaultContactGroupName: null, defaultContactGroupId: null,
           inboundDomains: [], taxRegion: null, clientSince: '2015-01-01', isInactive: false,
         }}
@@ -528,9 +575,9 @@ describe('RecordCard', () => {
   it('opens the default contact when there is a handler and a resolved contact', () => {
     const onOpenContact = vi.fn();
     const data = {
-      url: null, accountManagerName: null, defaultContactName: 'Glinda Good',
-      defaultContactId: 'contact-1', defaultContactGroupName: null, defaultContactGroupId: null,
-      inboundDomains: [], taxRegion: null,
+      clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: 'Glinda Good',
+      defaultContactId: 'contact-1', inboundDomains: [], taxRegion: null,
+      defaultContactGroupName: null, defaultContactGroupId: null,
       clientSince: null, isInactive: false,
     };
 
@@ -571,7 +618,7 @@ describe('RecordCard', () => {
   it('renders the additional-info footer link only when it has a destination', () => {
     const onOpenAdditionalInfo = vi.fn();
     const data = {
-      url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+      clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
       defaultContactGroupName: null, defaultContactGroupId: null,
       inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
     };

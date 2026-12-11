@@ -1956,7 +1956,10 @@
     "teamsCall": "Appeler dans Microsoft Teams",
     "threecxCall": "Appeler via 3CX",
     "threecxDialing": "Numérotation depuis votre extension 3CX",
-    "threecxFailed": "Le PBX n'a pas pu passer l'appel"
+    "threecxFailed": "Le PBX n'a pas pu passer l'appel",
+    "yeastarCall": "Appeler via Yeastar",
+    "yeastarDialing": "Numérotation depuis votre extension Yeastar",
+    "yeastarFailed": "Le PBX n'a pas pu passer l'appel"
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",

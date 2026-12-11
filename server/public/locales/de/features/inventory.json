@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Adresszusatz (optional)",
     "title": "Bestandsstandorte",
     "type": {
+      "clientSite": "Kundenstandort",
       "office": "Büro",
       "other": "Sonstige",
       "van": "Fahrzeug",

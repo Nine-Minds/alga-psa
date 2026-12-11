@@ -10,6 +10,7 @@
  *
  * Providers are held on globalThis so duplicated module instances (split Next bundles) share one registry.
  */
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { Knex } from 'knex';
 import type { AuthorizationSubject } from '@alga-psa/authorization/kernel/contracts';
 
@@ -98,12 +99,7 @@ export interface TicketResponsibilityProvider {
   readStates(trx: Knex.Transaction, tenant: string, ticketIds: readonly string[]): Promise<Map<string, { responsibility: TicketResponsibility; revision: number }>>;
 }
 
-// LEVERAGE: pattern global-keyed-registry — same shape as ticketListViews and slaPauseConditions
-const STORE_KEY = Symbol.for('alga.tickets.responsibilityProviders');
-const providers = (): Map<string, TicketResponsibilityProvider> => {
-  const host = globalThis as unknown as Record<symbol, Map<string, TicketResponsibilityProvider> | undefined>;
-  return (host[STORE_KEY] ??= new Map());
-};
+const providers = globalSlot('alga.tickets.responsibilityProviders', () => new Map<string, TicketResponsibilityProvider>());
 
 /** Idempotent per id: registering again replaces the earlier registration. */
 export function registerTicketResponsibilityProvider(id: string, provider: TicketResponsibilityProvider): void {

@@ -815,12 +815,20 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
   const { formatDate } = useFormatters();
   // W5: tax region + inbound domains were plumbing on the overview (they live
   // in the Details/Tax focus views); the card keeps the who-owns-this facts.
-  const rows: Array<{ label: string; value: string | null; onClick?: () => void }> = [
+  const rows: Array<{ key: string; label: string; value: string | null; onClick?: () => void }> = [
     {
+      key: 'client-name',
+      label: t('clientCommandCenter.record.clientName', { defaultValue: 'Client name' }),
+      value: data.clientName,
+      onClick: onOpen ?? undefined,
+    },
+    {
+      key: 'account-manager',
       label: t('clientCommandCenter.record.accountManager', { defaultValue: 'Account manager' }),
       value: data.accountManagerName,
     },
     {
+      key: 'default-contact',
       label: t('clientCommandCenter.record.defaultContact', { defaultValue: 'Default contact' }),
       value: data.defaultContactGroupName ?? data.defaultContactName,
       onClick: defaultContactGroupId && onOpenContactGroup
@@ -830,6 +838,7 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
           : undefined,
     },
     {
+      key: 'client-since',
       label: t('clientCommandCenter.record.clientSince', { defaultValue: 'Client since' }),
       // The full day, in the tenant country's digit order and separator. The
       // value stays the raw calendar date string on the way in: formatDate
@@ -855,10 +864,11 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
     >
       <BentoRowList>
         {rows.map((row) => (
-          <BentoRow key={row.label} className="gap-3">
+          <BentoRow key={row.key} className="gap-3">
             <span className="text-[rgb(var(--color-text-600))]">{row.label}</span>
             {row.value && row.onClick ? (
               <button
+                id={`${id}-row-${row.key}`}
                 type="button"
                 onClick={row.onClick}
                 className="ml-auto text-right truncate text-[rgb(var(--color-text-900))] hover:text-primary-700 hover:underline"
