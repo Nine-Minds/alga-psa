@@ -13,6 +13,12 @@ interface CacheEntry {
   totalCount: number;
   scheduleContinuation?: string | null;
   adHocContinuation?: string | null;
+  scheduleRangeStart?: string;
+  scheduleRangeEnd?: string;
+  scheduleHasMore?: boolean;
+  adHocHasMore?: boolean;
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
   timestamp: number;
   expiresAt: number;
 }
@@ -95,6 +101,12 @@ export function useActivitiesCache() {
               pageNumber: page,
               scheduleContinuation: entry.scheduleContinuation,
               adHocContinuation: entry.adHocContinuation,
+              scheduleRangeStart: entry.scheduleRangeStart,
+              scheduleRangeEnd: entry.scheduleRangeEnd,
+              scheduleHasMore: entry.scheduleHasMore,
+              adHocHasMore: entry.adHocHasMore,
+              scheduleSourceComplete: entry.scheduleSourceComplete,
+              adHocSourceComplete: entry.adHocSourceComplete,
             };
           }
         }
@@ -124,6 +136,12 @@ export function useActivitiesCache() {
           totalCount: result.totalCount,
           scheduleContinuation: result.scheduleContinuation,
           adHocContinuation: result.adHocContinuation,
+          scheduleRangeStart: result.scheduleRangeStart,
+          scheduleRangeEnd: result.scheduleRangeEnd,
+          scheduleHasMore: result.scheduleHasMore,
+          adHocHasMore: result.adHocHasMore,
+          scheduleSourceComplete: result.scheduleSourceComplete,
+          adHocSourceComplete: result.adHocSourceComplete,
           timestamp: now,
           expiresAt: now + cacheTtl,
         });

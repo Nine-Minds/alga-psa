@@ -279,6 +279,12 @@ export interface ActivityFilters {
   scheduleContinuation?: string;
   /** Opaque continuation for supplemental ad-hoc schedule items. */
   adHocContinuation?: string;
+  /** Snapshot of the effective schedule range, including defaults, for cursor resumes. */
+  scheduleRangeStart?: ISO8601String;
+  scheduleRangeEnd?: ISO8601String;
+  /** Explicit source completion state so an exhausted source does not restart. */
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
 }
 
 /**
@@ -297,6 +303,12 @@ export interface ActivityResponse {
   pageNumber: number;
   scheduleContinuation?: string | null;
   adHocContinuation?: string | null;
+  scheduleRangeStart?: ISO8601String;
+  scheduleRangeEnd?: ISO8601String;
+  scheduleHasMore?: boolean;
+  adHocHasMore?: boolean;
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
 }
 
 /**

@@ -124,7 +124,9 @@
       "scheduleEntryUpdated": "Entrée de planning mise à jour avec succès",
       "scheduleEntryCreated": "Entrée de planning créée avec succès"
     },
-    "scheduleResultsTruncated": "Les résultats du calendrier sont incomplets. Réduisez la période pour afficher moins d’entrées."
+    "scheduleResultsTruncated": "D’autres activités du planning sont disponibles. Chargez la page suivante pour les afficher.",
+    "loadMore": "Charger plus",
+    "loading": "Chargement…"
   },
   "events": {
     "actions": {

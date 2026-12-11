@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "print": "Stampa"
+      "print": "Stampa",
+      "loadingMore": "Caricamento…",
+      "loadMoreSchedule": "Carica altre attività di pianificazione"
     },
     "viewSwitcher": {
       "flat": "Piatta",

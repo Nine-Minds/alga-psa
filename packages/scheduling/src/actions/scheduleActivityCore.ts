@@ -111,7 +111,9 @@ export async function getScheduleActivityEntriesPageForUser(
           more = occurrenceIndex < occurrences.length - 1 || candidateIndex < candidates.entries.length - 1 || candidates.hasMore;
           if (more) nextPosition = occurrenceIndex < occurrences.length - 1
             ? { entryId: candidate.entry_id, occurrenceStart: occurrence.getTime() }
-            : { entryId: candidate.entry_id };
+            : candidateIndex < candidates.entries.length - 1
+              ? { entryId: candidates.entries[candidateIndex + 1].entry_id, resumeCandidate: true }
+              : { entryId: candidate.entry_id };
           break;
         }
       }
@@ -120,7 +122,9 @@ export async function getScheduleActivityEntriesPageForUser(
     }
     if (candidates.hasMore && result.length < MAX_SCHEDULE_ACTIVITY_RESULTS && !more) more = true;
     if (more && !nextPosition && candidates.entries.length) nextPosition = { entryId: candidates.entries[candidates.entries.length - 1].entry_id };
-    return { entries: result, hasMore: more, nextCursor: more && nextPosition ? createScheduleReadCursor(scope, nextPosition) : null };
+    return { entries: result, hasMore: more, nextCursor: more && nextPosition
+      ? createScheduleReadCursor(scope, nextPosition, { kind: 'activity-range', start: range.start.toISOString(), end: range.end.toISOString() })
+      : null };
   });
 }
 

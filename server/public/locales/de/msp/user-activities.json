@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "print": "Drucken"
+      "print": "Drucken",
+      "loadingMore": "Wird geladen…",
+      "loadMoreSchedule": "Weitere Termine laden"
     },
     "viewSwitcher": {
       "flat": "Flach",

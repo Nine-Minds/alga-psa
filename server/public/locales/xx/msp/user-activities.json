@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧",
-      "print": "⟦Ƥřīƞŧ⟧"
+      "print": "⟦Ƥřīƞŧ⟧",
+      "loadingMore": "⟦Ŀȯȧḓīƞɠ…⟧",
+      "loadMoreSchedule": "⟦Ŀȯȧḓ ḿȯřḗ şƈħḗḓŭŀḗ ȧƈŧīṽīŧīḗş⟧"
     },
     "viewSwitcher": {
       "flat": "⟦Ƒŀȧŧ⟧",

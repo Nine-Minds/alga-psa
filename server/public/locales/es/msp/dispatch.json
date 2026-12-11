@@ -124,7 +124,9 @@
       "scheduleEntryUpdated": "Entrada del calendario actualizada correctamente",
       "scheduleEntryCreated": "Entrada del calendario creada correctamente"
     },
-    "scheduleResultsTruncated": "Los resultados del calendario están incompletos. Reduzca el intervalo de fechas para ver menos entradas."
+    "scheduleResultsTruncated": "Hay más actividades de agenda. Carga la siguiente página para verlas.",
+    "loadMore": "Cargar más",
+    "loading": "Cargando…"
   },
   "events": {
     "actions": {

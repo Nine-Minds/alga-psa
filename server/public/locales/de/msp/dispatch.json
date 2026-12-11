@@ -124,7 +124,9 @@
       "scheduleEntryUpdated": "Termineintrag erfolgreich aktualisiert",
       "scheduleEntryCreated": "Termineintrag erfolgreich erstellt"
     },
-    "scheduleResultsTruncated": "Die Terminergebnisse sind unvollständig. Schränken Sie den Zeitraum ein, um weniger Einträge anzuzeigen."
+    "scheduleResultsTruncated": "Weitere Termine sind verfügbar. Laden Sie die nächste Seite, um sie anzuzeigen.",
+    "loadMore": "Mehr laden",
+    "loading": "Wird geladen…"
   },
   "events": {
     "actions": {

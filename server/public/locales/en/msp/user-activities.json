@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "print": "Print"
+      "print": "Print",
+      "loadingMore": "Loading…",
+      "loadMoreSchedule": "Load more schedule activities"
     },
     "viewSwitcher": {
       "flat": "Flat",

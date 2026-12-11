@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Atualizar",
-      "print": "Imprimir"
+      "print": "Imprimir",
+      "loadingMore": "A carregar…",
+      "loadMoreSchedule": "Carregar mais atividades de agenda"
     },
     "viewSwitcher": {
       "flat": "Plano",

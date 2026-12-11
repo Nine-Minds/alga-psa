@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "print": "Skriv ut"
+      "print": "Skriv ut",
+      "loadingMore": "Läser in…",
+      "loadMoreSchedule": "Läs in fler schemalagda aktiviteter"
     },
     "viewSwitcher": {
       "flat": "Ogrupperad",

@@ -124,7 +124,9 @@
       "scheduleEntryUpdated": "Voce del calendario aggiornata con successo",
       "scheduleEntryCreated": "Voce del calendario creata con successo"
     },
-    "scheduleResultsTruncated": "I risultati del calendario sono incompleti. Riduci l’intervallo di date per visualizzare meno voci."
+    "scheduleResultsTruncated": "Sono disponibili altre attività di pianificazione. Carica la pagina successiva per visualizzarle.",
+    "loadMore": "Carica altro",
+    "loading": "Caricamento…"
   },
   "events": {
     "actions": {

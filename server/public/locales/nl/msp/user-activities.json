@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "print": "Afdrukken"
+      "print": "Afdrukken",
+      "loadingMore": "Laden…",
+      "loadMoreSchedule": "Meer planningsactiviteiten laden"
     },
     "viewSwitcher": {
       "flat": "Plat",

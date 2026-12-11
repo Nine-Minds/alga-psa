@@ -12,6 +12,12 @@ export interface ActivitiesCacheEntry {
   totalCount: number;
   scheduleContinuation?: string | null;
   adHocContinuation?: string | null;
+  scheduleRangeStart?: string;
+  scheduleRangeEnd?: string;
+  scheduleHasMore?: boolean;
+  adHocHasMore?: boolean;
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
   timestamp: number;
   expiresAt: number;
 }

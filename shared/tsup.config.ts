@@ -100,6 +100,7 @@ export default defineConfig({
     'models/userModel': 'models/userModel.ts',
     'utils/recurrenceUtils': 'utils/recurrenceUtils.ts',
     'utils/scheduleReadCursor': 'utils/scheduleReadCursor.ts',
+    'utils/scheduleHolidayRead': 'utils/scheduleHolidayRead.ts',
     'extensions/domain': 'extensions/domain.ts',
     'extensions/installs': 'extensions/installs.ts',
     'extensions/types': 'extensions/types.ts',

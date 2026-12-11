@@ -218,6 +218,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
       const { start, end } = calculateDateRange(date, viewMode);
       const requestId = ++scheduleRequestRef.current;
       setEvents([]); setScheduleNextCursor(null); setScheduleResultsTruncated(false);
+      setLoadingScheduleContinuation(false);
       const scheduleResult = await getScheduleEntries(start, end);
       if (requestId === scheduleRequestRef.current && scheduleResult.success && scheduleResult.entries) {
         setEvents(scheduleResult.entries);
@@ -304,6 +305,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
     const fetchInitialData = async () => {
       const requestId = ++scheduleRequestRef.current;
       setEvents([]); setScheduleNextCursor(null); setScheduleResultsTruncated(false);
+      setLoadingScheduleContinuation(false);
       try {
         if (canEdit || canView) {
           // Fetch all users including inactive ones - we'll filter them in the display logic

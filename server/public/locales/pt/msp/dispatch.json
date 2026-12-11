@@ -124,7 +124,9 @@
       "scheduleEntryUpdated": "Entrada de agendamento atualizada com sucesso",
       "scheduleEntryCreated": "Entrada de agendamento criada com sucesso"
     },
-    "scheduleResultsTruncated": "Os resultados do calendário estão incompletos. Reduza o intervalo de datas para ver menos entradas."
+    "scheduleResultsTruncated": "Há mais atividades de agenda disponíveis. Carregue a página seguinte para as ver.",
+    "loadMore": "Carregar mais",
+    "loading": "A carregar…"
   },
   "events": {
     "actions": {

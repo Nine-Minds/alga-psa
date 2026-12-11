@@ -17,9 +17,22 @@ function decodeBase64Url(value: string): string {
   return Buffer.from(value, 'base64url').toString('utf8');
 }
 
-export function createScheduleReadCursor(scope: unknown, position: ScheduleReadPosition): string {
-  const query = createHash('sha256').update(JSON.stringify(scope)).digest('base64url');
-  return encodeBase64Url(JSON.stringify({ v: VERSION, q: query, ...position }));
+export function createScheduleReadCursor(scope: unknown, position: ScheduleReadPosition, context?: unknown): string {
+  const query = createHash('sha256').update(JSON.stringify(context === undefined ? scope : [scope, context])).digest('base64url');
+  return encodeBase64Url(JSON.stringify({ v: VERSION, q: query, ...position, ...(context === undefined ? {} : { c: context }) }));
+}
+
+/** Read untrusted compact context; callers must still validate the cursor against its query scope. */
+export function readScheduleReadCursorContext(cursor: string | undefined): unknown {
+  if (cursor === undefined) return undefined;
+  if (cursor.length > MAX_CURSOR_LENGTH) throw new Error('Invalid schedule continuation cursor.');
+  try {
+    const decoded = JSON.parse(decodeBase64Url(cursor));
+    if (!decoded || decoded.v !== VERSION || typeof decoded.q !== 'string') throw new Error();
+    return decoded.c;
+  } catch {
+    throw new Error('Invalid schedule continuation cursor.');
+  }
 }
 
 export function readScheduleReadCursor(cursor: string | undefined, scope: unknown): ScheduleReadPosition | null {
@@ -27,7 +40,7 @@ export function readScheduleReadCursor(cursor: string | undefined, scope: unknow
   if (cursor.length > MAX_CURSOR_LENGTH) throw new Error('Invalid schedule continuation cursor.');
   try {
     const decoded = JSON.parse(decodeBase64Url(cursor));
-    const query = createHash('sha256').update(JSON.stringify(scope)).digest('base64url');
+    const query = createHash('sha256').update(JSON.stringify(decoded.c === undefined ? scope : [scope, decoded.c])).digest('base64url');
     if (!decoded || decoded.v !== VERSION || decoded.q !== query ||
       typeof decoded.entryId !== 'string' || !isScheduleReadUuid(decoded.entryId) ||
       (decoded.resumeCandidate !== undefined && typeof decoded.resumeCandidate !== 'boolean') ||

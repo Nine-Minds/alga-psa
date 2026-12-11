@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "print": "Drukuj"
+      "print": "Drukuj",
+      "loadingMore": "Ładowanie…",
+      "loadMoreSchedule": "Wczytaj więcej aktywności harmonogramu"
     },
     "viewSwitcher": {
       "flat": "Płaska",

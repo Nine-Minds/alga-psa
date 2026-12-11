@@ -179,12 +179,33 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     }
     const afterEntryId = options.calendar?.afterEntryId ?? options.afterEntryId;
     if (afterEntryId && !options.calendar) query.where('entry_id', '>', afterEntryId);
-    const hints = await query.limit(MAX_SCHEDULE_CANDIDATES + 1).select('entry_id', 'work_item_id', 'work_item_type'), entries: any[] = [];
+    const hints = await query.limit(MAX_SCHEDULE_CANDIDATES + 1).select('entry_id', 'work_item_id', 'work_item_type',
+      'is_recurring', 'scheduled_start', 'scheduled_end', 'recurrence_pattern'), entries: any[] = [];
     const hasMore = hints.length > MAX_SCHEDULE_CANDIDATES;
     const pageHints = hints.slice(0, MAX_SCHEDULE_CANDIDATES);
     let holidays: any[] | undefined, pagePosition: ScheduleReadPosition | null = null;
     let outputBoundaryHasMore = false;
     const recurrenceWork = { remaining: MAX_CALENDAR_RECURRENCE_WORK };
+    const recurrenceHints = pageHints.filter((hint: any) => hint.is_recurring && hint.recurrence_pattern);
+    if (recurrenceHints.length > 0 && (options.calendar || occurrenceStart !== null)) {
+      const windowStart = options.calendar ? calendarStart! : occurrenceStart!;
+      const windowEnd = options.calendar ? calendarEnd! : occurrenceStart! + 1;
+      let earliestOverlapStart = windowStart;
+      for (const hint of recurrenceHints) {
+        const duration = new Date(hint.scheduled_end).getTime() - new Date(hint.scheduled_start).getTime();
+        if (!Number.isFinite(duration) || duration <= 0) throw new CoManagedSharedWorkError();
+        const resumedAt = continuation && continuation.entryId === hint.entry_id ? continuation.occurrenceStart : undefined;
+        const candidateStart = Math.max(windowStart - duration,
+          resumedAt === undefined ? new Date(hint.scheduled_start).getTime() : resumedAt);
+        earliestOverlapStart = Math.min(earliestOverlapStart, candidateStart);
+      }
+      try {
+        holidays = await getRelevantScheduleHolidays(owner.table('holidays'), new Date(earliestOverlapStart), new Date(windowEnd));
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('Schedule holiday')) throw new CoManagedScheduleLimitError();
+        throw error;
+      }
+    }
     const calendarRows = async (row: any, masterBudget: { remaining: number }) => {
       if ((!options.calendar && occurrenceStart === null) || !row.is_recurring || !row.recurrence_pattern) return [row];
       const pattern = typeof row.recurrence_pattern === 'string' ? JSON.parse(row.recurrence_pattern) : row.recurrence_pattern;
@@ -196,17 +217,8 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
       const rangeEnd = occurrenceStart === null ? calendarEnd! : occurrenceStart + 1;
       const resumedAt = continuation?.entryId === row.entry_id ? continuation?.occurrenceStart : undefined;
       const from = new Date(Math.max(rangeStart - duration, resumedAt === undefined ? new Date(row.scheduled_start).getTime() : resumedAt));
-      if (!holidays) {
-        try {
-          holidays = await getRelevantScheduleHolidays(owner.table('holidays'),
-            new Date(Math.max(rangeStart - duration, new Date(row.scheduled_start).getTime())), new Date(rangeEnd));
-        } catch (error) {
-          if (error instanceof Error && error.message.startsWith('Schedule holiday')) throw new CoManagedScheduleLimitError();
-          throw error;
-        }
-      }
       const occurrences = generateOccurrences({ ...row, recurrence_pattern: pattern }, from, new Date(rangeEnd), {
-        holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, workBudget: masterBudget,
+        holidays: holidays ?? [], includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, workBudget: masterBudget,
       });
       return occurrences.filter(occurrence => resumedAt === undefined || occurrence.getTime() > resumedAt).map(occurrence => ({
         ...row, entry_id: `${row.entry_id}_${occurrence.getTime()}`, original_entry_id: row.entry_id,

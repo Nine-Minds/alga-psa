@@ -34,8 +34,11 @@ export { fetchWorkflowTaskActivities };
 // so it stays independently unit-testable.
 import { mapStoredNotificationPriority } from './notificationPriority';
 import { collapseRecurringSeries } from '../lib/recurringSeries';
+import { sortActivityResults } from '../lib/activityOrdering';
+import { applyAdHocScheduleSearch } from './adHocScheduleSearch';
 import { whereProjectTaskOnUsersList, whereTicketOnUsersList } from './activityAssignmentScope';
-import { createScheduleReadCursor, readScheduleReadCursor } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { createScheduleReadCursor, readScheduleReadCursor, readScheduleReadCursorContext } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { ScheduleReadLimitError } from '@alga-psa/shared/utils/recurrenceUtils';
 
 // Enhanced in-memory cache implementation with different TTLs and invalidation
 const cache = {
@@ -224,7 +227,9 @@ async function collectProcessedActivities(
   user: any,
   tenantId: string,
   filters: ActivityFilters
-): Promise<{ activities: Activity[]; effectiveUserId: string; typesToFetch: ActivityType[]; scheduleContinuation: string | null; adHocContinuation: string | null }> {
+): Promise<{ activities: Activity[]; effectiveUserId: string; typesToFetch: ActivityType[]; scheduleContinuation: string | null; adHocContinuation: string | null;
+  scheduleRangeStart?: ISO8601String; scheduleRangeEnd?: ISO8601String; scheduleHasMore: boolean; adHocHasMore: boolean;
+  scheduleSourceComplete: boolean; adHocSourceComplete: boolean }> {
   // Determine whose activities to fetch (self, or another user if permitted).
   const { userId: effectiveUserId, viewingOther } =
     await resolveActivityTarget(user, tenantId, filters.targetUserId);
@@ -232,6 +237,12 @@ async function collectProcessedActivities(
   const promises: Promise<Activity[]>[] = [];
   let scheduleContinuation: string | null = null;
   let adHocContinuation: string | null = null;
+  let scheduleRangeStart: ISO8601String | undefined;
+  let scheduleRangeEnd: ISO8601String | undefined;
+  let scheduleHasMore = false;
+  let adHocHasMore = false;
+  let scheduleSourceComplete = true;
+  let adHocSourceComplete = true;
 
   // Only fetch requested activity types or all if not specified.
   // Note: An empty array is truthy, so we need to check length explicitly.
@@ -251,6 +262,12 @@ async function collectProcessedActivities(
     promises.push(fetchScheduleActivitiesPage(effectiveUserId, tenantId, filters).then(page => {
       scheduleContinuation = page.scheduleContinuation;
       adHocContinuation = page.adHocContinuation;
+      scheduleRangeStart = page.scheduleRangeStart;
+      scheduleRangeEnd = page.scheduleRangeEnd;
+      scheduleHasMore = page.scheduleHasMore;
+      adHocHasMore = page.adHocHasMore;
+      scheduleSourceComplete = page.scheduleSourceComplete;
+      adHocSourceComplete = page.adHocSourceComplete;
       return page.activities;
     }));
     // Opportunity next actions use the schedule-compatible activity shape so
@@ -281,7 +298,8 @@ async function collectProcessedActivities(
   const activities: Activity[] = [];
   results.forEach(result => activities.push(...result));
 
-  return { activities: processActivities(activities, filters), effectiveUserId, typesToFetch, scheduleContinuation, adHocContinuation };
+  return { activities: processActivities(activities, filters), effectiveUserId, typesToFetch, scheduleContinuation, adHocContinuation,
+    scheduleRangeStart, scheduleRangeEnd, scheduleHasMore, adHocHasMore, scheduleSourceComplete, adHocSourceComplete };
 }
 
 /**
@@ -297,13 +315,15 @@ export async function fetchUserActivitiesForApi(
   page: number = 1,
   pageSize: number = 10
 ): Promise<ActivityResponse> {
-  const { activities: processedActivities, effectiveUserId, typesToFetch, scheduleContinuation, adHocContinuation } =
+  const { activities: processedActivities, effectiveUserId, typesToFetch, scheduleContinuation, adHocContinuation,
+    scheduleRangeStart, scheduleRangeEnd, scheduleHasMore, adHocHasMore, scheduleSourceComplete, adHocSourceComplete } =
     await collectProcessedActivities(user, tenantId, filters);
 
   const totalCount = processedActivities.length;
   const pageCount = Math.ceil(totalCount / pageSize);
   const startIndex = (page - 1) * pageSize;
   const paginatedActivities = processedActivities.slice(startIndex, startIndex + pageSize);
+  const pageConsumedAggregation = startIndex + paginatedActivities.length >= totalCount;
 
   const response: ActivityResponse = {
     activities: paginatedActivities,
@@ -311,8 +331,14 @@ export async function fetchUserActivitiesForApi(
     pageCount,
     pageSize,
     pageNumber: page,
-    ...(scheduleContinuation ? { scheduleContinuation } : {}),
-    ...(adHocContinuation ? { adHocContinuation } : {}),
+    ...(pageConsumedAggregation && scheduleContinuation ? { scheduleContinuation } : {}),
+    ...(pageConsumedAggregation && adHocContinuation ? { adHocContinuation } : {}),
+    ...(scheduleRangeStart ? { scheduleRangeStart } : {}),
+    ...(scheduleRangeEnd ? { scheduleRangeEnd } : {}),
+    scheduleHasMore,
+    adHocHasMore,
+    scheduleSourceComplete,
+    adHocSourceComplete,
   };
 
   // In-memory cache keyed on whose activities these are + filters + page.
@@ -553,8 +579,7 @@ async function fetchAdHocEntriesForUser(
   if (filters.createdAtStart) query.andWhere('se.created_at', '>=', filters.createdAtStart);
   if (filters.createdAtEnd) query.andWhere('se.created_at', '<=', filters.createdAtEnd);
   if (filters.search) {
-    const term = `%${filters.search.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
-    query.andWhere(function () { this.whereRaw('LOWER(se.title) LIKE ? ESCAPE \'\\\\\'', [term]).orWhereRaw('LOWER(se.notes) LIKE ? ESCAPE \'\\\\\'', [term]); });
+    applyAdHocScheduleSearch(query, filters.search);
   }
   const rows = await query.orderBy('se.entry_id', 'asc').limit(Math.max(0, remainingCapacity) + 1).select('se.*');
   const pageLimit = Math.max(1, remainingCapacity);
@@ -593,7 +618,17 @@ async function fetchAdHocEntriesForUser(
 /**
  * Fetch schedule activities for a user
  */
-export interface ScheduleActivitiesPage { activities: Activity[]; scheduleContinuation: string | null; adHocContinuation: string | null }
+export interface ScheduleActivitiesPage {
+  activities: Activity[];
+  scheduleContinuation: string | null;
+  adHocContinuation: string | null;
+  scheduleRangeStart: ISO8601String;
+  scheduleRangeEnd: ISO8601String;
+  scheduleHasMore: boolean;
+  adHocHasMore: boolean;
+  scheduleSourceComplete: boolean;
+  adHocSourceComplete: boolean;
+}
 
 export async function fetchScheduleActivitiesPage(
   userId: string,
@@ -601,15 +636,38 @@ export async function fetchScheduleActivitiesPage(
   filters: ActivityFilters
 ): Promise<ScheduleActivitiesPage> {
   try {
-    // Determine date range for schedule entries
-    const start = filters.dateRangeStart
-      ? new Date(filters.dateRangeStart)
-      : new Date();
-    
-    // Default to 30 days in the future if not specified
-    const end = filters.dateRangeEnd
-      ? new Date(filters.dateRangeEnd)
-      : new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000);
+    let adHocCursorState: { scheduleSourceComplete?: boolean; rangeStart?: string; rangeEnd?: string } = {};
+    if (filters.adHocContinuation && filters.scheduleSourceComplete === undefined) {
+      const context = readScheduleReadCursorContext(filters.adHocContinuation);
+      if (context && typeof context === 'object' && (context as any).kind === 'activities-ad-hoc') {
+        adHocCursorState = {
+          scheduleSourceComplete: (context as any).scheduleSourceComplete === true,
+          rangeStart: typeof (context as any).rangeStart === 'string' ? (context as any).rangeStart : undefined,
+          rangeEnd: typeof (context as any).rangeEnd === 'string' ? (context as any).rangeEnd : undefined,
+        };
+      }
+    }
+    // Freeze the effective default range in the continuation contract. A client
+    // can safely resume later without recalculating `new Date()` into a new scope.
+    let cursorRange: { start?: string; end?: string } = {};
+    if (filters.scheduleContinuation && (!filters.scheduleRangeStart || !filters.scheduleRangeEnd)) {
+      const context = readScheduleReadCursorContext(filters.scheduleContinuation);
+      if (context && typeof context === 'object' && (context as any).kind === 'activity-range' &&
+        typeof (context as any).start === 'string' && typeof (context as any).end === 'string') {
+        cursorRange = { start: (context as any).start, end: (context as any).end };
+      }
+    }
+    const start = new Date(filters.scheduleRangeStart ?? filters.dateRangeStart ?? cursorRange.start ?? adHocCursorState.rangeStart ?? Date.now());
+    const end = new Date(filters.scheduleRangeEnd ?? filters.dateRangeEnd ?? cursorRange.end ?? adHocCursorState.rangeEnd ?? start.getTime() + 30 * 24 * 60 * 60 * 1000);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) ||
+      (filters.dateRangeStart && filters.scheduleRangeStart && filters.dateRangeStart !== filters.scheduleRangeStart) ||
+      (filters.dateRangeEnd && filters.scheduleRangeEnd && filters.dateRangeEnd !== filters.scheduleRangeEnd) ||
+      (filters.dateRangeStart && cursorRange.start && filters.dateRangeStart !== cursorRange.start) ||
+      (filters.dateRangeEnd && cursorRange.end && filters.dateRangeEnd !== cursorRange.end)) {
+      throw new ScheduleActivityReadIncompleteError('Invalid schedule continuation range.');
+    }
+    const rangeStart = start.toISOString() as ISO8601String;
+    const rangeEnd = end.toISOString() as ISO8601String;
     
     // Fetch schedule entries assigned to this user via the scheduling domain. This
     // owns ScheduleEntry model access (recurrence expansion + assignee filtering +
@@ -619,8 +677,11 @@ export async function fetchScheduleActivitiesPage(
     if (!tenant) {
       throw new Error("Tenant is required");
     }
-    const schedulePage = await getScheduleActivityEntriesPageForUser(tenant, userId, start, end, filters.scheduleContinuation);
-    let userEntries = schedulePage.entries;
+    const scheduleAlreadyComplete = filters.scheduleSourceComplete ?? adHocCursorState.scheduleSourceComplete ?? false;
+    const schedulePage = scheduleAlreadyComplete
+      ? { entries: [], hasMore: false, nextCursor: null }
+      : await getScheduleActivityEntriesPageForUser(tenant, userId, start, end, filters.scheduleContinuation);
+    const datedEntries = schedulePage.entries.filter(entry => entry.work_item_type !== 'opportunity_step');
 
     // A timed opportunity step also has a schedule entry (work_item_type
     // 'opportunity_step'), but the feed already surfaces the step itself via
@@ -628,14 +689,30 @@ export async function fetchScheduleActivitiesPage(
     // context. Drop the schedule mirror here so the step doesn't appear twice.
     // Scoped to this feed fetcher on purpose: the schedule calendar and other
     // consumers of getScheduleActivityEntriesForUser still see these entries.
-    userEntries = userEntries.filter(entry => entry.work_item_type !== 'opportunity_step');
-
-    // Also include ad-hoc entries regardless of the date window — they may have no
-    // scheduled time (which the window query above drops) or fall outside now→+30d.
-    const existingEntryIds = new Set(userEntries.map(entry => entry.entry_id));
-    const existingAdHocEntryIds = userEntries
+    const existingEntryIds = new Set(datedEntries.map(entry => entry.entry_id));
+    const existingAdHocEntryIds = datedEntries
       .filter(entry => entry.work_item_type === 'ad_hoc' && !entry.is_recurring && !entry.original_entry_id)
       .map(entry => entry.entry_id);
+
+    let eligibleDatedEntries = datedEntries;
+    if (filters.isClosed === false) eligibleDatedEntries = eligibleDatedEntries.filter(entry => entry.status !== 'closed');
+    if (filters.isRecurring !== undefined) eligibleDatedEntries = eligibleDatedEntries.filter(entry => entry.is_recurring === filters.isRecurring);
+    if (filters.workItemType) eligibleDatedEntries = eligibleDatedEntries.filter(entry => entry.work_item_type === filters.workItemType);
+    if (filters.search) {
+      const searchTerm = filters.search.toLowerCase();
+      eligibleDatedEntries = eligibleDatedEntries.filter(entry =>
+        (entry.title && entry.title.toLowerCase().includes(searchTerm)) ||
+        (entry.notes && entry.notes.toLowerCase().includes(searchTerm)));
+    }
+    if (filters.assignedTo?.length) {
+      eligibleDatedEntries = eligibleDatedEntries.filter(entry => entry.assigned_user_ids?.some(id => filters.assignedTo!.includes(id)));
+    }
+    if (filters.clientId) eligibleDatedEntries = await filterScheduleEntriesByClient(knex, tenant, eligibleDatedEntries, filters.clientId);
+    const datedActivities = processActivities(eligibleDatedEntries.map(entry => scheduleEntryToActivity(entry)), filters);
+
+    const scheduleHasMore = schedulePage.hasMore || !!schedulePage.nextCursor;
+    const scheduleSourceComplete = scheduleAlreadyComplete || !scheduleHasMore;
+    const remainingCapacity = Math.max(0, MAX_SCHEDULE_ACTIVITY_RESULTS - datedActivities.length);
     const adHocScope = ['activities-ad-hoc', tenant, userId, filters.isClosed ?? null, filters.isRecurring ?? null,
       filters.workItemType ?? null, filters.status ?? [], filters.search ?? '', filters.clientId ?? null,
       filters.contactId ?? null, filters.ticketNumber ?? null, filters.projectId ?? null, filters.projectIds ?? [],
@@ -644,59 +721,28 @@ export async function fetchScheduleActivitiesPage(
     let adHocPosition: string | undefined;
     try { adHocPosition = readScheduleReadCursor(filters.adHocContinuation, adHocScope)?.entryId; }
     catch (error) { throw new ScheduleActivityReadIncompleteError(error instanceof Error ? error.message : 'Invalid ad-hoc schedule continuation.'); }
-    const adHocPage = await fetchAdHocEntriesForUser(
-      knex,
-      tenant,
-      userId,
-      MAX_SCHEDULE_ACTIVITY_RESULTS - userEntries.length || MAX_SCHEDULE_ACTIVITY_RESULTS,
-      existingAdHocEntryIds,
-      filters,
-      adHocPosition
-    );
-    if (adHocPage.nextCursor) adHocPage.nextCursor = createScheduleReadCursor(adHocScope, { entryId: adHocPage.nextCursor });
-    const adHocEntries = adHocPage.entries;
-    for (const entry of adHocEntries) {
-      if (!existingEntryIds.has(entry.entry_id)) {
-        userEntries.push(entry);
-      }
+    let adHocPage: { entries: any[]; hasMore: boolean; nextCursor: string | null };
+    if (filters.adHocSourceComplete === true) {
+      adHocPage = { entries: [], hasMore: false, nextCursor: null };
+    } else if (remainingCapacity === 0) {
+      // Do not scan or advance the supplemental source when the dated source
+      // filled the output budget. Its cursor remains exactly where the caller left it.
+      adHocPage = { entries: [], hasMore: true, nextCursor: filters.adHocContinuation ?? null };
+    } else {
+      adHocPage = await fetchAdHocEntriesForUser(knex, tenant, userId, remainingCapacity,
+        existingAdHocEntryIds, filters, adHocPosition);
     }
-
-    // Apply additional filters
-    if (filters.isClosed === false) {
-      userEntries = userEntries.filter(entry => entry.status !== 'closed');
+    if (adHocPage.nextCursor && adHocPage.nextCursor !== filters.adHocContinuation) {
+      adHocPage.nextCursor = createScheduleReadCursor(adHocScope, { entryId: adHocPage.nextCursor }, {
+        kind: 'activities-ad-hoc', scheduleSourceComplete, rangeStart, rangeEnd,
+      });
     }
-    
-    if (filters.isRecurring !== undefined) {
-      userEntries = userEntries.filter(entry => entry.is_recurring === filters.isRecurring);
-    }
-    
-    if (filters.workItemType) {
-      userEntries = userEntries.filter(entry => entry.work_item_type === filters.workItemType);
-    }
-
-    if (filters.clientId) {
-      userEntries = await filterScheduleEntriesByClient(knex, tenant, userEntries, filters.clientId);
-    }
-    
-    if (filters.search) {
-      const searchTerm = filters.search.toLowerCase();
-      userEntries = userEntries.filter(entry =>
-        (entry.title && entry.title.toLowerCase().includes(searchTerm)) ||
-        (entry.notes && entry.notes.toLowerCase().includes(searchTerm))
-      );
-    }
-    
-    // Convert to activities
-    const activities = userEntries.map(entry => scheduleEntryToActivity(entry));
-
-    // Apply priority filter post-mapping (schedule entries default to Medium priority)
-    let filteredActivities = activities;
-    if (filters.priority && filters.priority.length > 0) {
-      const normalizedFilterPriorities = filters.priority.map(p => p.toLowerCase());
-      filteredActivities = activities.filter((activity: Activity) =>
-        normalizedFilterPriorities.includes(activity.priority.toLowerCase())
-      );
-    }
+    const adHocActivities = processActivities(adHocPage.entries
+      .filter(entry => !existingEntryIds.has(entry.entry_id))
+      .map(entry => scheduleEntryToActivity(entry)), filters);
+    const filteredActivities = processActivities([...datedActivities, ...adHocActivities], filters);
+    const adHocHasMore = adHocPage.hasMore || (!!filters.adHocContinuation && filters.adHocSourceComplete !== true && remainingCapacity === 0);
+    const adHocSourceComplete = filters.adHocSourceComplete === true || !adHocHasMore;
 
     // Cache individual activity type results
     if (filteredActivities.length > 0) {
@@ -704,11 +750,25 @@ export async function fetchScheduleActivitiesPage(
       await cache.set(cacheKey, JSON.stringify(filteredActivities), cache.ttl.LIST, [`user:${userId}`, `type:${ActivityType.SCHEDULE}`]);
     }
 
-    return { activities: filteredActivities, scheduleContinuation: schedulePage.nextCursor, adHocContinuation: adHocPage.nextCursor };
+    return {
+      activities: filteredActivities.slice(0, MAX_SCHEDULE_ACTIVITY_RESULTS),
+      scheduleContinuation: schedulePage.nextCursor,
+      adHocContinuation: adHocPage.nextCursor,
+      scheduleRangeStart: rangeStart,
+      scheduleRangeEnd: rangeEnd,
+      scheduleHasMore,
+      adHocHasMore,
+      scheduleSourceComplete,
+      adHocSourceComplete,
+    };
   } catch (error) {
     if (error instanceof ScheduleActivityReadIncompleteError) throw error;
+    if (error instanceof ScheduleReadLimitError) throw new ScheduleActivityReadIncompleteError(error.message);
     console.error("Error fetching schedule activities:", error);
-    return { activities: [], scheduleContinuation: null, adHocContinuation: null };
+    const rangeStart = (filters.scheduleRangeStart ?? filters.dateRangeStart ?? new Date().toISOString()) as ISO8601String;
+    const rangeEnd = (filters.scheduleRangeEnd ?? filters.dateRangeEnd ?? new Date(new Date(rangeStart).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()) as ISO8601String;
+    return { activities: [], scheduleContinuation: null, adHocContinuation: null, scheduleRangeStart: rangeStart,
+      scheduleRangeEnd: rangeEnd, scheduleHasMore: false, adHocHasMore: false, scheduleSourceComplete: true, adHocSourceComplete: true };
   }
 }
 
@@ -1417,7 +1477,7 @@ export function processActivities(
   }
 
   // Apply sorting
-  sortActivities(filteredActivities, filters.sortBy, filters.sortDirection);
+  filteredActivities = sortActivityResults(filteredActivities, filters.sortBy, filters.sortDirection);
 
   // Collapse recurring series AFTER sorting (the fetcher's occurrence order is not guaranteed,
   // so the survivor is the first in sort order, i.e. the earliest due under the default sort)
@@ -1427,82 +1487,6 @@ export function processActivities(
   }
 
   return filteredActivities;
-}
-
-/**
- * Sort activities in place based on requested column and direction.
- * Rules:
- * - When sortBy is not specified, applies the default sort (priority high→low, then due date asc).
- * - For `priority` and `dueDate`: items with no value always go to the bottom, regardless of direction.
- * - For text columns: case-insensitive locale comparison.
- */
-function sortActivities(
-  activities: Activity[],
-  sortBy?: import('@alga-psa/types').ActivitySortBy,
-  sortDirection: 'asc' | 'desc' = 'asc'
-): void {
-  if (!sortBy) {
-    // Default sort: priority (high first) then due date (closest first) then newest created
-    const priorityOrder = {
-      [ActivityPriority.HIGH]: 0,
-      [ActivityPriority.MEDIUM]: 1,
-      [ActivityPriority.LOW]: 2,
-    };
-    activities.sort((a, b) => {
-      const pd = priorityOrder[a.priority] - priorityOrder[b.priority];
-      if (pd !== 0) return pd;
-      if (a.dueDate && b.dueDate) {
-        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
-      } else if (a.dueDate) {
-        return -1;
-      } else if (b.dueDate) {
-        return 1;
-      }
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-    return;
-  }
-
-  const dir = sortDirection === 'desc' ? -1 : 1;
-
-  const compareStrings = (a: string, b: string): number =>
-    a.localeCompare(b, undefined, { sensitivity: 'base' });
-
-  activities.sort((a, b) => {
-    switch (sortBy) {
-      case 'type':
-        return compareStrings(a.type, b.type) * dir;
-
-      case 'title':
-        return compareStrings(a.title || '', b.title || '') * dir;
-
-      case 'status':
-        return compareStrings(a.status || '', b.status || '') * dir;
-
-      case 'priority': {
-        // "None" (no priorityName) always at bottom regardless of direction
-        const aNone = !a.priorityName;
-        const bNone = !b.priorityName;
-        if (aNone && bNone) return 0;
-        if (aNone) return 1;
-        if (bNone) return -1;
-        return compareStrings(a.priorityName!, b.priorityName!) * dir;
-      }
-
-      case 'dueDate': {
-        // No due date always at bottom regardless of direction
-        const aHas = !!a.dueDate;
-        const bHas = !!b.dueDate;
-        if (!aHas && !bHas) return 0;
-        if (!aHas) return 1;
-        if (!bHas) return -1;
-        return (new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime()) * dir;
-      }
-
-      default:
-        return 0;
-    }
-  });
 }
 
 /**
