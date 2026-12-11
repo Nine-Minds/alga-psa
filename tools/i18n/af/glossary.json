@@ -506,8 +506,8 @@
     {
       "id": "contract-anniversary",
       "en-term": "Contract anniversary",
-      "term": "Kontrakverjaarsdag",
-      "notes": "Singular; plural kontrakverjaarsdae. Annual recurrence of the contract start date."
+      "term": "Volgens die kontrak se begindatum",
+      "notes": "Billing schedule option. Service periods follow the contract start date at the selected frequency, which can be monthly, quarterly, half-yearly or annual. Use kontrakverjaarsdag only for an actual yearly anniversary."
     },
     {
       "id": "contract-line",
@@ -747,7 +747,7 @@
       "id": "dispatch",
       "en-term": "dispatch",
       "term": "tegnikusbeplanning",
-      "notes": "Process/area noun for scheduling and allocating technicians; not parcel shipping."
+      "notes": "Technician scheduling and allocation. For stock transfers use Versend on action buttons, Versending for the shipment and Versend for the dispatched state."
     },
     {
       "id": "display-order",
@@ -789,13 +789,13 @@
       "id": "due",
       "en-term": "Due",
       "term": "Verskuldig",
-      "notes": "Payment due; use moet voltooi word for work due, preserving the source deadline."
+      "notes": "Amount owed. For a date column use Sperdatum for work, Uiterste betaaldatum for a payment deadline and Terugbesorgingsdatum for loaned equipment. For an amount due use Bedrag verskuldig."
     },
     {
       "id": "due-date",
       "en-term": "Due Date",
       "term": "Sperdatum",
-      "notes": "Singular; plural sperdatums. Task or payment deadline; retain the actual source date."
+      "notes": "Singular, plural sperdatums. Use Sperdatum for a task deadline, Uiterste betaaldatum for a payment deadline and Terugbesorgingsdatum for loaned equipment."
     },
     {
       "id": "duration",
@@ -998,8 +998,8 @@
     {
       "id": "ghost-usage",
       "en-term": "ghost usage",
-      "term": "Spookverbruik",
-      "notes": "Mass noun for the product's ghost-usage category; retain the underlying accounting meaning and do not infer fraud or physical consumption."
+      "term": "Onderdele moontlik nie aangeteken nie",
+      "notes": "Inventory review label for closed hardware tickets with no parts recorded. A technician checks whether any parts were used. For explanatory text use Geslote ondersteuningskaartjies sonder aangetekende onderdele. Keep the outcome open."
     },
     {
       "id": "hide",
@@ -1100,8 +1100,8 @@
     {
       "id": "inventory",
       "en-term": "Inventory",
-      "term": "Voorraad",
-      "notes": "Collective inventory noun; inventory records may include serialized IT assets."
+      "term": "Voorraadbestuur",
+      "notes": "Module or dashboard for managing inventory. Use Voorraad for the Stock subsection and physical inventory, including stock on hand."
     },
     {
       "id": "invoice",
@@ -1142,8 +1142,8 @@
     {
       "id": "just-now",
       "en-term": "just now",
-      "term": "pas",
-      "notes": "Relative time expression; use Pas when it starts a label."
+      "term": "nou net",
+      "notes": "Standalone relative timestamp, capitalized Nou net at the start of a label. In a sentence pas is also natural, as in Die boodskap is pas gestuur."
     },
     {
       "id": "knowledge-base",
@@ -2408,8 +2408,8 @@
     {
       "id": "unsaved-changes",
       "en-term": "Unsaved changes",
-      "term": "Ongestoorde wysigings",
-      "notes": "Plural edits not yet saved; do not imply data has already been lost."
+      "term": "Wysigings wat nog nie gestoor is nie",
+      "notes": "Warning heading for pending edits. In a sentence use U het wysigings wat nog nie gestoor is nie. Only describe loss as a consequence of discarding or leaving."
     },
     {
       "id": "untitled",
@@ -2776,8 +2776,9 @@
     {
       "term": "versending",
       "preferred": "tegnikusbeplanning",
-      "reason": "Shipping is not the technician scheduling/dispatch workspace.",
-      "enWhen": "^(?:dispatch|dispatch board|technician dispatch)[ :*]*$"
+      "reason": "Use tegnikusbeplanning for scheduling technicians. Versending is valid in inventory transfers.",
+      "enWhen": "^(?:dispatch|dispatch board|technician dispatch)[ :*]*$",
+      "keyUnless": "^features/inventory:transfers\\."
     },
     {
       "term": "gaspypleiding",
@@ -2946,7 +2947,7 @@
     {
       "id": "support-and-automation-entities",
       "rule": "Keep ondersteuningskaartjie (support ticket), versoek (request), taak (task), agtergrondtaak (background job), uitvoering (run) and werkvloei (workflow) distinct.",
-      "notes": "AlgaPSA workflows are event-driven automations with snellers and aksies. A board is a bord; dispatch is tegnikusbeplanning. Do not translate tickets as travel passes, jobs as careers, or execution as physical running."
+      "notes": "AlgaPSA workflows are event-driven automations with snellers and aksies. A board is a bord. Use tegnikusbeplanning for technician dispatch and Versend for sending stock between locations. Do not translate tickets as travel passes, jobs as careers, or execution as physical running."
     },
     {
       "id": "financial-entities",
