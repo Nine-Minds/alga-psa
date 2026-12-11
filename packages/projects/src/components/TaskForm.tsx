@@ -91,6 +91,7 @@ import {
 } from '../lib/taskRichText';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useTaskDescriptionUploadSession } from './useTaskDescriptionUploadSession';
 import checklistDnd from './ChecklistDragDrop.module.css';
 
 type ProjectTreeTypes = 'project' | 'phase' | 'status';
@@ -136,7 +137,7 @@ const useFieldFrozen = (): boolean => React.useContext(FrozenFieldContext);
 
 function GatedTextEditor(props: React.ComponentProps<typeof TextEditor>): React.JSX.Element {
   const frozenField = useFieldFrozen();
-  return <TextEditor {...props} editable={!frozenField} />;
+  return <TextEditor {...props} editable={!frozenField && props.editable !== false} uploadFile={frozenField ? undefined : props.uploadFile} />;
 }
 
 export default function TaskForm({
@@ -203,6 +204,25 @@ export default function TaskForm({
   const [projectTreeOptions, setProjectTreeOptions] = useState<Array<TreeSelectOption<'project' | 'phase' | 'status'>>>([]);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>(phase.phase_id);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const descriptionUploads = useTaskDescriptionUploadSession(
+    phase.phase_id, task?.task_id, currentUserId,
+    !screen.readOnly && !frozen('description') && !screen.hiddenFields.includes('description'),
+    () => continueCancel(),
+  );
+  const liveDescription = () => serializeTaskDescriptions(
+    (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent,
+  );
+  const recoverDescriptionSave = async () => {
+    const committedId = await descriptionUploads.committedTaskId();
+    if (!committedId) return false;
+    const saved = await projectSource.tasks.get(committedId);
+    if (!saved || isReturnedActionError(saved)) throw new Error('Could not reload the saved task. Please retry.');
+    await descriptionUploads.reconcileSaved();
+    onSubmit(saved);
+    onClose();
+    return true;
+  };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
   const [assignedUser, setAssignedUser] = useState<string | null>(task?.assigned_to ?? prefillData?.assigned_to ?? null);
@@ -736,10 +756,11 @@ export default function TaskForm({
   };
 
   const handleMoveConfirm = async () => {
-    if (!task) return;
-
+    if (!task || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
+      if (await recoverDescriptionSave()) return;
       // For cross-project moves, let moveTaskToPhase handle status mapping
       const movedTask = await moveTaskToPhase(
         task.task_id,
@@ -751,6 +772,7 @@ export default function TaskForm({
         return;
       }
 
+      if (!movedTask) throw new Error('Task move failed. Please retry.');
       if (movedTask) {
         // For cross-project moves, use the status mapping that moveTaskToPhase determined
         // Update our local state to match the new status
@@ -761,7 +783,7 @@ export default function TaskForm({
         // Update task with all fields preserved
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: assignedUser || null,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -772,11 +794,13 @@ export default function TaskForm({
           project_status_mapping_id: movedTask.project_status_mapping_id, // Always use the mapping from moveTaskToPhase
           task_type_key: selectedTaskType
         };
-        const updatedTask = await updateTaskWithChecklist(movedTask.task_id, taskData);
+        const updatedTask = await updateTaskWithChecklist(movedTask.task_id, taskData, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(updatedTask)) {
           toast.error(getErrorMessage(updatedTask));
           return;
         }
+        if (!updatedTask) throw new Error('Task save failed. Please retry.');
+        await descriptionUploads.reconcileSaved();
         onSubmit(updatedTask);
       }
 
@@ -785,6 +809,7 @@ export default function TaskForm({
     } catch (error) {
       handleError(error, taskFormT('moveFailed', 'Failed to move task'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
       setShowMoveConfirmation(false);
     }
@@ -951,10 +976,12 @@ export default function TaskForm({
 
   const performSubmit = async () => {
     // A read-only screen offers no write; Enter in a field must not reach the native submit path either.
-    if (screen.readOnly) return;
+    if (screen.readOnly || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
+      if (await recoverDescriptionSave()) return;
       let resultTask: IProjectTask | null = null;
 
       // Convert empty string to null for database
@@ -1073,7 +1100,7 @@ export default function TaskForm({
         // Always update the task data (whether moved or not)
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -1086,11 +1113,13 @@ export default function TaskForm({
           order_key: task.order_key, // Always preserve the original order_key
           service_id: selectedServiceId
         };
-        resultTask = await updateTaskWithChecklist(taskToUpdate.task_id, taskData);
+        resultTask = await updateTaskWithChecklist(taskToUpdate.task_id, taskData, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
         }
+
+        if (!resultTask) throw new Error('Task save failed. Please retry.');
 
         // Save any temporarily stored additional agents (added while task had no primary agent)
         if (tempTaskResources.length > 0) {
@@ -1104,6 +1133,7 @@ export default function TaskForm({
           }
         }
 
+        await descriptionUploads.reconcileSaved();
         onSubmit(resultTask);
         onClose();
       } else {
@@ -1112,7 +1142,7 @@ export default function TaskForm({
           task_name: taskName,
           project_status_mapping_id: selectedStatusId,
           wbs_code: `${phase.wbs_code}.0`,
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -1125,12 +1155,13 @@ export default function TaskForm({
         };
 
         // Create the task first
-        resultTask = await addTaskToPhase(phase.phase_id, taskData, checklistItems);
+        resultTask = await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
         }
 
+        if (!resultTask) throw new Error('Task save failed. Please retry.');
         if (resultTask) {
           let linkingFailed = false;
           try {
@@ -1193,6 +1224,7 @@ export default function TaskForm({
             }
           }
 
+          await descriptionUploads.reconcileSaved();
           // Submit task with tags
           onSubmit({ ...resultTask, tags: createdTags });
           onClose();
@@ -1201,6 +1233,7 @@ export default function TaskForm({
     } catch (error) {
       handleError(error, taskFormT('saveFailed', 'Failed to save task'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1313,7 +1346,8 @@ export default function TaskForm({
       e.preventDefault();
     }
 
-    if (hasChanges()) {
+    if (submittingRef.current || descriptionUploads.isDeletingDraftImages) return;
+    if (hasChanges() || descriptionUploads.isUploading || descriptionUploads.saveArgs().length) {
       setShowCancelConfirm(true);
     } else {
       onClose();
@@ -1329,7 +1363,12 @@ export default function TaskForm({
     }
   };
 
-  const handleCancelConfirm = () => {
+  const handleCancelConfirm = async () => {
+    if (submittingRef.current) return;
+    await descriptionUploads.requestDiscard();
+  };
+
+  const continueCancel = () => {
     setShowCancelConfirm(false);
     // Check for NEW documents (uploaded or created) that need cleanup prompt
     // Linked documents already existed in the system, so they don't need cleanup
@@ -1823,7 +1862,7 @@ export default function TaskForm({
         <Button
           id='save-button'
           type={outsideForm ? "button" : "submit"}
-          disabled={isSubmitting || screen.readOnly}
+          disabled={isSubmitting || descriptionUploads.isBusy || screen.readOnly}
           className={!taskName.trim() ? 'opacity-50' : ''}
           {...(outsideForm ? { onClick: () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() } : {})}
         >
@@ -1994,6 +2033,8 @@ export default function TaskForm({
               onContentChange={setDescriptionContent}
               editorRef={blockNoteEditorRef}
               searchMentions={searchUsersForMentions}
+              uploadFile={descriptionUploads.uploadFile}
+              editable={!isSubmitting && !descriptionUploads.isBusy}
               placeholder={taskFormT('descriptionPlaceholder', 'Add task description...')}
             />
           </div>)}
@@ -2637,6 +2678,7 @@ export default function TaskForm({
 
       <ConfirmationDialog
         isOpen={showCancelConfirm}
+        isConfirming={descriptionUploads.isDeletingDraftImages}
         onClose={handleCancelDismiss}
         onConfirm={handleCancelConfirm}
         title={mode === 'create'

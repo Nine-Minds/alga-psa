@@ -415,6 +415,15 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     for (const asset of await filterReadableAssets(trx, tenant, context, assets)) readableAssetIds.add(asset.asset_id);
   }
   const deniedDocuments = new Set(assetLinks.filter(link => !readableAssetIds.has(link.entity_id)).map(link => link.document_id));
+  // Uncommitted task-description images belong to their editor's uploader.
+  // This narrows the normal document policy; it never grants document access.
+  const foreignDescriptionDrafts = await tenantDb(trx, tenant).table('project_task_description_upload_sessions')
+    .whereNot({ created_by: user.user_id }).whereIn('state', ['open', 'discarded'])
+    .where(builder => {
+      for (const document of documents) builder.orWhereRaw('document_ids @> ?::jsonb', [JSON.stringify([document.document_id])]);
+    }).select('document_ids');
+  for (const session of foreignDescriptionDrafts) for (const id of session.document_ids as string[]) deniedDocuments.add(id);
+
 
   const requestCache = new RequestLocalAuthorizationCache();
   // A failed lookup propagates: a subject that cannot be resolved gets no decision, hence no access.

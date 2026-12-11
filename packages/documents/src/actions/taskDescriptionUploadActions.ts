@@ -1,0 +1,81 @@
+'use server';
+
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { withAuth } from '@alga-psa/auth';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { StorageService } from '@alga-psa/storage/StorageService';
+import { loadAuthorizedDocumentById } from '@shared/lib/documentAccess';
+import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
+import { uploadDocument } from './documentActions';
+
+export async function uploadTaskDescriptionImage(formData: FormData, scope: TaskDescriptionUploadScope & { userId: string }) {
+  return uploadDocument(formData, { userId: scope.userId, taskDescriptionUpload: scope });
+}
+
+/** Also resolves ambiguous saves: a saved session is durable and can never be discarded. */
+export const getTaskDescriptionUploadStatus = withAuth(async (user, { tenant }, scope: TaskDescriptionUploadScope) => {
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async trx => {
+    const session = await lockTaskDescriptionSession(trx, tenant, user, scope);
+    return { state: session.state as 'open' | 'saved' | 'discarded', taskId: session.committed_task_id as string | null };
+  });
+});
+
+export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, scope: TaskDescriptionUploadScope) => {
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async trx => {
+    const session = await lockTaskDescriptionSession(trx, tenant, user, scope);
+    const db = tenantDb(trx, tenant);
+    if (session.state === 'open') {
+      await db.table(DESCRIPTION_SESSIONS).where({ session_id: scope.sessionId }).update({ state: 'discarded' });
+    }
+    const deletedDocumentIds: string[] = [];
+    const failures: Array<{ documentId: string; reason: string }> = [];
+    // Coordinate even legacy description/comment writers that do not own a session.
+    // These short locks prevent a reference appearing between the check and deletion.
+    if (session.document_ids.length) await trx.raw('LOCK TABLE project_tasks, project_task_comments, comments, document_associations, documents IN SHARE ROW EXCLUSIVE MODE');
+    for (const documentId of session.document_ids as string[]) {
+      const doc = await db.table('documents').where({ document_id: documentId }).forUpdate().first();
+      if (!doc) { deletedDocumentIds.push(documentId); continue; }
+      const associated = await db.table('document_associations').where({ document_id: documentId }).first();
+      const ids = [doc.document_id, doc.file_id].filter(Boolean);
+      const references = async (table: string, columns: string[]) => db.table(table).where(builder => {
+        for (const column of columns) for (const id of ids) builder.orWhereRaw('??::text LIKE ?', [column, `%${id}%`]);
+      }).first();
+      const referenced = associated ||
+        await references('project_tasks', ['description', 'description_rich_text']) ||
+        await references('project_task_comments', ['note']) ||
+        await references('comments', ['note']) ||
+        await db.table('comment_attachment_drafts').where({ document_id: documentId }).first();
+      if (referenced) {
+        // Protected means reconciled, not physically deleted. Saved images are never
+        // removed merely because this editor no longer contains their blocks.
+        deletedDocumentIds.push(documentId);
+        continue;
+      }
+      if (doc.created_by !== user.user_id || !await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'delete', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+        failures.push({ documentId, reason: 'Permission denied: Cannot delete this image' });
+        continue;
+      }
+      try {
+        // A savepoint retains the document and session entry if storage cleanup fails.
+        await trx.transaction(async cleanup => {
+          const scoped = tenantDb(cleanup, tenant);
+          for (const fileId of [...new Set([doc.file_id, doc.preview_file_id, doc.thumbnail_file_id].filter(Boolean))] as string[]) {
+            const shared = await scoped.table('documents').whereNot({ document_id: documentId }).where(builder => {
+              builder.where({ file_id: fileId }).orWhere({ preview_file_id: fileId }).orWhere({ thumbnail_file_id: fileId });
+            }).first();
+            if (!shared) await StorageService.deleteFile(fileId, user.user_id, cleanup);
+          }
+          await scoped.table('documents').where({ document_id: documentId }).delete();
+        });
+        deletedDocumentIds.push(documentId);
+      } catch (error) {
+        failures.push({ documentId, reason: error instanceof Error ? error.message : 'Image cleanup failed' });
+      }
+    }
+    await db.table(DESCRIPTION_SESSIONS).where({ session_id: scope.sessionId })
+      .update({ document_ids: JSON.stringify(session.document_ids.filter((id: string) => !deletedDocumentIds.includes(id))) });
+    return { deletedDocumentIds, failures };
+  });
+});

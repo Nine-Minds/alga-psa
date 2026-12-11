@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { Knex } from 'knex';
@@ -638,7 +639,8 @@ export const updateTaskWithChecklist = withAuth(async (
     user,
     { tenant },
     taskId: string,
-    taskData: Partial<IProjectTask>
+    taskData: Partial<IProjectTask>,
+    descriptionUpload?: TaskDescriptionUploadScope
 ): Promise<IProjectTask | null | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
@@ -646,6 +648,10 @@ export const updateTaskWithChecklist = withAuth(async (
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const { publishWorkflowEvent, publishEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
+            const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
+            if (descriptionSession && descriptionSession.task_id !== taskId) throw new Error('Description session task mismatch');
+            if (descriptionSession?.state === 'saved') return ProjectTaskModel.getTaskById(trx, tenant, taskId);
+            if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description session was discarded');
 
             const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
             if (!existingTask) {
@@ -668,7 +674,9 @@ export const updateTaskWithChecklist = withAuth(async (
             const { checklist_items, tenant: _, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
 
+            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData.description_rich_text, descriptionUpload?.sessionId, existingTask.description_rich_text);
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask.description_rich_text);
             const webhookChanges = buildProjectTaskWebhookChanges(
                 existingTask,
                 updatedTask,
@@ -784,7 +792,8 @@ export const addTaskToPhase = withAuth(async (
     { tenant },
     phaseId: string,
     taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'actual_hours'>,
-    checklistItems: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>[]
+    checklistItems: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>[],
+    descriptionUpload?: TaskDescriptionUploadScope
 ): Promise<IProjectTask | null | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
@@ -792,13 +801,20 @@ export const addTaskToPhase = withAuth(async (
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
+            const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
+            if (descriptionSession && (descriptionSession.task_id || descriptionSession.phase_id !== phaseId)) throw new Error('Description session phase mismatch');
+            if (descriptionSession?.state === 'saved') return ProjectTaskModel.getTaskById(trx, tenant, descriptionSession.committed_task_id);
+            if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description session was discarded');
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
+            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData.description_rich_text, descriptionUpload?.sessionId);
             const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
+
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask.description_rich_text);
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {

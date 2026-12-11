@@ -14,11 +14,17 @@ import {
 import ProjectPage from '@alga-psa/projects/components/ProjectPage';
 import { CommentAudienceSelect } from '@alga-psa/tickets/components/ticket/CommentAudienceControl';
 import { useTicketIntegrationValue } from './useTicketIntegrationValue';
+import { uploadTaskDescriptionImage, discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { uploadProjectTaskCommentDocument } from './composedClipboardActions';
 
 const MSP_PROJECT_DATA_SOURCE = Object.freeze({
   ...nativeProjectDataSource,
   uploadTaskCommentDocument: uploadProjectTaskCommentDocument,
+  descriptionUploads: {
+    upload: uploadTaskDescriptionImage,
+    discard: discardTaskDescriptionImages,
+    status: getTaskDescriptionUploadStatus,
+  },
 });
 
 /**

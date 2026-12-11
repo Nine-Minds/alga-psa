@@ -1,8 +1,10 @@
 /* @vitest-environment jsdom */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import TaskForm from '../TaskForm';
+import { ProjectDataSourceProvider } from '../../context/ProjectDataSourceContext';
+import { nativeProjectDataSource } from '../../lib/nativeProjectDataSource';
 import * as projectTaskActions from '../../actions/projectTaskActions';
 import type { IProjectPhase, ProjectStatus } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
@@ -32,6 +34,8 @@ const getTaskTypesMock = vi.fn();
 const getProjectDetailsMock = vi.fn();
 
 let lastTaskTicketLinksProps: any = null;
+let liveEditorBlocks: any[] | undefined;
+let descriptionSource = nativeProjectDataSource;
 
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
@@ -63,11 +67,16 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
 }));
 
 vi.mock('@alga-psa/ui/editor', () => ({
-  TextEditor: ({ initialContent, placeholder }: { initialContent?: Array<{ content?: Array<{ text?: string }> }>; placeholder?: string }) => {
-    const text = (initialContent ?? [])
-      .map((b) => (Array.isArray(b.content) ? b.content.map((c) => c.text ?? '').join('') : ''))
-      .join('\n');
-    return <textarea readOnly placeholder={placeholder} value={text} />;
+  TextEditor: ({ initialContent, placeholder, editorRef, uploadFile, onContentChange }: any) => {
+    if (editorRef) editorRef.current = { get document() { return liveEditorBlocks ?? initialContent; } };
+    const text = (initialContent ?? []).map((b: any) => (b.content ?? []).map((c: any) => c.text ?? '').join('')).join('\n');
+    return <textarea readOnly placeholder={placeholder} value={text} data-upload-enabled={Boolean(uploadFile)}
+      onPaste={async event => {
+        if (!uploadFile) return;
+        const url = await uploadFile(event.clipboardData.files[0]);
+        liveEditorBlocks = [...(liveEditorBlocks ?? initialContent), { type: 'image', props: { url } }];
+        onContentChange?.(liveEditorBlocks);
+      }} />;
   },
   RichTextViewer: () => null,
 }));
@@ -126,6 +135,7 @@ vi.mock('../../actions/projectTaskActions', () => ({
   duplicateTaskToPhase: vi.fn(),
   getTaskDependencies: vi.fn(),
   addTaskDependency: vi.fn(),
+  getEffectiveTaskService: vi.fn().mockResolvedValue({ inherited: null }),
   getTaskTypes: (...args: unknown[]) => getTaskTypesMock(...args)
 }));
 
@@ -154,6 +164,10 @@ vi.mock('../TaskTicketLinks', () => ({
   }
 }));
 
+
+vi.mock('@alga-psa/ui/components/TreeSelect', () => ({
+  default: ({ onValueChange, placeholder }: any) => <button type="button" onClick={() => onValueChange('phase-2', 'phase', false, { project: 'project-1', phase: 'phase-2' })}>{placeholder}</button>,
+}));
 
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
   // The form renders a start-date and a due-date picker; tell them apart by id.
@@ -229,6 +243,8 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
   let mockCtx: TicketIntegrationContextType;
 
   beforeEach(() => {
+    liveEditorBlocks = undefined;
+    descriptionSource = nativeProjectDataSource;
     mockCtx = createMockTicketIntegration();
     getCurrentUserMock.mockResolvedValue({ user_id: 'user-1' });
     getAllPrioritiesMock.mockResolvedValue([]);
@@ -243,7 +259,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
 
   function renderForm(props: Partial<React.ComponentProps<typeof TaskForm>> = {}) {
     return render(
-      <TicketIntegrationProvider value={mockCtx}>
+      <ProjectDataSourceProvider dataSource={descriptionSource}><TicketIntegrationProvider value={mockCtx}>
         <TaskForm
           task={existingTask as any}
           phase={phase}
@@ -256,7 +272,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
           inDrawer={true}
           {...props}
         />
-      </TicketIntegrationProvider>
+      </TicketIntegrationProvider></ProjectDataSourceProvider>
     );
   }
 
@@ -338,4 +354,118 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     // The form is usable again rather than stuck in its submitting state.
     expect(container.querySelector('form')).not.toBeNull();
   });
+  it.each([['create', 'permission'], ['edit', 'permission'], ['create', 'throw'], ['edit', 'throw']] as const)('pastes into %s descriptions and retries a %s failure without uploading again', async (mode, failure) => {
+    const fileId = 'b0000000-0000-4000-8000-000000000001';
+    const upload = vi.fn().mockResolvedValue({ success: true, document: {
+      document_id: 'a0000000-0000-4000-8000-000000000001', file_id: fileId, mime_type: 'image/png',
+    } });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, status, discard } };
+    const onClose = vi.fn();
+    const action = vi.mocked(mode === 'create' ? projectTaskActions.addTaskToPhase : projectTaskActions.updateTaskWithChecklist);
+    if (failure === 'throw') action.mockRejectedValueOnce(new Error('Connection lost'));
+    else action.mockResolvedValueOnce({ permissionError: 'Permission denied' } as any);
+    action.mockImplementationOnce(async (...args: any[]) => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return { ...existingTask, ...args[1] } as any;
+    });
+    const { container } = renderForm({ mode, task: mode === 'create' ? undefined : existingTask as any, onClose });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Image description' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    const image = { type: 'image', props: { url: `/api/documents/view/${fileId}`, caption: 'Shot', previewWidth: 320 } };
+    liveEditorBlocks = mode === 'create' ? [image] : [
+      { type: 'paragraph', content: [{ type: 'text', text: 'before', styles: {} }] }, image,
+      { type: 'paragraph', content: [{ type: 'text', text: 'after', styles: {} }], children: [image] },
+    ];
+    submit(container);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+    expect(JSON.parse((action.mock.calls[0][1] as any).description_rich_text)).toEqual(liveEditorBlocks);
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(upload).toHaveBeenCalledOnce();
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[0][1].taskId).toBe(mode === 'create' ? undefined : 'task-1');
+    expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a saved description image when a new image is canceled', async () => {
+    const saved = [{ type: 'image', props: { url: '/api/documents/view/saved-image' } }];
+    const upload = vi.fn().mockResolvedValue({ success: true, document: { document_id: 'new-image', file_id: 'new-file', mime_type: 'image/png' } });
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: ['new-image'], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, discard, status: vi.fn() } };
+    const onClose = vi.fn();
+    renderForm({ task: { ...existingTask, description_rich_text: JSON.stringify(saved) } as any, onClose, inDrawer: false });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks).toHaveLength(2));
+    fireEvent.click(document.querySelector('#cancel-button')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).not.toHaveBeenCalled();
+    expect(discard).toHaveBeenCalledWith(expect.objectContaining({ taskId: 'task-1', sessionId: expect.any(String) }));
+    expect(liveEditorBlocks![0]).toEqual(saved[0]);
+  });
+
+  it('uses the live description and upload session in move-confirmation saves', async () => {
+    const fileId = 'b0000000-0000-4000-8000-000000000002';
+    const upload = vi.fn().mockResolvedValue({ success: true, document: { document_id: 'move-image', file_id: fileId, mime_type: 'image/png' } });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, status, discard } };
+    vi.mocked(projectTaskActions.moveTaskToPhase).mockResolvedValue({ ...existingTask, phase_id: 'phase-2' } as any);
+    vi.mocked(projectTaskActions.updateTaskWithChecklist).mockImplementationOnce(async (_id, data) => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return { ...existingTask, ...data } as any;
+    });
+    const onClose = vi.fn();
+    renderForm({ onClose, projectTreeData: [{ type: 'project', value: 'project-1', label: 'Project', children: [{ type: 'phase', value: 'phase-2', label: 'Next phase' }] }] });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Select move destination...' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Move$/ }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledWith('task-1', expect.objectContaining({ description_rich_text: JSON.stringify(liveEditorBlocks) }), expect.objectContaining({ taskId: 'task-1', phaseId: 'phase-1' }));
+    expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it('blocks submission during upload and recovers an ambiguously committed create on retry', async () => {
+    let finish!: (value: any) => void;
+    const upload = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const get = vi.fn().mockResolvedValue(existingTask);
+    descriptionSource = { ...nativeProjectDataSource, tasks: { ...nativeProjectDataSource.tasks, get }, descriptionUploads: { upload, status, discard } };
+    vi.mocked(projectTaskActions.addTaskToPhase).mockImplementationOnce(async () => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      throw new Error('Response lost after commit');
+    });
+    const onClose = vi.fn();
+    const { container } = renderForm({ task: undefined, mode: 'create', onClose });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Image description' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+    submit(container);
+    expect(projectTaskActions.addTaskToPhase).not.toHaveBeenCalled();
+    finish({ success: true, document: { document_id: 'pending-image', file_id: 'pending-file', mime_type: 'image/png' } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    submit(container);
+    await waitFor(() => expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce());
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
+    expect(upload).toHaveBeenCalledOnce();
+    expect(get).toHaveBeenCalledWith('task-1');
+    expect(discard).toHaveBeenCalledOnce();
+  });
+
 });

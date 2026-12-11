@@ -1,5 +1,6 @@
 'use server'
 
+import { lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import {
   applyAssociationTargetSearchScope,
   assertAuthorizedAssociationTarget,
@@ -2610,6 +2611,7 @@ export const uploadDocument = withAuth(async (
     /** The document this upload is embedded in — inline editor images point at their article. */
     parentDocumentId?: string;
     commentAttachmentDraft?: boolean;
+    taskDescriptionUpload?: TaskDescriptionUploadScope;
     /** Forces client visibility — used for images embedded in client-facing content. */
     isClientVisible?: boolean;
   }
@@ -2625,6 +2627,19 @@ export const uploadDocument = withAuth(async (
     const { knex } = await createTenantKnex();
     const uploadDenied = await assertDocumentUploadAllowed(user, tenant, knex, options);
     if (uploadDenied) return uploadDenied;
+    if (options.taskDescriptionUpload) {
+      await withTransaction(knex, async trx => {
+        const session = await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload!);
+        if (session.state !== 'open') throw new Error('Description upload session is closed');
+      });
+      const image = file.get('file') as File | null;
+      if (!image?.type.startsWith('image/') || image.size > 10 * 1024 * 1024) {
+        throw new Error('Description uploads must be images smaller than 10 MB');
+      }
+      if (options.commentAttachmentDraft || options.projectTaskId || options.ticketId) {
+        throw new Error('Description uploads cannot use comment or task attachment targets');
+      }
+    }
 
       const authenticatedUserId = user.user_id;
       if (!authenticatedUserId) {

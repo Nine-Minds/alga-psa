@@ -5,18 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   resolveBundleRules: async (..._args: any[]) => [] as any[],
   loadCalls: 0,
+  descriptionSessions: [] as any[],
   failingTable: null as string | null,
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({
+  tenantDb: (_trx: unknown, tenant: string) => ({
     table: (table: string) => {
+      let excludedCreator: string | undefined;
+      let states: string[] = [];
       const rows = () => (table === state.failingTable
         ? Promise.reject(new Error(`${table} lookup failed`))
-        : Promise.resolve([]));
+        : Promise.resolve(table === 'project_task_description_upload_sessions'
+          ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && states.includes(row.state))
+          : []));
       const query: any = {
         where: () => query,
-        whereIn: () => query,
+        whereNot: (condition: { created_by?: string }) => { excludedCreator = condition.created_by; return query; },
+        whereIn: (column: string, values: string[]) => { if (column === 'state') states = values; return query; },
         orderBy: () => query,
         modify: () => query,
         select: () => query,
@@ -54,6 +60,7 @@ let errorLog: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   state.resolveBundleRules = async () => [];
   state.loadCalls = 0;
+  state.descriptionSessions = [];
   state.failingTable = null;
   errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -80,5 +87,21 @@ describe('document reads when the subject cannot be resolved', () => {
     state.failingTable = table;
     await expect(authorizeAndRedactDocuments(trx, 't1', userWithoutLoadedRoles, documents)).rejects.toThrow(`${table} lookup failed`);
     expect(state.loadCalls).toBe(0);
+  });
+});
+
+describe('pending task-description document ownership', () => {
+  it("hides another uploader's uncommitted images even from a document reader", async () => {
+    state.descriptionSessions = [{ tenant: 't1', created_by: 'someone-else', state: 'open', document_ids: ['d2'] }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', user, documents)).resolves.toEqual([documents[0]]);
+  });
+
+  it.each([
+    { tenant: 't1', created_by: 'u1', state: 'open' },
+    { tenant: 't1', created_by: 'someone-else', state: 'saved' },
+    { tenant: 'other-tenant', created_by: 'someone-else', state: 'open' },
+  ])('keeps ordinary authorization for owned, committed and foreign-tenant sessions: %o', async session => {
+    state.descriptionSessions = [{ ...session, document_ids: ['d2'] }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', user, documents)).resolves.toEqual(documents);
   });
 });

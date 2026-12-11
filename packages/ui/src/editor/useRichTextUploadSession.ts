@@ -24,6 +24,8 @@ export interface RichTextDraftClipboardImage {
 interface UseRichTextUploadSessionOptions {
   componentLabel: string;
   commentAttachments?: boolean;
+  /** Session-owned images must drain late uploads and retain failed cleanup entries. */
+  strictDraftLifecycle?: boolean;
   scope?: RichTextUploadScope | null;
   userId?: string | null;
   trackDraftUploads: boolean;
@@ -47,6 +49,7 @@ interface UseRichTextUploadSessionOptions {
 export function useRichTextUploadSession({
   componentLabel,
   commentAttachments = false,
+  strictDraftLifecycle = false,
   scope,
   userId,
   trackDraftUploads,
@@ -240,7 +243,7 @@ export function useRichTextUploadSession({
   const uploadFile = useCallback((file: File) => uploadRef.current(file), []);
 
   const cleanupUploads = useCallback(async (uploads: RichTextDraftClipboardImage[], targetScope = scope) => {
-    if (!uploads.length || !targetScope) return { deletedDocumentIds: [], failures: [] };
+    if ((!uploads.length && !strictDraftLifecycle) || !targetScope) return { deletedDocumentIds: [], failures: [] };
     const cleanupAction = commentAttachments && targetScope.entityType === 'ticket'
       ? discardCommentAttachmentDraftsAction
       : deleteDraftUploadsAction;
@@ -252,7 +255,7 @@ export function useRichTextUploadSession({
       : (cleanupAction as NonNullable<typeof deleteDraftUploadsAction>)(
           { scope: targetScope, documentIds: uploads.map(image => image.documentId) }
         );
-  }, [commentAttachments, deleteDraftUploadsAction, discardCommentAttachmentDraftsAction, scope]);
+  }, [commentAttachments, deleteDraftUploadsAction, discardCommentAttachmentDraftsAction, scope, strictDraftLifecycle]);
 
   const reconcileDraftUploads = useCallback(async (savedContent: string) => {
     const referencedIds = new Set(Array.from(
@@ -282,7 +285,7 @@ export function useRichTextUploadSession({
     return () => {
       session.cancelling = true;
       void Promise.allSettled([...session.pending]).then(async () => {
-        if (!session.cancelling || !session.uploads.length) return;
+        if (!session.cancelling || (!session.uploads.length && !strictDraftLifecycle)) return;
         try {
           const result = await cleanupUploads(session.uploads, scope);
           if (result.failures.length) console.error(`[${componentLabel}] Failed cleaning drafts after editor dismissal`, result.failures);
@@ -316,7 +319,8 @@ export function useRichTextUploadSession({
   }, [componentLabel, draftClipboardImages.length, onDiscard, resetDraftTracking, scope]);
 
   const deleteTrackedDraftClipboardImages = useCallback(async () => {
-    if (commentAttachments) {
+    if (session.cancelling) return;
+    if (commentAttachments || strictDraftLifecycle) {
       session.cancelling = true;
       setIsDeletingDraftImages(true);
       await Promise.allSettled([...session.pending]);
@@ -327,7 +331,7 @@ export function useRichTextUploadSession({
       return;
     }
 
-    if (tracked.length === 0) {
+    if (tracked.length === 0 && !strictDraftLifecycle) {
       setIsDeletingDraftImages(false);
       setShowDraftCancelDialog(false);
       resetDraftTracking();
@@ -367,7 +371,9 @@ export function useRichTextUploadSession({
       }
       if (failedCount > 0) {
         toastApi.error(translate('messages.pastedImagesDeleteFailed', { defaultValue: `Could not delete ${failedCount} pasted images.`, count: failedCount }));
-        if (commentAttachments) return;
+        session.uploads = session.uploads.filter(image => !result.deletedDocumentIds.includes(image.documentId));
+        refreshSession();
+        if (commentAttachments || strictDraftLifecycle) return;
       }
 
       setShowDraftCancelDialog(false);
@@ -387,6 +393,7 @@ export function useRichTextUploadSession({
     translate,
     pendingUploads,
     commentAttachments,
+    strictDraftLifecycle,
     draftClipboardImages,
     onDiscard,
     refreshDocuments,
@@ -399,9 +406,10 @@ export function useRichTextUploadSession({
   return {
     draftClipboardImages,
     isUploading: pendingUploads > 0,
+    hasPendingWork: () => session.pending.size > 0 || session.cancelling,
     isDeletingDraftImages,
     keepDraftClipboardImages,
-    requestDiscard: commentAttachments ? deleteTrackedDraftClipboardImages : requestDiscard,
+    requestDiscard: commentAttachments || strictDraftLifecycle ? deleteTrackedDraftClipboardImages : requestDiscard,
     resetDraftTracking,
     reconcileDraftUploads,
     showDraftCancelDialog,
