@@ -42,8 +42,30 @@ import {
   type LicenseProductKeyMetadata,
 } from './productKey';
 
+export interface SeatEnrichmentAuthorization {
+  /**
+   * Optional client-scope narrowing applied in place to the `contacts` query during seat holder enrichment.
+   * Returns `void` so an `async` callback never returns a Knex thenable and triggers premature execution.
+   */
+  applyContactsNarrowing?: (query: Knex.QueryBuilder) => Promise<void>;
+  /**
+   * Optional record-level visibility predicate applied to `assets` rows during seat holder enrichment.
+   */
+  isAssetReadable?: (asset: { asset_id: string; client_id?: string | null }) => Promise<boolean>;
+}
+
 export interface LicenseServiceOptions {
   secretProvider?: ISecretProvider;
+  /**
+   * Optional record-level client scope predicate checked whenever a license references a `client_id`.
+   * Returns false when the caller cannot access that client; fails closed as `invalid_client`.
+   */
+  assertClientReadable?: (trx: Knex.Transaction, clientId: string) => Promise<boolean>;
+}
+
+export interface ListLicenseSeatsServiceOptions {
+  status?: LicenseSeatStatusFilter;
+  enrichmentAuth?: SeatEnrichmentAuthorization;
 }
 
 export interface CheckOutLicenseSeatServiceOptions {
@@ -54,10 +76,12 @@ export interface CheckOutLicenseSeatServiceOptions {
    * Returns false when the caller cannot read the holder asset; fails closed as `holder_not_found`.
    */
   assertAssetHolderReadable?: (trx: Knex.Transaction, assetId: string) => Promise<boolean>;
+  enrichmentAuth?: SeatEnrichmentAuthorization;
 }
 
 export interface CheckInLicenseSeatServiceOptions {
   actorUserId?: string | null;
+  enrichmentAuth?: SeatEnrichmentAuthorization;
 }
 
 async function resolveSecretProvider(options?: LicenseServiceOptions): Promise<ISecretProvider> {
@@ -272,13 +296,14 @@ async function countOpenSeatsForLicense(
 }
 
 async function validateForeignReferences(
-  trx: Knex | Knex.Transaction,
+  trx: Knex.Transaction,
   tenant: string,
   refs: {
     client_id?: string | null;
     software_id?: string | null;
     vendor_id?: string | null;
   },
+  assertClientReadable?: (trx: Knex.Transaction, clientId: string) => Promise<boolean>,
 ): Promise<void> {
   const db = tenantDb(trx, tenant);
 
@@ -288,6 +313,9 @@ async function validateForeignReferences(
       .where({ client_id: refs.client_id })
       .first('client_id');
     if (!client) {
+      throw new LicenseServiceError('invalid_client', `Client "${refs.client_id}" not found`);
+    }
+    if (assertClientReadable && !(await assertClientReadable(trx, refs.client_id))) {
       throw new LicenseServiceError('invalid_client', `Client "${refs.client_id}" not found`);
     }
   }
@@ -317,6 +345,7 @@ async function enrichLicenseSeats(
   conn: Knex | Knex.Transaction,
   tenant: string,
   checkouts: Checkout[],
+  enrichmentAuth?: SeatEnrichmentAuthorization,
 ): Promise<SoftwareLicenseSeat[]> {
   if (checkouts.length === 0) {
     return [];
@@ -344,35 +373,50 @@ async function enrichLicenseSeats(
     username: string | null;
     email: string | null;
   };
-  type AssetSeatRow = { asset_id: string; name: string | null; asset_tag: string | null };
+  type AssetSeatRow = { asset_id: string; client_id: string | null; name: string | null; asset_tag: string | null };
+
+  const loadContacts = async (): Promise<ContactSeatRow[]> => {
+    if (contactIds.size === 0) {
+      return [];
+    }
+    const query = db
+      .table('contacts')
+      .whereIn('contact_name_id', Array.from(contactIds));
+    if (enrichmentAuth?.applyContactsNarrowing) {
+      await enrichmentAuth.applyContactsNarrowing(query);
+    }
+    return query.select<ContactSeatRow[]>('contact_name_id', 'full_name', 'email');
+  };
+
+  const loadAssets = async (): Promise<AssetSeatRow[]> => {
+    if (assetIds.size === 0) {
+      return [];
+    }
+    const rows = await db
+      .table('assets')
+      .whereIn('asset_id', Array.from(assetIds))
+      .select<AssetSeatRow[]>('asset_id', 'client_id', 'name', 'asset_tag');
+    if (!enrichmentAuth?.isAssetReadable) {
+      return rows;
+    }
+    const allowed: AssetSeatRow[] = [];
+    for (const row of rows) {
+      if (await enrichmentAuth.isAssetReadable(row)) {
+        allowed.push(row);
+      }
+    }
+    return allowed;
+  };
 
   const [contacts, users, assets]: [ContactSeatRow[], UserSeatRow[], AssetSeatRow[]] = await Promise.all([
-    contactIds.size > 0
-      ? db
-          .table('contacts')
-          .whereIn('contact_name_id', Array.from(contactIds))
-          .select<ContactSeatRow[]>(
-            'contact_name_id',
-            'full_name',
-            'email',
-          )
-      : Promise.resolve<ContactSeatRow[]>([]),
+    loadContacts(),
     userIds.size > 0
       ? db
           .table('users')
           .whereIn('user_id', Array.from(userIds))
           .select<UserSeatRow[]>('user_id', 'first_name', 'last_name', 'username', 'email')
       : Promise.resolve<UserSeatRow[]>([]),
-    assetIds.size > 0
-      ? db
-          .table('assets')
-          .whereIn('asset_id', Array.from(assetIds))
-          .select<AssetSeatRow[]>(
-            'asset_id',
-            'name',
-            'asset_tag',
-          )
-      : Promise.resolve<AssetSeatRow[]>([]),
+    loadAssets(),
   ]);
 
   const contactById = new Map<string, ContactSeatRow>();
@@ -531,11 +575,16 @@ export async function createLicenseService(
 
   try {
     createdLicenseId = await withTransaction(knex, async (trx) => {
-      await validateForeignReferences(trx, tenant, {
-        client_id: parsed.client_id ?? null,
-        software_id: parsed.software_id ?? null,
-        vendor_id: parsed.vendor_id ?? null,
-      });
+      await validateForeignReferences(
+        trx,
+        tenant,
+        {
+          client_id: parsed.client_id ?? null,
+          software_id: parsed.software_id ?? null,
+          vendor_id: parsed.vendor_id ?? null,
+        },
+        options?.assertClientReadable,
+      );
 
       const [inserted] = await tenantDb(trx, tenant)
         .table('software_licenses')
@@ -626,11 +675,16 @@ export async function updateLicenseService(
       );
     }
 
-    await validateForeignReferences(trx, tenant, {
-      client_id: parsed.client_id ?? null,
-      software_id: parsed.software_id ?? null,
-      vendor_id: parsed.vendor_id ?? null,
-    });
+    await validateForeignReferences(
+      trx,
+      tenant,
+      {
+        client_id: parsed.client_id ?? null,
+        software_id: parsed.software_id ?? null,
+        vendor_id: parsed.vendor_id ?? null,
+      },
+      options?.assertClientReadable,
+    );
 
     const patch: Record<string, unknown> = {};
     if (parsed.name !== undefined) patch.name = parsed.name;
@@ -741,7 +795,7 @@ export async function listLicenseSeatsService(
   knex: Knex | Knex.Transaction,
   tenant: string,
   licenseId: string,
-  options?: { status?: LicenseSeatStatusFilter },
+  options?: ListLicenseSeatsServiceOptions,
 ): Promise<SoftwareLicenseSeat[]> {
   const validId = assertValidLicenseId(licenseId);
   const status = licenseSeatStatusFilterSchema.parse(options?.status);
@@ -773,7 +827,7 @@ export async function listLicenseSeatsService(
     .select('*');
 
   const checkouts = rows.map(mapCheckoutRow);
-  return enrichLicenseSeats(knex, tenant, checkouts);
+  return enrichLicenseSeats(knex, tenant, checkouts, options?.enrichmentAuth);
 }
 
 export async function checkOutLicenseSeatService(
@@ -810,7 +864,7 @@ export async function checkOutLicenseSeatService(
     return result.checkout;
   });
 
-  const [enriched] = await enrichLicenseSeats(knex, tenant, [checkout]);
+  const [enriched] = await enrichLicenseSeats(knex, tenant, [checkout], options?.enrichmentAuth);
   return enriched;
 }
 
@@ -860,6 +914,6 @@ export async function checkInLicenseSeatService(
     return result.checkout;
   });
 
-  const [enriched] = await enrichLicenseSeats(knex, tenant, [checkout]);
+  const [enriched] = await enrichLicenseSeats(knex, tenant, [checkout], options?.enrichmentAuth);
   return enriched;
 }

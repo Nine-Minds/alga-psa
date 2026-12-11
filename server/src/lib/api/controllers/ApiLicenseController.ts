@@ -10,6 +10,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import type { Knex } from 'knex';
 import { ZodError } from 'zod';
 import {
   createAssetReadContext,
@@ -17,6 +18,7 @@ import {
   type AssetAuthUser,
   type AssetAuthorizationInput,
 } from '@alga-psa/authorization/assetReadAuthorization';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { ISecretProvider } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -29,6 +31,7 @@ import {
   listLicensesService,
   revealLicenseProductKeyService,
   updateLicenseService,
+  type SeatEnrichmentAuthorization,
 } from '@alga-psa/assets/lib/licenses/service';
 import {
   isLicenseServiceError,
@@ -38,7 +41,11 @@ import {
   isAssetCheckoutError,
   type AssetCheckoutErrorCode,
 } from '@alga-psa/shared/models/assetCheckoutModel';
-import type { LicenseSeatStatusFilter, ListSoftwareLicensesFilters } from '@alga-psa/types';
+import type {
+  IUserWithRoles,
+  LicenseSeatStatusFilter,
+  ListSoftwareLicensesFilters,
+} from '@alga-psa/types';
 import { ProductAccessError, getTenantProduct } from '@/lib/productAccess';
 import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
 import { getConnection } from '../../db/db';
@@ -143,6 +150,30 @@ export class ApiLicenseController {
       clientId: user.clientId ?? null,
       roles: user.roles,
       apiKeyId: context.apiKeyId,
+    };
+  }
+
+  private buildClientScopeValidator(context: ApiContext) {
+    const scopeUser = this.authUser(context) as unknown as IUserWithRoles;
+    return async (trx: Knex.Transaction, clientId: string): Promise<boolean> => {
+      const clientScope = await createClientScopeContext(trx, context.tenant, scopeUser);
+      return clientScope.permits('client', clientId);
+    };
+  }
+
+  private buildSeatEnrichmentAuth(knex: Knex, context: ApiContext): SeatEnrichmentAuthorization {
+    const authUser = this.authUser(context);
+    const scopeUser = authUser as unknown as IUserWithRoles;
+    return {
+      applyContactsNarrowing: async (query) => {
+        const clientScope = await createClientScopeContext(knex, context.tenant, scopeUser);
+        const narrowing = await clientScope.narrowing('contact', 'contacts');
+        narrowing.apply(query);
+      },
+      isAssetReadable: async (asset) => {
+        const readContext = await createAssetReadContext(knex, context.tenant, authUser);
+        return isAssetReadAllowed(knex, context.tenant, readContext, asset);
+      },
     };
   }
 
@@ -262,6 +293,7 @@ export class ApiLicenseController {
       const knex = await getConnection(context.tenant);
       const license = await createLicenseService(knex, context.tenant, body as any, {
         secretProvider: this.secretProvider,
+        assertClientReadable: this.buildClientScopeValidator(context),
       });
       return createApiResponse(license, 201);
     } catch (caught) {
@@ -297,6 +329,7 @@ export class ApiLicenseController {
       const knex = await getConnection(context.tenant);
       const license = await updateLicenseService(knex, context.tenant, params.id, body as any, {
         secretProvider: this.secretProvider,
+        assertClientReadable: this.buildClientScopeValidator(context),
       });
       return createApiResponse(license);
     } catch (caught) {
@@ -351,6 +384,7 @@ export class ApiLicenseController {
       const knex = await getConnection(context.tenant);
       const seats = await listLicenseSeatsService(knex, context.tenant, params.id, {
         status: statusParam as LicenseSeatStatusFilter | undefined,
+        enrichmentAuth: this.buildSeatEnrichmentAuth(knex, context),
       });
       return createApiResponse(seats);
     } catch (caught) {
@@ -382,6 +416,7 @@ export class ApiLicenseController {
           const readContext = await createAssetReadContext(trx, context.tenant, authUser);
           return isAssetReadAllowed(trx, context.tenant, readContext, holderAsset);
         },
+        enrichmentAuth: this.buildSeatEnrichmentAuth(knex, context),
       });
       return createApiResponse(seat, 201);
     } catch (caught) {
@@ -409,6 +444,7 @@ export class ApiLicenseController {
         body as any,
         {
           actorUserId: context.effectiveUserId ?? context.userId,
+          enrichmentAuth: this.buildSeatEnrichmentAuth(knex, context),
         },
       );
       return createApiResponse(seat);

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   tenantDb: vi.fn(),
   createAssetReadContext: vi.fn(),
   isAssetReadAllowed: vi.fn(),
+  createClientScopeContext: vi.fn(),
   listLicensesService: vi.fn(),
   getLicenseService: vi.fn(),
   createLicenseService: vi.fn(),
@@ -45,6 +46,10 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
   createAssetReadContext: (...args: any[]) => mocks.createAssetReadContext(...args),
   isAssetReadAllowed: (...args: any[]) => mocks.isAssetReadAllowed(...args),
+}));
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: (...args: any[]) => mocks.createClientScopeContext(...args),
 }));
 
 vi.mock('../lib/licenses/service', () => ({
@@ -206,6 +211,50 @@ describe('license server actions (F045, F046, F051)', () => {
     expect(result).toMatchObject({
       actionError: expect.stringContaining(`Asset holder "${ASSET_ID}" not found`),
     });
+    expect(mocks.isAssetReadAllowed).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes client scope validation to createLicenseService and seat enrichment authorization to listLicenseSeatsService', async () => {
+    mocks.hasPermission.mockResolvedValue(true);
+    const permits = vi.fn().mockResolvedValue(false);
+    const apply = vi.fn((q: unknown) => q);
+    const narrowing = vi.fn().mockResolvedValue({ narrowed: true, apply });
+    mocks.createClientScopeContext.mockResolvedValue({ permits, narrowing });
+    mocks.createAssetReadContext.mockResolvedValue({ subject: {}, authorizationKernel: {}, requestCache: {} });
+    mocks.isAssetReadAllowed.mockResolvedValue(false);
+
+    mocks.createLicenseService.mockImplementation(
+      async (_knex: unknown, _tenant: string, input: { client_id?: string | null }, opts: any) => {
+        const ok = await opts.assertClientReadable({}, input.client_id);
+        if (!ok) {
+          throw new LicenseServiceError('invalid_client', `Client "${input.client_id}" not found`);
+        }
+        return {};
+      },
+    );
+
+    const createResult = await createLicense({
+      name: 'Scoped License',
+      client_id: '66666666-6666-4666-8666-666666666666',
+    });
+    expect(createResult).toMatchObject({
+      actionError: expect.stringContaining('Client "66666666-6666-4666-8666-666666666666" not found'),
+    });
+    expect(permits).toHaveBeenCalledWith('client', '66666666-6666-4666-8666-666666666666');
+
+    mocks.listLicenseSeatsService.mockImplementation(
+      async (_knex: unknown, _tenant: string, _id: string, opts: any) => {
+        const dummyQuery = { id: 'q1' };
+        await opts.enrichmentAuth.applyContactsNarrowing(dummyQuery);
+        const assetAllowed = await opts.enrichmentAuth.isAssetReadable({ asset_id: ASSET_ID, client_id: null });
+        expect(assetAllowed).toBe(false);
+        return [];
+      },
+    );
+
+    expect(await listLicenseSeats(LICENSE_ID)).toEqual([]);
+    expect(narrowing).toHaveBeenCalledWith('contact', 'contacts');
+    expect(apply).toHaveBeenCalledTimes(1);
     expect(mocks.isAssetReadAllowed).toHaveBeenCalledTimes(1);
   });
 });

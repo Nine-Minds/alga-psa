@@ -1,6 +1,7 @@
 'use server';
 
 import { ZodError } from 'zod';
+import type { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import {
   createAssetReadContext,
@@ -8,11 +9,13 @@ import {
   type AssetAuthUser,
   type AssetAuthorizationInput,
 } from '@alga-psa/authorization/assetReadAuthorization';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type {
   CheckInLicenseSeatInput,
   CheckOutLicenseSeatInput,
   CreateSoftwareLicenseInput,
+  IUserWithRoles,
   LicenseProductKeyRevealResult,
   LicenseSeatStatusFilter,
   ListSoftwareLicensesFilters,
@@ -32,6 +35,7 @@ import {
   listLicensesService,
   revealLicenseProductKeyService,
   updateLicenseService,
+  type SeatEnrichmentAuthorization,
 } from '../lib/licenses/service';
 import {
   assetActionErrorFrom,
@@ -92,6 +96,31 @@ export const getLicense = withAuth(async (
   }
 });
 
+function buildClientScopeValidator(tenant: string, user: IUserWithRoles) {
+  return async (trx: Knex.Transaction, clientId: string): Promise<boolean> => {
+    const clientScope = await createClientScopeContext(trx, tenant, user);
+    return clientScope.permits('client', clientId);
+  };
+}
+
+function buildSeatEnrichmentAuth(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+): SeatEnrichmentAuthorization {
+  return {
+    applyContactsNarrowing: async (query) => {
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      const narrowing = await clientScope.narrowing('contact', 'contacts');
+      narrowing.apply(query);
+    },
+    isAssetReadable: async (asset) => {
+      const readContext = await createAssetReadContext(knex, tenant, user as AssetAuthUser);
+      return isAssetReadAllowed(knex, tenant, readContext, asset);
+    },
+  };
+}
+
 export const createLicense = withAuth(async (
   user,
   { tenant },
@@ -103,7 +132,9 @@ export const createLicense = withAuth(async (
 
   const { knex } = await createTenantKnex();
   try {
-    return await createLicenseService(knex, tenant, input);
+    return await createLicenseService(knex, tenant, input, {
+      assertClientReadable: buildClientScopeValidator(tenant, user),
+    });
   } catch (error) {
     return mapLicenseActionError(error);
   }
@@ -121,7 +152,9 @@ export const updateLicense = withAuth(async (
 
   const { knex } = await createTenantKnex();
   try {
-    return await updateLicenseService(knex, tenant, licenseId, input);
+    return await updateLicenseService(knex, tenant, licenseId, input, {
+      assertClientReadable: buildClientScopeValidator(tenant, user),
+    });
   } catch (error) {
     return mapLicenseActionError(error);
   }
@@ -173,7 +206,10 @@ export const listLicenseSeats = withAuth(async (
 
   const { knex } = await createTenantKnex();
   try {
-    return await listLicenseSeatsService(knex, tenant, licenseId, options);
+    return await listLicenseSeatsService(knex, tenant, licenseId, {
+      ...options,
+      enrichmentAuth: buildSeatEnrichmentAuth(knex, tenant, user),
+    });
   } catch (error) {
     return mapLicenseActionError(error);
   }
@@ -205,6 +241,7 @@ export const checkOutLicenseSeat = withAuth(async (
         const readContext = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
         return isAssetReadAllowed(trx, tenant, readContext, holderAsset);
       },
+      enrichmentAuth: buildSeatEnrichmentAuth(knex, tenant, user),
     });
   } catch (error) {
     return mapLicenseActionError(error);
@@ -226,6 +263,7 @@ export const checkInLicenseSeat = withAuth(async (
   try {
     return await checkInLicenseSeatService(knex, tenant, licenseId, checkoutId, input, {
       actorUserId: user.user_id,
+      enrichmentAuth: buildSeatEnrichmentAuth(knex, tenant, user),
     });
   } catch (error) {
     return mapLicenseActionError(error);
