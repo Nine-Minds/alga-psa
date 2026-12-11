@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Interno, unità, piano (opzionale)",
     "title": "Ubicazioni di giacenza",
     "type": {
+      "clientSite": "Sede del cliente",
       "office": "Ufficio",
       "other": "Altro",
       "van": "Veicolo",

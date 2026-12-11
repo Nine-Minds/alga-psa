@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Suite, unit, verdieping (optioneel)",
     "title": "Voorraadlocaties",
     "type": {
+      "clientSite": "Klantlocatie",
       "office": "Kantoor",
       "other": "Overig",
       "van": "Voertuig",
