@@ -152,6 +152,7 @@ export async function purchaseApplianceLicense(
   if (!session?.user) throw new Error('Unauthorized');
 
   const { knex, tenant } = await createTenantKnex();
+  if (!tenant) throw new Error('Tenant not found');
   const { checkoutUrl, checkoutSessionId } = await createApplianceLicenseCheckout({
     knex,
     tenant,

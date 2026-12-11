@@ -267,7 +267,8 @@
     "readOnlyNotice": "Esta cita es de sólo lectura. Para realizar cambios, cree una nueva revisión.",
     "validation": {
       "clientRequired": "Se requiere cliente",
-      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla."
+      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional."
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",
@@ -921,7 +922,8 @@
       "missingField": "Falta un campo obligatorio de la cotización.",
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
-      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas"
+      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"

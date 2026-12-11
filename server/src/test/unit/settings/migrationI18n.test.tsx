@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
@@ -21,10 +22,11 @@ const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
   const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
   const i18n = createInstance();
   const resources = Object.fromEntries(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'].map(language => [language, {
-    'msp/settings': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')),
-    'msp/assets': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/assets.json`, 'utf8')),
+    'msp/settings': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/settings.json`), 'utf8')),
+    'msp/assets': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/assets.json`), 'utf8')),
   }]));
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
@@ -75,7 +77,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const progress = { phase: 1, state: 'pending', plannedCount: 3, appliedCount: 1, skippedCount: 0, failedCount: 2 };
 const details = { migrationJobId: 'job-123', state: 'queued', sourceFileName: 'Customer.amp', configuration: {}, entityCounts: { contacts: progress, work_items: progress } } as unknown as MigrationJobDetails;
-const copy = (language = locale.language) => JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')).importExport.migration;
+const copy = (language = locale.language) => JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/settings.json`), 'utf8')).importExport.migration;
 const translator = (namespace = 'msp/settings') => renderHook(() => useTranslation(namespace)).result.current.t;
 const element = (id: string) => document.getElementById(id)!;
 
@@ -188,7 +190,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     const view = render(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={onSaved} />);
     await screen.findByRole('button', { name: copy().configure.save });
     const checkLabels = () => {
-      const pack = JSON.parse(readFileSync(`${process.cwd()}/public/locales/${locale.language}/msp/assets.json`, 'utf8'));
+      const pack = JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${locale.language}/msp/assets.json`), 'utf8'));
       for (const [slug] of seeded) {
         expect(screen.getByRole('option', { name: pack.quickAddAsset.assetTypes[slug] })).toHaveValue(slug);
       }
@@ -364,7 +366,7 @@ it('renders a board mismatch by its message code, never the raw token', async ()
 });
 
 it('keeps the presentation target map aligned with native workspace targets', () => {
-  const mappingSource = readFileSync(`${process.cwd()}/src/lib/migrations/workspaceMapping.ts`, 'utf8');
+  const mappingSource = readFileSync(resolve(__dirname, '../../../../../packages/jobs/src/lib/migrations/apply/workspaceMapping.ts'), 'utf8');
   for (const [, entity, table] of mappingSource.matchAll(/  (\w+): \{ table: '(\w+)'/g)) {
     expect(MIGRATION_TARGET_ENTITIES[table as keyof typeof MIGRATION_TARGET_ENTITIES]).toBe(entity);
   }

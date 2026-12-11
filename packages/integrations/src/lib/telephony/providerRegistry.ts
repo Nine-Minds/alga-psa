@@ -33,9 +33,17 @@ const THREECX_ENTRY: TelephonyProviderRegistryEntry = {
   requiresTierFeature: TIER_FEATURES.PBX_TELEPHONY,
 };
 
+const YEASTAR_ENTRY: TelephonyProviderRegistryEntry = {
+  id: 'yeastar',
+  labelKey: 'integrations.telephony.providers.yeastar.label',
+  descriptionKey: 'integrations.telephony.providers.yeastar.description',
+  requiresTierFeature: TIER_FEATURES.PBX_TELEPHONY,
+};
+
 const REGISTRY: Record<TelephonyProviderKind, TelephonyProviderRegistryEntry> = {
   'teams-phone': TEAMS_PHONE_ENTRY,
   '3cx': THREECX_ENTRY,
+  yeastar: YEASTAR_ENTRY,
 };
 
 /** One entry per TELEPHONY_PROVIDERS value, in declaration order. */

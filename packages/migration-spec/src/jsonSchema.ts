@@ -166,6 +166,17 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     description: BOUNDED_TEXT,
     is_active: FLAG,
   },
+  catalog_prices: {
+    product_package_record_id: NULLABLE_OPAQUE_ID,
+    service_package_record_id: NULLABLE_OPAQUE_ID,
+    item_kind: { type: ['string', 'null'], enum: ['product', 'service', null] },
+    item_ref: BOUNDED_TEXT,
+    sku: BOUNDED_TEXT,
+    name: BOUNDED_TEXT,
+    service_type_name: BOUNDED_TEXT,
+    currency: CURRENCY_CODE,
+    rate_minor: MINOR_UNITS,
+  },
   vendor_products: {
     product_package_record_id: NULLABLE_OPAQUE_ID,
     product_sku: BOUNDED_TEXT,

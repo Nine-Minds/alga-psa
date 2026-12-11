@@ -50,7 +50,7 @@ const workerThreads = process.getBuiltinModule('node:worker_threads') as
  * Backstop for a thread that is making no progress. Deliberately far above any
  * real conversion: the benchmark's 2-CPU container converts 0.125 MB of source
  * per second, so the largest convertible selection the job path accepts
- * (`MAX_CONVERTIBLE_SOURCE_BYTES`, 64 MiB) needs about nine minutes, and a
+ * (the former 64 MiB source bound) needs about nine minutes, and a
  * 500 MiB `.amp` package — which is validated, not converted — a few minutes
  * more. Three hours is both with room to spare; a job that hits it reports
  * `conversion_timeout` rather than occupying a thread.

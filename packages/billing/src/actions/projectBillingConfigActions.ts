@@ -37,6 +37,7 @@ import {
 } from '../services/projectBillingService';
 import { persistProjectBillingConfigUpdate } from '../services/projectBillingConfigUpdateService';
 import { withProjectBillingActionErrors } from './projectBillingActionErrors';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import {
   ticketProjectAttributionJoin,
   ticketProjectIdExpression,
@@ -180,10 +181,7 @@ async function resolveTenantDefaultCurrency(
   connection: DbConnection,
   tenant: string,
 ): Promise<string> {
-  const settings = await tenantDb(connection, tenant).table('default_billing_settings')
-    .select('default_currency_code')
-    .first<{ default_currency_code: string | null }>();
-  return (settings?.default_currency_code || 'USD').toUpperCase();
+  return (await getEffectiveTenantDefaultCurrency(connection, tenant)).toUpperCase();
 }
 
 async function resolveClientBillingCurrencyInternal(
@@ -358,10 +356,7 @@ async function getProjectEconomics(
   projectId: string,
   config: IProjectBillingConfig | null,
 ): Promise<ProjectBillingEconomics> {
-  const settings = await tenantDb(connection, tenant).table('default_billing_settings')
-    .select('default_currency_code')
-    .first<{ default_currency_code: string | null }>();
-  const defaultCurrency = (settings?.default_currency_code || 'USD').toUpperCase();
+  const defaultCurrency = (await getEffectiveTenantDefaultCurrency(connection, tenant)).toUpperCase();
 
   // This is the cost-side query used by the profitability report, narrowed to
   // one project and without a date window. Actual time drives hours and labor.

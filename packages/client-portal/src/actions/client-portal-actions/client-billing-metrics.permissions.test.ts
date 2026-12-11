@@ -151,4 +151,17 @@ describe('client billing metrics permission hardening', () => {
     expect(hasBillingReadPermissionMock).toHaveBeenCalled();
     expect(Array.isArray(result)).toBe(true);
   });
+
+  it.each(['startDate', 'endDate'])('returns action errors when %s is cleared', async (field) => {
+    billingPermissionGranted = true;
+    const { getClientHoursByService, getClientUsageMetrics } = await import('./client-billing-metrics');
+    const range = { startDate: '2026-03-01', endDate: '2026-03-31', [field]: '' };
+
+    for (const action of [getClientHoursByService, getClientUsageMetrics]) {
+      expect(await action(range)).toEqual(expect.objectContaining({
+        actionError: expect.stringContaining(`Validation Error: ${field}: Invalid`),
+      }));
+    }
+    expect(createTenantKnexMock).not.toHaveBeenCalled();
+  });
 });

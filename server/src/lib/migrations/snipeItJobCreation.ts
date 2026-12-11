@@ -5,7 +5,6 @@ import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { assertPublicUrl, UnsafeUrlError, type SafeFetchDeps } from '@alga-psa/core/net/safeFetch';
 import { StorageService } from '@alga-psa/storage/StorageService';
-import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
 import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   MspManagerUploadError,
@@ -146,17 +145,12 @@ export async function createSnipeItApiMigrationJob(
     throw new MspManagerUploadError('AMP_SNIPEIT_PULL_FAILED');
   }
 
-  // Serialize pulled JSON feeds (never containing any credentials) and enforce conversion ceiling.
+  // Serialize pulled JSON feeds (never containing any credentials).
   const serializedFeeds = SNIPEIT_PULL_FEEDS.map((feed) => {
     const rows = pulled.data[feed] ?? [];
     const bytes = Buffer.from(`${JSON.stringify({ total: rows.length, rows })}\n`, 'utf8');
     return { name: `${feed}.json`, bytes };
   });
-
-  const totalBytes = serializedFeeds.reduce((sum, item) => sum + item.bytes.byteLength, 0);
-  if (totalBytes > MAX_CONVERTIBLE_SOURCE_BYTES) {
-    throw new MspManagerUploadError('AMP_CONVERSION_SIZE_EXCEEDED');
-  }
 
   const uploadedFileIds: string[] = [];
   for (const feed of serializedFeeds) {

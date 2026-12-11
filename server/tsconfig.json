@@ -76,6 +76,12 @@
         "../packages/db/src/*",
         "../packages/db/src/lib/*"
       ],
+      "@alga-psa/event-schemas": [
+        "../packages/event-schemas/src"
+      ],
+      "@alga-psa/event-schemas/*": [
+        "../packages/event-schemas/src/*"
+      ],
       "@alga-psa/validation": [
         "../packages/validation/src"
       ],
@@ -215,6 +221,12 @@
       ],
       "@alga-psa/ee-threecx/*": [
         "../ee/packages/threecx/src/*"
+      ],
+      "@alga-psa/ee-yeastar": [
+        "../ee/packages/yeastar/src/index.ts"
+      ],
+      "@alga-psa/ee-yeastar/*": [
+        "../ee/packages/yeastar/src/*"
       ],
       "@alga-psa/ee-stubs": [
         "../packages/ee/src/index.ts"

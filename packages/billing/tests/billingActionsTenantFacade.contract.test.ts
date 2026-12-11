@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import knex from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { buildPriceBookCreatedCatalogItemQuery } from '../src/lib/catalog/publishedPriceBookRows';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -77,15 +80,30 @@ describe('billing action tenant facade migration contract', () => {
     expectNoDirectRoots(billingSchedule, ['client_billing_settings', 'clients']);
   });
 
-  it('uses tenantDb facade helpers for billing action scalar subqueries', () => {
+  it('keeps billing action joins tenant-scoped through observable facade queries', async () => {
     const serviceActions = readSource('packages/billing/src/actions/serviceActions.ts');
     const invoiceQueries = readSource('packages/billing/src/actions/invoiceQueries.ts');
     const billingCycleActions = readSource('packages/billing/src/actions/billingCycleActions.ts');
 
-    expect(serviceActions).toContain("facade.subquery('service_prices as sp2')");
-    expect(serviceActions).toContain("facade.tenantWhereColumn(subquery, 'sp2.tenant', 'sc.tenant')");
-    expect(serviceActions).toContain("trx.raw('EXISTS ?', [buildHasCurrencyPricesSubquery(facade)])");
-    expect(serviceActions).not.toContain('EXISTS (SELECT 1 FROM service_prices sp2');
+    const connection = knex({ client: 'pg' });
+    try {
+      const query = buildPriceBookCreatedCatalogItemQuery(tenantDb(connection, 'tenant-a'), ['service-a']);
+      const compiled = query.toSQL();
+      expect(compiled.sql).toContain('"outcome"."tenant" = ?');
+      expect(compiled.sql).toContain('"job"."tenant" = "outcome"."tenant"');
+      expect(compiled.bindings).toContain('tenant-a');
+      expect(compiled.sql).toContain('"outcome"."target_entity_id" in (?)');
+    } finally {
+      await connection.destroy();
+    }
+
+    // The catalog picker reads currency prices through the tenant facade and
+    // resolves import provenance through the tenant-scoped join compiled above.
+    expect(serviceActions).toContain("facade.table('service_prices')");
+    expect(serviceActions).toContain('priceBookCreatedCatalogItemIds(trx, tenant, serviceIds)');
+    expect(serviceActions).not.toMatch(/\b(FROM|JOIN)\s+service_prices\s+(sp\w*|AS\b|WHERE\b|ON\b)/i);
+    expect(serviceActions).not.toContain("trx('service_prices')");
+    expect(serviceActions).not.toContain("trx.table('service_prices')");
 
     expect(invoiceQueries).toContain("db.subquery('invoice_charges as ic')");
     expect(invoiceQueries).toContain("db.tenantJoin(subquery, 'invoice_charge_details as iid'");

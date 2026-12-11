@@ -20,7 +20,7 @@ const PUBLISHED_WRITERS: Record<string, [string, string]> = {
   'packages/clients/src/actions/inboundActions.ts': ['packages/clients/src/actions/inboundActions.ts', 'CLIENT_STATUS_CHANGED'],
   // Merge tombstones the source client; clientMergeActions publishes CLIENT_MERGED (public client.deleted).
   'packages/clients/src/lib/clientMergeEngine.ts': ['packages/clients/src/actions/clientMergeActions.ts', 'CLIENT_MERGED'],
-  'server/src/lib/migrations/appliers/entityAppliers.ts': ['server/src/lib/migrations/appliers/entityAppliers.ts', 'CLIENT_CREATED'],
+  'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': ['packages/jobs/src/lib/migrations/apply/entityAppliers.ts', 'CLIENT_CREATED'],
   'shared/workflow/runtime/actions/businessOperations/clients.ts': ['shared/workflow/runtime/actions/businessOperations/clients.ts', 'CLIENT_ARCHIVED'],
   // REST ClientService.update/create (scanner-invisible: writes through the generic service layer).
 };

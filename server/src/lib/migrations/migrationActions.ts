@@ -1,8 +1,13 @@
 'use server';
 
-import { createTenantKnex, tenantDb, type TenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
+import { featureFlags } from '@alga-psa/core/server';
+import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
+import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
@@ -24,6 +29,7 @@ import {
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
@@ -52,16 +58,57 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
   return { tenant: currentUser.tenant, userId: currentUser.user_id };
 }
 
+/** Generic AMP entry points can also receive a price book job id directly. */
+async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
+  const dbConn = await createTenantKnex(tenant);
+  const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  if (!job || migrationTargetPolicies(job)) return;
+  const db = tenantDb(dbConn.knex, tenant);
+  const hasServiceImports = Boolean(await db.table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices']).first('migration_staged_record_id'));
+  await configurationForPriceBookJob(dbConn.knex, tenant, job);
+  if (!job.price_book_id && !hasServiceImports) return;
+  const user = await getCurrentUser();
+  if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
+    throw new Error('Price books are not enabled for this account.');
+  }
+  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
+  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+  if (!applying) return;
+  const stagedTypes = new Set((await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
+  if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
+    throw new Error('Permission denied: service:update is required for price book imports.');
+  }
+  const reports = new MigrationReportService(dbConn.knex, tenant);
+  const [plan, preflight] = await Promise.all([
+    (job.price_book_id || hasServiceImports)
+      ? reports.getCatalogPricePlan(migrationJobId)
+      : Promise.resolve(null),
+    reports.getPreflightReport(migrationJobId),
+  ]);
+  const plannedItemCreates = preflight?.plan
+    .filter((entity) => entity.entityType === 'products' || entity.entityType === 'services')
+    .reduce((total, entity) => total + entity.toCreate, 0);
+  const createsItems = (plannedItemCreates === undefined
+    ? (stagedTypes.has('services') || stagedTypes.has('products'))
+    : plannedItemCreates > 0)
+    || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
+  if (createsItems) {
+    if (!(await hasPermission(user, 'service', 'create'))) throw new Error('Permission denied: service:create is required for new catalog items.');
+  }
+}
+
 export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
-  let jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
+  // Price book import jobs live in Billing settings → Price books, not in this workspace.
+  let jobs = await db.table('migration_jobs').whereNull('price_book_id').orderBy('created_at', 'desc').limit(100);
   for (const job of jobs.filter(row => ['queued', 'applying'].includes(row.state) && row.job_id)) {
     await reconcileMigrationRunnerFailure(knex, tenant, job.migration_job_id);
   }
-  jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
+  jobs = await db.table('migration_jobs').whereNull('price_book_id').orderBy('created_at', 'desc').limit(100);
   const entities = await db
     .table('migration_job_entities')
     .whereIn(
@@ -85,6 +132,7 @@ export async function getMigrationUploadLimit(): Promise<{ maxFileSize: number }
 
 export async function getMigrationJobDetails(migrationJobId: string): Promise<MigrationJobDetails> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -139,6 +187,7 @@ export async function getMigrationConfigurationOptions(
   migrationJobId: string
 ): Promise<MigrationConfigurationOptions> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -302,6 +351,7 @@ export async function saveMigrationConfiguration(
   configuration: MigrationJobConfiguration
 ): Promise<void> {
   const { tenant } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -309,32 +359,83 @@ export async function saveMigrationConfiguration(
   if (!job) {
     throw new Error('Migration job not found');
   }
-  if (['queued', 'applying', 'completed', 'completed_with_errors'].includes(job.state)) {
+  if (!['needs_configuration', 'blocked', 'ready'].includes(String(job.state))) {
     throw new Error(`Configuration cannot change while the job is ${job.state}.`);
   }
 
-  if (configuration.tickets) {
-    const errors = await validateTicketBoardConfiguration(knex, tenant, configuration.tickets);
+  let nextConfiguration = configuration;
+  if (job.price_book_id) {
+    const current = await configurationForPriceBookJob(knex, tenant, job);
+    if (configuration.priceBook && (
+      configuration.priceBook.priceBookId !== job.price_book_id
+      || String(configuration.priceBook.effectiveDate).slice(0, 10) !== current.priceBook?.effectiveDate
+      || (configuration.priceBook.currency ?? null) !== current.priceBook?.currency
+    )) {
+      throw new Error('The price book identity cannot be changed for an existing import job.');
+    }
+    nextConfiguration = { ...configuration, priceBook: current.priceBook };
+  } else if (configuration.priceBook) {
+    throw new Error('A price book cannot be attached through generic migration configuration. Upload a price book CSV to create its authoritative job identity.');
+  }
+
+  if (nextConfiguration.tickets) {
+    const errors = await validateTicketBoardConfiguration(knex, tenant, nextConfiguration.tickets);
     if (errors.length) throw new Error(errors.join(' '));
   }
 
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    configuration: JSON.stringify(configuration),
+  const updated = await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: job.state }).update({
+    configuration: JSON.stringify(nextConfiguration),
     // Changing configuration invalidates any prior plan.
     state: 'needs_configuration',
     preflighted_at: null,
+    reviewed_preview_fingerprint: null,
+    reviewed_catalog_snapshot: null,
+    reviewed_impact_snapshot: null,
     updated_at: knex.fn.now(),
   });
+  if (Number(updated) === 0) throw new Error('The migration job changed while configuration was being saved. Reopen it and try again.');
 }
 
 export async function preflightMigrationJob(migrationJobId: string): Promise<PreflightResult> {
   const { tenant } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
   const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job) {
     throw new Error('Migration job not found');
+  }
+  const retryablePriceBookState = Boolean(job.price_book_id) &&
+    ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state));
+  if (retryablePriceBookState) {
+    const book = await getPriceBook(knex, tenant, String(job.price_book_id));
+    const unpublishedRevision = !job.price_book_published_at && (
+      book?.status === 'draft' || (book?.status === 'scheduled' && book.effective_date > new Date().toISOString().slice(0, 10))
+    );
+    if (!unpublishedRevision) {
+      throw new Error('Only an unpublished price book import can be resumed.');
+    }
+    // Recovery keeps the append-only ledger and identity mappings intact. The
+    // new preflight rebuilds the plan for this same reserved revision.
+    const reset = await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: job.state })
+      .update({
+        state: 'needs_configuration',
+        // A prior attempt's runner id identifies the completed/failed attempt,
+        // not the retry. Dispatch reserves a fresh job id after review.
+        job_id: null,
+        preflighted_at: null,
+        cancel_requested_at: null,
+        error: null,
+        updated_at: knex.fn.now(),
+      })
+      .returning('updated_at');
+    if (reset.length === 0) {
+      throw new Error('The saved import changed while recovery was starting. Reopen its report and retry.');
+    }
+    job.state = 'needs_configuration';
+    job.updated_at = reset[0].updated_at;
   }
   // A job left in 'preflighting' by a crashed or killed request would otherwise
   // be un-preflightable forever, so a stale one may be re-run.
@@ -345,14 +446,19 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     throw new Error(`Job in state ${job.state} cannot be preflighted.`);
   }
 
-  await db
+  const reserved = await db
     .table('migration_jobs')
-    .where({ migration_job_id: migrationJobId })
-    .update({ state: 'preflighting', updated_at: knex.fn.now() });
-
+    .where({ migration_job_id: migrationJobId, state: job.state })
+    .update({ state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: knex.fn.now() })
+    // Preserve PostgreSQL microseconds: pg's default Date parser truncates
+    // updated_at to milliseconds, which is not a safe compare-and-swap token.
+    .returning(knex.raw('updated_at::text as updated_at'));
+  if (reserved.length === 0) {
+    throw new Error('The migration job changed while preflight was starting. Reopen it and try again.');
+  }
   try {
     const planner = new MigrationPlanner(knex, tenant);
-    return await planner.preflight(migrationJobId);
+    return await planner.preflight(migrationJobId, { reservationUpdatedAt: reserved[0].updated_at });
   } catch (error) {
     // The planner resets per-record blocks before it can fail, so any prior
     // plan is no longer trustworthy; send the job back to be preflighted again
@@ -360,7 +466,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     try {
       await db
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId })
+        .where({ migration_job_id: migrationJobId, state: 'preflighting', updated_at: reserved[0].updated_at })
         .update({ state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now() });
     } catch (revertError) {
       console.error('[migrations] failed to revert job state after preflight failure', revertError);
@@ -369,17 +475,71 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   }
 }
 
-export async function executeMigrationJob(migrationJobId: string): Promise<{ jobId: string }> {
+export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {
   const { tenant, userId } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId, true);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
-  const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  const job = await db
+    .table('migration_jobs')
+    .where({ migration_job_id: migrationJobId })
+    .select('migration_jobs.*', knex.raw('now() as db_now'))
+    .first();
   if (!job) {
     throw new Error('Migration job not found');
   }
-  if (job.state !== 'ready') {
-    throw new Error('Only a job with a clean preflight can run. Preflight it first.');
+  const unpublishedBook = job.price_book_id ? await getPriceBook(knex, tenant, String(job.price_book_id)) : null;
+  if (job.price_book_id && (
+    !reviewedFingerprint || reviewedFingerprint !== job.reviewed_preview_fingerprint ||
+    !job.reviewed_catalog_snapshot || !job.reviewed_impact_snapshot
+  )) {
+    throw new Error('Price book publication requires the fingerprint and snapshots from the latest reviewed preview.');
+  }
+  if (job.price_book_id && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))) {
+    throw new Error('Re-preview this unpublished price book before dispatching its retry.');
+  }
+  const retryingOrdinaryAmp = !job.price_book_id
+    && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state));
+  const retryingPriceBook = Boolean(job.price_book_id) && (
+    !job.price_book_published_at && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))
+    && (unpublishedBook?.status === 'draft' || (unpublishedBook?.status === 'scheduled' && unpublishedBook.effective_date > new Date().toISOString().slice(0, 10)))
+  );
+  // A crash after the queued transition commits but before a runner id is
+  // recorded leaves a queued job that nothing will poll. Only a stale,
+  // uncancelled reservation may be reclaimed so a fresh in-flight dispatch or a
+  // pending cancellation is never clobbered.
+  const nowMs = job.db_now ? new Date(job.db_now).getTime() : Date.now();
+  const orphanedQueued = isOrphanedQueuedJob(job, nowMs);
+  if (job.state !== 'ready' && !retryingPriceBook && !retryingOrdinaryAmp && !orphanedQueued) {
+    throw new Error('Only a ready job or a retryable failed job can run. Preflight it first.');
+  }
+  if (retryingPriceBook || retryingOrdinaryAmp || orphanedQueued) {
+    // The ledger and row outcomes are durable. A retry clears only the
+    // terminal/orphaned job marker; applied rows are skipped through their
+    // identity mappings and the finalizer can safely complete the migration.
+    const resetQuery = db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: job.state });
+    // Failed retries may still carry the previous attempt's runner id; an
+    // orphaned queued reservation must still be uncancelled, without a runner
+    // id, and strictly older than the staleness threshold in SQL.
+    if (orphanedQueued) {
+      resetQuery
+        .whereNull('job_id')
+        .whereNull('cancel_requested_at')
+        .whereRaw("queued_at < now() - (? * interval '1 millisecond')", [ORPHANED_QUEUED_DISPATCH_STALE_MS]);
+    }
+    const resetValues: Record<string, unknown> = {
+      state: 'ready',
+      job_id: null,
+      error: null,
+      updated_at: knex.fn.now(),
+    };
+    if (!orphanedQueued) {
+      resetValues.cancel_requested_at = null;
+    }
+    const reset = await resetQuery.update(resetValues);
+    if (Number(reset) === 0) throw new Error('The import state changed while recovery was starting. Check its saved status before retrying.');
   }
 
   const unresolvedConflict = await db
@@ -390,69 +550,106 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
     throw new Error('All reconciliation conflicts must be resolved before running the migration.');
   }
 
+  // Reserve dispatch before enqueueing. A fast worker may begin before
+  // scheduleJob resolves, so dispatch completion must never write `queued`
+  // over a newer worker or cancellation state. Keep the exact database
+  // `queued_at` timestamp (microsecond precision) as this attempt's compare-
+  // and-swap token so a slow or failing dispatch cannot overwrite a newer
+  // reservation or a concurrent cancellation.
+  const reservation = db.table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: 'ready' })
+    .whereNull('job_id')
+    .whereNull('cancel_requested_at');
+  if (job.price_book_id) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
+  const reserved = await reservation
+    .update({ state: 'queued', queued_at: knex.fn.now(), started_at: null, completed_at: null, error: null, updated_at: knex.fn.now() })
+    .returning(knex.raw('queued_at::text as queued_at'));
+  if (reserved.length === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
+  const reservedQueuedAt = reserved[0].queued_at;
+
+  const markDispatchFailure = async (errorMessage: string): Promise<void> => {
+    const failed = await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: reservedQueuedAt })
+      .whereNull('job_id')
+      .whereNull('cancel_requested_at')
+      .update({
+        state: 'failed',
+        error: errorMessage,
+        updated_at: knex.fn.now(),
+      });
+    if (Number(failed) === 0) {
+      // Preserve a concurrent cancellation requested on this exact reservation
+      // instead of overwriting it with `failed` or leaving it stuck `queued`.
+      await db.table('migration_jobs')
+        .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: reservedQueuedAt })
+        .whereNull('job_id')
+        .whereNotNull('cancel_requested_at')
+        .update({
+          state: 'cancelled',
+          updated_at: knex.fn.now(),
+        });
+    }
+  };
+
   // AMP apply must use the same edition-aware runner that registers its worker
   // handler. The legacy JobService always enqueues through pg-boss, which can
   // be consumed by an unrelated CE worker in an enterprise deployment.
-  await initializeJobRunner();
-  const runner = await getJobRunner();
-  // A runner may start the handler before scheduleJob returns. Claim the ready
-  // migration first so the worker sees a runnable state and concurrent Apply
-  // requests cannot dispatch it twice.
-  const queuedAt = new Date();
-  const claimed = await db.table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, state: 'ready' })
-    .update({ state: 'queued', job_id: null, queued_at: queuedAt, started_at: null, completed_at: null, error: null, cancel_requested_at: null, updated_at: knex.fn.now() });
-  if (!claimed) {
-    throw new Error('Only a job with a clean preflight can run. Preflight it first.');
-  }
-
-  let jobId: string;
+  let jobId: string | undefined;
   try {
-    const scheduled = await runner.scheduleJob('migration_apply', {
+    await initializeJobRunner();
+    const runner = await getJobRunner();
+    ({ jobId } = await runner.scheduleJob('migration_apply', {
       tenantId: tenant,
       metadata: { user_id: userId, migrationJobId },
       migrationJobId,
-      migrationQueuedAt: queuedAt.toISOString(),
+      migrationQueuedAt: reservedQueuedAt,
       userId,
-    });
-    if (!scheduled.jobId) {
-      throw new Error('Migration job scheduling completed without returning a job id.');
-    }
-    jobId = scheduled.jobId;
+    }));
   } catch (error) {
-    // A worker may already have started even when dispatch reports an error.
-    // Restore only our still-queued claim, never a worker's newer state.
-    await db.table('migration_jobs')
-      .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: queuedAt })
-      .update({ state: 'ready', job_id: job.job_id ?? null, queued_at: job.queued_at ?? null, updated_at: knex.fn.now() });
+    await markDispatchFailure((error as Error).message);
     throw error;
   }
+  if (!jobId) {
+    await markDispatchFailure('Migration job scheduling completed without returning a job id.');
+    throw new Error('Migration job scheduling completed without returning a job id.');
+  }
 
-  // Link the runner without overwriting applying/completed (or a newer run).
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId, queued_at: queuedAt }).update({
-    job_id: jobId,
-    updated_at: knex.fn.now(),
-  });
+  const recorded = await db.table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, queued_at: reservedQueuedAt })
+    .whereNull('job_id')
+    .update({
+      job_id: jobId,
+      updated_at: knex.fn.now(),
+    });
+  if (Number(recorded) === 0) {
+    const current = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+    if (!current || !current.job_id) throw new Error('The migration job was scheduled but its runner ID could not be recorded. Check its saved status before retrying.');
+  }
 
   return { jobId };
 }
 
 export async function cancelMigrationJob(migrationJobId: string): Promise<void> {
   const { tenant } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-
-  const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job) {
-    throw new Error('Migration job not found');
-  }
-  if (!['queued', 'applying'].includes(job.state)) {
-    throw new Error(`Job in state ${job.state} cannot be cancelled.`);
-  }
-
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    cancel_requested_at: knex.fn.now(),
-    updated_at: knex.fn.now(),
+  await withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).forUpdate().first();
+    if (!job) throw new Error('Migration job not found');
+    // Publication and cancellation serialize on this row lock. Once the
+    // committed marker is present, cancellation must report the committed
+    // result regardless of the runner's lagging state value.
+    if (job.price_book_published_at || ['completed', 'completed_with_errors'].includes(job.state)) {
+      throw new Error('The migration has already committed. Its saved report contains the committed result.');
+    }
+    if (!['queued', 'applying'].includes(job.state)) {
+      throw new Error(`Job in state ${job.state} cannot be cancelled.`);
+    }
+    await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      cancel_requested_at: trx.fn.now(),
+      updated_at: trx.fn.now(),
+    });
   });
 }
 
@@ -461,6 +658,7 @@ export async function getMigrationInspectionDiagnostics(
   migrationJobId: string
 ): Promise<unknown[]> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
   const row = await db
@@ -478,6 +676,7 @@ export async function getMigrationPreflightReport(
   migrationJobId: string
 ): Promise<PreflightResult | null> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
 }
@@ -533,6 +732,7 @@ export async function getMigrationOutcomeSummary(
   migrationJobId: string
 ): Promise<MigrationOutcomeSummary[]> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getOutcomeSummary(migrationJobId);
 }
@@ -546,6 +746,7 @@ export async function getMigrationOutcomeRecords(
   } = {}
 ): Promise<MigrationOutcomeRecord[]> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getOutcomeRecords(migrationJobId, options);
 }
@@ -558,6 +759,7 @@ export async function getMigrationSkipProvenance(
   migrationJobId: string
 ): Promise<MigrationSkipProvenance> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getSkipProvenance(migrationJobId);
 }
@@ -568,6 +770,7 @@ export async function getMigrationReportCsv(
   reportType: 'preflight' | 'outcome'
 ): Promise<string> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
 
