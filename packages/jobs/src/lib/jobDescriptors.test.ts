@@ -41,7 +41,6 @@ vi.mock('./handlers/threecxCallControlReconcileHandler', () => ({ reconcileThree
 vi.mock('./handlers/threecxCdrBackfillHandler', () => ({ backfillThreecxCdrHandler: vi.fn(), THREECX_CDR_BACKFILL_JOB: 'stub:THREECX_CDR_BACKFILL_JOB' }));
 vi.mock('./handlers/threecxPhonebookHandlers', () => ({ reconcileThreecxPhonebookHandler: vi.fn(), THREECX_PHONEBOOK_RECONCILE_JOB: 'stub:THREECX_PHONEBOOK_RECONCILE_JOB' }));
 vi.mock('./handlers/workflowQuotaResumeScanHandler', () => ({ workflowQuotaResumeScanHandler: vi.fn() }));
-vi.mock('./handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: vi.fn() }));
 vi.mock('./handlers/cleanupTemporaryFormsJob', () => ({ cleanupTemporaryFormsJob: vi.fn() }));
 vi.mock('./handlers/cleanupWebhookDeliveriesJob', () => ({ cleanupWebhookDeliveriesJob: vi.fn() }));
 vi.mock('./handlers/cleanupInboundEmailQuarantineJob', () => ({ cleanupInboundEmailQuarantineJob: vi.fn() }));
