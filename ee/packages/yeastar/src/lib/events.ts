@@ -231,7 +231,9 @@ export function mapYeastarCallState(
   if (!callId) return [];
 
   const entries = memberEntries(msg);
-  const trunkSide = entries.find((entry) => entry.role === 'inbound' || entry.role === 'outbound')?.member;
+  const trunkEntry = entries.find((entry) => entry.role === 'inbound' || entry.role === 'outbound');
+  const trunkSide = trunkEntry?.member;
+  const isOutbound = trunkEntry?.role === 'outbound';
   const callerNumber =
     text(trunkSide?.from) ?? text(msg.call_from) ?? text(trunkSide?.number) ?? null;
   const callerName = text(trunkSide?.from_name) ?? text(msg.caller_id_name) ?? null;
@@ -243,6 +245,11 @@ export function mapYeastarCallState(
     if (!extension) continue;
     const kind = MEMBER_STATUS_KINDS[(text(member.member_status) ?? '').toUpperCase()];
     if (!kind) continue;
+    // Click-to-call rings the dialing extension first, so on an outbound call
+    // the extension member is the originator, not a callee: a card there would
+    // announce the tech's own call back to them with their own extension as the
+    // caller. `connected`/`ended` still pass, because those only clear a card.
+    if (isOutbound && kind === 'ringing') continue;
     if (!userForExtension(config, extension)) continue;
     events.push({ kind, extension, callId, callerNumber, callerName, at });
   }

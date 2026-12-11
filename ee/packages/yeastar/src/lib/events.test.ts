@@ -226,6 +226,25 @@ describe('mapYeastarCallState (30011)', () => {
     expect(mapYeastarCallState(null, CONFIG)).toEqual([]);
   });
 
+  it('T008: a RING on the dialing extension of an outbound call raises no card', () => {
+    // Click-to-call rings the tech's own extension first. Without the trunk-role
+    // guard the tech would get an incoming-call card for their own call, with
+    // their own extension as the caller number.
+    const outbound = (memberStatus: string) => ({
+      call_id: 'call-9003',
+      call_from: '1000',
+      members: [
+        { outbound: { to: '+15557654321', member_status: 'ALERT' } },
+        { extension: { number: '1000', member_status: memberStatus } },
+      ],
+    });
+    expect(mapYeastarCallState(outbound('RING'), CONFIG)).toEqual([]);
+    expect(mapYeastarCallState(outbound('ALERT'), CONFIG)).toEqual([]);
+    // Clearing a card still passes: `ended` only dismisses one.
+    expect(mapYeastarCallState(outbound('BYE'), CONFIG).map((event) => event.kind)).toEqual(['ended']);
+    expect(mapYeastarCallState(outbound('ANSWER'), CONFIG).map((event) => event.kind)).toEqual(['connected']);
+  });
+
   it('T008: every mapped extension in a ringing group gets its own event', () => {
     const events = mapYeastarCallState(
       {
