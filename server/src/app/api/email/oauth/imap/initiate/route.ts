@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
@@ -6,7 +7,6 @@ import { createImapOAuthState } from '@/utils/email/imapOAuthState';
 import { createTenantKnex } from '@/lib/db';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
 import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
-import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,10 +18,7 @@ export async function POST(request: NextRequest) {
     if (tenant !== user.tenant) {
       return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
     }
-    const access = await requireOutboundEmailAdmin(user, knex);
-    if (!access.allowed) {
-      return NextResponse.json({ error: access.message }, { status: 403 });
-    }
+    await assertProviderMutationAuthority(user, knex);
     await assertTenantProductAccess({
       tenantId: user.tenant,
       userId: user.user_id,
@@ -30,7 +27,6 @@ export async function POST(request: NextRequest) {
     });
 
     if (!tenant || tenant !== user.tenant) return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
-    await assertProviderMutationAuthority(user, knex);
 
     const body = await request.json();
     const { providerId } = body;
@@ -81,7 +77,8 @@ export async function POST(request: NextRequest) {
 
     const expiresAt = new Date(state.expiresAt);
     await db.table('email_oauth_grants').insert({
-      id: state.nonce,
+      id: randomUUID(),
+      nonce: state.nonce,
       tenant,
       provider_id: providerId,
       initiated_by_user_id: user.user_id,

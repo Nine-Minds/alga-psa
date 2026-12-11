@@ -78,10 +78,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'IMAP provider not found' }, { status: 404 });
     }
 
-    // Consume before any token exchange. The tenant and id predicates make this
-    // a tenant-local compare-and-set: exactly one concurrent callback wins.
+    // Consume before any token exchange. The tenant and nonce predicates make
+    // this a tenant-local compare-and-set: exactly one concurrent callback wins.
     const consumedRows = await db.table('email_oauth_grants')
-      .where({ tenant, id: state.nonce, consumed_at: null })
+      .where({ tenant, nonce: state.nonce, consumed_at: null })
       .where('expires_at', '>', knex.fn.now())
       .update({ consumed_at: knex.fn.now() })
       .returning('*');

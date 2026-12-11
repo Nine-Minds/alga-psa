@@ -36,16 +36,22 @@ describeDb('email OAuth grant persistence (database)', () => {
 
     const tenant = await createTenant(db, 'OAuth grant persistence fixture');
     const id = randomUUID();
+    const nonce = 'high-entropy-oauth-state-nonce';
     const providerId = randomUUID();
     const userId = randomUUID();
     await db('email_oauth_grants').insert({
-      tenant, id, provider_id: providerId, initiated_by_user_id: userId,
+      tenant, id, nonce, provider_id: providerId, initiated_by_user_id: userId,
       purpose: 'reconnect', redirect_uri: 'https://psa.example.test/callback',
       created_at: db.fn.now(), expires_at: new Date(Date.now() + 60_000), consumed_at: null,
     });
+    await expect(db('email_oauth_grants').insert({
+      tenant, id: randomUUID(), nonce, provider_id: providerId, initiated_by_user_id: userId,
+      purpose: 'reconnect', redirect_uri: 'https://psa.example.test/callback',
+      expires_at: new Date(Date.now() + 60_000), consumed_at: null,
+    })).rejects.toMatchObject({ code: '23505' });
 
     const consume = () => db('email_oauth_grants')
-      .where({ tenant, id })
+      .where({ tenant, nonce })
       .whereNull('consumed_at')
       .where('expires_at', '>', db.fn.now())
       .update({ consumed_at: db.fn.now() })

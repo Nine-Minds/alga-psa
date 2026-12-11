@@ -3,6 +3,7 @@ const { ensureTenantDistribution, hasConstraint } = require('./utils/citusDistri
 const TABLE = 'email_oauth_grants';
 const TENANT_FOREIGN_KEY = `${TABLE}_tenant_foreign`;
 const PROVIDER_EXPIRY_INDEX = `${TABLE}_tenant_provider_id_expires_at_index`;
+const TENANT_NONCE_INDEX = `${TABLE}_tenant_nonce_unique`;
 
 exports.up = async function up(knex) {
   const hasTable = await knex.schema.hasTable(TABLE);
@@ -22,11 +23,22 @@ exports.up = async function up(knex) {
     });
   }
 
+  // State nonces are high-entropy base64url strings, while grant ids remain
+  // ordinary UUIDs. Keep the nonce unique within its tenant for atomic lookup.
+  if (!(await knex.schema.hasColumn(TABLE, 'nonce'))) {
+    await knex.schema.alterTable(TABLE, (table) => {
+      table.text('nonce').notNullable();
+    });
+  }
+
   // These DDL steps are deliberately retryable because this migration is
   // configured with transaction:false. If a later step fails, earlier DDL can
   // remain in place before distribution completes.
   await knex.raw(
     `CREATE INDEX IF NOT EXISTS ${PROVIDER_EXPIRY_INDEX} ON ${TABLE} (tenant, provider_id, expires_at)`
+  );
+  await knex.raw(
+    `CREATE UNIQUE INDEX IF NOT EXISTS ${TENANT_NONCE_INDEX} ON ${TABLE} (tenant, nonce)`
   );
 
   await ensureTenantDistribution(knex, TABLE);

@@ -4,7 +4,6 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { createTenantKnex } from '@/lib/db';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
 import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
-import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,20 +15,13 @@ export async function POST(request: NextRequest) {
     if (tenant !== user.tenant) {
       return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
     }
-    const access = await requireOutboundEmailAdmin(user, knex);
-    if (!access.allowed) {
-      return NextResponse.json({ error: access.message }, { status: 403 });
-    }
+    await assertProviderMutationAuthority(user, knex);
     await assertTenantProductAccess({
       tenantId: user.tenant,
       userId: user.user_id,
       capability: 'email_to_ticket',
       allowedProducts: ['psa', 'algadesk'],
     });
-
-    const { knex: authKnex, tenant: authTenant } = await createTenantKnex(user.tenant);
-    if (!authTenant || authTenant !== user.tenant) return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
-    await assertProviderMutationAuthority(user, authKnex);
 
     let body: { providerId?: unknown };
     try {

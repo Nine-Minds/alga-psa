@@ -102,7 +102,8 @@ async function createState(options: { tenant?: string; now?: number } = {}) {
   });
   mocks.oauthStates.push({ tenant: state.tenant, nonce: state.nonce, state, expires_at: new Date(state.expiresAt).toISOString() });
   mocks.grant = {
-    tenant: state.tenant, id: state.nonce, provider_id: state.providerId, initiated_by_user_id: state.userId,
+    tenant: state.tenant, id: 'grant-id', nonce: state.nonce,
+    provider_id: state.providerId, initiated_by_user_id: state.userId,
     purpose: state.purpose, redirect_uri: state.redirectUri,
     expires_at: new Date(state.expiresAt), consumed_at: null,
   };

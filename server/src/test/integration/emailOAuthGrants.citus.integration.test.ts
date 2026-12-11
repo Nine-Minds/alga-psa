@@ -219,6 +219,7 @@ describeCitus('email OAuth grants migration (Citus)', () => {
     await expect(appDb('email_oauth_grants').insert({
       tenant: randomUUID(),
       id: randomUUID(),
+      nonce: 'orphan-nonce',
       provider_id: randomUUID(),
       initiated_by_user_id: randomUUID(),
       purpose: 'reconnect',
@@ -227,9 +228,11 @@ describeCitus('email OAuth grants migration (Citus)', () => {
     })).rejects.toMatchObject({ code: '23503' });
 
     const grantId = randomUUID();
+    const nonce = 'citus-oauth-state-nonce';
     await appDb('email_oauth_grants').insert({
       tenant,
       id: grantId,
+      nonce,
       provider_id: randomUUID(),
       initiated_by_user_id: randomUUID(),
       purpose: 'reconnect',
@@ -237,7 +240,7 @@ describeCitus('email OAuth grants migration (Citus)', () => {
       expires_at: new Date(Date.now() + 60_000),
     });
     const consume = () => appDb('email_oauth_grants')
-      .where({ tenant, id: grantId })
+      .where({ tenant, nonce })
       .whereNull('consumed_at')
       .where('expires_at', '>', appDb.fn.now())
       .update({ consumed_at: appDb.fn.now() })
