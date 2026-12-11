@@ -128,6 +128,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       if (code === 'asset_not_found') {
         return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
       }
+      if (code === 'asset_holder_cycle') {
+        return actionError('Cannot check this asset out to the selected asset because it would create a circular holder chain.');
+      }
+      if (code === 'already_checked_out') {
+        return actionError('This asset is already checked out. Refresh the page or check it in first.');
+      }
+      if (code === 'checkout_not_found') {
+        return actionError('Checkout record not found. Please refresh and try again.');
+      }
+      if (code === 'holder_not_found') {
+        return actionError('Selected holder could not be found. Please choose another holder.');
+      }
       return actionError(message);
     }
     if (message === 'Asset not found') {

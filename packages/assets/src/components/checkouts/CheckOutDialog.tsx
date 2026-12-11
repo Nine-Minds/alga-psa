@@ -329,7 +329,7 @@ export function CheckOutDialog({
       allowOverflow
       footer={footer}
     >
-      <DialogContent>
+      <DialogContent className="max-h-[65vh] overflow-y-auto">
         <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
           {itemSummary ? (
             <div
@@ -337,6 +337,16 @@ export function CheckOutDialog({
               className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]"
             >
               {itemSummary}
+            </div>
+          ) : null}
+
+          {errorMessage ? (
+            <div
+              id={`${id}-error`}
+              role="alert"
+              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
+            >
+              {errorMessage}
             </div>
           ) : null}
 
@@ -363,7 +373,7 @@ export function CheckOutDialog({
                     onClick={() => handleKindChange(kind)}
                     className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:border-[rgb(var(--color-primary-400))] dark:bg-[rgb(var(--color-primary-500)/0.20)] dark:text-[rgb(var(--color-primary-200))]'
+                        ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]'
                     }`}
                   >
@@ -494,16 +504,6 @@ export function CheckOutDialog({
           </div>
 
           {extraFields}
-
-          {errorMessage ? (
-            <div
-              id={`${id}-error`}
-              role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
-            >
-              {errorMessage}
-            </div>
-          ) : null}
         </form>
       </DialogContent>
     </Dialog>

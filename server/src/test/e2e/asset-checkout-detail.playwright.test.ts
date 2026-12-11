@@ -73,7 +73,7 @@ test.describe('Asset detail checkout & check-in flow (T011)', () => {
       // Identity tile starts available with Check out action
       await expect(page.locator('#asset-holder-row')).toBeVisible();
       await page.locator('#asset-checkout-button').click();
-      await expect(page.locator('#asset-checkout-dialog')).toBeVisible();
+      await expect(page.locator('#asset-checkout-dialog-dialog')).toBeVisible();
 
       // Switch holder kind to User and select the active MSP user
       await page.locator('#asset-checkout-dialog-kind-user').click();
@@ -87,7 +87,7 @@ test.describe('Asset detail checkout & check-in flow (T011)', () => {
       await page.locator('#asset-checkout-dialog-note').fill('Loaned for client onboarding');
       await page.locator('#asset-checkout-dialog-submit').click();
 
-      await expect(page.locator('#asset-checkout-dialog')).toBeHidden();
+      await expect(page.locator('#asset-checkout-dialog-dialog')).toBeHidden();
 
       // Holder row and Checkouts panel update immediately without reload
       await expect(page.locator('#asset-holder-chip')).toContainText(userName);
@@ -97,11 +97,11 @@ test.describe('Asset detail checkout & check-in flow (T011)', () => {
 
       // Check the asset back in with a condition note
       await page.locator('#asset-checkin-button').click();
-      await expect(page.locator('#asset-checkin-dialog')).toBeVisible();
+      await expect(page.locator('#asset-checkin-dialog-dialog')).toBeVisible();
       await page.locator('#asset-checkin-dialog-note').fill('Returned in good condition');
       await page.locator('#asset-checkin-dialog-submit').click();
 
-      await expect(page.locator('#asset-checkin-dialog')).toBeHidden();
+      await expect(page.locator('#asset-checkin-dialog-dialog')).toBeHidden();
 
       // Holder row returns to available and Checkouts panel displays the completed stay
       await expect(page.locator('#asset-holder-unassigned')).toBeVisible();
