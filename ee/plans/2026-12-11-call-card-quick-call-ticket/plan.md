@@ -219,6 +219,53 @@ Smaller fixes:
 
 ---
 
+## 0b. Code-review round (M–R)
+
+Found by the code review of the first implementation; these win over anything above.
+
+**M. A claim's call id is a *card* id until proven otherwise.** Addition B's number+window fallback
+excluded claims that carry a `provider_call_id`, which made it dead for 3CX: the card claims with
+the PBX's live call id, while the ledger's id is a sha256 of the finished call, so neither the exact
+lookup nor the fallback could match and the automatic ticket duplicated the technician's. Matching is
+now one shared rule (`claimMatchesCall`, pure and unit-tested): exact `provider_call_id` first;
+otherwise number + `CLAIM_CALL_WINDOW_MS`, *including* claims that carry a call id — unless that id
+is some other call's ledger id, in which case the claim belongs to that call. A claim opened with no
+provider (`manual`, the softphone link) matches whichever provider journaled the call, so addition
+I's "the link still gets one ticket" actually holds. The same rule, read from the other end
+(`findCallRecordForClaim`), is how the quick form and "Log this call here" find the ledger row —
+which also gives "link to ticket" the call window it was missing.
+
+**N. The quick form's time entry needs a service.** A commercial time entry without one is refused
+(`serviceRequiredForTimeEntry`), so the screen resolves the client's/tenant's configured default
+exactly as the ticket time dialog does, offers the hourly catalog as a picker, and says "choose a
+service" *before* writing anything rather than creating the ticket and losing the minutes. A seat
+(operational) principal is offered no service at all, since a commercial field on its entry is
+rejected by the write core.
+
+**O. Statuses belong to a board.** The form loads the selected board's statuses
+(`getTicketStatuses(boardId)`) instead of `getTicketFormData().statuses`, which is always empty, and
+takes the closed status for "Save and close" from that same set — a tenant-wide "first closed
+status" belongs to another board and is refused by `updateTicketWithCache`.
+
+**P. One owner of the stored cards per tab.** Every `useInternalNotifications` instance hears the
+ring, and a `storage` event never fires in the document that wrote it, so the bell's noteless copy
+could overwrite the live one and a reload would come back without the typed notes. Only the surface
+that renders the cards persists them (`ownsCallCards`); other instances reduce in memory only.
+
+**Q. No card for an outgoing call.** The card now *stays* through `connected`, so a provider that
+suppresses the ring for the dialling extension (Yeastar click-to-call) but still reports the answer
+would raise a nameless in-call card on the technician's own screen. The Yeastar mapper emits nothing
+for an outbound call, and the reducer only creates a card from `connected` when the payload says who
+is calling.
+
+**R. Opening the link writes nothing, including no claim.** The claim is opened when the technician
+asks for the screen (the card's "New ticket", or picking the caller in the link's party picker —
+`claim=1`) or at their first edit of the form, never in a mount effect: a GET that writes a claim
+would also defer that call's automatic ticket for half an hour. Per-call-kind automatic tickets also
+reach Teams Phone, so scope 7's "separate options per provider" holds for all three.
+
+---
+
 ## Out of scope
 
 New phone providers; answering calls from AlgaPSA where the PBX has no API for it (Yeastar); call
