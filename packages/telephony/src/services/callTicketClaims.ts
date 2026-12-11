@@ -85,11 +85,38 @@ function toMs(value: string | Date | null | undefined): number | null {
  * Opens (or re-uses) the claim for one call. Several browser tabs show the same
  * card, so a second tab must join the first tab's claim rather than open a
  * competing one — which the partial unique index also enforces.
+ *
+ * Reading before inserting is not enough on its own: two tabs (or two agents of
+ * one ring group) pressing "New ticket" in the same instant both read nothing
+ * and both insert, and the loser's insert hits the index. A caller left without
+ * a claim would write the second ticket the claim exists to prevent, so the
+ * loser reads the winner's claim and joins it instead.
  */
 export async function openCallTicketClaim(
   input: OpenCallTicketClaimInput,
 ): Promise<CallTicketClaimRow> {
   const knex = input.knex ?? (await createTenantKnex(input.tenantId)).knex;
+  try {
+    return await insertOrJoinClaim(knex, input);
+  } catch (error) {
+    // Only the one conflict this is a race on, and only when the call has an id
+    // the index covers; anything else is a real failure and stays one.
+    if (String((error as { code?: unknown } | null)?.code ?? '') !== '23505' || !input.providerCallId) {
+      throw error;
+    }
+    logger.info('[Telephony] A call was claimed twice at once; joining the first claim', {
+      tenant: input.tenantId,
+      provider: input.provider,
+    });
+    // A fresh attempt, so a fresh transaction: the losing insert aborted its own.
+    return insertOrJoinClaim(knex, input);
+  }
+}
+
+async function insertOrJoinClaim(
+  knex: any,
+  input: OpenCallTicketClaimInput,
+): Promise<CallTicketClaimRow> {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + (input.ttlMs ?? CLAIM_TTL_MS));
 
@@ -401,6 +428,10 @@ export async function matchCallTicketClaim(
  * quick form and "log this call here" need the ledger row to stamp their
  * ticket on, and must never stamp an older unticketed call from the same
  * number (which the call window is what prevents).
+ *
+ * The client it is attributed to comes back with it: once a call is journaled,
+ * its interaction belongs to that client, so a ticket of another one cannot be
+ * linked to it without splitting the two apart.
  */
 export async function findCallRecordForClaim(input: {
   knex: any;
@@ -409,15 +440,17 @@ export async function findCallRecordForClaim(input: {
     CallTicketClaimRow,
     'provider' | 'provider_call_id' | 'phone_number_e164' | 'ring_at' | 'created_at'
   >;
-}): Promise<{ call_record_id: string } | null> {
+}): Promise<{ call_record_id: string; matched_client_id: string | null } | null> {
   const db = tenantDb(input.knex, input.tenantId);
   const claim = input.claim;
 
   if (claim.provider_call_id && claim.provider !== MANUAL_CALL_PROVIDER) {
     const exact = await db.table('telephony_call_records')
       .where({ provider: claim.provider, provider_call_id: claim.provider_call_id })
-      .first('call_record_id');
-    if (exact) return { call_record_id: exact.call_record_id };
+      .first('call_record_id', 'matched_client_id');
+    if (exact) {
+      return { call_record_id: exact.call_record_id, matched_client_id: exact.matched_client_id ?? null };
+    }
   }
   if (!claim.phone_number_e164) return null;
 
@@ -436,6 +469,7 @@ export async function findCallRecordForClaim(input: {
     caller_number_e164: string | null;
     callee_number_e164: string | null;
     started_at: string | Date | null;
+    matched_client_id: string | null;
   }> = await query
     .orderBy('created_at', 'desc')
     .limit(10)
@@ -446,6 +480,7 @@ export async function findCallRecordForClaim(input: {
       'caller_number_e164',
       'callee_number_e164',
       'started_at',
+      'matched_client_id',
     );
 
   for (const row of rows) {
@@ -455,7 +490,9 @@ export async function findCallRecordForClaim(input: {
       phoneNumbers: [row.caller_number_e164, row.callee_number_e164],
       startedAt: row.started_at,
     });
-    if (match) return { call_record_id: row.call_record_id };
+    if (match) {
+      return { call_record_id: row.call_record_id, matched_client_id: row.matched_client_id ?? null };
+    }
   }
   return null;
 }

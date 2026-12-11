@@ -568,8 +568,12 @@ describe('a claim opened from the softphone link, which knows no provider', () =
       endedAt: new Date(ringAt.getTime() + 120_000).toISOString(),
     }));
     expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(ticketId);
+    // The client the call was attributed to comes back with the row: linking
+    // the call to a ticket is refused across clients, and this is what that
+    // refusal is decided on.
     expect(await findCallRecordForClaim({ knex: db, tenantId: tenant, claim })).toEqual({
       call_record_id: outcome.callRecordId,
+      matched_client_id: fixture.clientId,
     });
 
     const tail = await autoCreateTicketForCall({
