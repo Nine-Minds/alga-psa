@@ -75,7 +75,8 @@ async function publishAssetStatusChange(
   tenant: string,
   actorUserId: string,
   change: { assetId: string; before: string; after: string } | null,
-  occurredAt: string
+  occurredAt: string,
+  clientId?: string | null,
 ) {
   if (!change) return;
   try {
@@ -83,6 +84,7 @@ async function publishAssetStatusChange(
       eventType: 'ASSET_UPDATED',
       payload: buildAssetUpdatedPayload({
         assetId: change.assetId,
+        ...(clientId ? { clientId } : {}),
         before: { status: change.before },
         after: { status: change.after },
         updatedPaths: ['status'],
@@ -265,7 +267,13 @@ export async function publishRecordedCustodyEvent(
     eventType: result.event.event_type,
     occurredAt: result.event.occurred_at,
   });
-  await publishAssetStatusChange(tenant, user.user_id, result.assetStatusChange, result.event.occurred_at);
+  await publishAssetStatusChange(
+    tenant,
+    user.user_id,
+    result.assetStatusChange,
+    result.event.occurred_at,
+    result.custody.client_id,
+  );
 }
 
 export async function updateCustodyService(

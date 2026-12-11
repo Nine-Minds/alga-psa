@@ -19,6 +19,7 @@ export type AssetCreatedEventPayload = z.infer<typeof assetCreatedEventPayloadSc
 
 export const assetUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   assetId: assetIdSchema,
+  clientId: clientIdSchema.optional(),
   updatedByUserId: userIdSchema.optional(),
   updatedAt: z.string().datetime().optional(),
   updatedFields: updatedFieldsSchema,

@@ -430,9 +430,14 @@
           "quote.converted",
           "quote.conversion_reverted",
           "quote.superseded",
-          "quote.cancelled"
+          "quote.cancelled",
+          "asset.created",
+          "asset.updated",
+          "asset.deleted",
+          "asset.checked_out",
+          "asset.checked_in"
         ],
-        "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added."
+        "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added."
       },
       "TicketCreatedDeliveryV1": {
         "type": "object",
@@ -20817,10 +20822,12 @@
                 "client",
                 "contact",
                 "client_location",
-                "quote"
+                "quote",
+                "asset",
+                "checkout"
               ]
             },
-            "description": "Deliver only for these payload entities (ticket, project, client, contact, client_location, quote). An entity that none of the subscribed event_types produces is rejected with 400, since such a filter could never match."
+            "description": "Deliver only for these payload entities (ticket, project, client, contact, client_location, quote, asset, checkout). An entity that none of the subscribed event_types produces is rejected with 400, since such a filter could never match."
           },
           "entity_ids": {
             "type": "array",
@@ -20828,14 +20835,14 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Deliver only when the event names one of these ids: the record itself or, where the event declares one, its parent (a contact or client location event also matches its client_id, a quote event its client_id)."
+            "description": "Deliver only when the event names one of these ids: the record itself or, where the event declares one, its parent (a contact, client location, quote, asset or checkout event also matches its client_id)."
           },
           "conditions": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WebhookEventFilterConditionV1"
             },
-            "description": "Conditions on the delivered payload; every entry must hold (AND). `field` is a dot-path into `data`: the first segment is a payload field of a subscribed entity (unknown fields are rejected with 400) and later segments reach nested groups such as `comment.is_internal` or `changes.status_id.new`. A field the event did not carry fails the condition, including for not_equals / not_contains / not_in, so nothing is delivered on data that is absent. Comparisons never coerce types: equals/not_equals are strict scalar comparisons, contains/not_contains are case-insensitive substring matches on strings and element matches on arrays (any other field type fails both forms), greater_than/less_than compare number-with-number or string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, in/not_in test membership of the supplied array by strict equality. A value whose type the operator cannot use is rejected with 400. The opt-in payload sections `comments`, `phases` and `task_counts` are hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several entities a condition therefore also blocks the entities whose payload has no such field."
+            "description": "Conditions on the delivered payload; every entry must hold (AND). `field` is a dot-path into `data`: the first segment is a payload field of a subscribed entity (unknown fields are rejected with 400) and later segments reach nested groups such as `comment.is_internal` or `changes.status_id.new`. A field the event did not carry fails the condition, including for not_equals / not_contains / not_in, so nothing is delivered on data that is absent. Comparisons never coerce types: equals/not_equals are strict scalar comparisons, contains/not_contains are case-insensitive substring matches on strings and element matches on arrays (any other field type fails both forms), greater_than/less_than compare number-with-number or string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, in/not_in test membership of the supplied array by strict equality. A value whose type the operator cannot use is rejected with 400. The opt-in payload sections `comments`, `phases`, `task_counts`, and opt-in commercial fields (`purchase_cost`, `purchase_cost_currency`, `purchase_date`, `order_number`, `vendor_id`) are hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several entities a condition therefore also blocks the entities whose payload has no such field."
           },
           "tags": {
             "type": "array",
@@ -21079,9 +21086,95 @@
                     "next_version"
                   ]
                 }
+              },
+              "asset": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "checkout_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
+              },
+              "checkout": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "asset_id",
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": "object",
@@ -21544,9 +21637,95 @@
                     "next_version"
                   ]
                 }
+              },
+              "asset": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "checkout_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
+              },
+              "checkout": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "asset_id",
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": [
@@ -90843,7 +91022,7 @@
     "/api/v1/webhooks/events": {
       "get": {
         "summary": "List available webhook events",
-        "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*).",
+        "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*).",
         "tags": [
           "Webhooks"
         ],
@@ -92091,9 +92270,95 @@
                             "next_version"
                           ]
                         }
+                      },
+                      "asset": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "asset_tag",
+                            "serial_number",
+                            "asset_type",
+                            "status",
+                            "previous_status",
+                            "location_id",
+                            "changed_fields",
+                            "created_at",
+                            "updated_at",
+                            "deleted_at",
+                            "client_id",
+                            "checkout_id",
+                            "item_kind",
+                            "item_id",
+                            "quantity",
+                            "holder_kind",
+                            "holder_id",
+                            "holder_name",
+                            "expected_checkin_at",
+                            "checked_out_at",
+                            "checked_in_at",
+                            "source",
+                            "acceptance_state",
+                            "note",
+                            "transfer",
+                            "previous_checkout_id",
+                            "purchase_cost",
+                            "purchase_cost_currency",
+                            "purchase_date",
+                            "order_number",
+                            "vendor_id"
+                          ]
+                        }
+                      },
+                      "checkout": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "asset_id",
+                            "name",
+                            "asset_tag",
+                            "serial_number",
+                            "asset_type",
+                            "status",
+                            "previous_status",
+                            "location_id",
+                            "changed_fields",
+                            "created_at",
+                            "updated_at",
+                            "deleted_at",
+                            "client_id",
+                            "item_kind",
+                            "item_id",
+                            "quantity",
+                            "holder_kind",
+                            "holder_id",
+                            "holder_name",
+                            "expected_checkin_at",
+                            "checked_out_at",
+                            "checked_in_at",
+                            "source",
+                            "acceptance_state",
+                            "note",
+                            "transfer",
+                            "previous_checkout_id",
+                            "purchase_cost",
+                            "purchase_cost_currency",
+                            "purchase_date",
+                            "order_number",
+                            "vendor_id"
+                          ]
+                        }
                       }
                     },
-                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
                   },
                   "payload_transformation": {
                     "type": "object",
@@ -152656,7 +152921,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -152750,7 +153015,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -152844,7 +153109,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -152938,7 +153203,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -153032,7 +153297,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -153126,7 +153391,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -153220,7 +153485,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },

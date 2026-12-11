@@ -764,8 +764,13 @@ export class AssetService extends BaseService<any> {
     });
 
     // Publish event
+    const resolvedClientId =
+      (typeof (after as any)?.client_id === 'string' && (after as any).client_id)
+      || (typeof (before as any)?.client_id === 'string' && (before as any).client_id)
+      || undefined;
     const updatePayload = buildAssetUpdatedPayload({
       assetId: id,
+      ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
       before: (before ?? {}) as Record<string, unknown>,
       after: after as Record<string, unknown>,
       updatedPaths: Object.keys(updateData).filter((key) => key !== 'updated_at'),
@@ -1015,6 +1020,7 @@ export class AssetService extends BaseService<any> {
       payload: {
         tenantId: context.tenant,
         assetId: id,
+        ...(typeof asset.client_id === 'string' && asset.client_id.length > 0 ? { clientId: asset.client_id } : {}),
         userId: context.userId,
         timestamp: new Date().toISOString()
       }

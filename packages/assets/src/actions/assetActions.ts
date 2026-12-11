@@ -1742,8 +1742,13 @@ export async function updateAssetRecord(
         const postCommit = { tenant, assetId: asset_id };
 
         const updatedPaths = collectAssetUpdatedPaths(result.validatedUpdate);
+        const resolvedClientId =
+            (typeof (result.after as any)?.client_id === 'string' && (result.after as any).client_id)
+            || (typeof (result.before as any)?.client_id === 'string' && (result.before as any).client_id)
+            || undefined;
         const updatePayload = buildAssetUpdatedPayload({
             assetId: asset_id,
+            ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
             before: projectAssetReadFields(result.before, result.redactedFields),
             after: projectAssetReadFields(result.after, result.redactedFields),
             updatedPaths,
@@ -1895,6 +1900,7 @@ export async function deleteAssetRecord(
     hooks?: { authorize?: (trx: Knex.Transaction, tenantId: string) => Promise<void> }
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean }> {
     try {
+        let deletedClientId: string | undefined;
         const result = await deleteEntityWithValidation('asset', asset_id, knex, tenant, async (trx, tenantId) => {
             if (hooks?.authorize) {
                 await hooks.authorize(trx as Knex.Transaction, tenantId);
@@ -1906,6 +1912,9 @@ export async function deleteAssetRecord(
 
             if (!asset) {
                 throw new Error('Asset not found');
+            }
+            if (typeof asset.client_id === 'string' && asset.client_id.length > 0) {
+                deletedClientId = asset.client_id;
             }
 
             // Serialize asset deletion with group mutations and membership writers before
@@ -2003,6 +2012,7 @@ export async function deleteAssetRecord(
                 eventType: 'ASSET_DELETED',
                 payload: {
                     assetId: asset_id,
+                    ...(deletedClientId ? { clientId: deletedClientId } : {}),
                     userId: actorUserId,
                     timestamp: occurredAt,
                 },
