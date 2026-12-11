@@ -16,6 +16,7 @@ import type {
   MigrationPullProgress,
 } from '@/lib/migrations/types';
 import { storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
+import { pullBlockingBreaches } from '@alga-psa/jobs/lib/migrations/pullReview';
 import {
   formatMigrationTimestamp,
   isMigrationPullStage,
@@ -91,13 +92,11 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
    * with a disabled button, advice that could not work, and no way to import
    * the account at all.
    */
-  const blocking = useMemo(
-    () => breaches.filter((breach) => (breach.basis ?? 'selected') === 'selected'),
-    [breaches],
-  );
+  // The same rule the API refuses a start by, read from one place.
+  const blocking = useMemo(() => pullBlockingBreaches(progress), [progress]);
   const bounded = useMemo(
-    () => breaches.filter((breach) => breach.basis === 'atSource'),
-    [breaches],
+    () => breaches.filter((breach) => !blocking.includes(breach)),
+    [blocking, breaches],
   );
   const overLimit = blocking.length > 0;
   const boards = progress?.boards ?? [];
