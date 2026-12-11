@@ -51,6 +51,9 @@ vi.mock('@alga-psa/core/secrets', () => ({
 
 vi.mock('@alga-psa/shared/services/net/outboundAddressPolicy', () => ({
   assertSafeOutboundHost: vi.fn(async () => undefined),
+  validateOutboundHost: vi.fn(async (hostname: string) => ({ hostname, addresses: [{ address: '93.184.216.34', family: 4 }] })),
+  createPinnedImapTransportOptions: (options: any) => options,
+  postValidatedOutboundForm: vi.fn(),
 }));
 
 vi.mock('imapflow', () => ({

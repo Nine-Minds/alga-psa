@@ -1,5 +1,5 @@
 import dns from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 
 // LEVERAGE: pattern outbound-url-policy — server safeFetch and webhook SSRF policy still duplicate address ranges.
 
@@ -79,7 +79,22 @@ function canonicalAddress(address: string): string {
   return isIP(address) === 6 ? new URL(`http://[${address}]`).hostname : address;
 }
 
-export async function assertSafeOutboundHost(rawHost: string): Promise<void> {
+export interface ValidatedOutboundDestination {
+  /** The original hostname, retained for protocol and TLS identity checks. */
+  hostname: string;
+  /** The complete address set accepted by outbound policy. */
+  addresses: Array<{ address: string; family: 4 | 6 }>;
+}
+
+export async function validateOutboundHost(rawHost: string): Promise<ValidatedOutboundDestination> {
+  return validateOutboundHostWithResolver(rawHost, async (hostname) =>
+    dns.lookup(hostname, { all: true, verbatim: true }));
+}
+
+export async function validateOutboundHostWithResolver(
+  rawHost: string,
+  lookup: (hostname: string) => Promise<Array<{ address: string }>>,
+): Promise<ValidatedOutboundDestination> {
   const host = normalizeOutboundHostname(rawHost.trim());
   const allowedAddresses = developmentDestinations().get(host);
   if (!host || (!allowedAddresses && (host === 'localhost' || host.endsWith('.localhost')))) {
@@ -90,7 +105,7 @@ export async function assertSafeOutboundHost(rawHost: string): Promise<void> {
     addresses = [host];
   } else {
     try {
-      addresses = (await dns.lookup(host, { all: true, verbatim: true })).map(({ address }) => address);
+      addresses = (await lookup(host)).map(({ address }) => address);
     } catch {
       throw new UnsafeOutboundAddressError(`Host ${host} could not be resolved`);
     }
@@ -100,21 +115,93 @@ export async function assertSafeOutboundHost(rawHost: string): Promise<void> {
     && !addresses.every((address) => allowedAddresses?.has(canonicalAddress(address)))) {
     throw new UnsafeOutboundAddressError('Host resolves to a non-public address');
   }
+  return {
+    hostname: normalizeOutboundHostname(rawHost.trim()),
+    addresses: addresses.map((address) => ({ address, family: isIP(address) === 6 ? 6 : 4 })),
+  };
 }
 
-export async function assertSafeOutboundUrl(rawUrl: string): Promise<void> {
+/**
+ * A connect-time lookup that can return only addresses in a prior policy result.
+ * The original hostname is used for SNI, certificate checks, and HTTP Host.
+ */
+export function createOutboundPinnedLookup(destination: ValidatedOutboundDestination): LookupFunction {
+  if (!destination.addresses.length || destination.addresses.some(({ address }) => isIP(address) === 0)) {
+    throw new UnsafeOutboundAddressError('Validated destination has no usable IP addresses');
+  }
+  const host = normalizeOutboundHostname(destination.hostname);
+  const addresses = destination.addresses.map(({ address, family }) => ({ address, family }));
+  return ((hostname: string, options: { family?: number | string; all?: boolean }, callback: Function) => {
+    if (normalizeOutboundHostname(hostname) !== host) {
+      const error = Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: 'ENOTFOUND' });
+      callback(error);
+      return;
+    }
+    const requestedFamily = options?.family === 'IPv4' ? 4 : options?.family === 'IPv6' ? 6 : Number(options?.family ?? 0);
+    const usable = requestedFamily === 4 || requestedFamily === 6
+      ? addresses.filter(({ family }) => family === requestedFamily)
+      : addresses;
+    if (!usable.length) {
+      callback(Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: 'ENOTFOUND' }));
+    } else if (options?.all) {
+      callback(null, usable);
+    } else {
+      callback(null, usable[0]!.address, usable[0]!.family);
+    }
+  }) as unknown as LookupFunction;
+}
+
+/** Construct ImapFlow options with the validated lookup on both TCP and TLS paths. */
+export function createPinnedImapTransportOptions<T extends Record<string, any>>(
+  options: T,
+  destination: ValidatedOutboundDestination,
+): T {
+  if (options.proxy) throw new UnsafeOutboundAddressError('IMAP proxies cannot guarantee a policy-bound destination');
+  const lookup = createOutboundPinnedLookup(destination);
+  const tls = options.tls && typeof options.tls === 'object' ? options.tls : {};
+  return {
+    ...options,
+    host: destination.hostname,
+    servername: destination.hostname,
+    lookup,
+    tls: { ...tls, lookup },
+  };
+}
+
+export async function assertSafeOutboundHost(rawHost: string): Promise<void> {
+  await validateOutboundHost(rawHost);
+}
+
+export async function validateOutboundUrl(rawUrl: string): Promise<ValidatedOutboundDestination> {
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
     throw new UnsafeOutboundUrlError('URL is invalid');
   }
-  if (url.protocol !== 'https:') throw new UnsafeOutboundUrlError('URL must use https');
+  if (url.protocol !== 'https:') {
+    throw new UnsafeOutboundUrlError('URL must use https');
+  }
   if (url.username || url.password) throw new UnsafeOutboundUrlError('URL must not contain credentials');
   try {
-    await assertSafeOutboundHost(url.hostname);
+    return await validateOutboundHost(url.hostname);
   } catch (error) {
     if (error instanceof UnsafeOutboundAddressError) throw new UnsafeOutboundUrlError(error.message);
     throw error;
   }
+}
+
+export async function assertSafeOutboundUrl(rawUrl: string): Promise<void> {
+  await validateOutboundUrl(rawUrl);
+}
+
+export async function postValidatedOutboundForm(rawUrl: string, body: string | URLSearchParams) {
+  const destination = await validateOutboundUrl(rawUrl);
+  const { default: axios } = await import('axios');
+  return axios.post(rawUrl, body, {
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    maxRedirects: 0,
+    lookup: createOutboundPinnedLookup(destination) as any,
+    proxy: false,
+  });
 }

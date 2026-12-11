@@ -2,6 +2,10 @@
 export {
   assertSafeOutboundHost,
   assertSafeOutboundUrl,
+  postValidatedOutboundForm,
+  validateOutboundHost,
+  validateOutboundUrl,
+  createPinnedImapTransportOptions,
   isBlockedOutboundAddress,
   normalizeOutboundHostname,
   UnsafeOutboundAddressError,

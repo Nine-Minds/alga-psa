@@ -25,7 +25,8 @@ import {
   type MetricImapListenerErrorReason,
 } from '@alga-psa/shared/services/email/inboundEmailMetrics';
 import {
-  assertSafeOutboundHost,
+  validateOutboundHost,
+  createPinnedImapTransportOptions,
 } from '@alga-psa/shared/services/net/outboundAddressPolicy';
 import { getImapCredentialSecret } from '@alga-psa/shared/services/email/imapCredentialSecrets';
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
@@ -732,7 +733,7 @@ class ImapFolderListener {
   }
 
   private async buildClient(): Promise<ImapFlow> {
-    await assertSafeOutboundHost(this.provider.host);
+    const imapDestination = await validateOutboundHost(this.provider.host);
     if (this.provider.auth_type === 'oauth2') {
       if (this.isTokenExpired()) {
         await this.refreshAccessToken();
@@ -762,7 +763,7 @@ class ImapFolderListener {
     const tlsOptions = (secure || this.provider.allow_starttls)
       ? { rejectUnauthorized }
       : undefined;
-    const client = new ImapFlow({
+    const client = new ImapFlow(createPinnedImapTransportOptions({
       host: this.provider.host,
       port: Number(this.provider.port),
       secure,
@@ -770,7 +771,7 @@ class ImapFolderListener {
       disableAutoIdle: true,
       logger: false,
       tls: tlsOptions,
-    });
+    }, imapDestination));
 
     applyOauthMechanismOverride(client, oauthMechanism);
 

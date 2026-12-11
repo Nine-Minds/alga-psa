@@ -28,7 +28,7 @@ import { classifyGraphFailure } from '@alga-psa/shared/services/diagnostics/grap
 import { EmailProviderLifecycleService } from '@alga-psa/shared/services/email/EmailProviderLifecycleService';
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
 import { normalizeInboundMessageIdentity } from '@alga-psa/shared/services/email/inboundEmailIdentity';
-import { assertSafeOutboundHost } from '../net/outboundAddressPolicy';
+import { validateOutboundHost, createPinnedImapTransportOptions } from '../net/outboundAddressPolicy';
 import { getImapCredentialSecret } from './imapCredentialSecrets';
 import { createHash } from 'node:crypto';
 
@@ -645,7 +645,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
     throw new SourceMessageUnavailableError('imap_provider_not_found');
   }
 
-  await assertSafeOutboundHost(provider.host);
+  const imapDestination = await validateOutboundHost(provider.host);
 
   const connectionTimeoutMs = parsePositiveInteger(
     process.env.IMAP_CONNECTION_TIMEOUT_MS,
@@ -703,7 +703,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       throw new SourceMessageUnavailableError('imap_credentials_missing');
     }
 
-    const client = new ImapFlow({
+    const client = new ImapFlow(createPinnedImapTransportOptions({
       host: provider.host,
       port: Number(provider.port),
       secure,
@@ -714,7 +714,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       greetingTimeout: connectionTimeoutMs,
       socketTimeout: socketTimeoutMs,
       tls: secure || provider.allow_starttls ? { rejectUnauthorized } : undefined,
-    });
+    }, imapDestination));
     applyOauthMechanismOverride(client, oauthMechanism);
     client.on('error', (error: any) => {
       console.error('[UnifiedInboundEmailQueueJobProcessor] IMAP pointer fetch error', {

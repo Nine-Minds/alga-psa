@@ -14,7 +14,7 @@ import { persistIngressPointer } from './inboundEmailProducer';
 import { enqueueUnifiedInboundEmailQueueJob } from './unifiedInboundEmailQueue';
 import { refreshImapAccessToken } from './imapOauthToken';
 import { recordAuthFailure, recordAutoPause } from './inboundEmailMetrics';
-import { assertSafeOutboundHost } from '../net/outboundAddressPolicy';
+import { validateOutboundHost, createPinnedImapTransportOptions } from '../net/outboundAddressPolicy';
 import { getImapCredentialSecret } from './imapCredentialSecrets';
 
 export type InboundPauseReason = 'manual' | 'tenant_cancelled' | 'auth_failure';
@@ -701,7 +701,7 @@ export class EmailProviderLifecycleService {
       throw new Error('IMAP provider config not found');
     }
 
-    await assertSafeOutboundHost(imapConfig.host);
+    const imapDestination = await validateOutboundHost(imapConfig.host);
 
     const knex = await getAdminConnection();
     let accessToken = typeof imapConfig.access_token === 'string' && imapConfig.access_token.trim()
@@ -733,7 +733,7 @@ export class EmailProviderLifecycleService {
     }
 
     const { ImapFlow } = await import('imapflow');
-    const client = new ImapFlow({
+    const client = new ImapFlow(createPinnedImapTransportOptions({
       host: imapConfig.host,
       port: Number(imapConfig.port),
       secure: Boolean(imapConfig.secure),
@@ -744,7 +744,7 @@ export class EmailProviderLifecycleService {
       greetingTimeout: IMAP_VALIDATION_CONNECTION_TIMEOUT_MS,
       socketTimeout: IMAP_VALIDATION_SOCKET_TIMEOUT_MS,
       tls: imapConfig.secure || imapConfig.allow_starttls ? { rejectUnauthorized: (process.env.IMAP_TLS_REJECT_UNAUTHORIZED || 'true') !== 'false' } : undefined,
-    });
+    }, imapDestination));
 
     try {
       await client.connect();

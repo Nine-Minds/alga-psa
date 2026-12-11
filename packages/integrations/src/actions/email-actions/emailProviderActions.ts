@@ -13,8 +13,9 @@ import type {
 import { toPublicProvider } from './toPublicProvider';
 import { requireOutboundEmailAdmin, requireOutboundEmailReader } from './mspOutboundEmailAccess';
 import {
-  assertSafeOutboundHost,
+  validateOutboundHost,
   assertSafeOutboundUrl,
+  createPinnedImapTransportOptions,
   normalizeOutboundHostname,
   UnsafeOutboundAddressError,
   UnsafeOutboundUrlError,
@@ -665,7 +666,7 @@ async function persistImapConfig(
   }
 
   try {
-    await assertSafeOutboundHost(config.host);
+    await validateOutboundHost(config.host);
   } catch (error) {
     if (error instanceof UnsafeOutboundAddressError) {
       throwExpectedEmailProviderError(`IMAP destination is not allowed: ${error.message}`);
@@ -1678,8 +1679,9 @@ export const testEmailProviderConnection = withAuth(async (
         return emailProviderOperationError('IMAP provider configuration not found.', 'missing_config');
       }
 
+      let imapDestination;
       try {
-        await assertSafeOutboundHost(config.host);
+        imapDestination = await validateOutboundHost(config.host);
       } catch (policyError) {
         console.warn('IMAP destination rejected by outbound policy:', policyError);
         return emailProviderOperationError(
@@ -1735,16 +1737,6 @@ export const testEmailProviderConnection = withAuth(async (
 
           // Rows saved before issuer binding existed may hold any URL; never send
           // a refresh token or client secret to one that fails the policy.
-          try {
-            await assertSafeOutboundUrl(config.oauth_token_url);
-          } catch (policyError) {
-            console.warn('IMAP OAuth token URL rejected by outbound policy:', policyError);
-            return emailProviderOperationError(
-              'The IMAP OAuth token URL is not allowed. Update the OAuth settings and reconnect the mailbox.',
-              'missing_config'
-            );
-          }
-
           let response;
           try {
             response = await postImapOAuthToken(config.oauth_token_url, params);
@@ -1806,14 +1798,15 @@ export const testEmailProviderConnection = withAuth(async (
         );
       }
 
-      const client = new ImapFlow({
+      const client = new ImapFlow(createPinnedImapTransportOptions({
         host: config.host,
         port: Number(config.port),
         secure: config.secure,
         auth,
         disableAutoIdle: true,
         logger: false,
-      });
+        tls: config.secure || config.allow_starttls ? { rejectUnauthorized: true } : undefined,
+      }, imapDestination));
 
       applyOauthMechanismOverride(client, oauthMechanism);
 

@@ -4,11 +4,10 @@
  * secret resolution and persistence behavior without import cycles.
  */
 
-import axios from 'axios';
 import { tenantDb } from '@alga-psa/db';
 import type { getAdminConnection } from '@alga-psa/db/admin';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { assertSafeOutboundUrl } from '../net/outboundAddressPolicy';
+import { postValidatedOutboundForm } from '../net/outboundAddressPolicy';
 import { getImapCredentialSecret } from './imapCredentialSecrets';
 
 function asNonEmptyString(value: unknown): string | null {
@@ -22,10 +21,7 @@ function asNonEmptyString(value: unknown): string | null {
  * Token services must not redirect these requests to another recipient.
  */
 export async function postImapOAuthToken(url: string, body: URLSearchParams) {
-  return axios.post(url, body, {
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    maxRedirects: 0,
-  });
+  return postValidatedOutboundForm(url, body);
 }
 
 export async function getImapOauthSecrets(provider: {
@@ -59,8 +55,6 @@ export async function refreshImapAccessToken(params: {
   if (!provider.oauth_token_url || !provider.oauth_client_id) {
     throw new Error('IMAP OAuth token URL or client ID missing');
   }
-
-  await assertSafeOutboundUrl(provider.oauth_token_url);
 
   const { clientSecret, refreshToken } = await getImapOauthSecrets({
     id: provider.id,
