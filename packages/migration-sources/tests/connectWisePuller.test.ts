@@ -115,7 +115,10 @@ const database = () => ({
   Config: [
     {
       Config_RecID: 300, Company_RecID: 1, Config_Name: 'LAPTOP-1', Config_Type: 'Workstation',
-      Serial_Nbr: 'SN-1', Manufacturer_Name: 'Acme', Model_Nbr: 'X1', Purchase_Date: '2024-02-02T00:00:00Z',
+      Serial_Nbr: 'SN-1', Manufacturer_Name: 'Acme', Model_Nbr: 'X1',
+      // The stored `datetime`; what the column returns is whatever the
+      // statement converts it to, as in the real database.
+      _purchased: '2024-02-02T00:00:00Z',
     },
   ],
   SR_Board: [
@@ -123,6 +126,20 @@ const database = () => ({
     { id: 2, name: 'Monitoring', tickets: 1 },
   ],
 });
+
+/**
+ * What `CONVERT(varchar(n), col, style)` makes of a stored timestamp: a
+ * `varchar(10)` is a date, anything wider is an ISO-8601 timestamp. The fake
+ * applies it so a statement that asks a date-only column for a timestamp
+ * returns a timestamp here too — which is what the connector then refuses.
+ */
+function converted(sql: string, alias: string, stored: string): string {
+  const conversions = [...sql.matchAll(/CONVERT\(varchar\((\d+)\), [\w.]+, \d+\)[^,]*? AS (\w+)/g)];
+  const conversion = conversions.find((candidate) => candidate[2] === alias);
+  if (!conversion) throw new Error(`The statement does not convert ${alias}`);
+  const iso = new Date(stored).toISOString();
+  return conversion[1] === '10' ? iso.slice(0, 10) : `${iso.slice(0, 19)}Z`;
+}
 
 interface FakeDatabaseOptions {
   /** Tables this login cannot read; the statement fails as the server would. */
@@ -213,7 +230,10 @@ function fakeDatabase(options: FakeDatabaseOptions = {}): PullSqlSession & { sta
       }
       if (/FROM Config AS cf/.test(sql)) {
         return emit(tables.Config.filter((row) => row.Config_RecID > lastKey).slice(0, batchSize)
-          .map((row) => strip(row, CONNECTWISE_COLUMNS.Config)));
+          .map((row) => ({
+            ...strip(row, CONNECTWISE_COLUMNS.Config),
+            Purchase_Date: converted(sql, 'Purchase_Date', String(row._purchased)),
+          })));
       }
       if (/FROM SR_Board AS b/.test(sql)) {
         return emit(tables.SR_Board.map((board) => ({ ...board })));
@@ -316,6 +336,13 @@ describe('the ConnectWise puller', () => {
     expect(produced.rowCounts.tickets).toBe(3);
     expect(produced.rowCounts.ticket_comments).toBe(3);
     expect(produced.rowCounts.assets).toBe(1);
+    // Converted without a single complaint about a value. A purchase date sent
+    // as a timestamp used to be dropped here, one `CW_INVALID_DATE` per asset,
+    // and the row counts above stayed the same while the date went missing.
+    const configurations = (await readFile(join(directory, 'configurations.csv'), 'utf8')).trim().split('\n');
+    expect(configurations[1]).toContain('2024-02-02');
+    expect(configurations[1]).not.toContain('2024-02-02T');
+    expect(produced.diagnostics.filter((diagnostic) => diagnostic.code.startsWith('CW_INVALID'))).toEqual([]);
   });
 
   it('reads in keyset batches and checkpoints the key it reached', async () => {

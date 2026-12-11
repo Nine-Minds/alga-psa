@@ -24,6 +24,11 @@
  *    ticket. `OUTER APPLY` takes the earliest note flagged as the problem.
  *  - **Timestamps are emitted as UTC ISO-8601** (`CONVERT(varchar(19), …, 126)
  *    + 'Z'`), because the connector parses a timestamp, not a locale.
+ *  - **A date is emitted as a date** (`CONVERT(varchar(10), …, 23)`). A
+ *    configuration's purchase date is the one date-only column, and the
+ *    connector's `purchase_date` takes `YYYY-MM-DD` or `M/D/YYYY` and nothing
+ *    else: give it a timestamp and every asset loses its purchase date with a
+ *    `CW_INVALID_DATE` warning per row.
  *  - **A note is internal when the internal-analysis flag is set.**
  *
  * The physical column names below come from that export. `check` runs every
@@ -72,6 +77,10 @@ export const CONNECTWISE_COLUMNS: Record<ConnectWiseFeedName, readonly string[]>
 /** `CONVERT(varchar(19), col, 126) + 'Z'` — ISO-8601, in UTC, as text. */
 const utc = (column: string, alias: string): string =>
   `CASE WHEN ${column} IS NULL THEN NULL ELSE CONVERT(varchar(19), ${column}, 126) + 'Z' END AS ${alias}`;
+
+/** `CONVERT(varchar(10), col, 23)` — `YYYY-MM-DD`, for a date-only column. */
+const isoDate = (column: string, alias: string): string =>
+  `CASE WHEN ${column} IS NULL THEN NULL ELSE CONVERT(varchar(10), ${column}, 23) END AS ${alias}`;
 
 export interface ConnectWiseStatementOptions {
   lastKey: number;
@@ -238,7 +247,7 @@ export function configurationsStatement(options: ConnectWiseStatementOptions): P
         cf.Serial_Number AS Serial_Nbr,
         m.Manufacturer_Name AS Manufacturer_Name,
         cf.Model_Number AS Model_Nbr,
-        ${utc('cf.Purchase_Date', 'Purchase_Date')}
+        ${isoDate('cf.Purchase_Date', 'Purchase_Date')}
       FROM Config AS cf
       LEFT JOIN Config_Type AS ct ON ct.Config_Type_RecID = cf.Config_Type_RecID
       LEFT JOIN Manufacturer AS m ON m.Manufacturer_RecID = cf.Manufacturer_RecID

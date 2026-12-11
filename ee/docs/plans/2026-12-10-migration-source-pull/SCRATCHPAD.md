@@ -528,6 +528,16 @@ package, not from memory —
   for. Covered by a handler test that spends three idle periods on pages that
   store nothing and still finishes the job.
 
+- **"Timestamps as UTC ISO-8601" was one word too broad.** The configurations
+  statement converted `Purchase_Date` the same way as every `_UTC` column, and
+  the connector's `purchase_date` takes `YYYY-MM-DD` or `M/D/YYYY` and nothing
+  else — so every pulled asset would have lost its purchase date and collected
+  a `CW_INVALID_DATE` warning, while the row counts the test asserted stayed
+  right. It is `CONVERT(varchar(10), …, 23)` now, and the fake database applies
+  whatever conversion the statement asks for, so the shape is tested rather
+  than assumed: the pulled `configurations.csv` is converted by the unmodified
+  connector with no `CW_INVALID_*` diagnostic at all.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new
