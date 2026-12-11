@@ -300,12 +300,24 @@ Mapping rows (`tenant_external_entity_mappings`) carry, in `metadata`:
 
 ## 5. Conversion limits (KB articles ⇄ in-app documents)
 
-HTML → BlockNote uses the shared `convertHtmlToBlockNote`
-(`@blocknote/server-util` `tryParseHTMLToBlocks` with the existing
-comment/`<style>`/`<script>` scrub). BlockNote → HTML is a deliberate,
+HTML → BlockNote uses the KB import's parser, `htmlToBlocks` from
+`@alga-psa/jobs/handler-utils/kbImportBlocks`, so a Hudu article yields the same
+blocks an uploaded `.html` file would. BlockNote → HTML is a deliberate,
 conservative serializer in `articleContent.ts` rather than BlockNote's own
 `blocksToFullHTML`, because the round trip has to survive Hudu's sanitizer and
 stay readable in Hudu's editor.
+
+**Not** the shared `convertHtmlToBlockNote`, which this phase shipped with
+first: it loads `@blocknote/server-util`, whose Tiptap/React subgraph evaluates
+React's `createContext`. The settings action, the tenant sync and the daily
+auto-sync all run in Next's server (react-server) build, where that symbol does
+not exist, so EVERY KB pull failed with "createContext is not a function" while
+the unit tests — plain Node, with a full React — stayed green. A dynamic import
+did not help; it only moved the crash to the first conversion. The parser we use
+instead is htmlparser2-based and touches no React, the same reason
+`shared/lib/utils/markdownToBlocks.ts` exists next to `contentConversion.ts`.
+The inbound-email path keeps `convertHtmlToBlockNote`: it runs in the
+email-service process, not in Next.
 
 Accepted limits, stated up front:
 
@@ -320,6 +332,16 @@ Accepted limits, stated up front:
 - Script/style/iframe/event-handler content is stripped in **both** directions.
 - Tables round-trip as tables; checklists round-trip as `<ul>` with a leading
   `[x]`/`[ ]` marker (Hudu has no checklist element).
+- Underline (`<u>`) has no style in this parser, so Hudu underlining arrives as
+  plain text on pull. A block underlined in the app's own editor still
+  round-trips, because the serializer writes `<u>` for it.
+- A link arrives as an inline STYLE (`styles.link.href`) rather than a link
+  node — the shape the KB file import has always stored. The push serializer
+  writes an `<a>` for both shapes; missing that turned every pulled link into
+  bare text on the way back to Hudu.
+- One article's conversion is capped at 5 s of wall clock (the REST KB path's
+  budget). A body that exceeds it fails that one record, with the reason on the
+  card, rather than stalling the rest of the tenant's sync.
 
 ## 6. Scope of the KB sync
 

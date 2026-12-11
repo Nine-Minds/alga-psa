@@ -5,10 +5,18 @@
  * This module owns both directions and the sanitization that makes the round
  * trip safe.
  *
- * Pull (HTML → blocks) reuses the shared `convertHtmlToBlockNote`
- * (@blocknote/server-util `tryParseHTMLToBlocks` plus the existing
- * comment/<style>/<script> scrub), so the Hudu path inherits every fix made
- * for inbound email.
+ * Pull (HTML → blocks) reuses the KB import's parser
+ * (@alga-psa/jobs/handler-utils/kbImportBlocks `htmlToBlocks`), so a Hudu
+ * article yields the same blocks an uploaded .html file would.
+ *
+ * It deliberately does NOT use the shared `convertHtmlToBlockNote`: that one
+ * loads `@blocknote/server-util`, whose Tiptap/React subgraph evaluates React's
+ * `createContext`. Server actions, the tenant sync and the daily auto-sync all
+ * run inside Next's server (react-server) build, where that symbol does not
+ * exist, so every KB pull threw "createContext is not a function" — a dynamic
+ * import only postponed the crash to the first conversion, and plain-Node unit
+ * tests could never see it. `htmlToBlocks` is htmlparser2-based and touches no
+ * React at all (same reason markdownToBlocks exists next to it).
  *
  * Push (blocks → HTML) is a deliberate, conservative serializer rather than
  * BlockNote's own full-HTML export: the output has to survive Hudu's
@@ -22,7 +30,19 @@
  * - Block types with no HTML equivalent are FLATTENED to a paragraph carrying
  *   their plain text on push. Nothing is dropped; structure is.
  * - script/style/iframe/on* content is stripped in both directions.
+ * - Underline (<u>) has no BlockNote style in this parser and arrives as plain
+ *   text on pull; it still round-trips when the block was authored in-app.
  */
+
+import { htmlToBlocks } from '@alga-psa/jobs/handler-utils/kbImportBlocks';
+
+/**
+ * Wall-clock cap on one article's conversion, mirroring the REST KB path's
+ * API_MARKDOWN_PARSE_BUDGET_MS: an article body is third-party input, and
+ * without a cap one pathological document pins the event loop for minutes —
+ * here that would also stall the rest of the tenant's sync.
+ */
+const HUDU_ARTICLE_PARSE_BUDGET_MS = 5_000;
 
 export interface HuduBlock {
   id?: string;
@@ -75,16 +95,16 @@ function safeUrl(value: unknown): string | null {
  * their remote URL (see the module header); an empty body yields one empty
  * paragraph so the document is editable rather than structurally empty.
  *
- * The converter is imported DYNAMICALLY (the registerEmailWorkflowActions
- * precedent): a static `@blocknote/server-util` edge evaluates React's
- * createContext at module load, which breaks any Next route/server action that
- * merely sits in the same import graph.
+ * Async by contract, not by need: the parser is synchronous, but every caller
+ * awaits this and the signature is what keeps a future conversion free to do
+ * I/O (downloading images, say) without touching the sync cores.
  */
 export async function huduHtmlToBlocks(html: string | null | undefined): Promise<HuduBlock[]> {
   const sanitized = sanitizeArticleHtml(html ?? '').trim();
   if (!sanitized) return [emptyParagraph()];
-  const { convertHtmlToBlockNote } = await import('@alga-psa/shared/lib/utils/contentConversion');
-  const blocks = (await convertHtmlToBlockNote(sanitized)) as HuduBlock[];
+  const blocks = htmlToBlocks(sanitized, {
+    maxDurationMs: HUDU_ARTICLE_PARSE_BUDGET_MS,
+  }) as HuduBlock[];
   return blocks.length > 0 ? blocks : [emptyParagraph()];
 }
 
@@ -117,6 +137,13 @@ function renderInline(content: unknown): string {
     if (styles.italic === true) text = `<em>${text}</em>`;
     if (styles.underline === true) text = `<u>${text}</u>`;
     if (styles.strike === true) text = `<s>${text}</s>`;
+    // Both link shapes have to serialize to an anchor. A block authored in the
+    // app editor carries a `{ type: 'link' }` inline node (handled above);
+    // kbImportBlocks — the parser the pull uses, and the KB file import before
+    // it — records a link as an inline STYLE instead. Missing this case turned
+    // every pulled link into bare text on the way back to Hudu.
+    const linkHref = safeUrl((styles.link as { href?: unknown } | undefined)?.href);
+    if (linkHref) text = `<a href="${escapeHtml(linkHref)}">${text}</a>`;
     return text;
   }
   if (item.content !== undefined) return renderInline(item.content);

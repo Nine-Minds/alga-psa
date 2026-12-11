@@ -1,17 +1,25 @@
 /**
  * Hudu article HTML ⇄ BlockNote conversion (Phase 3).
  *
- * The real @blocknote/server-util parser runs here (that is the point — a
- * mocked parser would prove nothing about fidelity), so the HTML→blocks half
- * does genuine round trips. The blocks→HTML half is the module's own
- * serializer and is asserted structurally.
+ * The real parser runs here (that is the point — a mocked parser would prove
+ * nothing about fidelity), so the HTML→blocks half does genuine round trips.
+ * The blocks→HTML half is the module's own serializer and is asserted
+ * structurally.
  *
  * The documented conversion limits are pinned as tests, not prose: remote
  * images survive as URLs, unexportable blocks flatten to text, and script/style
  * content is stripped in both directions.
+ *
+ * One limit is about WHICH parser: the conversion must not reach
+ * `@blocknote/server-util`, whose React subgraph has no `createContext` in
+ * Next's server build — that made every KB pull fail at runtime while these
+ * (plain-Node) tests stayed green. The import graph is therefore asserted
+ * statically below.
  */
 
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error Vite raw import (static source scan, huduI18n precedent).
+import articleContentSource from '@ee/lib/integrations/hudu/articleContent.ts?raw';
 import {
   blockPlainText,
   blocksToHuduHtml,
@@ -41,6 +49,33 @@ describe('sanitizeArticleHtml', () => {
 
   it('tolerates null/undefined bodies', () => {
     expect(sanitizeArticleHtml(undefined as unknown as string)).toBe('');
+  });
+});
+
+describe('the pull conversion stays out of React', () => {
+  /**
+   * A unit test cannot observe the failure itself: vitest runs plain Node,
+   * where React has a `createContext`. What it CAN pin is the cause — any edge
+   * from this module to `@blocknote/server-util` (directly, or through the
+   * shared `contentConversion` that imports it) crashes the conversion inside
+   * Next's server build. A dynamic import does not help; it only moves the
+   * crash to the first call.
+   */
+  it('never imports @blocknote/server-util, or the shared module that does', () => {
+    // Specifiers only, comments stripped first: the module header NAMES both
+    // of them to explain why they are absent, so a whole-source scan would
+    // read its own comment.
+    const code = (articleContentSource as string)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    const specifiers = [...code.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map(
+      (match) => match[1]
+    );
+
+    expect(specifiers).toContain('@alga-psa/jobs/handler-utils/kbImportBlocks');
+    expect(specifiers.filter((specifier) => /@blocknote\/|contentConversion/.test(specifier))).toEqual(
+      []
+    );
   });
 });
 
@@ -124,6 +159,22 @@ describe('blocksToHuduHtml (push)', () => {
     expect(html).toContain('<em>it</em>');
     expect(html).toContain('<a href="https://example.com">ok</a>');
     expect(html).toContain('bad');
+    expect(html).not.toContain('javascript:');
+  });
+
+  it('renders a link carried as an inline STYLE (the shape the pull produces)', () => {
+    const html = blocksToHuduHtml([
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'see ', styles: {} },
+          { type: 'text', text: 'the kit', styles: { link: { href: 'https://example.com/kit' }, bold: true } },
+          { type: 'text', text: 'nope', styles: { link: { href: 'javascript:alert(1)' } } },
+        ],
+      } as HuduBlock,
+    ]);
+    expect(html).toContain('<a href="https://example.com/kit"><strong>the kit</strong></a>');
+    expect(html).toContain('nope');
     expect(html).not.toContain('javascript:');
   });
 
