@@ -113,11 +113,16 @@ exports.up = async function up(knex) {
 };
 
 exports.down = async function down(knex) {
+  /**
+   * Schema only. A pulled job is still an import the tenant ran, with staged
+   * records, outcomes and identity mappings hanging off it, so rolling the
+   * pull's columns back must not delete it: the columns go and the history
+   * stays, listed by the same job page as every uploaded import. The three
+   * states it may hold are enum values, which Postgres cannot drop anyway.
+   */
   await knex.schema.dropTableIfExists(RUNNERS);
   await knex.schema.dropTableIfExists(CONNECTIONS);
   if (await knex.schema.hasTable(JOBS)) {
-    // A pulled job without its pull columns is unreadable, so it goes with them.
-    await knex(JOBS).where({ source_origin: 'pull' }).del();
     await knex.schema.alterTable(JOBS, (table) => {
       table.dropColumn('source_origin');
       table.dropColumn('source_connection_id');
@@ -125,5 +130,4 @@ exports.down = async function down(knex) {
       table.dropColumn('pull_progress');
     });
   }
-  // The enum values stay: Postgres cannot drop one, and a job may hold it.
 };
