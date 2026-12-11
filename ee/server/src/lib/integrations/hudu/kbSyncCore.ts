@@ -577,13 +577,25 @@ export async function syncHuduKbRealmCore(
           }
 
           // Last stop before a destructive write: an in-app document with no
-          // content at all would blank an article that still has a body in
+          // visible content would blank an article that still has a body in
           // Hudu. That is nobody's edit — a document row can simply have no
           // block content — so it is refused and reported rather than applied.
-          if (blocks.length === 0 && huduArticleHasBody(article.content)) {
+          //
+          // The test is the BODY WE WOULD SEND, not the block count: the one
+          // empty shape that actually reaches here carries a single empty
+          // paragraph, never zero blocks. `blockNoteJsonToProsemirrorJson`
+          // falls back to `emptyDoc()` — `{type:'doc',content:[{type:'paragraph'}]}`
+          // — whenever it cannot read the stored blocks, and CollaborativeEditor
+          // persists that on open. A `blocks.length` check let it through and
+          // PUT `<p>&nbsp;</p>` over the customer's article, reported as a
+          // successful update and unrecoverable from AlgaPSA. Serializing first
+          // also covers a whitespace-only paragraph and any block that renders
+          // to nothing, while still allowing a text-free body that a reader
+          // would see (an image, a table).
+          if (!huduArticleHasBody(content) && huduArticleHasBody(article.content)) {
             counts.failed += 1;
             noteIssue(
-              `Document "${documentLabel(document)}": it has no content in AlgaPSA, so it was not pushed over the Hudu article's existing body. Edit the document, or clear the article in Hudu.`
+              `Document "${documentLabel(document)}": it has no visible content in AlgaPSA, so it was not pushed over the Hudu article's existing body. Edit the document, or clear the article in Hudu.`
             );
             logger.warn('[HuduKbSyncCore] empty document body, push refused', {
               tenant,

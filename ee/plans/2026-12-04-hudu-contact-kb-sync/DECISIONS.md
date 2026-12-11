@@ -387,6 +387,20 @@ The rules now:
   decision, so the push refuses and says so. If the article's body is already
   blank there is nothing to protect and the write proceeds. Deliberately
   emptying an article stays a Hudu-side action.
+- **That refusal tests the body we would send, not the block count.** The first
+  version of the guard asked `blocks.length === 0`, which the one empty shape
+  that actually reaches it never satisfies: `blockNoteJsonToProsemirrorJson`
+  falls back to `emptyDoc()` — `{type:'doc',content:[{type:'paragraph'}]}`, a
+  single EMPTY paragraph — whenever it cannot read the stored blocks, and the
+  editor persists that on open. One block is not zero, so the guard passed and
+  the serializer's `<p>&nbsp;</p>` went out over the real article as a
+  successful update: the same irreversible loss the rule above exists to stop,
+  reached by the commoner route. The condition is now
+  `!huduArticleHasBody(content)`, evaluated on the serialized HTML, which also
+  covers a whitespace-only paragraph and any block that renders to nothing.
+  It stays narrow on purpose — a text-free body a reader would still see (an
+  image, a table) pushes normally, since refusing it would lose data the other
+  way.
 - Detection and the ProseMirror vocabulary are re-implemented in
   `articleContent.ts` rather than imported from `@alga-psa/documents`, for the
   same react-server reason the pull parser is (that package is React

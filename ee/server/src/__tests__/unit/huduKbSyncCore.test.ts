@@ -845,6 +845,86 @@ describe('push', () => {
     expect(result).toMatchObject({ state: 'ok', failed: 1, pushedUpdated: 0 });
   });
 
+  /**
+   * The guard used to test `blocks.length === 0`, which the one shape that
+   * actually reaches it in production never satisfies. `blockNoteJsonToProsemirrorJson`
+   * falls back to `emptyDoc()` — `{ type: 'doc', content: [{ type: 'paragraph' }] }`,
+   * ONE empty paragraph — whenever it cannot read the stored blocks, and
+   * CollaborativeEditor persists that on open. The push then read a single
+   * empty block, serialized it to `<p>&nbsp;</p>`, and PUT that over the
+   * customer's real article, counted as a successful update.
+   */
+  it('REFUSES to blank an article from the editor-emptied document shape', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: '<h2>Runbook</h2><p>Step one.</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    // Byte-for-byte what packages/documents emptyDoc() stores.
+    blockRows = [
+      { document_id: 'doc-1', block_data: JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] }) },
+    ];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(updateArticleMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', failed: 1, pushedUpdated: 0 });
+    expect((result as { issues: string[] }).issues.join(' ')).toContain('Runbook');
+  });
+
+  /** A whitespace-only body is the same loss by a different route. */
+  it('REFUSES to blank an article from a whitespace-only document', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: '<p>Real content</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [
+      {
+        document_id: 'doc-1',
+        block_data: JSON.stringify([
+          { type: 'paragraph', content: [{ type: 'text', text: '   ', styles: {} }] },
+        ]),
+      },
+    ];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(updateArticleMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', failed: 1, pushedUpdated: 0 });
+  });
+
+  /**
+   * The refusal must stay narrow: a document whose only block is an IMAGE has
+   * no text at all, and blanking it would be the same data loss in reverse —
+   * a legitimate body refused forever.
+   */
+  it('still pushes a document whose only block is an image', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: '<p>Real content</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [
+      {
+        document_id: 'doc-1',
+        block_data: JSON.stringify([
+          { type: 'image', props: { url: 'https://hudu.example.com/a.png', caption: '' } },
+        ]),
+      },
+    ];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1, failed: 0 });
+  });
+
   it('still blanks an article whose Hudu body is already empty', async () => {
     // Nothing to protect here, so the refusal must not become a dead end.
     getArticlesMock.mockResolvedValue([article({ content: '<p>&nbsp;</p>' })]);

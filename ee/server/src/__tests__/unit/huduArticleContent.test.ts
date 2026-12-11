@@ -493,4 +493,30 @@ describe('huduArticleHasBody', () => {
     expect(huduArticleHasBody(null)).toBe(false);
     expect(huduArticleHasBody(undefined)).toBe(false);
   });
+
+  /**
+   * The push guard is `!huduArticleHasBody(serialized)`, so the two functions
+   * have to agree about the shapes a document can actually hold. The editor's
+   * `emptyDoc()` is the one that reaches the guard in production, and it has
+   * ONE empty paragraph — a `blocks.length === 0` test never fired on it and a
+   * real article was overwritten with the body below.
+   */
+  it('rejects the body every empty document shape serializes to', () => {
+    const emptyShapes: unknown[] = [
+      { type: 'doc', content: [{ type: 'paragraph' }] }, // packages/documents emptyDoc()
+      { type: 'doc', content: [] },
+      [],
+      [{ type: 'paragraph', content: [] }],
+      [{ type: 'paragraph', content: [{ type: 'text', text: '   ', styles: {} }] }],
+    ];
+    for (const shape of emptyShapes) {
+      expect(huduArticleHasBody(blocksToHuduHtml(parseBlockData(shape)))).toBe(false);
+    }
+    // And must not over-reach: a text-free body a reader still sees survives.
+    expect(
+      huduArticleHasBody(
+        blocksToHuduHtml(parseBlockData([{ type: 'image', props: { url: 'https://x/y.png' } }]))
+      )
+    ).toBe(true);
+  });
 });
