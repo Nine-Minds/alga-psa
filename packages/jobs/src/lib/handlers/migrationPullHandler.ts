@@ -161,13 +161,14 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       : resuming ? claimedProgress : null;
 
     /**
-     * The claim is the row's state, stamped by the heartbeat below. There is
-     * deliberately no stale-takeover window on the pulling phase, unlike
-     * `migration_prepare`: the job runner already runs one attempt of a job at
-     * a time, and a window long enough to outlive a worker restart would make
-     * a legitimate Temporal retry — which starts seconds later and is how a
-     * pull resumes — a silent no-op. What a dead runner leaves behind is swept
-     * up by `reclaimAbandonedPreparations` instead (FR13's sibling for pulls).
+     * The row's state plus, for a pull, the marker above; the heartbeat below
+     * stamps both. There is deliberately no stale-takeover window on the
+     * pulling phase, unlike `migration_prepare`: the job runner already runs
+     * one attempt of a job at a time, and a window long enough to outlive a
+     * worker restart would make a legitimate Temporal retry — which starts
+     * seconds later and is how a pull resumes — a silent no-op. What a dead
+     * runner leaves behind is swept up by `reclaimAbandonedPreparations`
+     * instead (FR13's sibling for pulls).
      */
     const claimed = await db().table('migration_jobs')
       .where({ migration_job_id: migrationJobId })
@@ -178,7 +179,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         error: null,
         completed_at: null,
         // A resumed attempt owns the row again: the marks the failure left —
-        // its phase, the address it came from, the time it stopped — go, and
+        // its phase, the address it came from, the time it stopped — go, while
         // the checkpoint and stored parts stay, because they are the resume.
         ...(workingProgress ? { pull_progress: JSON.stringify(workingProgress) } : {}),
         updated_at: knex.fn.now(),
