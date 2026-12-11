@@ -575,6 +575,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'migration_record_outcomes', parent: 'migration_jobs', column: 'migration_job_id', deleteRule: 'CASCADE', name: 'migration_record_outcomes_tenant_migration_job_id_foreign' },
   { child: 'migration_record_outcomes', parent: 'migration_staged_records', column: 'migration_staged_record_id', deleteRule: 'CASCADE', name: 'migration_record_outcomes_tenant_migration_staged_record_id_for' },
   { child: 'migration_reports', parent: 'migration_jobs', column: 'migration_job_id', deleteRule: 'CASCADE', name: 'migration_reports_tenant_migration_job_id_foreign' },
+  { child: 'migration_source_connections', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'migration_source_connections_tenant_foreign' },
   { child: 'migration_staged_records', parent: 'migration_jobs', column: 'migration_job_id', deleteRule: 'CASCADE', name: 'migration_staged_records_tenant_migration_job_id_foreign' },
   { child: 'mobile_device_assets', parent: 'assets', column: 'asset_id', deleteRule: 'CASCADE', name: 'mobile_device_assets_tenant_asset_id_foreign' },
   { child: 'mobile_push_tokens', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'mobile_push_tokens_tenant_foreign' },
