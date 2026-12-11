@@ -515,7 +515,8 @@
         "defaultRequired": "Minst en tavla måste anges som standard",
         "defaultUpdate": "Det gick inte att ange standardtavlan",
         "duplicate": "Tavlan finns redan",
-        "create": "Det gick inte att skapa tavlan. Försök igen."
+        "create": "Det gick inte att skapa tavlan. Försök igen.",
+        "createItil": "Det gick inte att skapa som ITIL-tavla"
       },
       "delete": {
         "fallbackEntity": "den här tavlan"
@@ -556,7 +557,11 @@
           "one": "1 tavla har importerats.",
           "other": "{{count}} tavlor har importerats."
         },
-        "empty": "Alla standardtavlor har redan importerats."
+        "empty": "Alla standardtavlor har redan importerats.",
+        "skipped": {
+          "one": "1 tavla kunde inte importeras:",
+          "other": "{{count}} tavlor kunde inte importeras:"
+        }
       },
       "table": {
         "headers": {
