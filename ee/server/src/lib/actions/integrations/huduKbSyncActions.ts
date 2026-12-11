@@ -22,6 +22,7 @@ import {
   clearHuduKbMappingRow,
   countHuduKbMappingRows,
   getHuduKbMappingById,
+  getHuduKbMappingRealmsForDocuments,
   getHuduKbMappingRows,
   isConflictedHuduKbMapping,
   listMappedHuduArticleIds,
@@ -30,6 +31,11 @@ import {
   type HuduKbMappingWriteResult,
 } from '../../integrations/hudu/kbMapping';
 import { conflictResolutionPatch } from '../../integrations/hudu/syncFingerprint';
+import {
+  huduScopedRealms,
+  permitsHuduClient,
+  permitsHuduKbRealm,
+} from '../../integrations/hudu/mappingScope';
 import {
   isHuduConflictResolution,
   type HuduConflictResolution,
@@ -187,11 +193,17 @@ export const listImportedHuduArticleIds = withHuduClientReadAccess(
   }
 );
 
-/** One capped page of the tenant's KB links, pending conflicts first. */
+/**
+ * One capped page of the KB links the caller may see, pending conflicts first.
+ *
+ * Narrowed in SQL to the caller's own clients' realms plus the central KB —
+ * `system_settings` is tenant-wide, so without this a co-managed seat would
+ * read every client's documentation titles off this one table.
+ */
 export const listHuduKbMappings = withHuduSettingsAccess(
   'read',
   async (
-    _user,
+    user,
     { tenant },
     input?: { limit?: number }
   ): Promise<
@@ -204,9 +216,10 @@ export const listHuduKbMappings = withHuduSettingsAccess(
           ? Math.min(Math.floor(requested), 500)
           : HUDU_KB_MAPPING_PAGE_SIZE;
       const { knex } = await createTenantKnex(tenant);
+      const scopedRealms = (await huduScopedRealms(knex, tenant, user)) ?? undefined;
       const [rows, total] = await Promise.all([
-        getHuduKbMappingRows(knex, tenant, { limit }),
-        countHuduKbMappingRows(knex, tenant),
+        getHuduKbMappingRows(knex, tenant, { limit, scopedRealms }),
+        countHuduKbMappingRows(knex, tenant, { scopedRealms }),
       ]);
       const mappings: HuduKbMappingView[] = rows.map((row) => ({
         mapping_id: row.id,
@@ -244,7 +257,7 @@ export const listHuduKbMappings = withHuduSettingsAccess(
 export const setHuduKbMapping = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { documentId: string; huduArticleId: string | number; clientId?: string | null }
   ): Promise<HuduKbSyncActionResult<{ mappingId: string }>> => {
@@ -255,6 +268,11 @@ export const setHuduKbMapping = withHuduSettingsAccess(
       const { knex } = await createTenantKnex(tenant);
       let huduCompanyId: string | null = null;
       if (input.clientId) {
+        // The named client decides the realm this document is written to, so it
+        // must be one the caller may act on (`system_settings` is tenant-wide).
+        if (!(await permitsHuduClient(knex, tenant, user, input.clientId))) {
+          return { success: false, error: 'You do not have access to that client.' };
+        }
         huduCompanyId = await resolveHuduCompanyIdForClient(knex, tenant, input.clientId);
         if (!huduCompanyId) {
           return { success: false, error: 'That client is not mapped to a Hudu company yet.' };
@@ -291,7 +309,7 @@ export const setHuduKbMapping = withHuduSettingsAccess(
 export const resolveHuduKbConflict = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { mappingId: string; winner: HuduConflictResolution }
   ): Promise<HuduKbSyncActionResult<{ resolved: number; winner: HuduConflictResolution }>> => {
@@ -306,6 +324,11 @@ export const resolveHuduKbConflict = withHuduSettingsAccess(
       const row = await getHuduKbMappingById(knex, tenant, input.mappingId);
       if (!row) {
         return { success: false, error: 'That Hudu article link no longer exists.' };
+      }
+      // Picking a winner decides which side the next run overwrites: the link's
+      // realm must be the caller's own client (or the central KB).
+      if (!(await permitsHuduKbRealm(knex, tenant, user, row.external_realm_id))) {
+        return { success: false, error: 'You do not have access to that client’s knowledge base.' };
       }
       if (!isConflictedHuduKbMapping(row)) {
         return { success: false, error: 'That Hudu article link has no pending conflict.' };
@@ -338,7 +361,7 @@ export const resolveHuduKbConflict = withHuduSettingsAccess(
 export const clearHuduKbMapping = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { mappingId?: string; documentId?: string }
   ): Promise<HuduKbSyncActionResult<{ cleared: number }>> => {
@@ -347,6 +370,26 @@ export const clearHuduKbMapping = withHuduSettingsAccess(
         return { success: false, error: 'A mapping id or document id is required.' };
       }
       const { knex } = await createTenantKnex(tenant);
+      // Unlinking stops an article syncing, so the link's realm must be the
+      // caller's own client (or the central KB) — by document id as much as by
+      // mapping id.
+      let realm: string | null = null;
+      if (input.mappingId) {
+        const row = await getHuduKbMappingById(knex, tenant, input.mappingId);
+        if (!row) {
+          return { success: true, data: { cleared: 0 } };
+        }
+        realm = row.external_realm_id ?? null;
+      } else {
+        const realms = await getHuduKbMappingRealmsForDocuments(knex, tenant, [input.documentId!]);
+        if (!realms.has(String(input.documentId))) {
+          return { success: true, data: { cleared: 0 } };
+        }
+        realm = realms.get(String(input.documentId)) ?? null;
+      }
+      if (!(await permitsHuduKbRealm(knex, tenant, user, realm))) {
+        return { success: false, error: 'You do not have access to that client’s knowledge base.' };
+      }
       const cleared = await clearHuduKbMappingRow(knex, tenant, {
         ...(input.mappingId ? { mappingId: input.mappingId } : {}),
         ...(input.documentId ? { documentId: input.documentId } : {}),

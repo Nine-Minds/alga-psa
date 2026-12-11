@@ -239,6 +239,18 @@ export interface GetHuduContactMappingRowsFilter {
    * thousands of links still sees the actionable ones on the first page.
    */
   limit?: number;
+  /**
+   * Read narrowing for the joined `contacts as c` alias (mappingScope.ts).
+   * Compiled INTO the query so the settings table's rows and its total come
+   * from the same predicate. Omitted by the unattended sync, which is not a
+   * caller with a portfolio.
+   */
+  narrowing?: HuduContactMappingNarrowing;
+}
+
+/** The `apply` half of the kernel's client-scope narrowing (alias `c`). */
+export interface HuduContactMappingNarrowing {
+  apply<T extends Knex.QueryBuilder>(query: T): T;
 }
 
 /** The tenant's Hudu contact mappings, with the mapped contact's name/email joined on. */
@@ -278,6 +290,9 @@ export async function getHuduContactMappingRows(
       });
     }
   }
+  if (filter.narrowing) {
+    filter.narrowing.apply(query);
+  }
   if (filter.limit !== undefined) {
     query
       .orderByRaw(
@@ -289,12 +304,39 @@ export async function getHuduContactMappingRows(
   return query;
 }
 
-/** How many contact mappings the tenant holds (the table shows a capped page). */
-export async function countHuduContactMappingRows(knex: Knex, tenant: string): Promise<number> {
-  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
-    .where(scope)
-    .count<{ count: string }>({ count: '*' })
-    .first();
+/**
+ * How many contact mappings the caller may see (the table shows a capped page).
+ * A narrowing joins the contact in, so the total counts the same rows the list
+ * returns — a row whose contact is outside the caller's portfolio (or gone)
+ * counts for neither.
+ */
+export async function countHuduContactMappingRows(
+  knex: Knex,
+  tenant: string,
+  options: { narrowing?: HuduContactMappingNarrowing } = {}
+): Promise<number> {
+  if (!options.narrowing) {
+    const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+      .where(scope)
+      .count<{ count: string }>({ count: '*' })
+      .first();
+    return Number(row?.count ?? 0);
+  }
+
+  const db = tenantDb(knex, tenant);
+  const query = db.table(`${HUDU_MAPPING_TABLE} as m`);
+  db.tenantJoin(query, 'contacts as c', 'c.tenant', 'm.tenant', {
+    type: 'left',
+    on(join) {
+      join.andOn(knex.raw('c.contact_name_id::text = m.alga_entity_id'));
+    },
+  });
+  query.where({
+    'm.integration_type': HUDU_INTEGRATION_TYPE,
+    'm.alga_entity_type': HUDU_CONTACT_MAPPING_ENTITY_TYPE,
+  });
+  options.narrowing.apply(query);
+  const row = await query.count<{ count: string }>({ count: '*' }).first();
   return Number(row?.count ?? 0);
 }
 

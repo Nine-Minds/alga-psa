@@ -272,6 +272,14 @@ export {
 export type { HuduKbMappingRow, HuduKbMappingMetadata } from './kbMapping';
 
 export {
+  huduContactScopeNarrowing,
+  huduScopedRealms,
+  permitsHuduClient,
+  permitsHuduContact,
+  permitsHuduKbRealm,
+} from './mappingScope';
+
+export {
   huduPayloadHash,
   resolveSyncWinner,
   conflictDetectedPatch,

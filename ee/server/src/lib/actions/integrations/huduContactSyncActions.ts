@@ -49,6 +49,10 @@ import {
   type HuduContactMappingWriteResult,
 } from '../../integrations/hudu/contactMapping';
 import { conflictResolutionPatch } from '../../integrations/hudu/syncFingerprint';
+import {
+  huduContactScopeNarrowing,
+  permitsHuduContact,
+} from '../../integrations/hudu/mappingScope';
 import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduClientContactsCore } from '../../integrations/hudu/contactSyncCore';
 import type { HuduContactSyncResult } from '../../integrations/hudu/contactSyncCore';
@@ -245,14 +249,18 @@ export const suggestHuduContactFields = withHuduSettingsAccess(
 );
 
 /**
- * One page of the tenant's Hudu contact mappings, projected for the settings
- * table. Capped: the table renders every row it receives, and the links that
- * need a human (parked suggestions, pending conflicts) come first.
+ * One page of the Hudu contact mappings the caller may see, projected for the
+ * settings table. Capped: the table renders every row it receives, and the
+ * links that need a human (parked suggestions, pending conflicts) come first.
+ *
+ * Narrowed to the caller's own clients in SQL — `system_settings` is
+ * tenant-wide, so without this a co-managed seat would read every client's
+ * contact names and emails off this one table (see mappingScope.ts).
  */
 export const listHuduContactMappings = withHuduSettingsAccess(
   'read',
   async (
-    _user,
+    user,
     { tenant },
     input?: { limit?: number }
   ): Promise<
@@ -269,9 +277,10 @@ export const listHuduContactMappings = withHuduSettingsAccess(
           ? Math.min(Math.floor(requested), 500)
           : HUDU_CONTACT_MAPPING_PAGE_SIZE;
       const { knex } = await createTenantKnex(tenant);
+      const narrowing = (await huduContactScopeNarrowing(knex, tenant, user)) ?? undefined;
       const [rows, total] = await Promise.all([
-        getHuduContactMappingRows(knex, tenant, { limit }),
-        countHuduContactMappingRows(knex, tenant),
+        getHuduContactMappingRows(knex, tenant, { limit, narrowing }),
+        countHuduContactMappingRows(knex, tenant, { narrowing }),
       ]);
       const mappings: HuduContactMappingView[] = rows.map((row) => ({
         mapping_id: row.id,
@@ -380,7 +389,7 @@ export const setHuduContactMapping = withHuduSettingsAccess(
 export const confirmHuduContactMapping = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { mappingId: string }
   ): Promise<HuduContactSyncActionResult<{ confirmed: number }>> => {
@@ -389,6 +398,15 @@ export const confirmHuduContactMapping = withHuduSettingsAccess(
         return { success: false, error: 'A mapping id is required.' };
       }
       const { knex } = await createTenantKnex(tenant);
+      // Confirming starts syncing this person's fields in both directions, so
+      // the mapped contact must be one the caller may act on.
+      const row = await getHuduContactMappingById(knex, tenant, input.mappingId);
+      if (!row) {
+        return { success: false, error: 'That Hudu contact link no longer exists.' };
+      }
+      if (!(await permitsHuduContact(knex, tenant, user, row.alga_entity_id))) {
+        return { success: false, error: 'You do not have access to that contact’s client.' };
+      }
       const confirmed = await confirmHuduContactMappingRow(knex, tenant, input.mappingId);
       return { success: true, data: { confirmed } };
     } catch (error) {
@@ -416,7 +434,7 @@ export const confirmHuduContactMapping = withHuduSettingsAccess(
 export const resolveHuduContactConflict = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { mappingId: string; winner: HuduConflictResolution }
   ): Promise<HuduContactSyncActionResult<{ resolved: number; winner: HuduConflictResolution }>> => {
@@ -431,6 +449,11 @@ export const resolveHuduContactConflict = withHuduSettingsAccess(
       const row = await getHuduContactMappingById(knex, tenant, input.mappingId);
       if (!row) {
         return { success: false, error: 'That Hudu contact link no longer exists.' };
+      }
+      // Picking a winner decides which side's data the next run overwrites, so
+      // it is scoped like every other write here.
+      if (!(await permitsHuduContact(knex, tenant, user, row.alga_entity_id))) {
+        return { success: false, error: 'You do not have access to that contact’s client.' };
       }
       if (!isConflictedHuduContactMapping(row)) {
         return { success: false, error: 'That Hudu contact link has no pending conflict.' };
@@ -464,7 +487,7 @@ export const resolveHuduContactConflict = withHuduSettingsAccess(
 export const clearHuduContactMapping = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { mappingId?: string; contactId?: string }
   ): Promise<HuduContactSyncActionResult<{ cleared: number }>> => {
@@ -473,6 +496,19 @@ export const clearHuduContactMapping = withHuduSettingsAccess(
         return { success: false, error: 'A mapping id or contact id is required.' };
       }
       const { knex } = await createTenantKnex(tenant);
+      // Unlinking stops a person syncing, so the contact behind the row must be
+      // one the caller may act on — by mapping id as much as by contact id.
+      let contactId = input.contactId ?? null;
+      if (!contactId && input.mappingId) {
+        const row = await getHuduContactMappingById(knex, tenant, input.mappingId);
+        if (!row) {
+          return { success: true, data: { cleared: 0 } };
+        }
+        contactId = row.alga_entity_id;
+      }
+      if (contactId && !(await permitsHuduContact(knex, tenant, user, contactId))) {
+        return { success: false, error: 'You do not have access to that contact’s client.' };
+      }
       const cleared = await clearHuduContactMappingRow(knex, tenant, {
         ...(input.mappingId ? { mappingId: input.mappingId } : {}),
         ...(input.contactId ? { contactId: input.contactId } : {}),

@@ -210,6 +210,24 @@ export interface GetHuduKbMappingRowsFilter {
    * ordered first, so the links that need a human are on the first page.
    */
   limit?: number;
+  /**
+   * Client realms the caller may see (mappingScope.ts `huduScopedRealms`), on
+   * top of the central KB, which is nobody's client data. Compiled INTO the
+   * query so the settings table's rows and its total agree. Omitted (undefined)
+   * ⇒ nothing narrows and every realm is returned; an EMPTY array ⇒ the central
+   * KB only.
+   */
+  scopedRealms?: string[];
+}
+
+/** `(realm in scope) or central` — the predicate the list and its count share. */
+function applyScopedRealms(query: Knex.QueryBuilder, scopedRealms: string[]): Knex.QueryBuilder {
+  return query.andWhere((builder) => {
+    builder.whereNull('m.external_realm_id').orWhere('m.external_realm_id', HUDU_KB_GLOBAL_REALM);
+    if (scopedRealms.length > 0) {
+      builder.orWhereIn('m.external_realm_id', scopedRealms);
+    }
+  });
 }
 
 /** The tenant's Hudu article mappings, with the mapped document's name joined on. */
@@ -244,6 +262,9 @@ export async function getHuduKbMappingRows(
       });
     }
   }
+  if (filter.scopedRealms !== undefined) {
+    applyScopedRealms(query, filter.scopedRealms);
+  }
   if (filter.limit !== undefined) {
     query
       .orderByRaw(
@@ -254,12 +275,23 @@ export async function getHuduKbMappingRows(
   return query;
 }
 
-/** How many KB links the tenant holds (the table shows a capped page). */
-export async function countHuduKbMappingRows(knex: Knex, tenant: string): Promise<number> {
-  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
-    .where(scope)
-    .count<{ count: string }>({ count: '*' })
-    .first();
+/**
+ * How many KB links the caller may see (the table shows a capped page).
+ * `scopedRealms` counts the same rows the list returns.
+ */
+export async function countHuduKbMappingRows(
+  knex: Knex,
+  tenant: string,
+  options: { scopedRealms?: string[] } = {}
+): Promise<number> {
+  const query = tenantDb(knex, tenant).table(`${HUDU_MAPPING_TABLE} as m`).where({
+    'm.integration_type': HUDU_INTEGRATION_TYPE,
+    'm.alga_entity_type': HUDU_KB_MAPPING_ENTITY_TYPE,
+  });
+  if (options.scopedRealms !== undefined) {
+    applyScopedRealms(query, options.scopedRealms);
+  }
+  const row = await query.count<{ count: string }>({ count: '*' }).first();
   return Number(row?.count ?? 0);
 }
 
