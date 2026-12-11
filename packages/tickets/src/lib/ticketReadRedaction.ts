@@ -159,12 +159,12 @@ export function ticketReadFieldHidden(redactedFields: readonly string[], field: 
   if (mask.dropResource || mask.fields.has(field)) return true;
   if (field === 'description' && mask.attributeKeys.has('description')) return true;
   if (field === 'description' && mask.fields.has('attributes')) return true;
-  const recordRedactions = redactedFields.filter((value) =>
+  const recordRedactions = ticketProjectionRedactions(redactedFields.filter((value) =>
     !/^(?:(?:fields|values)\.)?(?:ticket\.)?attributes(?:\..*)?$/i.test(value.trim()) &&
     !/^(?:(?:fields|values)\.)?tickets\.attributes(?:\..*)?$/i.test(value.trim()) &&
     !/^(?:(?:fields|values)\.)?(?:ticket\.)?attributes\./i.test(value.trim()) &&
     !/^(?:(?:fields|values)\.)?tickets\.attributes\./i.test(value.trim()),
-  );
+  ));
   if (isRecordFieldHidden('ticket', field, recordRedactions)) return true;
   // These ticket-list labels are derived from foreign-key-backed shared fields.
   // Ask the shared projection policy so SQL and payload redaction follow the same

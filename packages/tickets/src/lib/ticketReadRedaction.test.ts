@@ -42,6 +42,8 @@ describe('ticket read redaction paths', () => {
 
   it('normalizes ticket.description as the built-in description field', () => {
     expect(ticketReadMask(['ticket.description']).dropResource).toBe(false);
+    expect(ticketReadFieldHidden(['ticket.description'], 'ticket_id')).toBe(false);
+    expect(ticketReadFieldHidden(['ticket.description'], 'title')).toBe(false);
     expect(ticketReadFieldHidden(['ticket.description'], 'description')).toBe(true);
     expect(redactTicketReadPayload({ description: 'Private description' }, ['ticket.description']).description).toBeNull();
     expect(ticketProjectionRedactions(['ticket.description'])).toEqual(['description']);
