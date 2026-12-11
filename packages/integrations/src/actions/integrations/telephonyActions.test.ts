@@ -188,6 +188,11 @@ const hoisted = vi.hoisted(() => {
     activateThreecxMock: vi.fn(async () => ({ provider: '3cx', status: 'active', apiKey: 'threecx-key' }) as any),
     deactivateThreecxMock: vi.fn(async () => ({ provider: '3cx', status: 'disabled' }) as any),
     setThreecxAutoMock: vi.fn(async () => ({ provider: '3cx', status: 'active' }) as any),
+    yeastarStateMock: vi.fn(async () => ({ provider: 'yeastar', status: 'not_configured', autoCreateTickets: false, pbx: { status: 'not_configured', lastError: null } }) as any),
+    activateYeastarMock: vi.fn(async () => ({ provider: 'yeastar', status: 'active' }) as any),
+    deactivateYeastarMock: vi.fn(async () => ({ provider: 'yeastar', status: 'disabled' }) as any),
+    setYeastarAutoMock: vi.fn(async () => ({ provider: 'yeastar', status: 'active' }) as any),
+    dialYeastarMock: vi.fn(async () => undefined),
     renderTemplateMock: vi.fn(() => '<Crm Name="AlgaPSA" />'),
     stampTemplateMock: vi.fn(async () => undefined),
     resolveCallMatchMock: vi.fn(async () => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
@@ -215,6 +220,11 @@ const {
   activateThreecxMock,
   deactivateThreecxMock,
   setThreecxAutoMock,
+  yeastarStateMock,
+  activateYeastarMock,
+  deactivateYeastarMock,
+  setYeastarAutoMock,
+  dialYeastarMock,
   renderTemplateMock,
   stampTemplateMock,
   createTicketMock,
@@ -274,6 +284,19 @@ vi.mock('@alga-psa/ee-threecx/lib', () => ({
   renderThreecxTemplate: hoisted.renderTemplateMock,
   stampThreecxTemplateVersion: hoisted.stampTemplateMock,
   threecxTemplateFilename: (slug: string) => `algapsa-3cx-${slug}.xml`,
+}));
+
+vi.mock('@alga-psa/ee-yeastar/lib', () => ({
+  getYeastarProviderState: hoisted.yeastarStateMock,
+  // No PBX configured in these scenarios: the Yeastar call affordance stays off.
+  getYeastarProviderConfig: async () => null,
+  extensionForUser: () => null,
+  activateYeastarProvider: hoisted.activateYeastarMock,
+  deactivateYeastarProvider: hoisted.deactivateYeastarMock,
+  setYeastarAutoCreateTickets: hoisted.setYeastarAutoMock,
+  dialYeastarCall: hoisted.dialYeastarMock,
+  YEASTAR_ROUTE_SEGMENTS: { events: 'events' },
+  yeastarRouteUrl: (baseUrl: string, slug: string, segment: string) => `${baseUrl}/api/telephony/yeastar/${slug}/${segment}`,
 }));
 
 vi.mock('../../lib/telephonyAvailability', () => ({
@@ -698,7 +721,7 @@ describe('telephony link-to-ticket', () => {
       const result = await getTelephonyOverview();
 
       expect(result.available).toBe(true);
-      expect(result.providers.map((card) => card.provider)).toEqual(['teams-phone', '3cx']);
+      expect(result.providers.map((card) => card.provider)).toEqual(['teams-phone', '3cx', 'yeastar']);
       for (const card of result.providers) {
         expect(card.providerAvailability).toMatchObject({ enabled: true, reason: 'enabled' });
       }
@@ -818,6 +841,20 @@ describe('telephony link-to-ticket', () => {
       activateThreecxMock.mockResolvedValueOnce({ provider: '3cx', status: 'active', apiKey: null } as any);
       await expect(setTelephonyProviderEnabled({ provider: '3cx', enabled: true }))
         .resolves.toEqual({ success: true });
+    });
+
+    it('T011: enabling yeastar dispatches to activateYeastarProvider, which mints no key', async () => {
+      await expect(setTelephonyProviderEnabled({ provider: 'yeastar', enabled: true }))
+        .resolves.toEqual({ success: true });
+      expect(activateYeastarMock).toHaveBeenCalledWith('tenant-1');
+      expect(activateThreecxMock).not.toHaveBeenCalled();
+      expect(activateMock).not.toHaveBeenCalled();
+    });
+
+    it('T011: disabling yeastar dispatches to deactivateYeastarProvider', async () => {
+      await expect(setTelephonyProviderEnabled({ provider: 'yeastar', enabled: false }))
+        .resolves.toEqual({ success: true });
+      expect(deactivateYeastarMock).toHaveBeenCalledWith('tenant-1');
     });
 
     it('T019: enabling teams-phone still calls activateTeamsPhoneProvider', async () => {

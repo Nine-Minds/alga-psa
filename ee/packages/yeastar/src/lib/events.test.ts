@@ -162,6 +162,19 @@ describe('mapYeastarCallEnd (30012)', () => {
     expect(record?.endedAt).toBe('2026-12-05T14:04:26.000Z');
   });
 
+  it('T006: a redelivered call-end event maps to the same providerCallId, so the ingest dedupes', () => {
+    const first = mapYeastarCallEnd(callEndMsg(), { config: CONFIG, defaultCountryCode: 'US' });
+    // Same delivery, re-sent by the PBX after a timeout, and the same call
+    // arriving with its msg as an object rather than a JSON string.
+    const second = mapYeastarCallEnd(callEndMsg(), { config: CONFIG, defaultCountryCode: 'US' });
+    expect(second?.providerCallId).toBe(first?.providerCallId);
+    expect(second?.providerCallId).toBe('call-1700');
+    // uid is the fallback only when call_id is absent; it never changes the key
+    // for a call that has one.
+    const noCallId = mapYeastarCallEnd(callEndMsg({ call_id: undefined }), { config: CONFIG });
+    expect(noCallId?.providerCallId).toBe('uid-1700');
+  });
+
   it('F017: the recording file name survives on the raw payload', () => {
     const record = mapYeastarCallEnd(callEndMsg({ recording: '20261205140321-1000-call.wav' }), { config: CONFIG });
     expect(yeastarRecordingName(record?.raw)).toBe('20261205140321-1000-call.wav');
