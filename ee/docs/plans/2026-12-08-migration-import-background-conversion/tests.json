@@ -131,7 +131,7 @@
       "F039"
     ],
     "implemented": true,
-    "verificationNote": "Loader regression follow-up: all three streamingParity fixtures pass with byte-identical records, identities, content hashes and diagnostics. SDK ordering/source-loader tests: 4 passed; connector parity/diagnostic/benchmark tests: 8 passed; conversion-thread/workbook tests: 9 passed. Logs: .verification-mc3/loader-fix/. Main merge: existing parity suite and unmodified main price-book connector tests pass. New priceBookStreaming tests pass for record/hash/diagnostic parity, 500-row batching, 1200 total warnings/500 samples, and disk-backed duplicate detection."
+    "verificationNote": "Loader regression follow-up: all three streamingParity fixtures pass with byte-identical records, identities, content hashes and diagnostics. SDK ordering/source-loader tests: 4 passed; connector parity/diagnostic/benchmark tests: 8 passed; conversion-thread/workbook tests: 9 passed. Logs: .verification-mc3/loader-fix/. Main merge: existing parity suite and unmodified main price-book connector tests pass. New priceBookStreaming tests pass for record/hash/diagnostic parity, 500-row batching, 1200 total warnings/500 samples, and disk-backed duplicate detection. Review merge-fallout regression: priceBookUploadLimits.test.ts exercises declared and streamed oversize CSV/XLSX rejection and exact-boundary parsing for both request routes."
   },
   {
     "id": "T014",
@@ -319,7 +319,8 @@
     "featureIds": [
       "F072"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Review merge-fallout regression: coverageContracts.fixtures.test.ts verifies relocated db reads stay visible to both audits and a real authorization fix retires the violation. Full server typecheck also covers the live price-book route imports."
   },
   {
     "id": "T033",

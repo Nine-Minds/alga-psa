@@ -1779,3 +1779,86 @@ TMPDIR pointed inside this worktree. No shared database, app origin, production
 service or operator environment was accessed. No external resources remain.
 `git diff --check` passes. Merge resolution is complete and ready for the
 requested merge commit; no push is performed.
+
+
+## Review merge-fallout repair — 2026-12-10
+
+This round addresses the two blocking findings on 25f634a570. The implemented
+C08–C11 conversion, staging, apply, lock and cancellation paths are unchanged.
+
+- Restored a finite source bound for the two price-book web request routes via
+  server/src/lib/migrations/priceBookUploadLimits.ts. The dedicated 64 MiB
+  constant covers declared size and actual streamed bytes; it does not restore
+  the deleted conversion stopgap or constrain stored AMP packages.
+- Kept the recorded S20 authorization gaps visible after the database helper
+  extraction. The audits explicitly enter public getUserWithRolesCore exports;
+  all four existing pins now name that file. Database infrastructure remains
+  opaque to callers, and no runtime authorization or worker dependency changed.
+- Documented that large whole-file XLSX/JSON sources can satisfy storage policy
+  yet fail with memory_limit. CSV streaming is the measured bounded-memory path.
+- Confirmed the already-landed worker chart DB_HOST_ADMIN/DB_PORT_ADMIN settings
+  and the appliance direct database endpoint. Hosted values remain operator work.
+
+Fresh verification:
+
+```text
+NODE_OPTIONS=--max-old-space-size=12288 node node_modules/typescript/bin/tsc
+  --noEmit -p server/tsconfig.json
+exit 0; no diagnostics
+
+SKIP_DB_TESTS=1 vitest run (focused files only), --maxWorkers=1
+permissionCoverage.contract.test.ts: 4 passed
+readAuthorizationCoverage.contract.test.ts: 5 passed
+coverageContracts.fixtures.test.ts: 7 passed
+priceBookUploadLimits.test.ts: 9 passed (final rerun)
+25 distinct tests passed
+```
+
+Logs: .verification-mc3/review-fixes/server-typecheck.log,
+focused-tests.log and pricebook-tests.log. The first focused run had one test
+mock failure (missing convertPriceBookSpreadsheet export); the mock was fixed
+and all nine upload cases passed on rerun. Exact-boundary acceptance and
+actual-byte refusals run through the real routes and file stream, with parsing
+and database dependencies mocked. TMPDIR is inside this worktree, and the
+routes removed their temporary files.
+
+Retained runtime evidence re-read from .verification-mc3/test-25f634a570/;
+these are prior executions, not fresh passes in this round:
+
+```text
+memory.log:
+  sourceBytes=49576338 peakSampledHeapBytes=109289624
+  sourceBytes=198833519 peakSampledHeapBytes=92761528
+  fixed heap assertion <268435456 bytes; T014 passed
+  existing ConnectWise/MSP Manager/spreadsheet byte parity: passed
+pipeline.log: T018 stores/stages >250 MiB, 500001 organizations: passed
+storage-policy.log: maxFileSize=524288000, oversizedArtifactRejected=true
+evidence.json: oversized upload-session HTTP status=413
+native-worker.log:
+  handleMigrationPrepareJob -> executeJobHandler -> Activity.execute
+  handleMigrationApplyJob -> executeJobHandler -> Activity.execute
+  namespace=amp-verify-mc3, taskQueue=alga-jobs
+native-main.log:
+  C10_NATIVE_STAGING_OK rows=6
+  C11_WORKER_KILLED signal=SIGKILL committedIdentities=1 state=applying
+  C11_RESTART_RECOVERY_OK identityCount=6
+  clients=2 contacts=1 tickets=1 comments=1 assets=1 noServerExecution=true
+  replacement worker attempt=2 after heartbeat timeout
+forwarded-set.log: no migration_prepare/migration_stage/migration_apply
+```
+
+The operator's completed c55fdb4ae0 browser cancellation remains accepted:
+Cancelled within 0.5 seconds at 14650 comments; counts fixed for 25 seconds;
+14668 mappings equal applied records. No browser was driven this round (no UI
+change), no CI was watched, and no full suite or runtime scenarios were repeated.
+Fresh slot/hosted/appliance execution is NOT VERIFIED - missing fresh execution
+in this focused repair round; hosted access is unavailable. Prior evidence is
+retained per the card ledger, not presented as new execution.
+
+Cleanup remains BLOCKED: removal of the pre-existing ignored directory
+server/.ee-combined-migrations-wFOdjM was rejected by the command tool with
+"approval request failed", including the explicit escalation request. No
+alternative deletion mechanism was used. The reviewer-established local
+ampRetiredWorkspaceSurface failure therefore remains possible until the host
+removes that directory. This round created no containers, databases, external
+files or other resources outside the worktree.

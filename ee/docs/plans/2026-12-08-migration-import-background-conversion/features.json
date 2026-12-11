@@ -363,7 +363,7 @@
       "FR17"
     ],
     "implemented": true,
-    "verificationNote": "Review F3: chunk-relative Papa quote errors now include all preceding raw records, including skipped blanks; delimiter detection still uses the original greedy-empty heuristic. Main merge: price-book CSV expansion uses replayable streams, one-row expansion and a bounded header union; no whole-file CSV parse."
+    "verificationNote": "Review F3: chunk-relative Papa quote errors now include all preceding raw records, including skipped blanks; delimiter detection still uses the original greedy-empty heuristic. Main merge: price-book CSV expansion uses replayable streams, one-row expansion and a bounded header union; no whole-file CSV parse. Review merge-fallout fix: price-book web request routes now use their own explicit 64 MiB MAX_PRICE_BOOK_UPLOAD_BYTES bound; the removed background-conversion stopgap stays removed. XLSX/JSON memory-limit consequences are documented in the worker architecture reference."
   },
   {
     "id": "F037",
@@ -428,7 +428,7 @@
       "FR20"
     ],
     "implemented": true,
-    "verificationNote": "Merge repair: reconciliation and reconciliationEnrichment relocated into jobs; jobs typecheck, Temporal build/alias validation and emitted prepare/apply/entity-applier imports passed. Server callers use re-export barrels. Main merge: price-book planning/report/identity modules live in jobs; transitive portability test and verify-migration-build.mjs reject Next/server actions. getUserWithRolesCore preserves the database helper independently of its action wrapper."
+    "verificationNote": "Merge repair: reconciliation and reconciliationEnrichment relocated into jobs; jobs typecheck, Temporal build/alias validation and emitted prepare/apply/entity-applier imports passed. Server callers use re-export barrels. Main merge: price-book planning/report/identity modules live in jobs; transitive portability test and verify-migration-build.mjs reject Next/server actions. getUserWithRolesCore preserves the database helper independently of its action wrapper. Review merge-fallout fix: permission/read audits explicitly inspect getUserWithRolesCore public exports and move all four existing S20 pins to the core file. Worker loadability and runtime authorization behavior remain unchanged."
   },
   {
     "id": "F043",

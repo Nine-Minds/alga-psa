@@ -177,6 +177,12 @@ of those ten slots for as long as the conversion takes.
 SQLite batches, then validates using disk-backed identity lookups and streaming
 content hashes. The conversion thread retains its 768 MiB resource limit; the
 former 64 MiB source-selection cap is removed. JSON/XLSX remain whole-file.
+Large JSON/XLSX sources can therefore fit the storage upload policy yet fail
+conversion with `memory_limit`; the raised limits and bounded-memory evidence
+apply to CSV. The separate price-book inspection/import request routes retain
+their own 64 MiB source limit (`MAX_PRICE_BOOK_UPLOAD_BYTES`), including a
+streamed byte meter, because they still parse XLSX in the web process. This
+request limit does not constrain stored AMP packages or background CSV sources.
 The `convert-stream` benchmark measures this production connector path.
 CSV parser diagnostics retain whole-input record positions across chunks,
 including blank records. Validation uses indexed attachment-owner counts and a
