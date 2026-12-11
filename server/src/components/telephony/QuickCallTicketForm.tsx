@@ -318,7 +318,7 @@ export function QuickCallTicketForm({
           {t('telephony.quickCall.saveAndClose', { defaultValue: 'Save and close' })}
         </Button>
         <Button id="quick-call-cancel" variant="ghost" disabled={saving} onClick={() => void cancel()}>
-          {t('common.cancel', { defaultValue: 'Cancel' })}
+          {t('common:actions.cancel', { defaultValue: 'Cancel' })}
         </Button>
       </div>
     </Card>

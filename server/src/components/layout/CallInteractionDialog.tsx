@@ -75,7 +75,7 @@ export function CallInteractionDialog({
           </p>
         ) : !interaction ? (
           <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('common.loading', { defaultValue: 'Loading…' })}
+            {t('common:status.loading', { defaultValue: 'Loading…' })}
           </p>
         ) : (
           <dl className="space-y-2 text-sm">
@@ -117,7 +117,7 @@ export function CallInteractionDialog({
           </Button>
         )}
         <Button id="incoming-call-interaction-close" variant="ghost" onClick={onClose}>
-          {t('common.close', { defaultValue: 'Close' })}
+          {t('common:actions.close', { defaultValue: 'Close' })}
         </Button>
       </DialogFooter>
     </Dialog>
