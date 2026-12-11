@@ -10088,7 +10088,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Calendar date (YYYY-MM-DD). Omitted keeps the stored value, null clears it."
+                "description": "Calendar date (YYYY-MM-DD); the GET returns this column as a timestamp, so send only its calendar day. Omitted keeps the stored value, null clears it."
               },
               "size_bytes": {
                 "type": [

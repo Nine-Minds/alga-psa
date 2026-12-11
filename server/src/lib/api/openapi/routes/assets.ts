@@ -2527,7 +2527,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
         name: zOpenApi.string().max(500).describe('Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, ".", "+" or "-") is rejected.'),
         publisher: zOpenApi.string().max(255).nullable().optional().describe('Publisher; part of the catalog identity. Omitted or null means no publisher.'),
         version: zOpenApi.string().max(100).nullable().optional().describe('Installed version. Omitted keeps the stored value, null clears it.'),
-        install_date: zOpenApi.string().nullable().optional().describe('Calendar date (YYYY-MM-DD). Omitted keeps the stored value, null clears it.'),
+        install_date: zOpenApi.string().nullable().optional().describe('Calendar date (YYYY-MM-DD); the GET returns this column as a timestamp, so send only its calendar day. Omitted keeps the stored value, null clears it.'),
         size_bytes: zOpenApi.number().int().min(0).nullable().optional().describe('Size on disk. Omitted keeps the stored value, null clears it.'),
       })).max(5000).describe('The complete list of software currently installed. An empty array is valid and marks everything uninstalled.'),
     }),
