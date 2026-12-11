@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Lokal, jednostka, piętro (opcjonalnie)",
     "title": "Lokalizacje magazynowe",
     "type": {
+      "clientSite": "Lokalizacja klienta",
       "office": "Biuro",
       "other": "Inne",
       "van": "Pojazd",

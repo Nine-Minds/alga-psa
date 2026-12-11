@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Bureau, unité, étage (facultatif)",
     "title": "Emplacements de stock",
     "type": {
+      "clientSite": "Site client",
       "office": "Bureau",
       "other": "Autre",
       "van": "Véhicule",

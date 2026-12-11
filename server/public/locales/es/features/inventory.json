@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Suite, unidad, piso (opcional)",
     "title": "Ubicaciones de existencias",
     "type": {
+      "clientSite": "Sitio del cliente",
       "office": "Oficina",
       "other": "Otro",
       "van": "Vehículo",

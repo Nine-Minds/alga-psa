@@ -89,6 +89,8 @@
     "./lib/sla/itilSlaDefaults": "./dist/lib/sla/itilSlaDefaults.js",
     "./lib/assets/assetConditions": "./dist/lib/assets/assetConditions.js",
     "./lib/assets/assetConditions.js": "./dist/lib/assets/assetConditions.js",
+    "./lib/inventory/stockMovements": "./dist/lib/inventory/stockMovements.js",
+    "./lib/inventory/stockMovements.js": "./dist/lib/inventory/stockMovements.js",
     "./lib/itil/priorityMatrix": "./dist/lib/itil/priorityMatrix.js",
     "./lib/itil/priorityMatrix.js": "./dist/lib/itil/priorityMatrix.js",
     "./lib/notifications/chatChannelProvider": "./dist/lib/notifications/chatChannelProvider.js",

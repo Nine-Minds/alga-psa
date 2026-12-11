@@ -421,7 +421,7 @@
   {
     "id": "F052",
     "description": "Migration adds stock_locations.client_id and location type client_site so a client's spare pool is inventory stock",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G1"
     ]
@@ -429,7 +429,7 @@
   {
     "id": "F053",
     "description": "Migration adds product_inventory_settings.asset_role (none, accessory, consumable, component) and requestable, plus issue_out/issue_in stock movement types",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G2",
       "FR-H H3"
@@ -447,7 +447,7 @@
   {
     "id": "F055",
     "description": "Engine supports accessory checkout of quantity N to contact, user, location or client holders, writing issue_out and returning stock with issue_in on check-in, with partial check-in by split",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G3"
     ]
@@ -471,7 +471,7 @@
   {
     "id": "F058",
     "description": "Product checkouts use stock-movement locking and never drive on-hand negative",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G7"
     ]
