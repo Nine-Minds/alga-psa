@@ -73,6 +73,7 @@ import {
 const database = (tenant = holder.tenant) => tenantDb(holder.knex, tenant);
 
 describe('S22 — MSP-owned asset invariants, cross-client loaner checkout/transfer, and holder authz (F086/F087)', () => {
+  let baseAdminUserId: string;
   let ownMspClientId: string;
   let authorizedClientId: string;
   let excludedClientId: string;
@@ -94,7 +95,7 @@ describe('S22 — MSP-owned asset invariants, cross-client loaner checkout/trans
       tenant: holder.tenant,
       bundle_id: bundleId,
       bundle_key: `s22-scope-${bundleId.slice(0, 8)}`,
-      name: 'S22 Selected Clients Scope',
+      name: `S22 Selected Clients Scope ${bundleId.slice(0, 8)}`,
       is_system: false,
       status: 'active',
     });
@@ -139,7 +140,8 @@ describe('S22 — MSP-owned asset invariants, cross-client loaner checkout/trans
 
     holder.tenant = await createInventoryTestTenant(holder.knex);
     const baseUser = await database().table('users').first<{ user_id: string }>('user_id');
-    holder.userId = baseUser!.user_id;
+    baseAdminUserId = baseUser!.user_id;
+    holder.userId = baseAdminUserId;
 
     // Seed an active MSP staff user to serve as a checkout user holder
     mspStaffUserId = randomUUID();
@@ -244,8 +246,7 @@ describe('S22 — MSP-owned asset invariants, cross-client loaner checkout/trans
   });
 
   beforeEach(async () => {
-    const baseUser = await database().table('users').whereNot({ user_id: mspStaffUserId }).first<{ user_id: string }>('user_id');
-    holder.userId = baseUser!.user_id;
+    holder.userId = baseAdminUserId;
   });
 
   afterAll(async () => {
@@ -326,6 +327,48 @@ describe('S22 — MSP-owned asset invariants, cross-client loaner checkout/trans
     const badMove = await updateAsset(assetId, { client_id: authorizedClientId });
     expect(isAssetActionError(badMove)).toBe(true);
     expect((badMove as { actionError?: string }).actionError).toContain(ASSET_MSP_CLIENT_MISMATCH_MESSAGE);
+  });
+
+  it('denies switching a client-owned asset to ownership=msp when caller is not authorized on the tenant own client', async () => {
+    const created = await createAsset({
+      asset_type: 'workstation',
+      client_id: authorizedClientId,
+      name: 'Client-Scoped Laptop',
+      status: 'active',
+      ownership: 'client',
+    });
+    expect(isAssetActionError(created)).toBe(false);
+    const assetId = (created as { asset_id: string }).asset_id;
+
+    // Create a user whose asset:read scope covers authorizedClientId ONLY (excluding ownMspClientId)
+    const clientOnlyUserId = randomUUID();
+    await database().table('users').insert({
+      tenant: holder.tenant,
+      user_id: clientOnlyUserId,
+      username: `s22-client-only-${clientOnlyUserId.slice(0, 8)}`,
+      email: `s22-client-only-${clientOnlyUserId.slice(0, 8)}@example.invalid`,
+      hashed_password: 'not-a-login-credential',
+      user_type: 'internal',
+      is_inactive: false,
+      first_name: 'Client',
+      last_name: 'Scoped',
+    });
+    await installSelectedClientReadScope(clientOnlyUserId, [authorizedClientId]);
+
+    holder.userId = clientOnlyUserId;
+    try {
+      const deniedSwitch = await updateAsset(assetId, { ownership: 'msp' });
+      expect(isAssetActionError(deniedSwitch)).toBe(true);
+      expect((deniedSwitch as { permissionError?: string }).permissionError).toMatch(/permission denied/i);
+
+      const persisted = await database()
+        .table('assets')
+        .where({ asset_id: assetId })
+        .first<{ client_id: string; ownership: string }>('client_id', 'ownership');
+      expect(persisted).toEqual({ client_id: authorizedClientId, ownership: 'client' });
+    } finally {
+      holder.userId = baseAdminUserId;
+    }
   });
 
   it('checks out MSP-owned asset to MSP user, transfers atomically to another client contact, and checks out to client holder with resolved display names', async () => {

@@ -333,13 +333,17 @@ async function cleanupEphemeralFixtures(db: Knex, ctx: SeededMspLoanerContext): 
   await table(db, tenantId, 'users').where({ user_id: userId }).del();
 }
 
-async function pickClientInAsyncPicker(page: Page, triggerSelector: string, clientName: string): Promise<void> {
-  await page.locator(triggerSelector).click();
-  const searchInput = page.locator('input[placeholder*="Search" i]').last();
-  if (await searchInput.isVisible().catch(() => false)) {
-    await searchInput.fill(clientName);
-  }
-  const option = page.getByRole('option', { name: clientName }).or(page.getByText(clientName, { exact: true })).last();
+async function pickClientInAsyncPicker(
+  page: Page,
+  pickerId: string,
+  clientId: string,
+  clientName: string,
+): Promise<void> {
+  await page.locator(`#${pickerId}-trigger`).click();
+  const searchInput = page.locator('[cmdk-input]').last();
+  await expect(searchInput).toBeVisible({ timeout: 20_000 });
+  await searchInput.fill(clientName);
+  const option = page.locator(`#${pickerId}-option-${clientId}`);
   await expect(option).toBeVisible({ timeout: 20_000 });
   await option.click();
 }
@@ -377,7 +381,7 @@ test.describe('MSP-owned equipment loaner checkout & transfer flow (T040)', () =
 
       // Client selector locks to the tenant's own default client
       await expect(page.locator('#asset-msp-client-hint')).toContainText(ownClientName, { timeout: 20_000 });
-      await expect(page.locator('#asset-client-select')).toBeDisabled();
+      await expect(page.locator('#asset-client-select-trigger')).toBeDisabled();
 
       const assetName = `MSP Loaner T040 ${Date.now().toString().slice(-6)}`;
       await page.locator('#name').fill(assetName);
@@ -414,7 +418,12 @@ test.describe('MSP-owned equipment loaner checkout & transfer flow (T040)', () =
       await page.locator('#asset-transfer-button').click();
       await expect(page.locator('#asset-checkout-dialog-dialog')).toBeVisible();
 
-      await pickClientInAsyncPicker(page, '#asset-checkout-dialog-target-client-picker', customerClientName);
+      await pickClientInAsyncPicker(
+        page,
+        'asset-checkout-dialog-target-client-picker',
+        customerClientId,
+        customerClientName,
+      );
       await page.locator('#asset-checkout-dialog-contact-picker').click();
       const contactOption = page.locator(`[data-automation-id$="-option-${customerContactId}"]`)
         .or(page.getByText(customerContactName, { exact: true }));
@@ -438,7 +447,12 @@ test.describe('MSP-owned equipment loaner checkout & transfer flow (T040)', () =
       await page.locator('#asset-transfer-button').click();
       await expect(page.locator('#asset-checkout-dialog-dialog')).toBeVisible();
       await page.locator('#asset-checkout-dialog-kind-client').click();
-      await pickClientInAsyncPicker(page, '#asset-checkout-dialog-client-picker', customerClientName);
+      await pickClientInAsyncPicker(
+        page,
+        'asset-checkout-dialog-client-picker',
+        customerClientId,
+        customerClientName,
+      );
       await page.locator('#asset-checkout-dialog-note').fill('Loaner assigned to client company');
       await page.locator('#asset-checkout-dialog-submit').click();
 

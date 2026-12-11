@@ -1363,6 +1363,25 @@ export const updateAsset = withAuth(async (
             if (!await isSharedAssetActionAllowed(trx, tenant, context, asset, 'update')) {
                 throw new Error('Permission denied: Cannot update assets');
             }
+            // F087: switching an asset to MSP ownership (or updating an MSP-owned asset onto
+            // the tenant's own default client) moves `client_id` to `ownClientId`. Verify the
+            // caller is authorized on that destination client before writing.
+            const effectiveOwnership = data.ownership ?? (
+                await tenantScopedTable(trx, 'assets', tenant)
+                    .where({ asset_id })
+                    .first<{ ownership?: 'client' | 'msp' | null }>('ownership')
+            )?.ownership;
+            if (effectiveOwnership === 'msp') {
+                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
+                    trx,
+                    tenant,
+                    'msp',
+                    data.client_id,
+                );
+                if (ownClientId !== asset.client_id) {
+                    await assertAssetCreateAllowed(trx, tenant, user, ownClientId);
+                }
+            }
             return decision.redactedFields;
         },
         summaryUser: user as AssetAuthUser,

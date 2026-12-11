@@ -142,6 +142,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   const [tenantOwnClientLoading, setTenantOwnClientLoading] = useState(false);
   const [tenantOwnClientError, setTenantOwnClientError] = useState<string | null>(null);
   const previousCustomerClientIdRef = React.useRef<string>('');
+  const currentClientIdRef = React.useRef<string>('');
   const clientDrawer = useClientDrawer();
 
   useRegisterUIComponent({
@@ -326,6 +327,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   }, [assetId, createMode, t]);
 
   const isMspOwned = formData.ownership === 'msp';
+  currentClientIdRef.current = formData.client_id;
 
   useEffect(() => {
     if (!isMspOwned) {
@@ -348,46 +350,45 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               defaultValue: 'No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.',
             })
           );
-          setFormData((prev) => {
-            if (!prev.client_id) return prev;
-            return {
+          if (currentClientIdRef.current) {
+            setFormData((prev) => ({
               ...prev,
               client_id: '',
               location_id: null,
               contact_name_id: null,
               billing_profile_id: null,
               location: '',
-            };
-          });
-          setSelectedLocationId('custom');
-          setCustomLocation('');
-          setClientLocations([]);
-          setClientContacts([]);
+            }));
+            setSelectedLocationId('custom');
+            setCustomLocation('');
+            setClientLocations([]);
+            setClientContacts([]);
+          }
           return;
+        }
+
+        const previousClientId = currentClientIdRef.current;
+        const clientChanged = previousClientId !== ownClient.client_id;
+        if (clientChanged && previousClientId) {
+          previousCustomerClientIdRef.current = previousClientId;
         }
 
         setTenantOwnClient(ownClient);
         setTenantOwnClientError(null);
-        setFormData((prev) => {
-          if (prev.client_id === ownClient.client_id) {
-            return prev;
-          }
-          if (prev.client_id) {
-            previousCustomerClientIdRef.current = prev.client_id;
-          }
-          setSelectedLocationId('custom');
-          setCustomLocation('');
-          setClientLocations([]);
-          setClientContacts([]);
-          return {
+        if (clientChanged) {
+          setFormData((prev) => ({
             ...prev,
             client_id: ownClient.client_id,
             location_id: null,
             contact_name_id: null,
             billing_profile_id: null,
             location: '',
-          };
-        });
+          }));
+          setSelectedLocationId('custom');
+          setCustomLocation('');
+          setClientLocations([]);
+          setClientContacts([]);
+        }
       })
       .catch((err) => {
         console.error('Error loading tenant own client for MSP asset:', err);
@@ -400,17 +401,16 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 defaultValue: 'Unable to load your default company record.',
               })
         );
-        setFormData((prev) => {
-          if (!prev.client_id) return prev;
-          return {
+        if (currentClientIdRef.current) {
+          setFormData((prev) => ({
             ...prev,
             client_id: '',
             location_id: null,
             contact_name_id: null,
             billing_profile_id: null,
             location: '',
-          };
-        });
+          }));
+        }
       })
       .finally(() => {
         if (isMounted) setTenantOwnClientLoading(false);

@@ -74,11 +74,12 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ id, selectedClientId, onSelect, disabled }: any) => (
+  ClientPicker: ({ id, selectedClientId, onSelect, disabled, modal }: any) => (
     <select
       id={id}
       value={selectedClientId ?? ''}
       disabled={disabled}
+      data-modal={String(Boolean(modal))}
       onChange={(e) => onSelect(e.target.value || null)}
     >
       <option value="">Select client</option>
@@ -306,6 +307,7 @@ describe('CheckOutDialog (F019)', () => {
     expect(contactSelect).toBeDisabled();
 
     const targetClientSelect = document.getElementById('asset-checkout-dialog-target-client-picker') as HTMLSelectElement;
+    expect(targetClientSelect).toHaveAttribute('data-modal', 'true');
     fireEvent.change(targetClientSelect, { target: { value: 'client-2' } });
 
     await waitFor(() => {
@@ -346,6 +348,7 @@ describe('CheckOutDialog (F019)', () => {
     fireEvent.click(document.getElementById('asset-checkout-dialog-kind-client')!);
     const clientPicker = document.getElementById('asset-checkout-dialog-client-picker') as HTMLSelectElement;
     expect(clientPicker).not.toBeNull();
+    expect(clientPicker).toHaveAttribute('data-modal', 'true');
     fireEvent.change(clientPicker, { target: { value: 'client-2' } });
     fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
 

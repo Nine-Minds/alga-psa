@@ -476,6 +476,7 @@ export function CheckOutDialog({
                     defaultValue: 'Select a client',
                   })}
                   disabled={saving}
+                  modal
                 />
               </div>
             ) : null}
@@ -586,6 +587,7 @@ export function CheckOutDialog({
                       defaultValue: 'Select a client',
                     })}
                     disabled={saving}
+                    modal
                   />
                 </div>
               ) : (
