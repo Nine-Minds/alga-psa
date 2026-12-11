@@ -28,6 +28,7 @@ import {
 import { signAttachmentLink, verifyAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import {
   prepareCommentAttachmentEmail, claimCommentEmailDelivery, finishCommentEmailDelivery, attachmentSigningSecret,
+  authorizedRecipientCommentDocument,
 } from '@/lib/notifications/ticketCommentAttachmentEmail';
 import { getAuthorizedDocumentById, getAuthorizedDocumentByFileId } from '@alga-psa/documents/actions/documentActions';
 import { TicketModel } from '@shared/models/ticketModel';
@@ -486,6 +487,116 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,baseUrl:'http://localhost',download});
     expect(download).not.toHaveBeenCalled(); expect(prepared.attachments).toEqual([]); expect(prepared.downloadLinks).toEqual([]);
   });
+  /** One public comment carrying a tracked PDF and a tracked inline image. */
+  async function attachPdfAndImage(id = comment) {
+    const pdf = await upload('watched.pdf');
+    const img = await upload('watched.png', 'image/png');
+    await table('comments').where({ comment_id: id }).update({ note: JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Please see the attached scan.' }] },
+      { type: 'file', props: { url: `/api/documents/download/${pdf.file}`, name: 'watched.pdf' } },
+      { type: 'image', props: { url: `/api/documents/view/${img.file}`, name: 'watched.png' } },
+    ]) });
+    await reconcileCommentAttachments(trx, tenant, id, actor);
+    return { pdf, img };
+  }
+  const setWatchList = (entries: Array<{ email: string; active?: boolean }>) =>
+    table('tickets').where({ ticket_id: ticket }).update({ attributes: JSON.stringify({
+      watch_list: entries.map(entry => ({ email: entry.email, active: entry.active !== false })),
+    }) });
+  const prepareFor = (to: string, overrides: Record<string, unknown> = {}) => prepareCommentAttachmentEmail({
+    db: trx, tenant, ticketId: ticket, commentId: comment, recipient: to, maxAttachmentBytes: 3000000,
+    supportsAttachments: true, baseUrl: 'http://localhost', signingSecret: 'audience-test-secret',
+    download: async () => ({ buffer: Buffer.from('%PDF-watched') }), ...overrides,
+  } as any);
+
+  // Being emailed a comment is the grant for its files: a watch-list recipient gets the PDF and
+  // the image without an agent having to Cc them by hand, whatever their portal standing is.
+  it.each(['bare-email', 'other-client-contact', 'restricted-visibility-contact', 'internal-user'])(
+    'sends the comment files to a %s watcher', async kind => {
+      await attachPdfAndImage();
+      let watcher = 'watcher-bare@example.test';
+      if (kind === 'other-client-contact') watcher = 'other@example.test';
+      if (kind === 'internal-user') watcher = 'agent@example.test';
+      if (kind === 'restricted-visibility-contact') {
+        watcher = 'restricted-watcher@example.test';
+        const group = randomUUID();
+        await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'No boards' });
+        await table('contacts').insert({ tenant, contact_name_id: randomUUID(), client_id: client,
+          full_name: 'Restricted watcher', email: watcher, portal_visibility_group_id: group });
+      }
+      await setWatchList([{ email: watcher }]);
+      const prepared = await prepareFor(watcher);
+      expect(prepared.attachments.map(attachment => attachment.filename).sort()).toEqual(['watched.pdf', 'watched.png']);
+      // The image rides as an inline part the body points at, not as a signed-in URL.
+      expect(prepared.html).toContain('cid:comment-');
+      expect(prepared.downloadLinks).toEqual([]);
+    });
+
+  it('sends nothing to a paused watcher, and withdraws a removed one from retries and sent links', async () => {
+    const { pdf } = await attachPdfAndImage();
+    const watcher = 'watcher-bare@example.test';
+    await setWatchList([{ email: watcher, active: false }]);
+    expect((await prepareFor(watcher)).attachments).toEqual([]);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, watcher)).toBeNull();
+
+    await setWatchList([{ email: watcher }]);
+    expect((await prepareFor(watcher)).attachments).toHaveLength(2);
+    // A delayed retry re-prepares from current rows, and the signed link is rechecked on
+    // redemption, so taking the watcher off the list withdraws both.
+    await setWatchList([]);
+    expect((await prepareFor(watcher)).attachments).toEqual([]);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, watcher)).toBeNull();
+  });
+
+  it('redeems an oversized-file link for a watcher and a copied address, and refuses an unrelated one', async () => {
+    const { TenantEmailService } = await import('@alga-psa/email');
+    const { POST } = await import('@/app/api/ticket-comment-attachments/download/route');
+    const large = await upload('oversized.pdf', 'application/pdf', 9000000); await attach(large.file);
+    const watcher = 'watcher-bare@example.test', copied = 'copied-reader@example.test', stranger = 'stranger@example.test';
+    await setWatchList([{ email: watcher }]);
+    await table('comments').where({ comment_id: comment }).update({ metadata: JSON.stringify({ email_recipients: { cc: [{ email: copied }] } }) });
+    await table('users').where({ user_id: clientUser }).delete();
+    routeSession.user = null;
+    const connection = vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: trx, tenant } as any);
+    const storage = vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({ buffer: Buffer.from('%PDF-oversized') } as any);
+    const codes = new Map<string, string>();
+    const send = vi.spyOn(TenantEmailService.getInstance(tenant), 'sendEmail').mockImplementation(async params => {
+      const rendered = await params.templateProcessor!.process({});
+      codes.set(String(params.to), rendered.text!.match(/code is (\d{6})/)![1]);
+      return { success: true };
+    });
+    try {
+      const secret = await attachmentSigningSecret();
+      // The link is addressed to the requester; everyone else in the audience verifies their own.
+      const token = signAttachmentLink({ tenant, ticketId: ticket, commentId: comment,
+        documentId: large.document, recipient, expiresAt: Date.now() + 3600000 }, secret);
+      const post = (action: string, email = '', code = '', cookie = '') => {
+        const body = new FormData();
+        body.set('token', token); body.set('action', action); body.set('code', code);
+        if (email) body.set('email', email);
+        return new NextRequest('http://localhost/api/ticket-comment-attachments/download',
+          { method: 'POST', body, headers: { origin: 'http://localhost', ...(cookie ? { cookie } : {}) } });
+      };
+      for (const address of [watcher, copied]) {
+        const challenge = await POST(post('send', address));
+        expect(challenge.status).toBe(200);
+        expect(codes.get(address)).toMatch(/^\d{6}$/);
+        const cookie = challenge.headers.get('set-cookie')!.split(';')[0];
+        const download = await POST(post('verify', address, codes.get(address)!, cookie));
+        expect(download.status).toBe(200);
+        expect(await download.text()).toBe('%PDF-oversized');
+      }
+      // An unknown address is answered exactly like a known one, so Bcc membership stays secret,
+      // but no code is sent to it and nothing can be redeemed.
+      const refused = await POST(post('send', stranger));
+      expect(refused.status).toBe(200);
+      expect(await refused.text()).toContain('six-digit code');
+      expect(refused.headers.get('set-cookie')).toBeNull();
+      expect(codes.has(stranger)).toBe(false);
+      expect((await POST(post('verify', stranger, '000000'))).status).toBe(403);
+    } finally { connection.mockRestore(); storage.mockRestore(); send.mockRestore(); }
+  });
+
   it('guest mailbox verification binds browser, expires, limits attempts and rechecks current access', async () => {
     const {issueAttachmentChallenge,redeemAttachmentChallenge} = await import('@/lib/notifications/ticketCommentAttachmentVerification');
     const {authorizedRecipientCommentDocument} = await import('@/lib/notifications/ticketCommentAttachmentEmail');

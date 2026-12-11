@@ -81,9 +81,11 @@ describe('ticket closed email resolution visibility', () => {
     );
 
     // Contact, bundle child requester and external watcher mails all spread
-    // baseTicketContext, so the client-safe body has to be the default.
-    expect(source).toContain('resolution: externalResolutionHtml');
-    expect(source).toContain('resolution: internalResolutionHtml');
+    // baseTicketContext, so the client-safe body has to be the default. Each body reaches its
+    // context through its own inline-image rewrite, so the images arrive with it.
+    expect(source).toContain('resolution: externalResolution.html');
+    expect(source).toContain('resolution: internalResolution.html');
+    expect(source).toContain('await resolutionImages(internalResolutionHtml, latestResolutionComment?.comment_id)');
     expect(source).toContain("await resolutionCommentQuery().where('is_internal', false).first()");
   });
 });
