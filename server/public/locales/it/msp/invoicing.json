@@ -872,7 +872,8 @@
       "viewInQbo": "Visualizza in QuickBooks",
       "voidInvoice": "Annulla fattura",
       "delegateTax": "Usa l'imposta del sistema contabile",
-      "viewInXero": "Visualizza in Xero"
+      "viewInXero": "Visualizza in Xero",
+      "driftAcceptTax": "Accetta imposta di {{provider}}"
     },
     "loading": "Caricamento anteprima...",
     "empty": "Seleziona una fattura per visualizzarne l'anteprima",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Finalizzata",
         "invoice_unfinalized": "Riaperta",
-        "invoice_deleted": "Eliminata"
+        "invoice_deleted": "Eliminata",
+        "invoice_tax_refreshed_external": "Imposta aggiornata"
       },
       "change": "{{from}} → {{to}}",
-      "none": "nessuno"
+      "none": "nessuno",
+      "taxUpdated": "Imposta aggiornata da {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "sistema contabile"
     },
     "syncFeedback": {
       "synced": "Fattura sincronizzata con {{provider}}.",
@@ -941,7 +945,12 @@
       "cycleFailed": "Sincronizzazione con {{provider}} non riuscita: {{reason}} La fattura non è stata inviata; resta in coda e verrà ritentata alla prossima sincronizzazione.",
       "cycleFailedNoReason": "Sincronizzazione con {{provider}} non riuscita. La fattura non è stata inviata; resta in coda e verrà ritentata alla prossima sincronizzazione.",
       "driftReexportQueued": "Riesportazione in {{provider}} in coda.",
-      "driftAccepted": "Versione {{provider}} accettata."
+      "driftAccepted": "Versione {{provider}} accettata.",
+      "acceptTaxApplied": "Imposta di {{provider}} applicata a questa fattura.",
+      "acceptTaxRefused": "L’imposta non è stata modificata. Controlla la fattura in {{provider}} e riprova.",
+      "acceptTaxRefusedPayments": "L’imposta non è stata modificata: su questa fattura è registrato un pagamento.",
+      "acceptTaxRefusedCredit": "L’imposta non è stata modificata: a questa fattura è stato applicato un credito.",
+      "acceptTaxRefusedExport": "L’imposta non è stata modificata: è in corso un’esportazione contabile di questa fattura. Riprova al termine."
     },
     "paymentLink": {
       "copy": "Copia link di pagamento",
@@ -959,6 +968,11 @@
         "no-public-origin": "Nessun indirizzo web pubblico è configurato per il portale clienti, quindi non è possibile creare un link di pagamento.",
         "link-unavailable": "Al momento non è stato possibile creare il link di pagamento. Riprova."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Accetta imposta di {{provider}}",
+      "message": "{{provider}} ha calcolato {{tax}} di imposta per questa fattura. Il cliente l’ha già ricevuta, quindi applicare questa imposta modifica il totale della fattura. La modifica viene registrata nella cronologia della fattura.",
+      "confirm": "Applica imposta di {{provider}}"
     }
   },
   "templateEditor": {

@@ -94,3 +94,92 @@ An accounting operator generates a draft for a client whose tax source is extern
 4. An unresolved taxable line fails with actionable validation; no successful zero-tax import is recorded.
 5. A subsequent tax-only Xero edit is imported on a scheduled cycle exactly once; a net/line/document-number edit creates drift and does not alter Alga amounts.
 6. Emulator tests first reproduce the current defects and then pass with the implementation. The emulator additions model the relevant Xero wire behavior and are tested independently.
+
+## Round 8 decisions (captain)
+
+### Delegated-tax behaviour is Xero only
+
+Two capability flags in `ADAPTER_DELEGATED_TAX_CAPABILITIES`
+(`packages/billing/src/adapters/accounting/registry.ts`) switch the
+delegated-tax behaviour per adapter. Both are `true` only for `xero`;
+QuickBooks Online, QuickBooks Desktop, QuickBooks CSV and Xero CSV are `false`.
+No code checks `=== 'xero'` for this.
+
+- `autoExportsTaxPendingDrafts` (`adapterAutoExportsTaxPendingDrafts`): a
+  `draft` with `tax_source = 'pending_external'` is auto-exported by the
+  event-time producer (`enqueueInvoiceAutoExport(..., { trigger: 'tax_pending' })`
+  from draft generation, manual invoice creation and the tax-source switch)
+  and by the scheduled reconciliation
+  (`enqueueEligibleTaxPendingDraftExports`, which returns 0 before any read for
+  other adapters). The finalize trigger (the default) is `main`'s rule for
+  every provider: auto-sync on, not a prepayment, on or after the cutoff, a
+  connected realm, and no status filter.
+- `taxesUnratedDelegatedLines` (`adapterTaxesUnratedDelegatedLines`): on an
+  invoice that delegates tax, a charge with no internal tax rate is persisted
+  taxable and a charge without its own region takes the client's
+  `region_code` first. Applied in `persistInvoiceCharges`,
+  `persistFixedInvoiceCharges`, `persistProjectScheduleCharges`,
+  `persistManualInvoiceCharges` (through `resolveGeneratedChargeTaxRegion` /
+  `deriveGeneratedChargeTaxTreatment`) and in the editor label
+  (`getDelegatedLineTaxContext` → `ManualInvoices` → `LineItem`). For every
+  other adapter, and with no connection, `is_taxable`, `tax_treatment`
+  (derived from `is_taxable`) and `tax_region` are what `main` stores.
+- The active adapter is resolved by `resolveDelegatedChargeTaxPolicy`
+  (`services/accountingSync/delegatedTaxPolicy.ts`) with the outbound-sync
+  selection rules. It runs only when the invoice delegates tax, and at most
+  once per transaction (memoized on the transaction object), so a generation
+  or save that persists several charge families pays one resolution and an
+  internal-tax invoice pays none. The `invoice.generate` hot-path budget (232)
+  is unchanged.
+
+### Tax-only refresh policy
+
+`applyTaxOnlyRefresh` in `driftDetector.ts` applies a tax-only Xero change by
+what the client has already received:
+
+| Invoice | Behaviour |
+| --- | --- |
+| Draft | Refreshed automatically, as before. No History record (draft tax is provisional). |
+| Finalized, not received by the client | Refreshed automatically. The invoice History shows "Tax updated from Xero: $X → $Y". |
+| Received by the client (sent, overdue, open) | Not refreshed. Filed as drift with `tax_refresh_refused_reason = 'invoice_already_sent'`. The drift offers **Accept Xero tax**. |
+| Paid, partially applied/paid, cancelled, void; credit applied; payment recorded; export in progress | Refused as before (drift with the existing reason). |
+
+**The "sent" rule** (`invoiceHasReachedClient`). Alga gives every finalized
+invoice the status `sent` whether or not anything was emailed
+(`finalizeInvoice` derives `sent`), so the status alone cannot say the client
+has the invoice. An invoice counts as received when:
+
+- its status is `overdue` or `open`; or
+- its status is `sent`/`finalized` and an invoice email to the client was
+  logged: an `email_sending_logs` row with `entity_type = 'invoice'`, this
+  invoice's id and status `sent`, `delivered`, `opened` or `clicked`. A
+  `failed` or `bounced` send does not count. Both invoice email paths
+  (`sendInvoiceEmailAction` and the invoice email job) log through
+  `TenantEmailService` with that entity.
+
+A draft is never received. Not detected: a PDF downloaded and handed over
+outside Alga, or a client who only viewed the invoice in the client portal.
+
+**The record.** The refresh writes an `invoice_tax_refreshed_external` row
+through the invoice lifecycle audit (`writeInvoiceAudit` → `audit_logs`,
+`details.taxChange = { adapterType, fromTax, toTax, currencyCode, source }`,
+minor units) in the same transaction as the change. `InvoiceHistorySection`
+shows it on the invoice. The REST `GET /api/v1/invoices/{id}/history` returns
+it with `tax_change`. No new table.
+
+**Accept Xero tax.** When the refusal is `invoice_already_sent`, the observed
+lines are kept on the mapping as `metadata.pending_tax_refresh` and
+`getInvoiceSyncStatuses` returns `pendingExternalTax`. The invoice preview's
+drift actions then show **Accept Xero tax** (standard `Button` and
+`ConfirmationDialog`, provider-aware translated copy). Confirming calls
+`resolveAccountingDriftAcceptTax`, which runs the same refresh
+(`acceptPendingTaxRefresh`) with every guard re-checked except the
+received check, writes the same History record attributed to the user
+(`source: 'accepted'`), updates the baseline and closes the drift. A payment,
+credit or export that appeared after the drift was filed refuses it, and the
+reason is shown. A newer Xero change replaces or clears the pending refresh.
+
+## Release note
+
+Under delegated tax, charges without a tax rate are sent as taxable. Mark the
+client or billing profile tax-exempt to send them non-taxable.

@@ -98,5 +98,30 @@
     "id": "F020",
     "description": "Document a safe targeted remediation path for existing zero-tax exports",
     "implemented": true
+  },
+  {
+    "id": "F021",
+    "description": "Round 8: delegated-tax draft auto-export (event and scheduled) only for adapters with autoExportsTaxPendingDrafts (Xero); finalized-invoice auto-export identical to main for every provider",
+    "implemented": true
+  },
+  {
+    "id": "F022",
+    "description": "Round 8: no-rate-is-taxable and region_code-first region fallback only when the invoice delegates tax and the active adapter has taxesUnratedDelegatedLines (Xero), resolved once per transaction; QuickBooks/CSV charges and the editor label match main",
+    "implemented": true
+  },
+  {
+    "id": "F023",
+    "description": "Round 8: tax-only refresh by delivery state: drafts and unsent finalized invoices refresh automatically (finalized ones record 'Tax updated from Xero: $X → $Y' in the invoice History); invoices the client received (invoice email logged, overdue, open) become drift with invoice_already_sent",
+    "implemented": true
+  },
+  {
+    "id": "F024",
+    "description": "Round 8: 'Accept Xero tax' drift action with confirmation applies the stored tax-only change under the same guards (payments, credit, export in progress) and writes the same History record",
+    "implemented": true
+  },
+  {
+    "id": "F025",
+    "description": "Round 8: release note that unrated charges under delegated tax are sent taxable; mark the client or billing profile tax-exempt to send them non-taxable",
+    "implemented": true
   }
 ]

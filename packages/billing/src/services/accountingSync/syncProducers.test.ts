@@ -33,6 +33,7 @@ vi.mock('./syncOperationsRepository', () => ({
 
 import {
   enqueueInvoiceAutoExport,
+  enqueueEligibleTaxPendingDraftExports,
   isInvoiceEligibleForAutoExport,
   enqueueVendorBillAutoExport,
   enqueueVendorBillExportRetry,
@@ -704,49 +705,162 @@ describe('satisfyExportOpsForManualBatch', () => {
 describe('isInvoiceEligibleForAutoExport (shared eligibility rule)', () => {
   const settings = { autoSyncEnabled: true, autoSyncStartDate: null };
 
-  it('accepts a delegated-tax draft ready for provider calculation', () => {
+  it('accepts a delegated-tax draft ready for provider calculation when the adapter is Xero', () => {
     expect(isInvoiceEligibleForAutoExport(
       { invoice_type: 'standard', status: 'draft', tax_source: 'pending_external', invoice_date: '2026-12-01' },
       settings,
+      'xero',
       new Date('2026-12-05T00:00:00Z'),
     )).toBe(true);
+  });
+
+  it('T056: rejects a delegated-tax draft for QuickBooks, CSV adapters and no adapter (Xero-only capability)', () => {
+    for (const adapterType of ['quickbooks_online', 'quickbooks_desktop', 'quickbooks_csv', 'xero_csv', null]) {
+      expect(isInvoiceEligibleForAutoExport(
+        { invoice_type: 'standard', status: 'draft', tax_source: 'pending_external', invoice_date: '2026-12-01' },
+        settings,
+        adapterType,
+        new Date('2026-12-05T00:00:00Z'),
+      )).toBe(false);
+    }
   });
 
   it('rejects a plain internal draft (must be finalized first)', () => {
     expect(isInvoiceEligibleForAutoExport(
       { invoice_type: 'standard', status: 'draft', tax_source: 'internal' },
       settings,
+      'xero',
     )).toBe(false);
   });
 
-  it('accepts finalized invoices and routes credit notes', () => {
-    expect(isInvoiceEligibleForAutoExport(
-      { invoice_type: 'standard', status: 'finalized', tax_source: 'internal' },
-      settings,
-    )).toBe(true);
-    expect(isInvoiceEligibleForAutoExport(
-      { invoice_type: 'credit_note', status: 'finalized', tax_source: 'internal' },
-      settings,
-    )).toBe(true);
+  it('accepts finalized invoices for every provider and routes credit notes', () => {
+    for (const adapterType of ['xero', 'quickbooks_online', null]) {
+      expect(isInvoiceEligibleForAutoExport(
+        { invoice_type: 'standard', status: 'finalized', tax_source: 'internal' },
+        settings,
+        adapterType,
+      )).toBe(true);
+      expect(isInvoiceEligibleForAutoExport(
+        { invoice_type: 'credit_note', status: 'finalized', tax_source: 'internal' },
+        settings,
+        adapterType,
+      )).toBe(true);
+    }
   });
 
-  it('rejects auto-sync off, prepayments, blocked statuses, and pre-cutoff dates', () => {
+  it('T057: a finalized document follows main\'s rule: no status filter (a zero-total invoice finalized as paid still exports)', () => {
+    for (const status of ['paid', 'sent', 'overdue']) {
+      expect(isInvoiceEligibleForAutoExport(
+        { invoice_type: 'standard', status, tax_source: 'internal' }, settings, 'quickbooks_online',
+      )).toBe(true);
+    }
+  });
+
+  it('rejects auto-sync off, prepayments, and pre-cutoff dates', () => {
     expect(isInvoiceEligibleForAutoExport(
       { invoice_type: 'standard', status: 'draft', tax_source: 'pending_external' },
       { ...settings, autoSyncEnabled: false },
+      'xero',
     )).toBe(false);
     expect(isInvoiceEligibleForAutoExport(
-      { invoice_type: 'prepayment', status: 'finalized', tax_source: 'internal' }, settings,
+      { invoice_type: 'prepayment', status: 'finalized', tax_source: 'internal' }, settings, 'xero',
     )).toBe(false);
-    for (const status of ['cancelled', 'void', 'voided', 'paid']) {
-      expect(isInvoiceEligibleForAutoExport(
-        { invoice_type: 'standard', status, tax_source: 'pending_external' }, settings,
-      )).toBe(false);
-    }
     expect(isInvoiceEligibleForAutoExport(
       { invoice_type: 'standard', status: 'finalized', tax_source: 'internal', invoice_date: '2026-11-01' },
       { autoSyncEnabled: true, autoSyncStartDate: '2026-12-01' },
+      'quickbooks_online',
       new Date('2026-12-05T00:00:00Z'),
     )).toBe(false);
+  });
+});
+
+/** Fake knex whose invoice lookup returns `row`; records every table touched. */
+function makeInvoiceRowKnex(row: Record<string, unknown> | null): any {
+  const tables: string[] = [];
+  const query: any = {
+    where: vi.fn(() => query),
+    whereRaw: vi.fn(() => query),
+    whereIn: vi.fn(() => query),
+    whereNull: vi.fn(() => query),
+    select: vi.fn(() => query),
+    limit: vi.fn(async () => (row ? [row] : [])),
+    pluck: vi.fn(async () => (row ? [row.invoice_id] : [])),
+    first: vi.fn(async () => row),
+  };
+  const table = vi.fn((name: string) => { tables.push(name); return query; });
+  return Object.assign(table, { fn: { now: vi.fn() }, tables });
+}
+
+describe('Round 8: delegated-tax draft auto-export is Xero-only', () => {
+  const enqueuedOps = () => vi.mocked(SyncOperationsRepository).mock.results
+    .flatMap((result) => (result.value as any).enqueue.mock.calls.map((call: any[]) => call[0]));
+  const pendingDraft = {
+    invoice_id: 'inv-draft-1', invoice_type: 'standard', invoice_date: null,
+    status: 'draft', tax_source: 'pending_external', updated_at: '2020-01-01T00:00:00Z',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Enterprise edition, so a vacuous CE short-circuit can never satisfy these.
+    vi.stubEnv('EDITION', 'ee');
+    mockGetRealm.mockResolvedValue('realm-1');
+    getStoredXeroConnectionsMock.mockResolvedValue({});
+    mockGetSettings.mockResolvedValue({ autoSyncEnabled: true, autoSyncStartDate: null, autoProvisionCustomers: false, depositAccountRef: null, defaultClassRef: null, defaultDepartmentRef: null, defaultRealm: null });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('T058: a QuickBooks-connected tenant with auto-sync on enqueues no pending_external draft at event time', async () => {
+    await enqueueInvoiceAutoExport(makeInvoiceRowKnex(pendingDraft), 't1', 'inv-draft-1', { trigger: 'tax_pending' });
+    expect(enqueuedOps()).toHaveLength(0);
+  });
+
+  it('T059: the QuickBooks cycle reconciliation returns 0 before reading settings or invoices', async () => {
+    const knex = makeInvoiceRowKnex(pendingDraft);
+    expect(await enqueueEligibleTaxPendingDraftExports(knex, 't1', 'quickbooks_online', 'realm-1', { quietPeriodMs: 0 })).toBe(0);
+    expect(mockGetSettings).not.toHaveBeenCalled();
+    expect(knex.tables).toHaveLength(0);
+    expect(enqueuedOps()).toHaveLength(0);
+  });
+
+  it('T060: a Xero-connected tenant enqueues the same draft at event time and in the cycle', async () => {
+    mockGetRealm.mockResolvedValue(null);
+    vi.mocked((await import('@alga-psa/integrations/lib/qbo/qboClientService')).getStoredQboCredentialsMap).mockResolvedValue({});
+    getStoredXeroConnectionsMock.mockResolvedValue({ 'xero-conn-1': { connectionId: 'xero-conn-1', xeroTenantId: 'org-1' } });
+    await enqueueInvoiceAutoExport(makeInvoiceRowKnex(pendingDraft), 't1', 'inv-draft-1', { trigger: 'tax_pending' });
+    expect(enqueuedOps()).toEqual([expect.objectContaining({ adapterType: 'xero', algaEntityId: 'inv-draft-1' })]);
+
+    // The Xero cycle path reads candidates (this fake reports the draft as
+    // already mapped, so it is skipped rather than re-enqueued).
+    const cycleKnex = makeInvoiceRowKnex(pendingDraft);
+    expect(await enqueueEligibleTaxPendingDraftExports(cycleKnex, 't1', 'xero', 'xero-conn-1', { quietPeriodMs: 0 })).toBe(0);
+    expect(cycleKnex.tables).toContain('invoices');
+    vi.mocked((await import('@alga-psa/integrations/lib/qbo/qboClientService')).getStoredQboCredentialsMap).mockResolvedValue({ 'realm-1': {} } as any);
+  });
+
+  it('T061: the finalize trigger keeps main\'s rule on QuickBooks: a finalized paid invoice is enqueued', async () => {
+    await enqueueInvoiceAutoExport(
+      makeInvoiceRowKnex({ invoice_type: 'standard', invoice_date: null, status: 'paid', tax_source: 'internal' }),
+      't1', 'inv-paid-1',
+    );
+    expect(enqueuedOps()).toEqual([expect.objectContaining({ adapterType: 'quickbooks_online', operation: 'export_invoice' })]);
+  });
+
+  it('T062: the tax_pending trigger never enqueues a blocked status or a non-delegated invoice, even on Xero', async () => {
+    mockGetRealm.mockResolvedValue(null);
+    vi.mocked((await import('@alga-psa/integrations/lib/qbo/qboClientService')).getStoredQboCredentialsMap).mockResolvedValue({});
+    getStoredXeroConnectionsMock.mockResolvedValue({ 'xero-conn-1': { connectionId: 'xero-conn-1', xeroTenantId: 'org-1' } });
+    for (const status of ['cancelled', 'void', 'voided', 'paid']) {
+      await enqueueInvoiceAutoExport(
+        makeInvoiceRowKnex({ invoice_type: 'standard', status, tax_source: 'pending_external' }), 't1', 'inv-x', { trigger: 'tax_pending' },
+      );
+    }
+    await enqueueInvoiceAutoExport(
+      makeInvoiceRowKnex({ invoice_type: 'standard', status: 'draft', tax_source: 'internal' }), 't1', 'inv-x', { trigger: 'tax_pending' },
+    );
+    expect(enqueuedOps()).toHaveLength(0);
+    vi.mocked((await import('@alga-psa/integrations/lib/qbo/qboClientService')).getStoredQboCredentialsMap).mockResolvedValue({ 'realm-1': {} } as any);
   });
 });

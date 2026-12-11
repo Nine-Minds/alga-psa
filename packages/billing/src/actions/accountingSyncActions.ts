@@ -22,6 +22,11 @@ import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger'
 import { WorkflowTaskSyncExceptionService } from '../services/accountingSync/syncExceptionService';
 import { isInvoiceSyncBlockedStatus } from '../lib/invoiceSyncEligibility';
 import { MAPPING_SYNC_STATUS, type AccountingSyncCycleRecord } from '../services/accountingSync/accountingSync.types';
+import {
+  acceptPendingTaxRefresh,
+  TAX_REFRESH_REFUSED_INVOICE_SENT,
+  type PendingTaxRefresh
+} from '../services/accountingSync/driftDetector';
 
 function isEnterpriseEdition(): boolean {
   return (
@@ -312,6 +317,54 @@ export const resolveAccountingDriftAccept = withAuth(async (
   return { resolved: true };
 });
 
+/**
+ * Drift resolution for a tax-only change the sync cycle refused because the
+ * client already had the invoice (`invoice_already_sent`): apply the
+ * accounting system's tax to the Alga invoice after a person confirms. Uses the
+ * same guards as the scheduled refresh, re-checked now, and writes the same
+ * "Tax updated from …" record to the invoice History.
+ */
+export const resolveAccountingDriftAcceptTax = withAuth(async (
+  user,
+  { tenant },
+  invoiceId: string,
+  selection?: AccountingIntegrationSelection
+): Promise<{ applied: boolean; reason?: string; error?: string }> => {
+  assertEnterpriseEdition();
+  // Rewrites invoice tax and the mapping's reconciliation state.
+  await checkMappingsManageAccess(user);
+  if (!await hasPermission(user, 'invoice', 'update')) {
+    throw new Error('Forbidden');
+  }
+  const { knex } = await createTenantKnex();
+
+  const target = await resolveSyncTarget(knex, tenant, selection);
+  if (!target) {
+    return { applied: false, error: selectionUnavailableError(selection) };
+  }
+  const { integration } = target;
+
+  const ledger = new SyncMappingLedger(knex, tenant, integration.adapterType);
+  const mapping = await ledger.findByAlgaId('invoice', invoiceId, integration.targetRealm);
+  if (!mapping) {
+    return { applied: false, error: 'Invoice has no mapping for the connected company.' };
+  }
+
+  const result = await acceptPendingTaxRefresh({
+    knex,
+    tenantId: tenant,
+    adapterType: integration.adapterType,
+    ledger,
+    exceptions: new WorkflowTaskSyncExceptionService(knex, tenant),
+    mapping,
+    userId: user.user_id ?? null
+  });
+  if (!result.applied) {
+    return { applied: false, reason: result.reason };
+  }
+  return { applied: true };
+});
+
 export type InvoiceSyncState = 'not_synced' | 'queued' | 'synced' | 'drift' | 'error' | 'voided';
 
 export interface InvoiceSyncStatus {
@@ -327,6 +380,19 @@ export interface InvoiceSyncStatus {
   provider?: 'qbo' | 'xero';
   /** Human-readable organisation name when the provider exposes one. */
   organisationName?: string | null;
+  /**
+   * Drift that is a tax-only change the cycle refused because the client
+   * already had the invoice: the provider's tax (minor units) that "Accept
+   * tax" would apply. Absent for any other drift.
+   */
+  pendingExternalTax?: number | null;
+}
+
+function pendingExternalTaxFor(metadata: Record<string, any> | null | undefined): number | null {
+  if (metadata?.tax_refresh_refused_reason !== TAX_REFRESH_REFUSED_INVOICE_SENT) return null;
+  const pending = metadata.pending_tax_refresh as PendingTaxRefresh | undefined;
+  if (!pending || !Array.isArray(pending.lines) || pending.lines.length === 0) return null;
+  return pending.lines.reduce((sum, line) => sum + Number(line.taxAmountCents ?? 0), 0);
 }
 
 /** Batched per-invoice sync status for list views and the badge. */
@@ -427,7 +493,8 @@ export const getInvoiceSyncStatuses = withAuth(async (
       lastSyncedAt: mapping?.last_synced_at ?? null,
       error: op?.last_error ?? null,
       environment,
-      provider: integrationType === 'xero' ? 'xero' : 'qbo'
+      provider: integrationType === 'xero' ? 'xero' : 'qbo',
+      pendingExternalTax: state === 'drift' ? pendingExternalTaxFor(mapping?.metadata) : null
     };
   }
 

@@ -903,7 +903,12 @@
       "cycleFailed": "Error en la sincronización con {{provider}}: {{reason}} La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
       "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
       "driftReexportQueued": "Reexportación a {{provider}} en cola.",
-      "driftAccepted": "Versión de {{provider}} aceptada."
+      "driftAccepted": "Versión de {{provider}} aceptada.",
+      "acceptTaxApplied": "Impuesto de {{provider}} aplicado a esta factura.",
+      "acceptTaxRefused": "No se cambió el impuesto. Revise la factura en {{provider}} y vuelva a intentarlo.",
+      "acceptTaxRefusedPayments": "No se cambió el impuesto: hay un pago registrado en esta factura.",
+      "acceptTaxRefusedCredit": "No se cambió el impuesto: se aplicó crédito a esta factura.",
+      "acceptTaxRefusedExport": "No se cambió el impuesto: hay una exportación contable de esta factura en curso. Vuelva a intentarlo cuando termine."
     },
     "sessionExpired": "La sesión expiró mientras se cargaba esta factura. Inicie sesión de nuevo y vuelva a cargar la vista previa.",
     "title": "Vista previa de factura",
@@ -928,7 +933,13 @@
       "viewInQbo": "Ver en QuickBooks",
       "voidInvoice": "Anular factura",
       "delegateTax": "Usar el impuesto del sistema contable",
-      "viewInXero": "Ver en Xero"
+      "viewInXero": "Ver en Xero",
+      "driftAcceptTax": "Aceptar impuesto de {{provider}}"
+    },
+    "acceptTaxDialog": {
+      "title": "Aceptar impuesto de {{provider}}",
+      "message": "{{provider}} calculó {{tax}} de impuesto para esta factura. El cliente ya la recibió, por lo que aplicar este impuesto cambia el total de la factura. El cambio queda registrado en el historial de la factura.",
+      "confirm": "Aplicar impuesto de {{provider}}"
     },
     "loading": "Cargando vista previa...",
     "empty": "Seleccione una factura para obtener una vista previa",
@@ -975,10 +986,13 @@
       "ops": {
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reabierta",
-        "invoice_deleted": "Eliminada"
+        "invoice_deleted": "Eliminada",
+        "invoice_tax_refreshed_external": "Impuesto actualizado"
       },
       "change": "{{from}} → {{to}}",
-      "none": "ninguno"
+      "none": "ninguno",
+      "taxUpdated": "Impuesto actualizado desde {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "sistema contable"
     },
     "paymentLink": {
       "copy": "Copiar enlace de pago",

@@ -103,10 +103,14 @@ tax a legacy line.
 - **Finalized, sent, overdue, or paid invoices.** One rule applies (it is the
   same one stated under "Policy" below and enforced in
   `packages/billing/src/services/accountingSync/driftDetector.ts`):
-  - *Finalized, sent and overdue invoices* (and `open`) with
+  - *Finalized invoices the client has not received* with
     `tax_source = 'external'` get the **automatic tax-only refresh** from Xero
     when there is no credit applied, no recorded payment and no export in
-    progress. No operator step is needed for them.
+    progress, and the invoice History records "Tax updated from Xero: $X → $Y".
+    *Invoices the client has received* (an invoice email was logged, or the
+    status is `overdue` or `open`) are filed as drift with
+    `invoice_already_sent`; an operator applies the change with **Accept Xero
+    tax** on the invoice (round 8; see the PRD's "Round 8 decisions").
   - They are **not eligible for the legacy-line repair** above, which is
     draft-only (`markLegacyInvoiceLinesTaxable` refuses any other status, and
     the tax-source action refuses to move a finalized invoice off external tax).
@@ -147,8 +151,12 @@ recorded as `tax_refresh_refused_reason`) and Alga amounts are not touched:
 
 - `tax_source = 'external'` (a pending import goes through the import path);
 - status is draft, finalized, sent, overdue, or open; the statuses paid,
-  partially_applied, partially_paid, cancelled, void and voided are refused
-  (recorded as `invoice_status_<status>`);
+  partially_applied, partially_paid, cancelled, void and voided are refused;
+- the client has not received the invoice (round 8): an invoice with a logged
+  invoice email (`email_sending_logs`, status sent/delivered/opened/clicked),
+  or with status `overdue` or `open`, is refused as `invoice_already_sent` and
+  can be applied by a person with **Accept Xero tax**, which re-checks every
+  other condition here;
 - no credit applied (`credit_applied > 0` refuses), no recorded payment (an
   `invoice_payments` row refuses);
 - no accounting export is in progress for the invoice (`export_in_progress`);
@@ -156,4 +164,5 @@ recorded as `tax_refresh_refused_reason`) and Alga amounts are not touched:
   identity, net amount, account/item code, document number, contact, and
   status matches).
 
-Tests: `T005b` (credit applied, payment recorded) in the integration suite.
+Tests: `T005b` (credit applied, payment recorded) and `T070`–`T076` (delivery
+state, Accept Xero tax) in the integration suite.

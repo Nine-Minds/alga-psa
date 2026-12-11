@@ -872,7 +872,8 @@
       "viewInQbo": "View in QuickBooks",
       "voidInvoice": "Void Invoice",
       "delegateTax": "Use accounting system tax",
-      "viewInXero": "View in Xero"
+      "viewInXero": "View in Xero",
+      "driftAcceptTax": "Accept {{provider}} tax"
     },
     "loading": "Loading Preview...",
     "empty": "Select an invoice to preview",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Finalized",
         "invoice_unfinalized": "Unfinalized",
-        "invoice_deleted": "Deleted"
+        "invoice_deleted": "Deleted",
+        "invoice_tax_refreshed_external": "Tax updated"
       },
       "change": "{{from}} → {{to}}",
-      "none": "none"
+      "none": "none",
+      "taxUpdated": "Tax updated from {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "accounting system"
     },
     "syncFeedback": {
       "synced": "Invoice synced to {{provider}}.",
@@ -941,7 +945,12 @@
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
       "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync.",
       "driftReexportQueued": "Re-export to {{provider}} queued.",
-      "driftAccepted": "{{provider}} version accepted."
+      "driftAccepted": "{{provider}} version accepted.",
+      "acceptTaxApplied": "{{provider}} tax applied to this invoice.",
+      "acceptTaxRefused": "Tax was not changed. Check the invoice in {{provider}} and try again.",
+      "acceptTaxRefusedPayments": "Tax was not changed: a payment has been recorded on this invoice.",
+      "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
+      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes."
     },
     "paymentLink": {
       "copy": "Copy payment link",
@@ -959,6 +968,11 @@
         "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
         "link-unavailable": "The payment link could not be created right now. Please try again."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Accept {{provider}} tax",
+      "message": "{{provider}} calculated {{tax}} tax for this invoice. The client has already received it, so applying this tax changes the invoice total. The change is recorded in the invoice history.",
+      "confirm": "Apply {{provider}} tax"
     }
   },
   "templateEditor": {

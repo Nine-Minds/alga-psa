@@ -872,7 +872,8 @@
       "viewInQbo": "Afficher dans QuickBooks",
       "voidInvoice": "Annuler la facture",
       "delegateTax": "Utiliser la taxe du système comptable",
-      "viewInXero": "Voir dans Xero"
+      "viewInXero": "Voir dans Xero",
+      "driftAcceptTax": "Accepter la taxe {{provider}}"
     },
     "loading": "Chargement de l'aperçu...",
     "empty": "Sélectionnez une facture à prévisualiser",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Finalisée",
         "invoice_unfinalized": "Rouverte",
-        "invoice_deleted": "Supprimée"
+        "invoice_deleted": "Supprimée",
+        "invoice_tax_refreshed_external": "Taxe mise à jour"
       },
       "change": "{{from}} → {{to}}",
-      "none": "aucun"
+      "none": "aucun",
+      "taxUpdated": "Taxe mise à jour depuis {{provider}} : {{from}} → {{to}}",
+      "accountingSystem": "système comptable"
     },
     "syncFeedback": {
       "synced": "Facture synchronisée avec {{provider}}.",
@@ -941,7 +945,12 @@
       "cycleFailed": "Échec de la synchronisation avec {{provider}} : {{reason}} La facture n’a pas été envoyée ; elle reste en file d’attente et sera retentée lors de la prochaine synchronisation.",
       "cycleFailedNoReason": "Échec de la synchronisation avec {{provider}}. La facture n’a pas été envoyée ; elle reste en file d’attente et sera retentée lors de la prochaine synchronisation.",
       "driftReexportQueued": "Réexportation vers {{provider}} en file d’attente.",
-      "driftAccepted": "Version {{provider}} acceptée."
+      "driftAccepted": "Version {{provider}} acceptée.",
+      "acceptTaxApplied": "Taxe {{provider}} appliquée à cette facture.",
+      "acceptTaxRefused": "La taxe n’a pas été modifiée. Vérifiez la facture dans {{provider}} et réessayez.",
+      "acceptTaxRefusedPayments": "La taxe n’a pas été modifiée : un paiement est enregistré sur cette facture.",
+      "acceptTaxRefusedCredit": "La taxe n’a pas été modifiée : un crédit a été appliqué à cette facture.",
+      "acceptTaxRefusedExport": "La taxe n’a pas été modifiée : un export comptable de cette facture est en cours. Réessayez une fois terminé."
     },
     "paymentLink": {
       "copy": "Copier le lien de paiement",
@@ -959,6 +968,11 @@
         "no-public-origin": "Aucune adresse web publique n'est configurée pour le portail client ; le lien de paiement ne peut pas être créé.",
         "link-unavailable": "Le lien de paiement n'a pas pu être créé pour le moment. Veuillez réessayer."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Accepter la taxe {{provider}}",
+      "message": "{{provider}} a calculé {{tax}} de taxe pour cette facture. Le client l’a déjà reçue : appliquer cette taxe modifie donc le total de la facture. La modification est consignée dans l’historique de la facture.",
+      "confirm": "Appliquer la taxe {{provider}}"
     }
   },
   "templateEditor": {

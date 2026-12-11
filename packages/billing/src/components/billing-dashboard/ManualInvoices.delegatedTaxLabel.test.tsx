@@ -4,6 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const taxSource = vi.hoisted(() => vi.fn());
+// The editor reads the Xero-only line-tax signal; the legacy effective-source
+// action is mocked too so a regression back to it is observable.
+const lineTaxContext = vi.hoisted(() => vi.fn());
 const mocks = vi.hoisted(() => ({
   update: vi.fn(), warnings: vi.fn(async () => []), lineItems: vi.fn(async (_invoiceId?: string): Promise<any> => []),
   snapshot: vi.fn(async (_invoiceId?: string): Promise<any> => null), locations: vi.fn(async (): Promise<any> => []), profiles: vi.fn(async (): Promise<any> => []),
@@ -14,7 +17,7 @@ vi.mock('@alga-psa/billing/actions/salesOrderInvoicingActions', () => ({ generat
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({ updateInvoiceManualItems: mocks.update }));
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({ getInvoiceLineItems: mocks.lineItems, getInvoiceAdjustmentSnapshot: mocks.snapshot }));
 vi.mock('@alga-psa/billing/actions/billingClientLocationActions', () => ({ getActiveClientLocationsForBillingRecoverable: mocks.locations }));
-vi.mock('@alga-psa/billing/actions/taxSourceActions', () => ({ getEffectiveTaxSourceForClient: taxSource }));
+vi.mock('@alga-psa/billing/actions/taxSourceActions', () => ({ getEffectiveTaxSourceForClient: taxSource, getDelegatedLineTaxContext: lineTaxContext }));
 vi.mock('@alga-psa/billing/actions/taxRateActions', () => ({ getTaxRates: vi.fn(async () => []) }));
 vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({ getClientBillingProfilesForBilling: mocks.profiles }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -48,41 +51,54 @@ const invoice: any = {
   invoice_charges: [{ item_id: 'c1', invoice_id: 'invoice-1', service_id: 'svc-1', description: 'Managed', quantity: 1, unit_price: 5000, total_price: 5000, net_amount: 5000, tax_amount: 0, is_manual: true, is_discount: false, is_taxable: true, tax_treatment: 'taxable' }],
 };
 const services: any[] = [{ service_id: 'svc-1', service_name: 'Support', item_kind: 'service', is_active: true, default_rate: 5000, prices: [{ currency_code: 'USD', rate: 5000 }] }];
+/** Xero tenant (adapter taxes unrated lines), QuickBooks tenant (it does not), client delegating or not. */
+const provider = (name: 'xero' | 'quickbooks', clientDelegates: boolean) => {
+  taxSource.mockResolvedValue({ taxSource: clientDelegates ? 'external' : 'internal', isOverride: false });
+  lineTaxContext.mockResolvedValue({ clientDelegatesTax: clientDelegates, accountingSystemTaxesUnratedLines: name === 'xero' });
+};
 const renderDraft = (inv: any = invoice) => render(<ManualInvoices services={services} invoice={inv} variant="draftAdjustments" onSaved={vi.fn()} onGenerateSuccess={vi.fn()} />);
 
 describe('manual invoice editor taxability label', () => {
   it('omits "(Non-Taxable)" for a null-rate service when the client delegates tax (Xero)', async () => {
-    taxSource.mockResolvedValue({ taxSource: 'external', isOverride: false });
+    provider('xero', true);
     renderDraft();
-    await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
+    await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
     await screen.findByText('Support');
     expect(screen.queryByText('(Non-Taxable)')).toBeNull();
   });
 
   it('T012e: keeps "(Non-Taxable)" for a saved charge persisted as non_taxable on a delegated draft', async () => {
-    taxSource.mockResolvedValue({ taxSource: 'external', isOverride: false });
+    provider('xero', true);
     const saved = { ...invoice, invoice_charges: [{ ...invoice.invoice_charges[0], is_taxable: false, tax_treatment: 'non_taxable' }] };
     mocks.snapshot.mockImplementation(async () => ({ ...saved }));
     renderDraft(saved);
-    await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
+    await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
     expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
   });
 
   it('keeps "(Non-Taxable)" when the client uses internal tax', async () => {
-    taxSource.mockResolvedValue({ taxSource: 'internal', isOverride: false });
+    provider('xero', false);
     renderDraft();
-    await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
+    await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
+    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+  });
+
+  it('T063: keeps the "(Non-Taxable)" label for a null-rate service on a QuickBooks delegated draft (unchanged from main)', async () => {
+    provider('quickbooks', true);
+    renderDraft();
+    await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
     expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
   });
 
   it.each([
-    ['delegated (Xero)', 'external', true],
-    ['internal', 'internal', false],
-  ])('a no-rate service added on a %s draft is saved with the matching tax intent', async (_label, source, delegated) => {
-    taxSource.mockResolvedValue({ taxSource: source, isOverride: false });
+    ['delegated (Xero)', 'xero', true, true],
+    ['internal', 'xero', false, false],
+    ['T063b: delegated (QuickBooks)', 'quickbooks', true, false],
+  ] as const)('a no-rate service added on a %s draft is saved with the matching tax intent', async (_label, name, clientDelegates, delegated) => {
+    provider(name, clientDelegates);
     mocks.update.mockImplementation(async () => ({ ...invoice, draft_adjustment_revision: 2 }));
     renderDraft();
-    await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
+    await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
     await waitFor(() => expect(document.getElementById('add-line-item-button')).toBeTruthy());
     fireEvent.click(document.getElementById('add-line-item-button')!);
     let serviceSelect: HTMLSelectElement | null = null;

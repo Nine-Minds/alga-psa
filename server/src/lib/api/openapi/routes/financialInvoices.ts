@@ -1367,7 +1367,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/invoices/{id}/history',
     summary: 'Get invoice lifecycle history',
-    description: 'Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at.',
+    description: 'Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).',
     tags: [invoiceTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: UuidIdParam },

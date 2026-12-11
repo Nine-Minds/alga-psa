@@ -82,6 +82,7 @@ import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
 import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
+import { resolveDelegatedChargeTaxPolicy } from '../services/accountingSync/delegatedTaxPolicy';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {
@@ -551,9 +552,9 @@ export async function persistProjectScheduleCharges(
   const invoiceTaxSource = await tenantDb(trx, tenant).table('invoices')
     .where({ invoice_id: invoiceId, tenant })
     .first('tax_source');
-  const projectInvoiceDelegatesTax =
-    invoiceTaxSource?.tax_source === 'pending_external' ||
-    invoiceTaxSource?.tax_source === 'external';
+  // Gated on the active adapter (Xero only): other providers keep main's rules.
+  const { providerTaxesUnratedLines: projectProviderTaxesUnratedLines } =
+    await resolveDelegatedChargeTaxPolicy(trx, tenant, invoiceTaxSource?.tax_source);
 
   for (const charge of charges) {
     const projectCharge = charge as IBillingCharge & {
@@ -564,7 +565,7 @@ export async function persistProjectScheduleCharges(
       exportServiceIds ??= await ensureProjectScheduleExportServices(trx, tenant);
       itemId = uuidv4();
       const projectTaxTreatment = deriveGeneratedChargeTaxTreatment({
-        invoiceDelegatesTax: projectInvoiceDelegatesTax,
+        providerTaxesUnratedLines: projectProviderTaxesUnratedLines,
         isTaxable: charge.is_taxable,
         isDiscount: false,
         clientIsTaxExempt: Boolean((client as { is_tax_exempt?: boolean | null } | undefined)?.is_tax_exempt),
@@ -586,7 +587,7 @@ export async function persistProjectScheduleCharges(
         net_amount: charge.total,
         tax_amount: charge.tax_amount || 0,
         tax_region: resolveGeneratedChargeTaxRegion({
-          invoiceDelegatesTax: projectInvoiceDelegatesTax,
+          providerTaxesUnratedLines: projectProviderTaxesUnratedLines,
           chargeTaxRegion: charge.tax_region,
           client,
         }),
@@ -594,7 +595,7 @@ export async function persistProjectScheduleCharges(
         total_price: charge.total + (charge.tax_amount || 0),
         is_manual: false,
         is_discount: false,
-        is_taxable: projectInvoiceDelegatesTax ? projectTaxTreatment === 'taxable' : (charge.is_taxable ?? false),
+        is_taxable: projectProviderTaxesUnratedLines ? projectTaxTreatment === 'taxable' : (charge.is_taxable ?? false),
         tax_treatment: projectTaxTreatment,
         billing_profile_id: charge.billing_profile_id ?? null,
         billing_profile_source: charge.billing_profile_source ?? null,
@@ -4396,7 +4397,7 @@ export async function createInvoiceFromBillingResultImpl(
   // A delegated-tax draft is ready as soon as it is generated: queue it so the
   // next scheduled cycle exports it for tax calculation without Sync Now.
   if (taxSource === 'pending_external') {
-    await enqueueInvoiceAutoExport(knex, tenant, newInvoice.invoice_id);
+    await enqueueInvoiceAutoExport(knex, tenant, newInvoice.invoice_id, { trigger: 'tax_pending' });
   }
 
   const invoicedScheduleRows = await knex('project_billing_schedule_entries as entry')

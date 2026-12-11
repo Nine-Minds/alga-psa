@@ -872,7 +872,8 @@
       "viewInQbo": "Visa i QuickBooks",
       "voidInvoice": "Makulera faktura",
       "delegateTax": "Använd skatt från bokföringssystemet",
-      "viewInXero": "Visa i Xero"
+      "viewInXero": "Visa i Xero",
+      "driftAcceptTax": "Godkänn skatt från {{provider}}"
     },
     "loading": "Läser in förhandsgranskning…",
     "empty": "Välj en faktura att förhandsgranska",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Slutförd",
         "invoice_unfinalized": "Återöppnad",
-        "invoice_deleted": "Borttagen"
+        "invoice_deleted": "Borttagen",
+        "invoice_tax_refreshed_external": "Skatt uppdaterad"
       },
       "change": "{{from}} → {{to}}",
-      "none": "ingen"
+      "none": "ingen",
+      "taxUpdated": "Skatt uppdaterad från {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "bokföringssystem"
     },
     "syncFeedback": {
       "synced": "Fakturan har synkroniserats med {{provider}}.",
@@ -941,7 +945,12 @@
       "cycleFailed": "Synkroniseringen med {{provider}} misslyckades: {{reason}} Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
       "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
       "driftReexportQueued": "Ny export till {{provider}} köad.",
-      "driftAccepted": "{{provider}}-versionen godtogs."
+      "driftAccepted": "{{provider}}-versionen godtogs.",
+      "acceptTaxApplied": "Skatt från {{provider}} tillämpad på den här fakturan.",
+      "acceptTaxRefused": "Skatten ändrades inte. Kontrollera fakturan i {{provider}} och försök igen.",
+      "acceptTaxRefusedPayments": "Skatten ändrades inte: en betalning är registrerad på den här fakturan.",
+      "acceptTaxRefusedCredit": "Skatten ändrades inte: kredit har tillämpats på den här fakturan.",
+      "acceptTaxRefusedExport": "Skatten ändrades inte: en bokföringsexport av den här fakturan pågår. Försök igen när den är klar."
     },
     "paymentLink": {
       "copy": "Kopiera betalningslänk",
@@ -959,6 +968,11 @@
         "no-public-origin": "Ingen offentlig webbadress är konfigurerad för kundportalen, så en betalningslänk kan inte skapas.",
         "link-unavailable": "Betalningslänken kunde inte skapas just nu. Försök igen."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Godkänn skatt från {{provider}}",
+      "message": "{{provider}} har beräknat {{tax}} i skatt för den här fakturan. Kunden har redan fått fakturan, så om skatten tillämpas ändras fakturans totalbelopp. Ändringen registreras i fakturans historik.",
+      "confirm": "Tillämpa skatt från {{provider}}"
     }
   },
   "templateEditor": {

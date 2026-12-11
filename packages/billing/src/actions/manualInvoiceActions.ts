@@ -300,7 +300,7 @@ export const generateManualInvoice = withAuth(async (
     // are persisted; enqueue now so the next scheduled cycle exports it without
     // a manual Sync Now. Fire-and-forget: never breaks invoice creation.
     if (result.success) {
-      await enqueueInvoiceAutoExport(knex, tenant, result.invoice.invoice_id);
+      await enqueueInvoiceAutoExport(knex, tenant, result.invoice.invoice_id, { trigger: 'tax_pending' });
     }
 
     return result;

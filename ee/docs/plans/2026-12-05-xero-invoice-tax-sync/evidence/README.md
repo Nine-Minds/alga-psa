@@ -103,3 +103,19 @@ committing transaction.
   re-exports an already-imported line with its Xero-confirmed
   `external_tax_code`. `t008b-before-fix.txt` shows the new test failing with
   the fix stashed; `xero-delegated-tax-journey.txt` shows all 18 passing.
+
+## Round 8 (Xero-only delegated tax, tax-only refresh by delivery state)
+
+All runs on this VM without the app server. Database suites use a disposable
+database on `127.0.0.1:5432` (`TEST_DB_NAME=xero_tax_gate_<pid>` /
+`hotpath_<pid>` / `test_acct_db_<pid>`).
+
+| File | What it shows |
+| --- | --- |
+| `round8-before-fix.txt` | The new tests run with the round-8 source changes stashed (tests kept) on base `735860762b`: journey 13 failed / 2 passed (T053 and T070 are by-design regression guards), `syncProducers.test.ts` 5 failed, UI/unit 17 failed. Sample: T072's sent invoice was rewritten 5413 → 5250 by the old automatic refresh; T050's QuickBooks draft got an export op; T052's QuickBooks null-rate line was stored taxable. |
+| `round8-xero-journey.txt` | Full journey after: **49 passed**, including T050–T055 (QuickBooks/no-connection negatives) and T070–T076 (refresh policy, Accept Xero tax). |
+| `round8-accounting-unit-tests.txt` | Accounting units: 467 passed (non-DB) + 42 passed (`*.db.test.ts` on 5432). |
+| `round8-ui-tests.txt` | Billing UI/unit: **119 passed** (LineItem, ManualInvoices, InvoicePreviewPanel incl. the Accept Xero tax action, InvoiceHistorySection tax record, sync badge/header, deriveTaxTreatment). |
+| `round8-hotpath-budget.txt` | Hot-path budget: 6 passed; `invoice.generate` stays at 232 statements. |
+| `round8-checks.txt` | Xero emulator tests 34 passed; `tsc --noEmit` clean for `packages/billing`, `packages/emulators/xero`, `packages/db`; migration lint 0 violations. Server `tsc` not run (OOM on this VM). |
+| `round8-syncProducers-vs-main.diff` | `syncProducers.ts` against `origin/main`. The finalize trigger (default) runs main's checks in main's order: auto-sync, prepayment skip, cutoff by invoice date, connected integration, enqueue. No status or adapter check. Only `trigger: 'tax_pending'` and the scheduled reconciliation consult `adapterAutoExportsTaxPendingDrafts`. T051 pins this through the DB. |

@@ -902,7 +902,8 @@
       "viewInQbo": "Zobacz w QuickBooks",
       "voidInvoice": "Anuluj fakturę",
       "delegateTax": "Użyj podatku z systemu księgowego",
-      "viewInXero": "Wyświetl w Xero"
+      "viewInXero": "Wyświetl w Xero",
+      "driftAcceptTax": "Zaakceptuj podatek z {{provider}}"
     },
     "loading": "Ładowanie podglądu...",
     "empty": "Wybierz fakturę do podglądu",
@@ -949,10 +950,13 @@
       "ops": {
         "invoice_finalized": "Sfinalizowana",
         "invoice_unfinalized": "Otwarta ponownie",
-        "invoice_deleted": "Usunięta"
+        "invoice_deleted": "Usunięta",
+        "invoice_tax_refreshed_external": "Zaktualizowano podatek"
       },
       "change": "{{from}} → {{to}}",
-      "none": "brak"
+      "none": "brak",
+      "taxUpdated": "Podatek zaktualizowany z {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "system księgowy"
     },
     "syncFeedback": {
       "synced": "Faktura została zsynchronizowana z {{provider}}.",
@@ -971,7 +975,12 @@
       "cycleFailed": "Synchronizacja z {{provider}} nie powiodła się: {{reason}} Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
       "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
       "driftReexportQueued": "Ponowny eksport do {{provider}} w kolejce.",
-      "driftAccepted": "Zaakceptowano wersję z {{provider}}."
+      "driftAccepted": "Zaakceptowano wersję z {{provider}}.",
+      "acceptTaxApplied": "Zastosowano podatek z {{provider}} do tej faktury.",
+      "acceptTaxRefused": "Podatek nie został zmieniony. Sprawdź fakturę w {{provider}} i spróbuj ponownie.",
+      "acceptTaxRefusedPayments": "Podatek nie został zmieniony: na tej fakturze zarejestrowano płatność.",
+      "acceptTaxRefusedCredit": "Podatek nie został zmieniony: do tej faktury zastosowano środki.",
+      "acceptTaxRefusedExport": "Podatek nie został zmieniony: trwa eksport księgowy tej faktury. Spróbuj ponownie po jego zakończeniu."
     },
     "paymentLink": {
       "copy": "Kopiuj link do płatności",
@@ -989,6 +998,11 @@
         "no-public-origin": "Dla portalu klienta nie skonfigurowano publicznego adresu internetowego, więc nie można utworzyć linku do płatności.",
         "link-unavailable": "Nie udało się teraz utworzyć linku do płatności. Spróbuj ponownie."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Zaakceptuj podatek z {{provider}}",
+      "message": "{{provider}} naliczył dla tej faktury podatek {{tax}}. Klient otrzymał już fakturę, więc zastosowanie tego podatku zmieni jej sumę. Zmiana zostanie zapisana w historii faktury.",
+      "confirm": "Zastosuj podatek z {{provider}}"
     }
   },
   "templateEditor": {

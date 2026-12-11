@@ -1,0 +1,100 @@
+# Round 8 — new tests run with the round-8 SOURCE changes stashed (tests kept), base = 735860762b
+# Command: git stash push -u -- <14 source files>; run; git stash pop (restored byte-identical)
+
+## DB journey (xeroDelegatedTaxSync.integration.test.ts -t 'Round 8|T055')
+     × T055: a QuickBooks-delegated project-schedule line keeps the base region and taxability (Xero-only fallback) 3702ms 199 MB heap used
+     × T050: a QuickBooks tenant with auto-sync on gets no scheduled export of a pending_external draft (event time and through the cycle) 3857ms 199 MB heap used
+     × T051: a finalized invoice on a QuickBooks tenant still auto-exports on finalize exactly as on main, including a zero-total paid one 4170ms 199 MB heap used
+     × T052 (quickbooks_online): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path 3750ms 200 MB heap used
+     × T052 (none): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path 3992ms 204 MB heap used
+     ✓ T053: the Xero counterpart of T052 persists the null-rate lines taxable with the client region_code  4042ms 199 MB heap used
+     × T054: QuickBooks delegated engine fixed-plan lines are identical to the internal-tax rows (main's rule ignores tax_source) 4323ms 202 MB heap used
+     ✓ T070: a draft still refreshes automatically and gets no History record  4886ms 195 MB heap used
+     × T071: a finalized invoice the client has not received (never emailed) refreshes automatically and records "Tax updated from Xero" 3915ms 196 MB heap used
+     × T071: a finalized invoice the client has not received (email failed) refreshes automatically and records "Tax updated from Xero" 4168ms 196 MB heap used
+     × T072: a sent invoice (invoice email logged) is not refreshed; it is drift with invoice_already_sent and Accept Xero tax is offered 3872ms 199 MB heap used
+     × T073: an overdue invoice is not refreshed; it is drift with invoice_already_sent 5166ms 195 MB heap used
+     × T074: Accept Xero tax applies the refresh, closes the drift and records who accepted it 4030ms 196 MB heap used
+     × T075: Accept Xero tax is refused when a payment was recorded after the drift was filed 4461ms 198 MB heap used
+     × T076: Accept Xero tax is refused when credit was applied after the drift was filed 4567ms 192 MB heap used
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  13 failed | 2 passed | 34 skipped (49)
+
+## First assertion per failing journey test
+  name: 'TypeError',
+  name: 'TypeError',
+  name: 'TypeError',
+  name: 'TypeError',
+  name: 'TypeError',
+  name: 'TypeError',
+  name: 'TypeError',
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 6: region fallback is scoped to delegated invoices > T055: a QuickBooks-delegated project-schedule line keeps the base region and taxability (Xero-only fallback)
+AssertionError: expected 'US-CA' to be 'US-NY' // Object.is equality
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: delegated-tax behaviour is Xero-only > T050: a QuickBooks tenant with auto-sync on gets no scheduled export of a pending_external draft (event time and through the cycle)
+AssertionError: expected [ { …(13) } ] to have a length of +0 but got 1
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: delegated-tax behaviour is Xero-only > T051: a finalized invoice on a QuickBooks tenant still auto-exports on finalize exactly as on main, including a zero-total paid one
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: delegated-tax behaviour is Xero-only > T052 (quickbooks_online): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: delegated-tax behaviour is Xero-only > T052 (none): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path
+AssertionError: expected true to be false // Object.is equality
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: delegated-tax behaviour is Xero-only > T054: QuickBooks delegated engine fixed-plan lines are identical to the internal-tax rows (main's rule ignores tax_source)
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T071: a finalized invoice the client has not received (never emailed) refreshes automatically and records "Tax updated from Xero"
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T071: a finalized invoice the client has not received (email failed) refreshes automatically and records "Tax updated from Xero"
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T072: a sent invoice (invoice email logged) is not refreshed; it is drift with invoice_already_sent and Accept Xero tax is offered
+AssertionError: expected 5250 to be 5413 // Object.is equality
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T073: an overdue invoice is not refreshed; it is drift with invoice_already_sent
+AssertionError: expected 5250 to be 5413 // Object.is equality
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T074: Accept Xero tax applies the refresh, closes the drift and records who accepted it
+AssertionError: expected 5250 to be 5413 // Object.is equality
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T075: Accept Xero tax is refused when a payment was recorded after the drift was filed
+AssertionError: expected 5250 to be 5413 // Object.is equality
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Round 8: tax-only refresh policy > T076: Accept Xero tax is refused when credit was applied after the drift was filed
+AssertionError: expected 5250 to be 5413 // Object.is equality
+
+## Accounting unit (syncProducers.test.ts)
+     × T056: rejects a delegated-tax draft for QuickBooks, CSV adapters and no adapter (Xero-only capability) 1ms 84 MB heap used
+     × T057: a finalized document follows main's rule: no status filter (a zero-total invoice finalized as paid still exports) 8ms 84 MB heap used
+     × T058: a QuickBooks-connected tenant with auto-sync on enqueues no pending_external draft at event time 2ms 86 MB heap used
+     × T059: the QuickBooks cycle reconciliation returns 0 before reading settings or invoices 2ms 86 MB heap used
+     × T061: the finalize trigger keeps main's rule on QuickBooks: a finalized paid invoice is enqueued 2ms 87 MB heap used
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected true to be false // Object.is equality
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected [ { tenant: 't1', …(5) } ] to have a length of +0 but got 1
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+AssertionError: expected [] to deeply equal [ ObjectContaining{…} ]
+      Tests  5 failed | 41 passed (46)
+
+## UI + unit (ManualInvoices label, Accept tax action, History record, deriveTaxTreatment)
+     × treats a delegated null-rate line as taxable 7ms
+     × prefers the client region_code only when the invoice delegates tax 1ms
+     × T080: shows "Tax updated from Xero: $X → $Y" for an external tax refresh 20029ms
+     × T080b: names the accepting user and formats the invoice currency 20007ms
+     × T077: is offered with provider-aware copy only for drift that carries a refused tax change 20053ms
+     × T078: asks for confirmation, then applies the tax and reports success 20012ms
+     × T079: shows the refusal for payments_recorded and keeps the action 20012ms
+     × T079: shows the refusal for credit_applied and keeps the action 20012ms
+     × T079: shows the refusal for export_in_progress and keeps the action 20012ms
+     × T079: shows the refusal for no_pending_tax_refresh and keeps the action 20012ms
+     × omits "(Non-Taxable)" for a null-rate service when the client delegates tax (Xero) 20096ms
+     × T012e: keeps "(Non-Taxable)" for a saved charge persisted as non_taxable on a delegated draft 20032ms
+     × keeps "(Non-Taxable)" when the client uses internal tax 20030ms
+     × T063: keeps the "(Non-Taxable)" label for a null-rate service on a QuickBooks delegated draft (unchanged from main) 20026ms
+     × a no-rate service added on a delegated (Xero) draft is saved with the matching tax intent 20030ms
+     × a no-rate service added on a internal draft is saved with the matching tax intent 20029ms
+     × a no-rate service added on a T063b: delegated (QuickBooks) draft is saved with the matching tax intent 20026ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+                       × 
+                       × 
+                       × 
+                       × 
+                       × 
+                       × 
+ Test Files  4 failed (4)
+      Tests  17 failed | 6 passed (23)
+
+Notes: T053 (Xero positive counterpart) and T070 (draft refresh 'as now') are regression guards
+and pass both before and after by design. The ManualInvoices/acceptTax/History UI tests time out
+before because the component does not call the new action / render the new record or button.

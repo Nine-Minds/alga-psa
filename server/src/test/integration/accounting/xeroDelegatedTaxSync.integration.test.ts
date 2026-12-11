@@ -968,15 +968,16 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
     await updateAccountingSyncSettings(ctx.db, ctx.tenantId, { autoSyncEnabled: true, autoSyncStartDate: tomorrow });
     const preCutoff = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null });
     expect(await enqueueEligibleTaxPendingDraftExports(ctx.db, ctx.tenantId, 'xero', REALM, { quietPeriodMs: 0 })).toBe(0);
-    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, preCutoff.invoiceId);
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, preCutoff.invoiceId, { trigger: 'tax_pending' });
     expect(await ctx.db('accounting_sync_operations').where({ tenant: ctx.tenantId, alga_entity_id: preCutoff.invoiceId })).toHaveLength(0);
     await updateAccountingSyncSettings(ctx.db, ctx.tenantId, { autoSyncEnabled: true, autoSyncStartDate: null });
 
-    // Blocked statuses (cancelled / paid) never auto-export, event or scheduled.
+    // Blocked statuses (cancelled / paid) never auto-export from a delegated-tax
+    // event or the schedule. (The finalize trigger is main's rule; see T051.)
     for (const status of ['cancelled', 'paid']) {
       const blocked = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null });
       await ctx.db('invoices').where({ invoice_id: blocked.invoiceId }).update({ status });
-      await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, blocked.invoiceId);
+      await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, blocked.invoiceId, { trigger: 'tax_pending' });
       expect(
         await ctx.db('accounting_sync_operations').where({ tenant: ctx.tenantId, alga_entity_id: blocked.invoiceId }),
         `status ${status}`,
@@ -997,7 +998,7 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
     delete process.env[TENANT_SECRET(ctx.tenantId)];
     try {
       const disconnected = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null });
-      await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, disconnected.invoiceId);
+      await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, disconnected.invoiceId, { trigger: 'tax_pending' });
       expect(await ctx.db('accounting_sync_operations').where({ tenant: ctx.tenantId, alga_entity_id: disconnected.invoiceId })).toHaveLength(0);
     } finally {
       if (previousSecret !== undefined) process.env[TENANT_SECRET(ctx.tenantId)] = previousSecret;
@@ -1532,5 +1533,381 @@ describe('Round 6: region fallback is scoped to delegated invoices', () => {
     const { rows } = await persistProjectScheduleOnInvoice('pending_external');
     expect(rows).toHaveLength(1);
     expect(rows[0].tax_region).toBe('US-CA');
+  }, HOOK_TIMEOUT);
+
+  it('T055: a QuickBooks-delegated project-schedule line keeps the base region and taxability (Xero-only fallback)', async () => {
+    const qboSecret = `TENANT_${ctx.tenantId}_qbo_credentials`;
+    delete process.env[TENANT_SECRET(ctx.tenantId)];
+    process.env[qboSecret] = JSON.stringify({ 'qbo-realm-tax-gate': { realmId: 'qbo-realm-tax-gate', accessToken: 'a', refreshToken: 'r' } });
+    try {
+      const { rows } = await persistProjectScheduleOnInvoice('pending_external');
+      expect(rows).toHaveLength(1);
+      expect(rows[0].tax_region).toBe('US-NY');
+      expect(rows[0].is_taxable).toBe(true);
+      expect(rows[0].tax_treatment).toBe('taxable');
+    } finally {
+      delete process.env[qboSecret];
+      publishXeroConnection(ctx.tenantId, xeroAccessToken, xeroRefreshToken);
+    }
+  }, HOOK_TIMEOUT);
+});
+
+// ── Round 8: delegated-tax behaviour is Xero-only ──────────────────────────
+// QuickBooks (and CSV adapters, and no connection) keep main's behaviour for
+// draft auto-export and for charge taxability/region on delegated invoices.
+const QBO_REALM = 'qbo-realm-tax-gate';
+const QBO_SECRET = (tenantId: string) => `TENANT_${tenantId}_qbo_credentials`;
+
+type ProviderUnderTest = 'quickbooks_online' | 'none';
+
+function connectProvider(provider: ProviderUnderTest): void {
+  delete process.env[TENANT_SECRET(ctx.tenantId)];
+  delete process.env[QBO_SECRET(ctx.tenantId)];
+  if (provider === 'quickbooks_online') {
+    process.env[QBO_SECRET(ctx.tenantId)] = JSON.stringify({
+      [QBO_REALM]: {
+        realmId: QBO_REALM,
+        accessToken: 'qbo-access',
+        refreshToken: 'qbo-refresh',
+        accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        refreshTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      },
+    });
+  }
+}
+
+function restoreXero(): void {
+  delete process.env[QBO_SECRET(ctx.tenantId)];
+  publishXeroConnection(ctx.tenantId, xeroAccessToken, xeroRefreshToken);
+}
+
+async function activeAdapter(): Promise<string | null> {
+  const { resolveConnectedAccountingIntegration } = await import(
+    '../../../../../packages/billing/src/services/accountingSync/connectedAccountingIntegration'
+  );
+  return (await resolveConnectedAccountingIntegration(ctx.db, ctx.tenantId))?.adapterType ?? null;
+}
+
+async function syncOpsFor(invoiceId: string): Promise<any[]> {
+  return ctx.db('accounting_sync_operations')
+    .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: invoiceId });
+}
+
+const testSession = () => ({
+  user: { id: ctx.user.user_id, email: ctx.user.email, name: ctx.user.username, username: ctx.user.username,
+    image: null, tenant: ctx.tenantId, user_type: 'internal' },
+  expires: new Date(Date.now() + 86_400_000).toISOString(),
+});
+
+async function insertDelegatedDraft(): Promise<string> {
+  const now = new Date().toISOString();
+  const invoiceId = uuidv4();
+  await ctx.db('invoices').insert({
+    invoice_id: invoiceId, tenant: ctx.tenantId, client_id: ctx.clientId, invoice_number: `INV-${uuidv4().slice(0, 8)}`,
+    invoice_date: now, due_date: now, subtotal: 0, tax: 0, total_amount: 0, currency_code: 'USD',
+    status: 'draft', tax_source: 'pending_external', is_manual: false, created_at: now, updated_at: now,
+  });
+  return invoiceId;
+}
+
+/**
+ * Persist a null-rate service line on a delegated draft through each charge
+ * path (generated recurring, fixed, project schedule, manual) and return the
+ * rows. The client carries a differing region_code / tax_region so the region
+ * rule is observable.
+ */
+async function persistNullRateLinesOnDelegatedDraft() {
+  const now = new Date().toISOString();
+  await ctx.db('clients').where({ client_id: ctx.clientId }).update({ region_code: 'US-CA', is_tax_exempt: false, updated_at: now });
+  const clientRow = await ctx.db('clients').where({ client_id: ctx.clientId }).first();
+  const client = { ...clientRow, ...INTERNAL_CLIENT_PATCH, is_tax_exempt: false };
+  const serviceId = await createTestService(ctx, {
+    service_name: `Null rate ${uuidv4().slice(0, 6)}`, billing_method: 'fixed', default_rate: 5000, unit_of_measure: 'unit',
+  });
+  await ctx.db('service_catalog').where({ service_id: serviceId }).update({ tax_rate_id: null });
+
+  // Generated recurring/usage line and a non-ticket fixed line (persistInvoiceCharges).
+  const generatedInvoiceId = await insertDelegatedDraft();
+  const generatedCharges = [
+    { type: 'usage', serviceId, serviceName: 'Usage', quantity: 1, rate: 5000, total: 5000, tax_amount: 0, tax_rate: 0, is_taxable: false },
+    { type: 'fixed', serviceId, serviceName: 'Fixed', quantity: 1, rate: 5000, total: 5000, tax_amount: 0, tax_rate: 0, is_taxable: false },
+  ];
+  await persistInvoiceCharges(ctx.db, generatedInvoiceId, generatedCharges as any, client, testSession() as any,
+    ctx.tenantId, { requireRecurringServicePeriodLinkage: false });
+  const generatedRows = await ctx.db('invoice_charges').where({ invoice_id: generatedInvoiceId }).orderBy('description');
+
+  // Manual line for the same null-rate service (persistManualInvoiceCharges).
+  const manualInvoiceId = await insertDelegatedDraft();
+  const { persistManualInvoiceCharges } = await import('../../../../../packages/billing/src/services/invoiceService');
+  await ctx.db.transaction(async (trx: any) => {
+    await persistManualInvoiceCharges(trx, manualInvoiceId, [{
+      service_id: serviceId, description: 'Manual null rate', quantity: 1, rate: 5000, is_discount: false,
+    } as any], client, testSession() as any, ctx.tenantId);
+  });
+  const manualRows = await ctx.db('invoice_charges').where({ invoice_id: manualInvoiceId });
+
+  return { client, generatedRows, manualRows };
+}
+
+describe('Round 8: delegated-tax behaviour is Xero-only', () => {
+  afterEach(() => {
+    restoreXero();
+  });
+
+  it('T050: a QuickBooks tenant with auto-sync on gets no scheduled export of a pending_external draft (event time and through the cycle)', async () => {
+    connectProvider('quickbooks_online');
+    expect(await activeAdapter()).toBe('quickbooks_online');
+    const seeded = await seedDelegatedInvoice({ taxTreatment: null, region: null, isTaxable: false });
+
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId, { trigger: 'tax_pending' });
+    expect(await syncOpsFor(seeded.invoiceId)).toHaveLength(0);
+
+    expect(await enqueueEligibleTaxPendingDraftExports(ctx.db, ctx.tenantId, 'quickbooks_online', QBO_REALM, { quietPeriodMs: 0 })).toBe(0);
+    await runAccountingSyncCycle({
+      knex: ctx.db,
+      tenantId: ctx.tenantId,
+      adapterType: 'quickbooks_online',
+      targetRealm: QBO_REALM,
+      adapter: { capabilities: () => ({ supportsChangePolling: false }) } as any,
+      refreshTokenExpiresAt: null,
+    });
+    expect(await syncOpsFor(seeded.invoiceId)).toHaveLength(0);
+
+    // The same draft under Xero is reconciled by the cycle (capability on).
+    restoreXero();
+    expect(await enqueueEligibleTaxPendingDraftExports(ctx.db, ctx.tenantId, 'xero', REALM, { quietPeriodMs: 0 })).toBe(1);
+  }, HOOK_TIMEOUT);
+
+  it('T051: a finalized invoice on a QuickBooks tenant still auto-exports on finalize exactly as on main, including a zero-total paid one', async () => {
+    connectProvider('quickbooks_online');
+    const seeded = await seedDelegatedInvoice({ taxTreatment: null, region: null, isTaxable: false });
+    await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).update({ status: 'paid', tax_source: 'internal' });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
+    const ops = await syncOpsFor(seeded.invoiceId);
+    expect(ops).toHaveLength(1);
+    expect(ops[0].adapter_type).toBe('quickbooks_online');
+    expect(ops[0].operation).toBe('export_invoice');
+  }, HOOK_TIMEOUT);
+
+  for (const provider of ['quickbooks_online', 'none'] as const) {
+    it(`T052 (${provider}): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path`, async () => {
+      connectProvider(provider);
+      expect(await activeAdapter()).toBe(provider === 'none' ? null : provider);
+      const { client, generatedRows, manualRows } = await persistNullRateLinesOnDelegatedDraft();
+
+      // main: is_taxable = charge.is_taxable ?? false; tax_region = charge.tax_region || client.tax_region
+      // (fixed non-ticket: client.tax_region). tax_treatment follows is_taxable.
+      expect(generatedRows).toHaveLength(2);
+      for (const row of generatedRows) {
+        expect(row.is_taxable).toBe(false);
+        expect(row.tax_treatment).toBe('non_taxable');
+        expect(row.tax_region).toBe(client.tax_region);
+      }
+      // main manual path: a service with no tax_rate_id is non-taxable with no region.
+      expect(manualRows).toHaveLength(1);
+      expect(manualRows[0].is_taxable).toBe(false);
+      expect(manualRows[0].tax_treatment).toBe('non_taxable');
+      expect(manualRows[0].tax_region).toBeNull();
+    }, HOOK_TIMEOUT);
+  }
+
+  it('T053: the Xero counterpart of T052 persists the null-rate lines taxable with the client region_code', async () => {
+    expect(await activeAdapter()).toBe('xero');
+    const { client, generatedRows, manualRows } = await persistNullRateLinesOnDelegatedDraft();
+    for (const row of [...generatedRows, ...manualRows]) {
+      expect(row.is_taxable).toBe(true);
+      expect(row.tax_treatment).toBe('taxable');
+      expect(row.tax_region).toBe(client.region_code);
+    }
+  }, HOOK_TIMEOUT);
+
+  it('T054: QuickBooks delegated engine fixed-plan lines are identical to the internal-tax rows (main\'s rule ignores tax_source)', async () => {
+    connectProvider('quickbooks_online');
+    const shape = (rows: any[]) => rows
+      .map((row) => `${row.description}|${row.is_taxable}|${row.tax_treatment}|${row.tax_region}`)
+      .sort();
+    const internal = await generateEngineDelegatedInvoice({ profileTaxExempt: null, taxSource: 'internal', clientPatch: INTERNAL_CLIENT_PATCH });
+    const internalRows = await ctx.db('invoice_charges').where({ invoice_id: internal.invoiceId });
+    const delegated = await generateEngineDelegatedInvoice({ profileTaxExempt: null, clientPatch: INTERNAL_CLIENT_PATCH });
+    const delegatedRows = await ctx.db('invoice_charges').where({ invoice_id: delegated.invoiceId });
+    expect(delegatedRows.length).toBeGreaterThan(0);
+    expect(shape(delegatedRows)).toEqual(shape(internalRows));
+    for (const row of delegatedRows) expect(row.tax_region).toBe('US-NY');
+  }, HOOK_TIMEOUT);
+});
+
+// ── Round 8: tax-only refresh policy by what the client has received ───────
+// Draft and finalized-but-unsent invoices refresh automatically (finalized ones
+// get a History record). An invoice the client already received (an invoice
+// email was logged, or it is overdue/open) is filed as drift with
+// `invoice_already_sent`, and "Accept Xero tax" applies the same refresh after
+// a person confirms.
+describe('Round 8: tax-only refresh policy', () => {
+  async function exportedExternalInvoice(status: 'draft' | 'sent' | 'overdue') {
+    const { seeded, externalId } = await exportAndMap();
+    if (status !== 'draft') {
+      await ctx.db('invoices').where({ invoice_id: seeded.invoiceId })
+        .update({ status, finalized_at: new Date().toISOString() });
+    }
+    const before = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    expect(before.tax_source).toBe('external');
+    return { seeded, externalId, before };
+  }
+
+  async function logInvoiceEmail(invoiceId: string, status: 'sent' | 'failed'): Promise<void> {
+    await ctx.db('email_sending_logs').insert({
+      tenant: ctx.tenantId, provider_id: 'test-provider', provider_type: 'smtp', from_address: 'billing@example.test',
+      to_addresses: JSON.stringify([{ email: 'client@example.test' }]), subject: 'Invoice', status,
+      sent_at: new Date().toISOString(), entity_type: 'invoice', entity_id: invoiceId,
+    });
+  }
+
+  async function editXeroTax(externalId: string): Promise<void> {
+    expect((await controlPost('/control/xero/actions/edit-invoice-tax', {
+      invoiceId: externalId, xeroTenantId, lineTaxTypes: ['OUTPUT2'],
+    })).ok).toBe(true);
+  }
+
+  async function taxHistory(invoiceId: string) {
+    const { listInvoiceAuditHistory } = await import('@alga-psa/db');
+    return (await listInvoiceAuditHistory(ctx.db, ctx.tenantId, invoiceId))
+      .filter((entry) => entry.operation === 'invoice_tax_refreshed_external');
+  }
+
+  async function mappingFor(invoiceId: string) {
+    return ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: invoiceId }).first();
+  }
+
+  async function sentInvoiceInDrift() {
+    const exported = await exportedExternalInvoice('sent');
+    await logInvoiceEmail(exported.seeded.invoiceId, 'sent');
+    await editXeroTax(exported.externalId);
+    await runCycle();
+    await expectDriftWithAmountsIntact(exported.seeded.invoiceId, exported.before);
+    return exported;
+  }
+
+  it('T070: a draft still refreshes automatically and gets no History record', async () => {
+    const { seeded, externalId, before } = await exportedExternalInvoice('draft');
+    await editXeroTax(externalId);
+    await runCycle();
+    const after = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    expect(Number(after.tax)).toBe(250);
+    expect(Number(after.tax)).not.toBe(Number(before.tax));
+    expect((await mappingFor(seeded.invoiceId)).sync_status).toBe('synced');
+    expect(await taxHistory(seeded.invoiceId)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  for (const variant of ['never emailed', 'email failed'] as const) {
+    it(`T071: a finalized invoice the client has not received (${variant}) refreshes automatically and records "Tax updated from Xero"`, async () => {
+      const { seeded, externalId, before } = await exportedExternalInvoice('sent');
+      if (variant === 'email failed') await logInvoiceEmail(seeded.invoiceId, 'failed');
+      await editXeroTax(externalId);
+      await runCycle();
+      await runCycle(); // overlapping poll: still exactly one refresh and one record
+
+      const after = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+      expect(Number(after.tax)).toBe(250);
+      expect(Number(after.total_amount)).toBe(5250);
+      expect(after.status).toBe('sent');
+      expect((await mappingFor(seeded.invoiceId)).sync_status).toBe('synced');
+
+      const history = await taxHistory(seeded.invoiceId);
+      expect(history).toHaveLength(1);
+      expect(history[0].tax_change).toEqual({
+        adapterType: 'xero', fromTax: Number(before.tax), toTax: 250,
+        currencyCode: before.currency_code, source: 'scheduled',
+      });
+      expect(history[0].user_id).toBeNull();
+    }, HOOK_TIMEOUT);
+  }
+
+  it('T072: a sent invoice (invoice email logged) is not refreshed; it is drift with invoice_already_sent and Accept Xero tax is offered', async () => {
+    const { seeded } = await sentInvoiceInDrift();
+    const mapping = await mappingFor(seeded.invoiceId);
+    expect(mapping.sync_status).toBe('drift');
+    expect(mapping.metadata.tax_refresh_refused_reason).toBe('invoice_already_sent');
+    expect(mapping.metadata.pending_tax_refresh.lines).toHaveLength(1);
+    expect(await taxHistory(seeded.invoiceId)).toHaveLength(0);
+    const exception = await ctx.db('workflow_tasks').where({ tenant: ctx.tenantId })
+      .whereRaw("(context_data->>'alga_invoice_id') = ?", [seeded.invoiceId]).first();
+    const context = typeof exception.context_data === 'string' ? JSON.parse(exception.context_data) : exception.context_data;
+    expect(context.tax_refresh_refused_reason).toBe('invoice_already_sent');
+
+    const { getInvoiceSyncStatuses } = await import('../../../../../packages/billing/src/actions/accountingSyncActions');
+    const status = ((await getInvoiceSyncStatuses([seeded.invoiceId])) as any)[seeded.invoiceId];
+    expect(status.state).toBe('drift');
+    expect(status.pendingExternalTax).toBe(250);
+  }, HOOK_TIMEOUT);
+
+  it('T073: an overdue invoice is not refreshed; it is drift with invoice_already_sent', async () => {
+    const { seeded, externalId, before } = await exportedExternalInvoice('overdue');
+    await editXeroTax(externalId);
+    await runCycle();
+    await expectDriftWithAmountsIntact(seeded.invoiceId, before);
+    expect((await mappingFor(seeded.invoiceId)).metadata.tax_refresh_refused_reason).toBe('invoice_already_sent');
+  }, HOOK_TIMEOUT);
+
+  it('T074: Accept Xero tax applies the refresh, closes the drift and records who accepted it', async () => {
+    const { seeded, before } = await sentInvoiceInDrift();
+    const { resolveAccountingDriftAcceptTax, getInvoiceSyncStatuses } = await import(
+      '../../../../../packages/billing/src/actions/accountingSyncActions'
+    );
+    expect(await resolveAccountingDriftAcceptTax(seeded.invoiceId)).toEqual({ applied: true });
+
+    const after = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    expect(Number(after.tax)).toBe(250);
+    expect(Number(after.total_amount)).toBe(5250);
+    const mapping = await mappingFor(seeded.invoiceId);
+    expect(mapping.sync_status).toBe('synced');
+    expect(mapping.metadata.pending_tax_refresh).toBeUndefined();
+    expect(mapping.metadata.tax_refresh_refused_reason).toBeUndefined();
+    const imports = await ctx.db('external_tax_imports').where({ tenant: ctx.tenantId, invoice_id: seeded.invoiceId })
+      .whereRaw("(metadata->>'reason') = 'accepted_tax_only_refresh'");
+    expect(imports).toHaveLength(1);
+
+    const history = await taxHistory(seeded.invoiceId);
+    expect(history).toHaveLength(1);
+    expect(history[0].tax_change).toMatchObject({ adapterType: 'xero', fromTax: Number(before.tax), toTax: 250, source: 'accepted' });
+    expect(history[0].user_id).toBe(ctx.user.user_id);
+
+    const status = ((await getInvoiceSyncStatuses([seeded.invoiceId])) as any)[seeded.invoiceId];
+    expect(status.state).toBe('synced');
+    expect(status.pendingExternalTax ?? null).toBeNull();
+
+    // The next poll sees Xero's document as the baseline: no new drift or import.
+    await runCycle();
+    expect((await mappingFor(seeded.invoiceId)).sync_status).toBe('synced');
+    expect(await taxHistory(seeded.invoiceId)).toHaveLength(1);
+
+    // A second accept has nothing to apply.
+    expect(await resolveAccountingDriftAcceptTax(seeded.invoiceId)).toEqual({ applied: false, reason: 'no_pending_tax_refresh' });
+  }, HOOK_TIMEOUT);
+
+  it('T075: Accept Xero tax is refused when a payment was recorded after the drift was filed', async () => {
+    const { seeded, before } = await sentInvoiceInDrift();
+    await ctx.db('invoice_payments').insert({
+      payment_id: uuidv4(), tenant: ctx.tenantId, invoice_id: seeded.invoiceId,
+      amount: 100, payment_method: 'check', status: 'completed',
+    });
+    const { resolveAccountingDriftAcceptTax } = await import(
+      '../../../../../packages/billing/src/actions/accountingSyncActions'
+    );
+    expect(await resolveAccountingDriftAcceptTax(seeded.invoiceId)).toEqual({ applied: false, reason: 'payments_recorded' });
+    await expectDriftWithAmountsIntact(seeded.invoiceId, before);
+    expect(await taxHistory(seeded.invoiceId)).toHaveLength(0);
+    expect(await ctx.db('external_tax_imports').where({ tenant: ctx.tenantId, invoice_id: seeded.invoiceId })
+      .whereRaw("(metadata->>'reason') = 'accepted_tax_only_refresh'")).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('T076: Accept Xero tax is refused when credit was applied after the drift was filed', async () => {
+    const credit = await sentInvoiceInDrift();
+    await ctx.db('invoices').where({ invoice_id: credit.seeded.invoiceId }).update({ credit_applied: 100 });
+    const { resolveAccountingDriftAcceptTax } = await import(
+      '../../../../../packages/billing/src/actions/accountingSyncActions'
+    );
+    expect(await resolveAccountingDriftAcceptTax(credit.seeded.invoiceId)).toEqual({ applied: false, reason: 'credit_applied' });
+    expect(await taxHistory(credit.seeded.invoiceId)).toHaveLength(0);
   }, HOOK_TIMEOUT);
 });

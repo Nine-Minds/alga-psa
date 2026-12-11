@@ -16,7 +16,8 @@ import { tenantDb } from './tenantDb';
 export type InvoiceAuditOperation =
   | 'invoice_finalized'
   | 'invoice_unfinalized'
-  | 'invoice_deleted';
+  | 'invoice_deleted'
+  | 'invoice_tax_refreshed_external';
 
 export interface InvoiceAuditState {
   status: string | null;
@@ -38,7 +39,23 @@ export const INVOICE_AUDIT_OPERATIONS: InvoiceAuditOperation[] = [
   'invoice_finalized',
   'invoice_unfinalized',
   'invoice_deleted',
+  'invoice_tax_refreshed_external',
 ];
+
+/**
+ * `details.taxChange` on an `invoice_tax_refreshed_external` row: the
+ * accounting system recalculated the invoice's tax after it was finalized and
+ * Alga applied it. Amounts are in minor units of `currencyCode`.
+ */
+export interface InvoiceTaxChangeDetails {
+  /** Adapter type that supplied the tax (for example `xero`). */
+  adapterType: string;
+  fromTax: number;
+  toTax: number;
+  currencyCode: string | null;
+  /** `scheduled`: applied by the sync cycle. `accepted`: a person accepted it from drift. */
+  source: 'scheduled' | 'accepted';
+}
 
 function normalizeState(state: InvoiceAuditState): { status: string | null; finalized_at: string | null } {
   const finalizedAt = state.finalized_at;
@@ -89,6 +106,8 @@ export interface InvoiceHistoryEntry {
   invoice_number: string | null;
   before: { status: string | null; finalized_at: string | null } | null;
   after: { status: string | null; finalized_at: string | null } | null;
+  /** Present on `invoice_tax_refreshed_external` rows. */
+  tax_change: InvoiceTaxChangeDetails | null;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -144,6 +163,7 @@ export async function listInvoiceAuditHistory(
       invoice_number: details.invoiceNumber ?? null,
       before: details.before ?? null,
       after: details.after ?? null,
+      tax_change: details.taxChange ?? null,
     };
   });
 }

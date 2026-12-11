@@ -15,7 +15,7 @@ import {
 import { getInvoiceAdjustmentSnapshot, getInvoiceLineItems } from '@alga-psa/billing/actions/invoiceQueries';
 import { getActiveClientLocationsForBillingRecoverable } from '@alga-psa/billing/actions/billingClientLocationActions';
 import { getTaxRates } from '@alga-psa/billing/actions/taxRateActions';
-import { getEffectiveTaxSourceForClient } from '@alga-psa/billing/actions/taxSourceActions';
+import { getDelegatedLineTaxContext } from '@alga-psa/billing/actions/taxSourceActions';
 import type { ManualInvoiceUpdate } from '@alga-psa/billing/actions/invoiceActions'; // Import the specific type
 import type { ManualInvoiceItem as ManualInvoiceItemForAction } from '@alga-psa/billing/actions/manualInvoiceActions'; // Import and alias
 import type {
@@ -334,30 +334,38 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // Currency, region and name of the client this invoice is for: the host-provided client when
   // it matches, otherwise a by-id lookup (the picker no longer carries a tenant client list).
   const activeClientId = currentInvoiceData?.client_id || invoice?.client_id || selectedClient;
-  // Whether the client's tax is calculated by the connected accounting system;
-  // such an invoice must not label null-rate services "Non-Taxable".
-  const [clientDelegatesTax, setClientDelegatesTax] = useState(false);
+  // Whether a null-rate service line is taxed by the connected accounting
+  // system. Only an adapter that opts in (Xero) does so; for QuickBooks, CSV or
+  // no connection such a line keeps the "Non-Taxable" label, matching the
+  // charge the server persists.
+  const [lineTaxContext, setLineTaxContext] = useState({
+    clientDelegatesTax: false,
+    accountingSystemTaxesUnratedLines: false,
+  });
   useEffect(() => {
     let cancelled = false;
+    const reset = { clientDelegatesTax: false, accountingSystemTaxesUnratedLines: false };
     if (!activeClientId) {
-      setClientDelegatesTax(false);
+      setLineTaxContext(reset);
       return () => { cancelled = true; };
     }
-    getEffectiveTaxSourceForClient(activeClientId)
+    getDelegatedLineTaxContext(activeClientId)
       .then((result) => {
         if (!cancelled) {
-          setClientDelegatesTax(Boolean(result && 'taxSource' in result && result.taxSource === 'external'));
+          setLineTaxContext(result && 'accountingSystemTaxesUnratedLines' in result ? result : reset);
         }
       })
       .catch(() => {
-        if (!cancelled) setClientDelegatesTax(false);
+        if (!cancelled) setLineTaxContext(reset);
       });
     return () => { cancelled = true; };
   }, [activeClientId]);
   const invoiceDelegatesTax =
-    clientDelegatesTax ||
-    (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'pending_external' ||
-    (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'external';
+    lineTaxContext.accountingSystemTaxesUnratedLines && (
+      lineTaxContext.clientDelegatesTax ||
+      (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'pending_external' ||
+      (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'external'
+    );
   const providedMatches = Boolean(providedClient && providedClient.client_id === activeClientId);
   const { client: lookedUpClient, prime: primeLookedUpClient } = useBillingClient(
     providedMatches ? null : activeClientId,

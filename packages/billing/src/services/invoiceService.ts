@@ -27,6 +27,7 @@ import { allocateDiscountsBeforeTax, buildDiscountTaxEntities, type DiscountPool
 import { discountPoolFromInvoiceRow } from '../lib/billing/invoiceDiscountPools';
 import { getCurrentUserAsync, hasPermissionAsync, getSessionAsync, getAnalyticsAsync } from '../lib/authHelpers';
 import { buildBundleSnapshot, loadPreviousBundlePeriods, type BundleSnapshotDetailInput, type PreviousPeriodRequest } from '../lib/invoiceBundleComponents';
+import { resolveDelegatedChargeTaxPolicy } from './accountingSync/delegatedTaxPolicy';
 import { distributeExternalTaxToFixedDetails, zeroFixedDetailTaxForInvoice } from './delegatedFixedDetailTax';
 import { claimTicketChargeSources, type TicketChargeSourceClaim, type TicketChargeSourceKind } from '../lib/billing/ticketChargeClaims';
 import { BILLABLE_TICKET_MATERIAL_MODE } from '../lib/billing/ticketMaterialBilling';
@@ -679,18 +680,18 @@ export async function resolveTaxRegionCodeForRate(
 /**
  * Tax region stored on a generated charge that carries no region of its own.
  *
- * An internal-tax invoice keeps the original rule (`charge.tax_region ||
- * client.tax_region`). Only an invoice that delegates tax to the accounting
- * system prefers the client's `region_code`, whose realm-scoped mapping tells
- * the provider which tax to apply.
+ * The base rule (`charge.tax_region || client.tax_region`) applies unless the
+ * invoice delegates tax to an adapter that taxes unrated lines (Xero today; see
+ * `delegatedTaxPolicy.ts`). Only then is the client's `region_code` preferred,
+ * because that provider's realm-scoped mapping is keyed by it.
  */
 export function resolveGeneratedChargeTaxRegion(params: {
-  invoiceDelegatesTax: boolean;
+  providerTaxesUnratedLines: boolean;
   chargeTaxRegion?: string | null;
   client?: { region_code?: string | null; tax_region?: string | null } | null;
 }): string | null | undefined {
-  const { invoiceDelegatesTax, chargeTaxRegion, client } = params;
-  if (invoiceDelegatesTax) {
+  const { providerTaxesUnratedLines, chargeTaxRegion, client } = params;
+  if (providerTaxesUnratedLines) {
     return chargeTaxRegion ?? client?.region_code ?? client?.tax_region ?? null;
   }
   return chargeTaxRegion || client?.tax_region;
@@ -701,7 +702,8 @@ export type GeneratedChargeTaxTreatment = 'taxable' | 'non_taxable';
 /**
  * Derive the durable per-line tax intent for a generated (non-manual) charge.
  *
- * On an invoice that delegates tax to the accounting system, a line the engine
+ * When `providerTaxesUnratedLines` holds (the invoice delegates tax AND the
+ * active adapter opts in, Xero today; see `delegatedTaxPolicy.ts`), a line the engine
  * treats as exempt only because its service has no internal tax rate is still
  * intended taxable: the provider calculates it from its realm-scoped mapping.
  * Marking it taxable (rather than inferring exemption from the missing rate)
@@ -710,14 +712,14 @@ export type GeneratedChargeTaxTreatment = 'taxable' | 'non_taxable';
  * explicitly non-taxable configuration) or is a discount stays non_taxable.
  */
 export function deriveGeneratedChargeTaxTreatment(params: {
-  invoiceDelegatesTax: boolean;
+  providerTaxesUnratedLines: boolean;
   isTaxable?: boolean | null;
   isDiscount?: boolean | null;
   clientIsTaxExempt?: boolean | null;
   explicitlyNonTaxable?: boolean | null;
 }): GeneratedChargeTaxTreatment {
   if (params.isDiscount) return 'non_taxable';
-  if (params.invoiceDelegatesTax) {
+  if (params.providerTaxesUnratedLines) {
     if (params.clientIsTaxExempt || params.explicitlyNonTaxable) return 'non_taxable';
     return 'taxable';
   }
@@ -1174,15 +1176,17 @@ export async function persistManualInvoiceCharges(
 ): Promise<number> {
   const sourceSnapshots = await validateManualTicketSources(tx, tenant, invoiceId, client.client_id, manualItems);
   await validateManualChargeAttribution(tx, tenant, client.client_id, manualItems);
-  // Tax delegated to the accounting system means a null internal rate is a
-  // mapping to resolve, not an exemption. Read the invoice's tax source so an
+  // When the invoice delegates tax to an adapter that taxes unrated lines
+  // (Xero), a null internal rate is a mapping to resolve, not an exemption: an
   // unconfigured service line is marked taxable (resolvable by the provider)
   // rather than silently non-taxable.
   const invoiceTaxSourceRow = await tenantScopedTable(tx, tenant, 'invoices')
     .where({ invoice_id: invoiceId, tenant })
     .first('tax_source');
-  const invoiceDelegatesTax =
-    invoiceTaxSourceRow?.tax_source === 'pending_external' || invoiceTaxSourceRow?.tax_source === 'external';
+  // Only an adapter that taxes unrated lines (Xero) changes the null-rate rule;
+  // every other provider and no connection keep the internal-tax behaviour.
+  const { providerTaxesUnratedLines: manualProviderTaxesUnratedLines } =
+    await resolveDelegatedChargeTaxPolicy(tx, tenant, invoiceTaxSourceRow?.tax_source);
   // A tax-exempt client keeps its exemption under delegation: a no-rate service
   // line is then non_taxable (exported as NONE), matching generated charges
   // (deriveGeneratedChargeTaxTreatment). Read lazily, only when such a line
@@ -1291,7 +1295,7 @@ export async function persistManualInvoiceCharges(
       // line for the provider to tax via its realm-scoped mapping, so it must
       // stay taxable rather than be inferred exempt from the missing rate --
       // unless the client itself is tax exempt.
-      const providerTaxes = invoiceDelegatesTax && !(await isClientTaxExempt());
+      const providerTaxes = manualProviderTaxesUnratedLines && !(await isClientTaxExempt());
       serviceIsTaxable = providerTaxes;
       taxTreatment = providerTaxes ? 'taxable' : 'non_taxable';
       if (providerTaxes) {
@@ -1609,13 +1613,13 @@ async function persistFixedInvoiceCharges(
   const fixedInvoiceTaxSourceRow = await tenantScopedTable(tx, tenant, 'invoices')
     .where({ invoice_id: invoiceId, tenant })
     .first('tax_source');
-  const fixedInvoiceDelegatesTax =
-    fixedInvoiceTaxSourceRow?.tax_source === 'pending_external' ||
-    fixedInvoiceTaxSourceRow?.tax_source === 'external';
+  // Gated on the active adapter (Xero only): other providers keep main's rules.
+  const { providerTaxesUnratedLines: fixedProviderTaxesUnratedLines } =
+    await resolveDelegatedChargeTaxPolicy(tx, tenant, fixedInvoiceTaxSourceRow?.tax_source);
   const fixedClientTaxRegion = (client?.region_code ?? client?.tax_region ?? null) as string | null;
   const fixedTaxTreatmentFor = (charge: IFixedPriceCharge) =>
     deriveGeneratedChargeTaxTreatment({
-      invoiceDelegatesTax: fixedInvoiceDelegatesTax,
+      providerTaxesUnratedLines: fixedProviderTaxesUnratedLines,
       isTaxable: charge.is_taxable,
       isDiscount: (charge as { is_discount?: boolean | null }).is_discount,
       clientIsTaxExempt: Boolean(client?.is_tax_exempt),
@@ -1753,14 +1757,14 @@ async function persistFixedInvoiceCharges(
         // Non-delegated invoices keep the base rule: a non-ticket fixed line
         // always takes the client region. The region_code-first fallback is
         // for delegated invoices only.
-        tax_region: fixedInvoiceDelegatesTax
+        tax_region: fixedProviderTaxesUnratedLines
           ? (charge.tax_region ?? fixedClientTaxRegion)
           : (charge.ticket_fixed_fee_id ? charge.tax_region : client.tax_region),
         tax_rate: charge.tax_rate || 0, // Use rate from charge if available
         total_price: netAmount + (charge.tax_amount || 0),
         is_manual: false,
         is_discount: false,
-        is_taxable: fixedInvoiceDelegatesTax ? fixedTaxTreatmentFor(charge) === 'taxable' : charge.is_taxable,
+        is_taxable: fixedProviderTaxesUnratedLines ? fixedTaxTreatmentFor(charge) === 'taxable' : charge.is_taxable,
         tax_treatment: fixedTaxTreatmentFor(charge),
         discount_type: undefined,
         discount_percentage: undefined,
@@ -1959,7 +1963,7 @@ async function persistFixedInvoiceCharges(
       ? Number(((planTaxTotal / planNetTotal) * 100).toFixed(6))
       : 0;
     const planTaxTreatment = deriveGeneratedChargeTaxTreatment({
-      invoiceDelegatesTax: fixedInvoiceDelegatesTax,
+      providerTaxesUnratedLines: fixedProviderTaxesUnratedLines,
       isTaxable: planIsTaxable,
       isDiscount: false,
       clientIsTaxExempt: Boolean(client?.is_tax_exempt),
@@ -1977,13 +1981,13 @@ async function persistFixedInvoiceCharges(
       net_amount: planNetTotal,
       tax_amount: planTaxTotal,
       total_price: planNetTotal + planTaxTotal,
-      tax_region: fixedInvoiceDelegatesTax
+      tax_region: fixedProviderTaxesUnratedLines
         ? (planTaxRegion ?? fixedClientTaxRegion)
         : (planTaxRegion ?? client.tax_region ?? null),
       tax_rate: aggregatedTaxRate,
       is_manual: false,
       is_discount: false,
-      is_taxable: fixedInvoiceDelegatesTax ? planTaxTreatment === 'taxable' : planIsTaxable,
+      is_taxable: fixedProviderTaxesUnratedLines ? planTaxTreatment === 'taxable' : planIsTaxable,
       tax_treatment: planTaxTreatment,
       client_contract_id: planEntry.consolidatedItem.client_contract_id ?? null,
       location_id: planLocationId,
@@ -2252,12 +2256,12 @@ export async function persistInvoiceCharges(
   const invoiceTaxSourceRow = await tenantScopedTable(tx, tenant, 'invoices')
     .where({ invoice_id: invoiceId, tenant })
     .first('tax_source');
-  const invoiceDelegatesTax =
-    invoiceTaxSourceRow?.tax_source === 'pending_external' ||
-    invoiceTaxSourceRow?.tax_source === 'external';
+  // Gated on the active adapter (Xero only): other providers keep main's rules.
+  const { providerTaxesUnratedLines } =
+    await resolveDelegatedChargeTaxPolicy(tx, tenant, invoiceTaxSourceRow?.tax_source);
   const taxTreatmentFor = (charge: IBillingCharge & { is_discount?: boolean | null }) =>
     deriveGeneratedChargeTaxTreatment({
-      invoiceDelegatesTax,
+      providerTaxesUnratedLines,
       isTaxable: charge.is_taxable,
       isDiscount: charge.is_discount,
       clientIsTaxExempt: Boolean(client?.is_tax_exempt),
@@ -2363,7 +2367,7 @@ export async function persistInvoiceCharges(
       net_amount: netAmount,
       tax_amount: charge.tax_amount || 0,
       tax_region: resolveGeneratedChargeTaxRegion({
-        invoiceDelegatesTax,
+        providerTaxesUnratedLines,
         chargeTaxRegion: charge.tax_region,
         client,
       }), // Use charge region or client default
@@ -2371,7 +2375,7 @@ export async function persistInvoiceCharges(
       total_price: netAmount + (charge.tax_amount || 0), // Will be updated by tax calculation
       is_manual: false,
       is_discount: false,
-      is_taxable: invoiceDelegatesTax ? taxTreatmentFor(charge) === 'taxable' : (charge.is_taxable ?? false),
+      is_taxable: providerTaxesUnratedLines ? taxTreatmentFor(charge) === 'taxable' : (charge.is_taxable ?? false),
       tax_treatment: taxTreatmentFor(charge),
       discount_type: undefined,
       discount_percentage: undefined,

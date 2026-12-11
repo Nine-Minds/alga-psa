@@ -28,6 +28,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { getInvoicePaymentLinkAction } from '../../../actions/invoicePaymentLinkActions';
 import { voidInvoice, voidInvoiceInAlgaOnly } from '../../../actions/voidInvoiceActions';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
@@ -51,6 +53,7 @@ import {
   getInvoiceSyncOutcome,
   resolveAccountingDriftReExport,
   resolveAccountingDriftAccept,
+  resolveAccountingDriftAcceptTax,
 } from '../../../actions/accountingSyncActions';
 import { isInvoiceSyncBlockedStatus } from '../../../lib/invoiceSyncEligibility';
 
@@ -128,6 +131,11 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const [highlightedAnchor, setHighlightedAnchor] = useState<string | null>(null);
   const [syncActionLoading, setSyncActionLoading] = useState(false);
   const [syncActionFeedback, setSyncActionFeedback] = useState<{ type: 'success' | 'error' | 'warning'; message: string } | null>(null);
+  // "Accept <provider> tax" on drift the sync refused because the client already has the invoice.
+  const [acceptTaxDialogOpen, setAcceptTaxDialogOpen] = useState(false);
+  const [acceptTaxLoading, setAcceptTaxLoading] = useState(false);
+  const [externalTaxAccepted, setExternalTaxAccepted] = useState(false);
+  const { money } = useCurrencyFormat();
   const [voidDialogOpen, setVoidDialogOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
   const [voidError, setVoidError] = useState<string | null>(null);
@@ -811,6 +819,18 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   {t('invoicePreview.actions.driftReexport', { provider: syncProviderLabel, defaultValue: 'Re-export to {{provider}}' })}
                 </Button>
 
+                {syncStatus.pendingExternalTax != null && !externalTaxAccepted && (
+                  <Button
+                    id="invoice-drift-accept-tax-button"
+                    variant="default"
+                    size="sm"
+                    disabled={syncActionLoading || acceptTaxLoading}
+                    onClick={() => setAcceptTaxDialogOpen(true)}
+                  >
+                    {t('invoicePreview.actions.driftAcceptTax', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} tax' })}
+                  </Button>
+                )}
+
                 <Button
                   id="invoice-drift-accept-button"
                   variant="outline"
@@ -832,6 +852,54 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 >
                   {t('invoicePreview.actions.driftAccept', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} Version' })}
                 </Button>
+
+                <ConfirmationDialog
+                  id="invoice-drift-accept-tax-dialog"
+                  isOpen={acceptTaxDialogOpen}
+                  onClose={() => setAcceptTaxDialogOpen(false)}
+                  isConfirming={acceptTaxLoading}
+                  title={t('invoicePreview.acceptTaxDialog.title', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} tax' })}
+                  message={t('invoicePreview.acceptTaxDialog.message', {
+                    provider: syncProviderLabel,
+                    tax: money(syncStatus.pendingExternalTax ?? 0, detailedInvoiceData?.currencyCode || undefined),
+                    defaultValue: '{{provider}} calculated {{tax}} tax for this invoice. The client has already received it, so applying this tax changes the invoice total. The change is recorded in the invoice history.',
+                  })}
+                  confirmLabel={t('invoicePreview.acceptTaxDialog.confirm', { provider: syncProviderLabel, defaultValue: 'Apply {{provider}} tax' })}
+                  onConfirm={async () => {
+                    if (!invoiceId) return;
+                    setAcceptTaxLoading(true);
+                    setSyncActionFeedback(null);
+                    try {
+                      const result = await resolveAccountingDriftAcceptTax(invoiceId);
+                      if (isReturnedActionError(result)) {
+                        setSyncActionFeedback({ type: 'error', message: getErrorMessage(result) });
+                        return;
+                      }
+                      if (!result.applied) {
+                        const refusals: Record<string, string> = {
+                          payments_recorded: t('invoicePreview.syncFeedback.acceptTaxRefusedPayments', { defaultValue: 'Tax was not changed: a payment has been recorded on this invoice.' }),
+                          credit_applied: t('invoicePreview.syncFeedback.acceptTaxRefusedCredit', { defaultValue: 'Tax was not changed: credit has been applied to this invoice.' }),
+                          export_in_progress: t('invoicePreview.syncFeedback.acceptTaxRefusedExport', { defaultValue: 'Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes.' }),
+                        };
+                        setSyncActionFeedback({
+                          type: 'error',
+                          message: (result.reason && refusals[result.reason])
+                            ?? result.error
+                            ?? t('invoicePreview.syncFeedback.acceptTaxRefused', { provider: syncProviderLabel, defaultValue: 'Tax was not changed. Check the invoice in {{provider}} and try again.' }),
+                        });
+                        return;
+                      }
+                      setExternalTaxAccepted(true);
+                      setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.acceptTaxApplied', { provider: syncProviderLabel, defaultValue: '{{provider}} tax applied to this invoice.' }) });
+                      setPreviewRefreshCounter((count) => count + 1);
+                    } catch (err) {
+                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+                    } finally {
+                      setAcceptTaxLoading(false);
+                      setAcceptTaxDialogOpen(false);
+                    }
+                  }}
+                />
               </>
             )}
 

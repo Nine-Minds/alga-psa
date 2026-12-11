@@ -85,5 +85,150 @@
       "F006",
       "F013"
     ]
+  },
+  {
+    "id": "T050",
+    "description": "DB journey: a QuickBooks tenant with auto-sync on and a pending_external draft gets no event-time or scheduled export (enqueueEligibleTaxPendingDraftExports and runAccountingSyncCycle); the same draft under Xero is reconciled",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T051",
+    "description": "DB journey: a finalized (zero-total paid) invoice on a QuickBooks tenant still auto-exports on finalize as on main",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T052",
+    "description": "DB journey (QuickBooks and no connection): a delegated invoice's null-rate service line keeps main's is_taxable, tax_treatment and tax_region on the generated, fixed and manual charge paths",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T053",
+    "description": "DB journey: the Xero counterpart of T052 persists null-rate lines taxable with the client region_code",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T054",
+    "description": "DB journey: QuickBooks delegated engine fixed-plan rows equal the internal-tax rows",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T055",
+    "description": "DB journey: a QuickBooks delegated project-schedule line keeps the base region and taxability",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T056",
+    "description": "Unit: isInvoiceEligibleForAutoExport rejects a pending_external draft for QuickBooks Online/Desktop/CSV, Xero CSV and no adapter (T056-T062 in syncProducers.test.ts)",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T063",
+    "description": "UI: the manual invoice editor keeps '(Non-Taxable)' and saves non_taxable intent for a null-rate service on a QuickBooks delegated draft",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T070",
+    "description": "DB journey: a draft refreshes automatically with no History record",
+    "implemented": true,
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T071",
+    "description": "DB journey: a finalized invoice never emailed (or whose email failed) refreshes automatically once and records invoice_tax_refreshed_external with from/to tax",
+    "implemented": true,
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T072",
+    "description": "DB journey: a sent invoice (invoice email logged) is drift with invoice_already_sent, keeps its amounts, and reports pendingExternalTax",
+    "implemented": true,
+    "featureIds": [
+      "F023",
+      "F024"
+    ]
+  },
+  {
+    "id": "T073",
+    "description": "DB journey: an overdue invoice is drift with invoice_already_sent",
+    "implemented": true,
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T074",
+    "description": "DB journey: Accept Xero tax applies the refresh, closes drift, records the accepting user, and the next poll is quiet",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T075",
+    "description": "DB journey: Accept Xero tax is refused (payments_recorded) when a payment was recorded after the drift was filed",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T076",
+    "description": "DB journey: Accept Xero tax is refused (credit_applied) when credit was applied after the drift was filed",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T077",
+    "description": "UI: InvoicePreviewPanel shows 'Accept Xero tax' only for drift with a pending tax change (T077, T077b)",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T078",
+    "description": "UI: Accept Xero tax confirms first, then applies and reports success (T078); refusals are shown in translated copy (T079)",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T080",
+    "description": "UI: InvoiceHistorySection shows 'Tax updated from Xero: $X → $Y' in the invoice currency (T080, T080b)",
+    "implemented": true,
+    "featureIds": [
+      "F023"
+    ]
   }
 ]

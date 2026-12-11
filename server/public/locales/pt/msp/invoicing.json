@@ -872,7 +872,8 @@
       "viewInQbo": "Ver em QuickBooks",
       "voidInvoice": "Anular fatura",
       "delegateTax": "Usar o imposto do sistema contábil",
-      "viewInXero": "Ver no Xero"
+      "viewInXero": "Ver no Xero",
+      "driftAcceptTax": "Aceitar imposto do {{provider}}"
     },
     "loading": "Carregando visualização...",
     "empty": "Selecione uma fatura para visualizar",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reaberta",
-        "invoice_deleted": "Excluída"
+        "invoice_deleted": "Excluída",
+        "invoice_tax_refreshed_external": "Imposto atualizado"
       },
       "change": "{{from}} → {{to}}",
-      "none": "nenhum"
+      "none": "nenhum",
+      "taxUpdated": "Imposto atualizado a partir do {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "sistema contabilístico"
     },
     "syncFeedback": {
       "synced": "Fatura sincronizada com {{provider}}.",
@@ -941,7 +945,12 @@
       "cycleFailed": "Falha na sincronização com {{provider}}: {{reason}} A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização.",
       "cycleFailedNoReason": "Falha na sincronização com {{provider}}. A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização.",
       "driftReexportQueued": "Reexportação para {{provider}} na fila.",
-      "driftAccepted": "Versão {{provider}} aceita."
+      "driftAccepted": "Versão {{provider}} aceita.",
+      "acceptTaxApplied": "Imposto do {{provider}} aplicado a esta fatura.",
+      "acceptTaxRefused": "O imposto não foi alterado. Verifique a fatura no {{provider}} e tente novamente.",
+      "acceptTaxRefusedPayments": "O imposto não foi alterado: existe um pagamento registado nesta fatura.",
+      "acceptTaxRefusedCredit": "O imposto não foi alterado: foi aplicado crédito a esta fatura.",
+      "acceptTaxRefusedExport": "O imposto não foi alterado: está em curso uma exportação contabilística desta fatura. Tente novamente quando terminar."
     },
     "paymentLink": {
       "copy": "Copiar link de pagamento",
@@ -959,6 +968,11 @@
         "no-public-origin": "Não há um endereço web público configurado para o portal do cliente, por isso não é possível criar um link de pagamento.",
         "link-unavailable": "Não foi possível criar o link de pagamento agora. Tente novamente."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Aceitar imposto do {{provider}}",
+      "message": "O {{provider}} calculou {{tax}} de imposto para esta fatura. O cliente já a recebeu, portanto aplicar este imposto altera o total da fatura. A alteração fica registada no histórico da fatura.",
+      "confirm": "Aplicar imposto do {{provider}}"
     }
   },
   "templateEditor": {

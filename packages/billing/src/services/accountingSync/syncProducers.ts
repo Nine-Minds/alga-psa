@@ -4,7 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { getAccountingSyncSettings } from './accountingSyncSettings';
 import { SyncOperationsRepository } from './syncOperationsRepository';
-import { ADAPTER_EXPORT_CAPABILITIES } from '../../adapters/accounting/registry';
+import { ADAPTER_EXPORT_CAPABILITIES, adapterAutoExportsTaxPendingDrafts } from '../../adapters/accounting/registry';
 import { resolveConnectedAccountingIntegration } from './connectedAccountingIntegration';
 
 /**
@@ -62,36 +62,49 @@ export interface InvoiceAutoExportSettings {
   autoSyncStartDate: string | null;
 }
 
-/** Statuses that must never be auto-exported regardless of tax source. */
+/**
+ * Statuses that block the delegated-tax triggers (draft ready, tax-source
+ * switch). The finalize trigger does not consult them: it keeps main's rule.
+ */
 const BLOCKED_INVOICE_STATUSES = new Set(['cancelled', 'void', 'voided', 'paid']);
 
 /**
  * One eligibility rule shared by event-time enqueue and scheduled
- * reconciliation. Covers finalized documents AND drafts awaiting external tax
- * (the delegated-tax lifecycle), while excluding prepayments, blocked states,
- * and pre-cutoff documents.
+ * reconciliation, evaluated for the adapter the export would go to.
+ *
+ * - A finalized (non-draft) document follows main's rule for every provider:
+ *   auto-sync on, not a prepayment, on or after the go-live cutoff.
+ * - A draft is eligible only when it awaits the provider's tax calculation
+ *   (`tax_source = 'pending_external'`) AND the adapter opts in via
+ *   `autoExportsTaxPendingDrafts` (Xero today). A plain internal draft, or a
+ *   delegated draft for any other provider, must be finalized first.
  */
 export function isInvoiceEligibleForAutoExport(
   candidate: InvoiceAutoExportCandidate,
   settings: InvoiceAutoExportSettings,
+  adapterType: string | null | undefined,
   now: Date = new Date()
+): boolean {
+  if (!passesBaseAutoExportRule(candidate, settings, now)) {
+    return false;
+  }
+  if ((candidate.status ?? '').toLowerCase() === 'draft') {
+    return candidate.tax_source === 'pending_external' && adapterAutoExportsTaxPendingDrafts(adapterType);
+  }
+  return true;
+}
+
+/** Main's adapter-independent rule: auto-sync on, not a prepayment, not pre-cutoff. */
+function passesBaseAutoExportRule(
+  candidate: InvoiceAutoExportCandidate,
+  settings: InvoiceAutoExportSettings,
+  now: Date
 ): boolean {
   if (!settings.autoSyncEnabled) {
     return false;
   }
 
-  const invoiceType = candidate.invoice_type ?? null;
-  if (invoiceType === 'prepayment') {
-    return false;
-  }
-
-  const status = (candidate.status ?? '').toLowerCase();
-  if (BLOCKED_INVOICE_STATUSES.has(status)) {
-    return false;
-  }
-  // A draft only auto-exports when it is a delegated-tax draft awaiting the
-  // provider's calculation. A plain internal draft must be finalized first.
-  if (status === 'draft' && candidate.tax_source !== 'pending_external') {
+  if ((candidate.invoice_type ?? null) === 'prepayment') {
     return false;
   }
 
@@ -115,20 +128,27 @@ function invoiceExportOperation(invoiceType: string | null | undefined): 'export
   return invoiceType === 'credit_note' ? 'export_credit_memo' : 'export_invoice';
 }
 
-interface AutoExportTarget {
-  adapterType: string;
-  targetRealm: string;
-}
+/**
+ * What made the invoice ready for export.
+ * - `finalize`: the invoice was finalized. Main's rule, unchanged for every
+ *   provider.
+ * - `tax_pending`: a delegated-tax event (draft generated or created, tax source
+ *   switched to delegation). Delegated-tax behaviour, so it only enqueues for an
+ *   adapter with `autoExportsTaxPendingDrafts`, only for a `pending_external`
+ *   invoice, and never for a blocked status.
+ */
+export type InvoiceAutoExportTrigger = 'finalize' | 'tax_pending';
 
 async function enqueueInvoiceAutoExportInternal(
   knex: Knex,
   tenantId: string,
   invoiceId: string,
-  options: { target?: AutoExportTarget } = {}
+  options: { trigger?: InvoiceAutoExportTrigger } = {}
 ): Promise<boolean> {
   if (!isEnterpriseEdition()) {
     return false;
   }
+  const trigger = options.trigger ?? 'finalize';
 
   const settings = await getAccountingSyncSettings(knex, tenantId);
   if (!settings.autoSyncEnabled) {
@@ -139,19 +159,35 @@ async function enqueueInvoiceAutoExportInternal(
     .where({ invoice_id: invoiceId })
     .select('invoice_type', 'invoice_date', 'status', 'tax_source')
     .first();
+  // Mirrors main: a missing row routes as a standard invoice export.
+  const candidate: InvoiceAutoExportCandidate = invoiceRow ?? {};
 
-  if (!invoiceRow || !isInvoiceEligibleForAutoExport(invoiceRow, settings)) {
-    return false;
-  }
-
-  const operation = invoiceExportOperation(invoiceRow.invoice_type);
-  if (!operation) {
+  if (candidate.invoice_type === 'prepayment') {
     logger.debug('[accountingSync] Skipping prepayment invoice auto-export', { tenantId, invoiceId });
     return false;
   }
+  if (trigger === 'tax_pending') {
+    if (candidate.tax_source !== 'pending_external') return false;
+    if (BLOCKED_INVOICE_STATUSES.has((candidate.status ?? '').toLowerCase())) return false;
+  }
+  // Adapter-independent checks first, so a pre-cutoff document short-circuits
+  // without any realm work (as on main). The draft rule needs the adapter.
+  if (!passesBaseAutoExportRule(candidate, settings, new Date())) {
+    return false;
+  }
 
-  const integration = options.target ?? await resolveConnectedAccountingIntegration(knex, tenantId);
+  const operation = invoiceExportOperation(candidate.invoice_type) ?? 'export_invoice';
+
+  const integration = await resolveConnectedAccountingIntegration(knex, tenantId);
   if (!integration) {
+    return false;
+  }
+  // The finalize trigger is main's rule verbatim (no status or adapter check).
+  // Only the delegated-tax trigger consults the adapter's capability.
+  if (trigger === 'tax_pending' && !isInvoiceEligibleForAutoExport(candidate, settings, integration.adapterType)) {
+    return false;
+  }
+  if (trigger === 'tax_pending' && !adapterAutoExportsTaxPendingDrafts(integration.adapterType)) {
     return false;
   }
 
@@ -169,17 +205,19 @@ async function enqueueInvoiceAutoExportInternal(
     invoiceId,
     adapterType: integration.adapterType,
     targetRealm: integration.targetRealm,
-    operation
+    operation,
+    trigger
   });
 
   return true;
 }
 
 /**
- * Auto-export on finalize (and any event that makes a delegated-tax draft
- * ready): enqueue the invoice for the next sync cycle when the tenant has a
- * connected realm, auto-sync on, and the invoice is on or after the go-live
- * cutoff.
+ * Auto-export on finalize (`trigger: 'finalize'`, the default) or on a
+ * delegated-tax event that makes an invoice ready for the provider's tax
+ * calculation (`trigger: 'tax_pending'`, Xero only): enqueue the invoice for the
+ * next sync cycle when the tenant has a connected realm, auto-sync on, and the
+ * invoice is on or after the go-live cutoff.
  *
  * Routing by invoice_type:
  *   - 'credit_note'  → export_credit_memo
@@ -189,10 +227,11 @@ async function enqueueInvoiceAutoExportInternal(
 export async function enqueueInvoiceAutoExport(
   knex: Knex,
   tenantId: string,
-  invoiceId: string
+  invoiceId: string,
+  options: { trigger?: InvoiceAutoExportTrigger } = {}
 ): Promise<void> {
   try {
-    await enqueueInvoiceAutoExportInternal(knex, tenantId, invoiceId);
+    await enqueueInvoiceAutoExportInternal(knex, tenantId, invoiceId, options);
   } catch (error) {
     logger.warn('[accountingSync] Failed to queue invoice auto-export (finalize unaffected)', {
       tenantId,
@@ -229,6 +268,11 @@ export async function enqueueEligibleTaxPendingDraftExports(
     if (!isEnterpriseEdition()) {
       return 0;
     }
+    // Delegated-tax draft export is opt-in per adapter (Xero today). Any other
+    // provider's cycle never reconciles drafts, and pays no reads for it.
+    if (!adapterAutoExportsTaxPendingDrafts(adapterType)) {
+      return 0;
+    }
     const settings = await getAccountingSyncSettings(knex, tenantId);
     if (!settings.autoSyncEnabled) {
       return 0;
@@ -244,7 +288,7 @@ export async function enqueueEligibleTaxPendingDraftExports(
       .limit(200);
 
     const eligible = candidates.filter((row) => {
-      if (!isInvoiceEligibleForAutoExport(row, settings)) return false;
+      if (!isInvoiceEligibleForAutoExport(row, settings, adapterType)) return false;
       // Editing in progress: a recently touched draft waits for the next cycle.
       const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : null;
       if (updatedAt !== null && Number.isFinite(updatedAt) && updatedAt > quietBefore) {

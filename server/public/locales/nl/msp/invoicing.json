@@ -872,7 +872,8 @@
       "viewInQbo": "Bekijken in QuickBooks",
       "voidInvoice": "Factuur ongeldig maken",
       "delegateTax": "Belasting uit het boekhoudsysteem gebruiken",
-      "viewInXero": "Bekijken in Xero"
+      "viewInXero": "Bekijken in Xero",
+      "driftAcceptTax": "Belasting van {{provider}} accepteren"
     },
     "loading": "Voorbeeld laden...",
     "empty": "Selecteer een factuur waarvan u een voorbeeld wilt bekijken",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Definitief gemaakt",
         "invoice_unfinalized": "Heropend",
-        "invoice_deleted": "Verwijderd"
+        "invoice_deleted": "Verwijderd",
+        "invoice_tax_refreshed_external": "Belasting bijgewerkt"
       },
       "change": "{{from}} → {{to}}",
-      "none": "geen"
+      "none": "geen",
+      "taxUpdated": "Belasting bijgewerkt vanuit {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "boekhoudsysteem"
     },
     "syncFeedback": {
       "synced": "Factuur gesynchroniseerd met {{provider}}.",
@@ -941,7 +945,12 @@
       "cycleFailed": "Synchronisatie met {{provider}} mislukt: {{reason}} De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
       "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
       "driftReexportQueued": "Herexport naar {{provider}} in de wachtrij geplaatst.",
-      "driftAccepted": "{{provider}}-versie geaccepteerd."
+      "driftAccepted": "{{provider}}-versie geaccepteerd.",
+      "acceptTaxApplied": "Belasting van {{provider}} toegepast op deze factuur.",
+      "acceptTaxRefused": "De belasting is niet gewijzigd. Controleer de factuur in {{provider}} en probeer het opnieuw.",
+      "acceptTaxRefusedPayments": "De belasting is niet gewijzigd: er is een betaling geregistreerd op deze factuur.",
+      "acceptTaxRefusedCredit": "De belasting is niet gewijzigd: er is tegoed toegepast op deze factuur.",
+      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is."
     },
     "paymentLink": {
       "copy": "Betaallink kopiëren",
@@ -959,6 +968,11 @@
         "no-public-origin": "Er is geen openbaar webadres ingesteld voor het klantenportaal, dus er kan geen betaallink worden gemaakt.",
         "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Belasting van {{provider}} accepteren",
+      "message": "{{provider}} heeft {{tax}} belasting berekend voor deze factuur. De klant heeft de factuur al ontvangen, dus het toepassen van deze belasting wijzigt het factuurtotaal. De wijziging wordt vastgelegd in de factuurgeschiedenis.",
+      "confirm": "Belasting van {{provider}} toepassen"
     }
   },
   "templateEditor": {

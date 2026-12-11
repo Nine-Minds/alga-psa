@@ -872,7 +872,8 @@
       "viewInQbo": "In QuickBooks anzeigen",
       "voidInvoice": "Rechnung stornieren",
       "delegateTax": "Steuer aus dem Buchhaltungssystem verwenden",
-      "viewInXero": "In Xero anzeigen"
+      "viewInXero": "In Xero anzeigen",
+      "driftAcceptTax": "{{provider}}-Steuer übernehmen"
     },
     "loading": "Vorschau wird geladen...",
     "empty": "Wählen Sie eine Rechnung zur Vorschau aus",
@@ -919,10 +920,13 @@
       "ops": {
         "invoice_finalized": "Abgeschlossen",
         "invoice_unfinalized": "Wieder geöffnet",
-        "invoice_deleted": "Gelöscht"
+        "invoice_deleted": "Gelöscht",
+        "invoice_tax_refreshed_external": "Steuer aktualisiert"
       },
       "change": "{{from}} → {{to}}",
-      "none": "keine"
+      "none": "keine",
+      "taxUpdated": "Steuer aus {{provider}} aktualisiert: {{from}} → {{to}}",
+      "accountingSystem": "Buchhaltungssystem"
     },
     "syncFeedback": {
       "synced": "Rechnung mit {{provider}} synchronisiert.",
@@ -941,7 +945,12 @@
       "cycleFailed": "{{provider}}-Synchronisierung fehlgeschlagen: {{reason}} Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
       "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
       "driftReexportQueued": "Erneuter Export nach {{provider}} in die Warteschlange gestellt.",
-      "driftAccepted": "{{provider}}-Version übernommen."
+      "driftAccepted": "{{provider}}-Version übernommen.",
+      "acceptTaxApplied": "{{provider}}-Steuer auf diese Rechnung angewendet.",
+      "acceptTaxRefused": "Die Steuer wurde nicht geändert. Prüfen Sie die Rechnung in {{provider}} und versuchen Sie es erneut.",
+      "acceptTaxRefusedPayments": "Die Steuer wurde nicht geändert: Für diese Rechnung ist eine Zahlung erfasst.",
+      "acceptTaxRefusedCredit": "Die Steuer wurde nicht geändert: Auf diese Rechnung wurde Guthaben angewendet.",
+      "acceptTaxRefusedExport": "Die Steuer wurde nicht geändert: Ein Buchhaltungsexport dieser Rechnung läuft. Versuchen Sie es nach dessen Abschluss erneut."
     },
     "paymentLink": {
       "copy": "Zahlungslink kopieren",
@@ -959,6 +968,11 @@
         "no-public-origin": "Für das Kundenportal ist keine öffentliche Webadresse konfiguriert, daher kann kein Zahlungslink erstellt werden.",
         "link-unavailable": "Der Zahlungslink konnte gerade nicht erstellt werden. Bitte versuchen Sie es erneut."
       }
+    },
+    "acceptTaxDialog": {
+      "title": "{{provider}}-Steuer übernehmen",
+      "message": "{{provider}} hat für diese Rechnung {{tax}} Steuer berechnet. Der Kunde hat die Rechnung bereits erhalten, daher ändert sich durch die Übernahme der Rechnungsbetrag. Die Änderung wird im Rechnungsverlauf festgehalten.",
+      "confirm": "{{provider}}-Steuer anwenden"
     }
   },
   "templateEditor": {

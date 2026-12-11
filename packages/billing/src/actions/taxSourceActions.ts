@@ -79,6 +79,44 @@ export const getEffectiveTaxSourceForClient = withAuth(async (
 });
 
 /**
+ * What the invoice line editor needs to label a line with no internal tax
+ * rate on a delegated invoice.
+ *
+ * `accountingSystemTaxesUnratedLines` is true only when the tenant's active
+ * accounting adapter opts in via `taxesUnratedDelegatedLines` (Xero today; see
+ * `adapters/accounting/registry.ts`). It mirrors the server-side charge rule in
+ * `services/accountingSync/delegatedTaxPolicy.ts`, so the editor never shows
+ * "Set by accounting system" for a provider (QuickBooks, CSV) or no connection
+ * whose charges keep the internal-tax rules.
+ */
+export interface DelegatedLineTaxContext {
+  clientDelegatesTax: boolean;
+  accountingSystemTaxesUnratedLines: boolean;
+}
+
+export const getDelegatedLineTaxContext = withAuth(async (
+  _user,
+  { tenant },
+  clientId: string
+): Promise<DelegatedLineTaxContext | TaxSourceActionError> => {
+  if (!await hasPermission(_user, 'billing', 'read')) {
+    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  }
+  if (!tenant) {
+    return { clientDelegatesTax: false, accountingSystemTaxesUnratedLines: false };
+  }
+  const source = await getEffectiveTaxSourceForClient(clientId);
+  const clientDelegatesTax =
+    !isActionMessageError(source) && !isActionPermissionError(source) && source.taxSource === 'external';
+  const { knex } = await createTenantKnex();
+  const { activeAdapterTaxesUnratedLines } = await import('../services/accountingSync/delegatedTaxPolicy');
+  return {
+    clientDelegatesTax,
+    accountingSystemTaxesUnratedLines: await activeAdapterTaxesUnratedLines(knex, tenant),
+  };
+});
+
+/**
  * Determine if an invoice should use external tax delegation.
  * This should be called during invoice creation to set the initial tax_source.
  */
@@ -342,7 +380,7 @@ export const updateInvoiceTaxSource = withAuth(async (
   // cycle exports it. Lazy import avoids an action-initialization module cycle.
   if (result.success && newTaxSource === 'pending_external') {
     const { enqueueInvoiceAutoExport } = await import('../services/accountingSync/syncProducers');
-    await enqueueInvoiceAutoExport(knex, tenant, invoiceId);
+    await enqueueInvoiceAutoExport(knex, tenant, invoiceId, { trigger: 'tax_pending' });
   }
 
   return result;

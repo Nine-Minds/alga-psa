@@ -128,6 +128,8 @@ export default defineConfig({
       'src/actions/accountingSyncActions.erroredOps.test.ts',
       'src/services/accountingSync/syncOperationsRepository.listErrored.test.ts',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoiceHistorySection.taxChange.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncFailed.test.tsx',
       'src/components/invoices/InvoiceSyncColumnHeader.test.tsx',
       'src/services/invoiceService.deriveTaxTreatment.test.ts',
