@@ -231,9 +231,11 @@ describe('mapYeastarCallState (30011)', () => {
     });
     expect(mapYeastarCallState(outbound('RING'), CONFIG)).toEqual([]);
     expect(mapYeastarCallState(outbound('ALERT'), CONFIG)).toEqual([]);
-    // Clearing a card still passes: `ended` only dismisses one.
-    expect(mapYeastarCallState(outbound('BYE'), CONFIG).map((event) => event.kind)).toEqual(['ended']);
-    expect(mapYeastarCallState(outbound('ANSWER'), CONFIG).map((event) => event.kind)).toEqual(['connected']);
+    // No state of an outbound call raises a card: now that the card stays up
+    // through `connected`, an answered click-to-call would otherwise put a
+    // nameless in-call card on the dialling technician's own screen.
+    expect(mapYeastarCallState(outbound('BYE'), CONFIG)).toEqual([]);
+    expect(mapYeastarCallState(outbound('ANSWER'), CONFIG)).toEqual([]);
   });
 
   it('T008: every mapped extension in a ringing group gets its own event', () => {

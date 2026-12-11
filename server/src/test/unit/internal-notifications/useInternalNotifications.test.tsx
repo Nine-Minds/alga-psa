@@ -316,3 +316,45 @@ it('keeps polling on a temporary token outage and stops when the retry confirms 
     expect(mocks.fetch).toHaveBeenCalledTimes(requestsAfterDenial);
   } finally { vi.useRealTimers(); }
 });
+
+it('stores the call cards from the owning surface only, so a bell that heard the same ring cannot erase typed notes', async () => {
+  // Both instances receive every signal, and a `storage` event never fires in
+  // the document that wrote it — so a second writer is a silent data loss.
+  const storageKey = `alga.telephony.incomingCalls.${tenant}.${userId}`;
+  window.localStorage.clear();
+  const bell = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+  const surface = renderSessionHook(() => useInternalNotifications({
+    tenant, userId, limit: 1, enablePolling: false, enableInbox: false, ownsCallCards: true,
+  }));
+  await waitFor(() => expect(surface.result.current.isConnected).toBe(true));
+
+  const call = { callId: 'call-1', participantId: 'p-1', dn: '101', provider: 'yeastar', number: '+15551234567', contact: null };
+  const signal = (event: string, callId = call.callId) => act(async () => {
+    mocks.providers[0].options.onStateless({
+      payload: JSON.stringify({
+        type: 'telephony.incoming_call',
+        entry: { event, call: { ...call, callId }, receivedAt: new Date().toISOString() },
+      }),
+    });
+  });
+
+  await signal('ringing');
+  await signal('connected');
+  act(() => { surface.result.current.setIncomingCallNotes('yeastar|call-1', 'printer is jammed'); });
+  expect(JSON.parse(window.localStorage.getItem(storageKey)!).cards[0].notes).toBe('printer is jammed');
+
+  // The bell reduces the same signals in its own state; nothing it does reaches
+  // the store, so the notes survive a second call arriving.
+  expect(bell.result.current.incomingCall).toMatchObject({ event: 'connected' });
+  await signal('ringing', 'call-2');
+  const stored = JSON.parse(window.localStorage.getItem(storageKey)!).cards;
+  expect(stored.find((card: { key: string }) => card.key === 'yeastar|call-1').notes).toBe('printer is jammed');
+  expect(stored).toHaveLength(2);
+
+  // And dismissing on the surface really removes it rather than letting a stale
+  // copy write it back.
+  act(() => { surface.result.current.dismissIncomingCall('yeastar|call-1'); });
+  expect(JSON.parse(window.localStorage.getItem(storageKey)!).cards.map((card: { key: string }) => card.key))
+    .toEqual(['yeastar|call-2']);
+  window.localStorage.clear();
+});

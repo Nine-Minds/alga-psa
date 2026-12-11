@@ -142,10 +142,24 @@ describe('reduceIncomingCalls', () => {
     expect(reduceIncomingCalls([], 'nope', now)).toEqual([]);
   });
 
-  it('shows a call that connects without a ring having arrived', () => {
+  it('shows a call that connects without a ring having arrived, when it says who is calling', () => {
     const cards = reduceIncomingCalls([], event('connected'), now);
     expect(cards).toHaveLength(1);
     expect(cards[0].state).toBe('connected');
+  });
+
+  it('raises no card for a connect that names nobody (an outgoing call answered)', () => {
+    // A provider suppresses the ring for the extension that dialled, and a
+    // non-ringing payload carries identity only — so a bare `connected` here is
+    // the technician's own call, not an incoming one.
+    const bare = {
+      event: 'connected' as const,
+      call: { callId: 'call-out', participantId: 'call-out', dn: '1000', provider: 'yeastar' },
+      receivedAt: '2026-09-15T10:00:20.000Z',
+    };
+    expect(reduceIncomingCalls([], bare, now)).toEqual([]);
+    // And its `ended` finds nothing to close, which is also a no-op.
+    expect(reduceIncomingCalls([], { ...bare, event: 'ended' as const }, now)).toEqual([]);
   });
 });
 

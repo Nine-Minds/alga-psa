@@ -189,11 +189,15 @@ export function IncomingCallCard({
   return (
     <Card
       id={`${idPrefix}-card`}
-      role="status"
-      aria-live="polite"
+      role="region"
       aria-label={`${stateLabel}: ${callerName ?? call.number ?? ''}`}
       className="pointer-events-auto w-[calc(100vw-2rem)] max-w-sm p-4 shadow-xl"
     >
+      {/* The announcement is its own small live region: a live region around
+          the whole card would re-read every field each second the timer ticks. */}
+      <p id={`${idPrefix}-announcement`} role="status" className="sr-only">
+        {`${stateLabel}: ${callerName ?? call.number ?? ''}`}
+      </p>
       <div className="flex items-start gap-3">
         <span
           className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white ${
@@ -489,11 +493,18 @@ export function IncomingCallCard({
           ) : (
             <>
               {client && !restricted && (
-                <Button id={`${idPrefix}-open-client`} variant="outline" size="sm" asChild>
-                  <Link href={`/msp/clients/${client.id}`}>
-                    {t('telephony.incomingCall.openClient', { defaultValue: 'Open client' })}
-                  </Link>
-                </Button>
+                <>
+                  <Button id={`${idPrefix}-open-client`} variant="outline" size="sm" asChild>
+                    <Link href={`/msp/clients/${client.id}`}>
+                      {t('telephony.incomingCall.openClient', { defaultValue: 'Open client' })}
+                    </Link>
+                  </Button>
+                  {/* A known client with no contact is still a call worth a
+                      ticket: the quick screen takes a client-only prefill. */}
+                  <Button id={`${idPrefix}-new-ticket`} size="sm" disabled={busy} onClick={() => onNewTicket(entry)}>
+                    {t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
+                  </Button>
+                </>
               )}
               {/* A restricted match, or an ambiguous number, is a contact that
                   already exists: offering "Create contact" there would mint a

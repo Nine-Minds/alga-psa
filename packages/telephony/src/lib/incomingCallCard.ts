@@ -69,6 +69,11 @@ function hasNotes(entry: IncomingCallCardEntry): boolean {
   return entry.notes.trim().length > 0;
 }
 
+/** Whether a payload says anything about who is on the other end. */
+function hasCallerContext(call: IncomingCallPayload): boolean {
+  return Boolean(call.number || call.numberE164 || call.callerName || call.contact || call.client);
+}
+
 function newCard(entry: IncomingCallEntry, state: IncomingCallCardState, now: number): IncomingCallCardEntry {
   const stamp = new Date(now).toISOString();
   return {
@@ -123,8 +128,14 @@ export function reduceIncomingCalls(
 
   if (entry.event === 'connected') {
     if (!existing) {
-      // Connected without a ring (reconnect mid-call): still show the card.
-      return capCards([...current, newCard(entry, 'connected', now)]);
+      // Connected without a ring is either a reconnect mid-call or a call this
+      // user placed: a provider only suppresses the ring for the extension that
+      // dialled. The caller's context is the difference — a `connected` that
+      // carries one is a call to show, one carrying only identity would be a
+      // nameless card for the technician's own outgoing call.
+      return hasCallerContext(entry.call)
+        ? capCards([...current, newCard(entry, 'connected', now)])
+        : (current as IncomingCallCardEntry[]);
     }
     if (existing.state !== 'ringing') {
       return current as IncomingCallCardEntry[];

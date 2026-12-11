@@ -62,6 +62,9 @@ export function QuickCallPartyPicker({
         direction,
         contactId: party.contactId ?? null,
         clientId: party.clientId ?? null,
+        // Picking the caller is the technician taking this call on, so the
+        // screen they land on claims it — unlike merely opening the link.
+        claim: true,
       }),
     );
   };

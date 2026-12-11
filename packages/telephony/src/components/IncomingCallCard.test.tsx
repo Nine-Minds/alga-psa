@@ -149,6 +149,20 @@ describe('IncomingCallCard', () => {
     expect(onCreateContact).toHaveBeenCalledWith(unknown);
   });
 
+  it('offers a ticket for a call matched to a client with no contact', () => {
+    // The quick screen takes a client-only prefill, so a known client calling
+    // from a number no contact owns is still one click from a ticket.
+    const clientOnly: IncomingCallPayload = {
+      ...unknown,
+      matchStatus: 'matched',
+      client: { id: 'cl-9', name: 'Emerald City IT' },
+    };
+    const { onNewTicket } = renderCard(clientOnly);
+    expect(document.getElementById('incoming-call-open-client')).toBeTruthy();
+    fireEvent.click(document.getElementById('incoming-call-new-ticket')!);
+    expect(onNewTicket).toHaveBeenCalledWith(expect.objectContaining({ call: clientOnly }));
+  });
+
   it('T229: Answer shows only when the PBX grants direct control and an answer handler exists', () => {
     const onAnswer = vi.fn();
     const { unmount } = renderCard({ ...matched, directControl: true }, { onAnswer });
@@ -414,7 +428,13 @@ describe('IncomingCallCard', () => {
   it('T063: is a non-modal surface whose buttons all carry kebab-case ids', () => {
     renderCard(matched);
     const card = document.getElementById('incoming-call-card')!;
-    expect(card.getAttribute('role')).toBe('status');
+    // A landmark, with one small live region inside it: a live region around
+    // the whole card would re-announce every field each second of the call.
+    expect(card.getAttribute('role')).toBe('region');
+    expect(card.getAttribute('aria-label')).toContain('Ada Lovelace');
+    const announcement = document.getElementById('incoming-call-announcement')!;
+    expect(announcement.getAttribute('role')).toBe('status');
+    expect(announcement.className).toContain('sr-only');
     expect(card.getAttribute('aria-modal')).toBeNull();
 
     const buttons = Array.from(card.querySelectorAll('button, a'));

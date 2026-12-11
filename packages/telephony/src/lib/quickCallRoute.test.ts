@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildQuickCallHref,
+  quickCallClaimsOnOpen,
   MAX_CALL_NUMBER_LENGTH,
   parseQuickCallDirection,
   parseQuickCallNumber,
@@ -64,6 +65,19 @@ describe('buildQuickCallHref', () => {
     expect(buildQuickCallHref({ number: '+15551234567', callId: 'c 1', provider: 'yeastar' }))
       .toBe('/msp/call?number=%2B15551234567&callId=c+1&provider=yeastar');
     expect(buildQuickCallHref()).toBe('/msp/call');
+  });
+});
+
+describe('quickCallClaimsOnOpen', () => {
+  it('is true only for the card’s own "New ticket", which is what claims the call', () => {
+    // The template pasted into a softphone carries no `claim`, so opening it
+    // creates nothing at all — not even a claim row.
+    expect(quickCallClaimsOnOpen(buildQuickCallHref({ number: '+15551234567' }).includes('claim=') ? '1' : null))
+      .toBe(false);
+    const fromCard = new URL(`https://example.test${buildQuickCallHref({ number: '+1', claim: true })}`);
+    expect(quickCallClaimsOnOpen(fromCard.searchParams.get('claim'))).toBe(true);
+    expect(quickCallClaimsOnOpen('yes')).toBe(false);
+    expect(quickCallClaimsOnOpen(undefined)).toBe(false);
   });
 });
 

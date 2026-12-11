@@ -73,6 +73,12 @@ export interface BuildQuickCallHrefInput {
   direction?: QuickCallDirection | null;
   contactId?: string | null;
   clientId?: string | null;
+  /**
+   * Set when the technician asked for this screen (the card's "New ticket"),
+   * which claims the call at once. A link a phone system opens never carries
+   * it: opening a link must create nothing.
+   */
+  claim?: boolean;
 }
 
 export function buildQuickCallHref(input: BuildQuickCallHrefInput = {}): string {
@@ -83,8 +89,20 @@ export function buildQuickCallHref(input: BuildQuickCallHrefInput = {}): string 
   if (input.direction) params.set('direction', input.direction);
   if (input.contactId) params.set('contactId', input.contactId);
   if (input.clientId) params.set('clientId', input.clientId);
+  if (input.claim) params.set('claim', '1');
   const query = params.toString();
   return query ? `${QUICK_CALL_PATH}?${query}` : QUICK_CALL_PATH;
+}
+
+/**
+ * Whether opening the screen claims the call straight away.
+ *
+ * Only the card's own "New ticket" does: that click is the technician saying
+ * they are writing this one. Everything else — including a crafted URL — waits
+ * for them to touch the form, so a GET writes nothing.
+ */
+export function quickCallClaimsOnOpen(raw: string | null | undefined): boolean {
+  return raw === '1';
 }
 
 /** The template shown in telephony settings, for pasting into a softphone. */

@@ -29,7 +29,9 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
   const { toast } = useToast();
   const { t } = useTranslation('msp/core');
   // Shares the bell's socket and token (notificationSignalTransport); enableInbox: false keeps this
-  // instance from also doubling the inbox reads.
+  // instance from also doubling the inbox reads. This surface is the one that renders the cards, so
+  // it is also the only instance in the tab that stores them (ownsCallCards) — the bell hears the
+  // same ring but holds no notes, and must never write its copy over this one.
   const {
     incomingCalls,
     dismissIncomingCall,
@@ -42,6 +44,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
     limit: 1,
     enablePolling: false,
     enableInbox: false,
+    ownsCallCards: true,
   });
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [openInteractionId, setOpenInteractionId] = React.useState<string | null>(null);
@@ -62,6 +65,9 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
           direction: 'inbound',
           contactId: entry.call.contact?.id ?? null,
           clientId: entry.call.client?.id ?? null,
+          // This click is the technician saying they are writing this ticket,
+          // so the screen claims the call the moment it opens.
+          claim: true,
         }),
       );
     },
@@ -164,7 +170,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
       try {
         const result = await linkCallToTicket({
           ticketId,
-          provider: entry.call.provider ?? 'unknown',
+          provider: entry.call.provider ?? '',
           callId: entry.call.callId,
           numberE164: entry.call.numberE164 ?? null,
           ringAt: entry.receivedAt,

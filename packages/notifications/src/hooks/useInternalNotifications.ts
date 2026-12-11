@@ -83,6 +83,17 @@ interface UseInternalNotificationsOptions {
    * IncomingCallProvider so its second socket does not double the inbox reads.
    */
   enableInbox?: boolean;
+  /**
+   * Whether this instance owns the stored call cards.
+   *
+   * Every instance in the tab receives the same ring signal, but only the
+   * surface that renders the cards holds the notes, the collapsed state and the
+   * claim. `storage` events never fire in the document that wrote them, so a
+   * second instance writing its own (noteless) copy would silently overwrite
+   * the live one — and a reload would come back without the typed notes. One
+   * owner per tab: IncomingCallProvider.
+   */
+  ownsCallCards?: boolean;
 }
 
 interface UseInternalNotificationsReturn {
@@ -116,7 +127,15 @@ const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, hig
 export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
-  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true, initialInbox } = options;
+  const {
+    tenant,
+    userId,
+    limit = 20,
+    enablePolling = true,
+    enableInbox = true,
+    ownsCallCards = false,
+    initialInbox,
+  } = options;
   const auth = useContext(SessionContext);
   const session = auth?.data;
   const sessionId =
@@ -145,15 +164,18 @@ export function useInternalNotifications(
   const callStorageKey = tenant && userId ? incomingCallStorageKey(tenant, userId) : null;
   const callStorageKeyRef = useRef(callStorageKey);
   callStorageKeyRef.current = callStorageKey;
+  const ownsCards = useRef(ownsCallCards);
+  ownsCards.current = ownsCallCards;
 
   // Write-through to localStorage on every change, so a navigation, a reload
-  // or a second tab picks the live card up instead of losing the call.
+  // or a second tab picks the live card up instead of losing the call. Only the
+  // owning instance writes: a bell that also heard the ring holds no notes.
   const applyCards = useCallback(
     (updater: (cards: IncomingCallCardEntry[]) => IncomingCallCardEntry[]) => {
       setIncomingCalls((current) => {
         const next = updater(current);
         if (next === current) return current;
-        const key = callStorageKeyRef.current;
+        const key = ownsCards.current ? callStorageKeyRef.current : null;
         if (key && typeof window !== 'undefined') {
           try {
             if (next.length === 0) window.localStorage.removeItem(key);
@@ -181,9 +203,10 @@ export function useInternalNotifications(
   }, []);
 
   // Restore this identity's cards, and follow other tabs. Cards are keyed by
-  // tenant and user, so one user's call never shows on another's screen.
+  // tenant and user, so one user's call never shows on another's screen. Only
+  // the owning instance restores, for the same reason only it writes.
   useEffect(() => {
-    if (!callStorageKey || typeof window === 'undefined') {
+    if (!ownsCallCards || !callStorageKey || typeof window === 'undefined') {
       setIncomingCalls([]);
       return undefined;
     }
@@ -206,7 +229,7 @@ export function useInternalNotifications(
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [callStorageKey]);
+  }, [callStorageKey, ownsCallCards]);
 
   // Retire stale rings and untouched wrap-up cards without a timer per card.
   useEffect(() => {
