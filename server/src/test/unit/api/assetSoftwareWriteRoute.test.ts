@@ -180,6 +180,19 @@ describe('asset software PUT response and authorization', () => {
     expect(response.status).toBe(404);
   });
 
+  /**
+   * withAuth rewrites a keyed message into the caller's locale, so the German
+   * sentence for a missing asset has to answer 404 like the English one.
+   */
+  it('still maps a localized missing-asset error to 404', async () => {
+    state.result = {
+      actionError: 'Asset nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite.',
+      messageKey: 'msp/assets:errors.asset.notFoundRefresh',
+    };
+    const response = await put({ software: [] });
+    expect(response.status).toBe(404);
+  });
+
   it('suppresses the asset before the write when the key-scoped rule hides it', async () => {
     state.keyOnly = true;
     state.redactions = ['assets'];

@@ -17,6 +17,7 @@
 import { NextResponse } from 'next/server';
 import { getAssetSoftwareForApi, replaceAssetSoftware } from '@alga-psa/assets/actions/softwareActions';
 import { assetActionErrorFrom, assetActionErrorMessage } from '@alga-psa/assets/actions/assetActionErrors';
+import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { readAssetGateForRequest } from 'server/src/lib/api/controllers/assetReadGuard';
 import {
   isAuthorizedProjectionFieldReadable,
@@ -84,6 +85,9 @@ function parseBooleanParam(value: string | null, name: string, defaultValue: boo
   return { error: `${name} must be true or false` };
 }
 
+/** The asset-missing error, whatever language the boundary rewrote its sentence into. */
+const ASSET_NOT_FOUND_KEY = 'msp/assets:errors.asset.notFoundRefresh';
+
 function assetActionErrorResponse(value: unknown): NextResponse | null {
   const expectedError = assetActionErrorFrom(value);
   if (!expectedError) {
@@ -91,9 +95,12 @@ function assetActionErrorResponse(value: unknown): NextResponse | null {
   }
 
   const message = assetActionErrorMessage(expectedError);
+  // The key is what identifies a missing asset: withAuth localizes a keyed
+  // message, so a non-English tenant's 'Asset not found' no longer reads as one.
+  const notFound = getActionErrorMessageKey(value) === ASSET_NOT_FOUND_KEY || message.startsWith('Asset not found');
   const status = 'permissionError' in expectedError
     ? 403
-    : message.startsWith('Asset not found')
+    : notFound
       ? 404
       : 400;
 
