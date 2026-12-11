@@ -99,8 +99,12 @@ describe('Yeastar PBX token', () => {
 
   it('T003: a second caller inside the access TTL is served from the store', async () => {
     const { fetchImpl } = tokenFetch([]);
-    const first = await getYeastarAccessToken(TENANT, { credentials: CREDS, fetchImpl: fetchImpl as any, store });
-    const second = await getYeastarAccessToken(TENANT, { credentials: CREDS, fetchImpl: fetchImpl as any, store });
+    // Frozen clock: the stored TTL counts down from the refresh expiry, so a
+    // real clock ticking a millisecond between minting and storing would shave
+    // a second off it.
+    const now = () => 1_000_000;
+    const first = await getYeastarAccessToken(TENANT, { credentials: CREDS, fetchImpl: fetchImpl as any, store, now });
+    const second = await getYeastarAccessToken(TENANT, { credentials: CREDS, fetchImpl: fetchImpl as any, store, now });
     expect(first).toBe(second);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     // The entry lives as long as the refresh token, so the refresh path stays available.
