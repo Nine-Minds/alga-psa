@@ -76,14 +76,16 @@ function executeMemoryQuery(text: string, bindings: any[]) {
   if (command === 'INSERT') {
     const columns = text.match(/\(([^)]+)\)\s*values/i)?.[1]
       ?.split(',').map((column) => column.trim().replaceAll('"', '')) ?? [];
-    const inserted = Object.fromEntries(columns.map((column, index) => [column, bindings[index]]));
-    if (table === 'email_oauth_grants') {
-      Object.assign(inserted, {
-        consumed_at: bindings[0], created_at: new Date().toISOString(), expires_at: bindings[1],
-        id: bindings[2], initiated_by_user_id: bindings[3], provider_id: bindings[4],
-        purpose: bindings[5], redirect_uri: bindings[6], tenant: bindings[7],
-      });
-    }
+    const values = text.match(/\bvalues\s*\(([^)]+)\)/i)?.[1].split(',').map((value) => value.trim()) ?? [];
+    const inserted = Object.fromEntries(columns.map((column, index) => {
+      const value = values[index];
+      const parameter = value?.match(/^\$(\d+)$/);
+      return [column, parameter
+        ? bindings[Number(parameter[1]) - 1]
+        : /^current_timestamp$/i.test(value ?? '')
+          ? new Date().toISOString()
+          : null];
+    }));
     if (table === 'imap_oauth_states' && typeof inserted.state === 'string') {
       inserted.state = JSON.parse(inserted.state);
     }
@@ -110,7 +112,10 @@ function executeMemoryQuery(text: string, bindings: any[]) {
     return { command, rows: text.includes('returning') ? removed : [], rowCount: removed.length };
   }
   if (command === 'UPDATE') {
-    const selected = table === 'email_oauth_grants' ? matchRows(text, bindings, rows) : [];
+    const selected = table === 'email_oauth_grants'
+      ? matchRows(text, bindings, rows).filter((row) => row.consumed_at === null &&
+        new Date(row.expires_at).getTime() > Date.now())
+      : [];
     for (const row of selected) row.consumed_at = new Date().toISOString();
     return { command, rows: text.includes('returning') ? selected : [], rowCount: selected.length || 1 };
   }
