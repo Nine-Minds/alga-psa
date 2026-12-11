@@ -334,8 +334,11 @@ describeDb('ticket chip tag hydration (DB)', () => {
       expect(wildcard.tickets[0]).toMatchObject({ ticket_number: 'CH-2', title: 'DB-SECRET-TITLE', attributes: null });
       expect(JSON.stringify(wildcard)).not.toContain('SMOKE4050-SECRET-ALIAS');
 
-      await expect(optimized.loadTicketListItemsByIds(base, [ids.A], { [ids.A]: ['never_a_ticket_field'] }))
-        .rejects.toThrow(/Unsupported ticket redaction/);
+      const unknownField: any = await optimized.loadTicketListItemsByIds(base, [ids.A], {
+        [ids.A]: ['never_a_ticket_field'],
+      });
+      expect(unknownField.tickets).toEqual([]);
+      expect(JSON.stringify(unknownField)).not.toContain('DB-SECRET-TITLE');
       const qualifiedCustomSubset: any = await optimized.loadTicketListItemsByIds(base, [ids.C], {
         [ids.C]: ['attributes.title', 'attributes.status_id'],
       });

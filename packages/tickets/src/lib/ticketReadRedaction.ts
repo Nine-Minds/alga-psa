@@ -66,6 +66,7 @@ const FIELD_ALIASES: Record<string, readonly string[]> = {
   client_tags: ['client_tags'],
   additional_agent_count: ['additional_agent_count'],
   additional_agents: ['additional_agents'],
+  ticket_tags: ['ticket_tags'],
   latest_activity_at: ['latest_activity_at'],
   latest_activity_actor: ['latest_activity_actor'],
   client_logo_url: ['client_logo_url'],
