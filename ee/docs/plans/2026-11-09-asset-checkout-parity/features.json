@@ -698,7 +698,7 @@
   {
     "id": "F086",
     "description": "Checkout to a client holder is supported and shown with a client chip on asset, list, ledger and client pages",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A1",
       "Decisions"
@@ -707,7 +707,7 @@
   {
     "id": "F087",
     "description": "MSP-owned assets use the tenant's own client record as client_id and can be created and checked out to MSP users or lent to any client's contact, location or client",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A4",
       "Decisions"

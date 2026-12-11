@@ -3,11 +3,13 @@
 import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
+import { resolveEffectiveAssetClientIdForWrite } from '../lib/tenantOwnClient';
 import { revalidatePath } from 'next/cache';
 import { loadAssetSummaryFacts, countOpenAssetTickets, calculateAssetSummaryMetrics } from '../lib/assetSummary';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { z } from 'zod';
 import {
+    CreateAssetInput,
     CreateAssetRequest,
     UpdateAssetRequest,
     AssetQueryParams,
@@ -803,7 +805,7 @@ export async function createAssetRecord(
     knex: Knex,
     tenant: string,
     actorUserId: string,
-    data: CreateAssetRequest,
+    data: CreateAssetInput,
     // Importers (e.g. Hudu) project best-effort attributes and must never fail
     // on a required custom field the source didn't supply; they pass false.
     options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource },
@@ -891,7 +893,7 @@ export async function createAssetRecord(
 export const createAsset = withAuth(async (
     user,
     { tenant },
-    data: CreateAssetRequest,
+    data: CreateAssetInput,
     options?: { requireCustomAttributes?: boolean }
 ): Promise<Asset | AssetActionError> => {
     try {
@@ -903,7 +905,12 @@ export const createAsset = withAuth(async (
     }
 
     return await createAssetRecord(knex, tenant, user.user_id, data, options, {
-        authorize: (trx) => assertAssetCreateAllowed(trx, tenant, user, data.client_id),
+        authorize: async (trx) => {
+            const effectiveClientId = data.ownership === 'msp'
+                ? await resolveEffectiveAssetClientIdForWrite(trx, tenant, 'msp', data.client_id)
+                : data.client_id;
+            await assertAssetCreateAllowed(trx, tenant, user, effectiveClientId);
+        },
     });
     } catch (error) {
         const expected = expectedAssetActionError(error);
@@ -985,6 +992,24 @@ export async function updateAssetRecord(
 
             if (!asset) {
                 throw new Error('Asset not found');
+            }
+
+            // F087: preserve the MSP ownership invariant on updates — switching to 'msp'
+            // or editing an 'msp' asset must keep it on the tenant's own default client.
+            const nextOwnership = (baseCandidate.ownership as 'client' | 'msp' | undefined) ?? asset.ownership ?? 'client';
+            if (nextOwnership === 'msp') {
+                const requestedClientId = Object.prototype.hasOwnProperty.call(baseCandidate, 'client_id')
+                    ? (baseCandidate.client_id as string | undefined)
+                    : undefined;
+                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
+                    trx,
+                    tenant,
+                    'msp',
+                    requestedClientId,
+                );
+                if (asset.client_id !== ownClientId) {
+                    baseCandidate.client_id = ownClientId;
+                }
             }
 
             // F310: validate a provided asset_type against built-ins/registry,
@@ -3514,7 +3539,7 @@ export const getAssetSummaryMetrics = withAuth(async (user, { tenant }, asset_id
 
 /** Transactional creation shared with background migration workers. */
 export async function createAssetInTransaction(
-    trx: Knex.Transaction, tenant: string, actorUserId: string, data: CreateAssetRequest,
+    trx: Knex.Transaction, tenant: string, actorUserId: string, data: CreateAssetInput,
     options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource }
 ): Promise<Asset> {
     return createAssetCore(trx, tenant, actorUserId, data, options);

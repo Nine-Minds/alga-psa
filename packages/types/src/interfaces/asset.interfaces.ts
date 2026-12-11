@@ -555,6 +555,13 @@ export interface CreateAssetRequest {
   attributes?: Record<string, unknown>;
 }
 
+export type CreateAssetInput =
+  | CreateAssetRequest
+  | (Omit<CreateAssetRequest, 'client_id' | 'ownership'> & {
+      ownership: 'msp';
+      client_id?: string;
+    });
+
 export type UpdateAssetRequest = Partial<CreateAssetRequest>;
 
 export interface CreateAssetAssociationRequest {

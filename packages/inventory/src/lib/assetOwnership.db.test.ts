@@ -61,6 +61,7 @@ let knex: Knex;
 let TENANT: string;
 let LOCATION: string;
 let CLIENT: string;
+let MSP_CLIENT: string;
 let TICKET: string;
 let TYPE_ID: string;
 const trx = (): Knex.Transaction => testState.trx;
@@ -71,6 +72,19 @@ beforeAll(async () => {
   testState.tenant = TENANT;
   LOCATION = (await knex('stock_locations').where({ tenant: TENANT, is_default: true }).first()).location_id;
   CLIENT = (await knex('clients').where({ tenant: TENANT }).first()).client_id;
+  MSP_CLIENT = randomUUID();
+  await knex('clients').insert({
+    tenant: TENANT,
+    client_id: MSP_CLIENT,
+    client_name: 'Inventory MSP Own Company',
+    billing_cycle: 'monthly',
+    billing_email: `msp-${TENANT}@example.invalid`,
+  });
+  await knex('tenant_companies').insert({
+    tenant: TENANT,
+    client_id: MSP_CLIENT,
+    is_default: true,
+  });
   TICKET = (await knex('tickets').where({ tenant: TENANT, client_id: CLIENT }).first()).ticket_id;
   TYPE_ID = (await knex('service_types').where({ tenant: TENANT }).first()).id;
   testState.user.user_id = (await knex('users').where({ tenant: TENANT }).first()).user_id;
@@ -126,7 +140,7 @@ async function linkedAsset(unitId: string) {
 }
 
 function expectDeliveredAsset({ unit, asset, workstation }: Awaited<ReturnType<typeof linkedAsset>>, unitId: string) {
-  expect(asset.client_id).toBe(CLIENT);
+  expect(asset.client_id).toBe(asset.ownership === 'msp' ? MSP_CLIENT : CLIENT);
   // No asset_tag was supplied: the shared tenant sequence assigned one.
   expect(typeof asset.asset_tag).toBe('string');
   expect(String(asset.asset_tag).length).toBeGreaterThan(0);

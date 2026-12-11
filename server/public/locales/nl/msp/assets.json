@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Kan locaties voor deze klant niet laden",
       "updateFailed": "Kan item niet updaten",
       "validation": "Corrigeer de gemarkeerde velden voordat u opslaat.",
-      "contactsLoadFailed": "Contacten voor deze klant konden niet worden geladen"
+      "contactsLoadFailed": "Contacten voor deze klant konden niet worden geladen",
+      "mspDefaultCompanyMissing": "Er is geen standaardbedrijf geconfigureerd voor uw organisatie. Stel een standaardbedrijf in via de instellingen voordat u een MSP-eigen asset opslaat.",
+      "mspDefaultCompanyLoadFailed": "Kan uw standaardbedrijf niet laden."
     },
     "actions": {
       "viewClient": "Klant bekijken",
@@ -729,7 +731,8 @@
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer een leverancier",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Standaard van de klant"
+      "clientDefaultProfile": "Standaard van de klant",
+      "loadingOwnCompany": "Uw bedrijf laden…"
     },
     "statusOptions": {
       "active": "Actief",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Extra velden",
     "help": {
-      "assignedTo": "In het klantportaal zien personen met beperkte zichtbaarheid dit apparaat alleen als het aan hen of aan iemand die aan hen rapporteert is toegewezen."
+      "assignedTo": "In het klantportaal zien personen met beperkte zichtbaarheid dit apparaat alleen als het aan hen of aan iemand die aan hen rapporteert is toegewezen.",
+      "mspOwnedClient": "MSP-eigen assets behoren toe aan uw eigen bedrijf ({{companyName}})."
     },
     "ownership": {
       "client": "Eigendom van klant",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Het geselecteerde contact is niet beschikbaar voor deze klant.",
       "vendorUnavailable": "De geselecteerde leverancier is niet beschikbaar.",
       "workspaceMember": "Dit asset hoort bij een gedeelde werkplek en kan daarom niet aan één persoon worden toegewezen.",
-      "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant."
+      "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
+      "mspDefaultCompanyMissing": "Kan een MSP-eigen asset niet opslaan omdat deze tenant geen standaardbedrijf heeft geconfigureerd.",
+      "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf."
     },
     "assetGroup": {
       "not_found": "Assetgroep niet gevonden.",
@@ -2585,7 +2591,8 @@
     },
     "actions": {
       "checkOut": "Uitgeven",
-      "checkIn": "Innemen"
+      "checkIn": "Innemen",
+      "transfer": "Overdragen"
     },
     "badges": {
       "overdue": "Verlopen"
@@ -2613,12 +2620,19 @@
         "selectAsset": "Selecteer een asset",
         "searchAssets": "Zoek klantassets...",
         "expectedCheckin": "Optionele retourdatum",
-        "note": "Optionele uitgiftenotitie"
+        "note": "Optionele uitgiftenotitie",
+        "selectClient": "Selecteer een klant"
       },
       "errors": {
         "holderRequired": "Selecteer een ontvanger voordat u uitgeeft.",
         "failed": "Kan asset niet uitgeven."
-      }
+      },
+      "transferTitle": "Asset overdragen",
+      "transferToLabel": "Overdragen aan",
+      "transferSubmit": "Overdragen",
+      "transferring": "Overdragen...",
+      "transferSuccess": "Asset overgedragen",
+      "clientOwnedClientHint": "Klanteigen assets kunnen alleen aan hun eigen klant worden uitgegeven."
     },
     "checkIn": {
       "title": "Asset innemen",

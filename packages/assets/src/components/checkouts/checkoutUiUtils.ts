@@ -10,14 +10,15 @@ import { calendarDateToLocalDate } from '../../lib/calendarDate';
 export type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 /**
- * Default holder kinds offered in Slice S13. Later slices (e.g. S22 `client`,
- * S19 license seat restrictions) pass `allowedHolderKinds` to `CheckOutDialog`.
+ * Default holder kinds offered in `CheckOutDialog` (S13 + S22 `client`).
+ * Narrower flows (e.g. S19 license seat restrictions) pass `allowedHolderKinds`.
  */
 export const DEFAULT_CHECKOUT_HOLDER_KINDS: readonly CheckoutHolderKind[] = [
   'contact',
   'user',
   'location',
   'asset',
+  'client',
 ];
 
 /** Shared SWR cache key for an asset's checkout ledger (invalidated by `matchAssetCacheKeys([assetId])`). */

@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Não foi possível carregar locais para este cliente",
       "updateFailed": "Falha ao atualizar o recurso",
       "validation": "Corrija os campos destacados antes de salvar.",
-      "contactsLoadFailed": "Não foi possível carregar os contatos deste cliente"
+      "contactsLoadFailed": "Não foi possível carregar os contatos deste cliente",
+      "mspDefaultCompanyMissing": "Nenhuma empresa padrão está configurada para sua organização. Defina uma empresa padrão nas configurações antes de salvar um ativo de propriedade do MSP.",
+      "mspDefaultCompanyLoadFailed": "Não foi possível carregar o registro da sua empresa padrão."
     },
     "actions": {
       "viewClient": "Ver cliente",
@@ -729,7 +731,8 @@
       "noVendor": "Sem fornecedor",
       "selectVendor": "Selecione um fornecedor",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Padrão do cliente"
+      "clientDefaultProfile": "Padrão do cliente",
+      "loadingOwnCompany": "Carregando sua empresa…"
     },
     "statusOptions": {
       "active": "Ativo",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Campos adicionais",
     "help": {
-      "assignedTo": "No portal do cliente, as pessoas com visibilidade limitada só veem este dispositivo se estiver atribuído a elas ou a alguém que se reporta a elas."
+      "assignedTo": "No portal do cliente, as pessoas com visibilidade limitada só veem este dispositivo se estiver atribuído a elas ou a alguém que se reporta a elas.",
+      "mspOwnedClient": "Ativos de propriedade do MSP pertencem à sua própria empresa ({{companyName}})."
     },
     "ownership": {
       "client": "Propriedade do cliente",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "O contato selecionado não está disponível para este cliente.",
       "vendorUnavailable": "O fornecedor selecionado não está disponível.",
       "workspaceMember": "Este ativo pertence a um espaço de trabalho compartilhado, portanto não pode ser atribuído a uma única pessoa.",
-      "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente."
+      "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente.",
+      "mspDefaultCompanyMissing": "Não é possível salvar um ativo de propriedade do MSP porque este locatário não tem uma empresa padrão configurada.",
+      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa."
     },
     "assetGroup": {
       "not_found": "Grupo de ativos não encontrado.",
@@ -2585,7 +2591,8 @@
     },
     "actions": {
       "checkOut": "Entregar",
-      "checkIn": "Devolver"
+      "checkIn": "Devolver",
+      "transfer": "Transferir"
     },
     "badges": {
       "overdue": "Em atraso"
@@ -2613,12 +2620,19 @@
         "selectAsset": "Selecione um ativo",
         "searchAssets": "Buscar ativos do cliente...",
         "expectedCheckin": "Data de devolução opcional",
-        "note": "Observação de entrega opcional"
+        "note": "Observação de entrega opcional",
+        "selectClient": "Selecionar um cliente"
       },
       "errors": {
         "holderRequired": "Selecione um responsável antes de entregar.",
         "failed": "Falha ao entregar o ativo."
-      }
+      },
+      "transferTitle": "Transferir ativo",
+      "transferToLabel": "Transferir para",
+      "transferSubmit": "Transferir",
+      "transferring": "Transferindo...",
+      "transferSuccess": "Ativo transferido",
+      "clientOwnedClientHint": "Ativos de propriedade do cliente só podem ser alocados ao seu próprio cliente."
     },
     "checkIn": {
       "title": "Devolver ativo",
