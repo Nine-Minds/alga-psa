@@ -10,6 +10,10 @@ const state = vi.hoisted(() => ({
   rows: {} as Record<string, unknown>,
   publicComment: true,
   claims: [] as Array<{ ledger: string; key: Record<string, unknown> }>,
+  finishes: [] as Array<{ ledger: string; key: Record<string, unknown>; state: string }>,
+  copies: [] as Array<{ ledger: string; key: Record<string, unknown>; extra?: Record<string, unknown>; state: string }>,
+  claimGranted: true,
+  existingDelivery: null as null | { state?: string },
   prepared: { html: '<p>Prepared resolution body</p>', text: 'Prepared resolution body', attachments: [{ filename: 'report.pdf', content: Buffer.from('%PDF') }], managed: true, downloadLinks: [] as string[] },
   prepareError: null as Error | null,
   /** Stands in for the inline-image rewrite of the rebuilt body (untracked pasted images). */
@@ -94,12 +98,21 @@ vi.mock('@shared/lib/coManagedDelivery', () => ({
 vi.mock('@shared/lib/deliveryLedger', () => ({
   COMMENT_EMAIL_LEDGER: 'comment-ledger',
   CO_MANAGED_LEDGER: 'co-managed-ledger',
+  TICKET_CLOSE_EMAIL_LEDGER: 'close-ledger',
   claimDelivery: vi.fn(async (_db: unknown, ledger: string, _tenant: string, key: Record<string, unknown>) => {
     state.claims.push({ ledger, key });
-    return true;
+    return state.claimGranted;
   }),
-  finishDelivery: vi.fn(async () => undefined),
-  readDelivery: vi.fn(async () => null),
+  finishDelivery: vi.fn(async (_db: unknown, ledger: string, _tenant: string, key: Record<string, unknown>, finishState: string) => {
+    state.finishes.push({ ledger, key, state: finishState });
+  }),
+  readDelivery: vi.fn(async () => state.existingDelivery),
+  recordCopyDeliveries: vi.fn(async (
+    _db: unknown, ledger: string, _tenant: string,
+    copies: Array<{ key: Record<string, unknown>; extra?: Record<string, unknown> }>, finishState: string,
+  ) => {
+    for (const copy of copies) state.copies.push({ ledger, key: copy.key, extra: copy.extra, state: finishState });
+  }),
 }));
 
 import { sendEventEmail, writeQuotedCommentBody } from '../../../lib/notifications/sendEventEmail';
@@ -107,6 +120,7 @@ import { sendEventEmail, writeQuotedCommentBody } from '../../../lib/notificatio
 const TENANT = '11111111-1111-1111-1111-111111111111';
 const TICKET = '22222222-2222-4222-8222-222222222222';
 const COMMENT = '33333333-3333-4333-8333-333333333333';
+const CLOSE_EVENT = '44444444-4444-4444-8444-444444444444';
 
 const baseParams = {
   mailClass: 'ticket' as const,
@@ -127,6 +141,10 @@ describe('sendEventEmail quotedComment', () => {
     sendEmail.mockReset();
     sendEmail.mockResolvedValue({ success: true, messageId: 'm1' });
     state.claims.length = 0;
+    state.finishes.length = 0;
+    state.copies.length = 0;
+    state.claimGranted = true;
+    state.existingDelivery = null;
     state.publicComment = true;
     state.prepareError = null;
     state.inlineImages = null;
@@ -265,6 +283,80 @@ describe('sendEventEmail quotedComment', () => {
     expect(sent.templateProcessor.html).toContain('RESOLUTION[]');
     expect(sent.templateProcessor.html).not.toContain('Prepared resolution body');
     expect(sent.attachments).toEqual([]);
+  });
+
+  // The close email's own delivery identity: the close event, not the comment it quotes. Its
+  // Cc/Bcc are real recipients of that one message, so they are recorded with its outcome.
+  it('claims the close ledger for the close event and records its copies', async () => {
+    await sendEventEmail({
+      ...baseParams,
+      cc: [{ email: 'Copied@Example.test' }],
+      bcc: [{ email: 'blind@example.test' }],
+      delivery: {
+        ledger: 'close-ledger' as never,
+        key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' },
+        extra: { recipient_role: 'to' },
+        copies: [
+          { key: { close_event_id: CLOSE_EVENT, recipient: 'Copied@Example.test' }, extra: { recipient_role: 'cc' } },
+          { key: { close_event_id: CLOSE_EVENT, recipient: 'blind@example.test' }, extra: { recipient_role: 'bcc' } },
+        ],
+      },
+    });
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(state.claims).toEqual([
+      { ledger: 'close-ledger', key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' } },
+    ]);
+    expect(state.finishes).toEqual([
+      { ledger: 'close-ledger', key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' }, state: 'sent' },
+    ]);
+    expect(state.copies).toEqual([
+      { ledger: 'close-ledger', key: { close_event_id: CLOSE_EVENT, recipient: 'Copied@Example.test' }, extra: { recipient_role: 'cc' }, state: 'sent' },
+      { ledger: 'close-ledger', key: { close_event_id: CLOSE_EVENT, recipient: 'blind@example.test' }, extra: { recipient_role: 'bcc' }, state: 'sent' },
+    ]);
+  });
+
+  // A redelivery of the same close event must not mail anyone a second time.
+  it('sends nothing when this close was already delivered to the recipient', async () => {
+    state.claimGranted = false;
+    state.existingDelivery = { state: 'sent' };
+
+    await sendEventEmail({
+      ...baseParams,
+      delivery: { ledger: 'close-ledger' as never, key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' } },
+    });
+
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(state.finishes).toEqual([]);
+  });
+
+  // An unknown provider outcome is not retried blindly: the row stays claimed for reconciliation.
+  it('refuses to resend a close delivery whose outcome is unknown', async () => {
+    state.claimGranted = false;
+    state.existingDelivery = { state: 'sending' };
+
+    await expect(sendEventEmail({
+      ...baseParams,
+      delivery: { ledger: 'close-ledger' as never, key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' } },
+    })).rejects.toThrow(/reconcile/i);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  // A confirmed failure is the one state a claim may take over, so the close can be retried.
+  it('marks a confirmed send failure failed for both the recipient and the copies', async () => {
+    sendEmail.mockResolvedValue({ success: false, error: 'mailbox unavailable', metadata: { definitelyNotSent: true, errorCode: 'NOT_SENT', retryable: true } });
+
+    await expect(sendEventEmail({
+      ...baseParams,
+      delivery: {
+        ledger: 'close-ledger' as never,
+        key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' },
+        copies: [{ key: { close_event_id: CLOSE_EVENT, recipient: 'blind@example.test' }, extra: { recipient_role: 'bcc' } }],
+      },
+    })).rejects.toThrow(/mailbox unavailable/);
+
+    expect(state.finishes.map((finish) => finish.state)).toEqual(['failed']);
+    expect(state.copies.map((copy) => copy.state)).toEqual(['failed']);
   });
 
   it('writes a quoted body to the value its template reads', () => {

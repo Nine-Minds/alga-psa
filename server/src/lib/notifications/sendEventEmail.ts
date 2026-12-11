@@ -1,5 +1,5 @@
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
-import { claimDelivery, finishDelivery, readDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, recordCopyDeliveries, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
@@ -189,11 +189,19 @@ export interface SendEmailParams {
     tokenMetadata?: Record<string, unknown>;
   };
   /**
-   * Optional delivery-ledger claim for this single send (co-managed deliveries). When set, the
-   * send claims `key` in `ledger` before the provider call and finishes it after, with the same
-   * protocol base uses for comment attachments. Native sends never set it.
+   * Optional delivery-ledger claim for this single send (co-managed deliveries, Ticket Closed
+   * emails). When set, the send claims `key` in `ledger` before the provider call and finishes it
+   * after, with the same protocol base uses for comment attachments.
+   *
+   * `trackCopies` records this message's Cc/Bcc against the same identity (they are real
+   * recipients with no claim of their own); `copies` is filled in by the sending path, which is
+   * where the authorized envelope is known.
    */
-  delivery?: { ledger: DeliveryLedger; key: DeliveryKey; extra?: Record<string, unknown>; ledgerTenant?: string };
+  delivery?: {
+    ledger: DeliveryLedger; key: DeliveryKey; extra?: Record<string, unknown>; ledgerTenant?: string;
+    trackCopies?: boolean;
+    copies?: Array<{ key: DeliveryKey; extra?: Record<string, unknown> }>;
+  };
   /** Serializable identity used to reauthorize a sponsor recipient on every immediate or delayed send. */
   coManagedRecipient?: { tenant: string; ticketId: string; commentId: string; relationshipId: string; sponsorTenant: string; principalId: string };
   /** Routing delivery is retried from its ledger by routing recovery, never as rendered mail. */
@@ -762,8 +770,14 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     // first and the ticket closed later, or a ticket reopened and closed again).
     const claim = resolveDeliveryClaim(params, commentTemplate && managedCommentDelivery ? attachmentCommentId : undefined);
     const ledgered = claim !== null;
-    const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
-      finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
+    const finishLedger = async (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) => {
+      await finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
+      // The Cc/Bcc of this one message share its outcome: they are recipients of the delivery the
+      // claimed row owns, never deliveries that can be retried on their own.
+      if (params.delivery?.copies?.length) {
+        await recordCopyDeliveries(knex, claim!.ledger, claim!.tenant, params.delivery.copies, state);
+      }
+    };
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
       const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
