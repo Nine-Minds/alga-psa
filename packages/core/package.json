@@ -30,6 +30,10 @@
       "import": "./dist/lib/logger.js",
       "types": "./src/lib/logger.ts"
     },
+    "./globalSlot": {
+      "import": "./dist/lib/globalSlot.js",
+      "types": "./src/lib/globalSlot.ts"
+    },
     "./formatters": {
       "import": "./dist/lib/formatters.js",
       "types": "./src/lib/formatters.ts"
