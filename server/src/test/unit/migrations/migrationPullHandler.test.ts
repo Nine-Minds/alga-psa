@@ -64,19 +64,47 @@ vi.mock('@alga-psa/db', () => ({
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: () => ({
     table: (name: string) => {
-      const state: { where: Record<string, unknown>; whereIn?: [string, string[]]; whereNot?: Record<string, unknown> } = { where: {} };
+      const state: {
+        where: Record<string, unknown>;
+        whereIn?: [string, string[]];
+        whereNot?: Record<string, unknown>;
+        /** `where(column, '>', value)`, as the live-claim guard uses it. */
+        compare?: Array<[string, string, unknown]>;
+        /** Only one raw predicate is used: the claim marker's presence. */
+        claimed?: boolean;
+      } = { where: {} };
       const rows = (): Record<string, unknown>[] => {
         if (name === 'migration_source_connections') return hoisted.connection ? [hoisted.connection] : [];
         return [hoisted.job, ...hoisted.otherJobs];
+      };
+      const claimedAtOf = (row: Record<string, unknown>): string => {
+        const raw = row.pull_progress;
+        const progress = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        const claimedAt = (progress as { claimedAt?: unknown } | null)?.claimedAt;
+        return typeof claimedAt === 'string' ? claimedAt : '';
       };
       const selected = (): Record<string, unknown>[] => rows().filter((row) => {
         for (const [column, value] of Object.entries(state.where)) if (row[column] !== value) return false;
         if (state.whereIn && !state.whereIn[1].includes(String(row[state.whereIn[0]]))) return false;
         for (const [column, value] of Object.entries(state.whereNot ?? {})) if (row[column] === value) return false;
+        if (state.claimed && claimedAtOf(row).length === 0) return false;
+        for (const [column, operator, value] of state.compare ?? []) {
+          const left = row[column] instanceof Date ? (row[column] as Date).getTime() : Number(row[column] ?? 0);
+          const right = value instanceof Date ? value.getTime() : Number(value);
+          if (operator === '>' ? !(left > right) : !(left <= right)) return false;
+        }
         return true;
       });
       const builder: Record<string, unknown> = {
-        where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
+        where: (criteria: Record<string, unknown> | string, operator?: string, value?: unknown) => {
+          if (typeof criteria === 'string') {
+            state.compare = [...(state.compare ?? []), [criteria, operator!, value]];
+            return builder;
+          }
+          state.where = { ...state.where, ...criteria };
+          return builder;
+        },
+        whereRaw: (sql: string) => { if (sql.includes('claimedAt')) state.claimed = true; return builder; },
         whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
         whereNot: (criteria: Record<string, unknown>) => { state.whereNot = criteria; return builder; },
         whereNotNull: () => builder,
@@ -583,7 +611,14 @@ describe('migration_pull: the pulling phase', () => {
 
   it('waits when another job of the same tenant is already pulling', async () => {
     const state = fakePuller();
-    hoisted.otherJobs.push({ migration_job_id: 'job-2', state: 'pulling', source_origin: 'pull' });
+    hoisted.otherJobs.push({
+      migration_job_id: 'job-2',
+      state: 'pulling',
+      source_origin: 'pull',
+      // A live attempt: claimed, and stamped by its heartbeat.
+      pull_progress: { phase: 'pulling', feeds: [], claimedAt: new Date().toISOString() },
+      updated_at: new Date(),
+    });
     await run('pull');
 
     expect(state.pulls).toBe(0);
@@ -591,6 +626,54 @@ describe('migration_pull: the pulling phase', () => {
     expect(hoisted.deferred).toHaveLength(1);
     expect(hoisted.deferred[0][0]).toBe('migration_pull');
     expect(hoisted.deferred[0][1]).toMatchObject({ migrationJobId: JOB, phase: 'pull' });
+  });
+
+  /**
+   * Two pulls started close together were both `pulling` before either handler
+   * looked, so each deferred on the other for ever and the deferral's own stamp
+   * kept the abandoned-pull sweep away: both jobs sat on "Copying records…"
+   * with only Cancel to get out. A row that is merely started holds no claim.
+   */
+  it('runs when another job is only waiting to pull, not claimed', async () => {
+    const state = fakePuller();
+    hoisted.otherJobs.push({
+      migration_job_id: 'job-2',
+      state: 'pulling',
+      source_origin: 'pull',
+      pull_progress: { phase: 'pulling', feeds: [], claimedAt: null },
+      updated_at: new Date(),
+    });
+    await run('pull');
+
+    expect(hoisted.deferred).toEqual([]);
+    expect(state.pulls).toBe(1);
+    expect(hoisted.job.state).toBe('uploaded');
+  });
+
+  it('runs when another pulling job stopped stamping its claim', async () => {
+    const state = fakePuller();
+    hoisted.otherJobs.push({
+      migration_job_id: 'job-2',
+      state: 'pulling',
+      source_origin: 'pull',
+      pull_progress: { phase: 'pulling', feeds: [], claimedAt: new Date(Date.now() - 86_400_000).toISOString() },
+      updated_at: new Date(Date.now() - 86_400_000),
+    });
+    await run('pull');
+
+    expect(hoisted.deferred).toEqual([]);
+    expect(state.pulls).toBe(1);
+  });
+
+  it('writes the claim marker while it pulls and clears it when it stops', async () => {
+    fakePuller();
+    await run('pull');
+
+    const claims = hoisted.updates
+      .filter((entry) => typeof entry.update.pull_progress === 'string')
+      .map((entry) => JSON.parse(String(entry.update.pull_progress)).claimedAt);
+    expect(claims.some((claimedAt) => typeof claimedAt === 'string')).toBe(true);
+    expect(progress().claimedAt).toBeNull();
   });
 
   it('does nothing for a delivery whose job has moved on', async () => {

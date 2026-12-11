@@ -181,6 +181,10 @@ export async function startPull(
       pull_progress: JSON.stringify({
         ...(progress ?? { feeds: [] }),
         phase: 'pulling',
+        // Started, not claimed. The attempt writes the claim when it picks the
+        // job up, and the one-pull-per-tenant guard reads that; a row that only
+        // says `pulling` is one waiting its turn.
+        claimedAt: null,
         startedAt: new Date().toISOString(),
       }),
       failure_code: null,
@@ -244,6 +248,7 @@ export async function retryPull(
       pull_progress: JSON.stringify({
         ...(progress ?? { feeds: [] }),
         phase: resumable ? 'pulling' : 'connecting',
+        claimedAt: null,
         failedFromAddress: null,
         finishedAt: null,
       }),

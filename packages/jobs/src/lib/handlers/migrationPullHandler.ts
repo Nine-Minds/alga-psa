@@ -43,7 +43,7 @@ import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '../migrations/migrati
 import { isMigrationFailureCode, type MigrationFailureCode } from '../migrations/migrationFailure';
 import { resolvePullConnection } from '../migrations/pullConnections';
 import { loadPullOutboundPolicy } from '../migrations/pullDeployment';
-import { PULL_HEARTBEAT_MS } from '../migrations/pullClaim';
+import { PULL_ABANDONED_MS, PULL_HEARTBEAT_MS } from '../migrations/pullClaim';
 import { livePullRunnerAddresses } from '../migrations/pullRunners';
 import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
 import { pullReviewProgress } from '../migrations/pullReview';
@@ -141,11 +141,24 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
     }
 
     // One pull per tenant (NFR5): a second waits rather than competing for the
-    // source's rate limit and the host's sockets.
+    // source's rate limit and the host's sockets. What it waits for is another
+    // attempt's *claim*, never another row's state — see `claimedAt`.
     if (phase === 'pull' && await anotherPullIsRunning(knex, tenantId, migrationJobId)) {
       await deferPull(knex, tenantId, userId, migrationJobId);
       return;
     }
+
+    /**
+     * This attempt's claim marker, so the guard above tells a pull that is
+     * being copied from one that is only waiting to be. Written with the state,
+     * in the same update, and cleared by every path that ends the attempt.
+     */
+    const workingProgress: MigrationPullProgress | null = phase === 'pull'
+      ? {
+        ...(claimedProgress ?? { phase: 'pulling' as const, feeds: [] }),
+        claimedAt: new Date().toISOString(),
+      }
+      : resuming ? claimedProgress : null;
 
     /**
      * The claim is the row's state, stamped by the heartbeat below. There is
@@ -167,7 +180,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         // A resumed attempt owns the row again: the marks the failure left —
         // its phase, the address it came from, the time it stopped — go, and
         // the checkpoint and stored parts stay, because they are the resume.
-        ...(resuming && claimedProgress ? { pull_progress: JSON.stringify(claimedProgress) } : {}),
+        ...(workingProgress ? { pull_progress: JSON.stringify(workingProgress) } : {}),
         updated_at: knex.fn.now(),
       });
     if (!claimed) {
@@ -207,7 +220,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       // since removed fails as exactly that (FR15/FR17).
       ({ connection } = await resolvePullConnection(knex, tenantId, job.source_connection_id, puller.fields));
       const secrets = pullSecretValues(connection);
-      const progress = claimedProgress;
+      const progress = workingProgress ?? claimedProgress;
       // The installation's outbound policy is read per attempt, so an
       // administrator's change (a proxy, private addresses) reaches this pull
       // without a redeployment (FR33/FR34e).
@@ -283,6 +296,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
             ...latest,
             phase: 'failed',
             retryable: false,
+            claimedAt: null,
             checkpoint: null,
             storedParts: [],
             finishedAt: new Date().toISOString(),
@@ -340,11 +354,24 @@ async function deferPull(
   });
 }
 
+/**
+ * Is another of this tenant's pulls actually being copied right now?
+ *
+ * The claim marker, not the state. `startPull` sets a row to `pulling` before
+ * any attempt for it exists, so two pulls started inside one runner fetch — or
+ * two Temporal workflows starting a second apart — were both `pulling` before
+ * either handler looked, and each deferred on the other for ever while the
+ * deferral's own stamp kept the abandoned-pull sweep away. A marker only a live
+ * attempt writes cannot do that: a waiting row does not hold one, and a runner
+ * that died holding one stops stamping, so the claim goes stale.
+ */
 async function anotherPullIsRunning(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
   const row = await tenantDb(knex, tenant)
     .table('migration_jobs')
     .where({ state: 'pulling' })
     .whereNot({ migration_job_id: migrationJobId })
+    .whereRaw(`coalesce(pull_progress ->> 'claimedAt', '') <> ''`)
+    .where('updated_at', '>', new Date(Date.now() - PULL_ABANDONED_MS))
     .first('migration_job_id');
   return Boolean(row);
 }
@@ -483,6 +510,7 @@ async function completePull(
         : feed;
     }),
     storedParts: [...parts],
+    claimedAt: null,
     checkpoint: null,
     ...(address ? { addresses: [address] } : {}),
     finishedAt: new Date().toISOString(),
@@ -548,6 +576,8 @@ async function failPull(
         // Recorded because the next attempt reads it: a failure this one asked
         // the runner to retry leaves the job claimable, a terminal one does not.
         retryable: error instanceof PullError && error.retryable,
+        // The attempt is over, so it no longer holds the tenant's one pull.
+        claimedAt: null,
         storedParts: [...parts],
         ...(address ? { failedFromAddress: address } : {}),
         finishedAt: new Date().toISOString(),

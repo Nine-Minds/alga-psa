@@ -169,6 +169,17 @@ export interface MigrationPullProgress {
    * Never set on a refused credential or an option the source will not take.
    */
   retryable?: boolean;
+  /**
+   * When the attempt that holds this pull claimed it; cleared the moment the
+   * attempt ends. The one-pull-per-tenant guard (NFR5) reads this and not the
+   * job's state: a job the operator has started is `pulling` before any
+   * attempt exists, so a guard that read the state alone made two pulls
+   * started together wait for each other for ever.
+   *
+   * Live means claimed *and* stamped: `updated_at` is the attempt's heartbeat,
+   * so a runner that died holding the claim stops counting as one.
+   */
+  claimedAt?: string | null;
   checkpoint?: MigrationPullCheckpoint | null;
   /** The part objects stored so far, so a retry never stores one twice. */
   storedParts?: MigrationPullStoredPart[];
