@@ -74,7 +74,7 @@ const pickFile = async (file: File, bitmap: { width: number; height: number }) =
   (globalThis as any).createImageBitmap = vi.fn(async () => ({ ...bitmap, close: vi.fn() }));
   (globalThis as any).URL.createObjectURL = vi.fn(() => 'blob:picked');
   (globalThis as any).URL.revokeObjectURL = vi.fn();
-  fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+  fireEvent.click(screen.getByRole('button', { name: /change logo/i }));
   const input = document.querySelector('[data-automation-id="client-image-file-input"]') as HTMLInputElement;
   await act(async () => {
     fireEvent.change(input, { target: { files: [file] } });
@@ -192,7 +192,7 @@ describe('EntityImageUpload adjust mark', () => {
     const onImageChange = vi.fn();
     renderUpload('circle', { wideImageUrl: '/api/documents/view/wide', recropAction, onImageChange });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change logo/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Adjust mark' }));
     expect(cropDialog()).toBeTruthy();
 
@@ -215,7 +215,7 @@ describe('EntityImageUpload adjust mark', () => {
       recropAction,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change logo/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Adjust mark' }));
 
     expect(cropSourceInDialog()).toBe('/api/documents/view/square-upload');
@@ -229,7 +229,7 @@ describe('EntityImageUpload adjust mark', () => {
   it('falls back to the wide logo when no crop source is given', () => {
     renderUpload('circle', { wideImageUrl: '/api/documents/view/wide', recropAction: vi.fn() });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change logo/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Adjust mark' }));
 
     expect(cropSourceInDialog()).toBe('/api/documents/view/wide');
@@ -237,7 +237,7 @@ describe('EntityImageUpload adjust mark', () => {
 
   it('offers the button only when there is an image to cut from', () => {
     renderUpload('circle', { recropAction: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change logo/i }));
     expect(screen.queryByRole('button', { name: 'Adjust mark' })).toBeNull();
   });
 });
@@ -273,7 +273,7 @@ describe('EntityImageUpload link an uploaded document', () => {
       ),
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change logo/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Link Document' }));
 
     await act(async () => {
@@ -288,5 +288,47 @@ describe('EntityImageUpload link an uploaded document', () => {
     await waitFor(() => expect(onImageChange).toHaveBeenCalledWith(
       expect.stringContaining('/api/documents/view/linked?t='),
     ));
+  });
+});
+
+describe('EntityImageUpload edit button accessibility and theming', () => {
+  it('uses localized Change avatar label, stable id, and theme token for contact entities', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change avatar' });
+    expect(editBtn.getAttribute('id')).toBe('edit-contact-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change avatar');
+    expect(editBtn.className).toContain('text-[rgb(var(--color-text-700))]');
+    expect(editBtn.className).not.toContain('text-gray-700');
+  });
+
+  it('uses localized Change logo label and stable id for client entities', () => {
+    renderUpload('circle', {
+      entityType: 'client',
+      entityId: 'client-1',
+      entityName: 'Lotrasoft Inc.',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change logo' });
+    expect(editBtn.getAttribute('id')).toBe('edit-client-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change logo');
+  });
+
+  it('omits the edit button when canModify is false', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+      canModify: false,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Change avatar' })).toBeNull();
   });
 });

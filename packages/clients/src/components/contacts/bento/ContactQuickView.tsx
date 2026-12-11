@@ -29,6 +29,7 @@ interface ContactQuickViewProps {
     canUpdateRoles: boolean;
     canRead: boolean;
   };
+  canUpdateContact?: boolean;
   onContactUpdated?: () => Promise<void> | void;
   onChangesSaved?: () => void;
   onDocumentCreated?: () => Promise<void>;

@@ -22,8 +22,6 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ButtonComponent, FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
-import ContactAvatarUpload from './ContactAvatarUpload';
-import { getContactAvatarUrlActionAsync } from '../../lib/usersHelpers';
 import ContactPhoneNumbersEditor, {
   compactContactPhoneNumbers,
   validateContactPhoneNumbers,
@@ -80,7 +78,6 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [error, setError] = useState<string | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [inboundDestinationOptions, setInboundDestinationOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
   const [countries, setCountries] = useState<ICountry[]>([]);
@@ -144,17 +141,12 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           return;
         }
         setTags(fetchedTags);
-        
-        if (contact.tenant) {
-          const contactAvatarUrl = await getContactAvatarUrlActionAsync(contact.contact_name_id, contact.tenant);
-          setAvatarUrl(contactAvatarUrl);
-        }
       } catch (err) {
         console.error('Error fetching data:', err);
       }
     };
     fetchData();
-  }, [contact.contact_name_id, contact.tenant]);
+  }, [contact.contact_name_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -396,16 +388,6 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
               name: contact.full_name
             })}
           </Heading>
-        </div>
-        
-        {/* Contact Avatar Upload */}
-        <div className="mb-6">
-          <ContactAvatarUpload
-            contactId={contact.contact_name_id}
-            contactName={contact.full_name}
-            currentAvatarUrl={avatarUrl}
-            onAvatarUpdated={(newAvatarUrl) => setAvatarUrl(newAvatarUrl)}
-          />
         </div>
         <table className="min-w-full">
           <tbody>

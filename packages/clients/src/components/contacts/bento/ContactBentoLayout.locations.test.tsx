@@ -36,6 +36,9 @@ vi.mock('@alga-psa/clients/actions', () => ({
   updateContact: vi.fn(),
   getInteractionsForEntity: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('@alga-psa/auth/actions', () => ({
+  checkCurrentUserPermission: vi.fn().mockResolvedValue(true),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -49,6 +52,7 @@ vi.mock('../../interactions/QuickAddInteraction', () => ({ QuickAddInteraction: 
 vi.mock('../../interactions/InteractionDetails', () => ({ default: () => null }));
 vi.mock('../ContactPortalTab', () => ({ ContactPortalTab: () => null }));
 vi.mock('../ContactCredentialsSection', () => ({ ContactCredentialsSection: () => null }));
+vi.mock('../ContactAvatarUpload', () => ({ default: () => null }));
 vi.mock('../ContactDetailsEdit', () => ({ default: () => null }));
 
 const baseContact: any = {
@@ -63,7 +67,7 @@ const baseContact: any = {
 };
 
 // The full page, not the quick view: the quick view is hero + reach only by design.
-const renderLayout = (contact: any) => render(<ContactBentoLayout contact={contact} clients={[]} />);
+const renderLayout = (contact: any) => render(<ContactBentoLayout contact={contact} clients={[]} canUpdateContact />);
 
 beforeEach(() => vi.clearAllMocks());
 
