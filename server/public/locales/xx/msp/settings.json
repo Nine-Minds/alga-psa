@@ -3222,7 +3222,8 @@
         "service_policy_settings": "⟦Şḗřṽīƈḗ ƥȯŀīƈẏ şḗŧŧīƞɠş⟧",
         "service_policy_alerts": "⟦Şḗřṽīƈḗ ƥȯŀīƈẏ ȧŀḗřŧş⟧",
         "service_categories": "⟦Şḗřṽīƈḗ ƈȧŧḗɠȯřīḗş⟧",
-        "document_folder_rules": "⟦Ḓȯƈŭḿḗƞŧ ƒȯŀḓḗř řŭŀḗş⟧"
+        "document_folder_rules": "⟦Ḓȯƈŭḿḗƞŧ ƒȯŀḓḗř řŭŀḗş⟧",
+        "knowledge_article_clients": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ ȧřŧīƈŀḗ ƈŀīḗƞŧ řḗşŧřīƈŧīȯƞş⟧"
       },
       "states": {
         "uploaded": "⟦Ŭƥŀȯȧḓḗḓ⟧",

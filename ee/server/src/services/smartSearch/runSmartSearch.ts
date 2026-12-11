@@ -151,10 +151,12 @@ export async function* runSmartSearch<TScope, TRow, TMetadata>(
   }
   const targets = enumerated as SmartSearchTarget[];
   if (targets.some((target) => !Array.isArray(target.redactedFields))) {
-    throw new Error(`Smart-search ${definition.entity} enumeration omitted read redaction metadata.`);
+    throw new SmartSearchForbiddenError('Authorization context is missing for one or more search targets');
   }
   const ids = targets.map((target) => target.id);
-  const redactions: SmartSearchRedactions = new Map(targets.map((target) => [target.id, target.redactedFields] as const));
+  const redactions: SmartSearchRedactions = new Map(
+    targets.map((target) => [target.id, target.redactedFields] as const)
+  );
   const total = ids.length;
 
   yield { type: 'started', searchId, total };

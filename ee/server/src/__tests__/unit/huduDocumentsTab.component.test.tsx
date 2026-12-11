@@ -21,6 +21,12 @@ vi.mock('@ee/lib/actions/integrations/huduGlobalDocsActions', () => ({
   listHuduArticlesAcrossCompanies: listHuduArticlesAcrossCompaniesMock,
 }));
 
+// The tab also asks the KB sync which articles are already imported (the
+// "Imported" badge); the real module is 'use server'.
+vi.mock('@ee/lib/actions/integrations/huduKbSyncActions', () => ({
+  listImportedHuduArticleIds: vi.fn(async () => ({ success: true, data: { articleIds: [] } })),
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
   return { useTranslation: () => ({ t }) };

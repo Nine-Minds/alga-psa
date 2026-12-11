@@ -455,7 +455,7 @@
   {
     "id": "F056",
     "description": "Engine supports consumable issue of quantity N, decrementing stock and recording a closed checkout",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G4"
     ]
@@ -463,7 +463,7 @@
   {
     "id": "F057",
     "description": "Engine supports component install of quantity N into an asset holder and removal back to a chosen stock location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G5"
     ]

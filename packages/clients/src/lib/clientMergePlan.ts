@@ -424,6 +424,16 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
     conflictKeyColumns: ['user_id'],
     onCollision: 'drop',
   },
+  // A knowledge base article restricted to the merged client stays restricted to the surviving one.
+  // Where the article already names the target, that row is the answer and the source's is dropped —
+  // never left behind on the tombstone, and never turned into "no restriction", which would publish
+  // the article to every client.
+  {
+    table: 'kb_article_clients',
+    label: 'knowledge base article client restriction',
+    conflictKeyColumns: ['article_id'],
+    onCollision: 'drop',
+  },
   // Client-scoped checklist and ticket templates keep applying to the surviving client's tickets.
   { table: 'checklist_templates', label: 'checklist template' },
   { table: 'ticket_templates', label: 'ticket template' },

@@ -3238,7 +3238,8 @@
         "service_policy_settings": "Ustawienia zasad usług",
         "service_policy_alerts": "Alerty zasad usług",
         "service_categories": "Kategorie usług",
-        "document_folder_rules": "Reguły folderów dokumentów"
+        "document_folder_rules": "Reguły folderów dokumentów",
+        "knowledge_article_clients": "Ograniczenia klientów artykułów bazy wiedzy"
       },
       "states": {
         "uploaded": "Przesłano",

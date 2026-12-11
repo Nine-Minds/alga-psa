@@ -3222,7 +3222,8 @@
         "service_policy_settings": "Service policy settings",
         "service_policy_alerts": "Service policy alerts",
         "service_categories": "Service categories",
-        "document_folder_rules": "Document folder rules"
+        "document_folder_rules": "Document folder rules",
+        "knowledge_article_clients": "Knowledge base article client restrictions"
       },
       "states": {
         "uploaded": "Uploaded",

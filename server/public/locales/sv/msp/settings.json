@@ -3222,7 +3222,8 @@
         "service_policy_settings": "Inställningar för tjänstepolicyer",
         "service_policy_alerts": "Varningar för tjänstepolicyer",
         "service_categories": "Tjänstekategorier",
-        "document_folder_rules": "Regler för dokumentmappar"
+        "document_folder_rules": "Regler för dokumentmappar",
+        "knowledge_article_clients": "Kundbegränsningar för kunskapsbasartiklar"
       },
       "states": {
         "uploaded": "Uppladdad",

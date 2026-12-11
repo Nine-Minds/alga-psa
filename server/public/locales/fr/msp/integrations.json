@@ -1491,6 +1491,7 @@
         "serial": "Numéro de série",
         "archivedLabel": "Archivé",
         "excludedHint": "Non importé (modèle exclu)",
+        "contactsHint": "Synchronisé en tant que contact, pas en tant qu’actif",
         "buttons": {
           "importAll": "Importer tous les actifs sans correspondance",
           "importingAll": "Importation...",
@@ -1586,7 +1587,8 @@
         "unmapped": "Non mappé",
         "previous": "Précédent",
         "next": "Suivant",
-        "pageLabel": "Page"
+        "pageLabel": "Page",
+        "imported": "Importé"
       },
       "mapping": {
         "title": "Mappages d'entreprises",
@@ -1693,7 +1695,8 @@
             "create": "Échec de la création d'un type d'actif à partir de ce modèle.",
             "slugConflict": "Un type d'actif portant ce nom existe déjà. Sélectionnez-le plutôt dans la liste."
           }
-        }
+        },
+        "contactsOption": "Importer comme contacts"
       },
       "settings": {
         "title": "Hudu",
@@ -1733,7 +1736,8 @@
           "connected": "Connecté à Hudu.",
           "testPassedWithPasswords": "Test de connexion Hudu réussi. L'accès aux mots de passe est activé pour cette clé.",
           "testPassedNoPasswords": "Test de connexion Hudu réussi. L'accès aux mots de passe n'est pas activé pour cette clé.",
-          "disconnected": "Connexion Hudu déconnectée."
+          "disconnected": "Connexion Hudu déconnectée.",
+          "connectedNewInstance": "Connecté à Hudu. Il s'agit d'une autre instance Hudu : la carte des dispositions d'actifs, la liste de clients en cache, les dispositions de contacts sélectionnées et le rapport de la dernière exécution ont donc été effacés, car ils désignaient des enregistrements de l'instance précédente. Les directions de synchronisation, les politiques et la carte des champs de contact ont été conservées."
         },
         "errors": {
           "loadStatus": "Échec du chargement du statut de connexion Hudu.",
@@ -1751,8 +1755,8 @@
         },
         "sync": {
           "title": "Synchronisation et automatisation",
-          "description": "Importez les actifs de tous les clients associés en une seule fois et maintenez-les à jour automatiquement. Associer une entreprise ou une mise en page configure uniquement l'intégration — les actifs n'apparaissent qu'après un import.",
-          "summary": "{{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
+          "description": "Exécutez en une seule fois toutes les synchronisations que vous avez activées — les actifs, ainsi que les synchronisations des contacts et de la base de connaissances configurées ci-dessous — pour tous les clients associés, et maintenez-les à jour automatiquement. Associer une entreprise ou une mise en page configure uniquement l’intégration ; les actifs n’apparaissent qu’après un import. Une synchronisation dont la direction envoie vers Hudu écrit des enregistrements dans Hudu.",
+          "summaryAssets": "Actifs : {{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
           "toastErrorTitle": "Erreur de synchronisation Hudu",
           "importDoneTitle": "Import Hudu terminé",
           "syncDoneTitle": "Synchronisation Hudu terminée",
@@ -1762,15 +1766,150 @@
           "syncing2": "Synchronisation…",
           "syncAll": "Tout synchroniser",
           "autoSyncLabel": "Synchronisation automatique quotidienne",
-          "autoSyncHint": "Importe automatiquement les nouveaux actifs et actualise les actifs existants une fois par jour pour chaque client associé.",
+          "autoSyncHint": "Une fois par jour, pour chaque client associé : importe les nouveaux actifs, actualise les actifs existants et exécute chaque synchronisation activée ci-dessous — y compris celles qui écrivent dans Hudu.",
           "neverRun": "Aucune exécution à l'échelle du locataire pour l'instant.",
-          "lastRun": "Dernière exécution {{at}} : {{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
+          "lastRunAssets": "Dernière exécution {{at}} — actifs : {{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
+          "lastRunContacts": "Contacts : {{created}} créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{review}} à vérifier · {{failed}} en échec",
+          "lastRunKb": "Base de connaissances : {{created}} importés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{failed}} en échec",
           "status": {
             "syncing": "En cours…",
             "completed": "Terminée",
             "error": "Erreur"
           }
         }
+      },
+      "contactSync": {
+        "title": "Synchronisation des contacts",
+        "description": "Synchronisez les actifs People de Hudu avec les contacts AlgaPSA. Les contacts gérés par la synchronisation Entra ne reçoivent jamais de modifications de champs depuis Hudu.",
+        "loading": "Chargement des paramètres de synchronisation des contacts...",
+        "directionLabel": "Direction",
+        "layoutLabel": "Modèle People",
+        "layoutDefault": "Utiliser les modèles marqués « Importer comme contacts »",
+        "deactivationLabel": "Désactivations",
+        "fieldMapLabel": "Correspondance des champs",
+        "fieldMapHint": "Saisissez le libellé du champ Hudu exactement tel qu’il apparaît sur le modèle.",
+        "fieldPlaceholder": "Libellé du champ Hudu",
+        "issuesTitle": "Certains enregistrements n’ont pas pu être synchronisés :",
+        "conflictBadge": "Conflit",
+        "staleBadge": "Obsolète",
+        "reviewBadge": "À vérifier",
+        "syncedBadge": "Synchronisé",
+        "direction": {
+          "pull": "De Hudu vers AlgaPSA",
+          "push": "D’AlgaPSA vers Hudu",
+          "twoWay": "Bidirectionnel"
+        },
+        "deactivation": {
+          "mirror": "Répercuter les désactivations",
+          "ignore": "Laisser les enregistrements actifs"
+        },
+        "fields": {
+          "email": "E-mail",
+          "phone": "Téléphone",
+          "role": "Rôle",
+          "notes": "Notes"
+        },
+        "buttons": {
+          "suggest": "Proposer depuis le modèle",
+          "suggesting": "Proposition en cours...",
+          "save": "Enregistrer la synchronisation des contacts",
+          "saving": "Enregistrement...",
+          "run": "Synchroniser les contacts maintenant",
+          "running": "Synchronisation...",
+          "clear": "Dissocier",
+          "confirm": "Confirmer l’association",
+          "keepAlga": "Conserver AlgaPSA",
+          "keepHudu": "Conserver Hudu",
+          "showMore": "Afficher plus"
+        },
+        "table": {
+          "contact": "Contact",
+          "huduPerson": "Personne Hudu",
+          "status": "Statut"
+        },
+        "success": {
+          "saved": "Paramètres de synchronisation des contacts enregistrés.",
+          "suggested": "Correspondance des champs proposée à partir du modèle Hudu.",
+          "ran": "{{created}} contacts créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{conflicts}} conflits · {{review}} à vérifier · {{failed}} en échec",
+          "ranDisabled": "Rien à synchroniser : activez d’abord la synchronisation des contacts et désignez un modèle People.",
+          "resolvedAlga": "Les valeurs AlgaPSA sont conservées. Elles seront écrites dans Hudu lors de la prochaine synchronisation — utilisez « Synchroniser les contacts maintenant » pour les appliquer immédiatement.",
+          "resolvedHudu": "Les valeurs Hudu sont conservées. Elles seront appliquées au contact lors de la prochaine synchronisation — utilisez « Synchroniser les contacts maintenant » pour les appliquer immédiatement."
+        },
+        "errors": {
+          "load": "Impossible de charger les paramètres de synchronisation des contacts Hudu.",
+          "save": "Impossible d’enregistrer les paramètres de synchronisation des contacts Hudu.",
+          "suggest": "Impossible de lire les champs du modèle Hudu.",
+          "run": "Impossible d’exécuter la synchronisation des contacts Hudu.",
+          "clear": "Impossible de dissocier le contact Hudu.",
+          "confirm": "Impossible de confirmer l’association du contact Hudu.",
+          "noLayout": "Choisissez d’abord un modèle People de Hudu.",
+          "resolve": "Impossible de résoudre le conflit de contact Hudu."
+        },
+        "conflictHint": "Lorsque les deux côtés modifient le même contact, rien n’est écrit. Le lien est signalé ci-dessous et attend que vous choisissiez le côté à conserver.",
+        "layoutWarning": "Cette disposition n’est pas marquée « Importer comme contacts ». Tant que la synchronisation des contacts est active, ses actifs sont lus ici comme des personnes et exclus de l’import d’actifs.",
+        "mappingCount": "Affichage de {{shown}} liens sur {{total}}",
+        "mappingCapNote": "{{hidden}} autres liens ne sont pas affichés ici."
+      },
+      "kbSync": {
+        "title": "Synchronisation de la base de connaissances",
+        "description": "Synchronisez les articles Hudu avec les articles de la base de connaissances AlgaPSA. Les images hébergées par Hudu restent des liens et les blocs que Hudu ne peut pas représenter sont aplatis en texte lors de l'envoi.",
+        "loading": "Chargement des paramètres de la base de connaissances...",
+        "directionLabel": "Direction",
+        "includeCentralLabel": "Inclure la base de connaissances centrale",
+        "includeCentralHint": "Synchronisez aussi les articles Hudu qui n'appartiennent à aucune entreprise. Ils arrivent sans restriction de client.",
+        "includeDraftsLabel": "Inclure les brouillons",
+        "includeDraftsHint": "Récupérer aussi les brouillons d'articles Hudu (ils arrivent toujours en brouillon) et autoriser l'envoi des brouillons AlgaPSA.",
+        "pushUnmappedLabel": "Envoyer les nouveaux articles",
+        "pushUnmappedHint": "Créer des articles Hudu pour les articles de la base de connaissances limités exactement à ce client — ou, pour la base centrale, pour les articles sans restriction n'appartenant à aucun client. Un article partagé par plusieurs clients n'est jamais envoyé dans la base d'une seule entreprise.",
+        "conflictBadge": "Conflit",
+        "staleBadge": "Obsolète",
+        "syncedBadge": "Synchronisé",
+        "direction": {
+          "pull": "De Hudu vers AlgaPSA",
+          "push": "D’AlgaPSA vers Hudu",
+          "twoWay": "Bidirectionnel"
+        },
+        "buttons": {
+          "save": "Enregistrer la synchronisation de la base de connaissances",
+          "saving": "Enregistrement...",
+          "run": "Synchroniser la base de connaissances maintenant",
+          "running": "Synchronisation...",
+          "clear": "Dissocier",
+          "keepAlga": "Conserver AlgaPSA",
+          "keepHudu": "Conserver Hudu",
+          "showMore": "Afficher plus"
+        },
+        "table": {
+          "document": "Article",
+          "article": "Article Hudu",
+          "status": "Statut"
+        },
+        "success": {
+          "saved": "Paramètres de la base de connaissances enregistrés.",
+          "ran": "{{created}} articles créés · {{updated}} mis à jour · {{converted}} imports antérieurs transformés en articles · {{pushed}} envoyés vers Hudu · {{conflicts}} conflits · {{failed}} en échec",
+          "ranDisabled": "Rien à synchroniser : activez d’abord la synchronisation de la base de connaissances.",
+          "resolvedAlga": "L'article AlgaPSA est conservé. Il sera écrit dans Hudu à la prochaine synchronisation — utilisez « Synchroniser la base de connaissances maintenant » pour l'appliquer tout de suite.",
+          "resolvedHudu": "L'article Hudu est conservé. Il sera appliqué à l'article AlgaPSA à la prochaine synchronisation — utilisez « Synchroniser la base de connaissances maintenant » pour l'appliquer tout de suite."
+        },
+        "errors": {
+          "load": "Impossible de charger les paramètres de la base de connaissances Hudu.",
+          "save": "Impossible d’enregistrer les paramètres de la base de connaissances Hudu.",
+          "run": "Impossible d’exécuter la synchronisation de la base de connaissances Hudu.",
+          "clear": "Impossible de dissocier l’article Hudu.",
+          "resolve": "Impossible de résoudre le conflit d’article Hudu."
+        },
+        "conflictHint": "Lorsque les deux côtés modifient le même article, rien n’est écrit. Le lien est signalé ci-dessous et attend que vous choisissiez le côté à conserver.",
+        "issuesTitle": "Certains articles n’ont pas pu être synchronisés :",
+        "mappingCount": "Affichage de {{shown}} liens sur {{total}}",
+        "mappingCapNote": "{{hidden}} autres liens ne sont pas affichés ici.",
+        "newStatusLabel": "Les nouveaux articles arrivent en",
+        "newStatusDraft": "Brouillon",
+        "newStatusPublished": "Publié",
+        "newAudienceLabel": "Public des nouveaux articles",
+        "newAudienceInternal": "Interne",
+        "newAudienceClient": "Client",
+        "newArticleHint": "Un article importé est limité au client AlgaPSA auquel son entreprise Hudu est associée : si vous le passez ensuite au public client, seul ce client le verra. Ces réglages s'appliquent aux NOUVEAUX imports ; une synchronisation ultérieure met à jour le titre et le contenu et ne change jamais le statut, le public, la restriction, la catégorie ni l'identifiant d'un article.",
+        "newArticlePublishedClientHint": "Les articles importés sont publiés immédiatement dans le portail client, pour le seul client dont provient l'entreprise Hudu — personne ne les relit avant. Les articles de la base centrale n'ont pas de restriction de client : tous les utilisateurs du portail les verraient."
       }
     },
     "microsoft": {
