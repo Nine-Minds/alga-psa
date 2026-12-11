@@ -930,6 +930,7 @@
         "pickParty": "Escolha um contato ou um cliente para esta chamada.",
         "badNumber": "Esse não é um número de telefone que possamos salvar.",
         "ticketUnavailable": "Esse ticket não está disponível para você.",
+        "ticketOtherClient": "Esse ticket não pertence ao cliente ao qual esta chamada está atribuída.",
         "interactionUnavailable": "Não foi possível abrir essa interação."
       }
     },
@@ -954,6 +955,7 @@
       "signInRequired": "Faça login para registrar esta chamada.",
       "noTicketPermission": "Você não tem permissão para criar tickets.",
       "restricted": "Este número pertence a um cliente ao qual você não tem acesso. Procure o registro correto ou peça a um colega para atender.",
+      "contactWithoutClient": "{{name}} não está vinculado a nenhum cliente. Escolha o cliente para registrar esta chamada.",
       "anonymous": "Quem ligou ocultou o número.",
       "noNumber": "Não chegou nenhum número com este link.",
       "badNumber": "Não foi possível ler esse número. Encontre quem ligou abaixo.",

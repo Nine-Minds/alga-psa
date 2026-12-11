@@ -112,6 +112,18 @@ describe('/msp/call', () => {
     expect(routeSource).toContain('restricted=');
   });
 
+  it('says why the caller is unresolved, rather than inferring it from the link', () => {
+    // "You have no access to this client" told to somebody looking at that very
+    // caller on their card is untrue — and a contact with no client on their
+    // record (nullable since the schema began) is exactly that case. The reason
+    // is the resolver's to give, so the route must pass its outcome on and not
+    // read "a party was named" as "a party was refused".
+    expect(routeSource).toContain("outcome === 'restricted'");
+    expect(routeSource).toContain("outcome === 'clientless'");
+    expect(routeSource).not.toContain('Boolean(explicitContactId || explicitClientId)');
+    expect(routeSource).toContain('knownContact=');
+  });
+
   it('enforces ticket-create permission before it offers the form', () => {
     expect(routeSource).toContain("hasPermission(user as any, 'ticket', 'create', knex)");
     expect(routeSource).toContain('quick-call-forbidden');
@@ -120,6 +132,17 @@ describe('/msp/call', () => {
   it('renders the time section only for a technician who may log time', () => {
     expect(routeSource).toContain("hasPermission(user as any, 'time_entry', 'create', knex)");
     expect(routeSource).toContain('canLogTime={canLogTime}');
+  });
+
+  it('sends no minutes for a technician who may not log time', () => {
+    // Gating the rendering is not enough: the card-opened form prefills the
+    // call's talk time, and a technician with no time-entry permission has no
+    // input to clear it in. Sending it created the ticket and then refused the
+    // time, so "Save and close" could never close anything. One named rule
+    // (quickCallMinutesToLog, tested in packages/telephony) answers both.
+    expect(formSource).toContain('quickCallMinutesToLog({');
+    expect(formSource).not.toContain("const minutes = completed.includes('time') ? 0 :");
+    expect(formSource).toContain('const minutes = canLogTime ? incomingCallTimePrefillMinutes(card) : 0;');
   });
 
   it('hands an unresolved number to the picker rather than guessing', () => {

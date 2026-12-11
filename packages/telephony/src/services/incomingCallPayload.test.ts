@@ -365,16 +365,24 @@ describe('createIncomingCallLookups', () => {
 describe('resolveQuickCallParty', () => {
   const ada = { id: 'c-1', name: 'Ada Lovelace', email: null, phone: null, clientId: 'cl-1' };
   const grace = { id: 'c-2', name: 'Grace Hopper', email: null, phone: null, clientId: 'cl-2' };
+  /** A contact with no client of their own: ordinary, and nobody's to hide. */
+  const stranger = { id: 'c-3', name: 'Mary Somerville', email: null, phone: null, clientId: null };
   const clients: Record<string, { id: string; name: string }> = {
     'cl-1': { id: 'cl-1', name: 'Analytical Engines' },
     'cl-2': { id: 'cl-2', name: 'Harvard Mark I' },
   };
 
-  function partyLookups(contacts: Record<string, typeof ada>, readable = Object.keys(clients)) {
+  function partyLookups(
+    contacts: Record<string, typeof ada | typeof stranger>,
+    readable = Object.keys(clients),
+  ) {
     return {
       loadContact: vi.fn(async (id: string) => {
         const contact = contacts[id];
-        return contact && readable.includes(contact.clientId!) ? contact : null;
+        if (!contact) return null;
+        // As the real lookup does: a client-narrowed agent is not narrowed out
+        // of a contact that has no client at all.
+        return contact.clientId === null || readable.includes(contact.clientId) ? contact : null;
       }),
       loadClient: vi.fn(async (id: string) => (readable.includes(id) ? clients[id] ?? null : null)),
     } as unknown as IncomingCallLookups;
@@ -428,7 +436,7 @@ describe('resolveQuickCallParty', () => {
       explicitClientId: 'cl-2',
     });
 
-    expect(party).toEqual({ contact: null, client: null });
+    expect(party).toEqual({ contact: null, client: null, outcome: 'restricted' });
   });
 
   it('names nobody for an unmatched number with no handover', async () => {
@@ -437,7 +445,9 @@ describe('resolveQuickCallParty', () => {
       match: { status: 'unmatched', contactId: null, clientId: null },
     });
 
-    expect(party).toEqual({ contact: null, client: null });
+    // Nobody to name is not the same as nobody this agent may name: the screen
+    // says "we do not recognise this number", not "you have no access".
+    expect(party).toEqual({ contact: null, client: null, outcome: 'unidentified' });
   });
 
   it('names nobody when the matched caller belongs to a client the agent cannot see', async () => {
@@ -446,7 +456,47 @@ describe('resolveQuickCallParty', () => {
       match: matchedAda,
     });
 
-    expect(party).toEqual({ contact: null, client: null });
+    expect(party).toEqual({ contact: null, client: null, outcome: 'restricted' });
+  });
+
+  it('keeps a caller whose contact carries no client, and says only the client is missing', async () => {
+    // Told "this number belongs to a client you do not have access to" for a
+    // caller sitting named on their card is simply untrue — and makes
+    // "restricted" useless as a signal. Nothing is hidden here: there is no
+    // client on the record to log the call against yet.
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-3': stranger }),
+      match: { status: 'matched', contactId: 'c-3', clientId: null },
+    });
+
+    expect(party.outcome).toBe('clientless');
+    expect(party.contact?.id).toBe('c-3');
+    expect(party.client).toBeNull();
+  });
+
+  it('logs a clientless caller against the client the agent then picks', async () => {
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-3': stranger }),
+      match: { status: 'matched', contactId: 'c-3', clientId: null },
+      explicitContactId: 'c-3',
+      explicitClientId: 'cl-1',
+    });
+
+    // The caller is kept through the pick: they were never in doubt.
+    expect(party.outcome).toBe('resolved');
+    expect(party.contact?.id).toBe('c-3');
+    expect(party.client).toEqual(clients['cl-1']);
+  });
+
+  it('still refuses a client the agent cannot see for a clientless caller', async () => {
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-3': stranger }, ['cl-1']),
+      match: { status: 'matched', contactId: 'c-3', clientId: null },
+      explicitContactId: 'c-3',
+      explicitClientId: 'cl-2',
+    });
+
+    expect(party).toEqual({ contact: null, client: null, outcome: 'restricted' });
   });
 
   it('resolves an ambiguous number only once the agent picks one of the candidates', async () => {
@@ -456,6 +506,7 @@ describe('resolveQuickCallParty', () => {
     expect(await resolveQuickCallParty({ lookups, match: ambiguous })).toEqual({
       contact: null,
       client: null,
+      outcome: 'unidentified',
     });
     const picked = await resolveQuickCallParty({ lookups, match: ambiguous, explicitContactId: 'c-2' });
     expect(picked.contact?.id).toBe('c-2');

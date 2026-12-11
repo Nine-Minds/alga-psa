@@ -930,6 +930,7 @@
         "pickParty": "Pick a contact or a client for this call.",
         "badNumber": "That is not a phone number we can store.",
         "ticketUnavailable": "That ticket is not available to you.",
+        "ticketOtherClient": "That ticket does not belong to the client this call is attributed to.",
         "interactionUnavailable": "That interaction could not be opened."
       }
     },
@@ -954,6 +955,7 @@
       "signInRequired": "Sign in to log this call.",
       "noTicketPermission": "You do not have permission to create tickets.",
       "restricted": "This number belongs to a client you do not have access to. Search for the right record or ask a colleague to take it.",
+      "contactWithoutClient": "{{name}} is not linked to a client. Choose the client to log this call against.",
       "anonymous": "The caller withheld their number.",
       "noNumber": "No number came through with this link.",
       "badNumber": "That number could not be read. Find the caller below.",

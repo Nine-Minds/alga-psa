@@ -930,6 +930,7 @@
         "pickParty": "Wählen Sie einen Kontakt oder einen Kunden für diesen Anruf.",
         "badNumber": "Das ist keine Telefonnummer, die wir speichern können.",
         "ticketUnavailable": "Dieses Ticket steht Ihnen nicht zur Verfügung.",
+        "ticketOtherClient": "Dieses Ticket gehört nicht zu dem Kunden, dem dieser Anruf zugeordnet ist.",
         "interactionUnavailable": "Diese Interaktion konnte nicht geöffnet werden."
       }
     },
@@ -954,6 +955,7 @@
       "signInRequired": "Melden Sie sich an, um diesen Anruf zu dokumentieren.",
       "noTicketPermission": "Sie haben keine Berechtigung, Tickets zu erstellen.",
       "restricted": "Diese Nummer gehört zu einem Kunden, auf den Sie keinen Zugriff haben. Suchen Sie den richtigen Datensatz oder bitten Sie eine Kollegin oder einen Kollegen, den Anruf zu übernehmen.",
+      "contactWithoutClient": "{{name}} ist keinem Kunden zugeordnet. Wählen Sie den Kunden, für den dieser Anruf erfasst wird.",
       "anonymous": "Der Anrufer hat die Nummer unterdrückt.",
       "noNumber": "Mit diesem Link wurde keine Nummer übergeben.",
       "badNumber": "Diese Nummer konnte nicht gelesen werden. Suchen Sie den Anrufer unten.",

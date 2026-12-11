@@ -129,7 +129,7 @@ export default async function QuickCallPage({
   // this technician could not open.
   const explicitContactId = first(params.contactId);
   const explicitClientId = first(params.clientId);
-  const { contact, client } = await resolveQuickCallParty({
+  const { contact, client, outcome } = await resolveQuickCallParty({
     lookups,
     match,
     explicitContactId,
@@ -148,12 +148,19 @@ export default async function QuickCallPage({
         ringAt={ringAt}
         candidates={candidates}
         ambiguous={match.status === 'ambiguous'}
+        // Said by the resolver, not guessed at from the link: a caller out of
+        // this technician's reach and a caller whose contact simply has no
+        // client are different things to be told.
         restricted={
-          match.status === 'matched'
-          // A named party that did not resolve is one this technician may not
-          // open, which is the same thing to say and the same thing to do.
-          || Boolean(explicitContactId || explicitClientId)
+          outcome === 'restricted'
+          // Every candidate filtered away: the number does belong to somebody,
+          // and none of them are this technician's to see.
           || (match.status === 'ambiguous' && candidates.length === 0)
+        }
+        knownContact={
+          outcome === 'clientless' && contact
+            ? { id: contact.id, name: contact.name }
+            : null
         }
       />
     );

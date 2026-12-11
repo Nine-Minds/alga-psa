@@ -207,10 +207,21 @@ export function createIncomingCallLookups(params: CreateIncomingCallLookupsParam
   };
 }
 
+/**
+ * Why the quick call screen has no party yet — which is not one answer:
+ *
+ * - `restricted`: somebody was named and this agent may not open them.
+ * - `clientless`: the caller is known, but their contact record carries no
+ *   client, so there is nothing to log the call against until one is chosen.
+ * - `unidentified`: the number matched nobody (or more than one).
+ */
+export type QuickCallPartyOutcome = 'resolved' | 'restricted' | 'clientless' | 'unidentified';
+
 /** Who the quick call screen is about: resolved, or nobody it may name. */
 export interface QuickCallParty {
   contact: (IncomingCallContact & { clientId: string | null }) | null;
   client: IncomingCallClient | null;
+  outcome: QuickCallPartyOutcome;
 }
 
 /**
@@ -225,6 +236,11 @@ export interface QuickCallParty {
  * rather than silently falling back to the match: the screen then asks who is
  * calling. Both ids go through the same scoped lookups as the match, so this
  * can still only name a party the agent could open for themselves.
+ *
+ * It also reports *why* it named nobody. A contact with no client of their own
+ * is read perfectly well — the card shows them — and telling that technician
+ * they have no access to the caller in front of them would be untrue, so the
+ * two are separate outcomes and the screen says the right one.
  */
 export async function resolveQuickCallParty(input: {
   lookups: Pick<IncomingCallLookups, 'loadContact' | 'loadClient'>;
@@ -237,23 +253,37 @@ export async function resolveQuickCallParty(input: {
 
   let contact: (IncomingCallContact & { clientId: string | null }) | null = null;
   let clientId: string | null = null;
+  // Set when a record was named and the scoped lookups would not give it up:
+  // absent and out of scope are one answer to the agent, and a different answer
+  // from "there is nobody to name".
+  let refused = false;
   if (input.explicitContactId) {
     contact = await lookups.loadContact(input.explicitContactId);
+    if (!contact) refused = true;
     clientId = contact?.clientId ?? null;
   }
-  if (!contact && input.explicitClientId) {
+  // The contact's own client wins; a named one is what a contact with no client
+  // of their own gets logged against once the technician picks it.
+  if (!clientId && input.explicitClientId) {
     clientId = input.explicitClientId;
   }
   if (!named && match.status === 'matched') {
     if (match.contactId) {
       contact = await lookups.loadContact(match.contactId);
+      if (!contact) refused = true;
     }
     clientId = contact?.clientId ?? match.clientId ?? null;
   }
 
   const client = clientId ? await lookups.loadClient(clientId) : null;
+  if (client) return { contact, client, outcome: 'resolved' };
   // A caller whose client this agent may not see is not named at all.
-  return client ? { contact, client } : { contact: null, client: null };
+  if (clientId) refused = true;
+  if (refused) return { contact: null, client: null, outcome: 'restricted' };
+  // Known caller, no client on their record: the screen keeps their name and
+  // asks only for the client.
+  if (contact) return { contact, client: null, outcome: 'clientless' };
+  return { contact: null, client: null, outcome: 'unidentified' };
 }
 
 /**

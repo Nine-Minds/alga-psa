@@ -930,6 +930,7 @@
         "pickParty": "Wybierz kontakt lub klienta dla tego połączenia.",
         "badNumber": "To nie jest numer telefonu, który możemy zapisać.",
         "ticketUnavailable": "To zgłoszenie nie jest dla Ciebie dostępne.",
+        "ticketOtherClient": "To zgłoszenie nie należy do klienta, do którego przypisana jest ta rozmowa.",
         "interactionUnavailable": "Nie udało się otworzyć tej interakcji."
       }
     },
@@ -954,6 +955,7 @@
       "signInRequired": "Zaloguj się, aby zapisać tę rozmowę.",
       "noTicketPermission": "Nie masz uprawnień do tworzenia zgłoszeń.",
       "restricted": "Ten numer należy do klienta, do którego nie masz dostępu. Znajdź właściwy rekord lub poproś współpracownika o przyjęcie rozmowy.",
+      "contactWithoutClient": "{{name}} nie jest powiązany z żadnym klientem. Wybierz klienta, dla którego zapisać tę rozmowę.",
       "anonymous": "Dzwoniący zastrzegł numer.",
       "noNumber": "Z tym linkiem nie przyszedł żaden numer.",
       "badNumber": "Nie udało się odczytać tego numeru. Znajdź dzwoniącego poniżej.",

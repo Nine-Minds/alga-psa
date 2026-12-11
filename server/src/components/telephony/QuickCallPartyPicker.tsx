@@ -38,6 +38,7 @@ export function QuickCallPartyPicker({
   candidates,
   ambiguous,
   restricted,
+  knownContact,
 }: {
   number: string | null;
   numberReason: 'ok' | 'missing' | 'anonymous' | 'malformed' | 'too_long';
@@ -49,6 +50,12 @@ export function QuickCallPartyPicker({
   candidates: IncomingCallCandidate[];
   ambiguous: boolean;
   restricted: boolean;
+  /**
+   * The caller, when they are known but their contact carries no client: only
+   * the client is missing, so their name stays on the screen and is carried
+   * through the pick instead of being asked for again.
+   */
+  knownContact?: { id: string; name: string } | null;
 }) {
   const { t } = useTranslation('msp/core');
   const router = useRouter();
@@ -64,7 +71,9 @@ export function QuickCallPartyPicker({
         provider,
         direction,
         ringAt,
-        contactId: party.contactId ?? null,
+        // Picking the client for a caller who has none keeps the caller: they
+        // were never in doubt, and asking for them again would lose them.
+        contactId: party.contactId ?? knownContact?.id ?? null,
         clientId: party.clientId ?? null,
         // Picking the caller is the technician taking this call on, so the
         // screen they land on claims it — unlike merely opening the link.
@@ -99,6 +108,12 @@ export function QuickCallPartyPicker({
     if (restricted) {
       return t('telephony.quickCall.restricted', {
         defaultValue: 'This number belongs to a client you do not have access to. Search for the right record or ask a colleague to take it.',
+      });
+    }
+    if (knownContact) {
+      return t('telephony.quickCall.contactWithoutClient', {
+        defaultValue: '{{name}} is not linked to a client. Choose the client to log this call against.',
+        name: knownContact.name,
       });
     }
     switch (numberReason) {

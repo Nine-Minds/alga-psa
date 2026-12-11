@@ -930,6 +930,7 @@
         "pickParty": "Välj en kontakt eller en kund för det här samtalet.",
         "badNumber": "Det är inte ett telefonnummer som vi kan lagra.",
         "ticketUnavailable": "Det ärendet är inte tillgängligt för dig.",
+        "ticketOtherClient": "Det ärendet hör inte till kunden som samtalet är kopplat till.",
         "interactionUnavailable": "Den interaktionen kunde inte öppnas."
       }
     },
@@ -954,6 +955,7 @@
       "signInRequired": "Logga in för att logga samtalet.",
       "noTicketPermission": "Du har inte behörighet att skapa ärenden.",
       "restricted": "Numret tillhör en kund du inte har tillgång till. Sök fram rätt post eller be en kollega ta samtalet.",
+      "contactWithoutClient": "{{name}} är inte kopplad till någon kund. Välj kunden som samtalet ska loggas på.",
       "anonymous": "Uppringaren döljer sitt nummer.",
       "noNumber": "Inget nummer följde med länken.",
       "badNumber": "Numret kunde inte läsas. Hitta uppringaren nedan.",

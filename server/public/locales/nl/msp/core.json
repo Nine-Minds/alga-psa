@@ -930,6 +930,7 @@
         "pickParty": "Kies een contactpersoon of klant voor dit gesprek.",
         "badNumber": "Dat is geen telefoonnummer dat wij kunnen opslaan.",
         "ticketUnavailable": "Dat ticket is niet voor u beschikbaar.",
+        "ticketOtherClient": "Dat ticket hoort niet bij de klant waaraan dit gesprek is toegewezen.",
         "interactionUnavailable": "Die interactie kon niet worden geopend."
       }
     },
@@ -954,6 +955,7 @@
       "signInRequired": "Meld u aan om dit gesprek vast te leggen.",
       "noTicketPermission": "U heeft geen rechten om tickets aan te maken.",
       "restricted": "Dit nummer hoort bij een klant waartoe u geen toegang heeft. Zoek het juiste record of vraag een collega het gesprek over te nemen.",
+      "contactWithoutClient": "{{name}} is niet aan een klant gekoppeld. Kies de klant waarvoor dit gesprek wordt vastgelegd.",
       "anonymous": "De beller heeft de nummerweergave onderdrukt.",
       "noNumber": "Met deze link kwam geen nummer mee.",
       "badNumber": "Dat nummer kon niet worden gelezen. Zoek de beller hieronder.",
