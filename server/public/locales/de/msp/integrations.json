@@ -1130,12 +1130,13 @@
             "description": "Alga spricht über Ihre Partnerbeziehung mit Microsoft Graph.",
             "label": "Direkter Microsoft-Partner",
             "prerequisites": {
-              "appRegistration": "Eine unten ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
+              "appRegistration": "Eine oben ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
               "globalAdmin": "Einen globalen Administrator, der die Berechtigungen genehmigen kann.",
               "partnerRelationship": "Eine Partnerbeziehung (GDAP) mit den verwalteten Mandanten.",
               "lighthouse": "Microsoft 365 Lighthouse ist in Ihrem Partner-Mandanten eingerichtet."
             }
           },
+          "directNeedsAppRegistration": "Fügen Sie oben eine Microsoft-App-Registrierung hinzu oder wählen Sie eine aus, um fortzufahren.",
           "directReassurance": "Sie sehen die Berechtigungsabfrage, bevor irgendetwas erteilt wird.",
           "prerequisitesTitle": "Sie benötigen",
           "recommendation": "Die meisten MSPs sollten Direkt wählen. Wählen Sie CIPP nur, wenn Sie bereits eine Instanz betreiben.",
@@ -1265,6 +1266,7 @@
           "confirming": "Wird bestätigt…",
           "import": "Als neuen Kunden importieren",
           "importing": "Wird importiert…",
+          "selectedClient": "der ausgewählte Kunde",
           "preselectExact": "Exakte Übereinstimmungen vorauswählen",
           "refresh": "Vorschau aktualisieren",
           "skip": "Überspringen",
@@ -1755,6 +1757,7 @@
           "importDoneTitle": "Hudu-Import abgeschlossen",
           "syncDoneTitle": "Hudu-Synchronisierung abgeschlossen",
           "importing": "Wird importiert…",
+          "selectedClient": "der ausgewählte Kunde",
           "importAll": "Alle zugeordneten Kunden importieren",
           "syncing2": "Wird synchronisiert…",
           "syncAll": "Alle synchronisieren",
@@ -1838,7 +1841,9 @@
           "tenantId": "Microsoft-Mandanten-ID",
           "clientSecret": "Client Secret",
           "microsoftTenant": "Microsoft-Mandanten-ID oder verifizierte Domäne",
-          "redirectUri": "In Entra hinzuzufügende Redirect-URI"
+          "redirectUri": "Postfach-Redirect-URI",
+          "setupRedirectUri": "Admin-Zustimmungs- / Einrichtungs-Redirect-URI",
+          "redirectUrisHelp": "Registrieren Sie beide Web-Redirect-URIs in Ihrer Microsoft-Entra-App, bevor Sie fortfahren."
         },
         "manual": {
           "description": "Verwenden Sie eine vorhandene Entra-App, die von Ihrer Organisation verwaltet wird.",
@@ -3532,6 +3537,192 @@
         "forbidden": "Sie haben keine Berechtigung, dies zu ändern.",
         "clientNotFound": "Dieser Kunde existiert nicht mehr. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
         "contactNotForClient": "Dieser Kontakt gehört nicht zu dem Kunden, dem dieser Standort zugeordnet ist."
+      },
+      "xcitium": {
+        "loadError": "Die Xcitium-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Unternehmenszuordnung gespeichert.",
+        "title": "Xcitium",
+        "host": "Endpoint Manager-Host",
+        "token": "API-Token",
+        "showToken": "Token anzeigen",
+        "hideToken": "Token ausblenden",
+        "keepToken": "Ein Token ist gespeichert. Lassen Sie das Feld leer, um es beizubehalten.",
+        "saved": "Konfiguration gespeichert. Es wurde keine Verbindung hergestellt.",
+        "save": "Konfiguration speichern",
+        "tested": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "tested_one": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "tested_other": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "test": "Verbindung testen",
+        "disconnected": "Gespeichertes Token entfernt. Importierte Assets bleiben erhalten.",
+        "disconnect": "Gespeichertes Token entfernen",
+        "companies": "Unternehmenszuordnung",
+        "discovered": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discovered_one": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discovered_other": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discover": "Unternehmen synchronisieren",
+        "ownerHelp": "Gleichen Sie die E-Mail-Adresse des bei der Registrierung in Xcitium angegebenen Besitzers mit einem bestehenden Alga-Kontakt ab. Gemeint ist nicht der in Windows angemeldete Benutzer. Lassen Sie diese Option deaktiviert, wenn die Besitzer Administratorkonten sind; manuelle Zuweisungen bleiben erhalten.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} Gerät importiert",
+        "devicesImported_other": "{{count}} Geräte importiert",
+        "contactsAssigned_one": "{{count}} Kontakt zugewiesen",
+        "contactsAssigned_other": "{{count}} Kontakte zugewiesen",
+        "companyColumn": "Xcitium-Unternehmen",
+        "companyId": "Xcitium-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "ownerColumn": "Besitzer mit Kontakt abgleichen",
+        "ownerForCompany": "Besitzer für {{company}} mit Kontakten abgleichen",
+        "lastImport": "Letzter Import",
+        "never": "Nie",
+        "actionsColumn": "Aktionen",
+        "description": "Verbinden Sie Xcitium und ordnen Sie dessen Unternehmen Alga-Kunden zu, um Geräte zu importieren.",
+        "configured": "Anmeldedaten gespeichert",
+        "notConfigured": "Nicht konfiguriert",
+        "hostNotSet": "Endpoint Manager-Host nicht festgelegt",
+        "mappingCount": "{{mapped}} von {{total}} Unternehmen zugeordnet",
+        "mappingDescription": "Ordnen Sie jedes Xcitium-Unternehmen einem bestehenden oder neuen Alga-Kunden zu und wählen Sie dann die zu importierenden Geräte aus.",
+        "searchCompanies": "Unternehmen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allCompanies": "Alle Unternehmen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "loading": "Unternehmen werden geladen…",
+        "emptyCompanies": "Keine Unternehmen gefunden. Klicken Sie auf „Unternehmen synchronisieren“, um sie aus Xcitium zu laden.",
+        "noMatches": "Keine Unternehmen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "capabilitiesHelp": "Sehen Sie sich die Geräte jedes Unternehmens an und importieren Sie Ihre Auswahl. Die geplante Gerätesynchronisierung der Integration aktualisiert nur importierte Geräte aller zugeordneten Unternehmen. „Remote-Desktop“ öffnet den installierten Xcitium-Client.",
+        "monitorAlertsHelp": "Monitor-Alarme: Aktivieren Sie unten die Alarmabfrage, um die Xcitium-Monitore der importierten Geräte zu prüfen. Ein ausgelöster Monitor wird zu einem Alarm, Ihre Alarmregeln entscheiden, ob daraus ein Ticket entsteht, und der Alarm wird aufgelöst, sobald Xcitium meldet, dass sich der Monitor erholt hat. Jede Prüfung sendet pro importiertem Gerät eine Abfrage an Xcitium. Antivirus- und EDR-Erkennungen sind nicht enthalten.",
+        "selectedClient": "dem ausgewählten Kunden",
+        "viewDevices": "Geräte anzeigen",
+        "devices": {
+          "select": "{{name}} auswählen",
+          "name": "Gerät",
+          "identityMissing": "Geräteidentität nicht verfügbar",
+          "os": "Betriebssystem",
+          "status": "Status",
+          "deleted": "Gelöscht",
+          "unknown": "Unbekannt",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Besitzer (Registrierung)",
+          "asset": "Alga-Asset",
+          "viewAsset": "Asset anzeigen",
+          "differentClient": "Einem anderen Kunden zugeordnet",
+          "notImported": "Nicht importiert",
+          "title": "Geräte — {{company}}",
+          "destination": "Die ausgewählten Geräte werden für {{client}} importiert.",
+          "mappedClient": "den zugeordneten Alga-Kunden",
+          "mapFirst": "Ordnen Sie dieses Unternehmen einem Alga-Kunden zu, bevor Sie Geräte importieren.",
+          "mappingChanged": "Die Unternehmenszuordnung hat sich geändert. Schließen Sie diese Liste und öffnen Sie sie erneut, bevor Sie importieren.",
+          "search": "Geräte suchen",
+          "filter": "Importstatus",
+          "all": "Alle Geräte",
+          "imported": "Importiert",
+          "refresh": "Liste aktualisieren",
+          "selectFiltered": "Gefilterte Geräte auswählen (bis zu {{limit}})",
+          "clear": "Auswahl aufheben",
+          "selectedCount": "{{selected}} ausgewählt · {{devices}}",
+          "loading": "Geräte werden geladen…",
+          "empty": "Keine Geräte in dieser Ansicht.",
+          "help": "Beim Import eines bestehenden Geräts wird dessen Asset aktualisiert. Kontaktzuweisungen richten sich nach der Einstellung des Unternehmens zum Besitzerabgleich; Sie können Zuweisungen über „Asset anzeigen“ verwalten.",
+          "close": "Schließen",
+          "importFailed": "Der Import konnte nicht abgeschlossen oder das Ergebnis nicht aktualisiert werden. Aktualisieren Sie die Liste, bevor Sie es erneut versuchen.",
+          "softwareFailed_one": "Das Software-Inventar für {{count}} Gerät konnte nicht aktualisiert werden; vorhandene Softwareeinträge wurden beibehalten.",
+          "softwareFailed_other": "Das Software-Inventar für {{count}} Geräte konnte nicht aktualisiert werden; vorhandene Softwareeinträge wurden beibehalten.",
+          "importing": "Wird importiert…",
+          "importSelected": "Ausgewählte importieren ({{count}})",
+          "loadFailed": "Geräte konnten nicht geladen werden. Versuchen Sie, die Liste zu aktualisieren.",
+          "total_one": "{{count}} Gerät",
+          "total_other": "{{count}} Geräte"
+        }
+      },
+      "action1": {
+        "loadError": "Die Action1-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Organisationszuordnung gespeichert.",
+        "title": "Action1",
+        "description": "Verbinden Sie Action1 und ordnen Sie seine Organisationen Alga-Kunden zu, um deren Endpunkte zu synchronisieren.",
+        "configured": "Anmeldedaten gespeichert",
+        "notConfigured": "Nicht konfiguriert",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Region nicht festgelegt",
+        "mappingCount": "{{mapped}} von {{total}} Organisationen zugeordnet",
+        "region": "Region",
+        "regions": {
+          "na": "Nordamerika",
+          "na-2": "Nordamerika 2",
+          "eu": "Europa",
+          "uk": "Vereinigtes Königreich",
+          "au": "Australien"
+        },
+        "regionLocked": "Die Region kann nicht mehr geändert werden, sobald Organisationen zugeordnet sind.",
+        "clientId": "Client-ID",
+        "keepClientId": "Eine Client-ID ist gespeichert. Leer lassen, um sie beizubehalten.",
+        "clientSecret": "Client-Geheimnis",
+        "keepSecret": "Ein Client-Geheimnis ist gespeichert. Leer lassen, um es beizubehalten.",
+        "showSecret": "Client-Geheimnis anzeigen",
+        "hideSecret": "Client-Geheimnis verbergen",
+        "save": "Konfiguration speichern",
+        "saved": "Konfiguration gespeichert. Es wurde keine Verbindung hergestellt.",
+        "test": "Verbindung testen",
+        "tested": "Action1 ist erreichbar. Die Integration ist aktiv.",
+        "disconnect": "Gespeicherte Anmeldedaten entfernen",
+        "disconnected": "Gespeicherte Anmeldedaten entfernt. Synchronisierte Assets werden beibehalten.",
+        "organizations": "Organisationszuordnung",
+        "mappingDescription": "Ordnen Sie jede Action1-Organisation einem bestehenden oder neuen Alga-Kunden zu. Jeder Endpunkt einer zugeordneten Organisation wird synchronisiert.",
+        "discover": "Organisationen synchronisieren",
+        "discovered": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "discovered_one": "{{count}} Organisation gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "discovered_other": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "syncDevices": "Endpunkte jetzt synchronisieren",
+        "synced": "{{created}} erstellt, {{updated}} aktualisiert, {{failed}} fehlgeschlagen.",
+        "softwareRotation": "Installierte Software wird pro Durchlauf nur für einige Endpunkte aktualisiert; der Rest folgt im Zeitplan für die Endpunktsynchronisierung.",
+        "searchOrganizations": "Organisationen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allOrganizations": "Alle Organisationen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "loading": "Organisationen werden geladen…",
+        "emptyOrganizations": "Keine Organisationen gefunden. Klicken Sie auf „Organisationen synchronisieren“, um sie aus Action1 zu laden.",
+        "noMatches": "Keine Organisationen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "organizationColumn": "Action1-Organisation",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "userColumn": "Benutzer mit Kontakt abgleichen",
+        "userForOrganization": "Angemeldete Benutzer für {{organization}} mit Kontakten abgleichen",
+        "lastSync": "Letzte Synchronisierung",
+        "never": "Nie",
+        "userHelp": "Gleichen Sie den angemeldeten Benutzer des Endpunkts mit einem bestehenden Alga-Kontakt ab. Manuelle Zuweisungen bleiben erhalten.",
+        "alerts": "Zustandsalarme",
+        "alertsDescription": "Action1 bietet keine Alarm-API, daher leitet Alga diese Zustände im Alarmabfrage-Zeitplan aus der Endpunktliste ab. Jeder Zustand ist standardmäßig deaktiviert; ein Ticket wird über die Alarmregeln geöffnet, sobald der Zustand länger als die Karenzzeit besteht, und wieder geschlossen, sobald sich der Endpunkt erholt.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpunkt offline",
+            "help": "Der Endpunkt ist länger als die Karenzzeit von Action1 getrennt."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Neustart erforderlich",
+            "help": "Action1 meldet länger als die Karenzzeit einen ausstehenden Neustart."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Fehlende kritische Updates",
+            "help": "Dem Endpunkt fehlt mindestens ein kritisches Update. Erfordert erfasste Update-Zählwerte."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritische Schwachstellen",
+            "help": "Action1 meldet mindestens eine kritische Schwachstelle. Erfordert erfasste Schwachstellen-Zählwerte."
+          }
+        },
+        "graceMinutes": "Karenzzeit (Minuten)",
+        "saveAlerts": "Alarmsignale speichern",
+        "checkAlerts": "Zustände jetzt prüfen",
+        "alertsChecked": "Zustandsprüfung abgeschlossen: {{opened}} Tickets geöffnet, {{resolved}} geschlossen.",
+        "alertsCheckedRecorded": "{{recorded}} Zustände wurden ohne Ticket erfasst, weil keine Alarmregel zutraf. Fügen Sie unten eine Alarmregel hinzu und führen Sie diese Prüfung erneut aus.",
+        "alertsSaved": "Alarmsignale gespeichert.",
+        "alertsHelp": "Die Signale für Updates und Schwachstellen benötigen die von Action1 gemeldeten Zählwerte, die die Endpunktliste nur bei aktivierten Patch-Zählwerten erfasst.",
+        "capabilitiesHelp": "Endpunkte zugeordneter Organisationen werden mit ihrer installierten Software synchronisiert, pro Durchlauf eine Teilmenge der Endpunkte. Remote Desktop öffnet eine Action1-Browsersitzung für Windows-Endpunkte.",
+        "selectedClient": "dem ausgewählten Kunden"
       }
     },
     "sso": {
@@ -3680,7 +3871,11 @@
           "saveChanges": "Änderungen speichern",
           "saveDraft": "Entwurf speichern",
           "saving": "Speichern...",
-          "teamsActive": "Teams aktiv"
+          "teamsActive": "Teams aktiv",
+          "changeStatus": {
+            "label": "Status ändern",
+            "description": "Schnellaktionen zum Ändern des Ticketstatus zulassen."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3688,7 +3883,7 @@
             "label": "Aktivitätsbenachrichtigungen"
           },
           "channelBot": {
-            "description": "Dem Bot erlauben, zu antworten, wenn er in Teamkanälen mit @ erwähnt wird. Bot-Antworten (einschließlich Ticketdetails) sind für alle Kanalmitglieder sichtbar.",
+            "description": "Dem Bot erlauben, bei @Erwähnungen zu antworten und proaktive interaktive Ticketkarten in Teamkanälen zu posten. Kanalnachrichten und Ticketdetails sind für alle Kanalmitglieder sichtbar.",
             "label": "Kanal-Bot"
           },
           "groupChatBot": {
@@ -3783,6 +3978,10 @@
           "slaRisk": {
             "description": "Techniker benachrichtigen, wenn SLA-Risikoschwellen erreicht werden.",
             "label": "SLA-Risiko"
+          },
+          "newTicket": {
+            "label": "Neue Tickets",
+            "description": "Techniker benachrichtigen, wenn neue Tickets erstellt werden."
           }
         },
         "package": {
@@ -3883,9 +4082,53 @@
             "package": "Generieren Sie das Teams-App-Paket, bevor Sie die End-to-End-Validierung ausführen.",
             "baseUrl": "Generieren Sie das Teams-Paket mit einer erreichbaren Basis-URL neu.",
             "botEnv": "Konfigurieren Sie TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID und TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Wählen Sie unter Einstellungen -> Integrationen -> Microsoft ein Microsoft-Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis für Teams aus.",
+            "botProfileManifest": "Generieren Sie das Teams-App-Paket neu, damit seine Bot-ID zum für Teams ausgewählten Microsoft-Profil passt.",
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
             "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."
+          },
+          "channelReadiness": {
+            "title": "Kanalbereitschaft & Test-Ticketkarte",
+            "description": "Überprüfen Sie die Kanal-Bot-Konfiguration und die Graph-Berechtigungen zur Kanalerkennung und senden Sie eine interaktive Test-Ticketkarte an einen Teams-Kanal.",
+            "check": "Kanalbereitschaft prüfen",
+            "checking": "Wird geprüft...",
+            "error": "Teams-Kanalbereitschaft konnte nicht geprüft werden",
+            "channelBotEnabled": "Kanal-Bot aktiviert",
+            "channelBotDisabled": "Kanal-Bot deaktiviert",
+            "installedChannels": "{{count}} installierte Kanäle",
+            "noInstalledChannels": "Noch keine installierten Kanäle",
+            "permissionsTitle": "Graph-Berechtigungen zur Kanalerkennung",
+            "remediationTitle": "Nächste Schritte"
+          },
+          "channelTest": {
+            "loadChannels": "Kanäle laden",
+            "refreshChannels": "Kanäle aktualisieren",
+            "loadingChannels": "Kanäle werden geladen...",
+            "channelLabel": "Ziel-Teams-Kanal",
+            "channelPlaceholder": "Teams-Kanal auswählen",
+            "unnamedChannel": "Teams-Kanal",
+            "sendButton": "Test-Ticketkarte senden",
+            "sending": "Wird gesendet...",
+            "botInstalledBadge": "Bot installiert",
+            "notInstalledBadge": "App nicht installiert",
+            "notInstalledHint": "Installieren Sie die AlgaPSA-Teams-App in diesem Team, bevor Sie proaktive Ticketkarten in diesem Kanal posten.",
+            "empty": "Noch keine Teams-Kanäle gefunden. Installieren Sie die AlgaPSA-App in einem Team oder gewähren Sie Team.ReadBasic.All und Channel.ReadBasic.All und aktualisieren Sie die Kanäle.",
+            "errors": {
+              "loadChannels": "Microsoft Teams-Kanäle konnten nicht geladen werden",
+              "sendCard": "Teams-Test-Ticketkarte konnte nicht gesendet werden"
+            },
+            "result": {
+              "sent": "Teams-Test-Ticketkarte gesendet.",
+              "sentToChannel": "Teams-Test-Ticketkarte an {{channel}} gesendet.",
+              "failed": "Teams-Test-Ticketkarte fehlgeschlagen.",
+              "integrationInactive": "Aktivieren Sie die Teams-Integration, bevor Sie eine Test-Ticketkarte senden.",
+              "capabilityDisabled": "Aktivieren Sie die Kanal-Bot-Funktion, bevor Sie eine Test-Ticketkarte senden.",
+              "missingChannelId": "Wählen Sie einen Teams-Kanal aus, bevor Sie eine Test-Ticketkarte senden.",
+              "duplicateDelivery": "Die Test-Ticketkarte wurde als doppelte Zustellung übersprungen.",
+              "eeUnavailable": "Die Microsoft Teams-Integration ist nur in der Enterprise Edition verfügbar.",
+              "skipped": "Die Teams-Test-Ticketkarte wurde übersprungen."
+            }
           }
         },
         "meetings": {
@@ -3912,7 +4155,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Führen Sie unten die Diagnose aus, um Details zu erhalten.",
-          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert."
+          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert.",
+          "profileMessage": "Der Teams-Bot kann nicht antworten: Das für Teams ausgewählte Microsoft-Profil liefert keine Bot-Anmeldedaten. Wählen Sie ein Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis aus."
         },
         "wizard": {
           "title": "Geführte Teams-Einrichtung",
@@ -3932,7 +4176,8 @@
             "permissionGranted": "Erteilt",
             "permissionMissing": "Fehlt",
             "bot": "Bot Framework-Connector validieren",
-            "botOk": "Die Bot Framework-Anmeldedaten sind gültig ({{appId}})."
+            "botOk": "Die Bot Framework-Anmeldedaten sind gültig ({{appId}}).",
+            "channelDiscoveryTitle": "Berechtigungen zur Kanalerkennung (für Teams-Kanalbenachrichtigungen)"
           },
           "activationBlocked": "Validieren Sie das obige Microsoft-Profil, bevor Sie Teams aktivieren.",
           "step": {
@@ -4006,7 +4251,8 @@
             "customer_reply": "Kundenantwort",
             "approval_request": "Genehmigungsanfrage",
             "escalation": "Eskalation",
-            "sla_risk": "SLA-Risiko"
+            "sla_risk": "SLA-Risiko",
+            "new_ticket": "Neues Ticket"
           }
         },
         "auditLog": {
@@ -4778,6 +5024,7 @@
       "contentRequired": "CSV-Inhalt ist erforderlich"
     },
     "clientLookup": {
+      "permissionDenied": "Sie haben keine Berechtigung, Kontakte für diesen Kunden zu erstellen",
       "contactWithoutClient": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits im System ohne Kundenzuordnung",
       "emailOnAnotherClient": "Diese E-Mail-Adresse ist bereits einem anderen Kunden zugeordnet",
       "emailOnAnotherClientNamed": "Diese E-Mail-Adresse ist bereits {{clientName}} zugeordnet"
@@ -4785,23 +5032,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Benutzer hat keine Berechtigung, Integrationseinstellungen anzuzeigen",
       "manageIntegrationsPermission": "Benutzer hat keine Berechtigung, Integrationseinstellungen zu verwalten"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Eingehender Anruf",
-      "unknownCaller": "Unbekannter Anrufer",
-      "noNumber": "Keine Rufnummer",
-      "extension": "Nebenstelle {{dn}} klingelt",
-      "openTickets": "Offene Tickets",
-      "recentInteractions": "Letzte Interaktionen",
-      "openContact": "Kontakt öffnen",
-      "openClient": "Kunden öffnen",
-      "newTicket": "Neues Ticket",
-      "createContact": "Kontakt erstellen",
-      "dismiss": "Schließen",
-      "answer": "Annehmen",
-      "answerFailed": "Die PBX konnte den Anruf nicht annehmen"
     }
   }
 }

@@ -592,10 +592,22 @@ export interface DocumentSqlAdapterOptions {
   documentAlias: string;
   /** The subject's contact, for the contact-match ownership of a client-portal user. */
   contactId?: string | null;
+  /**
+   * The tenant being read. When given, every subquery also pins its own relations to it as a constant, besides
+   * correlating on `${documentAlias}.tenant`. Citus plans a query on one shard only when it can see every relation
+   * restricted to the same tenant value, and it does not carry the correlation into a subquery that sits under an
+   * OR (client-visible OR attached to an in-scope ticket) next to a NOT EXISTS: without the constant the seat
+   * technician's document list fails with "complex joins are only supported when all distributed tables are
+   * co-located and joined on their distribution columns".
+   */
+  tenant?: string;
 }
 
 export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapterOptions): RelationshipSqlAdapter {
-  const { documentAlias: d } = options;
+  const { documentAlias: d, tenant } = options;
+  const pinTenant = (builder: Knex.QueryBuilder, ...aliases: string[]) => {
+    if (tenant) for (const alias of aliases) builder.where(`${alias}.tenant`, tenant);
+  };
   const associationOfType = (builder: Knex.QueryBuilder, type: string, entityIds: string[], alias: string) =>
     builder.whereExists(function association(this: Knex.QueryBuilder) {
       this.select(this.client.raw('1'))
@@ -604,6 +616,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         .whereRaw('?? = ??', [`${alias}.document_id`, `${d}.document_id`])
         .where(`${alias}.entity_type`, type)
         .whereIn(`${alias}.entity_id`, entityIds);
+      pinTenant(this, alias);
     });
   const denyUnless = (builder: Knex.QueryBuilder, ids: string[], apply: (nonEmpty: string[]) => void) => {
     const nonEmpty = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
@@ -629,6 +642,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
             .whereRaw('?? = ??', ['scope_dt.document_id', `${d}.document_id`])
             .where('scope_dt.entity_type', 'ticket')
             .whereRaw(negate ? `not ${inScope}` : inScope, params);
+          pinTenant(this, 'scope_dt', 't');
         };
         if (negate) this_.whereNotExists(attached);
         else this_.whereExists(attached);
@@ -649,11 +663,12 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
           .where('scope_kb.status', 'published')
           .whereIn('scope_kb.audience', ['client', 'public'])
           .where(`${d}.is_client_visible`, true);
+        pinTenant(this, 'scope_parent', 'scope_kb');
       });
     },
     applyClients: parentVisibleViaChildClients(
       { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
-      { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id` }
+      { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
     ),
     applyAssignedUsers(builder, userIds) {
       denyUnless(builder, userIds, (ids) => associationOfType(builder, 'user', ids, 'scope_assigned'));
@@ -674,6 +689,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
                 .whereRaw('?? = ??', ['scope_no_owner.tenant', `${d}.tenant`])
                 .whereRaw('?? = ??', ['scope_no_owner.document_id', `${d}.document_id`])
                 .where('scope_no_owner.entity_type', 'user');
+              pinTenant(this, 'scope_no_owner');
             }).where(function contactOrCreator(this: Knex.QueryBuilder) {
               if (options.contactId) {
                 this.whereExists(function contactMatch(this: Knex.QueryBuilder) {
@@ -683,6 +699,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
                     .whereRaw('?? = ??', ['scope_contact.document_id', `${d}.document_id`])
                     .where('scope_contact.entity_type', 'contact')
                     .where('scope_contact.entity_id', options.contactId as string);
+                  pinTenant(this, 'scope_contact');
                 }).orWhereIn(`${d}.created_by`, ids);
               } else {
                 this.whereIn(`${d}.created_by`, ids);
@@ -729,7 +746,7 @@ export async function resolveDocumentReadScope(
       applyReadScope(query, scope, {
         resourceType: 'document',
         builtinRules,
-        adapter: createDocumentRelationshipSqlAdapter({ documentAlias, contactId: user.contact_id }),
+        adapter: createDocumentRelationshipSqlAdapter({ documentAlias, contactId: user.contact_id, tenant }),
       });
     },
     applyToEntityFolders(query, folderAlias) {
@@ -744,6 +761,7 @@ export async function resolveDocumentReadScope(
               tenantRef: `${folderAlias}.tenant`,
               discriminatorRef: `${folderAlias}.entity_type`,
               idRef: `${folderAlias}.entity_id`,
+              tenant,
             },
             clientIds
           ),

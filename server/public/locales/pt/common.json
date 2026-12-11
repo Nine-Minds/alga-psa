@@ -139,7 +139,8 @@
     "more": "Mais",
     "closeDialog": "Fechar caixa de diálogo",
     "insertField": "Inserir campo",
-    "clearSearch": "Limpar busca"
+    "clearSearch": "Limpar busca",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -152,7 +153,8 @@
     "toDate": "A data",
     "noResults": "Nenhum resultado encontrado",
     "searchPlaceholder": "Procurar...",
-    "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar"
+    "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar",
+    "selected": "Selecionado"
   },
   "pickers": {
     "addNewClient": "Adicionar novo cliente",
@@ -181,7 +183,9 @@
     "filterByStatus": "Filtrar por status",
     "statusFilter": "Filtro de status",
     "boards": "Quadros",
-    "inactiveSuffix": "(Inativo)"
+    "inactiveSuffix": "(Inativo)",
+    "searchClients": "Procurar clientes...",
+    "noClientsFound": "Nenhum cliente encontrado."
   },
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",
@@ -352,6 +356,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail enviado! Por favor, verifique sua caixa de entrada.",
       "resendFailed": "Falha ao reenviar e-mail. Por favor, tente novamente.",
+      "rateLimited_one": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente.",
       "whatsNext": "O que vem a seguir?",
       "didntReceive": "Não recebeu o e-mail?"
     },
@@ -1689,16 +1695,45 @@
       "skipFailures": "Ignorar estes e imprimir o restante",
       "skipped_one": "{{count}} registro foi ignorado porque não pôde ser aberto.",
       "skipped_other": "{{count}} registros foram ignorados porque não puderam ser abertos.",
+      "missingImages_one": "Não foi possível incluir {{count}} imagem das descrições dos tickets. Ela está marcada na folha.",
+      "missingImages_other": "Não foi possível incluir {{count}} imagens das descrições dos tickets. Elas estão marcadas nas folhas.",
+      "unavailableImages_one": "Não foi possível ler do armazenamento {{count}} imagem das descrições dos tickets. Ela está marcada na folha; tente imprimir novamente mais tarde.",
+      "unavailableImages_other": "Não foi possível ler do armazenamento {{count}} imagens das descrições dos tickets. Elas estão marcadas nas folhas; tente imprimir novamente mais tarde.",
       "template": "Modelo",
       "ticketTitle": "Imprimir etiquetas de trabalho",
       "tooMany": "Você pode imprimir no máximo {{max}} etiquetas por vez.",
       "unnamedAsset": "Recurso sem nome",
       "useTemplate": "Usar {{template}}",
       "copiesPerAsset": "Cópias por ativo",
-      "adjacentCopies": "As cópias de cada ativo são impressas juntas."
+      "adjacentCopies": "As cópias de cada ativo são impressas juntas.",
+      "productTitle": "Imprimir etiquetas de produtos",
+      "quantityPerProduct": "Etiquetas por produto",
+      "quantityPerRow": "Ou defina uma quantidade por produto",
+      "adjacentQuantities": "As etiquetas de cada produto são impressas juntas.",
+      "batches": "{{total}} etiquetas são impressas em {{batches}} lotes de no máximo {{max}}, um PDF por lote, em ordem.",
+      "confirmLargeJob": "Sim, imprimir todas as {{total}} etiquetas",
+      "openEachBatch": "Cada lote é um PDF próprio e apenas o primeiro abriu sozinho. Abra os outros para os imprimir.",
+      "openBatch": "Abrir o lote {{index}} de {{total}}",
+      "templatePaperWarning": "Este modelo é impresso em uma folha inteira. Escolha “Usar o tamanho do modelo” (ou uma disposição de folha inteira), caso contrário o conteúdo não caberá na etiqueta.",
+      "paperMismatchWarning": "Este modelo foi concebido para {{template}}, mas a disposição selecionada imprime em {{layout}}. Escolha “Usar o tamanho do modelo” ou a disposição de folha inteira correspondente, ou o conteúdo não caberá.",
+      "smallerThanLayoutWarning": "Este modelo foi concebido para etiquetas de {{template}}, mas a disposição selecionada imprime etiquetas de {{layout}}. Cada etiqueta seria impressa no canto do seu espaço, sem coincidir com nenhuma etiqueta do material. Escolha “Usar o tamanho do modelo” para imprimir no tamanho próprio do modelo.",
+      "worksheetPageSizeError": "A folha de trabalho não corresponde à disposição de impressão selecionada. Use “Usar o tamanho do modelo” ou uma disposição com o mesmo papel do modelo.",
+      "worksheetTextOverflowError": "Esta folha contém texto que não cabe. Ajuste a disposição ou encurte o conteúdo antes de imprimir.",
+      "worksheetMixedBatchError": "As folhas de trabalho do cliente não podem ser impressas junto com outras etiquetas. Imprima-as separadamente."
     },
     "layout": {
-      "template-preferred": "Usar o tamanho do modelo"
+      "template-preferred": "Usar o tamanho do modelo",
+      "roll-4x2": "Uma por etiqueta (rolo de 4 × 2 pol.)",
+      "letter-2x5": "Folha Letter, 2 × 5 (estilo Avery 5163)",
+      "a4-2x7": "Folha A4, 2 × 7 (estilo 99,1 × 38,1 mm)",
+      "a4-full": "Folha A4, uma por página",
+      "letter-full": "Folha Letter, uma por página"
+    },
+    "paper": {
+      "a4": "Folha A4",
+      "letter": "Folha Letter",
+      "legal": "Folha Legal",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1761,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificações ({{unread}} não lidas)",
+    "unreadDot": "Notificações não lidas",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificação não lida",
+    "unreadCount_other": "{{count}} notificações não lidas",
+    "unreadCount_few": "{{count}} notificações não lidas",
+    "unreadCount_many": "{{count}} notificações não lidas",
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "detail": {

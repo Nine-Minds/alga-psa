@@ -3,6 +3,7 @@ import {
   checkReportDateRange,
   clampReportRangeToToday,
   dayRangeConditionSql,
+  exclusiveEndBound,
   inclusiveDayCount,
   rangeConditionSql,
   REPORT_RANGE_PROBLEMS,
@@ -184,5 +185,40 @@ describe('dayRangeConditionSql', () => {
       sql: "(te.start_time >= NOW() - (?::int * INTERVAL '1 day'))",
       bindings: [7],
     });
+  });
+});
+
+describe('exclusiveEndBound', () => {
+  it('steps an inclusive calendar day to the midnight that follows it', () => {
+    // `column <= '2026-03-31'` against a timestamptz means "before 2026-03-31 00:00", which loses the
+    // whole of the last day the window is labelled with. `column < '2026-04-01'` is the window asked for.
+    expect(exclusiveEndBound('2026-03-31')).toBe('2026-04-01');
+  });
+
+  it('crosses month, year and leap-day boundaries', () => {
+    expect(exclusiveEndBound('2026-12-31')).toBe('2027-01-01');
+    expect(exclusiveEndBound('2024-02-28')).toBe('2024-02-29');
+    expect(exclusiveEndBound('2026-02-28')).toBe('2026-03-01');
+  });
+
+  it('tolerates padding around the day', () => {
+    expect(exclusiveEndBound(' 2026-03-31 ')).toBe('2026-04-01');
+  });
+
+  it('passes a bound that already carries a time of day through unchanged', () => {
+    // An instant means exactly what it says, so it is compared as given (with `<`, not `<=`).
+    expect(exclusiveEndBound('2026-03-31T17:30:00.000Z')).toBe('2026-03-31T17:30:00.000Z');
+    expect(exclusiveEndBound('not a date')).toBe('not a date');
+  });
+
+  it('agrees with the SQL the window builder emits for the same day', () => {
+    // rangeConditionSql says `column < (to + 1 day)`; this is the same step, done in JS for the queries
+    // that take their bounds as parameters.
+    const condition = rangeConditionSql('t.entered_at', {
+      rangeDays: 1,
+      range: { from: '2026-03-31', to: '2026-03-31' },
+    });
+    expect(condition.sql).toContain('< ((?::date + 1)');
+    expect(exclusiveEndBound('2026-03-31')).toBe('2026-04-01');
   });
 });

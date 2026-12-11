@@ -3,6 +3,10 @@ import path from "node:path";
 import Handlebars from "handlebars";
 import { describe, expect, it } from "vitest";
 import inventory from "../../../../../docs/plans/2026-07-17-email-template-variables-inventory.json";
+import {
+  getSampleDataForPreview,
+  replaceTemplateSampleVariables,
+} from "../templateSampleData";
 import { getNestedTemplateExampleData } from "./exampleData";
 import { templateVariableRegistry } from "./registry";
 import { sharedBlockSeed, templateVariableSeed } from "./seed";
@@ -88,6 +92,21 @@ describe("email template variable registry", () => {
     ).toBe("raw-html");
   });
 
+  it("types every description rendition as raw-html so the editor inserts triple braces", () => {
+    for (const templateName of Object.keys(templateVariableRegistry)) {
+      for (const variable of templateVariableRegistry[templateName].variables) {
+        if (
+          variable.path !== "ticket.description" &&
+          variable.path !== "ticket.descriptionHtml"
+        )
+          continue;
+        expect(variable.type, `${templateName}/${variable.path}`).toBe(
+          "raw-html",
+        );
+      }
+    }
+  });
+
   it("strictly renders every locale using registry examples", () => {
     const templates = inventory.categories.flatMap(
       (category) => category.templates,
@@ -131,6 +150,42 @@ describe("email template variable registry", () => {
             ),
           context,
         ).not.toThrow();
+      }
+    }
+  });
+
+  it("leaves no placeholder unresolved in the editor preview or a test send", () => {
+    for (const inventoryTemplate of inventory.categories.flatMap(
+      (category) => category.templates,
+    )) {
+      const template = (
+        require(path.join(repositoryRoot, inventoryTemplate.sourceFile)) as TemplateModule
+      ).getTemplate();
+      for (const translation of template.translations) {
+        // The preview and the test send build their sample data the same way;
+        // the test send additionally gates {{#if}} on the sample keys.
+        const sampleData = getSampleDataForPreview(
+          template.templateName,
+          `${translation.htmlContent}\n${translation.textContent}`,
+          translation.subject,
+        );
+        const pieces = [
+          translation.subject,
+          translation.htmlContent,
+          translation.textContent,
+        ];
+        for (const show of [
+          undefined,
+          (condition: string) => Object.hasOwn(sampleData, condition),
+        ]) {
+          const rendered = pieces
+            .map((piece) => replaceTemplateSampleVariables(piece, sampleData, show))
+            .join("\n");
+          expect(
+            [...rendered.matchAll(/\{{2,3}[^{}]+\}{2,3}/g)].map((match) => match[0]),
+            `${template.templateName}/${translation.language}`,
+          ).toEqual([]);
+        }
       }
     }
   });

@@ -1,5 +1,7 @@
 import type { CadenceOwner } from '@alga-psa/types';
 
+import { SUPPORTED_CONTRACT_CADENCE_FREQUENCIES } from './clientCadenceFrequencyRule';
+
 type RecurringAuthoringLineType = 'Fixed' | 'Product' | 'Hourly' | 'Usage';
 
 type RecurringAuthoringValidationInput = {
@@ -9,12 +11,9 @@ type RecurringAuthoringValidationInput = {
   billingFrequency?: string | null;
 };
 
-const SUPPORTED_CONTRACT_CADENCE_FREQUENCIES = [
-  'monthly',
-  'quarterly',
-  'semi-annually',
-  'annually',
-] as const;
+// Defined once in clientCadenceFrequencyRule so the authoring policy, the
+// client-cadence intent helper and this validator cannot drift apart.
+export { SUPPORTED_CONTRACT_CADENCE_FREQUENCIES };
 const SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET = new Set<string>(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES);
 
 export type UnsupportedRecurringAuthoringCombination = {

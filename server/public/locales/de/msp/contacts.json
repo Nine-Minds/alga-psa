@@ -40,6 +40,7 @@
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
     "resetFilters": "Zurücksetzen",
+    "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
     "thisContact": "dieser Kontakt",
@@ -286,7 +287,8 @@
     },
     "primary": {
       "title": "Primäre E-Mail",
-      "description": "Diese bleibt die Standardadresse im Kontaktdatensatz"
+      "description": "Diese bleibt die Standardadresse im Kontaktdatensatz",
+      "keepOldEmail": "{{email}} als zusätzliche E-Mail behalten"
     },
     "row": {
       "title": "Zusätzliche E-Mail {{number}}",
@@ -378,7 +380,7 @@
     },
     "portalAdmin": {
       "label": "Portaladministrator",
-      "helper": "Wenn aktiviert, wird der Benutzer mit der Rolle Kundenadministrator erstellt. Wenn deaktiviert, erhält er die Rolle Kundenbenutzer."
+      "helper": "Einladungen verwenden bei aktivierter Einstellung die Rolle Kundenadministrator und bei deaktivierter Einstellung Kundenbenutzer. Registrierung und Bereitstellung verwenden die jeweils zugewiesene Rolle."
     },
     "roles": {
       "label": "Portalrollen",
@@ -407,6 +409,13 @@
         "used": "Verwendet",
         "expired": "Abgelaufen",
         "revoked": "Widerrufen"
+      },
+      "lastSentPrefix": "Zuletzt gesendet:",
+      "resendCount_one": "einmal erneut gesendet",
+      "resendCount_other": "{{count}}-mal erneut gesendet",
+      "unusable": {
+        "contactInactive": "Dieser Kontakt ist inaktiv, daher kann der Link nicht verwendet werden. Aktivieren Sie den Kontakt wieder und senden Sie dann eine neue Einladung.",
+        "emailChanged": "Diese Einladung ging an eine Adresse, die der Kontakt nicht mehr hat, daher funktioniert der Link nicht mehr. Senden Sie die Einladung erneut, damit ein neuer Link an die aktuelle Adresse des Kontakts geht."
       }
     },
     "actions": {
@@ -454,13 +463,15 @@
         "contactNotFound": "Kontakt nicht gefunden.",
         "contactMissingEmail": "Der Kontakt hat keine E-Mail-Adresse. Bitte fügen Sie dem Kontakt eine E-Mail-Adresse hinzu, bevor Sie eine Einladung senden.",
         "contactInvalidEmail": "Der Kontakt hat eine ungültige E-Mail-Adresse. Bitte aktualisieren Sie den Kontakt mit einer gültigen E-Mail-Adresse, bevor Sie eine Einladung senden.",
+        "contactInactive": "Dieser Kontakt ist inaktiv. Aktivieren Sie den Kontakt wieder, bevor Sie ihn zum Kundenportal einladen.",
         "userExistsForContact": "Für diesen Kontakt existiert bereits ein Benutzerkonto. Verwenden Sie die Passwort-Zurücksetzung anstatt eine Einladung zu senden.",
         "portalUserAlreadyExists": "Diese E-Mail-Adresse gehört bereits zu einem anderen Benutzerkonto in dieser Organisation.",
         "noDefaultClient": "Kein Standard-Client für diesen Mandanten konfiguriert. Bitte legen Sie in den allgemeinen Einstellungen einen Standard-Client fest.",
         "noDefaultLocation": "Der Standard-Client muss einen Standard-Standort konfiguriert haben, um Portaleinladungen zu senden.",
         "noLocationEmail": "Der Standort des Standard-Clients muss eine Kontakt-E-Mail-Adresse konfiguriert haben.",
         "noBaseUrl": "Die Basis-URL ist nicht für Portaleinladungen konfiguriert.",
-        "invitationNotFound": "Einladung nicht gefunden oder bereits verwendet."
+        "invitationNotFound": "Einladung nicht gefunden oder bereits verwendet.",
+        "rateLimited": "Zu viele Einladungsversuche für diesen Kontakt. Bitte versuchen Sie es später erneut."
       },
       "userNotFound": "Kundenportalbenutzer nicht gefunden",
       "validationErrorTitle": "Validierungsfehler"
@@ -486,7 +497,8 @@
       "role": "Rolle",
       "rolePlaceholder": "z. B. Manager, Entwickler usw.",
       "notes": "Notizen",
-      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu..."
+      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu...",
+      "client": "Kunde *"
     },
     "status": {
       "label": "Status",
@@ -524,7 +536,13 @@
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "invalidReferencePrefix": "Ungültige Referenz:",
-      "systemPrefix": "Systemfehler:"
+      "systemPrefix": "Systemfehler:",
+      "clientRequired": "Kunde ist erforderlich"
+    },
+    "duplicate": {
+      "message": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits.",
+      "existing": "Vorhandener Kontakt: {{name}}",
+      "useExisting": "Vorhandenen Kontakt verwenden"
     }
   },
   "contactDetailsEdit": {
@@ -636,7 +654,8 @@
       "phoneNumber": "Telefonnummer",
       "actions": "Aktionen",
       "role": "Rolle",
-      "location": "Standort"
+      "location": "Standort",
+      "portalInvitation": "Portal-Einladung"
     },
     "filter": {
       "show": "Anzeigen:",
@@ -645,7 +664,11 @@
       "all": "Alle Kontakte",
       "searchPlaceholder": "Kontakte suchen...",
       "allLocations": "Alle Standorte",
-      "noLocation": "Kein Standort"
+      "noLocation": "Kein Standort",
+      "allInvitationStates": "Beliebiger Einladungsstatus",
+      "invitationExpired": "Abgelaufene Einladungen",
+      "invitationPending": "Ausstehende Einladungen",
+      "invitationExpiredOrPending": "Abgelaufen oder ausstehend"
     },
     "actions": {
       "openMenu": "Menü öffnen",
@@ -654,12 +677,23 @@
       "selectAll": "Alle Kontakte auswählen",
       "selectContact": "{{name}} auswählen",
       "inviteSelected": "Zum Portal einladen ({{selected}})",
-      "inviteAllEligible": "Alle berechtigten einladen"
+      "inviteAllEligible": "Alle berechtigten einladen",
+      "resendExpired": "Abgelaufene erneut senden",
+      "resendPending": "Ausstehende erneut senden",
+      "resendOpen": "Abgelaufene oder ausstehende erneut senden"
     },
     "errors": {
       "loadFailed": "Kontakte konnten nicht geladen werden.",
       "loadingTitle": "Fehler beim Laden der Kontakte",
       "retryFailed": "Kontakte konnten nicht geladen werden. Bitte erneut versuchen."
+    },
+    "invitation": {
+      "none": "Nicht eingeladen",
+      "pendingUntil": "Ausstehend bis {{date}}",
+      "expired": "Einladung abgelaufen",
+      "activeUser": "Aktiver Portalbenutzer",
+      "inactiveUser": "Inaktiver Portalbenutzer",
+      "contactInactive": "Einladung nicht nutzbar (Kontakt inaktiv)"
     }
   },
   "bulkPortalInvitation": {
@@ -672,21 +706,51 @@
     "skipReasons": {
       "alreadyHasPortalAccess": "hat bereits Portalzugriff",
       "missingEmail": "keine verwendbare E-Mail-Adresse",
-      "sharedMailbox": "gemeinsames Postfach"
+      "sharedMailbox": "gemeinsames Postfach",
+      "emailInUse": "E-Mail-Adresse gehört bereits einem anderen Benutzer",
+      "inactiveContact": "inaktiver Kontakt"
     },
     "actions": {
       "send": "{{total}} Einladungen senden",
-      "sending": "Wird gesendet..."
+      "sending": "Wird gesendet...",
+      "resendExpired_one": "{{count}} abgelaufene Einladung erneut senden",
+      "resendExpired_other": "{{count}} abgelaufene Einladungen erneut senden",
+      "resendPending_one": "{{count}} ausstehende Einladung erneut senden",
+      "resendPending_other": "{{count}} ausstehende Einladungen erneut senden",
+      "resendOpen_one": "{{count}} abgelaufene oder ausstehende Einladung erneut senden",
+      "resendOpen_other": "{{count}} abgelaufene oder ausstehende Einladungen erneut senden"
     },
     "results": {
       "summary": "{{sent}} gesendet, {{skipped}} übersprungen, {{failed}} fehlgeschlagen.",
       "sent": "Gesendet",
       "skipped": "Übersprungen",
-      "failed": "Fehlgeschlagen"
+      "failed": "Fehlgeschlagen",
+      "reasons": {
+        "contactNotFound": "Kontakt nicht gefunden",
+        "missingEmail": "Keine E-Mail-Adresse beim Kontakt",
+        "invalidEmail": "Die E-Mail-Adresse des Kontakts ist ungültig",
+        "userExists": "Hat bereits ein Portalkonto",
+        "emailInUse": "Die E-Mail-Adresse gehört einem anderen Benutzer",
+        "permissionDenied": "Sie dürfen diesen Kontakt nicht einladen",
+        "stateMismatch": "Die Einladung befindet sich nicht mehr im ausgewählten Status",
+        "inactiveContact": "Der Kontakt ist inaktiv",
+        "rateLimited": "Zu viele Einladungsversuche für diesen Kontakt. Bitte versuchen Sie es später erneut.",
+        "invitationFailed": "Die Einladung konnte nicht gesendet werden"
+      }
     },
     "errors": {
       "loadFailed": "Es konnte nicht ermittelt werden, wer eingeladen werden kann. Bitte erneut versuchen.",
-      "sendFailed": "Die Einladungen konnten nicht gesendet werden. Bitte erneut versuchen."
+      "sendFailed": "Die Einladungen konnten nicht gesendet werden. Bitte erneut versuchen.",
+      "statesUnavailable": "Es konnte nicht ermittelt werden, welche Einladungen für diesen Kunden offen sind.",
+      "batchLimitExceeded": "Sie können höchstens 500 Kontakte auf einmal einladen.",
+      "noTargetsSelected": "Wählen Sie mindestens einen Kontakt aus, den Sie einladen möchten."
+    },
+    "resendTitle": "Einladungen zum Kundenportal erneut senden",
+    "resendCount_one": "{{count}} Kontakt erhält seine Einladung erneut, mit dem vollen Gültigkeitszeitraum.",
+    "resendCount_other": "{{count}} Kontakte erhalten ihre Einladung erneut, mit dem vollen Gültigkeitszeitraum.",
+    "states": {
+      "pending": "Ausstehend",
+      "expired": "Abgelaufen"
     }
   },
   "contactsLayout": {
@@ -807,6 +871,7 @@
       "signedIn": "Portal · angemeldet: {{when}}",
       "neverSignedIn": "Portal · noch nie angemeldet",
       "invited": "Portal · eingeladen",
+      "invitationExpired": "Portal · Einladung abgelaufen",
       "noAccess": "Kein Portalzugriff"
     },
     "portal": {
@@ -822,6 +887,7 @@
       "deactivated": "Deaktiviert",
       "activeAccount": "Aktives Konto",
       "invitationSent": "Einladung gesendet",
+      "invitationExpired": "Einladung abgelaufen",
       "noAccess": "Kein Zugriff"
     },
     "tickets": {
@@ -867,7 +933,8 @@
       "cancel": "Abbrechen",
       "empty": "Noch keine Notizen",
       "add": "Notizen hinzufügen"
-    }
+    },
+    "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "errors": {
     "contact": {
@@ -937,6 +1004,7 @@
       "portalAdminUpdateFailed": "Der Portaladministratorstatus konnte nicht aktualisiert werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "userLoadFailed": "Benutzer konnte nicht abgerufen werden",
       "sharedMailboxAdmin": "Kontakte freigegebener Postfächer können keine Kundenadministratoren sein.",
+      "portalAdminRoleManaged": "Dieser Kontakt hat einen Portalbenutzer, daher wird der Portal-Administratorzugriff über die Rolle dieses Benutzers gesteuert.",
       "createFailed": "Beim Erstellen des Kontakts ist ein unerwarteter Fehler aufgetreten",
       "importDuplicateEmail": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits: {{value}}",
       "importDuplicateName": "Ein Kontakt mit diesem Namen existiert bereits: {{value}}",
@@ -944,6 +1012,7 @@
         "readContacts": "Kontakte können nicht gelesen werden",
         "deleteContacts": "Kontakte können nicht gelöscht werden",
         "createContacts": "Kontakte können nicht erstellt werden",
+        "setClientDefaultContact": "Der Standardkontakt des Kunden kann nicht festgelegt werden",
         "updateContacts": "Kontakte können nicht aktualisiert werden",
         "managePhoneTypes": "Telefontypen können nicht verwaltet werden",
         "updateClientUsers": "Sie haben keine Berechtigung, Kundenbenutzer zu aktualisieren",
@@ -952,7 +1021,8 @@
       "field": "Feld",
       "locationClientMismatch": "Dieser Standort gehört zu einem anderen Kunden.",
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
-      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile"
+      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
+      "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
     }
   },
   "portal": {

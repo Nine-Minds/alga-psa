@@ -171,3 +171,12 @@ describe('genericJobWorkflow', () => {
     );
   });
 });
+
+
+it('gives native apply heartbeats, bounded retries and a multi-hour activity budget', async () => {
+  mockActivities = { executeJobHandler: vi.fn().mockResolvedValue({ success: true }), updateJobStatus: vi.fn(), createJobDetail: vi.fn() };
+  const { genericJobWorkflow } = await loadWorkflow();
+  await genericJobWorkflow({ jobId: 'apply', jobName: 'migration_apply', tenantId: 'tenant', data: {} });
+  const { proxyActivities } = await import('@temporalio/workflow');
+  expect(proxyActivities).toHaveBeenCalledWith(expect.objectContaining({ startToCloseTimeout: '4h', heartbeatTimeout: '2m', retry: expect.objectContaining({ maximumAttempts: 3 }) }));
+});

@@ -267,7 +267,8 @@
     "readOnlyNotice": "Ce devis est en lecture seule. Pour apporter des modifications, créez une nouvelle révision.",
     "validation": {
       "clientRequired": "Le client est requis",
-      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle"
+      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel."
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",
@@ -921,7 +922,8 @@
       "missingField": "Un champ obligatoire du devis est manquant.",
       "missingFieldNamed": "Un champ obligatoire du devis est manquant : {{field}}.",
       "templateCannotBeAccepted": "Les modèles de devis ne peuvent pas être marqués comme acceptés",
-      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés"
+      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés",
+      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durée du lien doit être un nombre entier d'heures entre 24 et 2160"

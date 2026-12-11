@@ -10,6 +10,9 @@ vi.mock('@alga-psa/db', () => ({
     table: (table: string) => conn(table).where({ tenant }),
     unscoped: (table: string) => conn(table),
   }),
+  registerAfterCommit: vi.fn(),
+  withTransaction: async (conn: any, cb: (trx: any) => Promise<any>) =>
+    typeof conn?.transaction === 'function' ? conn.transaction(cb) : cb(conn),
 }));
 
 type DbState = {
@@ -793,6 +796,74 @@ describe('sharedAssetIngestionService', () => {
       });
 
       expect('warranty_end_date' in state.assets[0]).toBe(false);
+    });
+  });
+
+  // Xcitium reports live memory usage in its device list. Providers that do not
+  // must never have a stored reading blanked by their next sync.
+  describe('memory usage columns', () => {
+    const freshState = (): DbState => ({
+      assets: [],
+      workstation_assets: [],
+      server_assets: [],
+      tenant_external_entity_mappings: [],
+      rmm_organization_mappings: [
+        { tenant: 'tenant_1', integration_id: 'integration_1', external_organization_id: 'scope_1', client_id: 'client_1' },
+      ],
+    });
+
+    it('writes memory usage the snapshot reports', async () => {
+      const state = freshState();
+      const result = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex: createFakeKnex(state),
+        snapshot: buildSnapshot({
+          provider: 'xcitium',
+          extension: { ramGb: 8, memoryUsagePercent: 31.4, memoryUsedGb: 2.51 },
+        }),
+      });
+
+      expect(result.action).toBe('created');
+      expect(state.workstation_assets[0]).toMatchObject({ ram_gb: 8, memory_usage_percent: 31.4, memory_used_gb: 2.51 });
+    });
+
+    it('leaves stored readings untouched when a later snapshot omits them', async () => {
+      const state = freshState();
+      const knex = createFakeKnex(state);
+      await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({ provider: 'xcitium', extension: { memoryUsagePercent: 72, memoryUsedGb: 5.5 } }),
+      });
+      const second = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({ provider: 'xcitium', extension: { currentUser: 'bob' } }),
+      });
+
+      expect(second.action).toBe('updated');
+      expect(state.workstation_assets[0]).toMatchObject({
+        current_user: 'bob',
+        memory_usage_percent: 72,
+        memory_used_gb: 5.5,
+      });
+    });
+
+    it('clears readings a provider explicitly reports as unavailable', async () => {
+      const state = freshState();
+      const knex = createFakeKnex(state);
+      await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({ provider: 'xcitium', extension: { memoryUsagePercent: 72, memoryUsedGb: 5.5 } }),
+      });
+      await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({ provider: 'xcitium', extension: { memoryUsagePercent: null, memoryUsedGb: null } }),
+      });
+
+      expect(state.workstation_assets[0]).toMatchObject({ memory_usage_percent: null, memory_used_gb: null });
     });
   });
 });

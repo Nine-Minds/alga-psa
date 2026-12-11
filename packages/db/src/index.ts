@@ -110,8 +110,22 @@ export {
 export type { UserRoleFloorChange, UserRoleFloorResult, UserRoleFloorViolation } from './lib/userRoleFloor';
 
 // contacts.is_client_admin mirrors the client portal 'Admin' role; every
-// user_roles writer re-derives it in the same transaction as its write.
-export { syncContactClientAdminFlag } from './lib/clientPortalAdminFlag';
+// user_roles writer re-derives it in the same transaction as its write, every
+// writer that moves the user's contact link re-derives both contacts, and every
+// account-creation path reads the pre-mark with resolveInitialPortalRoleId.
+export {
+  resolveInitialPortalRoleId,
+  syncContactClientAdminFlag,
+  syncContactClientAdminFlagForContact,
+  syncContactClientAdminFlagsForUserLinkChange,
+  syncContactClientAdminFlagsForRole,
+} from './lib/clientPortalAdminFlag';
+
+// The role-set writes themselves, so the flag sync travels with every one of
+// them instead of being a line each writer has to remember.
+export { addUserRoles, removeUserRoles, setUserRoles } from './lib/userRoleWrites';
+export type { UserRoleWriteRow } from './lib/userRoleWrites';
+export { checkClientPortalContactAvailability, assertClientPortalContactAvailable, lockClientPortalMutations } from './lib/clientPortalContactOwnership';
 
 // A live co-managed seat technician holds only the seat role and joins no MSP team; every
 // user_roles / team_members writer runs this first.
@@ -122,6 +136,20 @@ export {
   isSeatTechnicianGuardError,
 } from './lib/seatTechnicianGuard';
 export type { SeatTechnicianGuardCode, SeatTechnicianWrite } from './lib/seatTechnicianGuard';
+export {
+  MANAGED_ROLE_TABLES,
+  admitManagedRoleWrite,
+  currentRoleOwner,
+  isManagedRoleTable,
+  listManagedRoles,
+  registerManagedRoleIdentity,
+  registerManagedRoleRefusal,
+  registeredManagedRoleIdentities,
+  runAsRoleOwner,
+  runAsTenantTeardown,
+  currentTeardownTenant,
+} from './lib/managedRoleOwnership';
+export type { ManagedRoleIdentity, ManagedRoleOwnershipCode, ManagedRoleRefusalFactory, ManagedRoleTable, ManagedRoleWrite } from './lib/managedRoleOwnership';
 
 // QBO item-target advisory lock (shared by integrations mapping CRUD and billing item import)
 export { lockQboItemTarget, lockQboItemTargets, qboItemTargetLockKey } from './lib/qboItemTargetLock';
@@ -134,7 +162,7 @@ export { isTenantSuspended, suspendTenant, resumeTenant } from './lib/tenantSusp
 export type { TenantSuspensionReason } from './lib/tenantSuspension';
 
 // User with Roles utilities (session-independent)
-export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRoles';
+export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRolesCore';
 
 // DB models (tenant-scoped data access patterns)
 export * from './models/index';

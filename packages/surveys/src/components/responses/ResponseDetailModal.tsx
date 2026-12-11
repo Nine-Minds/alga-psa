@@ -83,6 +83,24 @@ export default function ResponseDetailModal({
                   : t('responses.detail.fallbacks.noComment', { defaultValue: 'No comment provided.' })}
               </p>
             </div>
+            {/* Whatever else the designed form asked, against the version this
+                response actually answered. A response from before the designer
+                has none, and its rating and comment say everything it said. */}
+            {response.answers && response.answers.length > 0 ? (
+              <div className="space-y-2" id="survey-response-detail-answers">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t('responses.detail.labels.answers', { defaultValue: 'Answers' })}
+                </div>
+                {response.answers.map((answer) => (
+                  <div key={answer.key} className="flex text-sm">
+                    <span className="w-32 font-medium text-[rgb(var(--color-text-700))]">
+                      {answer.label}
+                    </span>
+                    <span className="text-[rgb(var(--color-text-900))]">{answer.value}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </>
         )}
       </DialogContent>

@@ -15,7 +15,7 @@ const h = vi.hoisted(() => {
   const resetDb = () => {
     for (const key of Object.keys(dbState)) delete dbState[key];
     for (const name of [
-      'assets', 'contacts', 'client_locations', 'asset_groups',
+      'assets', 'contacts', 'client_locations', 'asset_groups', 'checkouts', 'asset_statuses',
       'asset_group_members', 'asset_group_contacts', 'asset_assignments', 'asset_history',
     ]) {
       dbState[name] = [];
@@ -114,6 +114,10 @@ const h = vi.hoisted(() => {
         counter += 1;
         const copy: Row = { ...row };
         if (this.table === 'asset_groups' && !copy.group_id) copy.group_id = `g-${counter}`;
+        if (this.table === 'checkouts') {
+          copy.checkout_id = copy.checkout_id ?? `co-${counter}`;
+          copy.checked_in_at = copy.checked_in_at ?? null;
+        }
         if (this.table === 'asset_assignments') {
           copy.assignment_id = copy.assignment_id ?? `as-${counter}`;
           copy.unassigned_at = copy.unassigned_at ?? null;
@@ -130,7 +134,9 @@ const h = vi.hoisted(() => {
     update(patch: Row) {
       const rows = this.filtered();
       for (const row of rows) Object.assign(row, patch);
-      return Promise.resolve(rows.length);
+      const result: any = Promise.resolve(rows.length);
+      result.returning = () => Promise.resolve(rows.map((row) => ({ ...row })));
+      return result;
     }
 
     delete() {
@@ -156,6 +162,8 @@ vi.mock('@alga-psa/db', () => ({
     table: (name: string) => conn(name).where({ tenant }),
     tenantJoin: (builder: any) => builder,
   }),
+  registerAfterCommit: vi.fn(),
+  withTransaction: async (conn: any, cb: (tx: any) => Promise<any>) => cb(conn),
 }));
 
 const groups = await import('./assetGroups');

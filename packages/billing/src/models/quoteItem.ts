@@ -5,6 +5,9 @@ import { recalculateQuoteFinancials } from '../services/quoteCalculationService'
 import { resolveTenantUnitCodeForLabel } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { deriveServiceTaxTreatment } from '@alga-psa/shared/billingClients/serviceTaxTreatment';
 import { knownUnitCodeForLabel } from '@alga-psa/core/unitOfMeasure';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { latestEffectivePriceRowsIncludingRetiredByCurrency, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows } from '../lib/catalog/publishedPriceBookRows';
 
 function ensureIntegerField(value: unknown, fieldName: string): void {
   if (value !== undefined && value !== null && !Number.isInteger(Number(value))) {
@@ -61,9 +64,12 @@ type QuoteCurrencyLookupRow = {
 
 type ServicePriceLookupRow = {
   tenant?: string;
-  service_id?: string;
-  currency_code?: string;
+  service_id: string;
+  currency_code: string;
   rate?: number | string | null;
+  effective_date: unknown;
+  display_order?: number | null;
+  is_retired?: boolean | null;
 };
 
 async function getNextDisplayOrder(
@@ -190,19 +196,38 @@ const QuoteItem = {
           .where({ quote_id: item.quote_id })
           .select('currency_code')
           .first();
-        const currencyCode = quote?.currency_code ?? 'USD';
+        const tenantCurrency = await getEffectiveTenantDefaultCurrency(knexOrTrx, tenant);
+        const currencyCode = quote?.currency_code ?? tenantCurrency;
 
         // Only the price effective today: a future-dated row scheduled through
         // the catalog rollout is not the price to quote yet.
         const today = new Date().toISOString().slice(0, 10);
-        const priceRow = await quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices')
-          .where({ service_id: item.service_id, currency_code: currencyCode })
+        const priceRows = await onlyPublishedPriceBookRows(
+          quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices'),
+          'service_prices',
+        )
+          .where({ service_id: item.service_id })
           .where('effective_date', '<=', today)
           .orderBy('effective_date', 'desc')
-          .select('rate')
-          .first();
-
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+          .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired');
+        const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency<ServicePriceLookupRow>(priceRows, today);
+        const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`);
+        const primary = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
+        const importedItemIds = await priceBookCreatedCatalogItemIds(knexOrTrx, tenant, [item.service_id]);
+        // A retired exact row is an explicit "no rate". The untagged legacy
+        // mirror is safe only while no effective primary row assigns it to a
+        // different currency. Missing applicability stays missing: zero is a
+        // valid quote price only when the caller supplied it explicitly.
+        if (exact && !exact.is_retired) {
+          resolvedUnitPrice = Number(exact.rate);
+        } else if (!exact && currencyCode && currencyCode === tenantCurrency
+          && (!primary || primary === currencyCode) && !importedItemIds.has(String(item.service_id))
+          && service.default_rate != null) {
+          resolvedUnitPrice = Number(service.default_rate);
+        }
+        if (resolvedUnitPrice == null) {
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';

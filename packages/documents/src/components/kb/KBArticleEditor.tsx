@@ -46,6 +46,7 @@ import {
   deleteArticle,
   IKBArticleWithDocument,
   IUpdateArticleInput,
+  IKBArticleCategory,
   ArticleType,
   ArticleAudience,
   ArticleStatus,
@@ -84,7 +85,7 @@ interface KBArticleEditorProps {
   tenantId?: string;
   aiAssistantEnabled?: boolean;
   onBack?: () => void;
-  categories?: Array<{ id: string; name: string }>;
+  categories?: IKBArticleCategory[];
 }
 
 export default function KBArticleEditor({
@@ -156,6 +157,11 @@ export default function KBArticleEditor({
     { value: '', label: t('editor.metadata.fields.noCategory', { defaultValue: 'No category' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
+  // Resolve only the displayed option. Loading or saving other metadata must preserve the
+  // article's board-owned category id even if another board becomes the representative.
+  const displayedCategoryId = categories.find(cat =>
+    cat.id === categoryId || cat.aliasIds?.includes(categoryId)
+  )?.id ?? categoryId;
 
   const loadArticle = useCallback(async () => {
     setIsLoading(true);
@@ -634,8 +640,9 @@ export default function KBArticleEditor({
                   {t('editor.metadata.fields.category', { defaultValue: 'Category' })}
                 </label>
                 <CustomSelect
+                  id="kb-editor-category"
                   options={categoryOptions}
-                  value={categoryId}
+                  value={displayedCategoryId}
                   onValueChange={(value) => {
                     setCategoryId(value);
                     handleMetadataChange();

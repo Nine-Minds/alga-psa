@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Lagerinställningar finns redan för den här produkten. Ladda om sidan och försök igen.",
+      "invalidDefaultAssetOwnership": "Välj ett giltigt standardägande för tillgången.",
       "invalidKitPricingMode": "Välj en giltig prissättningsmodell för paketet.",
       "productNotFound": "Produkten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "productsOnly": "Lagerhantering kan endast aktiveras för produkter.",
@@ -1276,7 +1277,12 @@
     "title": "Inköpsorder",
     "unnamedProduct": "Namnlös produkt",
     "vendorRequired": "Leverantör krävs",
-    "vendorsLoadError": "Det gick inte att läsa in leverantörer."
+    "vendorsLoadError": "Det gick inte att läsa in leverantörer.",
+    "labels": {
+      "offer": "Tog emot {{quantity}} × {{product}}. Vill du skriva ut etiketter?",
+      "printProduct": "Skriv ut produktetiketter",
+      "printUnits": "Skriv ut enhetsetiketter ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Returärendet öppnat.",
@@ -1497,7 +1503,8 @@
       "reopening": "Öppnar igen…",
       "cancelSalesOrder": "Annullera försäljningsorder",
       "moreActions": "Fler åtgärder",
-      "orderPdfs": "Order-PDF:er"
+      "orderPdfs": "Order-PDF:er",
+      "printLabel": "Skriv ut etikett"
     },
     "addSalesOrder": "Lägg till försäljningsorder",
     "allocationMode": {
@@ -1604,6 +1611,9 @@
     "fromQuote": "Från offert",
     "fulfillDialog": {
       "allocatedToThis": "Reserverad för den här ordern",
+      "assetOwnership": "Ägare av tillgång",
+      "assetOwnershipClient": "Kundägd",
+      "assetOwnershipMsp": "MSP-ägd",
       "hardHeldMany": "{{count}} enheter är exklusivt reserverade för andra order och visas inte.",
       "hardHeldOne": "{{count}} enhet är exklusivt reserverad för en annan order och visas inte.",
       "loadingUnits": "Läser in enheter…",
@@ -1692,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Skriv ut etikett",
       "receive": "Ta emot"
     },
     "badge": {
       "serial": "Serienummer"
+    },
+    "bulk": {
+      "printLabels": "Skriv ut etiketter",
+      "selectAll": "Markera alla produkter",
+      "selectedCount": "{{count}} markerade"
     },
     "clearFilters": "Rensa filter",
     "columns": {
@@ -1724,6 +1740,7 @@
     },
     "loadLocationsFailed": "Det gick inte att läsa in platser.",
     "loadProductsFailed": "Det gick inte att läsa in produkter.",
+    "linkedProductNotTracked": "Produkten har inte lagerspårning, så det finns inget att visa här. Aktivera lagerspårning för den under Fakturering → Produkter.",
     "needsAttention": "Kräver åtgärd",
     "rebuild": {
       "button": "Bygg om lagercache",
@@ -1943,6 +1960,10 @@
       "dispatched": "Skickad",
       "received": "Mottagen",
       "cancelled": "Annullerad"
+    },
+    "printLabels": "Skriv ut etiketter",
+    "labels": {
+      "noLines": "Den här överföringen har inga rader att etikettera."
     }
   },
   "vendorBills": {

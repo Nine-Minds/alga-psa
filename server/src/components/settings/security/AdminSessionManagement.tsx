@@ -6,7 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -20,21 +20,7 @@ import {
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import type { IUserWithRoles } from '@alga-psa/types';
-import {
-  Monitor,
-  Smartphone,
-  Tablet,
-  Globe,
-  MapPin,
-  Clock,
-  LogOut,
-  AlertTriangle,
-  User,
-  Mail,
-  Search,
-  Filter,
-  XCircle,
-} from 'lucide-react';
+import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail, Filter, XCircle } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function AdminSessionManagement() {
@@ -268,14 +254,13 @@ export default function AdminSessionManagement() {
                 {t('security.sessions.filters.search')}
               </label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <SearchInput
                   id="session-search"
-                  type="text"
                   placeholder={t('security.sessions.filters.searchPlaceholder')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
+                  onClear={() => setSearchTerm('')}
+                  className="w-full h-9 text-sm"
                 />
               </div>
             </div>

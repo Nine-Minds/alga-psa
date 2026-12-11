@@ -9,10 +9,16 @@ import { UploadSessionClientError, uploadFileInSession } from '../lib/uploadSess
 // that Vite's default extension order would otherwise prefer.
 import DocumentUpload from './DocumentUpload.tsx';
 
-const { toastError, toastFn, folderModalSpy } = vi.hoisted(() => ({
+const { toastError, toastFn, folderModalSpy, pickerSpy, getAssociationTypes } = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastFn: vi.fn(),
   folderModalSpy: vi.fn(),
+  pickerSpy: vi.fn(),
+  getAssociationTypes: vi.fn(),
+}));
+
+vi.mock('../actions/documentActions', () => ({
+  getDocumentAssociationEntityTypes: getAssociationTypes,
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -38,7 +44,10 @@ vi.mock('../lib/uploadSessionClient', async (importOriginal) => ({
 }));
 
 vi.mock('./AssociatedEntityPicker', () => ({
-  default: () => null,
+  default: (props: Record<string, unknown>) => {
+    pickerSpy(props);
+    return null;
+  },
 }));
 
 vi.mock('./FolderSelectorModal', () => ({
@@ -483,5 +492,36 @@ describe('DocumentUpload folder destination selection', () => {
       folderPath: '/Clients/Acme',
     });
     await waitFor(() => expect(screen.getByText('Uploaded')).toBeInTheDocument());
+  });
+});
+
+describe('DocumentUpload association picker', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('offers only the entity types the viewer may attach a document to', async () => {
+    // A seat technician: tickets and shared project tasks, no billing (contract) or CRM types.
+    getAssociationTypes.mockResolvedValue(['ticket', 'project_task']);
+    renderUpload({ entityId: undefined, entityType: undefined });
+
+    expect(getAssociationTypes).toHaveBeenCalledWith('create');
+    await waitFor(() =>
+      expect(pickerSpy).toHaveBeenLastCalledWith(expect.objectContaining({ allowedEntityTypes: ['ticket', 'project_task'] })));
+  });
+
+  it('offers no entity type until the server answers, and none when it fails', async () => {
+    getAssociationTypes.mockRejectedValue(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderUpload({ entityId: undefined, entityType: undefined });
+
+    expect(pickerSpy).toHaveBeenCalledWith(expect.objectContaining({ allowedEntityTypes: [] }));
+    await waitFor(() => expect(getAssociationTypes).toHaveBeenCalled());
+    expect(pickerSpy).toHaveBeenLastCalledWith(expect.objectContaining({ allowedEntityTypes: [] }));
+  });
+
+  it('does not ask for association types when the upload is already bound to an entity', () => {
+    renderUpload();
+    expect(getAssociationTypes).not.toHaveBeenCalled();
   });
 });

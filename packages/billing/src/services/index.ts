@@ -45,6 +45,16 @@ export {
   finalizeLinkAcceptedQuote,
   type FinalizeLinkAcceptedQuoteResult,
 } from './quoteAcceptanceFinalizationService';
+export {
+  notifyMspOfQuoteDecision,
+  QUOTE_DECISION_NOTIFICATION_LEDGER,
+  type QuoteDecisionNotificationInput,
+} from './quoteDecisionNotificationService';
+export {
+  enqueueQuoteDecisionMspNotification,
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  type QuoteDecisionMspNotificationJobData,
+} from './quoteDecisionNotificationJob';
 export { loadQuoteAcceptance, type QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
 export {
   buildQuoteConversionPreview,
@@ -57,7 +67,12 @@ export {
   type QuoteToInvoiceConversionResult,
   type QuoteToSalesOrderConversionResult,
 } from './quoteConversionService';
-export { ContractLineServiceConfigurationService } from './contractLineServiceConfigurationService';
+export {
+  ContractLineServiceConfigurationService,
+  MidPeriodTrueUpError,
+  type MidPeriodTrueUpRequest,
+  type UpdateConfigurationResult,
+} from './contractLineServiceConfigurationService';
 export { ClientContractServiceConfigurationService } from './clientContractServiceConfigurationService';
 export {
   computeEntryAmounts,
@@ -197,9 +212,9 @@ export type { ResolvedLabelTemplate } from '../lib/label-batch/resolveLabelTempl
 export { renderRegisteredDocumentPdf } from './registeredDocumentPdfService';
 export { LabelRenderError } from '../lib/label-batch/renderLabelBatchHtml';
 export type { LabelPrintItem } from '../lib/label-batch/renderLabelBatchHtml';
-export { LabelLayoutError, resolveCommonTemplatePageSize } from '../lib/label-batch/layout';
+export { LabelLayoutError, isWorksheetLabelTemplate, resolveCommonTemplatePageSize } from '../lib/label-batch/layout';
 export type { LabelBatchLayout, LabelLayoutErrorCode, OnePerPageLayout, GridLayout } from '../lib/label-batch/layout';
-export { getStandardLabelTemplateAstByCode } from '../lib/label-template-ast/standardTemplates';
+export { getStandardLabelTemplateAstByCode, resolveLabelTemplateAst } from '../lib/label-template-ast/standardTemplates';
 
 export {
   submitQuoteLinkDecision,

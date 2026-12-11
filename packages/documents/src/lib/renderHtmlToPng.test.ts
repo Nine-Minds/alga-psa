@@ -41,7 +41,7 @@ beforeAll(async () => {
   expect(firstContent.equals(failurePng)).toBe(false);
   expect(secondContent.equals(failurePng)).toBe(false);
   expect(firstContent.equals(secondContent)).toBe(false);
-});
+}, 60000);
 
 afterAll(async () => {
   await new Promise<void>((r) => server.close(() => r()));

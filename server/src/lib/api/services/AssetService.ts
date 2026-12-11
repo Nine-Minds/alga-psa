@@ -41,9 +41,13 @@ import { assetClosedFields, assetColumnsOpenTo, resolveAuthorizationSubjectForUs
 import { isAssetAssigneeError, setAssetAssignee } from '@alga-psa/assets/lib/assetAssignment';
 import { getAuthorizedAssetGroupSummary, removeAssetFromAnyGroup } from '@alga-psa/assets/lib/assetGroups';
 import type { AssetAuthUser } from '@alga-psa/assets/lib/assetReadAuthorization';
-import { createPredicateGuard } from '../controllers/authorizationKernel';
+import { authorizeApiResource, createPredicateGuard } from '../controllers/authorizationKernel';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
 import { assertBillingProfileForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import { claimAssetTag, prepareAssetIdentity, normalizeAssetTag, assetTagClaimsRequired } from '@alga-psa/shared/services/assetNumbering';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validationDetails(issues: Array<{ key: string; code: string; message: string }>) {
   return issues.map((issue) => ({ path: ['attributes', issue.key], code: issue.code, message: issue.message }));
@@ -355,15 +359,24 @@ export class AssetService extends BaseService<any> {
    */
   async getAuthorizationRecord(id: string, context: ServiceContext): Promise<Record<string, any> | null> {
     const knex = await this.getDbForContext(context);
-    const asset = await scopedTable(knex, context.tenant, this.tableName)
+    return this.loadAuthorizationRecord(knex, context.tenant, id);
+  }
+
+  private async loadAuthorizationRecord(
+    knex: Knex | Knex.Transaction,
+    tenant: string,
+    id: string,
+    lock = false,
+  ): Promise<Record<string, any> | null> {
+    const assetQuery = scopedTable(knex, tenant, this.tableName)
       .where({ asset_id: id })
-      .select('asset_id', 'client_id')
-      .first();
+      .select('asset_id', 'client_id');
+    const asset = await (lock ? assetQuery.forUpdate() : assetQuery).first();
     if (!asset) return null;
 
     const associations: Array<{ entity_type: string; entity_id: string }> = await scopedTable(
       knex,
-      context.tenant,
+      tenant,
       'asset_associations',
     )
       .where({ asset_id: id })
@@ -380,6 +393,88 @@ export class AssetService extends BaseService<any> {
       clientId: asset.client_id ?? null,
       teamIds,
     };
+  }
+
+  /**
+   * Inside the write transaction: lock the asset row and require an `update` kernel decision on it.
+   * A missing and a refused asset answer the same 404.
+   */
+  private async authorizeAssetUpdateInTransaction(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    assetId: string,
+  ): Promise<void> {
+    const record = await this.loadAuthorizationRecord(trx, context.tenant, assetId, true);
+    // Like the ticket and document checks below, a write with no loaded principal is refused rather than crashing.
+    const allowed = record && context.user && await authorizeApiResource({
+      knex: trx,
+      tenant: context.tenant,
+      user: context.user,
+      apiKeyId: context.apiKeyId,
+      resource: 'asset',
+      action: 'update',
+      recordContext: record as any,
+    });
+    if (!allowed) throw new NotFoundError('Asset not found');
+  }
+
+  /**
+   * Inside the write transaction: lock the ticket row and require an `update` decision from the shared ticket
+   * record authorization. A missing and a refused ticket answer the same 404, so the response does not reveal
+   * whether a ticket exists.
+   */
+  private async authorizeTicketUpdateInTransaction(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    ticketId: string,
+  ): Promise<void> {
+    const ticketRow = UUID_PATTERN.test(ticketId)
+      ? await scopedTable(trx, context.tenant, 'tickets')
+        .where({ ticket_id: ticketId })
+        .forUpdate()
+        .first(
+          'ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id',
+          'assigned_team_id', 'contact_name_id', 'billing_profile_id', 'attributes',
+        )
+      : undefined;
+    if (!ticketRow || !context.user) throw new NotFoundError('Ticket not found');
+    try {
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant: context.tenant,
+        // createTicketAuthorizationContext reads the key id snake_case to load the key's bundle rules.
+        user: { ...context.user, api_key_id: context.apiKeyId ?? context.user.api_key_id ?? null },
+        ticketId,
+        action: 'update',
+        ticketRow,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        throw new NotFoundError('Ticket not found');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Inside the write transaction: lock the document row and require the shared document update decision
+   * (coarse document:update plus the per-record document policy). Missing and refused answer the same 404.
+   */
+  private async authorizeDocumentUpdateInTransaction(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    documentId: string,
+  ): Promise<void> {
+    const document = UUID_PATTERN.test(documentId)
+      ? await scopedTable(trx, context.tenant, 'documents')
+        .where({ document_id: documentId })
+        .forUpdate()
+        .first('document_id')
+      : undefined;
+    const allowed = document && context.user && await assertAuthorizedAssociationTarget(
+      trx, context.tenant, context.user, 'document', documentId, 'update',
+    );
+    if (!allowed) throw new NotFoundError('Document not found');
   }
 
   async getWithDetails(id: string, context: ServiceContext): Promise<any | null> {
@@ -460,7 +555,7 @@ export class AssetService extends BaseService<any> {
     // One transaction: a rejected assignee must not leave an asset behind
     // without the contact the caller asked for, and a failed extension write
     // must not leave a committed asset with no extension row.
-    const asset = await knex.transaction(async (trx) => {
+    const asset = await withTransaction(knex, async (trx) => {
       const identity = await prepareAssetIdentity(trx, {
         tenant: context.tenant,
         clientId: assetColumns.client_id,
@@ -623,7 +718,7 @@ export class AssetService extends BaseService<any> {
     // extension row: separately, a failed assignment left the client move
     // committed without its FR-E5 group removal (or the other way round), and a
     // failed extension write left the rest of the same PUT committed.
-    const after = await knex.transaction(async (trx) => {
+    const after = await withTransaction(knex, async (trx) => {
       if (Object.prototype.hasOwnProperty.call(updateData, 'asset_tag')) {
         const physicalTag = String(updateData.asset_tag ?? '');
         const normalizedTag = normalizeAssetTag(physicalTag);
@@ -669,8 +764,13 @@ export class AssetService extends BaseService<any> {
     });
 
     // Publish event
+    const resolvedClientId =
+      (typeof (after as any)?.client_id === 'string' && (after as any).client_id)
+      || (typeof (before as any)?.client_id === 'string' && (before as any).client_id)
+      || undefined;
     const updatePayload = buildAssetUpdatedPayload({
       assetId: id,
+      ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
       before: (before ?? {}) as Record<string, unknown>,
       after: after as Record<string, unknown>,
       updatedPaths: Object.keys(updateData).filter((key) => key !== 'updated_at'),
@@ -810,6 +910,39 @@ export class AssetService extends BaseService<any> {
     return (settings?.default_currency_code as string | undefined) || 'USD';
   }
 
+  /** Tenant default currency, read through the tenant-scoped query builder. */
+  async getTenantDefaultCurrency(context: ServiceContext): Promise<string> {
+    const knex = await this.getDbForContext(context);
+    return this.resolveTenantCurrency(knex, context.tenant);
+  }
+
+  /**
+   * Asset value is never summed across currencies: amounts are grouped by purchase_cost_currency (a missing
+   * currency takes the tenant default). The single total is only reported when one currency is in play.
+   * Shared by the projection and SQL statistics paths so both return the same shape.
+   */
+  private summarizeAssetValue(
+    entries: Array<{ currency: string | null | undefined; amount: number }>,
+    tenantCurrency: string | undefined,
+  ): Record<string, any> {
+    const byCurrency: Record<string, number> = {};
+    for (const { currency, amount } of entries) {
+      const code = currency || tenantCurrency;
+      // Without a currency to file the amount under, any figure would be partial: omit rather than guess.
+      if (!code) return {};
+      byCurrency[code] = (byCurrency[code] ?? 0) + amount;
+    }
+    const codes = Object.keys(byCurrency);
+    if (codes.length > 1) return { asset_value_by_currency: byCurrency };
+    const totalCurrency = codes[0] ?? tenantCurrency;
+    return {
+      asset_value_by_currency: byCurrency,
+      ...(totalCurrency
+        ? { total_asset_value: byCurrency[totalCurrency] ?? 0, total_asset_value_currency: totalCurrency }
+        : {}),
+    };
+  }
+
   private async assertAssetExists(
     knex: Knex | Knex.Transaction,
     tenant: string,
@@ -822,20 +955,6 @@ export class AssetService extends BaseService<any> {
 
     if (!asset) {
       throw new NotFoundError(message);
-    }
-  }
-
-  private async assertDocumentExists(
-    knex: Knex | Knex.Transaction,
-    tenant: string,
-    documentId: string
-  ): Promise<void> {
-    const document = await scopedTable(knex, tenant, 'documents')
-      .where({ document_id: documentId })
-      .first('document_id');
-
-    if (!document) {
-      throw new NotFoundError('Document not found');
     }
   }
 
@@ -901,6 +1020,7 @@ export class AssetService extends BaseService<any> {
       payload: {
         tenantId: context.tenant,
         assetId: id,
+        ...(typeof asset.client_id === 'string' && asset.client_id.length > 0 ? { clientId: asset.client_id } : {}),
         userId: context.userId,
         timestamp: new Date().toISOString()
       }
@@ -1068,45 +1188,38 @@ export class AssetService extends BaseService<any> {
   ): Promise<any> {
     const knex = await this.getDbForContext(context);
 
-    const asset = await scopedTable(knex, context.tenant, 'assets')
-      .where({ asset_id: assetId })
-      .first();
-    if (!asset) {
-      throw new NotFoundError('Asset not found');
-    }
+    // Both endpoint decisions, the existence check and the insert share one transaction. The asset and the
+    // ticket are locked first (asset, then ticket) so neither can change between the decision and the write.
+    return withTransaction(knex, async (trx) => {
+      await this.authorizeAssetUpdateInTransaction(trx, context, assetId);
+      await this.authorizeTicketUpdateInTransaction(trx, context, data.ticket_id);
 
-    const ticket = await scopedTable(knex, context.tenant, 'tickets')
-      .where({ ticket_id: data.ticket_id })
-      .first();
-    if (!ticket) {
-      throw new NotFoundError('Ticket not found');
-    }
+      const existing = await scopedTable(trx, context.tenant, 'asset_associations')
+        .where({
+          asset_id: assetId,
+          entity_id: data.ticket_id,
+          entity_type: 'ticket'
+        })
+        .first();
+      if (existing) {
+        throw new ConflictError('Ticket is already linked to this asset');
+      }
 
-    const existing = await scopedTable(knex, context.tenant, 'asset_associations')
-      .where({
-        asset_id: assetId,
-        entity_id: data.ticket_id,
-        entity_type: 'ticket'
-      })
-      .first();
-    if (existing) {
-      throw new ConflictError('Ticket is already linked to this asset');
-    }
+      const [created] = await tenantDb(trx, context.tenant).table('asset_associations')
+        .insert({
+          tenant: context.tenant,
+          asset_id: assetId,
+          entity_id: data.ticket_id,
+          entity_type: 'ticket',
+          relationship_type: data.relationship_type || 'affected',
+          notes: data.notes ?? null,
+          created_by: context.userId,
+          created_at: new Date().toISOString()
+        })
+        .returning('*');
 
-    const [created] = await tenantDb(knex, context.tenant).table('asset_associations')
-      .insert({
-        tenant: context.tenant,
-        asset_id: assetId,
-        entity_id: data.ticket_id,
-        entity_type: 'ticket',
-        relationship_type: data.relationship_type || 'affected',
-        notes: data.notes ?? null,
-        created_by: context.userId,
-        created_at: new Date().toISOString()
-      })
-      .returning('*');
-
-    return created;
+      return created;
+    });
   }
 
   /**
@@ -1114,17 +1227,22 @@ export class AssetService extends BaseService<any> {
    */
   async unlinkTicket(assetId: string, ticketId: string, context: ServiceContext): Promise<void> {
     const knex = await this.getDbForContext(context);
-    const deleted = await scopedTable(knex, context.tenant, 'asset_associations')
-      .where({
-        asset_id: assetId,
-        entity_id: ticketId,
-        entity_type: 'ticket'
-      })
-      .del();
+    await withTransaction(knex, async (trx) => {
+      await this.authorizeAssetUpdateInTransaction(trx, context, assetId);
+      await this.authorizeTicketUpdateInTransaction(trx, context, ticketId);
 
-    if (!deleted) {
-      throw new NotFoundError('Asset-ticket association not found');
-    }
+      const deleted = await scopedTable(trx, context.tenant, 'asset_associations')
+        .where({
+          asset_id: assetId,
+          entity_id: ticketId,
+          entity_type: 'ticket'
+        })
+        .del();
+
+      if (!deleted) {
+        throw new NotFoundError('Asset-ticket association not found');
+      }
+    });
   }
 
   async createRelationship(assetId: string, data: CreateAssetRelationshipData, context: ServiceContext): Promise<any> {
@@ -1260,10 +1378,11 @@ export class AssetService extends BaseService<any> {
 
   async associateDocument(assetId: string, data: CreateAssetDocumentData, context: ServiceContext): Promise<any> {
     const knex = await this.getDbForContext(context);
-    await this.assertAssetExists(knex, context.tenant, assetId);
-    await this.assertDocumentExists(knex, context.tenant, data.document_id);
 
     return withTransaction(knex, async (trx) => {
+      // Asset, then document: lock and decide both before the association is written.
+      await this.authorizeAssetUpdateInTransaction(trx, context, assetId);
+      await this.authorizeDocumentUpdateInTransaction(trx, context, data.document_id);
       const db = tenantDb(trx, context.tenant);
       const genericAssociation = {
         entity_type: 'asset', entity_id: assetId, document_id: data.document_id,
@@ -1612,10 +1731,12 @@ export class AssetService extends BaseService<any> {
   }
 
   /** Aggregates only caller-authorized, already projected asset records. */
+  // LEVERAGE: pattern asset-stats-dual-path — value grouping shared via summarizeAssetValue; getBasicStatistics (SQL) is the second path.
   getStatisticsFromProjections(
     assets: Array<Record<string, any>>,
     deployableStatusSlugs: readonly string[],
     now = new Date(),
+    tenantCurrency?: string,
   ): Record<string, any> {
     const deployableStatuses = new Set(deployableStatusSlugs);
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -1649,13 +1770,20 @@ export class AssetService extends BaseService<any> {
       const purchasedAt = dateValue(asset.purchase_date);
       return purchasedAt ? [Math.floor((now.getTime() - purchasedAt.getTime()) / 86_400_000)] : [];
     });
-    // Purchase cost is summed only when every authorized asset exposes it: a cost hidden by redaction or closed
-    // to the caller's seat omits the aggregate rather than reporting a partial or zero total.
-    const assetValueReadable = assets.every((asset) => Object.hasOwn(asset, 'purchase_cost'));
-    const totalAssetValue = assets.reduce((sum, asset) => {
-      const value = Number(asset.purchase_cost ?? 0);
-      return sum + (Number.isFinite(value) ? value : 0);
-    }, 0);
+    // Value is reported only when every authorized asset exposes its cost and currency: a cost hidden by
+    // redaction or closed to the caller's seat omits all value fields rather than reporting a partial total.
+    const assetValueReadable = assets.every((asset) =>
+      Object.hasOwn(asset, 'purchase_cost') && Object.hasOwn(asset, 'purchase_cost_currency'));
+    const assetValue = assetValueReadable
+      ? this.summarizeAssetValue(
+          assets.flatMap((asset) => {
+            if (asset.purchase_cost === null || asset.purchase_cost === undefined) return [];
+            const amount = Number(asset.purchase_cost);
+            return Number.isFinite(amount) ? [{ currency: asset.purchase_cost_currency, amount }] : [];
+          }),
+          tenantCurrency,
+        )
+      : {};
 
     let warrantyExpiringSoon = 0;
     let warrantyExpired = 0;
@@ -1687,7 +1815,7 @@ export class AssetService extends BaseService<any> {
       average_asset_age_days: visibleAges.length
         ? Math.round(visibleAges.reduce((sum, age) => sum + age, 0) / visibleAges.length)
         : null,
-      ...(assetValueReadable ? { total_asset_value: totalAssetValue } : {}),
+      ...assetValue,
       assets_by_type: countBy('asset_type'),
       assets_by_status: countBy('status', 'Unknown'),
       assets_by_client: countBy('client_name', 'Unknown'),
@@ -1782,8 +1910,10 @@ export class AssetService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
     const applyReadScope = await this.resolveAssetReadScope(knex, context);
     const scopedContext = { ...context, assetReadScope: applyReadScope } as ServiceContext & { assetReadScope: (query: Knex.QueryBuilder) => void };
-    // Aggregate purchase cost is purchase cost: with it closed the field is omitted, not reported as 0.
-    const includeAssetValue = !applyReadScope.closedFields.includes('purchase_cost');
+    // Aggregate value needs both the cost and its currency (same rule as getStatisticsFromProjections): with
+    // either closed the value fields are omitted, never reported as 0 or as a partial total.
+    const includeAssetValue = !applyReadScope.closedFields.includes('purchase_cost')
+      && !applyReadScope.closedFields.includes('purchase_cost_currency');
     const [basicStats, typeStats, statusStats, clientStats, warrantyStats, maintenanceStats] = await Promise.all([
       this.getBasicStatistics(scopedContext, includeAssetValue),
       this.getAssetsByType(scopedContext),
@@ -1933,9 +2063,24 @@ export class AssetService extends BaseService<any> {
         knex.raw('COUNT(*) as total_assets'),
         knex.raw(`COUNT(CASE WHEN created_at >= date_trunc('month', NOW()) THEN 1 END) as assets_added_this_month`),
         knex.raw('AVG(EXTRACT(DAYS FROM NOW() - purchase_date)) as average_asset_age_days'),
-        ...(includeAssetValue ? [knex.raw('SUM(COALESCE(purchase_cost, 0)) as total_asset_value')] : [])
       ])
       .first();
+
+    // LEVERAGE: pattern asset-stats-dual-path — SQL GROUP BY feeding the same summarizeAssetValue as the projection path.
+    let assetValue: Record<string, any> = {};
+    if (includeAssetValue) {
+      const valueRows: Array<{ currency: string | null; amount: string | null }> = await scopedTable(
+        knex, context.tenant, this.tableName
+      )
+        .modify((query) => this.applyAssetScopeFromContext(query, context))
+        .whereNotNull('purchase_cost')
+        .groupBy('purchase_cost_currency')
+        .select(['purchase_cost_currency as currency', knex.raw('SUM(purchase_cost) as amount')]);
+      assetValue = this.summarizeAssetValue(
+        valueRows.map((row) => ({ currency: row.currency, amount: parseFloat(row.amount ?? '0') })),
+        await this.resolveTenantCurrency(knex, context.tenant),
+      );
+    }
 
     // FR-B5: "deployed" is every status whose kind is `deployable`, so a
     // tenant's custom "In use" counts and the literal `active` slug does not
@@ -1954,7 +2099,7 @@ export class AssetService extends BaseService<any> {
       deployed_assets: parseInt(String(deployed?.count ?? '0')),
       assets_added_this_month: parseInt(stats?.assets_added_this_month || '0'),
       average_asset_age_days: stats?.average_asset_age_days ? Math.round(parseFloat(stats.average_asset_age_days)) : null,
-      ...(includeAssetValue ? { total_asset_value: parseFloat(stats?.total_asset_value || '0') } : {}),
+      ...assetValue,
     };
   }
 

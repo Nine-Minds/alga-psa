@@ -45,9 +45,14 @@ describe('MSP TicketDetails origin badge contract', () => {
     ).toBe(TICKET_ORIGINS.CLIENT_PORTAL);
 
     // TicketDetails resolves the origin link and passes the readable system
-    // label through to the badge (never the raw key).
+    // label through to the badge (never the raw key). Migration-imported
+    // tickets carry the `psa_import` system, which reads as a translated
+    // "Previous PSA" instead of the registry key.
     expect(source).toContain('origin_link_system: originExternalLink?.system ?? null');
-    expect(source).toContain('systemLabel={originExternalLink?.display.label ?? null}');
+    const systemLabelProp = source.match(/systemLabel=\{([^}]*)\}/)?.[1];
+    expect(systemLabelProp).toBeDefined();
+    expect(systemLabelProp).toContain('originExternalLink?.display.label');
+    expect(systemLabelProp).toContain("t('externalLinks.previousPsa', 'Previous PSA')");
   });
 
   it('T071: existing response-state badge behavior remains unchanged in MSP ticket details', () => {

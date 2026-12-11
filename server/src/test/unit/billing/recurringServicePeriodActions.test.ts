@@ -513,6 +513,38 @@ describe('recurring service period actions', () => {
     });
   });
 
+  it.each(['client', 'contract'])('repairs %s cadence through the inclusive last assignment day', async (cadence) => {
+    mocks.rowsByTable.recurring_service_periods = [];
+    mocks.rowsByTable.contract_lines = [{
+      ...mocks.rowsByTable.contract_lines[0],
+      cadence_owner: cadence,
+      billing_timing: 'advance',
+      assignment_start_date: '2026-12-01',
+      assignment_end_date: '2026-12-31',
+    }];
+    await repairMissingRecurringServicePeriods(`schedule:tenant-1:line-1:${cadence}:advance`);
+    const rows = mocks.rowsByTable.recurring_service_periods;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].service_period_start.slice(0, 10)).toBe('2026-12-01');
+    expect((rows[0].activity_window_end ?? rows[0].service_period_end).slice(0, 10)).toBe('2027-01-01');
+  });
+
+  it.each(['client', 'contract'])('repairs a one-day %s assignment and clips the remaining month', async (cadence) => {
+    mocks.rowsByTable.recurring_service_periods = [];
+    mocks.rowsByTable.contract_lines = [{
+      ...mocks.rowsByTable.contract_lines[0],
+      cadence_owner: cadence,
+      billing_timing: 'advance',
+      assignment_start_date: '2026-12-01',
+      assignment_end_date: '2026-12-01',
+    }];
+    await repairMissingRecurringServicePeriods(`schedule:tenant-1:line-1:${cadence}:advance`);
+    const rows = mocks.rowsByTable.recurring_service_periods;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].activity_window_start.slice(0, 10)).toBe('2026-12-01');
+    expect(rows[0].activity_window_end.slice(0, 10)).toBe('2026-12-02');
+  });
+
   it('filters orphaned recurring schedule summaries from deleted contracts', async () => {
     mocks.rowsByTable.recurring_service_periods = [
       {

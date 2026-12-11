@@ -1,7 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { capabilityFeatureFlag, forcedValue, serves } from '@alga-psa/core/capability';
-import { isFeatureFlagEnabled } from '@alga-psa/core/features';
+import { forcedValue, serves } from '@alga-psa/core/capability';
 import { countCoManagedCommittedSeats, resolveSelfHostTier, verifyLicense, retainHostedPsaUpgradeCandidate, HostedPsaUpgradeAdmissionError } from '@alga-psa/licensing';
 import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, assertCoManagedSessionUnexpired,
   CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
@@ -59,23 +58,17 @@ export type CoManagedUpgradeAccess = 'customer' | 'former' | 'closed';
 /**
  * THE gate for the customer-only upgrade surface (page, page metadata, screen action). In order:
  *  1. kill switch: FORCE_CAPABILITIES co-managed `off` or malformed is closed, whatever else is true;
- *  2. release flag: off for the tenant is closed (a forced `on` stands in for the flag, as in `serves`);
- *  3. `customer`: the capability `serves` the tenant AND it is the customer side of a relationship
+ *  2. `customer`: the capability `serves` the tenant AND it is the customer side of a relationship
  *     (`co_management_relationships.tenant` is the customer; the predicate the screen uses) AND the
  *     L7a closure the upgrade depends on is wired (`coManagedUpgradeClosure.available`);
- *  4. `former`: it has a `co_managed_independent_upgrades` row, so a former customer, now on psa and no
+ *  3. `former`: it has a `co_managed_independent_upgrades` row, so a former customer, now on psa and no
  *     longer participating, still reaches the completed screen without `serves`;
- *  5. otherwise closed (sponsors land here).
- * `serves` has no flag reference, hence step 2 is explicit. Steps 1-2 run no co-managed query.
+ *  4. otherwise closed (sponsors land here).
+ * Step 1 runs no co-managed query.
  */
 export async function resolveCoManagedUpgradeAccess(db: Knex, tenant: string): Promise<CoManagedUpgradeAccess> {
   const forced = forcedValue(process.env.FORCE_CAPABILITIES, 'co-managed');
   if (forced === 'off' || forced === 'malformed') return 'closed';
-  if (forced !== 'on') {
-    let flagOn = false;
-    try { flagOn = await isFeatureFlagEnabled(capabilityFeatureFlag('co-managed'), { tenantId: tenant }); } catch { flagOn = false; }
-    if (!flagOn) return 'closed';
-  }
   const own = tenantDb(db, tenant);
   if (coManagedUpgradeClosure.available && (await serves('co-managed', tenant)).served) {
     // LEVERAGE: pattern co-managed-customer-relationship — "active|terminated relationship on my own tenant" is also in getCoManagedIndependentUpgradeScreen

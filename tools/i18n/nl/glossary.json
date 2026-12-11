@@ -2218,6 +2218,12 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      ".",
+      "{{amount}} MRR",
+      "{{amount}} NRR",
+      "{{count}} min",
+      "Open MRR",
+      "{{count}} week",
       "true",
       "Urgent",
       "Ticket {{number}}",
@@ -2227,6 +2233,7 @@
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "({{count}} ticket)",
       "({{count}} tickets)",
       ",",
@@ -2598,7 +2605,11 @@
       "· {{count}} items",
       "MacBook Air 13\"",
       "Dell Latitude 5450",
-      "Lenovo ThinkPad T14"
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}.",
+      "Segment",
+      "Action1"
     ],
     "caseInsensitive": [
       "account",
@@ -2644,7 +2655,7 @@
       "^[A-Z]{2,8}$",
       "^#[0-9A-Fa-f]{3,8}$",
       "^\\{\\{[^{}]+\\}\\}$",
-      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*$",
+      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*$",
       "^v\\{\\{[^{}]+\\}\\}$",
       "^Item \\{\\{[^{}]+\\}\\}$",
       "^Tickets?:?$",

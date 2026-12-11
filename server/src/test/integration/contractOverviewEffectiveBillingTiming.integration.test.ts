@@ -153,7 +153,7 @@ describe('getContractOverview effective billing timing', () => {
       .first();
     await tenantTable(db, tenantId, 'contract_lines')
       .where({ tenant: tenantId, contract_line_id: created.contract_line_id })
-      .update({ billing_timing: 'advance' });
+      .update({ billing_timing: 'advance', cadence_owner: 'contract', billing_frequency: 'quarterly' });
 
     const { stored, overview } = await withLegacyRows('contract_lines', 'contract_lines_hourly_usage_not_advance_check', async (trx) => {
       for (const type of ['Hourly', 'Usage']) {
@@ -172,6 +172,9 @@ describe('getContractOverview effective billing timing', () => {
     // Raw column is 'advance' for all three; the action must not return it for Hourly/Usage.
     expect(stored.map((r: any) => r.billing_timing)).toEqual(['advance', 'advance', 'advance']);
     expect(timingsByType(overview)).toEqual({ Fixed: 'advance', Hourly: 'arrears', Usage: 'arrears' });
+    expect(overview.contractLines.find((line: any) => line.contract_line_type === 'Fixed')).toMatchObject({
+      cadence_owner: 'contract', billing_frequency: 'quarterly',
+    });
   }, HOOK_TIMEOUT);
 
   it('template branch: Fixed advance stays advance; Hourly/Usage stored as advance read arrears', async () => {

@@ -43,6 +43,17 @@ export interface SurveyIssueSummary {
   assignedAgentName: string | null;
 }
 
+/**
+ * One answer of a designed response form, already rendered as text against the
+ * version that was answered. A response from before the designer carries none,
+ * and its rating and comment columns say everything it said.
+ */
+export interface SurveyAnswerSummary {
+  key: string;
+  label: string;
+  value: string;
+}
+
 export interface SurveyResponseListItem {
   responseId: string;
   ticketId: string | null;
@@ -55,6 +66,8 @@ export interface SurveyResponseListItem {
   comment: string | null;
   submittedAt: string;
   technicianName: string | null;
+  /** Every answer the designed form collected, beyond the score and comment. */
+  answers?: SurveyAnswerSummary[];
 }
 
 export interface SurveyResponsePage {
@@ -63,6 +76,22 @@ export interface SurveyResponsePage {
   page: number;
   pageSize: number;
   hasMore: boolean;
+}
+
+export interface SurveyQuestionDistributionOption {
+  value: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+/** How a choice question was answered across a template's published versions. */
+export interface SurveyQuestionDistribution {
+  key: string;
+  label: string;
+  type: string;
+  totalAnswers: number;
+  options: SurveyQuestionDistributionOption[];
 }
 
 export interface SurveyDashboardData {

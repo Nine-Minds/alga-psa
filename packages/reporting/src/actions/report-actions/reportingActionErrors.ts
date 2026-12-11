@@ -11,6 +11,7 @@ import { ReportClientScopeRefusedError } from '../../lib/reports/core/types';
 import { REPORT_RANGE_PROBLEMS, ReportRangeError } from '../reportRange';
 import {
   actionError,
+  CodedError,
   isAuthorizationThrow,
   permissionError,
   type ActionMessageError,
@@ -58,7 +59,11 @@ export function reportingActionErrorFrom(error: unknown): ReportingActionError |
       isAuthorizationThrow(error) ||
       message.startsWith('Unauthorized')
     ) {
-      return permissionError(message);
+      // A CodedError refusal carries its own catalogue key; keep it so the viewer reads the sentence in
+      // their language instead of the English diagnostic the message is written for.
+      return error instanceof CodedError
+        ? permissionError(message, error.messageKey, error.messageParams)
+        : permissionError(message);
     }
     if (message.startsWith('Validation Error:')) {
       return actionError(message.replace(/^Validation Error:\s*/, ''));
@@ -100,20 +105,4 @@ export async function clientOutOfScopeError(
   const scope = await resolveReportClientScope(conn, { tenant, user });
   if (await scope.permitsClient(conn, tenant, clientId)) return null;
   return permissionError('You do not have access to this client.', 'msp/reports:errors.report.clientOutOfScope');
-}
-
-/** A hand-written report that totals every client together: refused whenever the subject is client-restricted. */
-export async function refuseWhenClientRestricted(
-  conn: Knex | Knex.Transaction,
-  tenant: string,
-  user: SubjectUserInput,
-  reportId: string
-): Promise<ReportingActionError | null> {
-  const scope = await resolveReportClientScope(conn, { tenant, user });
-  if (!scope.narrowed) return null;
-  return clientScopeRefusalActionError({
-    code: 'unnarrowable_report',
-    reportId,
-    reason: 'it totals the ledgers of every client together and has no per-row client limit',
-  });
 }

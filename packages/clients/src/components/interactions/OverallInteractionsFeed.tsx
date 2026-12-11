@@ -21,7 +21,7 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -493,12 +493,13 @@ export default function OverallInteractionsFeed({
     <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent Interactions' })}>
       <div className="space-y-3 border-b border-[rgb(var(--color-border-200))] p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Input
+          <SearchInput
             id="overall-interactions-search"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
+            onClear={() => setSearchTerm('')}
             placeholder={t('interactions.feed.searchPlaceholder', { defaultValue: 'Search interactions' })}
-            className="h-[38px]"
+            className="h-[38px] w-full text-sm"
             containerClassName="min-w-[260px] max-w-[460px] flex-1"
           />
           <Button id="overall-interactions-toggle-filters" variant={showFilters ? 'soft' : 'outline'} onClick={() => setShowFilters((visible) => !visible)} className="h-[38px] shrink-0 gap-1.5">

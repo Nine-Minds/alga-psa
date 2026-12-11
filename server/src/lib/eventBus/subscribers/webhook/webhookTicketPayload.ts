@@ -96,6 +96,8 @@ export type TicketWebhookPayload = {
   updated_at: string | null;
   closed_at: string | null;
   due_date: string | null;
+  ticket_origin: string | null;
+  source: string | null;
   tags: string[];
   url: string;
   suppress_contact_notifications: boolean;
@@ -150,6 +152,8 @@ type TicketWebhookRow = {
   updated_at: string | null;
   closed_at: string | null;
   due_date: string | null;
+  ticket_origin: string | null;
+  source: string | null;
 };
 
 const ticketWebhookCache = new Map<
@@ -341,6 +345,8 @@ async function fetchTicketWebhookPayload(
     updated_at: ticket.updated_at ?? null,
     closed_at: ticket.closed_at ?? null,
     due_date: ticket.due_date ?? null,
+    ticket_origin: ticket.ticket_origin ?? null,
+    source: ticket.source ?? null,
     tags,
     url: buildTicketUrl(ticket.ticket_id),
   };
@@ -387,7 +393,9 @@ async function fetchTicketWebhookRow(
       't.entered_at',
       't.updated_at',
       't.closed_at',
-      't.due_date'
+      't.due_date',
+      't.ticket_origin',
+      't.source'
     )
     .where({
       't.ticket_id': ticketId,

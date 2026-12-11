@@ -1,10 +1,15 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -29,6 +34,7 @@ import {
   rebuildStockCaches,
 } from '../actions';
 import { ImportOpeningBalances } from './ImportOpeningBalances';
+import { Tag } from 'lucide-react';
 
 type InventoryProduct = IProductInventorySettings & {
   service_name: string | null;
@@ -80,6 +86,8 @@ export function StockOverview({
   const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
   const attentionFilter = searchParams?.get('attention') === '1';
+  // The canonical product link (and a scanned product label) lands here: ?productId= opens the drill-in.
+  const linkedProductId = searchParams?.get('productId') ?? null;
 
   /** "Out · 1 site" / "Low · 2 sites" — per-location scope so a summed total never
    *  silently contradicts the pill (e.g. 8 available, but out at one location). */
@@ -110,6 +118,9 @@ export function StockOverview({
   const [levels, setLevels] = useState<StockLevelRow[]>([]);
   const [levelsLoading, setLevelsLoading] = useState(false);
   const [levelsError, setLevelsError] = useState<string | null>(null);
+
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [labelProductIds, setLabelProductIds] = useState<string[]>([]);
 
   const reload = useCallback(async () => {
     try {
@@ -283,7 +294,124 @@ export function StockOverview({
     await loadLevels(product);
   };
 
+  // A scanned product label (or the canonical link) opens the drill-in once, for the named product only.
+  // A product that does not track stock is not on this screen at all, so say so instead of landing on a
+  // grid that silently does nothing: its label still scans, there is simply no stock behind it yet.
+  const openedLinkedProduct = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedProductId || openedLinkedProduct.current === linkedProductId) return;
+    openedLinkedProduct.current = linkedProductId;
+    const product = products.find((p) => p.service_id === linkedProductId);
+    if (!product) {
+      toast(
+        t(
+          'stock.linkedProductNotTracked',
+          'That product does not track stock, so there is nothing to show here. Turn on inventory tracking for it in Billing → Products.',
+        ),
+        { icon: 'ℹ️' },
+      );
+      return;
+    }
+    void openLevels(product);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedProductId, products]);
+
+  const q = search.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      products.filter((p) => {
+        if (lowOnly && stockStatus(p) === 'ok') return false;
+        if (!q) return true;
+        return (
+          (p.service_name || '').toLowerCase().includes(q) ||
+          (p.sku || '').toLowerCase().includes(q)
+        );
+      }),
+    [products, lowOnly, q]
+  );
+
+  const visibleIds = useMemo(() => filtered.map((p) => p.service_id), [filtered]);
+  const selectedVisibleCount = visibleIds.filter((id) => selectedProductIds.has(id)).length;
+  const allVisibleSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+  // What a bulk action acts on: the rows on screen, in the order they are read. A hidden row is never
+  // printed, whatever a stale selection still holds.
+  const selectedVisibleIds = visibleIds.filter((id) => selectedProductIds.has(id));
+
+  // Shift-range runs over the FILTERED rows, so a range never reaches a product the filter hides.
+  const rangeSelect = useRangeSelection<InventoryProduct>({
+    items: filtered,
+    getId: (product) => product.service_id,
+    selectedIds: selectedProductIds,
+    onSelectedIdsChange: setSelectedProductIds,
+  });
+
+  // The rows behind the selection just changed, so the selection is no longer something the operator
+  // can see or verify (the ProductsManager rule).
+  useEffect(() => {
+    setSelectedProductIds(new Set());
+  }, [products, lowOnly, q]);
+
+  const productLabelNames = useMemo(
+    () =>
+      products.reduce<Record<string, string>>((acc, p) => {
+        acc[p.service_id] = productLabel(p);
+        return acc;
+      }, {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [products]
+  );
+  // Prefill the print quantity from what is actually on the shelf: one label per piece on hand.
+  const onHandQuantities = useMemo(
+    () =>
+      products.reduce<Record<string, number>>((acc, p) => {
+        acc[p.service_id] = Math.max(1, Math.trunc(Number(p.on_hand ?? 0)) || 1);
+        return acc;
+      }, {}),
+    [products]
+  );
+
   const columns: ColumnDefinition<InventoryProduct>[] = [
+    // The selection cell swallows its own clicks: the row click opens the stock-levels drill-in.
+    {
+      title: (
+        <div className="flex items-center" onClick={(event) => event.stopPropagation()}>
+          <Checkbox
+            id="stock-select-all"
+            checked={allVisibleSelected}
+            indeterminate={selectedVisibleCount > 0 && !allVisibleSelected}
+            onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+              event.stopPropagation();
+              setSelectedProductIds(event.target.checked ? new Set(visibleIds) : new Set());
+              rangeSelect.resetAnchor();
+            }}
+            aria-label={t('stock.bulk.selectAll', 'Select all products')}
+            className="m-0"
+            skipRegistration
+          />
+        </div>
+      ),
+      dataIndex: 'selection',
+      width: '4%',
+      sortable: false,
+      render: (_: any, rec: InventoryProduct) => {
+        const isChecked = rangeSelect.isSelected(rec.service_id);
+        return (
+          <div className="flex items-center" onClick={(event) => event.stopPropagation()}>
+            <Checkbox
+              id={`stock-select-${rec.service_id}`}
+              checked={isChecked}
+              onClick={(event: React.MouseEvent<HTMLInputElement>) => {
+                event.stopPropagation();
+                rangeSelect.handleSelect(rec.service_id, { shiftKey: event.shiftKey, selected: !isChecked });
+              }}
+              onChange={() => { /* controlled via onClick for shift-range support */ }}
+              className="m-0"
+              skipRegistration
+            />
+          </div>
+        );
+      },
+    },
     {
       title: t('stock.columns.product', 'Product'),
       dataIndex: 'service_name',
@@ -330,7 +458,18 @@ export function StockOverview({
       dataIndex: 'service_id',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <Button
+            id={`print-product-label-${rec.service_id}`}
+            variant="ghost"
+            size="sm"
+            onClick={(e?: React.MouseEvent) => {
+              e?.stopPropagation();
+              setLabelProductIds([rec.service_id]);
+            }}
+          >
+            {t('stock.actions.printLabel', 'Print label')}
+          </Button>
           <Button
             id={`receive-stock-${rec.service_id}`}
             variant="outline"
@@ -363,16 +502,6 @@ export function StockOverview({
 
   const outCount = products.filter((p) => stockStatus(p) === 'out').length;
   const lowCount = products.filter((p) => stockStatus(p) === 'low').length;
-
-  const q = search.trim().toLowerCase();
-  const filtered = products.filter((p) => {
-    if (lowOnly && stockStatus(p) === 'ok') return false;
-    if (!q) return true;
-    return (
-      (p.service_name || '').toLowerCase().includes(q) ||
-      (p.sku || '').toLowerCase().includes(q)
-    );
-  });
 
   return (
     <div className="p-6 space-y-4" id="stock-overview-page">
@@ -409,11 +538,13 @@ export function StockOverview({
       {products.length > 0 && (
         <div className="flex items-center gap-3">
           <div className="w-72">
-            <Input
+            <SearchInput
               id="stock-overview-search"
               placeholder={t('stock.searchPlaceholder', 'Search products or SKU')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+              className="w-full h-9 text-sm"
             />
           </div>
           {/* "Needs attention" (not "low only"): the predicate keeps both low AND out. */}
@@ -459,6 +590,37 @@ export function StockOverview({
           data={filtered}
           columns={columns}
           onRowClick={openLevels}
+          rowClassName={(rec) => (selectedProductIds.has(rec.service_id) ? 'bg-table-selected' : '')}
+        />
+      )}
+
+      <BulkActionBar
+        idPrefix="stock-bulk-action-bar"
+        count={selectedVisibleIds.length}
+        selectedLabel={t('stock.bulk.selectedCount', '{{count}} selected', { count: selectedVisibleIds.length })}
+        actions={[
+          {
+            id: 'print-labels',
+            label: t('stock.bulk.printLabels', 'Print labels'),
+            icon: <Tag className="h-4 w-4" />,
+            onClick: () => setLabelProductIds(selectedVisibleIds),
+          },
+        ]}
+        onClear={() => setSelectedProductIds(new Set())}
+        clearLabel={t('common.clear', 'Clear')}
+      />
+
+      {/* Quantities prefill from what is on the shelf; the location filter is not a concept here yet, so
+          the label falls back to each product's default location. */}
+      {labelProductIds.length > 0 && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelProductIds([])}
+          labelClass="product-identity"
+          ids={labelProductIds}
+          recordLabels={productLabelNames}
+          defaultQuantities={onHandQuantities}
+          idPrefix="stock-label-print"
         />
       )}
 
@@ -574,6 +736,18 @@ export function StockOverview({
             />
           )}
           <div className="flex justify-end gap-2 pt-2">
+            {levelsProduct && (
+              <Button
+                id="stock-levels-print-label"
+                variant="outline"
+                onClick={() => {
+                  setLevelsOpen(false);
+                  setLabelProductIds([levelsProduct.service_id]);
+                }}
+              >
+                {t('stock.actions.printLabel', 'Print label')}
+              </Button>
+            )}
             {levelsProduct && (
               <Button
                 id="stock-levels-receive"

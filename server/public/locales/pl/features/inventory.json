@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Ustawienia magazynowe dla tego produktu już istnieją. Odśwież stronę i spróbuj ponownie.",
+      "invalidDefaultAssetOwnership": "Wybierz prawidłową domyślną własność zasobu.",
       "invalidKitPricingMode": "Wybierz prawidłowy tryb wyceny zestawu.",
       "productNotFound": "Nie znaleziono produktu. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "productsOnly": "Obsługę magazynu można włączyć tylko dla produktów.",
@@ -1276,7 +1277,12 @@
     "title": "Zamówienia zakupu",
     "unnamedProduct": "Produkt bez nazwy",
     "vendorRequired": "Dostawca jest wymagany",
-    "vendorsLoadError": "Nie udało się wczytać dostawców."
+    "vendorsLoadError": "Nie udało się wczytać dostawców.",
+    "labels": {
+      "offer": "Przyjęto {{quantity}} × {{product}}. Wydrukować etykiety?",
+      "printProduct": "Drukuj etykiety produktów",
+      "printUnits": "Drukuj etykiety egzemplarzy ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Sprawa RMA otwarta.",
@@ -1497,7 +1503,8 @@
       "reopening": "Otwieranie ponowne…",
       "cancelSalesOrder": "Anuluj zamówienie sprzedaży",
       "moreActions": "Więcej działań",
-      "orderPdfs": "Pliki PDF zamówienia"
+      "orderPdfs": "Pliki PDF zamówienia",
+      "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
     "allocationMode": {
@@ -1604,6 +1611,9 @@
     "fromQuote": "Z oferty",
     "fulfillDialog": {
       "allocatedToThis": "Zaalokowane do tego zamówienia",
+      "assetOwnership": "Właściciel zasobu",
+      "assetOwnershipClient": "Własność klienta",
+      "assetOwnershipMsp": "Własność MSP",
       "hardHeldMany": "{{count}} jednostek jest twardo zarezerwowanych przez inne zamówienia i nie jest wyświetlanych.",
       "hardHeldOne": "{{count}} jednostka jest twardo zarezerwowana przez inne zamówienia i nie jest wyświetlana.",
       "loadingUnits": "Ładowanie jednostek…",
@@ -1692,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Drukuj etykietę",
       "receive": "Przyjmij"
     },
     "badge": {
       "serial": "Nr seryjny"
+    },
+    "bulk": {
+      "printLabels": "Drukuj etykiety",
+      "selectAll": "Zaznacz wszystkie produkty",
+      "selectedCount": "Zaznaczono: {{count}}"
     },
     "clearFilters": "Wyczyść filtry",
     "columns": {
@@ -1724,6 +1740,7 @@
     },
     "loadLocationsFailed": "Nie udało się wczytać lokalizacji.",
     "loadProductsFailed": "Nie udało się wczytać produktów.",
+    "linkedProductNotTracked": "Ten produkt nie ma śledzenia zapasu, więc nie ma tu czego pokazać. Włącz dla niego śledzenie zapasu w Rozliczenia → Produkty.",
     "needsAttention": "Wymaga uwagi",
     "rebuild": {
       "button": "Przebuduj pamięci podręczne zapasu",
@@ -1943,6 +1960,10 @@
       "dispatched": "Wysłano",
       "received": "Odebrano",
       "cancelled": "Anulowano"
+    },
+    "printLabels": "Drukuj etykiety",
+    "labels": {
+      "noLines": "To przesunięcie nie ma pozycji do oznakowania."
     }
   },
   "vendorBills": {

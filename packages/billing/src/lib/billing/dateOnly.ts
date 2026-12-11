@@ -29,6 +29,19 @@ export function addDaysToDateOnly(dateOnly: string, days: number): string {
 }
 
 /**
+ * Keeps a PostgreSQL DATE's calendar day. The pg driver parses DATE as a Date
+ * at local midnight, so toISOString() would shift it in time zones east of UTC.
+ */
+export function calendarDateFromSqlDate(value: unknown): string {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new TypeError('Invalid SQL DATE value');
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+  }
+  return String(value).trim().slice(0, 10);
+}
+
+/**
  * Normalizes a date-ish value (Date, ISO timestamp, date-only) to a valid
  * `YYYY-MM-DD`, or null when it is not a real calendar date.
  */
