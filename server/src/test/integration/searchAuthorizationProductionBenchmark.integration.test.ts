@@ -8,8 +8,8 @@ import {
   publishBundleRevision,
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
-import { canCompileSearchVisibility, registerSearchVisibilityVerifier, resolveSearchAclPrincipal, verifyResultVisibility } from '@alga-psa/search/acl';
-import { runAppSearch, runAuthorizedSearchCandidates } from '@alga-psa/search/runAppSearch';
+import { registerSearchVisibilityVerifier, resolveSearchAclPrincipal, verifyResultVisibility } from '@alga-psa/search/acl';
+import { runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
 import { TestContext } from '../../../test-utils/testContext';
 import { createCloseRulesFixture, insertResolutionComment } from './helpers/closeRulesFixture';
 import { createUser } from '../../../test-utils/testDataFactory';
@@ -121,11 +121,12 @@ describe('production search authorization PostgreSQL benchmark', () => {
       }));
     }
     commentIds = comments;
-    const indexRows = tickets.map((ticket, offset) => ({
+    const indexRows: Array<Record<string, any>> = tickets.map((ticket, offset) => ({
       body: ['needle', offset + 1 <= 50 ? 'mixsmall' : '', offset + 1 <= 167 ? 'mixmedium' : '', 'mixlarge', offset + 1 <= SMALL_MATCHES ? 'support small' : 'support broad'].filter(Boolean).join(' '),
       tenant: ctx.tenantId,
       object_type: 'ticket',
       object_id: ticket.ticket_id,
+      client_scope_id: ticket.client_id,
       title: ticket.title,
       url: `/msp/tickets/${ticket.ticket_id}`,
       source_updated_at: FIXED_RANKING,
@@ -153,7 +154,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
     });
     indexRows.push(...comments.map((commentId, offset) => ({
       body: ['needle', offset < 50 ? 'mixsmall' : '', 'mixmedium', 'mixlarge', 'resolution comment'].filter(Boolean).join(' '), tenant: ctx.tenantId, object_type: 'ticket_comment',
-      object_id: commentId, title: 'Needle resolution comment', url: `/msp/tickets/${commentId}`,
+      client_scope_id: fixture.clientId, object_id: commentId, title: 'Needle resolution comment', url: `/msp/tickets/${commentId}`,
       source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'ticket:read',
       search_vector: db.raw("to_tsvector('english', ?)", [['needle', offset < 50 ? 'mixsmall' : '', 'mixmedium', 'mixlarge', 'resolution comment'].filter(Boolean).join(' ')]),
     })));
@@ -203,13 +204,18 @@ describe('production search authorization PostgreSQL benchmark', () => {
         const statementCounts: number[] = [];
         for (let i = 0; i < SAMPLES; i += 1) {
           let statements = 0;
-          const onQuery = () => { statements += 1; };
+          let policyReads = 0;
+          const onQuery = (query: { sql: string }) => {
+            statements += 1;
+            if (/from "authorization_bundle_rules"/i.test(query.sql)) policyReads += 1;
+          };
           db.on('query', onQuery);
           const started = performance.now();
           const result = await request();
           latencies.push(performance.now() - started);
           db.removeListener('query', onQuery);
           statementCounts.push(statements);
+          expect(policyReads, `${scenario.name} policy snapshot loads`).toBe(scenario.restrictive ? 1 : 0);
           expect(result.totalCount).toBe(scenario.count);
           expect(result.groups.ticket).toBe(scenario.count);
           expect(result.results.map(({ id }) => id), scenario.name).toEqual(scenario.expectedIds);
@@ -538,7 +544,6 @@ describe('production search authorization PostgreSQL benchmark', () => {
       });
       await db.batchInsert('app_search_index', indexRows, 500);
 
-      expect(canCompileSearchVisibility('client')).toBe(true);
       const growth = [
         { query: 'narrow', candidates: 150, authorized: 90 },
         { query: 'medium', candidates: 500, authorized: 300 },
@@ -609,7 +614,6 @@ describe('production search authorization PostgreSQL benchmark', () => {
           search_vector: db.raw("to_tsvector('english', 'replacementonly')"),
         });
         const acl = await resolveSearchAclPrincipal(db, ctx.user);
-        expect(canCompileSearchVisibility('project')).toBe(false);
         await expect(verifyResultVisibility(db, acl, [{ type: 'project', id: projectId }])).resolves.toEqual([]);
 
         const result = await runAppSearch(db, ctx.tenantId, ctx.user, {
@@ -618,6 +622,25 @@ describe('production search authorization PostgreSQL benchmark', () => {
         expect(result.results).toEqual([]);
         expect(result.groups.project).toBe(0);
         expect(result.totalCount).toBe(0);
+
+        // A verifier-only type must not pull compiled tickets into its scan.
+        let ticketCandidatesTransferred = 0;
+        const onResponse = (response: { rows?: Array<{ object_type?: string }> }) => {
+          ticketCandidatesTransferred += response?.rows?.filter(row => row.object_type === 'ticket').length ?? 0;
+        };
+        db.on('query-response', onResponse);
+        try {
+          const mixed = await runAppSearch(db, ctx.tenantId, ctx.user, {
+            query: 'needle', types: ['ticket', 'project'], limit: 5,
+          });
+          expect(mixed.results).toHaveLength(5);
+          expect(mixed.groups.ticket).toBe(50);
+          expect(mixed.groups.project).toBe(0);
+          expect(mixed.totalCount).toBe(50);
+          expect(ticketCandidatesTransferred).toBe(0);
+        } finally {
+          db.removeListener('query-response', onResponse);
+        }
       });
     } finally {
       restoreVerifier();
@@ -635,7 +658,6 @@ describe('production search authorization PostgreSQL benchmark', () => {
           source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'project:read',
           search_vector: db.raw("to_tsvector('english', 'allowreplacement')"),
         });
-        expect(canCompileSearchVisibility('project')).toBe(false);
 
         const result = await runAppSearch(db, ctx.tenantId, ctx.user, {
           query: 'allowreplacement', types: ['project'] as any, limit: 5,
@@ -672,13 +694,12 @@ describe('production search authorization PostgreSQL benchmark', () => {
       ]);
       await db('app_search_index').insert({
         tenant: ctx.tenantId, object_type: 'document', object_id: documentId,
-        title: 'Needle first association document', body: 'needle association', url: `/msp/documents/${documentId}`,
+        client_scope_id: fixture.clientId, title: 'Needle first association document', body: 'needle association', url: `/msp/documents/${documentId}`,
         source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'document:read',
         search_vector: db.raw("to_tsvector('english', 'needle association')"),
       });
 
       const acl = await resolveSearchAclPrincipal(db, portalUser, { mode: 'scoped', clientIds: [fixture.clientId] });
-      expect(canCompileSearchVisibility('document')).toBe(true);
       await expect(verifyResultVisibility(db, acl, [{ type: 'document', id: documentId }])).resolves.toEqual([]);
       const result = await runAppSearch(db, ctx.tenantId, portalUser, { query: 'needle association', types: ['document'] as any, limit: 5 });
       expect(result.results).toEqual([]);
@@ -695,7 +716,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
       });
       await db('app_search_index').insert({
         tenant: ctx.tenantId, object_type: 'document', object_id: allowedId,
-        title: 'Needle allowed association document', body: 'needle association', url: `/msp/documents/${allowedId}`,
+        client_scope_id: fixture.clientId, title: 'Needle allowed association document', body: 'needle association', url: `/msp/documents/${allowedId}`,
         source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'document:read',
         search_vector: db.raw("to_tsvector('english', 'needle association')"),
       });
@@ -704,19 +725,39 @@ describe('production search authorization PostgreSQL benchmark', () => {
       expect(allowedResult.groups.document).toBe(1);
       expect(allowedResult.totalCount).toBe(1);
 
+      // Indirect client ownership must use the same resolver as the indexer
+      // and source verifier, even when the cached index scope claims access.
+      const indirectIds = [randomUUID(), randomUUID()];
+      await tenantDb(db, ctx.tenantId).table('documents').insert(indirectIds.map(document_id => ({
+        tenant: ctx.tenantId, document_id, document_name: 'Indirect owner document', type_id: documentType.type_id,
+        user_id: ctx.user.user_id, created_by: ctx.user.user_id,
+      })));
+      await tenantDb(db, ctx.tenantId).table('document_associations').insert(indirectIds.map((document_id, index) => ({
+        tenant: ctx.tenantId, document_id, entity_type: 'ticket', entity_id: index === 0 ? allowedIds[0] : unrestrictedIds[0],
+      })));
+      await db('app_search_index').insert(indirectIds.map(object_id => ({
+        tenant: ctx.tenantId, object_type: 'document', object_id, client_scope_id: fixture.clientId,
+        title: 'Indirect owner document', body: 'indirectonly', url: `/msp/documents/${object_id}`,
+        source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'document:read',
+        search_vector: db.raw("to_tsvector('english', 'indirectonly')"),
+      })));
+      const indirect = await runAppSearch(db, ctx.tenantId, portalUser, { query: 'indirectonly', types: ['document'] as any, limit: 5 });
+      expect(indirect.results.map(row => row.id)).toEqual([indirectIds[0]]);
+      expect(indirect.totalCount).toBe(1);
+      await expect(verifyResultVisibility(db, acl, indirectIds.map(id => ({ type: 'document' as const, id })))).resolves.toEqual([{ type: 'document', id: indirectIds[0] }]);
+
       // The replacement verifier has no compiler. Its replacement policy must
       // be authoritative even for a stale index row; the built-in SQL predicate
       // must not survive independently of the active registration.
       const orphanId = randomUUID();
       await db('app_search_index').insert({
         tenant: ctx.tenantId, object_type: 'document', object_id: orphanId,
-        title: 'Needle replacement document', body: 'needle replacement', url: `/msp/documents/${orphanId}`,
+        client_scope_id: fixture.clientId, title: 'Needle replacement document', body: 'needle replacement', url: `/msp/documents/${orphanId}`,
         source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'document:read',
         search_vector: db.raw("to_tsvector('english', 'needle replacement')"),
       });
       const restoreVerifier = registerSearchVisibilityVerifier('document', async () => true);
       try {
-        expect(canCompileSearchVisibility('document')).toBe(false);
         const replacementResult = await runAppSearch(db, ctx.tenantId, portalUser, { query: 'needle replacement', types: ['document'] as any, limit: 5 });
         expect(replacementResult.results.map(({ id }) => id)).toEqual([orphanId]);
         expect(replacementResult.totalCount).toBe(1);
@@ -803,7 +844,6 @@ describe('production search authorization PostgreSQL benchmark', () => {
         grouped.set(candidate.type, rows);
       }
       for (const [type, candidates] of grouped) {
-        expect(canCompileSearchVisibility(type as any), type).toBe(true);
         const expected = await verifyResultVisibility(db, acl, candidates);
         const result = await runAppSearch(db, ctx.tenantId, ctx.user, { query: 'needle parity', types: [type] as any, limit: 100 });
         expect(result.results.map(({ id }) => id).sort(), type).toEqual(expected.map(({ id }) => id).sort());
@@ -883,7 +923,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
         ].filter(Boolean).join(' ');
         return {
           tenant: ctx.tenantId, object_type: 'document', object_id: documentId,
-          title: `Search fallback document ${sequence}`, body, url: `/msp/documents/${documentId}`,
+          client_scope_id: fixture.clientId, title: `Search fallback document ${sequence}`, body, url: `/msp/documents/${documentId}`,
           source_updated_at: FIXED_RANKING, metadata: JSON.stringify({}), required_permission: 'document:read',
           search_vector: db.raw("to_tsvector('english', ?)", [body]),
         };
@@ -914,11 +954,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
       };
       db.on('query', captureVisibilityQuery);
       try {
-        await runAuthorizedSearchCandidates({
-          knex: db, tenant: ctx.tenantId, user: portalUser, query: 'large',
-          requestedTypes: ['document'] as any, pageSize: 5, includeSnippets: false,
-          searchIndex: SEARCH_INDEX,
-        });
+        await runAppTypeahead(db, ctx.tenantId, portalUser, { query: 'large', types: ['document'] }, SEARCH_INDEX);
       } finally {
         db.removeListener('query', captureVisibilityQuery);
       }
@@ -941,11 +977,13 @@ describe('production search authorization PostgreSQL benchmark', () => {
           if (Array.isArray(node.Plans)) pending.push(...node.Plans as Record<string, unknown>[]);
         }
       }
-      expect(associationPlanEvidence.length).toBe(visibilityQueries.length);
+      // runSearchPage combines the page and count branches in one statement.
+      // Each branch scans associations once.
+      const expectedScans = visibilityQueries.reduce((total, query) => total + (/counts AS/i.test(query.sql) ? 2 : 1), 0);
+      expect(associationPlanEvidence.length).toBe(expectedScans);
       expect(associationPlanEvidence.every(({ loops }) => loops === 1), JSON.stringify(associationPlanEvidence)).toBe(true);
       console.log(JSON.stringify({ document_visibility_plan_evidence: associationPlanEvidence }));
 
-      expect(canCompileSearchVisibility('document')).toBe(true);
       const scenarios: Array<{ size: typeof sizes[number]; query: string }> = [
         { size: 150, query: 'small' },
         { size: 500, query: 'medium' },
@@ -966,17 +1004,13 @@ describe('production search authorization PostgreSQL benchmark', () => {
             const expectedDocumentIds = context.expected;
             const expectedTotal = expectedDocumentIds.length;
             const request = () => variant === 'typeahead'
-              ? runAuthorizedSearchCandidates({
-                knex: db, tenant: ctx.tenantId, user: context.user, query: scenario.query,
-                requestedTypes: ['document'] as any, pageSize: 5, includeSnippets: false,
-                searchIndex: SEARCH_INDEX,
-              })
+              ? runAppTypeahead(db, ctx.tenantId, context.user, { query: scenario.query, types: ['document'] }, SEARCH_INDEX)
               : runAppSearch(db, ctx.tenantId, context.user, {
                 query: scenario.query, types: ['document'] as any, limit: 100,
               }, SEARCH_INDEX);
-            const validate = async (result: Awaited<ReturnType<typeof runAppSearch>> | Awaited<ReturnType<typeof runAuthorizedSearchCandidates>>) => {
+            const validate = async (result: Awaited<ReturnType<typeof runAppSearch>> | Awaited<ReturnType<typeof runAppTypeahead>>) => {
               const groups = result.groups;
-              const hits = ('results' in result ? result.results : result.visibleHits).slice(0, variant === 'typeahead' ? 5 : 100);
+              const hits = result.results.slice(0, variant === 'typeahead' ? 5 : 100);
               expect(groups.document, `${context.name}/${variant}/${scenario.size} group`).toBe(expectedTotal);
               if ('totalCount' in result) expect(result.totalCount).toBe(expectedTotal);
               expect(hits).toHaveLength(Math.min(variant === 'typeahead' ? 5 : 100, expectedTotal));
@@ -1041,7 +1075,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
               authorization_context: context.name === 'client-portal-scoped'
                 ? `Client portal scoped to ${fixture.clientId}; denied and multiply-associated documents are excluded.`
                 : 'Internal user with unrestricted client access.',
-              entry_point: variant === 'typeahead' ? 'runAuthorizedSearchCandidates, page size 5, no snippets' : 'runAppSearch first page, page size 100',
+              entry_point: variant === 'typeahead' ? 'runAppTypeahead, page size 5, no snippets' : 'runAppSearch first page, page size 100',
               matching_document_candidates: scenario.size,
               authorized_total: expectedTotal,
               stale_source_candidates: Math.floor(scenario.size / 10),
@@ -1090,7 +1124,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
           statement_method: 'Knex query events on the transaction connection during each timed request; standalone document and association verification SELECTs counted separately from correlated EXISTS predicates.',
           percentile: 'Nearest-rank p95; with five samples the p95 is the maximum.',
           planner_statistics: 'ANALYZE documents, document_associations and app_search_index after fixture population and before any warmup or measured request; setup is outside timing boundaries.',
-          visibility_confirmation: 'canCompileSearchVisibility(document) is true; the active verifier compiler admits source existence and all-association client scope in page/count SQL. Timed requests issue no separate document or association verification SELECTs.',
+          visibility_confirmation: 'The active document verifier compiler admits source existence and manifest-resolved client ownership in page/count SQL. Timed requests issue no separate document or association verification SELECTs.',
         },
         measurements,
       }));

@@ -14,6 +14,11 @@ vi.mock('@alga-psa/search/acl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/search/acl')>();
   return {
     ...actual,
+    prepareSearchVisibility: async (_knex: Knex, principal: any) => {
+      // These fixtures isolate ranking/query orchestration; production resolver
+      // parity is exercised by searchAuthorizationProduction.integration.test.ts.
+      principal.fallbackTypes = principal.permissions.includes('client:read') ? ['client'] : [];
+    },
     resolveSearchAclPrincipal: async () => benchmark.principal,
     verifyResultVisibility: async (_knex: Knex, _acl: unknown, rows: Array<{ id: string; type: string }>) => {
       benchmark.evaluatedRows += rows.length;
@@ -21,6 +26,10 @@ vi.mock('@alga-psa/search/acl', async (importOriginal) => {
     },
   };
 });
+
+vi.mock('@alga-psa/authorization/subject', () => ({
+  resolveReadableScope: async () => ({ clientIdsByResource: {}, boardIds: null }),
+}));
 
 import { runAppSearch } from '@alga-psa/search/runAppSearch';
 import { encodeSearchCursor, runSearchQuery } from '@alga-psa/search/query';
@@ -115,8 +124,7 @@ describe('ticket search authorization PostgreSQL benchmark fixture', () => {
       roles: [],
       isInternal: true,
       clientAccess: { mode: 'all' },
-      ticketPolicySqlSupported: true,
-      ticketVisibilitySql: { sql, bindings: [TENANT, ALLOWED_CLIENT] },
+      sourceVisibility: { sql, bindings: [TENANT, ALLOWED_CLIENT] },
     };
   }, 300_000);
 
@@ -147,8 +155,8 @@ describe('ticket search authorization PostgreSQL benchmark fixture', () => {
 
     for (const scenario of scenarios) {
       benchmark.restrictive = scenario.client !== null;
-      benchmark.principal.ticketVisibilitySql.bindings = scenario.client ? [TENANT, scenario.client] : [];
-      benchmark.principal.ticketVisibilitySql.sql = scenario.client
+      benchmark.principal.sourceVisibility.bindings = scenario.client ? [TENANT, scenario.client] : [];
+      benchmark.principal.sourceVisibility.sql = scenario.client
         ? `(s.object_type <> 'ticket' OR EXISTS (SELECT 1 FROM ${TICKET_TABLE} t WHERE t.tenant = ?::uuid AND t.ticket_id = s.object_id AND t.client_id = ?::uuid))`
         : 'TRUE';
       const request = () => runAppSearch(measuredKnex, TENANT, USER, {

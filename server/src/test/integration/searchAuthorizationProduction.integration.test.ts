@@ -10,7 +10,7 @@ import {
 } from '@alga-psa/authorization/bundles/service';
 import { authorizeTicketRecordAccess } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import { resolveSearchAclPrincipal } from '@alga-psa/search/acl';
-import { runAppSearch } from '@alga-psa/search/runAppSearch';
+import { runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
 import { TestContext } from '../../../test-utils/testContext';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { createCloseRulesFixture, insertTicket, insertResolutionComment } from './helpers/closeRulesFixture';
@@ -138,6 +138,7 @@ describe('production ticket search authorization on PostgreSQL', () => {
     await db(SEARCH_TABLE).insert(rows.map((row) => ({
       tenant: ctx.tenantId,
       ...row,
+      client_scope_id: row.object_id === deniedTicket || row.object_id === deniedParentComment ? deniedClient : allowedClient,
       title: 'Needle source record',
       url: `/search/${row.object_type}/${row.object_id}`,
       source_updated_at: '2026-01-01T00:00:00.000Z',
@@ -159,7 +160,6 @@ describe('production ticket search authorization on PostgreSQL', () => {
     await runWithTenant(ctx.tenantId, async () => {
     const principal = await resolveSearchAclPrincipal(db, ctx.user, { mode: 'all' });
     expect(principal.permissions).toContain('ticket:read');
-    expect(principal.ticketPolicySqlSupported).toBe(true);
 
     await expect(authorizeTicketRecordAccess({ trx: db, tenant: ctx.tenantId, user: ctx.user, ticketId: allowedTicket, action: 'read' })).resolves.toBeTruthy();
     await expect(authorizeTicketRecordAccess({ trx: db, tenant: ctx.tenantId, user: ctx.user, ticketId: deniedTicket, action: 'read' })).rejects.toThrow('Permission denied');
@@ -176,7 +176,6 @@ describe('production ticket search authorization on PostgreSQL', () => {
   it('enforces requester audience and portal client scope in compiled PostgreSQL search', async () => {
     await runWithTenant(ctx.tenantId, async () => {
       const portalPrincipal = await resolveSearchAclPrincipal(db, portalUser, { mode: 'scoped', clientIds: [allowedClient] });
-      expect(portalPrincipal.ticketPolicySqlSupported).toBe(true);
       const result = await runAppSearch(db, ctx.tenantId, portalUser, {
         query: 'needle', types: ['ticket', 'ticket_comment'] as any, limit: 10,
       }, SEARCH_INDEX);
@@ -186,12 +185,43 @@ describe('production ticket search authorization on PostgreSQL', () => {
     });
   }, 60_000);
 
+  it('keeps portal contact and board narrowing ahead of full-search and typeahead counts', async () => {
+    await runWithTenant(ctx.tenantId, async () => {
+      const groupId = randomUUID();
+      await tenantDb(db, ctx.tenantId).table('client_portal_visibility_groups').insert({
+        tenant: ctx.tenantId, group_id: groupId, client_id: allowedClient, name: 'Search own contact', ticket_scope: 'contact',
+      });
+      await tenantDb(db, ctx.tenantId).table('client_portal_visibility_group_boards').insert({
+        tenant: ctx.tenantId, group_id: groupId, board_id: fixture.boardId,
+      });
+      await tenantDb(db, ctx.tenantId).table('contacts').where({ contact_name_id: fixture.contactId })
+        .update({ portal_visibility_group_id: groupId, is_client_admin: false });
+      const assertVisible = async (expectedIds: string[]) => {
+        const input = { query: 'needle', types: ['ticket', 'ticket_comment'] as const };
+        const results = await Promise.all([
+          runAppSearch(db, ctx.tenantId, portalUser, { ...input, types: [...input.types], limit: 10 }, SEARCH_INDEX),
+          runAppTypeahead(db, ctx.tenantId, portalUser, { ...input, types: [...input.types] }, SEARCH_INDEX),
+        ]);
+        for (const result of results) {
+          expect(result.results.map(row => row.id).sort()).toEqual([...expectedIds].sort());
+          expect(result.totalCount).toBe(expectedIds.length);
+          expect(result.groups.ticket).toBe(expectedIds.includes(allowedTicket) ? 1 : 0);
+          expect(result.groups.ticket_comment).toBe(expectedIds.includes(publicComment) ? 1 : 0);
+        }
+      };
+      await assertVisible([]); // Same client and board, but another contact's ticket.
+      await tenantDb(db, ctx.tenantId).table('tickets').where({ ticket_id: allowedTicket }).update({ contact_name_id: fixture.contactId });
+      await assertVisible([allowedTicket, publicComment]);
+      await tenantDb(db, ctx.tenantId).table('client_portal_visibility_group_boards').where({ group_id: groupId }).delete();
+      await assertVisible([]); // Own contact, but outside the contact's visible boards.
+    });
+  }, 60_000);
+
   it('matches evaluator decisions when the resolved policy is unrestricted', async () => {
     await runWithTenant(ctx.tenantId, async () => {
       await tenantDb(db, ctx.tenantId).table('authorization_bundle_assignments')
         .where({ target_type: 'user', target_id: ctx.user.user_id }).delete();
       const principal = await resolveSearchAclPrincipal(db, ctx.user, { mode: 'all' });
-      expect(principal.ticketPolicySqlSupported).toBe(true);
       const readableByEvaluator = await Promise.all([allowedTicket, deniedTicket].map(async (ticketId) => {
         try {
           await authorizeTicketRecordAccess({ trx: db, tenant: ctx.tenantId, user: ctx.user, ticketId, action: 'read' });
@@ -213,7 +243,6 @@ describe('production ticket search authorization on PostgreSQL', () => {
       .where({ rule_id: bundleRuleId })
       .update({ constraint_key: 'future_ticket_visibility' });
     const principal = await resolveSearchAclPrincipal(db, ctx.user, { mode: 'all' });
-    expect(principal.ticketPolicySqlSupported).toBe(false);
 
     const result = await runAppSearch(db, ctx.tenantId, ctx.user, { query: 'needle', types: ['ticket', 'ticket_comment'] as any, limit: 10 }, SEARCH_INDEX);
     expect(result.results.map(({ id }) => id)).toEqual(expect.arrayContaining([allowedTicket, publicComment, privateComment]));
@@ -227,11 +256,7 @@ describe('production ticket search authorization on PostgreSQL', () => {
     const bundleService = await import('@alga-psa/authorization/bundles/service');
     const resolver = vi.spyOn(bundleService, 'resolveBundleNarrowingRulesForEvaluation').mockRejectedValue(new Error('resolver unavailable'));
     try {
-      const result = await resolveSearchAclPrincipal(db, ctx.user, { mode: 'all' });
-      expect(result.ticketAuthorizationResolutionFailed).toBe(true);
-      const search = await runAppSearch(db, ctx.tenantId, ctx.user, { query: 'needle', types: ['ticket', 'ticket_comment'] as any, limit: 10 }, SEARCH_INDEX);
-      expect(search.results).toEqual([]);
-      expect(search.totalCount).toBe(0);
+      await expect(runAppSearch(db, ctx.tenantId, ctx.user, { query: 'needle', types: ['ticket', 'ticket_comment'] as any, limit: 10 }, SEARCH_INDEX)).rejects.toThrow('resolver unavailable');
     } finally {
       resolver.mockRestore();
     }

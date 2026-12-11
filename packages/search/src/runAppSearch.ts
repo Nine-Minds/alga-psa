@@ -9,6 +9,7 @@ import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '
 import { registeredObjectTypes } from './index';
 import {
   resolveSearchAclPrincipal,
+  prepareSearchVisibility,
   verifyResultVisibility,
   SEARCH_TYPE_RESOURCE,
   type ClientAccess,
@@ -18,6 +19,7 @@ import {
   encodeSearchCursor,
   decodeSearchCursor,
   runSearchPage,
+  runSearchQuery,
   type SearchIndexHit,
   type SearchQueryOptions,
 } from './query';
@@ -200,6 +202,27 @@ export async function runAppSearch(
   input: SearchAppInput,
   searchIndex?: SearchQueryOptions['searchIndex'],
 ): Promise<SearchAppResult> {
+  return runSearch(knex, tenant, user, input, { searchIndex, includeSnippets: true });
+}
+
+/** Typeahead shares admission/counts/cursors and omits snippet work in SQL. */
+export async function runAppTypeahead(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  input: Pick<SearchAppInput, 'query' | 'types' | 'cursor'>,
+  searchIndex?: SearchQueryOptions['searchIndex'],
+): Promise<SearchAppResult> {
+  return runSearch(knex, tenant, user, { ...input, limit: 5 }, { searchIndex, includeSnippets: false });
+}
+
+async function runSearch(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  input: SearchAppInput,
+  projection: Pick<SearchQueryOptions, 'searchIndex' | 'includeSnippets'>,
+): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
   const rankingAsOf = decodeSearchCursor(input.cursor)?.rankingAsOf ?? new Date().toISOString();
@@ -208,7 +231,8 @@ export async function runAppSearch(
   const acl = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
   const allowedTypes = filterTypesByPermission(requestedTypes, acl.permissions);
 
-  const { hits, countsByType: typeCounts } = await runSearchPage({
+  await prepareSearchVisibility(knex, acl, user, allowedTypes, requestCache);
+  const options: SearchQueryOptions = {
     knex,
     tenant,
     query: input.query,
@@ -216,13 +240,44 @@ export async function runAppSearch(
     limit: limit + 1,
     cursor: input.cursor,
     sort: input.sort,
-    includeSnippets: true,
+    ...projection,
     acl,
-    searchIndex,
     rankingAsOf,
-  });
-
-  const visibleHits = await verifyResultVisibility(knex, acl, hits);
+  };
+  let hits: SearchIndexHit[];
+  let typeCounts: Record<SearchObjectType, number>;
+  const fallback = allowedTypes.filter(type => acl.fallbackTypes?.includes(type));
+  if (fallback.length === 0) {
+    ({ hits, countsByType: typeCounts } = await runSearchPage(options));
+  } else {
+    // Source verifiers that cannot compile must decide the complete match set before
+    // visible slots, counts and cursor boundaries are computed. Keep the redacted
+    // searchIndex and fixed ranking timestamp on every batch.
+    const compiledTypes = allowedTypes.filter(type => !fallback.includes(type));
+    const compiled = compiledTypes.length > 0
+      ? await runSearchPage({ ...options, allowedTypes: compiledTypes })
+      : { hits: [], countsByType: {} as Record<SearchObjectType, number> };
+    const admitted: SearchIndexHit[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const batch = await runSearchQuery({ ...options, allowedTypes: fallback, limit: 100, cursor });
+      admitted.push(...await verifyResultVisibility(knex, acl, batch));
+      if (batch.length < 100) break;
+      cursor = encodeSearchCursor(batch[batch.length - 1], rankingAsOf);
+    }
+    typeCounts = { ...compiled.countsByType };
+    for (const hit of admitted) typeCounts[hit.type] = (typeCounts[hit.type] ?? 0) + 1;
+    const boundary = decodeSearchCursor(input.cursor);
+    const fallbackPage = admitted.filter(hit => !boundary || (input.sort === 'recent'
+      ? hit.updatedAt.toISOString() < boundary.updatedAt || (hit.updatedAt.toISOString() === boundary.updatedAt && hit.id > boundary.objectId)
+      : hit.score < boundary.score || (hit.score === boundary.score && (hit.updatedAt.toISOString() < boundary.updatedAt || (hit.updatedAt.toISOString() === boundary.updatedAt && hit.id > boundary.objectId)))));
+    hits = [...compiled.hits, ...fallbackPage].sort((left, right) =>
+      (input.sort === 'recent' ? 0 : right.score - left.score)
+      || right.updatedAt.getTime() - left.updatedAt.getTime()
+      || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0),
+    ).slice(0, limit + 1);
+  }
+  const visibleHits = hits;
   const pageHits = visibleHits.slice(0, limit);
   const groups = emptyGroups();
   for (const [type, count] of Object.entries(typeCounts) as Array<[SearchObjectType, number]>) {

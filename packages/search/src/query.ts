@@ -153,7 +153,7 @@ function normalizeLimit(limit: number | undefined): number {
   if (!Number.isFinite(parsed)) {
     return 30;
   }
-  return Math.max(1, Math.min(Math.floor(parsed), 100));
+  return Math.max(1, Math.min(Math.floor(parsed), 101));
 }
 
 function normalizeOffset(offset: number | undefined): number {
@@ -324,6 +324,7 @@ function matchedRelationSql(
         CROSS JOIN q
         WHERE s.object_type = ANY(?::text[])
           AND ${aclPredicate.sql}
+          AND ${options.acl?.sourceVisibility?.sql ?? 'TRUE'}
           AND (
             s.search_vector @@ q.tsq
             OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)
@@ -352,6 +353,7 @@ function matchedRelationSql(
       ...searchIndex.bindings,
       options.allowedTypes,
       ...aclPredicate.bindings,
+      ...(options.acl?.sourceVisibility?.bindings ?? []),
     ] as Knex.RawBinding[],
   };
 }

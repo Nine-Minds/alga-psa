@@ -1139,6 +1139,17 @@ export async function resolveBundleNarrowingRulesForEvaluation(
     return emptyRuleSet();
   }
 
+  // One request can ask several resource readers (search scopes, origin fields,
+  // ticket records) for the same assignment snapshot. The result contains ALL
+  // resource rules, so share it by subject, never by action. Locking reads must
+  // acquire their own database locks and deliberately bypass this cache.
+  if (!options.lock && input.requestCache) {
+    return input.requestCache.getOrLoad(
+      `bundle-evaluation-rules:${tenant}:${userId}:${input.subject.apiKeyId ?? ''}`,
+      () => resolveBundleNarrowingRulesForEvaluation(knex, { ...input, requestCache: undefined }, options),
+    );
+  }
+
   const [roleIds, teamIds] = await Promise.all([
     resolveRoleIdsForUser(knex, tenant, userId, options.lock),
     resolveTeamIdsForUser(knex, tenant, userId, options.lock),

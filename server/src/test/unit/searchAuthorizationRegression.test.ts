@@ -26,99 +26,27 @@ vi.mock('@alga-psa/db/models/user', () => ({
   },
 }));
 
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => {
+// These are orchestration tests: real PostgreSQL policy/evaluator parity lives
+// in searchAuthorizationProduction.integration.test.ts. The source verifier
+// below is deliberately independent of SQL so it exercises the fallback.
+vi.mock('@alga-psa/authorization/subject', () => ({
+  resolveReadableScope: async () => ({ clientIdsByResource: {}, boardIds: null }),
+}));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => true }));
+vi.mock('@alga-psa/search/acl', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/search/acl')>()),
+  prepareSearchVisibility: async (_knex: unknown, principal: any) => {
     state.policyResolutions += 1;
     if (state.rejectBundleResolution) throw new Error('bundle resolver unavailable');
-    return state.bundleRules;
+    principal.fallbackTypes = ['ticket', 'ticket_comment'];
   },
 }));
-
-vi.mock('@alga-psa/tickets/lib/clientPortalVisibility.server', () => ({
-  getClientContactVisibilityContext: async (_trx: unknown, _tenant: string, contactId: string) => ({
-    effectiveTicketScope: 'client',
-    ticketScope: 'client',
-    contactId,
-    clientId: state.user.clientId,
-    visibleBoardIds: null,
-    isClientAdmin: false,
-    visibilityGroupId: null,
-  }),
+vi.mock('@alga-psa/db', () => ({
+  registerManagedRoleIdentity: vi.fn(),
+  registerManagedRoleRefusal: vi.fn(),
+  runAsRoleOwner: (_owner: string, work: () => unknown) => work(),
+  createTenantKnex: async () => ({ knex: { raw: () => ({}) } }),
 }));
-
-vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>()),
-  applyTicketReadAuthorizationSql: () => ({ supported: false, reason: 'fixture exercises evaluator fallback' }),
-}));
-
-vi.mock('@alga-psa/db', () => {
-  const makeQuery = (table: string, tenant: string) => {
-    let criteria: Record<string, unknown> = {};
-    let inCriteria: Record<string, unknown[]> = {};
-    const builder: any = {
-      whereRaw: () => builder,
-      where: (value: any, right?: unknown) => {
-        criteria = typeof value === 'string' ? { ...criteria, [value]: right } : { ...criteria, ...value };
-        return builder;
-      },
-      whereIn: (column: string, values: unknown[]) => { inCriteria[column.split('.').at(-1)!] = values; return builder; },
-      whereNull: () => builder,
-      whereNotNull: () => builder,
-      whereExists: () => builder,
-      andWhere: () => builder,
-      orWhere: () => builder,
-      select: () => builder,
-      toSQL: () => ({ sql: `select * from ${table} where tenant = ?`, bindings: [tenant] }),
-    };
-    const query: any = {
-      where: (value: any, right?: unknown) => {
-        criteria = typeof value === 'string' ? { ...criteria, [value]: right } : { ...criteria, ...value };
-        return query;
-      },
-      whereNull: () => query,
-      whereNotNull: () => query,
-      whereIn: (column: string, values: unknown[]) => { inCriteria[column.split('.').at(-1)!] = values; return query; },
-      whereRaw: () => query,
-      whereExists: () => query,
-      andWhere: () => query,
-      select: () => query,
-      first: async () => {
-        if (table === 'tickets') {
-          const id = criteria.ticket_id;
-          state.tenantReads.push(tenant);
-          return typeof id === 'string' ? state.tickets.get(`${tenant}:${id}`) : undefined;
-        }
-        if (table === 'comments') {
-          const id = criteria.comment_id;
-          if (typeof id !== 'string') return { audience: 'requester' };
-          return state.comments.get(`${tenant}:${id}`);
-        }
-        return undefined;
-      },
-      then: (resolve: (value: unknown[]) => unknown, reject: (error: unknown) => unknown) =>
-        Promise.resolve(table.startsWith('tickets') && Array.isArray(inCriteria.ticket_id)
-          ? inCriteria.ticket_id.map((id) => state.tickets.get(`${tenant}:${id}`)).filter(Boolean)
-          : table.startsWith('comments') && Array.isArray(inCriteria.comment_id)
-            ? inCriteria.comment_id.map((id) => {
-              const comment = state.comments.get(`${tenant}:${id}`);
-              return comment ? { comment_id: id, ...comment, audience: 'requester' } : undefined;
-            }).filter(Boolean)
-            : []).then(resolve, reject),
-      toSQL: () => ({ sql: `select * from ${table} where tenant = ?`, bindings: [tenant] }),
-    };
-    Object.assign(builder, query);
-    return query;
-  };
-
-  return {
-    createTenantKnex: async () => ({ knex: { raw: () => ({}) } }),
-    tenantDb: (_knex: unknown, tenant: string) => ({
-      table: (table: string) => makeQuery(table, tenant),
-      scoped: (table: string) => ({ tenant, builder: makeQuery(table, tenant) }),
-      tenantJoin: (query: unknown) => query,
-    }),
-  };
-});
 
 vi.mock('@alga-psa/search/projectSearchAccess', () => ({
   withProjectSearchAccess: async (_knex: unknown, _tenant: string, _user: unknown, _auth: unknown, work: any) =>
@@ -126,6 +54,8 @@ vi.mock('@alga-psa/search/projectSearchAccess', () => ({
 }));
 
 vi.mock('@alga-psa/search/query', () => ({
+  // The fixture has no hits for the index-only board/category/tag/status types.
+  runSearchPage: async () => ({ hits: [], countsByType: {} }),
   countSearchMatchesByType: async ({ allowedTypes }: { allowedTypes: string[] }) => Object.fromEntries(
     allowedTypes.map((type) => [type, state.candidateHits.filter((candidate) => candidate.type === type).length]),
   ),
@@ -161,6 +91,8 @@ vi.mock('@alga-psa/search/query', () => ({
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn() } }));
+
+import { registerSearchVisibilityVerifier } from '@alga-psa/search/acl';
 
 import { searchAppAction, searchAppTypeaheadAction } from '../../lib/actions/searchActions';
 
@@ -209,6 +141,7 @@ describe('search record authorization regression', () => {
     state.user = {
       user_id: 'internal-user',
       user_type: 'internal',
+      seat_reader: false,
       tenant,
       roles: [{ role_id: 'role-1' }],
     };
@@ -238,6 +171,19 @@ describe('search record authorization regression', () => {
     ];
     state.tenantReads = [];
     state.policyResolutions = 0;
+    const readable = (principal: any, ticketId: string) => {
+      state.tenantReads.push(principal.tenant);
+      const record = state.tickets.get(`${principal.tenant}:${ticketId}`);
+      if (!record) return false;
+      const allowed = state.bundleRules[0]?.selectedClientIds as string[];
+      return principal.isInternal ? allowed.includes(record.client_id as string)
+        : principal.clientAccess.clientIds.includes(record.client_id);
+    };
+    registerSearchVisibilityVerifier('ticket', async (_knex, principal, row) => readable(principal, row.id));
+    registerSearchVisibilityVerifier('ticket_comment', async (_knex, principal, row) => {
+      const comment = state.comments.get(`${principal.tenant}:${row.id}`);
+      return Boolean(comment && readable(principal, comment.ticket_id as string));
+    });
   });
 
   it('filters selected-client ticket and comment candidates on full search and typeahead while retaining readable rows', async () => {
@@ -286,12 +232,7 @@ describe('search record authorization regression', () => {
 
     state.candidateHits = [hit('ticket', readableTicket, 'Resolver failure candidate')];
     state.rejectBundleResolution = true;
-    [full, typeahead] = await runBothSearches();
-    expect(full.results).toEqual([]);
-    expect(typeahead.results).toEqual([]);
-    expect(full.totalCount).toBe(0);
-    expect(full.groups.ticket).toBe(0);
-    expect(typeahead.totalCount).toBe(0);
+    await expect(runBothSearches()).rejects.toThrow('bundle resolver unavailable');
   });
 
   it('returns later readable matches after an excluded first candidate window and counts only admitted rows', async () => {

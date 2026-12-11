@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { applyTicketReadAuthorizationSql } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+import { compileResourceReadAuthorizationSql } from '@alga-psa/authorization/kernel';
+import { createTicketRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
 import { countSearchMatchesByType, encodeSearchCursor, runSearchQuery } from '@alga-psa/search/query';
 import { registerSearchVisibilityVerifier } from '@alga-psa/search/acl';
-import type { TenantScopedQuery } from '@alga-psa/db';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
@@ -14,6 +14,11 @@ vi.mock('@alga-psa/search/acl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/search/acl')>();
   return {
     ...actual,
+    prepareSearchVisibility: async (_knex: Knex, principal: any) => {
+      // These fixtures isolate ranking/query orchestration; production resolver
+      // parity is exercised by searchAuthorizationProduction.integration.test.ts.
+      principal.fallbackTypes = principal.permissions.includes('client:read') ? ['client'] : [];
+    },
     resolveSearchAclPrincipal: async (_knex: Knex, user: any, clientAccess: any) => ({
       userId: user.user_id,
       tenant: user.tenant,
@@ -28,6 +33,10 @@ vi.mock('@alga-psa/search/acl', async (importOriginal) => {
       rows.filter((row) => state.readableIds.has(row.id)),
   };
 });
+
+vi.mock('@alga-psa/authorization/subject', () => ({
+  resolveReadableScope: async () => ({ clientIdsByResource: {}, boardIds: null }),
+}));
 
 import { runAppSearch } from '@alga-psa/search/runAppSearch';
 import { decodeSearchCursor } from '@alga-psa/search/query';
@@ -207,8 +216,7 @@ describe('authorized search cursors against PostgreSQL ranking', () => {
       `t.ticket_id = CASE WHEN s.object_id ~* ? THEN s.object_id::uuid END`,
       ['^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'],
     );
-    const scopedQuery = { tenant: TENANT, builder } as unknown as TenantScopedQuery;
-    const compiled = applyTicketReadAuthorizationSql(scopedQuery, db, TENANT, context);
+    const compiled = compileResourceReadAuthorizationSql(builder, { resourceType: 'ticket', action: 'read', builtinRules: [], bundleRules: context.ticketReadBundleNarrowingRules, ctx: { subject: context.authorizationSubject, adapter: createTicketRelationshipSqlAdapter('t') } });
     expect(compiled.supported).toBe(true);
     const sql = builder.toSQL();
     const acl = {
@@ -218,8 +226,7 @@ describe('authorized search cursors against PostgreSQL ranking', () => {
       roles: [],
       isInternal: true,
       clientAccess: { mode: 'all' as const },
-      ticketPolicySqlSupported: true,
-      ticketVisibilitySql: {
+      sourceVisibility: {
         sql: `(s.object_type <> 'ticket' OR EXISTS (${sql.sql}))`,
         bindings: [...sql.bindings],
       },
@@ -251,17 +258,15 @@ describe('authorized search cursors against PostgreSQL ranking', () => {
       ['^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'],
     );
     const unrestrictedContext = { ...context, ticketReadBundleNarrowingRules: [] };
-    const unrestrictedCompiled = applyTicketReadAuthorizationSql(
-      { tenant: TENANT, builder: unrestrictedBuilder } as unknown as TenantScopedQuery,
-      db,
-      TENANT,
-      unrestrictedContext,
-    );
+    const unrestrictedCompiled = compileResourceReadAuthorizationSql(unrestrictedBuilder, {
+      resourceType: 'ticket', action: 'read', builtinRules: [], bundleRules: unrestrictedContext.ticketReadBundleNarrowingRules,
+      ctx: { subject: unrestrictedContext.authorizationSubject, adapter: createTicketRelationshipSqlAdapter('t') },
+    });
     expect(unrestrictedCompiled.supported).toBe(true);
     const unrestrictedSql = unrestrictedBuilder.toSQL();
     const unrestrictedAcl = {
       ...acl,
-      ticketVisibilitySql: {
+      sourceVisibility: {
         sql: `(s.object_type <> 'ticket' OR EXISTS (${unrestrictedSql.sql}))`,
         bindings: [...unrestrictedSql.bindings],
       },
@@ -273,8 +278,7 @@ describe('authorized search cursors against PostgreSQL ranking', () => {
 
     state.permissions = ['ticket:read'];
     state.aclOverride = {
-      ticketPolicySqlSupported: true,
-      ticketVisibilitySql: {
+      sourceVisibility: {
         sql: `(s.object_type <> 'ticket' OR EXISTS (
           SELECT 1 FROM ${TICKET_TABLE} t
           WHERE t.tenant = ?::uuid
@@ -338,8 +342,7 @@ describe('authorized search cursors against PostgreSQL ranking', () => {
     state.permissions = ['client:read', 'ticket:read'];
     state.readableIds = new Set(tickets.map(({ id }) => id));
     state.aclOverride = {
-      ticketPolicySqlSupported: true,
-      ticketVisibilitySql: {
+      sourceVisibility: {
         sql: `(s.object_type <> 'ticket' OR EXISTS (
           SELECT 1 FROM ${TICKET_TABLE} t
           WHERE t.tenant = ?::uuid

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     return undefined;
   }),
   loggerInfo: vi.fn(),
+  projectAccess: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -30,6 +31,8 @@ vi.mock('@alga-psa/db', () => ({
   runAsRoleOwner: (_owner: string, fn: () => unknown) => fn(),
 }));
 
+vi.mock('@alga-psa/search/projectSearchAccess', () => ({ withProjectSearchAccess: (...args: any[]) => mocks.projectAccess(...args) }));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: {
     info: mocks.loggerInfo,
@@ -39,6 +42,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 vi.mock('@alga-psa/search/acl', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/search/acl')>()),
   resolveSearchAclPrincipal: mocks.resolveSearchAclPrincipal,
+  prepareSearchVisibility: async () => undefined,
   verifyResultVisibility: mocks.verifyResultVisibility,
 }));
 
@@ -69,6 +73,7 @@ import {
 describe('search actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.projectAccess.mockImplementation((knex, _tenant, _user, _auth, work) => work(knex));
     mocks.countSearchMatches.mockResolvedValue(0);
     mocks.countSearchMatchesByType.mockResolvedValue({});
   });
@@ -175,7 +180,7 @@ describe('search actions', () => {
 
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-rate-limit' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchTypeaheadQuery.mockResolvedValue([]);
+    mocks.runSearchQuery.mockResolvedValue([]);
     mocks.verifyResultVisibility.mockResolvedValue([]);
 
     for (let index = 0; index < 30; index += 1) {
@@ -331,7 +336,7 @@ describe('search actions', () => {
       expect.anything(),
     );
     expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
-    expect(mocks.verifyResultVisibility).toHaveBeenCalledWith(knex, acl, hits);
+    expect(mocks.resolveSearchAclPrincipal).toHaveBeenCalledTimes(1);
   });
 
   it('T115 returns grouped counts per object type', async () => {
@@ -591,9 +596,9 @@ describe('search actions', () => {
 
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-1' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchTypeaheadQuery.mockResolvedValue(hits);
+    mocks.runSearchQuery.mockResolvedValue(hits);
     mocks.verifyResultVisibility.mockResolvedValue(hits);
-    mocks.countSearchMatches.mockResolvedValue(6);
+    mocks.countSearchMatchesByType.mockResolvedValue({ client: 6 });
 
     const result = await searchAppTypeaheadAction(
       {
@@ -609,7 +614,7 @@ describe('search actions', () => {
     expect(result.results).toHaveLength(5);
     expect(result.totalCount).toBe(6);
     expect(result.results.every((row) => row.snippet === undefined)).toBe(true);
-    expect(mocks.runSearchTypeaheadQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
+    expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
   });
 
   it('T119 keeps mocked typeahead action overhead below 100ms', async () => {
@@ -624,7 +629,7 @@ describe('search actions', () => {
 
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-1' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchTypeaheadQuery.mockResolvedValue([]);
+    mocks.runSearchQuery.mockResolvedValue([]);
     mocks.verifyResultVisibility.mockResolvedValue([]);
 
     const startedAt = performance.now();
@@ -676,12 +681,20 @@ describe('search actions', () => {
     }).success).toBe(false);
   });
 
-  it('routes full search and typeahead through withProjectSearchAccess and passes the searchIndex on', () => {
-    const source = readFileSync(resolve(__dirname, '../../lib/actions/searchActions.ts'), 'utf8');
-    expect(source).toContain("from '@alga-psa/search/projectSearchAccess'");
-    expect(source.match(/withProjectSearchAccess\(knex, tenant, user/g)).toHaveLength(2);
-    expect(source).toContain('runAppSearch(accessKnex, tenant, user, parsedInput, searchIndex)');
-    expect(source).toMatch(/runSearchTypeaheadQuery\(\{[^}]*knex: accessKnex[^}]*searchIndex \}\)/);
-    expect(source).toMatch(/countSearchMatches\(\{[^}]*knex: accessKnex[^}]*searchIndex \}\)/);
+  it('routes full search and typeahead through the admitted project relation', async () => {
+    const knex = { tenant: 'admitted-connection' };
+    const searchIndex = { sql: '(SELECT * FROM redacted_index) s', bindings: ['admitted'] };
+    const user = { user_id: 'relation-reader', user_type: 'client', tenant: 'tenant-1', clientId: 'client-1' };
+    mocks.createTenantKnex.mockResolvedValue({ knex: { tenant: 'raw-connection' } });
+    mocks.projectAccess.mockImplementation((_db, _tenant, _user, _auth, work) => work(knex, searchIndex));
+    mocks.resolveSearchAclPrincipal.mockResolvedValue({ userId: user.user_id, tenant: user.tenant, permissions: ['client:read'], clientAccess: { mode: 'scoped', clientIds: ['client-1'] } });
+    mocks.runSearchQuery.mockResolvedValue([]);
+    await searchAppAction(user, { tenant: user.tenant }, { query: 'safe' });
+    await searchAppTypeaheadAction(user, { tenant: user.tenant }, { query: 'safe' });
+    expect(mocks.projectAccess).toHaveBeenCalledTimes(2);
+    expect(mocks.runSearchQuery).toHaveBeenCalledTimes(2);
+    for (const [options] of mocks.runSearchQuery.mock.calls) {
+      expect(options).toMatchObject({ knex, searchIndex, tenant: user.tenant });
+    }
   });
 });

@@ -14,10 +14,11 @@ import {
 import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 
 import type { AclMetadata, SearchObjectType } from '@alga-psa/types';
-import { EXTERNAL_AUDIENCES, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
+import { EXTERNAL_AUDIENCES, clientResolvers, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
 
-import { resolveClientScopes, type ClientScopedObjectType } from './clientScope';
+import { resolveClientScopes, CLIENT_SCOPE_SOURCES, type ClientScopedObjectType } from './clientScope';
+import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
 
 export interface ComposedAclHints {
   visibleToUserIds: string[];
@@ -72,6 +73,9 @@ export function clientIdsForObjectType(access: ClientAccess | undefined, objectT
 
 export interface SearchAclPrincipal {
   canSearchTicketOrigins?: boolean;
+  /** Source predicates and remaining verifier types resolved once for this request. */
+  sourceVisibility?: SqlFragment;
+  fallbackTypes?: SearchObjectType[];
   userId: string;
   tenant?: string;
   permissions: string[];
@@ -104,7 +108,9 @@ export type SearchVisibilityVerifier<TRow extends SearchVisibilityRow = SearchVi
   row: TRow,
 ) => Promise<boolean>;
 
-const visibilityVerifiers = new Map<SearchObjectType, SearchVisibilityVerifier>();
+type VisibilityCompiler = (knex: Knex, principal: SearchAclPrincipal) => SqlFragment | undefined;
+interface VisibilityRegistration { verifier: SearchVisibilityVerifier; compiler?: VisibilityCompiler }
+const visibilityVerifiers = new Map<SearchObjectType, VisibilityRegistration>();
 const SEARCH_ACL_MISSING_TENANT = '__search_acl_missing_tenant__';
 const SEARCH_ACL_MISSING_TENANT_REASON =
   'search ACL verifier has no tenant principal and must fail closed';
@@ -327,8 +333,139 @@ export async function resolveSearchAclPrincipal(
 export function registerSearchVisibilityVerifier(
   objectType: SearchObjectType,
   verifier: SearchVisibilityVerifier,
-): void {
-  visibilityVerifiers.set(objectType, verifier);
+  compiler?: VisibilityCompiler,
+): () => void {
+  const previous = visibilityVerifiers.get(objectType);
+  const registration = { verifier, compiler };
+  visibilityVerifiers.set(objectType, registration);
+  return () => {
+    if (visibilityVerifiers.get(objectType) !== registration) return;
+    if (previous) visibilityVerifiers.set(objectType, previous);
+    else visibilityVerifiers.delete(objectType);
+  };
+}
+
+/** Bind compilation to the active verifier; a replacement without a compiler uses the scan. */
+export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincipal, identity: IUserWithRoles, allowedTypes: readonly SearchObjectType[], requestCache = new RequestLocalAuthorizationCache()): Promise<void> {
+  const fragments: SqlFragment[] = [];
+  user.fallbackTypes = [];
+  for (const [type, registration] of visibilityVerifiers) {
+    if (!allowedTypes.includes(type)) continue;
+    const fragment = await registration.compiler?.(knex, user);
+    if (fragment) fragments.push({ sql: `(s.object_type <> ? OR (${fragment.sql}))`, bindings: [type, ...fragment.bindings] });
+    else user.fallbackTypes.push(type);
+  }
+  if (user.tenant && allowedTypes.some(type => type === 'ticket' || type === 'ticket_comment')) {
+    try {
+      const scope = await createTicketReadScope(knex, user.tenant, identity, requestCache);
+      const tickets = tenantDb(knex, user.tenant).table('tickets as t').select('t.ticket_id');
+      await narrowTicketQueryToReadable(knex, scope, tickets, 't');
+      const readable = tickets.toSQL();
+      const ticketSql: SqlFragment = { sql: `EXISTS (SELECT 1 FROM (${readable.sql}) readable WHERE readable.ticket_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END)`, bindings: [...readable.bindings] };
+      const comments = tenantDb(knex, user.tenant).table('comments as c');
+      const scoped = tenantDb(knex, user.tenant);
+      scoped.tenantJoin(comments, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id', { type: 'left' });
+      scoped.tenantJoin(comments, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
+      comments.select('c.comment_id').whereRaw("c.comment_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END")
+        .whereNull('c.deleted_at').where('c.publish_state', 'published')
+        .whereIn('c.ticket_id', tickets.clone());
+      const reader = restrictedAudienceReader(user);
+      if (!user.isInternal) comments.where('c.is_internal', false).whereRaw('(?) = ?', [commentAudienceSql(knex, 'ct', 'rc', 'c'), 'requester']);
+      else if (reader !== undefined) {
+        if (reader?.kind !== 'seat') comments.whereRaw('FALSE');
+        else comments.whereRaw('(?) = ANY(?::text[])', [commentAudienceSql(knex, 'ct', 'rc', 'c'), contentAudiencesVisibleTo('seat')]);
+      }
+      const commentSql = comments.toSQL();
+      // A custom registration remains authoritative; these predicates belong only to the built-ins.
+      for (const [type, fragment] of [['ticket', ticketSql], ['ticket_comment', { sql: `EXISTS (${commentSql.sql})`, bindings: [...commentSql.bindings] }]] as const) {
+        if (visibilityVerifiers.get(type)?.verifier !== defaultTicketVerifiers.get(type)) continue;
+        fragments.push({ sql: `(s.object_type <> ? OR (${fragment.sql}))`, bindings: [type, ...fragment.bindings] });
+        user.fallbackTypes = user.fallbackTypes.filter(candidate => candidate !== type);
+      }
+    } catch {
+      // A failed policy resolution cannot admit ticket metadata or influence counts.
+      fragments.push({ sql: "s.object_type NOT IN ('ticket', 'ticket_comment')", bindings: [] });
+    }
+  }
+  user.sourceVisibility = { sql: fragments.map(fragment => fragment.sql).join(' AND ') || 'TRUE', bindings: fragments.flatMap(fragment => fragment.bindings) };
+}
+
+function compileRecordVisibilitySql(user: SearchAclPrincipal, onlyType: SearchObjectType): SqlFragment {
+  if (!user.tenant) return { sql: 'FALSE', bindings: [] };
+  const scopedClientIds = clientIdsForObjectType(user.clientAccess, onlyType) ?? undefined;
+  const clientAllowed = (alias: string) => scopedClientIds
+    ? `(${alias}.client_id IS NULL OR ${alias}.client_id = ANY(?::uuid[]))`
+    : 'TRUE';
+  const projectExists = (projectId: string) => `EXISTS (
+    SELECT 1 FROM projects p
+    WHERE p.tenant = ?::uuid AND p.project_id::text = ${projectId}
+      AND ${clientAllowed('p')}
+  )`;
+  const projectJoin = `EXISTS (
+    SELECT 1 FROM projects p
+    WHERE p.tenant = ?::uuid AND p.project_id = pp.project_id
+      AND ${clientAllowed('p')}
+  )`;
+  const assignedUserId = `(CASE
+    WHEN jsonb_typeof(assignee) = 'string' THEN nullif(assignee #>> '{}', '')
+    WHEN jsonb_typeof(assignee) = 'object' THEN CASE
+      WHEN jsonb_typeof(assignee->'user_id') IS NOT NULL AND jsonb_typeof(assignee->'user_id') <> 'null'
+        THEN CASE WHEN jsonb_typeof(assignee->'user_id') = 'string' THEN nullif(assignee->>'user_id', '') END
+      WHEN jsonb_typeof(assignee->'userId') IS NOT NULL AND jsonb_typeof(assignee->'userId') <> 'null'
+        THEN CASE WHEN jsonb_typeof(assignee->'userId') = 'string' THEN nullif(assignee->>'userId', '') END
+      WHEN jsonb_typeof(assignee->'id') = 'string' THEN nullif(assignee->>'id', '')
+    END
+  END)`;
+  const types: Array<{ type: SearchObjectType; sql: string; clientBinding?: boolean }> = [
+    { type: 'project', sql: projectExists('s.object_id'), clientBinding: true },
+    { type: 'project_phase', sql: `EXISTS (
+      SELECT 1 FROM project_phases pp
+      WHERE pp.tenant = ?::uuid AND pp.phase_id::text = s.object_id
+        AND ${projectJoin}
+    )`, clientBinding: true },
+    { type: 'project_task', sql: `EXISTS (
+      SELECT 1 FROM project_tasks pt
+      JOIN project_phases pp ON pp.tenant = pt.tenant AND pp.phase_id = pt.phase_id
+      WHERE pt.tenant = ?::uuid AND pt.task_id::text = s.object_id
+        AND ${projectJoin}
+    )`, clientBinding: true },
+    { type: 'project_task_comment', sql: `EXISTS (
+      SELECT 1 FROM project_task_comments ptc
+      JOIN project_tasks pt ON pt.tenant = ptc.tenant AND pt.task_id = ptc.task_id
+      JOIN project_phases pp ON pp.tenant = pt.tenant AND pp.phase_id = pt.phase_id
+      WHERE ptc.tenant = ?::uuid AND ptc.task_comment_id::text = s.object_id
+        AND ptc.deleted_at IS NULL AND ${projectJoin}
+    )`, clientBinding: true },
+    { type: 'workflow_task', sql: `EXISTS (
+      SELECT 1 FROM workflow_tasks wt
+      WHERE wt.tenant = ?::uuid AND wt.task_id::text = s.object_id
+        AND CASE WHEN jsonb_typeof(wt.assigned_users) = 'array' THEN (
+          jsonb_array_length(wt.assigned_users) = 0 OR NOT EXISTS (
+            SELECT 1 FROM jsonb_array_elements(wt.assigned_users) assignee
+            WHERE ${assignedUserId} IS NOT NULL
+          ) OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(wt.assigned_users) assignee
+            WHERE ${assignedUserId} = ?
+          )
+        ) ELSE TRUE END
+    )` },
+    { type: 'status', sql: `EXISTS (
+      SELECT 1 FROM statuses st
+      WHERE st.tenant = ?::uuid AND st.name = s.object_id AND st.status_type = 'ticket'
+    )` },
+  ];
+  const bindings: unknown[] = [];
+  const predicates = types.filter(({ type }) => type === onlyType).map(({ type, sql, clientBinding }) => {
+    bindings.push(user.tenant);
+    if (type === 'workflow_task') {
+      bindings.push(user.userId);
+    } else {
+      if (['project_phase', 'project_task', 'project_task_comment'].includes(type)) bindings.push(user.tenant);
+      if (clientBinding && scopedClientIds) bindings.push(scopedClientIds);
+    }
+    return `(${sql})`;
+  });
+  return { sql: predicates[0] ?? 'FALSE', bindings };
 }
 
 export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
@@ -345,7 +482,7 @@ export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
       continue;
     }
 
-    if (await verifier(knex, user, row)) {
+    if (await verifier.verifier(knex, user, row)) {
       visibleRows.push(row);
     } else {
       emitAclDrift(row, user);
@@ -424,10 +561,9 @@ function hasTicketClientAccess(
   return hasClientAccess(user, objectType, clientId);
 }
 
-// LEVERAGE: friction portal-ticket-policy-in-search — the canonical portal policy (board visibility
-// groups, contact-scoped tickets: ticketMatchesVisibility / getClientContactVisibilityContext in
-// @alga-psa/authorization) is not enforced here: SearchAclPrincipal carries no contact context and
-// the resolver needs a transaction. Only client scope is enforced for ticket search.
+// The source verifier checks live client/board ownership. The shared full
+// ticket policy, including portal contact visibility, is applied before page
+// and count SQL by prepareSearchVisibility.
 async function ticketVisibleToPrincipal(
   knex: Knex,
   user: SearchAclPrincipal,
@@ -613,3 +749,54 @@ registerSearchVisibilityVerifier('status', async (knex, user, row) => {
     .first();
   return Boolean(status);
 });
+
+const defaultTicketVerifiers = new Map(['ticket', 'ticket_comment'].map(type => [type, visibilityVerifiers.get(type as SearchObjectType)!.verifier]));
+
+// SQL counterparts are attached to their default registration. Replacements never inherit them.
+for (const type of ['project', 'project_phase', 'project_task', 'project_task_comment', 'workflow_task', 'status'] as const) {
+  visibilityVerifiers.get(type)!.compiler = (_knex, principal) => compileRecordVisibilitySql(principal, type);
+}
+for (const type of ['client', 'contact', 'interaction'] as const) {
+  visibilityVerifiers.get(type)!.compiler = (knex, principal) => {
+    const ids = clientIdsForObjectType(principal.clientAccess, type);
+    if (ids === null) return { sql: 'TRUE', bindings: [] };
+    if (!principal.tenant) return { sql: 'FALSE', bindings: [] };
+    const source = CLIENT_SCOPE_SOURCES[type];
+    const query = tenantDb(knex, principal.tenant).table(`${source.table} as owned`)
+      .select('owned.tenant').whereRaw('??::text = s.object_id', [`owned.${source.keyColumn}`])
+      .whereIn('owned.client_id', [...ids]).toSQL();
+    return { sql: `EXISTS (${query.sql})`, bindings: [...query.bindings] };
+  };
+}
+
+visibilityVerifiers.get('document')!.compiler = (knex, principal) => {
+  // Seat document reads also require kernel redaction/attached-ticket guards.
+  if (restrictedAudienceReader(principal) !== undefined) return undefined;
+  if (!principal.tenant) return { sql: 'FALSE', bindings: [] };
+  const ids = clientIdsForObjectType(principal.clientAccess, 'document');
+  const document = tenantDb(knex, principal.tenant).table('documents as d')
+    .select('d.document_id').whereRaw("d.document_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END");
+  let ownership: SqlFragment = { sql: 'TRUE', bindings: [] };
+  if (ids !== null) {
+    const owner = clientResolvers.clientSql(knex, 'document_entity', {
+      discriminatorRef: 'da.entity_type', idRef: 'da.entity_id', tenantRef: 'da.tenant', tenant: principal.tenant,
+    });
+    if (!owner) return undefined;
+    const associations = tenantDb(knex, principal.tenant).table('document_associations as da')
+      .select('da.document_id', { client_id: owner });
+    // The manifest resolver defines every association's owner. Group that one
+    // uncorrelated relation: exactly one distinct client is required, matching
+    // clientScopeFromClients, regardless of association order or indirect kind.
+    const ownerSql = associations.toSQL();
+    ownership = {
+      sql: `s.object_id IN (
+        WITH document_owners AS MATERIALIZED (${ownerSql.sql})
+        SELECT document_id::text FROM document_owners GROUP BY document_id
+        HAVING count(DISTINCT client_id) = 1 AND min(client_id::text) = ANY(?::text[])
+      )`,
+      bindings: [...ownerSql.bindings, [...ids]],
+    };
+  }
+  const query = document.toSQL();
+  return { sql: `(EXISTS (${query.sql}) AND ${ownership.sql})`, bindings: [...query.bindings, ...ownership.bindings] };
+};
