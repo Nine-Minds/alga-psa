@@ -14,7 +14,7 @@
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> }
  */
-const { ensureTenantDistribution, isFkCompatible } = require('./utils/citusDistribution.cjs');
+const { ensureTenantDistribution, ensureCompositeFk } = require('./utils/citusDistribution.cjs');
 
 exports.up = async function up(knex) {
   if (!(await knex.schema.hasColumn('kb_articles', 'client_scope'))) {
@@ -39,36 +39,26 @@ exports.up = async function up(knex) {
     });
   }
 
-  // The composite FKs are added separately: on Citus a distributed table can
-  // only reference another distributed one, and both parents are created
-  // elsewhere in the migration order.
-  if (await isFkCompatible(knex, 'kb_article_clients', 'kb_articles')) {
-    await knex.raw(`
-      ALTER TABLE kb_article_clients
-        DROP CONSTRAINT IF EXISTS kb_article_clients_article_foreign
-    `);
-    await knex.raw(`
-      ALTER TABLE kb_article_clients
-        ADD CONSTRAINT kb_article_clients_article_foreign
-        FOREIGN KEY (tenant, article_id) REFERENCES kb_articles (tenant, article_id) ON DELETE CASCADE
-    `);
-  }
-  if (await isFkCompatible(knex, 'kb_article_clients', 'clients')) {
-    await knex.raw(`
-      ALTER TABLE kb_article_clients
-        DROP CONSTRAINT IF EXISTS kb_article_clients_client_foreign
-    `);
-    // Deleting a client removes its rows and leaves the article RESTRICTED
-    // with one fewer client — hidden, never silently unrestricted. `client_scope`
-    // is a column precisely so an emptied list cannot read as "all clients".
-    await knex.raw(`
-      ALTER TABLE kb_article_clients
-        ADD CONSTRAINT kb_article_clients_client_foreign
-        FOREIGN KEY (tenant, client_id) REFERENCES clients (tenant, client_id) ON DELETE CASCADE
-    `);
-  }
-
   await ensureTenantDistribution(knex, 'kb_article_clients');
+
+  // The composite FKs come AFTER the distribution: whether Citus can enforce a
+  // foreign key is only knowable once both sides have their final distribution
+  // state, and `kb_articles` / `clients` are already distributed.
+  //
+  // Deleting a client removes its rows and leaves the article RESTRICTED with
+  // one fewer client — hidden, never silently unrestricted. `client_scope` is a
+  // column precisely so an emptied list cannot read as "all clients".
+  const fk = (constraint, columns, referencedTable, referencedColumns) =>
+    ensureCompositeFk(knex, {
+      table: 'kb_article_clients',
+      constraint,
+      columns,
+      referencedTable,
+      referencedColumns,
+      onDelete: 'CASCADE',
+    });
+  await fk('kb_article_clients_article_foreign', ['tenant', 'article_id'], 'kb_articles', ['tenant', 'article_id']);
+  await fk('kb_article_clients_client_foreign', ['tenant', 'client_id'], 'clients', ['tenant', 'client_id']);
 };
 
 exports.down = async function down(knex) {
