@@ -1,8 +1,10 @@
 /* @vitest-environment jsdom */
 import React from 'react';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -111,144 +113,326 @@ describe('TimeEntryProvider action export boundary', () => {
   });
 
   it('dispatches Next-compiled initialization references through the route action entry', async () => {
-    const runCompiledInitialization = async (facadeHasServerDirective: boolean) => {
-      const nextSwc = require('next/dist/build/swc');
-      const { getRSCModuleInformation } = require('next/dist/build/analysis/get-page-static-info');
-      const actionEntryLoader = require('next/dist/build/webpack/loaders/next-flight-action-entry-loader').default;
-      await nextSwc.loadBindings();
+    const nextSwc = require('next/dist/build/swc');
+    const { getRSCModuleInformation } = require('next/dist/build/analysis/get-page-static-info');
+    const actionEntryLoader = require('next/dist/build/webpack/loaders/next-flight-action-entry-loader').default;
+    const ts = require('typescript');
+    await nextSwc.loadBindings();
 
-      const fixtureFiles = {
-        '/fixture/timeEntryServices.ts': [
-          "'use server';",
-          'export async function fetchServicesForTimeEntry() { return [{ id: "hourly-service" }]; }',
-          'export async function fetchTaxRegions() { return [{ id: "region-1" }]; }',
-        ].join('\n'),
-        '/fixture/timeEntryActions.ts': [
-          ...(facadeHasServerDirective ? ["'use server';"] : []),
-          "import { fetchServicesForTimeEntry, fetchTaxRegions } from './timeEntryServices';",
-          'export { fetchServicesForTimeEntry, fetchTaxRegions };',
-        ].join('\n'),
-        '/fixture/TimeEntryProvider.ts': [
-          "import { fetchServicesForTimeEntry, fetchTaxRegions } from './timeEntryActions';",
-          'export async function initializeEntries() {',
-          '  const [services, regions] = await Promise.all([fetchServicesForTimeEntry(), fetchTaxRegions()]);',
-          '  return { services, regions };',
-          '}',
-        ].join('\n'),
-      };
-      const compilerOptions = (filename: string, isReactServerLayer: boolean) => ({
-        filename,
-        jsc: { parser: { syntax: 'typescript' }, transform: {} },
-        module: { type: 'commonjs' },
-        serverActions: {
-          isReactServerLayer,
-          isDevelopment: false,
-          hashSalt: 'time-entry-action-boundary',
-          cacheKinds: ['default', 'remote', 'private'],
-          useCacheEnabled: false,
-        },
-        isServerCompiler: true,
-        isDevelopment: false,
-      });
-      const compiled = new Map<string, { server: string; client: string; serverActionIds?: Record<string, { name: string }> }>();
-      for (const [filename, source] of Object.entries(fixtureFiles)) {
-        const isActionModule = filename.endsWith('timeEntryServices.ts') || filename.endsWith('timeEntryActions.ts');
-        const serverResult = await nextSwc.transform(source, compilerOptions(filename, isActionModule));
-        const clientResult = await nextSwc.transform(source, compilerOptions(filename, false));
-        const serverInfo = getRSCModuleInformation(serverResult.code, isActionModule);
-        compiled.set(filename, {
-          server: serverResult.code,
-          client: clientResult.code,
-          serverActionIds: serverInfo.actionIds,
+    const schedulingRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const providerFile = path.join(
+      schedulingRoot,
+      'src/components/time-management/time-entry/time-sheet/TimeEntryProvider.tsx',
+    );
+    const facadeFile = path.join(schedulingRoot, 'src/actions/timeEntryActions.ts');
+    const providerSource = readFileSync(providerFile, 'utf8');
+    const facadeSource = readFileSync(facadeFile, 'utf8');
+    const initializationActions = [
+      'fetchServicesForTimeEntry',
+      'fetchTaxRegions',
+      'fetchScheduleEntryForWorkItem',
+    ];
+
+    const resolveSourceFile = (fromFile: string, specifier: string) => {
+      const base = path.resolve(path.dirname(fromFile), specifier);
+      return [base, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')]
+        .find((candidate) => {
+          try {
+            return require('node:fs').statSync(candidate).isFile();
+          } catch {
+            return false;
+          }
         });
+    };
+    const parse = (source: string, filename: string) => ts.createSourceFile(
+      filename,
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+      filename.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+
+    // Follow each initialization action through the production facade's actual
+    // import/export bindings to the module that defines it.
+    const facadeBindings = new Map<string, string>();
+    const facadeExports = new Map<string, string>();
+    const facadeActionFiles = new Set<string>();
+    const facadeAst = parse(facadeSource, facadeFile);
+    for (const statement of facadeAst.statements) {
+      if (ts.isImportDeclaration(statement) && statement.importClause?.namedBindings &&
+          ts.isNamedImports(statement.importClause.namedBindings)) {
+        const sourceFile = resolveSourceFile(facadeFile, statement.moduleSpecifier.text);
+        if (!sourceFile) continue;
+        facadeActionFiles.add(sourceFile);
+        for (const element of statement.importClause.namedBindings.elements) {
+          facadeBindings.set(element.name.text, sourceFile);
+        }
       }
+      if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+        for (const element of statement.exportClause.elements) {
+          facadeExports.set(element.name.text, element.propertyName?.text ?? element.name.text);
+        }
+      }
+    }
+    const actionOrigins = new Map<string, string>();
+    for (const actionName of initializationActions) {
+      const localName = facadeExports.get(actionName);
+      const origin = localName && facadeBindings.get(localName);
+      if (!origin) throw new Error(`Could not resolve ${actionName} through the production action facade`);
+      actionOrigins.set(actionName, origin);
+    }
 
-      // The timesheet route's generated action entry exports the defining action
-      // module's IDs. The pre-fix Turbopack artifacts also emitted facade IDs to
-      // the browser, but those IDs were absent from that route's action manifest.
-      // Use Next's own action-entry loader to model that route worker boundary.
-      const serviceActionIds = compiled.get('/fixture/timeEntryServices.ts')!.serverActionIds!;
-      const actionEntrySource = actionEntryLoader.call({
-        getOptions: () => ({
-          actions: JSON.stringify([[
-            '/fixture/timeEntryServices.ts',
-            Object.entries(serviceActionIds).map(([id, action]) => ({ id, exportedName: action.name })),
-          ]]),
-        }),
+    const compilerOptions = (filename: string, isReactServerLayer: boolean) => ({
+      filename,
+      jsc: {
+        parser: { syntax: 'typescript', tsx: filename.endsWith('.tsx') },
+        transform: { react: { runtime: 'automatic' } },
+      },
+      module: { type: 'commonjs' },
+      serverActions: {
+        isReactServerLayer,
+        isDevelopment: false,
+        hashSalt: 'time-entry-production-boundary',
+        cacheKinds: ['default', 'remote', 'private'],
+        useCacheEnabled: false,
+      },
+      isServerCompiler: true,
+      isDevelopment: false,
+    });
+
+    const moduleSources = new Map<string, string>([
+      [providerFile, providerSource],
+      [facadeFile, facadeSource],
+    ]);
+    for (const actionFile of facadeActionFiles) {
+      moduleSources.set(actionFile, readFileSync(actionFile, 'utf8'));
+    }
+    const compiled = new Map<string, { server: string; client: string; serverActionIds?: Record<string, { name: string }> }>();
+    for (const [filename, source] of moduleSources) {
+      // Let Next's compiler identify action modules from their real source
+      // directives. This distinguishes a plain re-export facade from a
+      // 'use server' facade without encoding either outcome in the harness.
+      const serverResult = await nextSwc.transform(source, compilerOptions(filename, true));
+      const clientResult = await nextSwc.transform(source, compilerOptions(filename, false));
+      const serverInfo = getRSCModuleInformation(serverResult.code, true);
+      compiled.set(filename, {
+        server: serverResult.code,
+        client: clientResult.code,
+        serverActionIds: serverInfo.actionIds,
       });
-      const actionEntryCode = (await nextSwc.transform(
-        actionEntrySource,
-        compilerOptions('/fixture/route-action-entry.ts', true),
-      )).code;
+    }
 
-      const serverModules = new Map<string, Record<string, unknown>>();
-      const evaluate = (filename: string, layer: 'server' | 'client', cache: Map<string, Record<string, unknown>>) => {
-        const existing = cache.get(filename);
-        if (existing) return existing;
+    const actionEntryFile = path.join(schedulingRoot, '.time-entry-action-entry.ts');
+    const routeActionEntry: Record<string, unknown> = {};
+    const serverCalls: string[] = [];
+    const referenceIds = new Map<string, string>();
+    let routeActionFiles: string[] = [];
+    let actionEntryCode = '';
+    const dispatch = (id: string, args: unknown[]) => {
+      const action = routeActionEntry[id] as ((...values: unknown[]) => unknown) | undefined;
+      return action!.apply(null, args);
+    };
+    const cacheByLayer = {
+      server: new Map<string, Record<string, unknown>>(),
+      client: new Map<string, Record<string, unknown>>(),
+    };
+    const tableRows = (table: string) => {
+      if (table === 'service_catalog as sc') {
+        return [{ id: 'hourly-service', name: 'Hourly service', type: 'hourly', tax_rate_id: null, tax_percentage: null }];
+      }
+      if (table === 'tax_regions') return [{ id: 'NY', name: 'New York' }];
+      return [];
+    };
+    const evaluate = (filename: string, layer: 'server' | 'client'): Record<string, unknown> => {
+      const cached = cacheByLayer[layer].get(filename);
+      if (cached) return cached;
+      const moduleExports: Record<string, unknown> = {};
+      cacheByLayer[layer].set(filename, moduleExports);
+      const module = { exports: moduleExports };
+      const fixtureRequire = (specifier: string) => {
+        if (specifier === 'private-next-rsc-server-reference') {
+          return { registerServerReference: (action: Function) => action };
+        }
+        if (specifier === 'private-next-rsc-action-validate') {
+          return { ensureServerEntryExports: () => undefined };
+        }
+        if (specifier === 'private-next-rsc-action-client-wrapper') {
+          return {
+            createServerReference: (id: string, callServer: (id: string, args: unknown[]) => unknown, _a: unknown, _b: unknown, name: string) => {
+              referenceIds.set(name, id);
+              serverCalls.push(`reference:${name}`);
+              return (...args: unknown[]) => callServer(id, args);
+            },
+            callServer: (id: string, args: unknown[]) => {
+              const actionName = routeActionFiles
+                .map((filename) => compiled.get(filename)?.serverActionIds?.[id]?.name)
+                .find((name) => name !== undefined);
+              serverCalls.push(actionName ?? `unregistered:${id}`);
+              return dispatch(id, args);
+            },
+            findSourceMapURL: () => undefined,
+          };
+        }
 
-        const exports: Record<string, unknown> = {};
-        cache.set(filename, exports);
-        const module = { exports };
-        const file = compiled.get(filename);
-        if (!file) throw new Error(`Unexpected compiled action fixture import: ${filename}`);
+        if (specifier === 'react') return React;
+        if (specifier === 'react/jsx-runtime') return require('react/jsx-runtime');
+        if (specifier === 'date-fns') return require('date-fns');
+        if (specifier === '@alga-psa/ui/lib/i18n/client') {
+          return { useTranslation: () => ({ t: (key: string) => key }) };
+        }
+        if (specifier === '@alga-psa/ui/lib/errorHandling') {
+          return {
+            getErrorMessage: (value: unknown) => String(value),
+            isActionMessageError: () => false,
+            isActionPermissionError: () => false,
+          };
+        }
+        if (specifier === '@alga-psa/core') return { generateUUID: () => 'compiled-action-entry-id' };
+        if (specifier === '@alga-psa/auth') {
+          return {
+            withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
+              action({ user_id: 'compiled-action-user' }, { tenant: 'compiled-action-tenant' }, ...args),
+            hasPermission: async () => true,
+          };
+        }
+        if (specifier === '@alga-psa/db') {
+          return {
+            createTenantKnex: async () => ({ knex: {} }),
+            tenantDb: () => ({
+              table: (tableName: string) => {
+                const query: any = {
+                  where: () => query,
+                  select: () => query,
+                  orderBy: () => query,
+                  first: async () => tableName === 'schedule_entries'
+                    ? { scheduled_start: '2026-12-02T14:00:00.000Z', scheduled_end: '2026-12-02T15:00:00.000Z' }
+                    : null,
+                  then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+                    Promise.resolve(tableRows(tableName)).then(resolve, reject),
+                };
+                return query;
+              },
+              tenantJoin: () => undefined,
+            }),
+          };
+        }
+        if (specifier === './timeSheetActionErrors') return { timeSheetActionErrorFrom: () => null };
+        if (specifier.endsWith('/contractLineDisambiguation')) {
+          return { getClientIdForWorkItem: async () => null };
+        }
+        if (specifier.endsWith('/clientInteractionLookupActions')) {
+          return { getSchedulingClientById: async () => null };
+        }
 
-        const fixtureRequire = (specifier: string) => {
-          if (specifier === 'private-next-rsc-server-reference') {
-            return { registerServerReference: (action: Function) => action };
-          }
-          if (specifier === 'private-next-rsc-action-validate') {
-            return { ensureServerEntryExports: () => undefined };
-          }
-          if (specifier === 'private-next-rsc-action-client-wrapper') {
-            return {
-              createServerReference: (id: string) => (...args: unknown[]) => dispatch(id, args),
-              callServer: (id: string, args: unknown[]) => dispatch(id, args),
-              findSourceMapURL: () => undefined,
-            };
-          }
-
-          const imported = path.resolve(path.dirname(filename), specifier);
-          const resolved = imported.endsWith('.ts') ? imported : `${imported}.ts`;
-          return evaluate(resolved, layer, cache);
-        };
-
-        runInNewContext(`(function(exports, require, module) { ${file[layer]}\n})`, {}, { filename })(
-          module.exports,
-          fixtureRequire,
-          module,
-        );
-        return module.exports;
+        const imported = path.resolve(path.dirname(filename), specifier);
+        const resolved = [imported, `${imported}.ts`, `${imported}.tsx`]
+          .find((candidate) => compiled.has(candidate));
+        if (resolved) return evaluate(resolved, layer);
+        throw new Error(`Unexpected production action boundary dependency: ${specifier} imported by ${filename}`);
       };
 
-      // Next's server action handler indexes the generated route module by the
-      // reference ID and invokes the result with apply(). Preserve that failure
-      // behavior so the old client/server ID mismatch cannot pass as a no-op.
-      const dispatch = (id: string, args: unknown[]) => {
-        const action = serverModules.get('/fixture/route-action-entry.ts')?.[id] as ((...values: unknown[]) => unknown) | undefined;
-        return action!.apply(null, args);
-      };
-
-      const actionEntryExports: Record<string, unknown> = {};
-      const actionEntryRequire = (specifier: string) => {
-        const imported = path.resolve('/fixture', specifier);
-        const resolved = imported.endsWith('.ts') ? imported : `${imported}.ts`;
-        return evaluate(resolved, 'server', new Map());
-      };
-      const actionEntryModule = { exports: actionEntryExports };
-      runInNewContext(`(function(exports, require, module) { ${actionEntryCode}\n})`, {}, {
-        filename: '/fixture/route-action-entry.ts',
-      })(actionEntryExports, actionEntryRequire, actionEntryModule);
-      serverModules.set('/fixture/route-action-entry.ts', actionEntryExports);
-
-      const clientCache = new Map<string, Record<string, unknown>>();
-      const consumer = evaluate('/fixture/TimeEntryProvider.ts', 'client', clientCache);
-      return (consumer.initializeEntries as () => Promise<unknown>)();
+      const code = filename === actionEntryFile ? actionEntryCode : compiled.get(filename)?.[layer];
+      if (code === undefined) throw new Error(`Unexpected production action boundary import: ${filename}`);
+      runInNewContext(`(function(exports, require, module) { ${code}\n})`, { console }, { filename })(
+        module.exports,
+        fixtureRequire,
+        module,
+      );
+      return module.exports;
     };
 
-    await expect(runCompiledInitialization(true)).rejects.toThrow(/apply/);
-    await expect(runCompiledInitialization(false)).resolves.toEqual({
-      services: [{ id: 'hourly-service' }],
-      regions: [{ id: 'region-1' }],
+    // Evaluate the actual compiled client boundary first. Route registrations
+    // are then derived by matching its three emitted references against the
+    // action IDs Next generated for imported action modules.
+    const compiledProvider = evaluate(providerFile, 'client');
+    const compiledFacade = evaluate(facadeFile, 'client');
+    const initializationReferenceIds = initializationActions.map((name) => {
+      const id = referenceIds.get(name);
+      if (!id) throw new Error(`Next did not emit a client reference for ${name}`);
+      return id;
     });
+    routeActionFiles = [...facadeActionFiles].filter((filename) => {
+      const ids = compiled.get(filename)?.serverActionIds;
+      return ids && initializationReferenceIds.some((id) => Object.hasOwn(ids, id));
+    });
+    const routeActions = routeActionFiles.map((filename) => {
+      const ids = compiled.get(filename)?.serverActionIds;
+      if (!ids) throw new Error(`Next did not identify server actions in ${filename}`);
+      return [filename, Object.entries(ids).map(([id, action]) => ({ id, exportedName: action.name }))];
+    });
+    const actionEntrySource = actionEntryLoader.call({
+      getOptions: () => ({ actions: JSON.stringify(routeActions) }),
+    });
+    actionEntryCode = (await nextSwc.transform(
+      actionEntrySource,
+      compilerOptions(actionEntryFile, true),
+    )).code;
+
+    const routeRequire = (specifier: string) => {
+      const imported = path.resolve(path.dirname(actionEntryFile), specifier);
+      const resolved = [imported, `${imported}.ts`, `${imported}.tsx`]
+        .find((candidate) => compiled.has(candidate));
+      if (!resolved) throw new Error(`Route action entry imports an unexpected module: ${specifier}`);
+      return evaluate(resolved, 'server');
+    };
+    // The generated action entry is the registration source for dispatch. Its
+    // export keys come from the actual Next loader output above.
+    const actionEntryModule = { exports: routeActionEntry };
+    runInNewContext(`(function(exports, require, module) { ${actionEntryCode}\n})`, { console }, {
+      filename: actionEntryFile,
+    })(routeActionEntry, routeRequire, actionEntryModule);
+
+    for (const filename of routeActionFiles) {
+      for (const id of Object.keys(compiled.get(filename)?.serverActionIds ?? {})) {
+        expect(routeActionEntry[id]).toEqual(expect.any(Function));
+      }
+    }
+    const actionResults = await Promise.allSettled([
+      Promise.resolve().then(() =>
+        (compiledFacade.fetchServicesForTimeEntry as (type: string) => Promise<unknown>)('ad_hoc')),
+      Promise.resolve().then(() =>
+        (compiledFacade.fetchTaxRegions as () => Promise<unknown>)()),
+      Promise.resolve().then(() =>
+        (compiledFacade.fetchScheduleEntryForWorkItem as (id: string) => Promise<unknown>)('ad-hoc-entry')),
+    ]);
+    expect(actionResults).toEqual([
+      { status: 'fulfilled', value: [{ id: 'hourly-service', name: 'Hourly service', type: 'hourly', tax_rate_id: null, tax_percentage: null }] },
+      { status: 'fulfilled', value: [{ id: 'NY', name: 'New York' }] },
+      { status: 'fulfilled', value: { scheduled_start: '2026-12-02T14:00:00.000Z', scheduled_end: '2026-12-02T15:00:00.000Z' } },
+    ]);
+    for (const actionName of initializationActions) {
+      const id = referenceIds.get(actionName)!;
+      const origin = actionOrigins.get(actionName)!;
+      expect(routeActionFiles).toContain(origin);
+      expect(compiled.get(origin)?.serverActionIds?.[id]?.name).toBe(actionName);
+      expect(routeActionEntry[id]).toEqual(expect.any(Function));
+    }
+    expect(serverCalls).toEqual(expect.arrayContaining(initializationActions));
+
+    let compiledContext: ReturnType<typeof useTimeEntry> | null = null;
+    const CompiledConsumer = () => {
+      compiledContext = (compiledProvider.useTimeEntry as typeof useTimeEntry)();
+      return null;
+    };
+    const rendered = render(React.createElement(
+      compiledProvider.TimeEntryProvider as React.ComponentType<{ children: React.ReactNode }>,
+      null,
+      React.createElement(CompiledConsumer),
+    ));
+    const callsBeforeProviderInitialization = serverCalls.length;
+    await act(async () => {
+      await compiledContext!.initializeEntries({
+        workItem: { work_item_id: 'ad-hoc-entry', type: 'ad_hoc', name: 'Ad-hoc work' } as any,
+        date: new Date('2026-12-02T00:00:00.000Z'),
+      });
+    });
+    expect(compiledContext?.error).toBeNull();
+    expect(serverCalls.slice(callsBeforeProviderInitialization)).toEqual(
+      expect.arrayContaining(initializationActions),
+    );
+    expect(compiledContext?.entries).toHaveLength(1);
+    expect(new Date(compiledContext!.entries[0].end_time).getTime() - new Date(compiledContext!.entries[0].start_time).getTime())
+      .toBe(60 * 60 * 1000);
+    rendered.unmount();
   });
 });
