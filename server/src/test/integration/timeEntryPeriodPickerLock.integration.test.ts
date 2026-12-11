@@ -499,6 +499,9 @@ describe('time entry period selection against the real database', () => {
       }));
       expect(created.entry_id).toBeTruthy();
       expect(created.approval_status).toBe(sheetStatus);
+      expect(await tenantDb(db, tenantId).table('time_entries')
+        .where({ tenant: tenantId, entry_id: created.entry_id }).first())
+        .toMatchObject({ time_sheet_id: sheetId, approval_status: sheetStatus, billable_duration: 60 });
 
       const edited = await saveTimeEntry({
         ...entryPayload({
@@ -508,6 +511,9 @@ describe('time entry period selection against the real database', () => {
         notes: 'ordinary edit',
       });
       expect(edited).toMatchObject({ approval_status: sheetStatus, notes: 'ordinary edit', billable_duration: 120 });
+      expect(await tenantDb(db, tenantId).table('time_entries')
+        .where({ tenant: tenantId, entry_id: created.entry_id }).first())
+        .toMatchObject({ time_sheet_id: sheetId, approval_status: sheetStatus, notes: 'ordinary edit', billable_duration: 120 });
     },
   );
 
