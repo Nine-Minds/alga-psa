@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -171,7 +171,6 @@ const ConnectionField = ({
   const id = `amp-pull-field-${field.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
   const label = t(field.labelKey, { defaultValue: field.name });
   const help = field.helpKey ? t(field.helpKey, { defaultValue: '' }) : '';
-  const [revealed] = useState(false);
 
   const control = useMemo(() => {
     if (field.kind === 'toggle') {
@@ -204,7 +203,7 @@ const ConnectionField = ({
         id={id}
         // A secret is write-only: typed once, never rendered back, and never
         // put in a value a page restore could bring with it.
-        type={field.kind === 'secret' && !revealed ? 'password' : field.kind === 'port' ? 'number' : 'text'}
+        type={field.kind === 'secret' ? 'password' : field.kind === 'port' ? 'number' : 'text'}
         autoComplete={field.kind === 'secret' ? 'new-password' : 'off'}
         value={typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''}
         maxLength={field.maxLength}
@@ -212,7 +211,7 @@ const ConnectionField = ({
         onChange={(event) => onChange(event.target.value)}
       />
     );
-  }, [disabled, field, id, label, onChange, revealed, t, value]);
+  }, [disabled, field, id, label, onChange, t, value]);
 
   return (
     <div className="space-y-1">

@@ -105,6 +105,14 @@ A proxy failure has its own vocabulary — `pull_proxy_unavailable`,
 `pull_proxy_refused` — and is never reported to the operator as wrong source
 credentials.
 
+In Enterprise, set every one of these on **both** the Temporal worker and the
+web server deployments. The worker's values are the ones a pull obeys, because
+it is the process that opens the connection; the server reads the same
+variables only to tell the operator what this installation allows — the private
+address rule and the address list the Connect tab shows. Values that drift
+leave the dialog describing a rule the pull does not follow. In Community both
+are the same process, so there is nothing to keep in step.
+
 ## Worked example: HaloPSA
 
 HaloPSA is *not* implemented. It is the shape the framework was checked

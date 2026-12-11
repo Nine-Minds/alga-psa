@@ -18,6 +18,7 @@ import { PullOptionUnsupported, normalizePullOptions, requirePuller } from '@alg
 import { MspManagerUploadError } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import { MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { isPullOverLimit } from '@alga-psa/jobs/lib/migrations/pullReview';
+import { pullResumeIsIntact, storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { markConnectionUsed } from './sourceConnections';
@@ -239,8 +240,20 @@ export async function retryPull(
   // parts, so `resumable` would be true and every feed would be downloaded
   // again — for a failure that happened after the copying, in conversion,
   // which has its own retry and its own diagnostics.
-  if (progress?.phase === 'stored') throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
-  const resumable = Boolean(progress?.checkpoint) || (progress?.storedParts?.length ?? 0) > 0;
+  //
+  // Unless the copy it finished with is not all there: a job whose parts an
+  // older build recorded late, or whose bytes the retention sweep has since
+  // reclaimed, has nothing left to convert. That one is pulled again from the
+  // check, and its file list goes with the claim, so no conversion can be run
+  // against the truncated set.
+  const damaged = storedFeedPartGaps(progress).length > 0;
+  if (progress?.phase === 'stored' && !damaged) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
+  // Resumable means the checkpoint *and* the objects it depends on are both
+  // there. A checkpoint with no parts behind it — what the retention sweep
+  // leaves — would resume inside feeds whose bytes are gone and import a
+  // fraction of the source without saying so, so that job starts from the
+  // check instead.
+  const resumable = pullResumeIsIntact(progress);
   const state = resumable ? 'pulling' : 'connecting';
   const updated = await tenantDb(knex, tenant).table('migration_jobs')
     .where({ migration_job_id: migrationJobId })
@@ -250,12 +263,19 @@ export async function retryPull(
       failure_code: null,
       error: null,
       completed_at: null,
+      // The list conversion would read, dropped with the copy it describes.
+      ...(resumable ? {} : { source_file_ids: JSON.stringify([]) }),
       pull_progress: JSON.stringify({
         ...(progress ?? { feeds: [] }),
         phase: resumable ? 'pulling' : 'connecting',
         claimedAt: null,
+        attemptId: null,
         failedFromAddress: null,
         finishedAt: null,
+        // A resume that is not intact is not a resume: the row stops claiming
+        // it, and the attempt's own sweep removes whatever objects are left
+        // over, because the row no longer names them.
+        ...(resumable ? {} : { checkpoint: null, storedParts: [] }),
       }),
       updated_at: knex.fn.now(),
     });

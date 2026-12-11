@@ -9,6 +9,15 @@
  *
  * Off by default, every one of them: an installation that sets nothing gets
  * HTTPS to public addresses, connected directly.
+ *
+ * **Both deployments need the same values.** The policy that *applies* is the
+ * pull runner's — the Temporal worker in Enterprise — because that is the
+ * process that opens the connection. The web server reads the same variables to
+ * tell the operator what this installation allows (the Connect tab's private
+ * address rule and its address list). If the two environments disagree, the
+ * dialog states a rule the pull does not follow, so the worker's deployment and
+ * the server's must carry the same `MIGRATION_PULL_*` settings; in Community
+ * they are one process and the question does not arise.
  */
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import type { PullOutboundPolicy } from '@alga-psa/migration-sources';

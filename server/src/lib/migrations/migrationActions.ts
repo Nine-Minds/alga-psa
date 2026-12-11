@@ -14,7 +14,6 @@ import type { Knex } from 'knex';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
-import { StorageService } from '@alga-psa/storage/StorageService';
 import type { AssetTypeField } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
@@ -230,7 +229,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,
     pullOptions: parsePullOptionsRecord(job.pull_options),
     pullProgress: parsePullProgress(job.pull_progress),
-    sourceFiles: await migrationJobSourceFiles(job),
+    sourceFiles: await migrationJobSourceFiles(db, job),
   };
 }
 
@@ -252,20 +251,38 @@ function parsePullProgress(raw: unknown): MigrationPullProgress | null {
 }
 
 /**
- * The files this job's conversion reads — uploaded, or stored by a pull — so
- * the job page can list and offer them (F051). Named from the file store rather
- * than the job row: the row keeps ids, and the store is what survives.
+ * The files a pulled job's conversion reads, so the job page can list and offer
+ * them (F051). Named from the file store rather than the job row: the row keeps
+ * ids, and the store is what survives.
+ *
+ * One query for the whole list, and only for a job that pulled. This detail is
+ * what the job page polls every three seconds while a job runs; a round trip
+ * per file — up to sixty-four of them for a pull's parts — would make the poll
+ * of an ordinary uploaded job cost sixty-four more queries than it did before
+ * pulls existed, for a list that job never shows.
  */
-async function migrationJobSourceFiles(job: Record<string, unknown>): Promise<MigrationJobSourceFile[]> {
+async function migrationJobSourceFiles(
+  db: TenantDb,
+  job: Record<string, unknown>,
+): Promise<MigrationJobSourceFile[]> {
+  if (job.source_origin !== 'pull') return [];
   const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
-  const ids = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [];
-  const files: MigrationJobSourceFile[] = [];
-  for (const fileId of ids.slice(0, 64)) {
-    const metadata = await StorageService.getFileMetadata(fileId).catch(() => null);
-    if (!metadata) continue;
-    files.push({ fileId, name: String(metadata.original_name), size: Number(metadata.file_size) });
-  }
-  return files;
+  const ids = (Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [])
+    .slice(0, 64);
+  if (ids.length === 0) return [];
+  const rows = await db.table('external_files')
+    .whereIn('file_id', ids)
+    .where({ is_deleted: false })
+    .select('file_id', 'original_name', 'file_size');
+  const stored = new Map(rows.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
+    [row.file_id, row]
+  )));
+  // In the job row's order — which is feed and part order — and silent about an
+  // id the retention sweep has already reclaimed.
+  return ids.flatMap((fileId) => {
+    const row = stored.get(fileId);
+    return row ? [{ fileId, name: String(row.original_name), size: Number(row.file_size) }] : [];
+  });
 }
 
 export interface MigrationConfigurationOptions {

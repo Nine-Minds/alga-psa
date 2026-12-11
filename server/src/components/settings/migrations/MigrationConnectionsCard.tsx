@@ -7,10 +7,11 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
-import { listMigrationSourceConnections } from '@/lib/migrations/migrationActions';
-import type { MigrationSourceConnectionSummary } from '@/lib/migrations/types';
+import { getMigrationPullCapabilities, listMigrationSourceConnections } from '@/lib/migrations/migrationActions';
+import type { MigrationPullSourceDescriptor, MigrationSourceConnectionSummary } from '@/lib/migrations/types';
 import {
   formatMigrationTimestamp,
+  migrationConnectionSummary,
   migrationDisplayErrorMessage,
   migrationUploadErrorCopy,
   type MigrationDisplayError,
@@ -36,12 +37,20 @@ interface MigrationConnectionsCardProps {
 const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnectionsCardProps): React.JSX.Element | null => {
   const { t, i18n } = useTranslation('msp/settings');
   const [connections, setConnections] = useState<MigrationSourceConnectionSummary[] | null>(null);
+  // The field descriptors, so the stored summary reads in words rather than in
+  // the puller's field names. Absent (a failed read) only costs the labels.
+  const [sources, setSources] = useState<MigrationPullSourceDescriptor[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<MigrationDisplayError | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setConnections(await listMigrationSourceConnections());
+      const [saved, capabilities] = await Promise.all([
+        listMigrationSourceConnections(),
+        getMigrationPullCapabilities().catch(() => null),
+      ]);
+      setSources(capabilities?.sources ?? []);
+      setConnections(saved);
     } catch (error) {
       setError({ error, key: 'importExport.migration.errors.loadJobs', defaultValue: 'Failed to load saved connections.' });
       setConnections([]);
@@ -144,7 +153,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
                 <TableCell className="font-medium text-foreground">{connection.name}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {/* The non-secret summary only: host, port, database, base URL. */}
-                  {Object.entries(connection.summary).map(([key, value]) => `${key}: ${String(value)}`).join(' · ') || '—'}
+                  {migrationConnectionSummary(connection, sources, t) || '—'}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {connection.lastUsedAt

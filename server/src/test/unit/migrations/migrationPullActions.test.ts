@@ -6,7 +6,8 @@
  * recounts rather than starting against numbers that no longer apply; a
  * selection above the conversion limits cannot be started and says so with a
  * code; cancel works in all three pull states; and **Try again** resumes a pull
- * that had stored something and re-checks one that had not.
+ * whose checkpoint and parts are both there, while one missing either of them
+ * starts again from the check.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -192,14 +193,21 @@ describe('the job page\'s pull actions', () => {
     expect((await refused.json()).error).toBe('AMP_PULL_STATE_INVALID');
   });
 
-  it('resumes a failed pull that had stored something, and re-checks one that had not', async () => {
+  it('resumes a failed pull whose parts are all there, and re-checks one whose are not', async () => {
     hoisted.job.state = 'failed';
     hoisted.job.failure_code = 'source_unreachable';
     hoisted.job.pull_progress = JSON.stringify({
       phase: 'failed',
-      feeds: [],
+      feeds: [
+        { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' },
+        { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 9, selected: 9, received: 4, parts: 2, state: 'pulling' },
+      ],
       checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 3 },
-      storedParts: [{ feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 }],
+      storedParts: [
+        { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 },
+        { feed: 'TicketsView', fileName: 'TicketsView.json', part: 1, fileId: 'file-2', records: 2, bytes: 90 },
+        { feed: 'TicketsView', fileName: 'TicketsView.json', part: 2, fileId: 'file-3', records: 2, bytes: 90 },
+      ],
       failedFromAddress: '203.0.113.9',
     });
     const resumed = await post({ action: 'retry' });
@@ -216,6 +224,64 @@ describe('the job page\'s pull actions', () => {
     hoisted.job.pull_progress = JSON.stringify({ phase: 'failed', feeds: [] });
     const rechecked = await post({ action: 'retry' });
     expect(await rechecked.json()).toEqual({ state: 'connecting' });
+    expect(hoisted.scheduled.at(-1)![1]).toMatchObject({ phase: 'check' });
+  });
+
+  /**
+   * The retention sweep reclaims a failed pull's bytes and empties its part
+   * list. The checkpoint left behind describes objects that no longer exist, so
+   * a Try again that resumed on it would copy the rest of the source, convert
+   * what the sweep deleted as if it were there, and import a fraction of the
+   * account without saying so. A resume is the checkpoint *and* its parts.
+   */
+  it('re-checks a pull whose parts the retention sweep has reclaimed', async () => {
+    hoisted.job.state = 'failed';
+    hoisted.job.failure_code = 'source_unreachable';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'failed',
+      feeds: [
+        { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' },
+      ],
+      checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 3 },
+      storedParts: [],
+    });
+    const response = await post({ action: 'retry' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    const progress = JSON.parse(String(hoisted.job.pull_progress));
+    // The claim to a position goes with the parts it depended on.
+    expect(progress.checkpoint).toBeNull();
+    expect(progress.storedParts).toEqual([]);
+    expect(hoisted.scheduled.at(-1)![1]).toMatchObject({ phase: 'check' });
+  });
+
+  /**
+   * A finished pull whose parts cannot all be named is not convertible: the
+   * file list is short of a feed's series, so conversion would read a feed with
+   * a hole in it. That job pulls again from the check, and its file list is
+   * dropped with the claim so nothing can convert the truncated set.
+   */
+  it('pulls again when a finished copy can no longer name every part', async () => {
+    hoisted.job.state = 'failed';
+    hoisted.job.failure_code = 'conversion_failed';
+    hoisted.job.source_file_ids = JSON.stringify(['file-1']);
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'stored',
+      feeds: [
+        { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' },
+        { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 9, selected: 9, received: 9, parts: 3, state: 'stored' },
+      ],
+      storedParts: [
+        { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 },
+      ],
+      finishedAt: '2026-12-11T10:00:00.000Z',
+    });
+    const response = await post({ action: 'retry' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.source_file_ids))).toEqual([]);
     expect(hoisted.scheduled.at(-1)![1]).toMatchObject({ phase: 'check' });
   });
 
