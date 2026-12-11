@@ -1209,6 +1209,14 @@ describe('ticket close rules', () => {
     expect(passing.response_state).toBeNull();
     const passingComments = await scopedDb().table('comments').where({ ticket_id: passingId });
     expect(passingComments.filter((c: any) => c.is_resolution === true).length).toBe(1);
+    // A bulk close suppresses that resolution's own comment email, so its close event names it:
+    // the close email is what carries its files, images and copied recipients, per ticket.
+    const bulkClosedEvents = (publishWorkflowEventMock.mock.calls as unknown as Array<[{ eventType: string; payload: Record<string, unknown> }]>)
+      .filter(([event]) => event.eventType === 'TICKET_CLOSED')
+      .map(([event]) => event.payload);
+    expect(bulkClosedEvents.find((payload) => payload.ticketId === passingId)?.closingCommentIds)
+      .toEqual([passingComments.find((c: any) => c.is_resolution === true).comment_id]);
+    expect(bulkClosedEvents.some((payload) => payload.ticketId === failingId)).toBe(false);
 
     const failing = await scopedDb().table('tickets').where({ ticket_id: failingId }).first();
     expect(failing.is_closed).toBe(false);

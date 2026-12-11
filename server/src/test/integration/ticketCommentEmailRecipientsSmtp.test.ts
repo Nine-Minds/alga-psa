@@ -527,7 +527,12 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
         event: {
           id: randomUUID(),
           eventType: 'TICKET_CLOSED',
-          payload: { tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {} },
+          payload: {
+            tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {},
+            // The close names the resolution it was saved with; an unpaired resolution is one
+            // that was written (and emailed) earlier, so this close carries nothing of it.
+            ...(options.withoutClosePairing ? {} : { closingCommentIds: [comment] }),
+          },
         },
       };
     }
@@ -639,7 +644,7 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
         contact_name_id: contact, title: 'Cc/Bcc written by the model', entered_by: agent,
       });
 
-      await withoutAmbientTenant(() => TicketModel.createComment(
+      const written = await withoutAmbientTenant(() => TicketModel.createComment(
         {
           ticket_id: ticket,
           content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the failed switch.', styles: {} }] }]),
@@ -662,7 +667,11 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
       await close({
         id: randomUUID(),
         eventType: 'TICKET_CLOSED',
-        payload: { tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {} },
+        // The writer hands the close the comment id it just created.
+        payload: {
+          tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {},
+          closingCommentIds: [written.comment_id],
+        },
       });
 
       const [requesterMail] = await inbox(requester);

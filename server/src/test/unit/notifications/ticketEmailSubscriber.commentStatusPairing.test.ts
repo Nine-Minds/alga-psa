@@ -73,6 +73,7 @@ function makeBuilder(table: string) {
     },
     whereIn: () => builder,
     whereNot: () => builder,
+    whereNull: () => builder,
     andWhere: () => builder,
     orderBy: () => builder,
     limit: () => builder,
@@ -155,6 +156,8 @@ let handleAccumulatedTicketUpdates: (notification: any) => Promise<void>;
 // Portal link building validates the tenant is a UUID.
 const TENANT = '33333333-3333-4333-8333-333333333333';
 const AGENT = 'user-agent';
+/** A comment id travels into a uuid column, so the pairing payload carries real uuids. */
+const RESOLUTION_COMMENT_ID = '44444444-4444-4444-8444-444444444441';
 const WAITING_STATUS = 'Waiting on Customer';
 
 function ticketRow(overrides: Record<string, unknown> = {}) {
@@ -530,23 +533,48 @@ describe('a comment paired with a status change sends the customer one email', (
       eventType: 'TICKET_COMMENT_ADDED',
       payload: {
         tenantId: TENANT, ticketId: 'ticket-1', actorUserId: AGENT,
-        comment: { id: 'comment-1', content: resolutionNote, author: 'Jane Smith', isInternal: false },
+        comment: { id: RESOLUTION_COMMENT_ID, content: resolutionNote, author: 'Jane Smith', isInternal: false },
       },
     });
     expect(state.sends).toEqual([]);
 
-    state.resolutionRow = { comment_id: 'comment-1', is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
     await handleTicketClosed({
       id: 'event-close',
       eventType: 'TICKET_CLOSED',
-      payload: { tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {} },
+      // The close names the comment it was saved with; that pairing is what carries the files.
+      payload: {
+        tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {},
+        closingCommentIds: [RESOLUTION_COMMENT_ID],
+      },
     });
 
     const closeSends = state.sends.filter((send) => send.template.startsWith('ticket-closed'));
     expect(closeSends.length).toBeGreaterThan(0);
     expect(closeSends.map((send) => send.to).sort()).toEqual(['requester@example.com', 'tech@example.com']);
     for (const send of closeSends) {
-      expect(send.quotedComment).toEqual({ ticketId: 'ticket-1', commentId: 'comment-1', contextTarget: 'ticket.resolution' });
+      expect(send.quotedComment).toEqual({ ticketId: 'ticket-1', commentId: RESOLUTION_COMMENT_ID, contextTarget: 'ticket.resolution' });
+      expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
+    }
+  });
+
+  // A close that wrote nothing is a notification in its own right: it keeps the resolution text
+  // already on the ticket and quotes no comment, so no earlier resolution's files travel with it.
+  it('quotes nothing when the close wrote no comment of its own', async () => {
+    const resolutionNote = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the fuser unit.' }] }]);
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
+
+    await handleTicketClosed({
+      id: 'event-close-later',
+      eventType: 'TICKET_CLOSED',
+      payload: { tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {} },
+    });
+
+    const closeSends = state.sends.filter((send) => send.template.startsWith('ticket-closed'));
+    expect(closeSends.length).toBeGreaterThan(0);
+    for (const send of closeSends) {
+      expect(send.quotedComment).toBeUndefined();
+      expect(send.attachments ?? []).toEqual([]);
       expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
     }
   });

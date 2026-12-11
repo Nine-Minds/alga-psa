@@ -321,10 +321,10 @@ describe('ticket email audience split (integration)', () => {
 
   /**
    * Which resolution a close email quotes decides which files are prepared for its recipient, so
-   * the quoted comment has to follow the content split: the latest resolution of any visibility
-   * for staff, the latest client-visible one for everyone outside. The swap of an out-of-scope
-   * seat technician onto that client-safe rendering is covered by the subscriber unit suite, which
-   * owns the co-managed seat fixture.
+   * the quoted comment has to follow the content split: of the comments this close wrote, the
+   * latest of any visibility for staff and the latest client-visible one for everyone outside. The
+   * swap of an out-of-scope seat technician onto that client-safe rendering is covered by the
+   * subscriber unit suite, which owns the co-managed seat fixture.
    */
   it('ticket closed: staff quote the internal resolution, the client side only the client-visible one', async () => {
     const ticketId = await desk.createTicket();
@@ -333,6 +333,7 @@ describe('ticket email audience split (integration)', () => {
 
     await runWithTenant(desk.tenant, () => handlers.handleTicketClosed(event(desk.tenant, 'TICKET_CLOSED', ticketId, {
       userId: desk.author, actorUserId: desk.author, actorType: 'USER',
+      closingCommentIds: [clientVisible, internal],
     })));
 
     for (const staff of [ASSIGNEE_EMAIL, STAFF_WATCHER_EMAIL]) {

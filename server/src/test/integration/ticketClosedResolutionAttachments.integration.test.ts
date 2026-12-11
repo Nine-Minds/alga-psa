@@ -161,14 +161,22 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     return service;
   }
 
-  const closeEvent = (payload: Record<string, unknown> = {}) => ({
-    id: randomUUID(), eventType: 'TICKET_CLOSED',
-    payload: { tenantId: tenant, ticketId: ticket, closedByUserId: actor, changes: {}, ...payload },
+  /**
+   * A close event as the writers publish it: `closingCommentIds` names the comments this close
+   * wrote, which is what makes their files, images and one-off Cc/Bcc its own to carry. `id` is
+   * the close's delivery identity, so a replay reuses it and a later close brings a new one.
+   */
+  const closeEvent = (payload: Record<string, unknown> = {}, eventId = randomUUID()) => ({
+    id: eventId, eventType: 'TICKET_CLOSED',
+    payload: {
+      tenantId: tenant, ticketId: ticket, closedByUserId: actor, changes: {},
+      closingCommentIds: [resolutionComment], ...payload,
+    },
   }) as any;
 
-  const closeTicket = async (payload?: Record<string, unknown>) => {
+  const closeTicket = async (payload?: Record<string, unknown>, eventId?: string) => {
     const { ticketEmailSubscriberTestHarness } = await import('@/lib/eventBus/subscribers/ticketEmailSubscriber');
-    await ticketEmailSubscriberTestHarness.handleTicketClosed(closeEvent(payload));
+    await ticketEmailSubscriberTestHarness.handleTicketClosed(closeEvent(payload, eventId));
   };
 
   const mailFor = (address: string) => messages.find(mail =>
@@ -247,6 +255,8 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
 
   // The ledger keys a comment email on (comment, recipient). The close email must not claim it, or
   // a resolution emailed before the close — or a second close after a reopen — would be dropped.
+  // Each close carries only what it wrote: the reopened ticket's second close wrote nothing, so it
+  // is a notification with the resolution text and none of the first close's files.
   it('sends the close email even when that resolution was already emailed, and again after a reopen', async () => {
     const { pdf, img } = await attachResolutionFiles();
     await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
@@ -256,10 +266,94 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     await closeTicket();
     expect(messages.filter(mail => mail.to.value[0].address === requester)).toHaveLength(1);
 
-    await closeTicket();
+    // Reopened and closed again, this time without writing anything.
+    await closeTicket({ closingCommentIds: undefined });
     const requesterMails = messages.filter(mail => mail.to.value[0].address === requester);
     expect(requesterMails).toHaveLength(2);
-    expect(attachmentsOf(requesterMails[1])).toEqual([pdfBytes.toString(), pngBytes.toString()].sort());
+    expect(attachmentsOf(requesterMails[1])).toEqual([]);
+    expect(requesterMails[1].text).toContain(resolutionText);
+    expect(requesterMails[1].html).not.toContain('/api/documents/view/');
+    expect(requesterMails[1].html).not.toContain('cid:');
+    // The first close carried that resolution's copied recipients; the second must not repeat them.
+    expect(requesterMails[1].cc?.value ?? []).toEqual([]);
+  });
+
+  // A resolution posted days before the close already had its own comment email, with its files
+  // and its copied recipients. The close is a notification in its own right: safe text, nothing
+  // resent, and no image left pointing at an authenticated URL.
+  it('sends a delayed close without the earlier resolution files, links or copied recipients', async () => {
+    const { pdf, img } = await attachResolutionFiles();
+    await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
+
+    await closeTicket({ closingCommentIds: undefined });
+
+    for (const address of [requester, watcher, assigneeEmail, agentEmail, childRequester]) {
+      const mail = mailFor(address);
+      expect(mail, address).toBeTruthy();
+      expect(attachmentsOf(mail), address).toEqual([]);
+      expect(mail.text, address).toContain(resolutionText);
+      expect(mail.html, address).not.toContain('/api/documents/view/');
+      expect(mail.html, address).not.toContain('<img');
+      expect(mail.text, address).not.toContain('/api/ticket-comment-attachments/download');
+    }
+    expect(messages.some(mail => (mail.cc?.value ?? []).some((entry: any) => entry.address === copied))).toBe(false);
+    expect(messages.some(mail => mail.to.value[0].address === blind)).toBe(false);
+  });
+
+  // Reopened, resolved again, closed again: the audience is sent the new resolution's files and
+  // never the first one's.
+  it('carries only the new resolution files when a reopened ticket is closed again', async () => {
+    const first = await attachResolutionFiles();
+    const second = await makeResolution();
+    const laterPdf = await upload('second-visit.pdf', 'application/pdf');
+    await table('ticket_comment_attachments').insert({ tenant, document_id: laterPdf.document, ticket_id: ticket,
+      created_by: actor, expires_at: new Date(Date.now() + 86400000) });
+    const secondText = 'Swapped the drum unit as well.';
+    await table('comments').where({ comment_id: second }).update({
+      created_at: new Date(Date.now() + 1000),
+      note: JSON.stringify([
+        { type: 'paragraph', content: [{ type: 'text', text: secondText }] },
+        { type: 'file', props: { url: `/api/documents/download/${laterPdf.file}`, name: 'second-visit.pdf' } },
+      ]),
+    });
+    await reconcileCommentAttachments(trx, tenant, second, actor);
+    const laterBytes = Buffer.from('%PDF-second-visit');
+    await wireEmail({
+      [first.pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' },
+      [first.img.file]: { bytes: pngBytes, mime: 'image/png' },
+      [laterPdf.file]: { bytes: laterBytes, mime: 'application/pdf' },
+    });
+
+    await closeTicket({ closingCommentIds: [second] });
+
+    const mail = mailFor(requester);
+    expect(attachmentsOf(mail)).toEqual([laterBytes.toString()]);
+    expect(mail.text).toContain(secondText);
+    expect(mail.text).not.toContain(resolutionText);
+  });
+
+  // A redelivery of the same close event finds its own `sent` rows: every recipient of that
+  // message, the copied ones included, is recorded against the close's identity.
+  it('mails nobody twice when the same close event is replayed', async () => {
+    const { pdf, img } = await attachResolutionFiles();
+    await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
+    const eventId = randomUUID();
+
+    await closeTicket(undefined, eventId);
+    const firstRound = messages.length;
+    expect(firstRound).toBeGreaterThan(0);
+
+    await closeTicket(undefined, eventId);
+
+    expect(messages).toHaveLength(firstRound);
+    const deliveries = await table('ticket_close_email_deliveries').where({ close_event_id: eventId });
+    const byRecipient = new Map(deliveries.map((row: any) => [row.recipient, row]));
+    expect(byRecipient.get(requester)).toMatchObject({ state: 'sent', recipient_role: 'to' });
+    expect(byRecipient.get(copied)).toMatchObject({ state: 'sent', recipient_role: 'cc' });
+    expect(byRecipient.get(blind)).toMatchObject({ state: 'sent', recipient_role: 'bcc' });
+    expect(byRecipient.get(watcher)).toMatchObject({ state: 'sent', recipient_role: 'to' });
+    // One attempt each: the replay re-claimed nothing.
+    expect(deliveries.every((row: any) => Number(row.attempts) === 1)).toBe(true);
   });
 
   it('keeps an internal resolution and its files away from every external recipient', async () => {
@@ -297,5 +391,70 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     const mail = mailFor(requester);
     expect(attachmentsOf(mail)).toEqual([pdfBytes.toString(), pngBytes.toString()].sort());
     expect(mail.text).toContain(resolutionText);
+  });
+
+  // A workflow close can write both notes at once. Each audience reads the note it may read, with
+  // that note's own files: the internal note never reaches the customer, and the public note's
+  // files are not withheld from the staff who were sent the internal one.
+  it('matches each audience to its own note for a workflow close with a public and an internal note', async () => {
+    const publicFiles = await attachResolutionFiles();
+    const internalNote = await makeResolution({ is_internal: true, metadata: JSON.stringify({ closes_ticket: true, source: 'workflow' }) });
+    const internalPdf = await upload('internal-findings.pdf', 'application/pdf');
+    await table('ticket_comment_attachments').insert({ tenant, document_id: internalPdf.document, ticket_id: ticket,
+      created_by: actor, expires_at: new Date(Date.now() + 86400000) });
+    const internalText = 'Root cause: the client never replaced the maintenance kit.';
+    await table('comments').where({ comment_id: internalNote }).update({
+      created_at: new Date(Date.now() + 1000),
+      note: JSON.stringify([
+        { type: 'paragraph', content: [{ type: 'text', text: internalText }] },
+        { type: 'file', props: { url: `/api/documents/download/${internalPdf.file}`, name: 'internal-findings.pdf' } },
+      ]),
+    });
+    await reconcileCommentAttachments(trx, tenant, internalNote, actor);
+    const internalBytes = Buffer.from('%PDF-internal-findings');
+    await wireEmail({
+      [publicFiles.pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' },
+      [publicFiles.img.file]: { bytes: pngBytes, mime: 'image/png' },
+      [internalPdf.file]: { bytes: internalBytes, mime: 'application/pdf' },
+    });
+
+    await closeTicket({ closedByUserId: undefined, actorUserId: undefined, closingCommentIds: [resolutionComment, internalNote] });
+
+    for (const address of [requester, watcher, childRequester]) {
+      const mail = mailFor(address);
+      expect(mail.text, address).toContain(resolutionText);
+      expect(mail.text, address).not.toContain(internalText);
+      expect(attachmentsOf(mail), address).toEqual([pdfBytes.toString(), pngBytes.toString()].sort());
+    }
+    for (const address of [assigneeEmail, agentEmail]) {
+      const mail = mailFor(address);
+      expect(mail.text, address).toContain(internalText);
+      expect(attachmentsOf(mail), address).toEqual([internalBytes.toString()]);
+    }
+  });
+
+  // An internal-only close must never reach back to the public resolution of an earlier close:
+  // its text is safe to keep, its files are not this close's to send.
+  it('never pulls an earlier public resolution files into an internal-only close', async () => {
+    const { pdf, img } = await attachResolutionFiles();
+    const internalNote = await makeResolution({ is_internal: true, metadata: JSON.stringify({ closes_ticket: true }) });
+    const internalText = 'Closed after an internal review.';
+    await table('comments').where({ comment_id: internalNote }).update({
+      created_at: new Date(Date.now() + 1000),
+      note: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: internalText }] }]),
+    });
+    await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
+
+    await closeTicket({ closingCommentIds: [internalNote] });
+
+    for (const address of [requester, watcher, childRequester]) {
+      const mail = mailFor(address);
+      expect(mail.text, address).not.toContain(internalText);
+      expect(attachmentsOf(mail), address).toEqual([]);
+      expect(mail.html, address).not.toContain('/api/documents/view/');
+    }
+    const staff = mailFor(assigneeEmail);
+    expect(staff.text).toContain(internalText);
+    expect(attachmentsOf(staff)).toEqual([]);
   });
 });

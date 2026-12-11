@@ -108,6 +108,7 @@ import {
 } from '@shared/lib/tickets/watchList';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import type { TicketWatchersResult } from '../../actions/ticketWatcherActions';
+import type { AddTicketCommentStatusAfterPostingInput } from '../../actions/optimizedTicketActions';
 import type {
     BundleMasterClosedContextActionResult,
     EligibleChildTicket
@@ -136,6 +137,15 @@ import {
 interface PendingCommentDelete {
     commentId: string;
     imageDocuments: CommentImageDocumentReference[];
+}
+
+/** A resolution typed for a close that has not been written yet (the two are saved together). */
+interface PendingResolutionClose {
+    content: string;
+    suppression: TicketNotificationSuppressionValue;
+    isInternal: boolean;
+    emailRecipients?: CommentEmailRecipientsPayload;
+    audienceId?: NativeComposerAudience | null;
 }
 
 const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
@@ -524,6 +534,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         failures: CloseRuleFailure[];
         canOverride: boolean;
         suppression: TicketNotificationSuppressionValue | null;
+        /**
+         * The resolution the operator typed for this close, still unsaved: the resolution and the
+         * close are written in one transaction, so an override re-submits both together rather
+         * than closing a ticket whose resolution was never kept. Absent for every other close
+         * surface, which changes the status alone.
+         */
+        resolution?: PendingResolutionClose | null;
     }>({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
     const [closeOverrideReason, setCloseOverrideReason] = useState('');
     const [isSubmittingCloseOverride, setIsSubmittingCloseOverride] = useState(false);
@@ -675,19 +692,41 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return;
             }
             setIsSubmittingBundlePropagation(true);
-            const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
-                overrideCloseRules: true,
-                overrideCloseRulesReason: closeOverrideReason.trim() || null,
-                propagateToChildren: propagationDecision.propagateToChildren,
-                ...(closeBlockedDialog.suppression?.suppressContactNotifications
-                    ? {
-                        suppressContactNotifications: true,
-                        suppressInternalNotifications: closeBlockedDialog.suppression.suppressInternalNotifications,
-                    }
-                    : {}),
-            });
-            if (isReturnedActionError(result)) {
-                throw result;
+            const pendingResolution = closeBlockedDialog.resolution;
+            if (pendingResolution) {
+                // The resolution the operator typed for this close, written with it in one
+                // transaction so the close email still carries that comment's files.
+                const saved = await addResolutionComment(
+                    pendingResolution.content,
+                    pendingResolution.suppression,
+                    pendingResolution.isInternal,
+                    pendingResolution.emailRecipients,
+                    pendingResolution.audienceId,
+                    {
+                        statusId: closeBlockedDialog.statusId,
+                        propagateToChildren: propagationDecision.propagateToChildren,
+                        overrideCloseRules: true,
+                        overrideCloseRulesReason: closeOverrideReason.trim() || null,
+                    },
+                );
+                if (!saved) {
+                    return;
+                }
+            } else {
+                const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
+                    overrideCloseRules: true,
+                    overrideCloseRulesReason: closeOverrideReason.trim() || null,
+                    propagateToChildren: propagationDecision.propagateToChildren,
+                    ...(closeBlockedDialog.suppression?.suppressContactNotifications
+                        ? {
+                            suppressContactNotifications: true,
+                            suppressInternalNotifications: closeBlockedDialog.suppression.suppressInternalNotifications,
+                        }
+                        : {}),
+                });
+                if (isReturnedActionError(result)) {
+                    throw result;
+                }
             }
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
             setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
@@ -754,12 +793,18 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         [statusOptions, ticket.status_id],
     );
 
+    /**
+     * One transaction writes the resolution and the close, so the TICKET_CLOSED event can name the
+     * comment it was written with: that pairing is what makes the close email carry this
+     * resolution's files, inline images and one-off Cc/Bcc — and only this one's.
+     */
     const addResolutionComment = useCallback(async (
         resolution: string,
         suppression: TicketNotificationSuppressionValue,
         isInternal: boolean = false,
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: NativeComposerAudience | null,
+        statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -782,6 +827,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         // subscriber's closes_ticket handling.
                         emailRecipients,
                         audienceId,
+                        statusAfterPosting ?? null,
                     );
                     if (isReturnedActionError(result)) {
                         throw result;
@@ -3171,75 +3217,80 @@ const handleClose = () => {
         }
 
         setIsSubmittingResolutionClose(true);
-        let resolutionSaved = false;
-        // Fires onSaved: the resolution comment is durable, or the status write
-        // landed on the no-comment path. Either way the list row is stale.
+        // Fires onSaved: the resolution and the close commit together, so the list row is stale
+        // exactly when that one write landed.
         let ticketChanged = false;
         try {
             // A resolution is optional; an empty editor must not insert a blank
             // comment, so the close runs on its own.
-            if (hasEditorContent(contentBlocks)) {
-                const resolutionAdded = await addResolutionComment(
-                    JSON.stringify(contentBlocks),
-                    suppression,
-                    isInternal,
-                    emailRecipients,
-                    audienceId,
-                );
-                if (!resolutionAdded) {
-                    return false;
-                }
-                resolutionSaved = true;
-                ticketChanged = true;
-            }
+            const pendingResolution: PendingResolutionClose | null = hasEditorContent(contentBlocks)
+                ? { content: JSON.stringify(contentBlocks), suppression, isInternal, emailRecipients, audienceId }
+                : null;
 
-            // Any comment is already durable at this point. Close this dialog
-            // so a failed or blocked status write cannot accidentally create a
-            // duplicate resolution on resubmit.
-            setIsResolutionCloseDialogOpen(false);
-
+            // Checked before anything is written: a blocked close now leaves no resolution behind,
+            // and the override re-submits the resolution with it.
             try {
                 const check = await checkTicketClosure(ticket.ticket_id, statusId);
                 if (check.wouldClose && !check.allowed) {
                     setCloseOverrideReason('');
+                    setIsResolutionCloseDialogOpen(false);
                     setCloseBlockedDialog({
                         isOpen: true,
                         statusId,
                         failures: check.failures,
                         canOverride: check.canOverride,
                         suppression: suppression.suppressContactNotifications ? suppression : null,
+                        resolution: pendingResolution,
                     });
                     return true;
                 }
             } catch (checkError) {
                 // Fall through to the write; the server still enforces.
-                console.error('Close rules check failed after adding resolution:', checkError);
+                console.error('Close rules check failed before the resolution write:', checkError);
             }
 
-            // Any resolution comment is durable; ask about bundle propagation
-            // before the status write. Cancelling leaves the ticket open (the
-            // comment stays, as before).
+            // Nothing is written yet; cancelling the propagation choice leaves the ticket open
+            // with the typed resolution still in the dialog.
             const propagationDecision = await confirmBundlePropagation(statusId);
             if (!propagationDecision.proceed) {
-                return resolutionSaved;
+                return false;
             }
             setIsSubmittingBundlePropagation(true);
 
-            const result = await runWithPendingLiveFields(
+            const closed = await runWithPendingLiveFields(
                 ['status_id', 'response_state'],
-                () => updateTicketWithCache(
-                    ticket.ticket_id!,
-                    { status_id: statusId },
-                    {
-                        ...(suppression.suppressContactNotifications ? suppression : {}),
-                        propagateToChildren: propagationDecision.propagateToChildren,
-                    },
-                ),
+                async () => {
+                    if (!pendingResolution) {
+                        const result = await updateTicketWithCache(
+                            ticket.ticket_id!,
+                            { status_id: statusId },
+                            {
+                                ...(suppression.suppressContactNotifications ? suppression : {}),
+                                propagateToChildren: propagationDecision.propagateToChildren,
+                            },
+                        );
+                        if (isReturnedActionError(result)) {
+                            throw result;
+                        }
+                        return true;
+                    }
+                    // One transaction: the resolution, the close, and a TICKET_CLOSED event that
+                    // names this comment as the one it carries.
+                    return addResolutionComment(
+                        pendingResolution.content,
+                        pendingResolution.suppression,
+                        pendingResolution.isInternal,
+                        pendingResolution.emailRecipients,
+                        pendingResolution.audienceId,
+                        { statusId, propagateToChildren: propagationDecision.propagateToChildren },
+                    );
+                },
             );
-            if (isReturnedActionError(result)) {
-                throw result;
+            if (!closed) {
+                return false;
             }
             ticketChanged = true;
+            setIsResolutionCloseDialogOpen(false);
 
             setTicket((previousTicket) => ({
                 ...previousTicket,
@@ -3253,11 +3304,9 @@ const handleClose = () => {
             return true;
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
-            return resolutionSaved;
+            return false;
         } finally {
-            // The resolution comment is durable once saved, even when the status
-            // write was blocked, cancelled or failed, so the list row is stale
-            // in every such case. Single call covers all exits.
+            // Nothing persists unless that single write landed, so one call covers every exit.
             if (ticketChanged) {
                 onSaved?.();
             }

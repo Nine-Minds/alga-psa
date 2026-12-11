@@ -76,7 +76,7 @@ const TIME_ROWS = [{
   technician_name: 'Alex Doe',
 }];
 
-function rowsFor(table: string, criteria: unknown, ticketIds: string[]): unknown[] {
+function rowsFor(table: string, criteria: unknown, ticketIds: string[], commentIds: string[]): unknown[] {
   const where = (criteria ?? {}) as Record<string, unknown>;
   if (table === 'tickets as t') {
     const where = (criteria ?? {}) as Record<string, unknown>;
@@ -91,7 +91,13 @@ function rowsFor(table: string, criteria: unknown, ticketIds: string[]): unknown
   if (table === 'time_entries as te') return TIME_ROWS.filter((row) => ticketIds.includes(row.ticket_id));
   if (table === 'co_managed_seat_assignments as sa') return state.seats;
   if (table === 'comments') {
-    // `.where('is_internal', false)` is the close handler asking for the client-visible resolution.
+    // Two different reads. `whereIn('comment_id', …)` is the close handler asking for the comments
+    // THIS close wrote, in created order; the others are the fallback to the resolution already on
+    // the ticket, where `.where('is_internal', false)` asks for the client-visible one.
+    if (commentIds.length > 0) {
+      return [state.clientVisibleResolution, state.resolution]
+        .filter((row): row is Record<string, unknown> => !!row && commentIds.includes(String(row.comment_id)));
+    }
     if (where.is_internal === false) return state.clientVisibleResolution ? [state.clientVisibleResolution] : [];
     return state.resolution ? [state.resolution] : [];
   }
@@ -104,7 +110,8 @@ function rowsFor(table: string, criteria: unknown, ticketIds: string[]): unknown
 function makeBuilder(table: string) {
   let criteria: unknown = {};
   let ticketIds: string[] = [];
-  const rows = () => rowsFor(table, criteria, ticketIds);
+  let commentIds: string[] = [];
+  const rows = () => rowsFor(table, criteria, ticketIds, commentIds);
   const builder: any = {
     select: () => builder,
     where: (added: unknown, value?: unknown) => {
@@ -113,11 +120,13 @@ function makeBuilder(table: string) {
         : { ...(criteria as object), ...(added as object) };
       return builder;
     },
-    whereIn: (_column: string, ids: string[]) => {
-      ticketIds = ids;
+    whereIn: (column: string, ids: string[]) => {
+      if (column === 'comment_id') commentIds = ids;
+      else ticketIds = ids;
       return builder;
     },
     whereNot: () => builder,
+    whereNull: () => builder,
     andWhere: () => builder,
     // The builder is itself thenable, so it works both when awaited directly
     // and when knex-style terminators are chained after it.
@@ -178,7 +187,11 @@ let handleTicketAssigned: (event: any) => Promise<void>;
 // Portal link building validates the tenant is a UUID, so the fixture uses one.
 const TENANT = '11111111-1111-4111-8111-111111111111';
 
-function closedEvent(): any {
+// Comment ids are uuids in the payload: the close handler reads them straight into a uuid column.
+const INTERNAL_RESOLUTION_ID = '33333333-3333-4333-8333-333333333331';
+const CLIENT_RESOLUTION_ID = '33333333-3333-4333-8333-333333333332';
+
+function closedEvent(closingCommentIds?: string[]): any {
   return {
     id: 'event-1',
     eventType: 'TICKET_CLOSED',
@@ -186,6 +199,7 @@ function closedEvent(): any {
       tenantId: TENANT,
       ticketId: 'ticket-master',
       suppressInternalNotifications: true,
+      ...(closingCommentIds ? { closingCommentIds } : {}),
     },
   };
 }
@@ -299,23 +313,51 @@ describe('ticket closed details and team assignment email delivery', () => {
       user_id: 'seat-user', email: 'seat@example.com', assignment_state: 'active',
       arrangement_id: 'arrangement-1', arrangement_state: 'active', client_id: 'another-client',
     }];
-    state.resolution = { comment_id: 'internal-resolution', is_internal: true, note: 'Internal only diagnosis', metadata: {} };
+    // Both notes were written by this close, so both are named on its event.
+    state.resolution = { comment_id: INTERNAL_RESOLUTION_ID, is_internal: true, note: 'Internal only diagnosis', metadata: {} };
     state.clientVisibleResolution = {
-      comment_id: 'client-resolution', is_internal: false, note: 'Replaced the fuser unit',
+      comment_id: CLIENT_RESOLUTION_ID, is_internal: false, note: 'Replaced the fuser unit',
       metadata: { closes_ticket: true, email_recipients: { bcc: [{ email: 'seat@example.com' }] } },
     };
 
-    await handleTicketClosed({ id: 'event-swap', eventType: 'TICKET_CLOSED', payload: { tenantId: TENANT, ticketId: 'ticket-master' } });
+    await handleTicketClosed({
+      id: 'event-swap',
+      eventType: 'TICKET_CLOSED',
+      payload: {
+        tenantId: TENANT, ticketId: 'ticket-master',
+        closingCommentIds: [CLIENT_RESOLUTION_ID, INTERNAL_RESOLUTION_ID],
+      },
+    });
 
     const seat = state.sends.find((send) => send.to === 'seat@example.com');
     const staff = state.sends.find((send) => send.to === 'lead@example.com');
     const requester = state.sends.find((send) => send.to === 'requester@example.com');
-    expect(seat.quotedComment).toEqual({ ticketId: 'ticket-master', commentId: 'client-resolution', contextTarget: 'ticket.resolution' });
+    expect(seat.quotedComment).toEqual({ ticketId: 'ticket-master', commentId: CLIENT_RESOLUTION_ID, contextTarget: 'ticket.resolution' });
     expect(seat.context.ticket.resolution).toContain('Replaced the fuser unit');
     expect(seat.context.ticket.resolution).not.toContain('Internal only diagnosis');
-    expect(requester.quotedComment.commentId).toBe('client-resolution');
-    expect(staff.quotedComment.commentId).toBe('internal-resolution');
+    expect(requester.quotedComment.commentId).toBe(CLIENT_RESOLUTION_ID);
+    expect(staff.quotedComment.commentId).toBe(INTERNAL_RESOLUTION_ID);
     expect(staff.context.ticket.resolution).toContain('Internal only diagnosis');
+  });
+
+  // An internal-only close must not reach back to a public resolution that was posted (and
+  // emailed) earlier: its text is kept where it is safe to show, its files are not sent again.
+  it('keeps an earlier public resolution unquoted when this close wrote only an internal note', async () => {
+    state.assignee = { assigned_to: 'lead', assigned_to_name: 'Team Lead', assigned_to_email: 'lead@example.com' };
+    state.resolution = { comment_id: INTERNAL_RESOLUTION_ID, is_internal: true, note: 'Internal only diagnosis', metadata: {} };
+    state.clientVisibleResolution = {
+      comment_id: CLIENT_RESOLUTION_ID, is_internal: false, note: 'Replaced the fuser unit',
+      metadata: { closes_ticket: true, email_recipients: { bcc: [{ email: 'copied@example.com' }] } },
+    };
+
+    await handleTicketClosed(closedEvent([INTERNAL_RESOLUTION_ID]));
+
+    const requester = state.sends.find((send) => send.to === 'requester@example.com');
+    expect(requester.quotedComment).toBeUndefined();
+    expect(requester.attachments ?? []).toEqual([]);
+    // The earlier resolution's own copied recipients belong to its own email, not to this close.
+    expect(requester.bcc ?? []).toEqual([]);
+    expect(requester.context.ticket.resolution).toContain('Replaced the fuser unit');
   });
 
   it('formats a split out-of-scope seat recipient in their own locale and applies the client projection', async () => {
@@ -325,13 +367,13 @@ describe('ticket closed details and team assignment email delivery', () => {
       arrangement_id: 'arrangement-1', arrangement_state: 'active', client_id: 'another-client',
     }];
     state.resolution = {
-      comment_id: 'resolution-1',
+      comment_id: CLIENT_RESOLUTION_ID,
       is_internal: false,
       note: 'Resolved',
       metadata: { closes_ticket: true, email_recipients: { bcc: [{ email: 'seat@example.com' }] } },
     };
 
-    await handleTicketClosed(closedEvent());
+    await handleTicketClosed(closedEvent([CLIENT_RESOLUTION_ID]));
 
     const requester = state.sends.find((send) => send.to === 'requester@example.com');
     const seat = state.sends.find((send) => send.to === 'seat@example.com');

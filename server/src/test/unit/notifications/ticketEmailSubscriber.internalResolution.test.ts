@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ticketEmailSubscriberTestHarness } from '../../../lib/eventBus/subscribers/ticketEmailSubscriber';
+import { stripTicketImagesFromHtml } from '../../../lib/eventBus/subscribers/ticketCommentInlineImageEmail';
 
 const { resolveCloseEmailResolutions } = ticketEmailSubscriberTestHarness;
 
@@ -82,10 +83,24 @@ describe('ticket closed email resolution visibility', () => {
 
     // Contact, bundle child requester and external watcher mails all spread
     // baseTicketContext, so the client-safe body has to be the default. Each body reaches its
-    // context through its own inline-image rewrite, so the images arrive with it.
+    // context through its own rendering: the comment this close wrote gets its inline images,
+    // one it did not write keeps the text alone.
     expect(source).toContain('resolution: externalResolution.html');
     expect(source).toContain('resolution: internalResolution.html');
-    expect(source).toContain('await resolutionImages(internalResolutionHtml, latestResolutionComment?.comment_id)');
-    expect(source).toContain("await resolutionCommentQuery().where('is_internal', false).first()");
+    expect(source).toContain('await resolutionImages(html, paired.comment_id)');
+    expect(source).toContain('stripTicketImagesFromHtml(html)');
+  });
+
+  // A resolution this close did not write keeps its text in the Resolution box, but its images
+  // were never inlined: an authenticated `/api/documents/view/...` source would render as a
+  // broken image for every recipient outside the app.
+  it('keeps the text and drops the images of a body nothing inlined', () => {
+    const body = `<p>${CLIENT_BODY}</p><figure><img src="/api/documents/view/file-1" alt="photo" /></figure>`;
+
+    const stripped = stripTicketImagesFromHtml(body);
+
+    expect(stripped).toContain(CLIENT_BODY);
+    expect(stripped).not.toContain('<img');
+    expect(stripped).not.toContain('/api/documents/view/');
   });
 });
