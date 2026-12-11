@@ -26,12 +26,13 @@ function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant:
  * allows takes longer than that on a worker pod, and a workflow terminated
  * mid-activity leaves the activity running and its `jobs` row stuck in
  * `processing` with no reconciler. A handler that declares a longer
- * `timeoutMs` gets it; nothing gets less than the hour that was here before.
+ * `timeoutMs` gets it; a separate `workflowExecutionTimeoutMs` can cover
+ * activity retries without extending CE expiry. Nothing gets less than an hour.
  */
 const DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MS = 60 * 60 * 1000;
 
 function workflowExecutionTimeout(handler: JobHandlerConfig<any> | undefined): Duration {
-  const declared = handler?.timeoutMs ?? 0;
+  const declared = Math.max(handler?.timeoutMs ?? 0, handler?.workflowExecutionTimeoutMs ?? 0);
   return declared > DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MS
     ? `${declared}ms`
     : `${DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MS}ms`;

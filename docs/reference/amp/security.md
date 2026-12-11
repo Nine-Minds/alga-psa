@@ -32,8 +32,8 @@ configure them:
 | Expanded package size | 1 GiB |
 | Attachment size | 100 MiB |
 | ZIP entry count | 50,000 |
-| Rows per entity table | 500,000 |
-| Rows per package (all entity tables) | 2,000,000 |
+| Rows per entity table | 5,000,000 |
+| Rows per package (all entity tables) | 20,000,000 |
 | Text value length | 64 KiB |
 | `extension_json` / `value_json` size and depth | 16 KiB, depth 8 |
 | Opaque identifier length | 256 bytes |
@@ -115,3 +115,7 @@ storage recovery/retention remains enabled as housekeeping. Completion does not 
 After reviewing records, users, workflows and new connections, an installation operator can release
 this specific suspension through the existing `resumeTenant` mechanism. No import command activates
 users or clears another suspension reason.
+
+Workspace export retains a separate 500,000-row per-entity memory bound. Stored
+imports also obey the configured storage upload limit (500 MiB by default);
+the AMP format package limit remains 1 GiB.

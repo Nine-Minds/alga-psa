@@ -207,6 +207,9 @@ RUN cd /app/ee/temporal-workflows && node scripts/verify-oauth-runtime.mjs
 # thread must be able to reach the connector sources this image carries. Both
 # fail the build here rather than a tenant's import.
 RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationApplyHandler.js'); if (typeof m.handleMigrationApplyJob !== 'function') throw new Error('migration apply handler runtime export is missing')"
+COPY ee/temporal-workflows/scripts/verify-migration-build.mjs /app/ee/temporal-workflows/scripts/verify-migration-build.mjs
+RUN cd /app/ee/temporal-workflows && node scripts/verify-migration-build.mjs
 
 RUN cd /app/ee/temporal-workflows && node scripts/verify-conversion-worker.mjs
 
@@ -301,6 +304,9 @@ RUN cd /app/ee/temporal-workflows && node scripts/verify-oauth-runtime.mjs
 # thread must be able to reach the connector sources this image carries. Both
 # fail the build here rather than a tenant's import.
 RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationPrepareHandler.js'); if (typeof m.handleMigrationPrepareJob !== 'function') throw new Error('migration prepare handler runtime export is missing')"
+RUN cd /app/ee/temporal-workflows && node --input-type=module -e "const m = await import('./dist/packages/jobs/src/lib/handlers/migrationApplyHandler.js'); if (typeof m.handleMigrationApplyJob !== 'function') throw new Error('migration apply handler runtime export is missing')"
+COPY ee/temporal-workflows/scripts/verify-migration-build.mjs /app/ee/temporal-workflows/scripts/verify-migration-build.mjs
+RUN cd /app/ee/temporal-workflows && node scripts/verify-migration-build.mjs
 
 RUN cd /app/ee/temporal-workflows && node scripts/verify-conversion-worker.mjs
 

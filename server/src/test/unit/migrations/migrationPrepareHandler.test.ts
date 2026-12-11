@@ -18,9 +18,14 @@ const hoisted = vi.hoisted(() => ({
   scheduled: [] as Array<[string, Record<string, unknown>]>,
   deferred: [] as Array<[string, Record<string, unknown>, Date]>,
   runConversionTask: vi.fn(),
+  stage: vi.fn(),
   uploadStream: vi.fn(async () => ({ file_id: 'package-file-1' })),
   workDirectories: [] as string[],
 }));
+
+vi.mock('@alga-psa/jobs/lib/migrations/MigrationStager', () => ({ MigrationStager: class {
+  stage = hoisted.stage;
+} }));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -46,9 +51,9 @@ vi.mock('@alga-psa/db', () => ({
           // ... and only when the liveness clause holds: a `converting` job
           // stamped inside the stale window belongs to a live attempt.
           for (const [sql, bindings] of state.raws) {
-            if (!sql.includes("state <> 'converting'")) continue;
+            if (!sql.includes("state NOT IN")) continue;
             const stamp = hoisted.job.updated_at;
-            const live = hoisted.job.state === 'converting'
+            const live = ['converting', 'inspecting'].includes(String(hoisted.job.state))
               && !(stamp instanceof Date && stamp.getTime() <= (bindings[0] as Date).getTime());
             if (live) return 0;
           }
@@ -164,13 +169,14 @@ describe('migration_prepare', () => {
     hoisted.workDirectories.length = 0;
     hoisted.uploadStream.mockClear();
     hoisted.runConversionTask.mockReset();
+    hoisted.stage.mockReset().mockResolvedValue({ rejected: false, stagedCounts: { organizations: 2, tickets: 5 } });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('converts an uploaded ConnectWise set, stores the package and hands staging its checksum', async () => {
+  it('converts, stores and stages natively from the same local package', async () => {
     hoisted.job = connectWiseJob('uploaded');
     hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
 
@@ -192,15 +198,38 @@ describe('migration_prepare', () => {
     // The connector's identities are namespaced by the source account.
     expect(task.namespace).toContain('account:default');
 
-    const [name, payload] = hoisted.scheduled[0];
-    expect(name).toBe('migration_stage');
-    expect(payload).toMatchObject({ tenantId: 'tenant-1', migrationJobId: 'job-1' });
-    // The digest staging will re-read is the one this package was validated at.
-    expect(payload.packageSha256).toBe(hoisted.updates[1].update.package_sha256);
-    expect(String(payload.packageSha256)).toHaveLength(64);
+    expect(hoisted.scheduled).toEqual([]);
+    expect(hoisted.stage).toHaveBeenCalledWith('job-1', task.outputPath, expect.objectContaining({ valid: true, rowCounts: VALID_VALIDATION.rowCounts }));
+    expect(String(hoisted.updates[1].update.package_sha256)).toHaveLength(64);
     expect(hoisted.updates[1].update.source_file_id).toBe('package-file-1');
     // FR14: nothing is left behind.
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
+  });
+
+  it('T018 records package_too_large when storage policy refuses the converted artifact', async () => {
+    hoisted.job = connectWiseJob('uploaded');
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    const { validateSystemArtifact } = await import('@alga-psa/storage/config/storage');
+    vi.mocked(validateSystemArtifact).mockRejectedValueOnce(new Error('Storage size limit exceeded'));
+    await runPrepare();
+    expect(hoisted.job).toMatchObject({ state: 'failed', failure_code: 'package_too_large' });
+    expect(hoisted.uploadStream).not.toHaveBeenCalled();
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it.each(['converting', 'inspecting'])('reclaims a stale %s preparation for native staging', async state => {
+    hoisted.job = { ...connectWiseJob(state), updated_at: new Date(Date.now() - 6 * 60_000) };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    expect(hoisted.stage).toHaveBeenCalledTimes(1);
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('leaves a live inspecting attempt alone', async () => {
+    hoisted.job = { ...connectWiseJob('inspecting'), updated_at: new Date() };
+    await runPrepare();
+    expect(hoisted.runConversionTask).not.toHaveBeenCalled();
+    expect(hoisted.stage).not.toHaveBeenCalled();
   });
 
   it('persists the conversion notes of an accepted package, bounded, with their true count', async () => {
@@ -219,7 +248,7 @@ describe('migration_prepare', () => {
     // The package is good and goes on to staging; the notes travel with the job
     // so the operator reads them before anything is applied.
     expect(hoisted.updates.at(-1)!.update.state).toBe('inspecting');
-    expect(hoisted.scheduled).toHaveLength(1);
+    expect(hoisted.stage).toHaveBeenCalledTimes(1);
     const report = hoisted.reports.find((row) => row.report_type === 'conversion');
     expect(report).toBeDefined();
     const summary = JSON.parse(String(report!.summary));
@@ -271,7 +300,7 @@ describe('migration_prepare', () => {
 
     expect(hoisted.updates[0].update).toMatchObject({ state: 'converting' });
     expect(hoisted.updates.at(-1)?.update.state).toBe('inspecting');
-    expect(hoisted.scheduled).toHaveLength(1);
+    expect(hoisted.stage).toHaveBeenCalledTimes(1);
   });
 
   it('restarts a crashed attempt from the stored source files', async () => {
@@ -283,7 +312,7 @@ describe('migration_prepare', () => {
 
     expect(hoisted.updates[0].update).toMatchObject({ state: 'converting', failure_code: null, failure_diagnostics: null });
     expect(hoisted.updates.at(-1)?.update.state).toBe('inspecting');
-    expect(hoisted.scheduled).toHaveLength(1);
+    expect(hoisted.stage).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a package the validator refuses, persisting its findings', async () => {

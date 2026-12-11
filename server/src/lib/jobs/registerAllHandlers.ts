@@ -19,13 +19,12 @@ import {
   GENERATE_DOCUMENT_PREVIEWS_JOB,
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import {
   handleMigrationPrepareJob,
   MigrationPrepareJobData,
 } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
-import { handleMigrationStageJob, MigrationStageJobData } from './handlers/migrationStageHandler';
-import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -508,22 +507,6 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
-  // Staging a validated package into Postgres. Separate from preparation so
-  // Enterprise can convert in the Temporal worker and still stage against the
-  // server's database graph; the validation result it trusts is bound to the
-  // package checksum.
-  JobHandlerRegistry.register<MigrationStageJobData & BaseJobData>(
-    {
-      name: MIGRATION_STAGE_JOB,
-      handler: async (jobId, data) => {
-        await handleMigrationStageJob(jobId, data);
-      },
-      retry: { maxAttempts: 3 },
-      timeoutMs: 1800000, // 30 minutes for a large package's batched inserts
-    },
-    registerOpts
-  );
-
   // AMP migration apply handler. Retries are safe by construction: the
   // identity ledger skips every record already applied under its source key.
   JobHandlerRegistry.register<MigrationApplyJobData & BaseJobData>(
@@ -533,7 +516,8 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 3600000, // 1 hour for large packages
+      timeoutMs: 60 * 60 * 1000, // preserve the Community pg-boss expiry
+      workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
   );

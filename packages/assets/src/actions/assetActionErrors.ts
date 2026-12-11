@@ -1,3 +1,5 @@
+import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
+export { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
 import {
   actionError,
   actionErrorFromValidationIssue,
@@ -7,8 +9,8 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-export const ASSET_CONTACT_UNAVAILABLE_MESSAGE = 'Selected contact is not available for this client';
-export const ASSET_VENDOR_UNAVAILABLE_MESSAGE = 'Selected vendor is not available for this tenant';
+
+
 /** FR-E4: a shared-workspace member has users, not a single assignee. */
 export const ASSET_WORKSPACE_MEMBER_MESSAGE = 'This asset belongs to a shared workspace and cannot have a single assignee';
 

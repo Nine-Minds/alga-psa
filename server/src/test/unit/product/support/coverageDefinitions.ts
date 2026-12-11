@@ -270,6 +270,11 @@ export const isOpaqueFile = (file: string): boolean => {
 
 export interface Analysis { analyzed: AnalyzedEntry[]; analyzer: Analyzer }
 
+// These public database helpers moved out of a server-action module so workers
+// can load them. Audit their bodies directly: db remains opaque to callers, but
+// moving an unchecked read into a library must not erase its recorded S20 gap.
+const AUDITED_LIBRARY_FILES = new Set(['packages/db/src/lib/getUserWithRolesCore.ts']);
+
 /** Entries sorted by file, then export, so every list and message is in one stable order. */
 export function analyzeFiles(program: Program, files: string[]): Analysis {
   const analyzer = createAnalyzer({
@@ -278,7 +283,10 @@ export function analyzeFiles(program: Program, files: string[]): Analysis {
     opaqueFile: isOpaqueFile,
   });
   const entries: Entry[] = [];
-  for (const file of files) entries.push(...findEntries(program.source(file), relativeToRepository(file)));
+  for (const file of files) {
+    const relative = relativeToRepository(file);
+    entries.push(...findEntries(program.source(file), relative, AUDITED_LIBRARY_FILES.has(relative)));
+  }
   const analyzed = withoutControllerDelegates(entries, analyzer)
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.export < b.export ? -1 : a.export > b.export ? 1 : 0))
     .map((entry) => ({ entry, summary: analyzer.summarize(entry.unit) }));
@@ -300,7 +308,7 @@ export function readCoverageViolations(analyzed: AnalyzedEntry[]): AnalyzedEntry
 
 /** Permission coverage: touches a tenant table and reaches no permission check. */
 export function permissionCoverageViolations(analyzed: AnalyzedEntry[]): AnalyzedEntry[] {
-  return analyzed.filter(({ entry, summary }) => entry.kind === 'server-action' && summary.touches.size > 0 && !reachesAny(summary, new Set(), isPermissionCheck));
+  return analyzed.filter(({ entry, summary }) => (entry.kind === 'server-action' || entry.kind === 'library-function') && summary.touches.size > 0 && !reachesAny(summary, new Set(), isPermissionCheck));
 }
 
 // ---------------------------------------------------------------------------------------------
