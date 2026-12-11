@@ -364,6 +364,54 @@ dialog's `error.message`).
 
 ---
 
+## 0e. Fourth code-review round (AE–AI)
+
+Found by the review of the AA–AD implementation; these win over anything above.
+
+**AE. The claim never carried the call's ring time, so suppression stopped after five minutes.**
+Items B and M say a claim is matched to its call by `provider_call_id` when the provider can give
+the card one, and otherwise by number plus `|ring_at − started_at| ≤ 5 min`. 3CX can never take the
+exact path (its ledger id is a hash of the finished call) and a softphone-link claim has no
+provider at all, so for them the window is the only route — and nothing populated `ringAt`:
+`buildQuickCallHref` had no parameter for it, so `openCallTicketClaim` stored `now`, the moment the
+screen opened. A technician clicking "New ticket" seven minutes into a call, or writing it from the
+wrap-up card item D keeps alive for ten, therefore got the automatic ticket *and* their own — notes
+and time on one, the call record and its interaction on the other. The card now passes
+`entry.receivedAt`, the route reads it back through `parseQuickCallRingAt` (bounded: clock skew
+ahead, a stored card's lifetime behind), the candidate picker carries it through a pick, and the
+form falls back to the stored card's ring time for a link that arrived without one. The window is
+clock-skew tolerance again, not a deadline for the technician.
+
+**AF. A claim's party was taken from the browser unchecked.** Ingestion files the call — and the
+interaction it creates — on the claim's contact and client with no acting user left to ask, so
+`openQuickCallClaim` writing the ids it was handed skipped the read scope item F requires (the card
+action already honoured it). A save that re-uses an existing ticket never reaches `addTicket`'s own
+create guard either. Both now resolve the party through `authorizeCallParty`
+(`server/src/lib/telephony/callPartyScope.ts`, shared with the card action): absent or unreadable
+is refused in the technician's language, and a contact brings its own client so a mixed pair cannot
+smuggle one in.
+
+**AG. A retry filed the notes twice.** After a failed time or close step the claim carries the
+ticket the attempt just made, which is indistinguishable from adopting the automatic one — so the
+notes went up as a comment again, beneath the description they had already seeded. The save now
+takes the steps the earlier attempt reported finishing and re-runs only what is left, which is what
+item C promised.
+
+**AH. Two privacy leaks in the card's own state.** The discard-notes confirmation lives in the
+card's body, which a collapsed card hides, so the second click of the header's X dropped typed
+notes with nothing shown or announced; asking now opens the card. And stored cards — caller names
+and notes — were cleared only on the socket's `unauthorized`, leaving them under the previous
+user's key for up to twelve hours after an ordinary sign-out (item E says sign-out/identity
+change): an unauthenticated session now forgets them, and whoever mounts the card surface sweeps
+every stored list that is not its own.
+
+**AI. Two smaller agreements.** `attachClaimTicketToCall` re-pointed the call's interaction with no
+`whereNull` guard where the automatic path has one, so an interaction a human had filed elsewhere
+could be dragged back; both paths now agree. The dead `currentIncomingCallEntry` view and the
+`resolveTicketCallPhone` wrapper (test-only callers) are gone.
+
+---
+
 ## Out of scope
 
 New phone providers; answering calls from AlgaPSA where the PBX has no API for it (Yeastar); call
