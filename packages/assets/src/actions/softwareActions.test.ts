@@ -15,6 +15,8 @@ const h = vi.hoisted(() => {
     catalogUpdates: [] as any[],
     /** Per-record kernel decision for asset:update, independent of coarse RBAC. */
     updateAllowed: true,
+    /** Whether the catalog row an edit names still exists in the tenant. */
+    catalogEntryExists: true,
     syncCalls: [] as any[],
   };
 
@@ -22,6 +24,7 @@ const h = vi.hoisted(() => {
   // awaiting it resolves to the queued result for that query kind.
   function makeBuilder(table: string) {
     const record: { kind: 'client' | 'count' | 'rows' } = { kind: 'rows' };
+    const where: Record<string, unknown> = {};
     const builder: any = new Proxy(function () {}, {
       get(_t, prop: string) {
         if (prop === 'then') {
@@ -29,9 +32,15 @@ const h = vi.hoisted(() => {
         }
         return (...args: unknown[]) => {
           calls.push({ table, method: prop, args });
+          if (prop === 'where' && args[0] && typeof args[0] === 'object') Object.assign(where, args[0]);
           if (prop === 'first') {
             if (table === 'assets') return Promise.resolve(state.assetExists ? { asset_id: 'asset-1', client_id: state.assetClientId } : undefined);
             if (table === 'clients') return Promise.resolve(state.clientExists ? { client_id: 'x' } : undefined);
+            // An edit looks its catalog row up by the id it was given; the
+            // fleet-wide search counts the same table without one.
+            if (table === 'software_catalog' && where.software_id !== undefined) {
+              return Promise.resolve(state.catalogEntryExists ? { software_id: where.software_id } : undefined);
+            }
             return Promise.resolve(state.countRow);
           }
           if (prop === 'update') {
@@ -394,6 +403,7 @@ describe('fleet search and software catalog mutation authorization', () => {
  */
 describe('asset software writes', () => {
   const ASSET = 'a1000000-0000-4000-8000-0000000000a1';
+  const SOFTWARE_ID = '50f70000-0000-4000-8000-0000000000f7';
 
   beforeEach(() => {
     h.calls.length = 0;
@@ -407,6 +417,7 @@ describe('asset software writes', () => {
     h.state.rows = [];
     h.state.catalogUpdates = [];
     h.state.syncCalls = [];
+    h.state.catalogEntryExists = true;
     vi.mocked(hasPermission).mockClear();
   });
 
@@ -417,7 +428,7 @@ describe('asset software writes', () => {
     const results = await Promise.all([
       replaceAssetSoftware(ASSET, [{ name: 'Slack' }]),
       upsertAssetSoftwareEntry(ASSET, { name: 'Slack' }),
-      markAssetSoftwareUninstalled(ASSET, 'sw1'),
+      markAssetSoftwareUninstalled(ASSET, SOFTWARE_ID),
     ]);
     expect(results.every((result: any) => result.permissionError?.includes('Permission denied'))).toBe(true);
     expect(vi.mocked(hasPermission).mock.calls.every((call) => call[1] === 'asset' && call[2] === 'update')).toBe(true);
@@ -440,7 +451,7 @@ describe('asset software writes', () => {
     const results = await Promise.all([
       replaceAssetSoftware(ASSET, [{ name: 'Slack' }]),
       upsertAssetSoftwareEntry(ASSET, { name: 'Slack' }),
-      markAssetSoftwareUninstalled(ASSET, 'sw1'),
+      markAssetSoftwareUninstalled(ASSET, SOFTWARE_ID),
     ]);
     expect(results.every((result: any) => result.permissionError?.includes('Cannot update assets'))).toBe(true);
     expect(h.state.syncCalls).toEqual([]);
@@ -474,9 +485,14 @@ describe('asset software writes', () => {
     expect(Object.keys(syncCall().items[0])).toEqual(['name']);
   });
 
-  it('normalizes a cleared version or install date to null', async () => {
-    await replaceAssetSoftware(ASSET, [{ name: 'Slack', version: '  ', install_date: '' }]);
-    expect(syncCall().items[0]).toEqual({ name: 'Slack', version: null, install_date: null });
+  it('normalizes a cleared version to null and rejects an install date that is not one', async () => {
+    await replaceAssetSoftware(ASSET, [{ name: 'Slack', version: '  ' }]);
+    expect(syncCall().items[0]).toEqual({ name: 'Slack', version: null });
+
+    // The same rule the REST route applies: a date column takes a calendar day
+    // or an explicit null, never an empty string.
+    const result: any = await replaceAssetSoftware(ASSET, [{ name: 'Slack', install_date: '' }]);
+    expect(result.actionError).toContain('install_date');
   });
 
   it('inserts a new install for a title the asset does not have', async () => {
@@ -507,8 +523,57 @@ describe('asset software writes', () => {
 
   it('rejects a name that normalizes to nothing instead of merging unrelated titles', async () => {
     const result: any = await upsertAssetSoftwareEntry(ASSET, { name: '???' });
-    expect(result.actionError ?? result.permissionError).toBeTruthy();
+    // Its own message: the name was typed, it just cannot key a catalog row.
+    expect(result.actionError).toContain("letters A-Z");
     expect(h.calls.some((call) => call.method === 'insert')).toBe(false);
+  });
+
+  /**
+   * An edit carries the catalog id, so the row it lands on is the row on
+   * screen. Re-deriving the identity from the title would miss every row a
+   * writer with a different normalizer created (the NinjaOne sync only
+   * lowercases) and install a duplicate beside it.
+   */
+  it('edits an existing install by its catalog id, without re-deriving the title', async () => {
+    h.state.countRow = { count: '1', is_current: true } as any;
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { software_id: SOFTWARE_ID, version: '14.40.3' });
+
+    expect(h.state.syncCalls.some((call: any) => call.kind === 'catalog')).toBe(false);
+    const lookup = h.calls.find((call) => call.table === 'software_catalog' && call.method === 'where');
+    expect(lookup?.args[0]).toEqual({ software_id: SOFTWARE_ID });
+    const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
+    expect(update?.data).toMatchObject({ version: '14.40.3' });
+    expect(result).toEqual({ software_id: SOFTWARE_ID, installed: false });
+  });
+
+  it('reports a catalog row that no longer exists instead of creating one', async () => {
+    h.state.catalogEntryExists = false;
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { software_id: SOFTWARE_ID, version: '1.0' });
+    expect(result.actionError).toContain('no longer exists');
+    expect(h.calls.some((call) => call.method === 'insert')).toBe(false);
+  });
+
+  it('rejects a malformed software_id in both writers that take one', async () => {
+    const results = await Promise.all([
+      upsertAssetSoftwareEntry(ASSET, { software_id: 'not-a-uuid', version: '1.0' }),
+      markAssetSoftwareUninstalled(ASSET, 'not-a-uuid'),
+    ]);
+    expect(results.every((result: any) => /software_id/.test(result.actionError ?? ''))).toBe(true);
+    expect(h.calls.some((call) => call.method === 'insert' || call.method === 'update')).toBe(false);
+  });
+
+  it('validates the whole replace list in the action, not only in the REST route', async () => {
+    const results = await Promise.all([
+      replaceAssetSoftware(ASSET, [{ name: 'Slack', install_date: 'yesterday' }]),
+      replaceAssetSoftware(ASSET, [{ name: 'Slack', size_bytes: -1 }]),
+      replaceAssetSoftware(ASSET, [{ name: '???' }]),
+      replaceAssetSoftware(ASSET, Array.from({ length: 5001 }, () => ({ name: 'Slack' }))),
+      replaceAssetSoftware(ASSET, 'everything' as any),
+    ]);
+
+    expect(results.every((result: any) => typeof result.actionError === 'string')).toBe(true);
+    expect((results[3] as any).actionError).toContain('5000');
+    expect(h.state.syncCalls).toEqual([]);
   });
 
   it('returns an error for an oversize field instead of letting the driver reject it', async () => {
@@ -518,7 +583,7 @@ describe('asset software writes', () => {
   });
 
   it('marks a title uninstalled instead of deleting the row', async () => {
-    const result: any = await markAssetSoftwareUninstalled(ASSET, 'sw1');
+    const result: any = await markAssetSoftwareUninstalled(ASSET, SOFTWARE_ID);
     const update = h.state.catalogUpdates.find((entry: any) => entry.table === 'asset_software');
     expect(update?.data).toEqual({ is_current: false, uninstalled_at: expect.any(Date) });
     expect(h.calls.some((call) => call.method === 'del' || call.method === 'delete')).toBe(false);

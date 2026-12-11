@@ -1799,6 +1799,7 @@
       },
       "errors": {
         "nameRequired": "Nazwa oprogramowania jest wymagana.",
+        "nameUnsupported": "Nazwa oprogramowania musi zawierać litery A-Z, cyfry, '.', '+' lub '-'.",
         "saveFailed": "Nie udało się zapisać tego wpisu oprogramowania."
       }
     },
@@ -1812,7 +1813,8 @@
       "removed": "Oprogramowanie oznaczone jako odinstalowane"
     },
     "errors": {
-      "removeFailed": "Nie udało się oznaczyć tego oprogramowania jako odinstalowanego."
+      "removeFailed": "Nie udało się oznaczyć tego oprogramowania jako odinstalowanego.",
+      "softwareNotFound": "Ten wpis oprogramowania już nie istnieje. Odśwież stronę i spróbuj ponownie."
     }
   },
   "alerts": {

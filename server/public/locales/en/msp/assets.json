@@ -1797,6 +1797,7 @@
       },
       "errors": {
         "nameRequired": "A software name is required.",
+        "nameUnsupported": "A software name must contain letters A-Z, digits, '.', '+' or '-'.",
         "saveFailed": "Could not save this software entry."
       }
     },
@@ -1810,7 +1811,8 @@
       "removed": "Software marked uninstalled"
     },
     "errors": {
-      "removeFailed": "Could not mark this software uninstalled."
+      "removeFailed": "Could not mark this software uninstalled.",
+      "softwareNotFound": "This software entry no longer exists. Please refresh and try again."
     }
   },
   "alerts": {

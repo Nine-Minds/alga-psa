@@ -214,7 +214,7 @@ describe('SoftwareInventoryTab write controls', () => {
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
-      name: 'Google Chrome', publisher: 'Google', version: null, install_date: null,
+      software_id: 's1', version: null, install_date: null,
     });
     expect(swrMutate).toHaveBeenCalledWith(['asset', 'a1', 'software-summary']);
   });
@@ -231,6 +231,36 @@ describe('SoftwareInventoryTab write controls', () => {
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', expect.objectContaining({ install_date: null }));
+  });
+
+  /**
+   * The identity an edit sends is the catalog id of the row on screen, never
+   * its title: a title an RMM sync normalized under its own rule (the NinjaOne
+   * sync only lowercases) would not be found again by name, and the edit would
+   * install a duplicate instead of changing the row.
+   */
+  it('edits a punctuated RMM-written title by its catalog id', async () => {
+    getAssetSoftware.mockResolvedValue(list([{
+      ...chrome,
+      software_id: 'ninja-sw-1',
+      name: 'Microsoft Visual C++ 2015-2022 Redistributable (x64)',
+      publisher: 'Microsoft Corporation',
+      version: '14.0.1',
+      category: 'application',
+    }]));
+    render(<SoftwareInventoryTab asset={rmmAsset} />);
+    await screen.findByText('Microsoft Visual C++ 2015-2022 Redistributable (x64)');
+    fireEvent.click(screen.getByText('Edit'));
+    await waitFor(() => expect(screen.getByText('Edit software')).toBeInTheDocument());
+
+    fireEvent.change(document.getElementById('asset-software-dialog-version')!, { target: { value: '14.40.3' } });
+    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
+      software_id: 'ninja-sw-1', version: '14.40.3', install_date: null,
+    });
+    // A category the catalog already holds stays as it is, so nothing tenant-wide changes.
+    expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
   });
 
   it('adds a title with the name and version the form collected', async () => {

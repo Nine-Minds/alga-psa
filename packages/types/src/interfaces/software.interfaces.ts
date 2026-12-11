@@ -197,14 +197,39 @@ export interface ReplaceAssetSoftwareResult {
   total_current: number;
 }
 
-/** One title added or edited on a single device from the Software tab. */
-export interface UpsertAssetSoftwareEntryParams {
-  name: string;
-  publisher?: string | null;
+/** What one device records about a title: omitted keeps the stored value, `null` clears it. */
+export interface AssetSoftwareEntryFields {
   version?: string | null;
   install_date?: string | null;
   size_bytes?: number | null;
 }
+
+/** A title added by title: `name` + `publisher` resolve (or create) its catalog row. */
+export interface AddAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  name: string;
+  publisher?: string | null;
+  software_id?: never;
+}
+
+/**
+ * A title the asset already has, edited by its catalog id.
+ *
+ * The id is the only safe identity for an existing row, because the
+ * `normalized_name` it was stored under depends on which writer created it:
+ * the shared RMM sync strips punctuation, the NinjaOne sync only lowercases.
+ * Re-deriving the identity from the displayed title would miss those rows and
+ * install a duplicate beside the one on screen.
+ */
+export interface EditAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  software_id: string;
+  name?: never;
+  publisher?: never;
+}
+
+/** One title added or edited on a single device from the Software tab. */
+export type UpsertAssetSoftwareEntryParams =
+  | AddAssetSoftwareEntryParams
+  | EditAssetSoftwareEntryParams;
 
 export interface UpsertAssetSoftwareEntryResult {
   software_id: string;

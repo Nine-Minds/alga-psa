@@ -265,6 +265,63 @@ describe('asset software writes against the database', () => {
     expect(await rowFor('Google Chrome')).toMatchObject({ version: '125.0', is_current: true });
   });
 
+  /**
+   * An existing install is edited by catalog id, so a row stored under another
+   * writer's `normalized_name` is still the row on screen. The NinjaOne sync
+   * lower-cases the title and keeps its punctuation, while the shared sync
+   * strips it, so an edit that re-derived the identity from the title would
+   * miss these rows and install a duplicate beside the one being edited.
+   */
+  it.each([
+    ['a NinjaOne-written punctuated title', 'Microsoft Visual C++ 2015-2022 Redistributable (x64)', 'microsoft visual c++ 2015-2022 redistributable (x64)', 'Microsoft Corporation'],
+    ['a title no normalizer can key', 'ソフトウェア', '', null],
+  ])('edits %s by its catalog id', async (_label, name, normalizedName, publisher) => {
+    const softwareId = randomUUID();
+    const firstSeen = new Date('2026-10-01T08:00:00.000Z');
+    await trx('software_catalog').insert({
+      tenant,
+      software_id: softwareId,
+      name,
+      normalized_name: normalizedName,
+      publisher,
+      category: 'application',
+      software_type: 'application',
+    });
+    await trx('asset_software').insert({
+      tenant,
+      asset_id: assetId,
+      software_id: softwareId,
+      version: '14.0.1',
+      first_seen_at: firstSeen,
+      last_seen_at: firstSeen,
+      is_current: true,
+    });
+
+    const edited: any = await upsertAssetSoftwareEntry(assetId, {
+      software_id: softwareId,
+      version: '14.40.3',
+      install_date: '2026-11-20',
+    });
+
+    expect(edited).toEqual({ software_id: softwareId, installed: false });
+    // No second catalog row and no second install: the row itself changed.
+    expect(await trx('software_catalog').where({ tenant })).toHaveLength(1);
+    const rows = await installs();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ software_id: softwareId, version: '14.40.3', is_current: true });
+    expect(installedDay(rows[0])).toBe('2026-11-20');
+    expect(rows[0].first_seen_at).toEqual(firstSeen);
+  });
+
+  it('refuses an edit naming a catalog row that is gone, or a malformed id', async () => {
+    const missing: any = await upsertAssetSoftwareEntry(assetId, { software_id: randomUUID(), version: '1.0' });
+    const malformed: any = await upsertAssetSoftwareEntry(assetId, { software_id: 'not-a-uuid', version: '1.0' });
+
+    expect(missing.actionError).toContain('no longer exists');
+    expect(malformed.actionError).toContain('software_id');
+    expect(await installs()).toEqual([]);
+  });
+
   it('marks one title uninstalled, keeps its history, and reinstalls it on the next upsert', async () => {
     await replaceAssetSoftware(assetId, [
       { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },

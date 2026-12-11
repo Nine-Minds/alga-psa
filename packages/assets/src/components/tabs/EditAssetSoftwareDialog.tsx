@@ -86,21 +86,33 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
     setIsSubmitting(false);
   }, [isOpen, mode, entry]);
 
-  const categoryOptions = useMemo(() => [
-    { value: UNCATEGORIZED, label: t('softwareInventoryTab.dialog.categories.none', { defaultValue: 'Uncategorized' }) },
-    { value: 'Browser', label: t('softwareInventoryTab.category.options.browser', { defaultValue: 'Browser' }) },
-    { value: 'Productivity', label: t('softwareInventoryTab.category.options.productivity', { defaultValue: 'Productivity' }) },
-    { value: 'Development', label: t('softwareInventoryTab.category.options.development', { defaultValue: 'Development' }) },
-    { value: 'Security', label: t('softwareInventoryTab.category.options.security', { defaultValue: 'Security' }) },
-    { value: 'Communication', label: t('softwareInventoryTab.dialog.categories.communication', { defaultValue: 'Communication' }) },
-    { value: 'Creative', label: t('softwareInventoryTab.dialog.categories.creative', { defaultValue: 'Creative' }) },
-    { value: 'Runtime', label: t('softwareInventoryTab.dialog.categories.runtime', { defaultValue: 'Runtime' }) },
-    { value: 'Driver', label: t('softwareInventoryTab.dialog.categories.driver', { defaultValue: 'Driver' }) },
-  ], [t]);
+  const categoryOptions = useMemo(() => {
+    const options = [
+      { value: UNCATEGORIZED, label: t('softwareInventoryTab.dialog.categories.none', { defaultValue: 'Uncategorized' }) },
+      { value: 'Browser', label: t('softwareInventoryTab.category.options.browser', { defaultValue: 'Browser' }) },
+      { value: 'Productivity', label: t('softwareInventoryTab.category.options.productivity', { defaultValue: 'Productivity' }) },
+      { value: 'Development', label: t('softwareInventoryTab.category.options.development', { defaultValue: 'Development' }) },
+      { value: 'Security', label: t('softwareInventoryTab.category.options.security', { defaultValue: 'Security' }) },
+      { value: 'Communication', label: t('softwareInventoryTab.dialog.categories.communication', { defaultValue: 'Communication' }) },
+      { value: 'Creative', label: t('softwareInventoryTab.dialog.categories.creative', { defaultValue: 'Creative' }) },
+      { value: 'Runtime', label: t('softwareInventoryTab.dialog.categories.runtime', { defaultValue: 'Runtime' }) },
+      { value: 'Driver', label: t('softwareInventoryTab.dialog.categories.driver', { defaultValue: 'Driver' }) },
+    ];
+    // Catalog rows an RMM sync created carry a category of its own
+    // ('application'), which is none of the above; offer it so the stored value
+    // is visible instead of an empty select.
+    const current = entry?.category;
+    if (current && !options.some((option) => option.value === current)) {
+      options.push({ value: current, label: current });
+    }
+    return options;
+  }, [entry?.category, t]);
 
   const submit = async () => {
+    // Only a new title needs a name here: an edit keeps the catalog identity it
+    // was opened with, which the tab sends as the catalog id.
     const trimmedName = (mode === 'edit' ? entry?.name ?? '' : name).trim();
-    if (!trimmedName) {
+    if (mode === 'add' && !trimmedName) {
       setError(t('softwareInventoryTab.dialog.errors.nameRequired', { defaultValue: 'A software name is required.' }));
       return;
     }

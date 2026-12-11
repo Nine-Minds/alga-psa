@@ -145,6 +145,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
         'msp/assets:softwareInventoryTab.dialog.errors.nameRequired',
       );
     }
+    if (message === 'Software name is unsupported') {
+      return actionError(
+        "A software name must contain letters A-Z, digits, '.', '+' or '-'.",
+        'msp/assets:softwareInventoryTab.dialog.errors.nameUnsupported',
+      );
+    }
+    if (message === 'Software not found') {
+      return actionError(
+        'This software entry no longer exists. Please refresh and try again.',
+        'msp/assets:softwareInventoryTab.errors.softwareNotFound',
+      );
+    }
     if (message === 'Client not found') {
       return actionError('Client not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.clientNotFound');
     }

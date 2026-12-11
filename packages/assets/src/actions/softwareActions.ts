@@ -36,10 +36,17 @@ import {
 import type { Knex } from 'knex';
 import {
   findOrCreateSoftwareCatalogEntry,
-  normalizeSoftwareName,
   syncAssetSoftwareList,
 } from '@alga-psa/shared/rmm/softwareInventory';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
+import {
+  isSoftwareId,
+  parseReplaceAssetSoftwareItems,
+  parseUpsertAssetSoftwareEntry,
+  SOFTWARE_ID_INVALID_MESSAGE,
+  SOFTWARE_NAME_REQUIRED_MESSAGE,
+  SOFTWARE_NAME_UNSUPPORTED_MESSAGE,
+} from '../lib/softwareWriteValidation';
 import {
   authorizeAssetsForAction,
   createAssetReadContext,
@@ -90,15 +97,15 @@ async function authorizeSoftwareAssetRead(
  * Write boundary for the software of one asset — the decision `updateAsset`
  * makes, in the caller's transaction: coarse asset:update, then the record's
  * read decision (a missing and an unreadable asset are both 'Asset not found'),
- * then the record's update decision. Returns the read decision's redacted
- * fields so a response never echoes what this reader may not see.
+ * then the record's update decision. No writer echoes row data, so field-level
+ * redaction of a response stays the REST layer's job.
  */
 async function authorizeSoftwareAssetWrite(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   assetId: string
-): Promise<readonly string[]> {
+): Promise<void> {
   if (!await hasPermission(user, 'asset', 'update', trx)) {
     throw new Error('Permission denied: Cannot update assets');
   }
@@ -114,8 +121,6 @@ async function authorizeSoftwareAssetWrite(
   if (!await isAssetActionAllowed(trx, tenant, context, asset, 'update')) {
     throw new Error('Permission denied: Cannot update assets');
   }
-
-  return decision.redactedFields ?? [];
 }
 
 /**
@@ -137,12 +142,37 @@ async function lockAssetForSoftwareWrite(
   if (!locked) throw new Error('Asset not found');
 }
 
-/** DB column widths, so an oversize value is a returned error and never a driver exception. */
-const SOFTWARE_TEXT_LIMITS: ReadonlyArray<['name' | 'publisher' | 'version', number]> = [
-  ['name', 500],
-  ['publisher', 255],
-  ['version', 100],
-];
+/**
+ * The catalog row an edit names, within the tenant. An existing install is
+ * identified by this id and never by its title: the `normalized_name` a row
+ * was stored under depends on the writer that created it (the shared RMM sync
+ * strips punctuation from the title, the NinjaOne sync only lowercases it), so
+ * re-deriving the identity would miss the row and install a duplicate.
+ */
+async function requireSoftwareCatalogId(
+  trx: Knex.Transaction,
+  tenant: string,
+  softwareId: string
+): Promise<string> {
+  const entry = await tenantScopedTable(trx, tenant, 'software_catalog')
+    .where({ software_id: softwareId })
+    .first('software_id');
+  if (!entry) throw new Error('Software not found');
+  return String(entry.software_id);
+}
+
+/**
+ * A shape failure as this file's returned errors: the two name messages carry
+ * localized text of their own, every other one is a generic input error.
+ */
+const LOCALIZED_WRITE_MESSAGES: ReadonlySet<string> = new Set([
+  SOFTWARE_NAME_REQUIRED_MESSAGE,
+  SOFTWARE_NAME_UNSUPPORTED_MESSAGE,
+]);
+
+function softwareInputError(message: string): Error {
+  return new Error(LOCALIZED_WRITE_MESSAGES.has(message) ? message : `Invalid input data: ${message}`);
+}
 
 /** An empty string from a form field means "no value", the same as an explicit null. */
 function emptyToNull(value: string | null | undefined): string | null {
@@ -660,9 +690,13 @@ export const replaceAssetSoftware = withAuth(async (
   items: ReplaceAssetSoftwareItem[],
   syncTimestamp?: Date
 ): Promise<ReplaceAssetSoftwareResult | AssetActionError> => {
-  const { knex } = await createTenantKnex();
-
   try {
+    // The whole list is validated before anything is written — and here rather
+    // than only in the REST route, because this action is a door of its own.
+    const parsed = parseReplaceAssetSoftwareItems(items);
+    if ('error' in parsed) throw softwareInputError(parsed.error);
+
+    const { knex } = await createTenantKnex();
     return await knex.transaction(async (trx) => {
       await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
@@ -671,7 +705,7 @@ export const replaceAssetSoftware = withAuth(async (
         trx,
         tenant,
         assetId,
-        items.map(toSyncItem),
+        parsed.items.map(toSyncItem),
         syncTimestamp ?? new Date(),
         { explicitNulls: true }
       );
@@ -694,10 +728,15 @@ export const replaceAssetSoftware = withAuth(async (
 
 /**
  * Add one title to an asset, or edit the per-device fields of one it already
- * has, without touching the rest of the list. `name` + `publisher` are the
- * catalog identity: a different title is a different entry (remove + add), not
- * a rename. A reinstall clears uninstalled_at and keeps the original
- * first_seen_at. Requires asset:update on the record.
+ * has, without touching the rest of the list.
+ *
+ * An entry carrying `software_id` edits the install of that catalog row: the id
+ * is the identity, so a title the NinjaOne sync normalized differently is still
+ * the row on screen and not a new one. An entry carrying `name` (+ optional
+ * `publisher`) adds a title, creating the catalog row when the tenant has none;
+ * renaming is therefore remove + add, never an edit. A reinstall clears
+ * uninstalled_at and keeps the original first_seen_at. Requires asset:update on
+ * the record.
  */
 export const upsertAssetSoftwareEntry = withAuth(async (
   user,
@@ -705,26 +744,22 @@ export const upsertAssetSoftwareEntry = withAuth(async (
   assetId: string,
   entry: UpsertAssetSoftwareEntryParams
 ): Promise<UpsertAssetSoftwareEntryResult | AssetActionError> => {
-  const { knex } = await createTenantKnex();
-
   try {
+    const validated = parseUpsertAssetSoftwareEntry(entry);
+    if ('error' in validated) throw softwareInputError(validated.error);
+    const input = validated.entry;
+
+    const { knex } = await createTenantKnex();
     return await knex.transaction(async (trx) => {
       await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
 
-      const name = entry.name?.trim() ?? '';
-      // A title that normalizes away carries no catalog identity: it would
-      // merge unrelated software onto one catalog row.
-      if (!name || !normalizeSoftwareName(name)) throw new Error('Software name is required');
-      const tooLong = SOFTWARE_TEXT_LIMITS.find(([field, limit]) => (entry[field]?.length ?? 0) > limit);
-      if (tooLong) {
-        throw new Error(`Invalid input data: ${tooLong[0]} must be at most ${tooLong[1]} characters`);
-      }
-
-      const softwareId = await findOrCreateSoftwareCatalogEntry(trx, tenant, {
-        name,
-        publisher: emptyToNull(entry.publisher),
-      });
+      const softwareId = input.software_id !== undefined
+        ? await requireSoftwareCatalogId(trx, tenant, input.software_id)
+        : await findOrCreateSoftwareCatalogEntry(trx, tenant, {
+          name: input.name.trim(),
+          publisher: emptyToNull(input.publisher),
+        });
 
       const now = new Date();
       const existing = await tenantScopedTable(trx, tenant, 'asset_software')
@@ -736,9 +771,9 @@ export const upsertAssetSoftwareEntry = withAuth(async (
           tenant,
           asset_id: assetId,
           software_id: softwareId,
-          version: emptyToNull(entry.version),
-          install_date: emptyToNull(entry.install_date),
-          size_bytes: entry.size_bytes ?? null,
+          version: emptyToNull(input.version),
+          install_date: emptyToNull(input.install_date),
+          size_bytes: input.size_bytes ?? null,
           first_seen_at: now,
           last_seen_at: now,
           is_current: true,
@@ -748,9 +783,9 @@ export const upsertAssetSoftwareEntry = withAuth(async (
 
       // Omitted stays, an explicit null (or a cleared field) clears.
       const patch: Record<string, unknown> = { last_seen_at: now };
-      if (entry.version !== undefined) patch.version = emptyToNull(entry.version);
-      if (entry.install_date !== undefined) patch.install_date = emptyToNull(entry.install_date);
-      if (entry.size_bytes !== undefined) patch.size_bytes = entry.size_bytes;
+      if (input.version !== undefined) patch.version = emptyToNull(input.version);
+      if (input.install_date !== undefined) patch.install_date = emptyToNull(input.install_date);
+      if (input.size_bytes !== undefined) patch.size_bytes = input.size_bytes;
       const reinstalled = !existing.is_current;
       if (reinstalled) {
         patch.is_current = true;
@@ -784,9 +819,10 @@ export const markAssetSoftwareUninstalled = withAuth(async (
   assetId: string,
   softwareId: string
 ): Promise<MarkAssetSoftwareUninstalledResult | AssetActionError> => {
-  const { knex } = await createTenantKnex();
-
   try {
+    if (!isSoftwareId(softwareId)) throw softwareInputError(SOFTWARE_ID_INVALID_MESSAGE);
+
+    const { knex } = await createTenantKnex();
     return await knex.transaction(async (trx) => {
       await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);

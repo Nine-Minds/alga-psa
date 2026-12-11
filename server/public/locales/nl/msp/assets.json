@@ -1797,6 +1797,7 @@
       },
       "errors": {
         "nameRequired": "Een softwarenaam is verplicht.",
+        "nameUnsupported": "Een softwarenaam moet letters A-Z, cijfers, '.', '+' of '-' bevatten.",
         "saveFailed": "Deze softwarevermelding kon niet worden opgeslagen."
       }
     },
@@ -1810,7 +1811,8 @@
       "removed": "Software als verwijderd gemarkeerd"
     },
     "errors": {
-      "removeFailed": "Deze software kon niet als verwijderd worden gemarkeerd."
+      "removeFailed": "Deze software kon niet als verwijderd worden gemarkeerd.",
+      "softwareNotFound": "Deze softwarevermelding bestaat niet meer. Vernieuw de pagina en probeer het opnieuw."
     }
   },
   "alerts": {

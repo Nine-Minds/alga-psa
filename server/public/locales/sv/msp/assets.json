@@ -1797,6 +1797,7 @@
       },
       "errors": {
         "nameRequired": "Ett programvarunamn krävs.",
+        "nameUnsupported": "Ett programvarunamn måste innehålla bokstäverna A-Z, siffror, '.', '+' eller '-'.",
         "saveFailed": "Det gick inte att spara den här programvaruposten."
       }
     },
@@ -1810,7 +1811,8 @@
       "removed": "Programvara markerad som avinstallerad"
     },
     "errors": {
-      "removeFailed": "Det gick inte att markera programvaran som avinstallerad."
+      "removeFailed": "Det gick inte att markera programvaran som avinstallerad.",
+      "softwareNotFound": "Den här programvaruposten finns inte längre. Ladda om sidan och försök igen."
     }
   },
   "alerts": {

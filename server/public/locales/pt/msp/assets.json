@@ -1797,6 +1797,7 @@
       },
       "errors": {
         "nameRequired": "É necessário informar um nome de software.",
+        "nameUnsupported": "Um nome de software deve conter letras A-Z, dígitos, '.', '+' ou '-'.",
         "saveFailed": "Não foi possível salvar esta entrada de software."
       }
     },
@@ -1810,7 +1811,8 @@
       "removed": "Software marcado como desinstalado"
     },
     "errors": {
-      "removeFailed": "Não foi possível marcar este software como desinstalado."
+      "removeFailed": "Não foi possível marcar este software como desinstalado.",
+      "softwareNotFound": "Esta entrada de software já não existe. Atualize a página e tente novamente."
     }
   },
   "alerts": {

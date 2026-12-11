@@ -113,12 +113,21 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
 
   const handleSubmit = useCallback(async (values: AssetSoftwareDialogValues) => {
     const target = editing;
-    unwrapAssetActionResult(await upsertAssetSoftwareEntry(asset.asset_id, {
-      name: values.name,
-      publisher: values.publisher,
-      version: values.version,
-      install_date: values.install_date,
-    }));
+    unwrapAssetActionResult(await upsertAssetSoftwareEntry(
+      asset.asset_id,
+      target
+        // An existing install is edited by its catalog id. Re-deriving the
+        // identity from the title on screen would miss rows another writer
+        // normalized differently (the NinjaOne sync only lowercases) and
+        // install a duplicate beside the one being edited.
+        ? { software_id: target.software_id, version: values.version, install_date: values.install_date }
+        : {
+          name: values.name,
+          publisher: values.publisher,
+          version: values.version,
+          install_date: values.install_date,
+        },
+    ));
     if (target && values.category !== undefined && values.category !== target.category) {
       unwrapAssetActionResult(await updateSoftwareCatalogEntry(target.software_id, { category: values.category }));
     }
