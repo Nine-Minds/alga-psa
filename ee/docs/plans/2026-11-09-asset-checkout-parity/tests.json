@@ -244,7 +244,7 @@
   {
     "id": "T026",
     "description": "DB integration guard: concurrent product checkouts cannot drive on-hand negative",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F058"
     ]

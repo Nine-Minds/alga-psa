@@ -8,7 +8,9 @@ import {
   type CheckoutItemKind,
   type CheckoutSource,
   type CheckoutState,
+  type ProductAssetRole,
 } from '@alga-psa/types';
+import { lockStockLevel, recordStockMovement } from '../lib/inventory/stockMovements';
 
 /**
  * Single transactional checkout engine for assets (plan 2026-11-09-asset-checkout-parity,
@@ -72,6 +74,14 @@ export type AssetCheckoutErrorCode =
   | 'unsupported_item_kind'
   | 'invalid_holder_kind'
   | 'asset_not_found'
+  | 'product_not_found'
+  | 'product_not_tracked'
+  | 'unsupported_product_role'
+  | 'serialized_product_not_supported'
+  | 'invalid_quantity'
+  | 'invalid_stock_location'
+  | 'missing_default_company'
+  | 'insufficient_stock'
   | 'holder_not_found'
   | 'holder_client_mismatch'
   | 'shared_mailbox_contact'
@@ -126,6 +136,10 @@ export interface CheckOutOptions {
   transferNote?: string | null;
   /** The RMM provider behind an `rmm` checkout, recorded on `asset_history`. */
   provider?: string | null;
+  /** Units to check out (defaults to 1; assets must be 1; products must be a positive integer >= 1). */
+  quantity?: number;
+  /** Source `stock_locations.location_id` (required for `item.kind === 'product'`). */
+  stockLocationId?: string | null;
 }
 
 export interface CheckOutResult {
@@ -141,6 +155,10 @@ export interface CheckInOptions {
   status?: string;
   locationId?: string | null;
   checkedInAt?: string | Date;
+  /** Units to return on a product checkout (defaults to full `checkout.quantity`; `< checkout.quantity` splits the row). */
+  quantity?: number;
+  /** Destination `stock_locations.location_id` for a product check-in (defaults to `checkout.origin_stock_location_id`). */
+  stockLocationId?: string | null;
 }
 
 export interface CheckInResult {
@@ -149,6 +167,8 @@ export interface CheckInResult {
   previousStatus: string;
   locationId: string | null;
   previousLocationId: string | null;
+  /** Updated still-open checkout row when a product check-in splits an open row; `null` on full check-in. */
+  remainingCheckout?: Checkout | null;
 }
 
 export type CheckoutItemOwnership = 'client' | 'msp';
@@ -786,13 +806,407 @@ async function resolveCheckInStatus(
   return currentStatus;
 }
 
+function parsePositiveIntegerQuantity(value: unknown, fieldLabel: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
+    throw new AssetCheckoutError('invalid_quantity', `${fieldLabel} must be a positive integer`);
+  }
+  return value;
+}
+
+type ProductInventorySettingsRow = {
+  service_id: string;
+  track_stock: boolean;
+  is_serialized: boolean;
+  asset_role?: ProductAssetRole | null;
+};
+
+type StockLocationRow = {
+  location_id: string;
+  name?: string | null;
+  location_type?: string | null;
+  client_id?: string | null;
+  is_active?: boolean | null;
+};
+
+async function requireAccessoryProductSettings(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  serviceId: string,
+): Promise<ProductInventorySettingsRow> {
+  const settings = await table(trx, tenant, 'product_inventory_settings')
+    .where({ service_id: serviceId })
+    .first<ProductInventorySettingsRow>('service_id', 'track_stock', 'is_serialized', 'asset_role');
+
+  if (!settings || settings.track_stock !== true) {
+    throw new AssetCheckoutError(
+      'product_not_tracked',
+      `Product "${serviceId}" is not stock-tracked and cannot be checked out from inventory`,
+    );
+  }
+
+  const assetRole = (settings.asset_role ?? 'none') as ProductAssetRole;
+  if (assetRole !== 'accessory') {
+    throw new AssetCheckoutError(
+      'unsupported_product_role',
+      `Product "${serviceId}" has asset role "${assetRole}"; only "accessory" products are supported`,
+    );
+  }
+
+  if (settings.is_serialized === true) {
+    throw new AssetCheckoutError(
+      'serialized_product_not_supported',
+      `Product "${serviceId}" is serialized and cannot use non-serialized accessory checkout`,
+    );
+  }
+
+  return settings;
+}
+
+async function resolveDefaultCompanyClientId(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+): Promise<string> {
+  const row = await table(trx, tenant, 'tenant_companies')
+    .where({ is_default: true })
+    .whereNull('deleted_at')
+    .first<{ client_id: string }>('client_id');
+
+  if (!row?.client_id) {
+    throw new AssetCheckoutError(
+      'missing_default_company',
+      'Tenant has no active default company record to own MSP stock checkouts',
+    );
+  }
+
+  return row.client_id;
+}
+
+async function checkOutAccessoryProduct(
+  trx: Knex.Transaction,
+  tenant: string,
+  serviceId: string,
+  holder: CheckoutHolderRef,
+  params: {
+    quantity: number;
+    stockLocationId: string;
+    source: CheckoutSource;
+    now: string;
+    expectedCheckinAt: string | null;
+    actorUserId: string | null;
+    note: string | null;
+  },
+): Promise<CheckOutResult> {
+  const service = await table(trx, tenant, 'service_catalog')
+    .where({ service_id: serviceId })
+    .first<{ service_id: string; service_name?: string | null }>('service_id', 'service_name');
+
+  if (!service) {
+    throw new AssetCheckoutError('product_not_found', `Product "${serviceId}" not found`);
+  }
+
+  await requireAccessoryProductSettings(trx, tenant, serviceId);
+
+  const stockLocation = await table(trx, tenant, 'stock_locations')
+    .where({ location_id: params.stockLocationId })
+    .first<StockLocationRow>('location_id', 'name', 'location_type', 'client_id', 'is_active');
+
+  if (!stockLocation) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `Stock location "${params.stockLocationId}" not found`,
+    );
+  }
+
+  if (stockLocation.is_active !== true) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `Stock location "${params.stockLocationId}" is not active`,
+    );
+  }
+
+  const ownership: CheckoutItemOwnership = stockLocation.client_id != null ? 'client' : 'msp';
+  const itemClientId =
+    stockLocation.client_id != null
+      ? stockLocation.client_id
+      : await resolveDefaultCompanyClientId(trx, tenant);
+
+  const resolvedHolder = await validateAndResolveHolder(
+    trx,
+    tenant,
+    {
+      ownership,
+      clientId: itemClientId,
+      itemKind: 'product',
+      itemId: serviceId,
+    },
+    holder,
+  );
+
+  // F058 / T026: acquire stock_levels FOR UPDATE before inserting the checkout and movement
+  // so concurrent checkouts serialize on the balance row and never drive on-hand negative.
+  const level = await lockStockLevel(trx, tenant, serviceId, stockLocation.location_id);
+  const onHand = Number(level.quantity_on_hand ?? 0);
+  const reserved = Number(level.reserved_quantity ?? 0);
+  const held = Number(level.held_quantity ?? 0);
+  const free = onHand - reserved - held;
+  const label = service.service_name?.trim() || serviceId;
+
+  if (params.quantity > onHand) {
+    throw new AssetCheckoutError(
+      'insufficient_stock',
+      `Insufficient stock for "${label}": ${onHand} on hand, ${params.quantity} requested`,
+    );
+  }
+  if (params.quantity > onHand - held) {
+    throw new AssetCheckoutError(
+      'insufficient_stock',
+      `Insufficient free stock for "${label}": ${Math.max(0, free)} free (${held} on hard hold), ${params.quantity} requested`,
+    );
+  }
+  if (params.quantity > free) {
+    throw new AssetCheckoutError(
+      'insufficient_stock',
+      `Insufficient free stock for "${label}": ${Math.max(0, free)} free (${reserved} reserved), ${params.quantity} requested`,
+    );
+  }
+
+  const [insertedRow] = await table(trx, tenant, 'checkouts')
+    .insert({
+      tenant,
+      item_kind: 'product',
+      item_id: serviceId,
+      quantity: params.quantity,
+      holder_kind: resolvedHolder.kind,
+      holder_id: resolvedHolder.id,
+      client_id: itemClientId,
+      origin_stock_location_id: stockLocation.location_id,
+      checked_out_at: params.now,
+      checked_out_by: params.actorUserId,
+      expected_checkin_at: params.expectedCheckinAt,
+      checkout_note: params.note,
+      source: params.source,
+      state: 'open',
+      acceptance_state: 'not_required',
+    })
+    .returning('*');
+
+  const checkout = mapCheckoutRow(insertedRow);
+
+  await recordStockMovement(trx, tenant, {
+    movement_type: 'issue_out',
+    service_id: serviceId,
+    quantity: params.quantity,
+    from_location_id: stockLocation.location_id,
+    source_doc_type: 'checkout',
+    source_doc_id: checkout.checkout_id,
+    performed_by: params.actorUserId,
+    reason: params.note,
+  });
+
+  return { checkout, previousCheckout: null };
+}
+
+async function checkInAccessoryProduct(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkoutId: string,
+  initialRow: any,
+  params: {
+    requestedQuantity: number | undefined;
+    requestedStockLocationId: string | null | undefined;
+    now: string;
+    actorUserId: string | null;
+    note: string | null;
+  },
+): Promise<CheckInResult> {
+  await requireAccessoryProductSettings(trx, tenant, initialRow.item_id);
+
+  let returnLocationId: string;
+  if (params.requestedStockLocationId !== undefined && params.requestedStockLocationId !== null) {
+    const trimmed =
+      typeof params.requestedStockLocationId === 'string'
+        ? params.requestedStockLocationId.trim()
+        : '';
+    if (!trimmed) {
+      throw new AssetCheckoutError(
+        'invalid_stock_location',
+        'Return stock location ID must be a non-empty string',
+      );
+    }
+    returnLocationId = trimmed;
+  } else if (
+    typeof initialRow.origin_stock_location_id === 'string' &&
+    initialRow.origin_stock_location_id.trim()
+  ) {
+    returnLocationId = initialRow.origin_stock_location_id.trim();
+  } else {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      'Return stock location ID is required when the checkout has no origin stock location',
+    );
+  }
+
+  const targetLocation = await table(trx, tenant, 'stock_locations')
+    .where({ location_id: returnLocationId })
+    .first<StockLocationRow>('location_id', 'name', 'location_type', 'client_id', 'is_active');
+
+  if (!targetLocation) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `Return stock location "${returnLocationId}" not found`,
+    );
+  }
+
+  if (targetLocation.is_active !== true) {
+    throw new AssetCheckoutError(
+      'invalid_stock_location',
+      `Return stock location "${returnLocationId}" is not active`,
+    );
+  }
+
+  const originLocationId: string | null = initialRow.origin_stock_location_id ?? null;
+  if (originLocationId && originLocationId !== targetLocation.location_id) {
+    const originLocation = await table(trx, tenant, 'stock_locations')
+      .where({ location_id: originLocationId })
+      .first<Pick<StockLocationRow, 'location_id' | 'client_id'>>('location_id', 'client_id');
+
+    if (originLocation && (originLocation.client_id ?? null) !== (targetLocation.client_id ?? null)) {
+      throw new AssetCheckoutError(
+        'invalid_stock_location',
+        `Return stock location "${returnLocationId}" does not match the ownership of origin stock location "${originLocationId}"`,
+      );
+    }
+  }
+
+  // Lock stock_levels BEFORE checkouts so lock acquisition order matches `checkOut`
+  // (stock_levels -> checkouts) and prevents deadlocks or concurrent double-returns.
+  await lockStockLevel(trx, tenant, initialRow.item_id, targetLocation.location_id);
+
+  const checkoutRow = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutId })
+    .forUpdate()
+    .first();
+
+  if (!checkoutRow) {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+  }
+
+  if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+    throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+  }
+
+  const openQuantity = Number(checkoutRow.quantity ?? 1);
+  const returnQuantity =
+    params.requestedQuantity === undefined ? openQuantity : params.requestedQuantity;
+
+  if (returnQuantity > openQuantity) {
+    throw new AssetCheckoutError(
+      'invalid_quantity',
+      `Cannot check in ${returnQuantity} unit(s); only ${openQuantity} remain open on checkout "${checkoutId}"`,
+    );
+  }
+
+  if (returnQuantity === openQuantity) {
+    const [closedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({
+        checked_in_at: params.now,
+        checked_in_by: params.actorUserId,
+        checkin_note: params.note,
+        state: 'closed',
+      })
+      .returning('*');
+
+    const closedCheckout = mapCheckoutRow(closedRow);
+
+    await recordStockMovement(trx, tenant, {
+      movement_type: 'issue_in',
+      service_id: checkoutRow.item_id,
+      quantity: returnQuantity,
+      to_location_id: targetLocation.location_id,
+      source_doc_type: 'checkout',
+      source_doc_id: closedCheckout.checkout_id,
+      performed_by: params.actorUserId,
+      reason: params.note,
+    });
+
+    return {
+      checkout: closedCheckout,
+      remainingCheckout: null,
+      status: '',
+      previousStatus: '',
+      locationId: targetLocation.location_id,
+      previousLocationId: checkoutRow.origin_stock_location_id ?? null,
+    };
+  }
+
+  // Partial check-in by splitting: shrink the existing open checkout row and insert
+  // a closed checkout row for the returned slice so the caller's open checkout_id stays valid.
+  const [updatedOpenRow] = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutId })
+    .update({
+      quantity: openQuantity - returnQuantity,
+    })
+    .returning('*');
+
+  const [closedSplitRow] = await table(trx, tenant, 'checkouts')
+    .insert({
+      tenant,
+      item_kind: checkoutRow.item_kind,
+      item_id: checkoutRow.item_id,
+      quantity: returnQuantity,
+      holder_kind: checkoutRow.holder_kind,
+      holder_id: checkoutRow.holder_id,
+      client_id: checkoutRow.client_id,
+      checked_out_at: checkoutRow.checked_out_at,
+      checked_out_by: checkoutRow.checked_out_by ?? null,
+      expected_checkin_at: checkoutRow.expected_checkin_at ?? null,
+      checked_in_at: params.now,
+      checked_in_by: params.actorUserId,
+      checkout_note: checkoutRow.checkout_note ?? null,
+      checkin_note: params.note,
+      source: checkoutRow.source,
+      state: 'closed',
+      acceptance_state: checkoutRow.acceptance_state ?? 'not_required',
+      acceptance_request_id: checkoutRow.acceptance_request_id ?? null,
+      origin_stock_location_id: checkoutRow.origin_stock_location_id ?? null,
+    })
+    .returning('*');
+
+  const closedCheckout = mapCheckoutRow(closedSplitRow);
+  const remainingCheckout = mapCheckoutRow(updatedOpenRow);
+
+  await recordStockMovement(trx, tenant, {
+    movement_type: 'issue_in',
+    service_id: checkoutRow.item_id,
+    quantity: returnQuantity,
+    to_location_id: targetLocation.location_id,
+    source_doc_type: 'checkout',
+    source_doc_id: closedCheckout.checkout_id,
+    performed_by: params.actorUserId,
+    reason: params.note,
+  });
+
+  return {
+    checkout: closedCheckout,
+    remainingCheckout,
+    status: '',
+    previousStatus: '',
+    locationId: targetLocation.location_id,
+    previousLocationId: checkoutRow.origin_stock_location_id ?? null,
+  };
+}
+
 /**
- * Checks an asset out to a holder (`contact`, `user`, `location`, `asset`, or `client`).
+ * Checks an asset or accessory product out to a holder (`contact`, `user`, `location`,
+ * `asset` for assets only, or `client`).
  *
  * Runs inside a single transaction (reusing `conn` if it is already a `Knex.Transaction`):
- * locks the asset row, validates the holder, enforces at-most-one open checkout (or closes
- * the prior open checkout atomically when `options.transfer === true`), writes the ledger
- * row, updates `assets` holder/contact/location columns, and records `asset_history`.
+ * - For assets: locks the asset row, validates the holder, enforces at-most-one open
+ *   checkout (or closes the prior open checkout atomically when `options.transfer === true`),
+ *   writes the ledger row, updates `assets` holder/contact/location columns, and records `asset_history`.
+ * - For accessory products: locks `stock_levels` `FOR UPDATE`, enforces non-negative free
+ *   stock, inserts the open ledger row, and writes an `issue_out` stock movement.
  */
 export async function checkOut(
   conn: Knex | Knex.Transaction,
@@ -801,15 +1215,30 @@ export async function checkOut(
   holder: CheckoutHolderRef,
   options?: CheckOutOptions,
 ): Promise<CheckOutResult> {
-  if (!item || item.kind !== 'asset') {
+  if (!item || (item.kind !== 'asset' && item.kind !== 'product')) {
     throw new AssetCheckoutError(
       'unsupported_item_kind',
-      `Checkout item kind "${String(item?.kind ?? '')}" is not supported; only "asset" is supported`,
+      `Checkout item kind "${String(item?.kind ?? '')}" is not supported; only "asset" and "product" are supported`,
+    );
+  }
+
+  const quantity =
+    options?.quantity === undefined
+      ? 1
+      : parsePositiveIntegerQuantity(options.quantity, 'Checkout quantity');
+
+  if (item.kind === 'asset' && quantity !== 1) {
+    throw new AssetCheckoutError(
+      'invalid_quantity',
+      'Asset checkouts must have quantity 1',
     );
   }
 
   const itemId = typeof item.id === 'string' ? item.id.trim() : '';
   if (!itemId) {
+    if (item.kind === 'product') {
+      throw new AssetCheckoutError('product_not_found', 'Product ID is required');
+    }
     throw new AssetCheckoutError('asset_not_found', 'Asset ID is required');
   }
 
@@ -817,6 +1246,13 @@ export async function checkOut(
     throw new AssetCheckoutError(
       'invalid_holder_kind',
       `Invalid holder kind "${String(holder?.kind ?? '')}"`,
+    );
+  }
+
+  if (item.kind === 'product' && holder.kind === 'asset') {
+    throw new AssetCheckoutError(
+      'invalid_holder_kind',
+      'Accessory product checkouts cannot be held by an asset; allowed holders are contact, user, location, or client',
     );
   }
 
@@ -841,6 +1277,35 @@ export async function checkOut(
   const actorUserId = options?.actorUserId ?? null;
   const note = options?.note ?? null;
   const transferNote = options?.transferNote ?? null;
+
+  if (item.kind === 'product') {
+    const stockLocationId =
+      typeof options?.stockLocationId === 'string' ? options.stockLocationId.trim() : '';
+    if (!stockLocationId) {
+      throw new AssetCheckoutError(
+        'invalid_stock_location',
+        'Stock location ID is required for product checkouts',
+      );
+    }
+
+    return withTransaction(conn, (trx) =>
+      checkOutAccessoryProduct(
+        trx,
+        tenant,
+        itemId,
+        { kind: holder.kind, id: holderId },
+        {
+          quantity,
+          stockLocationId,
+          source,
+          now,
+          expectedCheckinAt,
+          actorUserId,
+          note,
+        },
+      ),
+    );
+  }
 
   return withTransaction(conn, async (trx) => {
     const asset = await lockAssetForCheckOut(trx, tenant, itemId, {
@@ -1001,12 +1466,14 @@ export async function checkOut(
 }
 
 /**
- * Checks an open asset checkout back in.
+ * Checks an open asset or accessory product checkout back in.
  *
  * Runs inside a single transaction (reusing `conn` if it is already a `Knex.Transaction`):
- * locks the asset row before the checkout row (matching `checkOut` lock ordering), closes
- * the ledger row, clears holder columns, applies the chosen or default deployable status,
- * optionally updates `assets.location_id`, and writes a `checked_in` `asset_history` row.
+ * - For assets: locks the asset row before the checkout row (matching `checkOut` lock
+ *   ordering), closes the ledger row, clears holder columns, applies the chosen or default
+ *   deployable status, optionally updates `assets.location_id`, and writes `asset_history`.
+ * - For accessory products: locks `stock_levels` before `checkouts` (matching `checkOut`),
+ *   closes the row or splits it on partial check-in, and records an `issue_in` stock movement.
  */
 export async function checkIn(
   conn: Knex | Knex.Transaction,
@@ -1018,6 +1485,11 @@ export async function checkIn(
   if (!checkoutId) {
     throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
   }
+
+  const requestedQuantity =
+    options?.quantity === undefined
+      ? undefined
+      : parsePositiveIntegerQuantity(options.quantity, 'Check-in quantity');
 
   const now = options?.checkedInAt !== undefined
     ? normalizeTimestamp(options.checkedInAt, 'checkedInAt')
@@ -1035,10 +1507,27 @@ export async function checkIn(
       throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
     }
 
+    if (initialRow.item_kind === 'product') {
+      return checkInAccessoryProduct(trx, tenant, checkoutId, initialRow, {
+        requestedQuantity,
+        requestedStockLocationId: options?.stockLocationId,
+        now,
+        actorUserId,
+        note,
+      });
+    }
+
     if (initialRow.item_kind !== 'asset') {
       throw new AssetCheckoutError(
         'unsupported_item_kind',
-        `Checkout item kind "${String(initialRow.item_kind)}" is not supported; only "asset" is supported`,
+        `Checkout item kind "${String(initialRow.item_kind)}" is not supported; only "asset" and "product" are supported`,
+      );
+    }
+
+    if (requestedQuantity !== undefined && requestedQuantity !== 1) {
+      throw new AssetCheckoutError(
+        'invalid_quantity',
+        'Asset check-ins must have quantity 1',
       );
     }
 
