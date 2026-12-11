@@ -580,6 +580,13 @@ re-established from the UI, and the next pull would create a duplicate record
 instead. Both also expose the conflict resolution of §1
 (`resolveHuduContactConflict` / `resolveHuduKbConflict`).
 
+What the cards actually wire today is **Confirm** (promote a parked fuzzy
+suggestion), **Unlink** and the conflict resolution; `setHuduContactMapping` /
+`setHuduKbMapping` ship as actions with no control of their own, so re-linking
+an arbitrary pair still needs a caller. The duplicate-on-next-pull case above is
+therefore covered for a parked suggestion but not for a link cleared by hand —
+a picker for both is the follow-up.
+
 The list is **paged** (50 rows, `limit` capped at 500) and reports the tenant's
 total, with the rows that need a human — parked suggestions and pending
 conflicts — ordered first, then most-recently-synced. The settings cards render
