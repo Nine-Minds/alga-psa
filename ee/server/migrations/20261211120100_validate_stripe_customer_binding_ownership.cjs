@@ -1,5 +1,5 @@
 // Validate the composite Stripe customer ownership FK that the locked backfill
-// (20261031090000 on fresh installs, 20261122120000 on upgrades) added NOT VALID.
+// (20261031090000 on fresh installs, 20261211120000 on upgrades) added NOT VALID.
 // Kept in its own `transaction: false` migration so validation is recorded
 // separately from the backfill and constraint creation.
 const bindingsMigration = require('./20261031090000_create_stripe_customer_bindings.cjs');
@@ -40,7 +40,7 @@ exports.up = async function up(knex) {
   });
 };
 
-// Validation has nothing to undo; 20261122120000's down drops the constraint.
+// Validation has nothing to undo; 20261211120000's down drops the constraint.
 exports.down = async function down() {};
 
 exports.config = { transaction: false };

@@ -8,9 +8,23 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const migration = require('../../../migrations/20261031090000_create_stripe_customer_bindings.cjs');
-const forwardMigration = require('../../../migrations/20261122120000_enforce_stripe_customer_binding_ownership.cjs');
-const validateMigration = require('../../../migrations/20261122120100_validate_stripe_customer_binding_ownership.cjs');
-const connectionString = process.env.STRIPE_BINDING_TEST_DATABASE_URL;
+const forwardMigration = require('../../../migrations/20261211120000_enforce_stripe_customer_binding_ownership.cjs');
+const validateMigration = require('../../../migrations/20261211120100_validate_stripe_customer_binding_ownership.cjs');
+// CI provides an admin connection through DB_HOST/DB_USER_ADMIN/DB_PASSWORD_ADMIN;
+// STRIPE_BINDING_TEST_DATABASE_URL overrides it (e.g. to target a Citus coordinator).
+// The suite only ever writes inside its own uniquely named schemas.
+function adminConnectionString(): string | undefined {
+  if (process.env.STRIPE_BINDING_TEST_DATABASE_URL) return process.env.STRIPE_BINDING_TEST_DATABASE_URL;
+  const { DB_HOST, DB_PORT, DB_USER_ADMIN, DB_PASSWORD_ADMIN } = process.env;
+  if (!DB_HOST || !DB_USER_ADMIN || !DB_PASSWORD_ADMIN) return undefined;
+  const url = new URL('postgres://placeholder/postgres');
+  url.hostname = DB_HOST;
+  url.port = DB_PORT || '5432';
+  url.username = DB_USER_ADMIN;
+  url.password = DB_PASSWORD_ADMIN;
+  return url.toString();
+}
+const connectionString = adminConnectionString();
 const isCitus = process.env.STRIPE_BINDING_TEST_CITUS === '1';
 const schema = `stripe_binding_migration_${process.pid}_${randomUUID().replaceAll('-', '')}`;
 const sentinelSchema = `stripe_binding_sentinel_${process.pid}_${randomUUID().replaceAll('-', '')}`;
@@ -444,14 +458,14 @@ suite('Stripe customer binding migration ownership enforcement', () => {
   it('validates ownership in a separate transaction:false migration recorded after enforcement', async () => {
     const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../migrations');
     const names = fs.readdirSync(migrationsDir).filter((name) => /^\d{14}_.+\.cjs$/.test(name)).sort();
-    const enforceIndex = names.indexOf('20261122120000_enforce_stripe_customer_binding_ownership.cjs');
-    const validateIndex = names.indexOf('20261122120100_validate_stripe_customer_binding_ownership.cjs');
+    const enforceIndex = names.indexOf('20261211120000_enforce_stripe_customer_binding_ownership.cjs');
+    const validateIndex = names.indexOf('20261211120100_validate_stripe_customer_binding_ownership.cjs');
     expect(enforceIndex).toBeGreaterThanOrEqual(0);
     expect(validateIndex).toBeGreaterThan(enforceIndex);
     expect(validateMigration.config).toEqual({ transaction: false });
     for (const name of [
       '20261031090000_create_stripe_customer_bindings.cjs',
-      '20261122120000_enforce_stripe_customer_binding_ownership.cjs',
+      '20261211120000_enforce_stripe_customer_binding_ownership.cjs',
     ]) {
       expect(fs.readFileSync(path.join(migrationsDir, name), 'utf8')).not.toMatch(/VALIDATE\s+CONSTRAINT/i);
     }

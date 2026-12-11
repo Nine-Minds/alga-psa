@@ -2,7 +2,7 @@
 // Re-run its idempotent ownership enforcement so existing installations gain
 // the same lock, backfill, conflict checks, and NOT VALID composite FK as
 // fresh installs. Validation runs in the next, separately recorded migration
-// (20261122120100_validate_stripe_customer_binding_ownership.cjs).
+// (20261211120100_validate_stripe_customer_binding_ownership.cjs).
 const bindingsMigration = require('./20261031090000_create_stripe_customer_bindings.cjs');
 
 exports.up = async function up(knex) {

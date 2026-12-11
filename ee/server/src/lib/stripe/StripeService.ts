@@ -29,6 +29,7 @@ import { billingPeriodEnd, coManagedSnapshotFromStripe, isCoManagedSubscription,
 import { CoManagedPurchaseBlockedError } from './coManagedPurchaseErrors';
 import {
   StripeOwnershipError,
+  bindStripeCustomerId,
   selectOwnedCustomer,
   stripeMetadataClaimsOtherTenant,
   stripeMetadataTenant,
@@ -653,34 +654,14 @@ export class StripeService {
     return customer;
   }
 
-  /**
-   * Claim a Stripe customer id for a tenant in the global binding table.
-   * Idempotent for the same tenant; throws StripeOwnershipError('already_bound')
-   * when another tenant holds it. Must run in the same transaction as the
-   * stripe_customers write.
-   */
+  /** Claim the id globally before the stripe_customers write; see bindStripeCustomerId. */
   private async bindStripeCustomerId(trx: Knex | Knex.Transaction, tenantId: string, stripeCustomerId: string): Promise<void> {
-    const claimed = await tenantDb(trx, tenantId).table('stripe_customer_bindings')
-      .insert({ stripe_customer_external_id: stripeCustomerId, tenant: tenantId })
-      .onConflict('stripe_customer_external_id')
-      .ignore()
-      .returning('stripe_customer_external_id');
-    if (claimed.length > 0) return;
-
-    const existing = await tenantDb(trx, tenantId)
-      .unscoped('stripe_customer_bindings', 'Global uniqueness check: which tenant already holds this Stripe customer id')
-      .where({ stripe_customer_external_id: stripeCustomerId })
-      .first();
-    if (existing?.tenant === tenantId) return;
-
-    const err = new StripeOwnershipError(
-      'already_bound',
-      tenantId,
-      [stripeCustomerId],
-      `Stripe customer is already bound to tenant ${existing?.tenant ?? 'unknown'}.`,
-    );
-    logger.warn(`[StripeService] Refusing Stripe customer import: ${err.detail}`);
-    throw err;
+    try {
+      await bindStripeCustomerId(trx, tenantId, stripeCustomerId);
+    } catch (err) {
+      if (err instanceof StripeOwnershipError) logger.warn(`[StripeService] Refusing Stripe customer import: ${err.detail}`);
+      throw err;
+    }
   }
 
   /**

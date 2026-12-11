@@ -45,6 +45,7 @@ export interface InsertStripeSubscriptionForTenantInput {
  * (alga-2026-0002926). Must run in the same transaction as the stripe_customers insert.
  * Idempotent for the same tenant; throws if another tenant already holds the id.
  */
+// LEVERAGE: pattern stripe-customer-binding-claim — same claim as ee/server stripeCustomerOwnership.bindStripeCustomerId; temporal-workflows cannot import @ee/lib in production code.
 export async function bindStripeCustomerToTenant(
   trx: Knex.Transaction,
   tenantId: string,

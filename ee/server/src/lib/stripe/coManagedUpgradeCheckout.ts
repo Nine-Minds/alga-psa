@@ -6,6 +6,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { prepareCoManagedUpgradePurchase, withCoManagedUpgradePurchaseAdmin, isCoManagedUuid, snapshotCoManagedSessionActor,
   type CoManagedSessionActor, type CoManagedUpgradePurchase, type CoManagedUpgradePurchaseRequest } from '@alga-psa/co-managed';
 import { createIndependentPsaStripeClient, isDeletedStripeCustomer, paidPsaUpgradeFromStripe } from './coManagedIndependentEntitlement';
+import { bindStripeCustomerId } from './stripeCustomerOwnership';
 
 import { INDEPENDENT_UPGRADE_SOURCE } from './coManagedUpgradeSource';
 export { INDEPENDENT_UPGRADE_SOURCE };
@@ -76,6 +77,7 @@ async function saveCustomer(trx: Knex.Transaction, purchase: CoManagedUpgradePur
   if (current.customer_id && current.customer_id !== customer.id) throw new Error('Independent billing customer changed');
   const existing = await own.table('stripe_customers').first('stripe_customer_external_id');
   if (existing && existing.stripe_customer_external_id !== customer.id) throw new Error('Workspace billing ownership changed');
+  await bindStripeCustomerId(trx, purchase.tenant, customer.id);
   await own.table('stripe_customers').insert({ tenant: purchase.tenant, stripe_customer_external_id: customer.id,
     email: customer.email ?? '', name: customer.name, metadata: customer.metadata,
     billing_tenant: process.env.MASTER_BILLING_TENANT_ID || null }).onConflict(['tenant', 'stripe_customer_external_id']).ignore();

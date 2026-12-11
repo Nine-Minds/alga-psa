@@ -12,6 +12,7 @@ vi.mock('@alga-psa/db', async () => ({
   tenantDb: dbMocks.tenantDb,
   getTenantTableScope: (await import('../../../../../packages/db/src/lib/tenantTableMetadata')).getTenantTableScope,
   retryOnReadOnly: (operation: () => Promise<unknown>) => operation(),
+  runAsTenantTeardown: (_tenant: string, operation: () => Promise<unknown>) => operation(),
 }));
 vi.mock('@alga-psa/shared/models/tagModel.js', () => ({ TagModel: {} }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecret: vi.fn() }));
@@ -22,8 +23,20 @@ vi.mock('../tenant-suspension-activities.js', () => ({}));
 
 import { deleteTenantData } from '../tenant-deletion-activities.js';
 
+// STRIPE_TENANT_DELETION_TEST_DATABASE_URL names an empty database to use as is. Otherwise the
+// temporal-database lane's admin connection creates a scratch database, so the fixture tables never
+// meet the migrated schema, and drops it afterwards.
 const connectionString = process.env.STRIPE_TENANT_DELETION_TEST_DATABASE_URL;
-const suite = describe.skipIf(!connectionString);
+const adminConnection = {
+  host: process.env.DB_HOST_ADMIN || process.env.DB_HOST,
+  port: Number(process.env.DB_PORT_ADMIN || process.env.DB_PORT || 5432),
+  user: process.env.DB_USER_ADMIN,
+  password: process.env.DB_PASSWORD_ADMIN,
+};
+const canCreateScratch = Boolean(adminConnection.host && adminConnection.user && adminConnection.password);
+const suite = describe.skipIf(!connectionString && !canCreateScratch);
+const scratchDatabase = `stripe_deletion_${randomUUID().replaceAll('-', '')}`;
+let admin: Knex | undefined;
 let db: Knex;
 const createdTables = new Set<string>();
 const targetTenant = randomUUID();
@@ -32,7 +45,13 @@ const managementTenant = randomUUID();
 
 suite('Stripe tenant deletion activity against PostgreSQL', () => {
   beforeAll(async () => {
-    db = knexFactory({ client: 'pg', connection: connectionString, pool: { min: 1, max: 2 } });
+    if (connectionString) {
+      db = knexFactory({ client: 'pg', connection: connectionString, pool: { min: 1, max: 2 } });
+    } else {
+      admin = knexFactory({ client: 'pg', connection: { ...adminConnection, database: 'postgres' }, pool: { min: 0, max: 1 } });
+      await admin.raw('CREATE DATABASE ??', [scratchDatabase]);
+      db = knexFactory({ client: 'pg', connection: { ...adminConnection, database: scratchDatabase }, pool: { min: 1, max: 2 } });
+    }
     await db.raw('SELECT 1');
     for (const table of ['stripe_customers', 'stripe_customer_bindings', 'tenants']) {
       const exists = await db.schema.hasTable(table);
@@ -82,18 +101,24 @@ suite('Stripe tenant deletion activity against PostgreSQL', () => {
 
   afterAll(async () => {
     if (db) {
-      for (const table of ['stripe_customers', 'stripe_customer_bindings', 'tenants']) {
-        if (createdTables.has(table)) await db.schema.dropTableIfExists(table);
+      if (!admin) {
+        for (const table of ['stripe_customers', 'stripe_customer_bindings', 'tenants']) {
+          if (createdTables.has(table)) await db.schema.dropTableIfExists(table);
+        }
       }
       createdTables.clear();
       await db.destroy();
+    }
+    if (admin) {
+      await admin.raw('DROP DATABASE IF EXISTS ??', [scratchDatabase]);
+      await admin.destroy();
     }
   });
 
   it('deletes the target mapping before its binding and leaves the neighbor mapping and binding intact', async () => {
     const result = await deleteTenantData(targetTenant, randomUUID());
 
-    expect(result).toMatchObject({ success: true });
+    expect(result, JSON.stringify(result)).toMatchObject({ success: true });
     expect(await db('stripe_customers').select('tenant', 'stripe_customer_external_id'))
       .toEqual([{ tenant: neighborTenant, stripe_customer_external_id: 'cus_neighbor_deletion' }]);
     expect(await db('stripe_customer_bindings').select('tenant', 'stripe_customer_external_id'))
