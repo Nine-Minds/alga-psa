@@ -4901,6 +4901,20 @@
           "queue": "En kö för nummer utan matchning eller med flera möjliga matchningar, så att inget samtal kopplas genom gissningar.",
           "providers": "Teams Phone idag. Framtida leverantörer ansluts till samma samtalskärna."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-länk",
+        "description": "Klistra in detta i telefonisystemets inställning ”öppna URL vid svar”. Den öppnar en färdig ärendevy med uppringaren redan uppslagen. Fungerar med vilket telefonisystem som helst, anslutet här eller inte.",
+        "copy": "Kopiera",
+        "copied": "Kopierat",
+        "hint": "Byt ut {number} mot den platshållare som ditt telefonisystem använder för uppringarens nummer. Du kan även lägga till &callId= och &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Vilka samtal",
+        "answered_incoming": "Besvarade inkommande samtal",
+        "missed": "Missade samtal",
+        "outgoing": "Utgående samtal",
+        "none": "Så länge ingen ruta är markerad skapar inget samtal ett ärende automatiskt."
       }
     },
     "qbd": {

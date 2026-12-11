@@ -4901,6 +4901,20 @@
           "queue": "Uma fila para números não identificados e ambíguos, para que nenhuma chamada seja atribuída por suposição.",
           "providers": "Hoje o Teams Phone; o mesmo núcleo de chamadas sustentará os próximos provedores."
         }
+      },
+      "softphoneLink": {
+        "title": "Ligação para softphone",
+        "description": "Cole isto na configuração «abrir URL ao atender» da sua central telefónica. Abre um ecrã de ticket pronto, com quem liga já identificado. Funciona com qualquer central, ligada aqui ou não.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "hint": "Substitua {number} pelo marcador que a sua central usa para o número de quem liga. Pode também acrescentar &callId= e &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Que chamadas",
+        "answered_incoming": "Chamadas recebidas atendidas",
+        "missed": "Chamadas perdidas",
+        "outgoing": "Chamadas efetuadas",
+        "none": "Enquanto nenhuma caixa estiver marcada, nenhuma chamada cria um ticket automaticamente."
       }
     },
     "qbd": {

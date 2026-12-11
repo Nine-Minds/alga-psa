@@ -4901,6 +4901,20 @@
           "queue": "Una coda per i numeri non riconosciuti e ambigui, così nessuna chiamata viene attribuita a caso.",
           "providers": "Oggi Teams Phone; lo stesso nucleo per le chiamate accoglierà i futuri fornitori."
         }
+      },
+      "softphoneLink": {
+        "title": "Collegamento softphone",
+        "description": "Incolla questo nell'impostazione «apri URL alla risposta» del tuo centralino. Apre una schermata di ticket pronta, con chi chiama già individuato. Funziona con qualsiasi centralino, collegato qui o no.",
+        "copy": "Copia",
+        "copied": "Copiato",
+        "hint": "Sostituisci {number} con il segnaposto che il tuo centralino usa per il numero di chi chiama. Puoi aggiungere anche &callId= e &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Quali chiamate",
+        "answered_incoming": "Chiamate in arrivo con risposta",
+        "missed": "Chiamate perse",
+        "outgoing": "Chiamate in uscita",
+        "none": "Se nessuna casella è selezionata, nessuna chiamata crea un ticket automaticamente."
       }
     },
     "qbd": {

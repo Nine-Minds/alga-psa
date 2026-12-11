@@ -4901,6 +4901,20 @@
           "queue": "Una cola para números sin identificar y ambiguos, para que ninguna llamada se atribuya por conjetura.",
           "providers": "Hoy Teams Phone; el mismo núcleo de llamadas sostendrá a los futuros proveedores."
         }
+      },
+      "softphoneLink": {
+        "title": "Enlace para el softphone",
+        "description": "Pegue esto en el ajuste «abrir URL al responder» de su centralita. Abre una pantalla de ticket lista, con quien llama ya identificado. Funciona con cualquier centralita, esté conectada aquí o no.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "hint": "Sustituya {number} por el marcador que su centralita use para el número de quien llama. También puede añadir &callId= y &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Qué llamadas",
+        "answered_incoming": "Llamadas entrantes atendidas",
+        "missed": "Llamadas perdidas",
+        "outgoing": "Llamadas salientes",
+        "none": "Mientras todas las casillas estén vacías, ninguna llamada crea un ticket automáticamente."
       }
     },
     "qbd": {

@@ -4901,6 +4901,20 @@
           "queue": "Een wachtrij voor niet-herkende en meerduidige nummers, zodat geen gesprek op gevoel wordt toegewezen.",
           "providers": "Vandaag Teams Phone; dezelfde gesprekskern draagt toekomstige aanbieders."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-link",
+        "description": "Plak dit in de instelling „URL openen bij opnemen” van je telefooncentrale. Het opent een kant-en-klaar ticketscherm met de beller al opgezocht. Werkt met elke telefooncentrale, hier verbonden of niet.",
+        "copy": "Kopiëren",
+        "copied": "Gekopieerd",
+        "hint": "Vervang {number} door de aanduiding die je telefooncentrale voor het nummer van de beller gebruikt. Je kunt ook &callId= en &direction=inbound toevoegen."
+      },
+      "autoTicketKinds": {
+        "legend": "Welke gesprekken",
+        "answered_incoming": "Aangenomen inkomende gesprekken",
+        "missed": "Gemiste gesprekken",
+        "outgoing": "Uitgaande gesprekken",
+        "none": "Zolang geen enkel vakje is aangevinkt, maakt geen gesprek automatisch een ticket aan."
       }
     },
     "qbd": {

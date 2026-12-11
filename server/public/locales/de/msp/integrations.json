@@ -4901,6 +4901,20 @@
           "queue": "Eine Warteschlange für nicht zugeordnete und mehrdeutige Nummern, damit kein Anruf geraten wird.",
           "providers": "Heute Teams Phone; derselbe Anrufkern trägt künftige Anbieter."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-Link",
+        "description": "Fügen Sie dies in die Einstellung „URL beim Annehmen öffnen“ Ihrer Telefonanlage ein. Es öffnet einen vorbereiteten Ticket-Bildschirm, in dem der Anrufer schon ermittelt ist. Funktioniert mit jeder Telefonanlage, ob hier verbunden oder nicht.",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "hint": "Ersetzen Sie {number} durch den Platzhalter, den Ihre Telefonanlage für die Rufnummer verwendet. Zusätzlich können &callId= und &direction=inbound angehängt werden."
+      },
+      "autoTicketKinds": {
+        "legend": "Welche Anrufe",
+        "answered_incoming": "Angenommene eingehende Anrufe",
+        "missed": "Verpasste Anrufe",
+        "outgoing": "Ausgehende Anrufe",
+        "none": "Solange kein Kästchen gesetzt ist, erzeugt kein Anruf automatisch ein Ticket."
       }
     },
     "qbd": {

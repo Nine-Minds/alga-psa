@@ -4901,6 +4901,20 @@
           "queue": "Une file pour les numéros non rapprochés et ambigus, afin qu'aucun appel ne soit attribué au jugé.",
           "providers": "Teams Phone aujourd'hui ; le même noyau d'appels accueillera les futurs fournisseurs."
         }
+      },
+      "softphoneLink": {
+        "title": "Lien softphone",
+        "description": "Collez ceci dans le réglage « ouvrir une URL à la prise d'appel » de votre téléphonie. Il ouvre un écran de ticket prêt à remplir, avec l'appelant déjà identifié. Fonctionne avec n'importe quelle téléphonie, connectée ici ou non.",
+        "copy": "Copier",
+        "copied": "Copié",
+        "hint": "Remplacez {number} par le jeton que votre téléphonie utilise pour le numéro de l'appelant. Vous pouvez aussi ajouter &callId= et &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Quels appels",
+        "answered_incoming": "Appels entrants pris",
+        "missed": "Appels manqués",
+        "outgoing": "Appels sortants",
+        "none": "Tant qu'aucune case n'est cochée, aucun appel ne crée de ticket automatiquement."
       }
     },
     "qbd": {

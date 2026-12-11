@@ -1957,7 +1957,8 @@
     "threecxFailed": "De PBX kon de oproep niet plaatsen",
     "yeastarCall": "Bellen via Yeastar",
     "yeastarDialing": "Bellen vanaf uw Yeastar-toestel",
-    "yeastarFailed": "De PBX kon de oproep niet plaatsen"
+    "yeastarFailed": "De PBX kon de oproep niet plaatsen",
+    "callMenu": "Dit nummer bellen"
   },
   "unsavedChangesGuard": {
     "title": "Niet-opgeslagen wijzigingen negeren?",
