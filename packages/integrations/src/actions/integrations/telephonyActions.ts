@@ -27,6 +27,12 @@ export interface TelephonyProviderCard {
   provider: string;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /**
+   * Which kinds of call the automatic ticket is for
+   * ('answered_incoming' | 'missed' | 'outgoing'). null means every matched
+   * call, which is what the toggle alone has always meant.
+   */
+  autoTicketDirections: string[] | null;
   subscriptionId: string | null;
   subscriptionExpiresAt: string | null;
   lastError: string | null;
@@ -499,6 +505,7 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
         provider: entry.id,
         status: state.status,
         autoCreateTickets: state.autoCreateTickets,
+        autoTicketDirections: state.autoTicketDirections ?? null,
         subscriptionId: state.subscriptionId,
         subscriptionExpiresAt: state.subscriptionExpiresAt,
         lastError: state.lastError,
@@ -595,6 +602,29 @@ export const setTelephonyAutoCreateTickets = withAuth(async (
   return { success: true };
 });
 
+/**
+ * Which calls the automatic ticket is for, per provider. null restores "every
+ * matched call"; an empty list means none. Existing tenants read null until an
+ * admin ticks a box, so nothing changes under them.
+ */
+export const setTelephonyAutoTicketDirections = withAuth(async (
+  user,
+  { tenant },
+  input: { provider: string; directions: string[] | null },
+): Promise<{ success: boolean; error?: string }> => {
+  const gate = await requireManageableProvider(user, tenant, input.provider);
+  if ('error' in gate) {
+    return { success: false, error: gate.error };
+  }
+
+  const adapter = await loadTelephonyProviderEe(gate.entry.id);
+  if (!adapter.setAutoTicketDirections) {
+    return { success: false, error: 'This provider does not offer per-call-type automatic tickets.' };
+  }
+  await adapter.setAutoTicketDirections(tenant, input.directions);
+  return { success: true };
+});
+
 /** @deprecated Kept for existing callers; dispatches through the registry. */
 export const setTelephonyAutoTicketPolicy = setTelephonyAutoCreateTickets;
 
@@ -659,6 +689,8 @@ export interface ThreecxCardState {
   canManage: boolean;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /** Which calls the automatic ticket is for; null means every matched call. */
+  autoTicketDirections: string[] | null;
   keyLastFour: string | null;
   keyRotatedAt: string | null;
   templateVersion: number;
@@ -715,6 +747,7 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
     canManage: false,
     status: 'not_configured',
     autoCreateTickets: false,
+    autoTicketDirections: null,
     keyLastFour: null,
     keyRotatedAt: null,
     templateVersion: 0,
@@ -751,6 +784,7 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
     canManage,
     status: state.status,
     autoCreateTickets: state.autoCreateTickets,
+    autoTicketDirections: state.autoTicketDirections ?? null,
     keyLastFour: state.keyLastFour,
     keyRotatedAt: state.keyRotatedAt,
     templateVersion: state.templateVersion,
@@ -1008,6 +1042,8 @@ export interface YeastarCardState {
   canManage: boolean;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /** Which calls the automatic ticket is for; null means every matched call. */
+  autoTicketDirections: string[] | null;
   /** The URL the admin pastes into the PBX's Webhook Event Push. */
   webhookUrl: string;
   hasWebhookSecret: boolean;
@@ -1043,6 +1079,7 @@ export const getYeastarCardState = withAuth(async (user, { tenant }): Promise<Ye
     canManage: false,
     status: 'not_configured',
     autoCreateTickets: false,
+    autoTicketDirections: null,
     webhookUrl: '',
     hasWebhookSecret: false,
     webhookVerifiedAt: null,
@@ -1075,6 +1112,7 @@ export const getYeastarCardState = withAuth(async (user, { tenant }): Promise<Ye
     canManage,
     status: state.status,
     autoCreateTickets: state.autoCreateTickets,
+    autoTicketDirections: state.autoTicketDirections ?? null,
     webhookUrl: await yeastarWebhookUrl(tenantSlug),
     hasWebhookSecret: state.hasWebhookSecret,
     webhookVerifiedAt: state.webhookVerifiedAt,

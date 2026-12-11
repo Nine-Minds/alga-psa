@@ -16,6 +16,8 @@ export interface TelephonyProviderStateSummary {
   provider: string;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /** Which kinds of call the automatic ticket is for; null means every matched call. */
+  autoTicketDirections: string[] | null;
   subscriptionId: string | null;
   subscriptionExpiresAt: string | null;
   lastError: string | null;
@@ -28,6 +30,8 @@ export interface TelephonyProviderEeAdapter {
   activateProvider(tenantId: string): Promise<unknown>;
   deactivateProvider(tenantId: string): Promise<unknown>;
   setAutoCreateTickets(tenantId: string, autoCreateTickets: boolean): Promise<unknown>;
+  /** Absent for a provider that has no per-kind policy yet (Teams Phone). */
+  setAutoTicketDirections?(tenantId: string, directions: string[] | null): Promise<unknown>;
 }
 
 const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderEeAdapter>> = {
@@ -40,6 +44,7 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
           provider: state.provider,
           status: state.status,
           autoCreateTickets: Boolean(state.autoCreateTickets),
+          autoTicketDirections: state.autoTicketDirections ?? null,
           subscriptionId: state.subscriptionId ?? null,
           subscriptionExpiresAt: state.subscriptionExpiresAt ?? null,
           lastError: state.lastError ?? null,
@@ -62,6 +67,7 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
           provider: '3cx',
           status: state.status,
           autoCreateTickets: Boolean(state.autoCreateTickets),
+          autoTicketDirections: state.autoTicketDirections ?? null,
           subscriptionId: null,
           subscriptionExpiresAt: null,
           lastError: null,
@@ -73,6 +79,8 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
       deactivateProvider: (tenantId: string) => mod.deactivateThreecxProvider(tenantId),
       setAutoCreateTickets: (tenantId: string, autoCreateTickets: boolean) =>
         mod.setThreecxAutoCreateTickets(tenantId, autoCreateTickets),
+      setAutoTicketDirections: (tenantId: string, directions: string[] | null) =>
+        mod.setThreecxAutoTicketDirections(tenantId, directions),
     };
   },
   yeastar: async () => {
@@ -84,6 +92,7 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
           provider: 'yeastar',
           status: state.status,
           autoCreateTickets: Boolean(state.autoCreateTickets),
+          autoTicketDirections: state.autoTicketDirections ?? null,
           subscriptionId: null,
           subscriptionExpiresAt: null,
           lastError: state.pbx?.lastError ?? null,
@@ -95,6 +104,8 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
       deactivateProvider: (tenantId: string) => mod.deactivateYeastarProvider(tenantId),
       setAutoCreateTickets: (tenantId: string, autoCreateTickets: boolean) =>
         mod.setYeastarAutoCreateTickets(tenantId, autoCreateTickets),
+      setAutoTicketDirections: (tenantId: string, directions: string[] | null) =>
+        mod.setYeastarAutoTicketDirections(tenantId, directions),
     };
   },
 };
