@@ -10,6 +10,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { 
@@ -18,7 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Search, MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
 import ClientUserDetails from './ClientUserDetails';
 import {
   getCurrentUser,
@@ -547,14 +548,13 @@ export function UserManagementSettings() {
       <CardContent className="pt-6">
         <div className="flex justify-between mb-4">
           <div className="relative">
-            <Input
-              type="text"
+            <SearchInput
               placeholder={tProfile('clientSettings.users.searchUsers')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+              onClear={() => setSearchTerm('')}
+              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           </div>
           <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
         </div>

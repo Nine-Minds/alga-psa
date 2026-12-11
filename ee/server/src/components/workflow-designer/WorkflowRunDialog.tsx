@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -2092,15 +2093,21 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input
-                id="run-dialog-event-search"
-                label={t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
-                value={eventSearch}
-                onChange={(event) => setEventSearch(event.target.value)}
-                placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
-                  defaultValue: 'Search by name, type, or category',
-                })}
-              />
+              <div>
+                <label htmlFor="run-dialog-event-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
+                </label>
+                <SearchInput
+                  id="run-dialog-event-search"
+                  value={eventSearch}
+                  onChange={(event) => setEventSearch(event.target.value)}
+                  onClear={() => setEventSearch('')}
+                  placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
+                    defaultValue: 'Search by name, type, or category',
+                  })}
+                  className="w-full h-9 text-sm"
+                />
+              </div>
               <CustomSelect
                 id="run-dialog-event-type"
                 label={t('runDialog.eventCatalog.eventTypeLabel', { defaultValue: 'Event type' })}

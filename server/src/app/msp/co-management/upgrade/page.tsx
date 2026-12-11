@@ -8,7 +8,7 @@ import { getCoManagedUpgradeAccessAction } from '@ee/lib/actions/coManagedUpgrad
 
 /**
  * One server-side gate (resolveCoManagedUpgradeAccess, via the EE action) shared with the screen action:
- * kill switch, release flag, then customer (serves + relationship) or former customer (upgrade row).
+ * kill switch, then customer (serves + relationship) or former customer (upgrade row).
  * Sponsors and everyone else are 'closed'. A lookup failure is closed too.
  */
 async function upgradeAccess(): Promise<'customer' | 'former' | 'closed'> {

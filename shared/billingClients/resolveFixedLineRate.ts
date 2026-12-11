@@ -17,6 +17,7 @@ import logger from "@alga-psa/core/logger";
 import {
   fixedMemberContributionCents,
   fixedRateBasisOf,
+  legacyRecurringQuantity,
   type FixedRateBasis,
 } from "./fixedMemberRate";
 
@@ -31,6 +32,28 @@ export type RateSource =
   | "config_override"
   | "catalog"
   | "catalog_legacy";
+
+/**
+ * Scheduled unit-rate validity shared by invoicing and contract-impact preview.
+ * A non-positive quantity contributes zero; otherwise the rate must be finite,
+ * resolved, and non-negative. Zero is a valid unit rate.
+ */
+export function isScheduledUnitRateValid(
+  quantity: number,
+  rateCents: number | null,
+): boolean {
+  if (!(quantity > 0)) return true;
+  return rateCents !== null && Number.isFinite(rateCents) && rateCents >= 0;
+}
+
+/** A provisional pricebook mirror cannot satisfy a positive unit obligation. */
+export function isUnresolvedPriceBookUnitRate(
+  quantity: number,
+  rateCents: number | null,
+  legacyCatalogRateEligible: boolean | undefined,
+): boolean {
+  return legacyCatalogRateEligible === false && !isScheduledUnitRateValid(quantity, rateCents);
+}
 
 export interface ResolvedRate {
   rateCents: number | null;
@@ -81,6 +104,8 @@ export interface PlanServiceRateRow {
   service_line_custom_rate?: number | string | null;
   /** `service_catalog.default_rate` (cents, currency-untagged legacy). */
   default_rate?: number | string | null;
+  /** Pricebook imports use default_rate only as a provisional mirror, not as legacy pricing. */
+  legacy_catalog_rate_eligible?: boolean;
   pricing_basis?: string | null;
   /**
    * `service_catalog.item_kind`. `product` members never treat the wizard's
@@ -88,6 +113,15 @@ export interface PlanServiceRateRow {
    * service-line override.
    */
   item_kind?: string | null;
+  /** Contract hourly terms used by invoice pricing; cents in contract currency. */
+  hourly_rate?: number | string | null;
+  /** True when a usage configuration has configured tiers that own its price. */
+  usage_tiered?: boolean | null;
+  usage_tier_count?: number | null;
+  /** Number of user-type overrides; hourly catalog fallback applies only to other types. */
+  user_type_rate_count?: number | null;
+  user_type_rates?: Array<{ userType: string; rateCents: number }>;
+  usage_tiers?: Array<{ minQuantity: number; maxQuantity: number | null; rateCents: number }>;
 }
 
 export interface PricingScheduleRateRow {
@@ -103,6 +137,8 @@ export interface UnitPricingRevisionRateRow {
   service_id: string;
   config_id: string;
   effective_period_start: string | Date;
+  /** Effective member quantity. Older fixtures may omit it and use the stored configuration quantity. */
+  quantity?: number | string | null;
   /** Null for a catalog-policy revision (inheritance carries no rate). */
   unit_rate_cents: number | string | null;
   /** `override` (explicit rate) or `catalog` (inherit the currency price). */
@@ -119,6 +155,9 @@ export interface ServicePriceRateRow {
   effective_date?: string | Date | null;
   /** `service_prices.created_at`; used only to break same-date ties. */
   created_at?: string | Date | null;
+  /** Display order recorded by the published row; zero identifies that row's currency as primary. */
+  display_order?: number | string | null;
+  is_retired?: boolean | null;
 }
 
 export interface ResolveFixedLineRateInput {
@@ -176,8 +215,9 @@ function toCents(value: number | string | null | undefined): number | null {
 }
 
 /**
- * Normalise a pg `date` (materialised by node-postgres as a JS `Date`), a
- * timestamp, or an already-`YYYY-MM-DD` string to a calendar date. This is the
+ * Normalise a pg `date` (materialised by node-postgres as a local-midnight JS
+ * `Date`) or an already-`YYYY-MM-DD` string to its calendar date. Timestamps
+ * are instants and must use `timestampCalendarDate` instead. This is the
  * one date-normalisation used by the pricing chain; callers that compare an
  * effective date must use it rather than `String(value).slice(0, 10)`, which
  * turns a `Date` into e.g. `"Thu Oct 01"` and never matches a calendar date.
@@ -185,10 +225,17 @@ function toCents(value: number | string | null | undefined): number | null {
 export function toCalendarDate(value: string | Date): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null;
-    return value.toISOString().slice(0, 10);
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
   }
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
   return match ? match[1] : null;
+}
+
+function timestampCalendarDate(value: string | Date): string | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  }
+  return toCalendarDate(value);
 }
 
 function compareCalendarDates(a: string | null, b: string | null): number {
@@ -205,6 +252,82 @@ function quantityOf(service: PlanServiceRateRow): number {
   return Number.isFinite(quantity) ? quantity : 1;
 }
 
+function effectiveUnitPricingRevision(
+  input: Pick<ResolveFixedLineRateInput, "period" | "revisions">,
+  service: PlanServiceRateRow,
+): UnitPricingRevisionRateRow | null {
+  const applicable = input.revisions
+    .filter(
+      (revision) =>
+        revision.service_id === service.service_id &&
+        revision.config_id === service.config_id &&
+        compareCalendarDates(
+          toCalendarDate(revision.effective_period_start),
+          input.period.start,
+        ) <= 0,
+    )
+    .sort((a, b) => {
+      const byDate = compareCalendarDates(
+        toCalendarDate(b.effective_period_start),
+        toCalendarDate(a.effective_period_start),
+      );
+      if (byDate !== 0) return byDate;
+      return compareCalendarDates(
+        timestampCalendarDate(b.created_at ?? ""),
+        timestampCalendarDate(a.created_at ?? ""),
+      );
+    });
+  return applicable[0] ?? null;
+}
+
+/**
+ * Resolve the member quantity for a service period, including scheduled unit
+ * revisions and the invoice legacy minimum for products without a revision.
+ */
+export function resolveEffectiveMemberQuantity(
+  input: Pick<ResolveFixedLineRateInput, "period" | "revisions">,
+  service: PlanServiceRateRow,
+): number {
+  const revision = effectiveUnitPricingRevision(input, service);
+  if (revision?.quantity !== null && revision?.quantity !== undefined) {
+    const quantity = Number(revision.quantity);
+    return Number.isFinite(quantity) ? quantity : 1;
+  }
+
+  const rawQuantity =
+    service.configuration_quantity ?? service.service_quantity ?? service.quantity;
+  return service.item_kind === "product"
+    ? legacyRecurringQuantity(rawQuantity)
+    : quantityOf(service);
+}
+
+function eligibleLegacyDefaultRate(
+  input: Pick<ResolveFixedLineRateInput, "period" | "currency" | "catalogPrices" | "tenantDefaultCurrency">,
+  service: PlanServiceRateRow,
+): number | null {
+  if (service.legacy_catalog_rate_eligible === false) return null;
+  if (!input.tenantDefaultCurrency || input.tenantDefaultCurrency !== input.currency) {
+    return null;
+  }
+  const hasEffectiveCurrencyPrice =
+    selectEffectiveServicePrice(
+      input.catalogPrices,
+      service.service_id,
+      input.currency,
+      input.period.start,
+    ) !== null;
+  const hasForeignPrimaryPrice = hasForeignPrimaryCurrencyPrice(
+    input.catalogPrices,
+    service.service_id,
+    input.currency,
+    input.period.start,
+  );
+  if (hasEffectiveCurrencyPrice || hasForeignPrimaryPrice) {
+    return null;
+  }
+  return toCents(service.default_rate);
+}
+
 /** Member-level chain: first non-null wins. */
 export function resolveMemberRate(
   input: Pick<
@@ -216,29 +339,8 @@ export function resolveMemberRate(
   const periodStart = input.period.start;
 
   // 1. Latest admitted unit-pricing revision, keyed on (service_id, config_id).
-  const applicableRevisions = input.revisions
-    .filter(
-      (revision) =>
-        revision.service_id === service.service_id &&
-        revision.config_id === service.config_id &&
-        compareCalendarDates(
-          toCalendarDate(revision.effective_period_start),
-          periodStart,
-        ) <= 0,
-    )
-    .sort((a, b) => {
-      const byDate = compareCalendarDates(
-        toCalendarDate(b.effective_period_start),
-        toCalendarDate(a.effective_period_start),
-      );
-      if (byDate !== 0) return byDate;
-      return compareCalendarDates(
-        toCalendarDate(b.created_at ?? ""),
-        toCalendarDate(a.created_at ?? ""),
-      );
-    });
-  if (applicableRevisions.length > 0) {
-    const revision = applicableRevisions[0];
+  const revision = effectiveUnitPricingRevision(input, service);
+  if (revision) {
     const revisionIdentity = {
       revisionId: revision.revision_id ?? null,
       revisionVersion:
@@ -255,8 +357,11 @@ export function resolveMemberRate(
         input.currency,
         periodStart,
       );
+      const rateCents = catalogRate
+        ? catalogRate.rateCents
+        : eligibleLegacyDefaultRate(input, service);
       return {
-        rateCents: catalogRate?.rateCents ?? null,
+        rateCents,
         source: "unit_revision",
         sourceId: revision.revision_id ?? null,
         provenance: "inherited",
@@ -350,25 +455,20 @@ export function resolveMemberRate(
 
   // 5. Legacy `service_catalog.default_rate`, only for the tenant default
   //    currency and only when no `service_prices` row exists at all.
-  const isDefaultCurrency =
-    !input.tenantDefaultCurrency ||
-    input.tenantDefaultCurrency === input.currency;
-  if (isDefaultCurrency && !hasAnyServicePrice(input.catalogPrices, service.service_id, input.currency)) {
-    const legacyRateCents = toCents(service.default_rate);
-    if (legacyRateCents !== null) {
-      // Transitional fallback made measurable: every hit is residue the
-      // "retire service_catalog.default_rate" follow-up can shrink to zero.
-      logger.warn(
-        `[resolveFixedLineRate] catalog_legacy fallback used for service ${service.service_id} in ${input.currency}; migrate it to service_prices.`,
-      );
-      return {
-        rateCents: legacyRateCents,
-        source: "catalog_legacy",
-        sourceId: service.service_id,
-        provenance: "inherited",
-        basis: "per_unit",
-      };
-    }
+  const legacyRateCents = eligibleLegacyDefaultRate(input, service);
+  if (legacyRateCents !== null) {
+    // Transitional fallback made measurable: every hit is residue the
+    // "retire service_catalog.default_rate" follow-up can shrink to zero.
+    logger.warn(
+      `[resolveFixedLineRate] catalog_legacy fallback used for service ${service.service_id} in ${input.currency}; migrate it to service_prices.`,
+    );
+    return {
+      rateCents: legacyRateCents,
+      source: "catalog_legacy",
+      sourceId: service.service_id,
+      provenance: "inherited",
+      basis: "per_unit",
+    };
   }
 
   return { rateCents: null, source: null, sourceId: null, provenance: "inherited", basis: "per_unit" };
@@ -383,14 +483,17 @@ export function memberContributionCents(
   resolved: Pick<ResolvedRate, "rateCents" | "basis">,
   service: PlanServiceRateRow,
 ): number | null {
+  const quantity = quantityOf(service);
+  if (resolved.basis === "per_unit" && quantity === 0) return 0;
   if (resolved.rateCents === null) return null;
-  return fixedMemberContributionCents(resolved.rateCents, resolved.basis, quantityOf(service));
+  return fixedMemberContributionCents(resolved.rateCents, resolved.basis, quantity);
 }
 
 export interface EffectiveServicePrice {
   price_id: string | null;
   rateCents: number | null;
   effectiveDate: string | null;
+  displayOrder: number | null;
 }
 
 /**
@@ -421,8 +524,8 @@ function compareServicePriceCandidates(
   if (aInjected !== bInjected) return aInjected ? -1 : 1;
 
   const byCreated = compareCalendarDates(
-    toCalendarDate(b.created_at ?? ""),
-    toCalendarDate(a.created_at ?? ""),
+    timestampCalendarDate(b.created_at ?? ""),
+    timestampCalendarDate(a.created_at ?? ""),
   );
   if (byCreated !== 0) return byCreated;
 
@@ -454,22 +557,44 @@ export function selectEffectiveServicePrice(
     return null;
   }
   const winner = admitted[0];
+  if (winner.is_retired) {
+    return {
+      price_id: winner.price_id ?? null,
+      rateCents: null,
+      effectiveDate: toCalendarDate(winner.effective_date ?? "1970-01-01"),
+      displayOrder: winner.display_order == null ? null : Number(winner.display_order),
+    };
+  }
   return {
     price_id: winner.price_id ?? null,
     rateCents: toCents(winner.rate),
     effectiveDate: toCalendarDate(winner.effective_date ?? "1970-01-01"),
+    displayOrder:
+      winner.display_order == null ? null : Number(winner.display_order),
   };
 }
 
-function hasAnyServicePrice(
+function hasForeignPrimaryCurrencyPrice(
   prices: ServicePriceRateRow[],
   serviceId: string,
   currency: string,
+  asOf: string,
 ): boolean {
-  return prices.some(
-    (price) =>
-      price.service_id === serviceId && price.currency_code === currency,
+  const currencies = new Set(
+    prices
+      .filter((price) => price.service_id === serviceId && price.currency_code !== currency)
+      .map((price) => price.currency_code),
   );
+  for (const candidateCurrency of currencies) {
+    const effective = selectEffectiveServicePrice(
+      prices,
+      serviceId,
+      candidateCurrency,
+      asOf,
+    );
+    if (effective?.displayOrder === 0) return true;
+  }
+  return false;
 }
 
 export function isActivePricingSchedule(
@@ -569,7 +694,13 @@ export function resolveFixedLineRate(
   let hasMemberRate = false;
   for (const service of input.planServices) {
     const member = perService.get(service.config_id);
-    const contribution = member ? memberContributionCents(member, service) : null;
+    const effectiveService = {
+      ...service,
+      configuration_quantity: resolveEffectiveMemberQuantity(input, service),
+    };
+    const contribution = member
+      ? memberContributionCents(member, effectiveService)
+      : null;
     if (contribution === null) continue;
     derived += contribution;
     hasMemberRate = true;

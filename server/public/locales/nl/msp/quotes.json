@@ -267,7 +267,8 @@
     "readOnlyNotice": "Deze offerte is alleen-lezen. Als u wijzigingen wilt aanbrengen, maakt u een nieuwe revisie.",
     "validation": {
       "clientRequired": "Klant is vereist",
-      "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt"
+      "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt",
+      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is."
     },
     "header": {
       "editTemplate": "Offertesjabloon bewerken",
@@ -921,7 +922,8 @@
       "missingField": "Er ontbreekt een verplicht offerteveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht offerteveld: {{field}}.",
       "templateCannotBeAccepted": "Offertesjablonen kunnen niet als geaccepteerd worden gemarkeerd",
-      "onlySentCanBeAccepted": "Alleen verzonden offertes kunnen als geaccepteerd worden gemarkeerd"
+      "onlySentCanBeAccepted": "Alleen verzonden offertes kunnen als geaccepteerd worden gemarkeerd",
+      "priceRequired": "Voer vóór het opslaan een expliciete artikelprijs in de offertevaluta in. Vul 0 in als nul bewust is gekozen."
     },
     "emailLinkReview": {
       "invalidLifetime": "De geldigheid van de link moet een geheel aantal uren zijn tussen 24 en 2160"

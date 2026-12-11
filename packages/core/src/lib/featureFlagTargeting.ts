@@ -6,7 +6,7 @@
  *   FEATURE_FLAG_TENANTS__<KEY>=<tenant-uuid>[,<tenant-uuid>...]
  *
  * where <KEY> is the flag key upper-cased with every non-alphanumeric run
- * replaced by `_` (`release-v2-0-feature` -> `RELEASE_V2_0_FEATURE`). It is read
+ * replaced by `_` (`contract-simulator` -> `CONTRACT_SIMULATOR`). It is read
  * at evaluation time (no rebuild, never `NEXT_PUBLIC_*`), so it cannot reach a
  * browser bundle.
  *

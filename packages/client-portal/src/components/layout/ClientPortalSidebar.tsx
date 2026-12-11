@@ -30,7 +30,9 @@ import {
   getPreferenceWithFallback,
   savePreference,
 } from '@alga-psa/ui/lib/cookies';
+import { resolveClientPortalSettingsSurfaces } from '../../lib/clientPortalSettingsSurfaces';
 import { ClientPortalExtensionsNav } from './ClientPortalExtensionsNav';
+import { ClientPortalSupportContact } from './ClientPortalSupportContact';
 
 const SIDEBAR_COOKIE_KEY = 'client_portal_sidebar_collapsed';
 /** Below this the 16rem panel would eat a phone screen, so the rail wins. */
@@ -53,8 +55,11 @@ function useNarrowViewport(): boolean {
 }
 
 interface SidebarPermissions {
-  hasClientSettingsAccess: boolean;
+  // Inputs to resolveClientPortalSettingsSurfaces (the Client Settings link reads canOpenSettings).
+  hasClientReadAccess: boolean;
   hasBillingAccess: boolean;
+  hasUserManagementAccess: boolean;
+  hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   isLicenseDistributor: boolean;
@@ -200,7 +205,7 @@ export function ClientPortalSidebar({
                   }]
                 : []),
             ]),
-        ...(permissions.hasClientSettingsAccess
+        ...(resolveClientPortalSettingsSurfaces(permissions).canOpenSettings
           ? [{
               key: 'client-settings',
               href: '/client-portal/client-settings',
@@ -424,6 +429,9 @@ export function ClientPortalSidebar({
 
           {!isAlgaDeskPortal && <ClientPortalExtensionsNav sidebarOpen={sidebarOpen} />}
         </nav>
+
+        {/* How to reach the MSP — renders nothing when no contact is configured. */}
+        <ClientPortalSupportContact sidebarOpen={sidebarOpen} />
 
         {/* Collapse toggle — withheld on a phone, where only the rail fits anyway. */}
         {narrowViewport ? null : (

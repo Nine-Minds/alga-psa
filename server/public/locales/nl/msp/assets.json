@@ -165,7 +165,9 @@
       "assignedTo": "Toegewezen aan",
       "manufacturer": "Fabrikant",
       "model": "Model",
-      "group": "Groep"
+      "group": "Groep",
+      "importSource": "Importbron",
+      "moreImportSources": "+{{count}} meer"
     },
     "metrics": {
       "totalAssets": {
@@ -196,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Zoek op naam, tag of serienummer",
+      "searchPlaceholder": "Zoek op naam, tag, serienummer of bron-ID",
       "reset": "Opnieuw instellen",
       "status": "Status",
       "type": "Type",
@@ -228,13 +230,16 @@
         "missing": "Laatste controle: ontbrekend",
         "never": "Nooit gecontroleerd",
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
-      }
+      },
+      "sourceIdPlaceholder": "Bron-ID",
+      "sourceIdLabel": "Filteren op bron-ID"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Type: {{value}}",
       "client": "Klant: {{value}}",
-      "agent": "Medewerker: {{value}}"
+      "agent": "Medewerker: {{value}}",
+      "sourceId": "Bron-ID: {{value}}"
     },
     "types": {
       "workstation": "Werkstation",
@@ -253,7 +258,8 @@
       "agent_status": "status van agent",
       "client_name": "naam van de klant",
       "location": "locatie",
-      "actions": "acties"
+      "actions": "acties",
+      "import_source": "importbron"
     },
     "print": {
       "title": "Assets",
@@ -418,7 +424,8 @@
       "assignedTo": "Toegewezen aan",
       "group": "Groep",
       "groupSharedWorkspace": "{{name}} · gedeelde werkplek",
-      "groupBundle": "{{name}} · bundel"
+      "groupBundle": "{{name}} · bundel",
+      "importedFrom": "Geïmporteerd uit"
     },
     "typeDetails": {
       "workstation": "Details van het werkstation",
@@ -1826,6 +1833,9 @@
     "antivirus": "Antivirus",
     "pendingPatches": "Openstaande patches",
     "failedPatches": "Mislukte patches",
+    "vulnerabilities": "Kwetsbaarheden",
+    "vulnerabilitiesCritical": "{{count}} kritiek",
+    "vulnerabilitiesOther": "+{{count}} overige",
     "lastScan": "Laatste scan",
     "agentVersion": "Medewerker",
     "noRelated": "Niet gekoppeld aan een ander asset.",
@@ -1866,7 +1876,8 @@
     "sharedWorkspace": "Gedeelde werkplek",
     "sharedWorkspaceValue": "{{name}} · {{count}} personen",
     "billingProfile": "Factureringsprofiel",
-    "lastAudited": "Laatst gecontroleerd"
+    "lastAudited": "Laatst gecontroleerd",
+    "importedFrom": "Geïmporteerd uit"
   },
   "assetTimeline": {
     "title": "Tijdlijn",
@@ -1996,6 +2007,10 @@
       "tagAlreadyExists": "Deze assettag is al in gebruik of gereserveerd. Scan de tag om de bestaande asset te vinden of voer een andere tag in.",
       "notFoundRefresh": "Asset niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "ticketNotFound": "Ticket niet gevonden. Mogelijk is dit verwijderd. Vernieuw de pagina en probeer het opnieuw.",
+      "teamLeadNotFound": "Het geselecteerde team heeft geen teamleider. Kies een ander team of wijs eerst een teamleider toe.",
+      "teamNotFound": "Team niet gevonden. Het is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
+      "assigneeInvalid": "Een of meer geselecteerde agents kunnen niet worden toegewezen. Kies actieve interne agents en probeer het opnieuw.",
+      "assigneeOutOfScope": "Hierdoor zou een IT-technicus van de klant werk buiten diens bereik krijgen. Deze technici werken alleen aan tickets van hun eigen klant, op borden die met hen zijn gedeeld.",
       "alreadyLinkedToTicket": "Deze asset is al aan het ticket gekoppeld.",
       "clientNotFound": "Klant niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "maintenanceNotFound": "Onderhoudsplanning niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",

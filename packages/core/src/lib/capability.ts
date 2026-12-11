@@ -1,19 +1,23 @@
 /**
  * @alga-psa/core/capability — release capability gate (pure entry).
  *
- * A capability is a product surface that rolls out behind a release flag AND a
- * durable per-tenant condition. This module is imported by workers
- * (jobs, subscribers, Temporal activities), so it must stay free of `next`,
- * `react` and `posthog-*`. Next-bound adapters live in `./capability/server`.
+ * A capability is a product surface gated by a durable per-tenant condition and,
+ * while it is still rolling out, an optional release flag. This module is
+ * imported by workers (jobs, subscribers, Temporal activities), so it must stay
+ * free of `next`, `react` and `posthog-*`. Next-bound adapters live in
+ * `./capability/server`.
  *
- *   admits(tenant)  may START: forced, else (release flag AND eligibility).
+ *   admits(tenant)  may START: forced, else (eligibility, AND the gate's
+ *                   release flag while it has one).
  *   serves(tenant)  keeps SERVING existing state: forced, else participation.
  *
- * The release flag alone never admits anything, and `serves` has no flag term
- * at all, so a flag flip can never strand a workspace and a PostHog outage can
- * never close reads. A throwing flag checker or resolver fails that branch
- * closed; the error never escapes the gate (a 500 would reveal that a closed
- * capability exists).
+ * A release flag alone never admits anything, and `serves` has no flag term at
+ * all, so a flag flip can never strand a workspace and a PostHog outage can
+ * never close reads. Once a capability is generally available its gate drops the
+ * flag and `admits` is forced ∥ eligibility; the flag machinery stays for the
+ * next release. A throwing flag checker or resolver fails that branch closed;
+ * the error never escapes the gate (a 500 would reveal that a closed capability
+ * exists).
  */
 
 import { evaluateFeatureFlag } from './features';
@@ -58,8 +62,11 @@ export type ParticipationResolver = (ctx: {
 
 export interface CapabilityGateDefinition {
   capability: CapabilityKey;
-  /** The rollout flag. Evaluated tenant-only; never a user context. */
-  featureFlag: string;
+  /**
+   * The rollout flag, while the capability still has one. Evaluated tenant-only;
+   * never a user context. Absent = generally available: eligibility alone admits.
+   */
+  featureFlag?: string;
   /** Absent = nobody is eligible (L1a registers the durable-entitlement read). */
   eligibility?: EligibilityResolver;
   /** Absent = nobody participates (L1a registers the relationship read). */
@@ -213,10 +220,11 @@ function registry(): CapabilityRegistry {
   const host = globalThis as RegistryHost;
   if (!host[REGISTRY_KEY]) {
     const gates = new Map<CapabilityKey, CapabilityGateDefinition>();
-    // Two capabilities on one rollout flag: each has its own resolvers and its own
-    // FORCE_CAPABILITIES key, so either can be closed without moving the other.
-    gates.set('co-managed', { capability: 'co-managed', featureFlag: 'release-v2-0-feature' });
-    gates.set('co-managed-seat', { capability: 'co-managed-seat', featureFlag: 'release-v2-0-feature' });
+    // Both shipped with 2.0 and carry no rollout flag any more: each has its own
+    // resolvers and its own FORCE_CAPABILITIES key, so either can be closed
+    // without moving the other.
+    gates.set('co-managed', { capability: 'co-managed' });
+    gates.set('co-managed-seat', { capability: 'co-managed-seat' });
     host[REGISTRY_KEY] = { gates, cache: new Map() };
   }
   return host[REGISTRY_KEY]!;
@@ -243,8 +251,8 @@ export function registerCapabilityGate(
     Object.entries(def).filter(([, value]) => value !== undefined),
   ) as Partial<CapabilityGateDefinition>;
   const merged = { ...existing, ...defined } as CapabilityGateDefinition;
-  if (typeof merged.featureFlag !== 'string' || merged.featureFlag.length === 0) {
-    throw new Error(`registerCapabilityGate: capability '${def.capability}' has no featureFlag`);
+  if (merged.featureFlag !== undefined && (typeof merged.featureFlag !== 'string' || merged.featureFlag.length === 0)) {
+    throw new Error(`registerCapabilityGate: capability '${def.capability}' has an empty featureFlag`);
   }
   registry().gates.set(def.capability, merged);
   invalidateCapability(def.capability);
@@ -268,8 +276,8 @@ export function registerCapabilityParticipation(
   invalidateCapability(capability);
 }
 
-/** The rollout flag that guards a capability (for bootstrap and the probe). */
-export function capabilityFeatureFlag(capability: CapabilityKey): string {
+/** The rollout flag that guards a capability, or undefined once it is GA. */
+export function capabilityFeatureFlag(capability: CapabilityKey): string | undefined {
   return gateFor(capability).featureFlag;
 }
 
@@ -387,9 +395,9 @@ function forcedDecision(
 
 /**
  * May this tenant START using the capability?
- * forced, else (release flag AND eligibility). The flag is evaluated with
- * `{ tenantId }` only, so PostHog's distinctId is `tenant_<id>` and every user
- * of a tenant gets the same answer.
+ * forced, else eligibility, AND the gate's release flag while it has one. The
+ * flag is evaluated with `{ tenantId }` only, so PostHog's distinctId is
+ * `tenant_<id>` and every user of a tenant gets the same answer.
  */
 export async function admits(capability: CapabilityKey, tenantId: string): Promise<CapabilityDecision> {
   const gate = gateFor(capability);
@@ -410,18 +418,22 @@ async function computeAdmits(gate: CapabilityGateDefinition, tenantId: string): 
   // No eligibility resolver: nobody can be admitted, so do not even ask PostHog.
   if (!gate.eligibility) return decision(capability, 'admits', null, false, 'resolver-unregistered');
 
-  let flag: Awaited<ReturnType<typeof evaluateFeatureFlag>>;
-  try {
-    flag = await evaluateFeatureFlag(gate.featureFlag, { tenantId });
-  } catch (error) {
-    warnDowngrade(capability, tenantId, 'admits', 'featureFlag', error);
-    return decision(capability, 'admits', null, false, 'flag-unavailable');
+  // No rollout flag: the capability is generally available, so eligibility alone decides
+  // and PostHog is never asked.
+  if (gate.featureFlag !== undefined) {
+    let flag: Awaited<ReturnType<typeof evaluateFeatureFlag>>;
+    try {
+      flag = await evaluateFeatureFlag(gate.featureFlag, { tenantId });
+    } catch (error) {
+      warnDowngrade(capability, tenantId, 'admits', 'featureFlag', error);
+      return decision(capability, 'admits', null, false, 'flag-unavailable');
+    }
+    if (flag.status === 'unavailable') {
+      warnDowngrade(capability, tenantId, 'admits', 'featureFlag', 'evaluation unavailable');
+      return decision(capability, 'admits', null, false, 'flag-unavailable');
+    }
+    if (!flag.enabled) return decision(capability, 'admits', null, false, 'flag-off');
   }
-  if (flag.status === 'unavailable') {
-    warnDowngrade(capability, tenantId, 'admits', 'featureFlag', 'evaluation unavailable');
-    return decision(capability, 'admits', null, false, 'flag-unavailable');
-  }
-  if (!flag.enabled) return decision(capability, 'admits', null, false, 'flag-off');
 
   try {
     const eligible = await gate.eligibility({ tenantId });

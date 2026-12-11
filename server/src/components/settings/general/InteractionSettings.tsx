@@ -24,16 +24,16 @@ const InteractionSettings = (): React.JSX.Element => {
       : DEFAULT_INTERACTION_TAB;
   });
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const requestedTab = sectionParam?.toLowerCase();
     const targetTab = requestedTab && INTERACTION_TAB_IDS.includes(requestedTab as typeof INTERACTION_TAB_IDS[number])
       ? requestedTab
       : DEFAULT_INTERACTION_TAB;
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-    }
-  }, [sectionParam, activeTab]);
+    setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
+  }, [sectionParam]);
 
   const tabs = [
     {
@@ -58,10 +58,11 @@ const InteractionSettings = (): React.JSX.Element => {
       currentSearchParams.delete('section');
     }
 
-    // Keep existing tab parameter
-    const newUrl = currentSearchParams.toString()
-      ? `/msp/settings?${currentSearchParams.toString()}`
-      : '/msp/settings?tab=interactions';
+    // Stay on this route's path: server actions post to the current URL.
+    const query = currentSearchParams.toString();
+    const newUrl = query
+      ? `${window.location.pathname}?${query}`
+      : window.location.pathname;
 
     window.history.pushState({}, '', newUrl);
   };

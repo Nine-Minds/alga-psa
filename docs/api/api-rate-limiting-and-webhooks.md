@@ -129,6 +129,24 @@ Integrations that forward ticket events to an external system can read these
 flags to avoid double-notifying contacts when the MSP operator already chose
 to suppress the native notification.
 
+### Ticket Origin
+
+Ticket payloads carry two fields that say where the ticket came from:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ticket_origin` | string or null | The channel that created the ticket: `internal` (an MSP user in the app), `client_portal`, `inbound_email`, `api`, or `recurring` (generated from a recurring ticket schedule). |
+| `source` | string or null | A free-form label recorded by the code path that created the ticket, such as `web_app`, `client_portal`, or `recurring_ticket`. It is not a closed enum. |
+
+Base routing logic on `ticket_origin` and treat `source` as extra detail.
+Either field can be `null`, and consumers should accept `ticket_origin` values
+they do not recognize. Both are selectable in `payload_fields.ticket` and can be
+used as `event_filter` condition fields. For example,
+`{ "field": "ticket_origin", "operator": "in", "value": ["client_portal", "inbound_email"] }`
+delivers only tickets that customers opened themselves. The workflow
+`tickets.find` action now also returns `source` and `assigned_team_id` for each
+ticket.
+
 ### Delivery Envelope
 
 Every outbound webhook is delivered as JSON:
@@ -164,6 +182,8 @@ Every outbound webhook is delivered as JSON:
     "updated_at": "2026-05-05T14:10:00.000Z",
     "closed_at": null,
     "due_date": null,
+    "ticket_origin": "client_portal",
+    "source": "client_portal",
     "tags": ["printer", "onsite"],
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
@@ -611,6 +631,7 @@ Twelve events cover the lifecycle of clients, contacts, and client locations. Th
 | Contact | `contact.created`, `contact.updated`, `contact.deactivated`, `contact.deleted` |
 | Client location | `client_location.created`, `client_location.updated`, `client_location.deactivated`, `client_location.deleted` |
 | Quote | `quote.sent`, `quote.viewed`, `quote.approved`, `quote.accepted`, `quote.rejected`, `quote.expired`, `quote.converted`, `quote.conversion_reverted`, `quote.superseded`, `quote.cancelled` |
+| Asset | `asset.created`, `asset.updated`, `asset.deleted`, `asset.checked_out`, `asset.checked_in` |
 
 ### What Triggers Each Event
 
@@ -697,6 +718,8 @@ Use `payload_fields` to drop the optional keys (`client_id` on contacts and loca
 
 For contact and client location events, an `entity_ids` filter matches either the record's own id or its parent `client_id`. Filter on a client id to receive every contact and location event for that client.
 
+`event_filter` also supports `entity_types`, `conditions`, and `tags`; see "Event Filters" under Shared Webhook Mechanics. Client and contact records are taggable, client locations are not.
+
 ### Deactivated, Deleted, and Merge Semantics
 
 - **Deactivated.** The record still exists and is marked inactive. Deactivating a client with "deactivate contacts" cascades: every previously active contact sends its own `contact.deactivated`. Only the `false` to `true` change fires `*.deactivated`. Turning the flag back off fires no `*.deactivated` and no separate event; look for `is_inactive` or `is_active` in `changed_fields` on the matching `*.updated` event.
@@ -746,9 +769,87 @@ Treat `quote.conversion_reverted` and `quote.superseded` as retractions of earli
 
 Event IDs are stable for the tenant and recorded transition. Successful outbound deliveries retain a database receipt, so replay after Redis cache expiry does not create another successful delivery. Network failures still require idempotent consumers: a receiver can process a request before its response is lost.
 
+## Asset Lifecycle and Checkout Webhooks
+
+Asset events publish after the transaction commits and deliver asset identity, client, lifecycle, and checkout holder details.
+
+| Event | Fires when | Sources |
+| --- | --- | --- |
+| `asset.created` | An asset is created. | Web UI, REST API |
+| `asset.updated` | An asset's fields, assignment, group membership, or custody status change. | Web UI, REST API, custody updates |
+| `asset.deleted` | An asset is deleted. | Web UI, REST API |
+| `asset.checked_out` | An asset is checked out or assigned to a holder (contact, MSP user, location, asset, or client). | Identity tile, asset form, bulk update, REST API, checkout engine |
+| `asset.checked_in` | An asset checkout is closed (returned or transferred). | Identity tile, asset form, REST API, checkout engine |
+
+Use `event_filter.entity_ids` to match either the `asset_id` or its owning `client_id`. `asset_id` is always included in delivered payloads. Commercial fields (`purchase_cost`, `purchase_cost_currency`, `purchase_date`, `order_number`, `vendor_id`) are **opt-in only**: they are excluded by default even when `payload_fields` is `null` or `payload_fields.asset` is omitted, and are delivered only when explicitly listed in `payload_fields.asset`. License keys are never included in webhook payloads.
+
+Pre-existing webhook rows created before `asset.*` events entered the registry remain non-delivering for those legacy `asset.*` names until an admin explicitly re-saves the webhook's `event_types`.
+
 ## Shared Webhook Mechanics
 
-Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location).
+Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset).
+
+### Event Filters
+
+`event_filter` narrows which events reach a webhook. Its four parts are AND-ed, and an absent or empty part is not a restriction:
+
+| Part | Meaning |
+| --- | --- |
+| `entity_types` | Deliver only for these payload entities (`ticket`, `project`, `client`, `contact`, `client_location`, `quote`). |
+| `entity_ids` | Deliver only when the event names one of these ids (the record itself or, where the event declares one, its parent). |
+| `conditions` | Deliver only when **every** condition holds. |
+| `tags` | Deliver only when the entity carries **at least one** of these tags. |
+
+Filters are evaluated against the full event payload, before the per-subscriber `payload_fields` allowlist is applied, so narrowing the delivered payload never widens the filter. You can filter on a field you do not receive.
+
+A filter that could never match is rejected with `400` rather than accepted and left to mute the webhook silently: an unknown entity in `entity_types`, an entity no subscribed event produces, an unknown condition field, a `value` whose type the operator cannot use, or a `tags` filter with nothing taggable subscribed. The same check runs when you change `event_types` on an existing webhook, so narrowing a subscription away from its stored filter fails loudly instead of quietly stopping delivery.
+
+```json
+{
+  "event_types": ["ticket.created", "ticket.status_changed"],
+  "event_filter": {
+    "conditions": [
+      { "field": "board_id", "operator": "in", "value": ["b-1", "b-2"] },
+      { "field": "is_closed", "operator": "equals", "value": false },
+      { "field": "title", "operator": "contains", "value": "vpn" }
+    ],
+    "tags": ["escalated", "vip"]
+  }
+}
+```
+
+#### Condition fields
+
+`field` is a dot-path into the delivery's `data` object. Its first segment must be a payload field of one of the subscribed entities — the same names listed inline in `payload_fields` on the `POST /api/v1/webhooks` request schema, plus the always-included correlation key (`ticket_id`, `project_id`, `client_id`, `contact_id`, `location_id`, `quote_id`). Later segments reach into nested groups, so `comment.is_internal` and `changes.status_id.new` both work. An unknown first segment is rejected with `400` at create and update instead of being accepted and ignored.
+
+The opt-in sections `comments`, `phases`, and `task_counts` are hydrated after filtering and cannot be used as condition fields.
+
+A field the event did not carry fails the condition — including `not_equals`, `not_contains`, and `not_in`. A filter never delivers on data that is absent. On a webhook subscribed to several entities, a condition therefore also blocks the entities whose payload has no such field: a `board_id` condition on a webhook subscribed to both `ticket.*` and `client.*` stops every client event. Use one webhook per entity when you need per-entity conditions.
+
+#### Operators
+
+Comparisons never coerce types; a mismatch fails rather than guessing. The request is rejected with `400` when `value` has a type the operator cannot use.
+
+| Operator | Matches when | `value` |
+| --- | --- | --- |
+| `equals` / `not_equals` | Strict scalar comparison. `"5"` never equals `5`. | string, number, boolean, or null |
+| `contains` / `not_contains` | Case-insensitive substring of a string field, or an element of an array field (strings compared case-insensitively). Any other field type fails **both** forms. | string or number |
+| `greater_than` / `less_than` | Number with number, or string with string (lexicographic, so ISO-8601 timestamps order correctly). Mixed types never match. | number or string |
+| `in` / `not_in` | Membership of the supplied array by strict equality. | non-empty array of scalars |
+
+#### Tag filter
+
+`tags` matches when the entity carries at least one of the listed tags, compared case-insensitively. Only `ticket`, `project`, `client`, and `contact` records are taggable; a `tags` filter on a webhook that subscribes to nothing taggable (a `client_location`- or `quote`-only webhook) is rejected with `400`, and an entity with no tags never matches.
+
+Tag lookups are lazy: a webhook without a `tags` filter never pays for one, and ticket and project-task deliveries reuse the tag set already in the payload.
+
+A deletion event (`ticket.deleted`, `client.deleted`, and the `client.deleted` a merge emits for the source client) never matches a `tags` filter: the record's tags are gone by the time the event is delivered.
+
+#### Editing a filtered webhook in the UI
+
+Settings → Security → Webhooks edits only the entity id list (its "Ticket Filter"). `entity_types`, `conditions`, and `tags` are API-only and are preserved when an admin saves the webhook there, so a UI edit cannot silently widen delivery. To change them, send a `PUT /api/v1/webhooks/{id}` with the `event_filter` you want.
+
+Because that screen cannot show those parts, it does not block a save that makes them unmatchable (unticking every ticket event on a webhook whose conditions are about tickets, for example). The save goes through with the filter intact and the server logs a warning naming the webhook and the reason; the webhook delivers nothing until the filter is updated through the API.
 
 ### Signature Headers
 
@@ -919,7 +1020,7 @@ When a delivery is blocked by SSRF protection, the delivery record is marked `fa
 
 ### Subscriptions with Retired Event Names
 
-The webhook API no longer offers `time.entry.*`, `invoice.*`, `asset.*`, `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events.
+The webhook API no longer offers `time.entry.*`, `invoice.*`, unregistered `asset.*` names (such as `asset.retired`), `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events. Pre-existing rows storing now-supported `asset.*` names stay inert until an admin explicitly re-saves the webhook's `event_types`.
 
 Webhooks that already store one of these names keep working:
 

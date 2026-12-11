@@ -1,5 +1,7 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { revalidatePath } from 'next/cache';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
@@ -220,11 +222,26 @@ export const findTicketByNumberAction = withAuth(async (user, { tenant }, input:
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
-    const ticket = await tenantScopedTable(trx, 'tickets', tenant)
-      .select('ticket_id', 'ticket_number', 'title', 'client_id', 'master_ticket_id')
-      .andWhere('ticket_number', 'ilike', data.ticketNumber)
-      .first();
-    return ticket || null;
+    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+    const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
+    // This is an exact lookup: source numbers may contain LIKE wildcards.
+    const number = data.ticketNumber.replace(/[\\%_]/g, '\\$&');
+    const query = tenantScopedTable(trx, 'tickets as t', tenant)
+      .select('t.ticket_id', 't.ticket_number', 't.title', 't.client_id', 't.master_ticket_id')
+      .andWhere(builder => {
+        builder.whereILike('t.ticket_number', number);
+        if (searchOrigins) builder.orWhereExists(ticketOriginSearch(trx, tenant, number));
+      })
+      .limit(2);
+    readable.apply(query, 't');
+    const tickets = await query;
+    if (tickets.length > 1) {
+      return actionError(
+        'More than one ticket matches this number. Select a ticket from the suggestions.',
+        'features/tickets:errors.bundle.ambiguousNumber',
+      );
+    }
+    return tickets[0] || null;
   });
   } catch (error) {
     const expected = ticketBundleActionErrorFrom(error);
@@ -717,6 +734,8 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       throw new Error('Permission denied: Cannot view tickets');
     }
 
+    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+    const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
     // Search for tickets on the same board with open status, not already bundled
     const facade = tenantDb(trx, tenant);
     let query = facade
@@ -749,6 +768,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       .andWhere((builder) => {
         builder.where('t.ticket_number', 'ilike', `%${data.searchQuery}%`)
           .orWhere('t.title', 'ilike', `%${data.searchQuery}%`);
+        if (searchOrigins) builder.orWhereExists(ticketOriginSearch(trx, tenant, `%${data.searchQuery}%`));
       })
       .orderBy('t.entered_at', 'desc')
       .limit(data.limit);
@@ -758,6 +778,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       query = query.andWhereNot('t.ticket_id', data.excludeTicketId);
     }
 
+    readable.apply(query, 't');
     const tickets = await query;
     return tickets;
   });

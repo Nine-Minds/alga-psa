@@ -104,7 +104,8 @@
         "section": "Section",
         "text": "Instructions",
         "callout": "Highlighted note",
-        "divider": "Divider"
+        "divider": "Divider",
+        "rating": "Rating"
       },
       "visibility": {
         "title": "Show when…",
@@ -131,9 +132,11 @@
           "is-true": "is checked / true",
           "is-false": "is unchecked / false",
           "has-value": "has a value",
-          "is-empty": "is empty"
+          "is-empty": "is empty",
+          "at-most": "is at most",
+          "at-least": "is at least"
         },
-        "advancedJson": "Advanced (JSON)",
+        "advancedJson": "Edit as JSON",
         "advancedJsonHelp": "The full saved configuration, including context defaults. Visibility rules are easier to change with “Show when…” on each field. Unsaved edits here are discarded if a rule is changed there."
       },
       "openBuilder": "Open form builder",
@@ -190,14 +193,53 @@
         "save": "Save Workflow Settings"
       },
       "advanced": {
-        "title": "Advanced Form Behavior",
+        "title": "Show or hide fields (advanced)",
         "config": "Form Behavior Config (JSON object)",
-        "save": "Save Form Behavior Config"
+        "save": "Save Form Behavior Config",
+        "help": {
+          "whatItIs": "This panel stores field visibility and prefilled values as JSON. “Show when…” on each field is the normal way to set up visibility. Use this panel for bulk edits and for contextDefaults, which have no other editor.",
+          "ruleShapeTitle": "Visibility rules",
+          "ruleShape": "Each entry in visibilityRules has these properties. value is only needed for equals and not-equals operators.",
+          "ruleAll": "Every condition on a field must pass. Conditions are combined with AND only.",
+          "ruleNone": "A field with no condition is always shown.",
+          "ruleSource": "source is a field key, or one of context.requesterUserId, context.clientId and context.contactId.",
+          "ruleEarlier": "A field used as source should appear earlier in the form than the field it controls. A later field is accepted but not supported, and it may not behave as expected because fields are evaluated from top to bottom.",
+          "ruleHidden": "A hidden field counts as empty. If you hide a controlling field, the fields that depend on it are evaluated against an empty value too, so they are hidden or shown according to that result.",
+          "ruleHiddenAnswers": "Answers to hidden fields, including prefilled values, are not submitted with the request.",
+          "operatorsTitle": "Operators",
+          "operatorsIntro": "operator must be one of:",
+          "contextTitle": "Prefilled values (contextDefaults)",
+          "contextIntro": "contextDefaults maps a field key to the value that field starts with. These placeholders are replaced with details of the client user who opens the form:",
+          "placeholders": {
+            "clientId": "the requesting user’s client",
+            "contactId": "the requesting user’s contact (empty if there is none)",
+            "requesterUserId": "the requesting user"
+          },
+          "timingTitle": "When it applies",
+          "timing": "Prefilled values are filled in when the client opens the form. Conditions are checked in the browser as the client fills in the form, and checked again when they submit.",
+          "editionTitle": "Availability",
+          "edition": "This panel needs the Enterprise advanced form-behavior provider.",
+          "examplesTitle": "Examples",
+          "examples": {
+            "showWhen": {
+              "title": "Show “Tell us more” only when “Reason” equals “Other”"
+            },
+            "hideWhen": {
+              "title": "Hide “Company” when “I am the end user” is checked"
+            },
+            "clientScoped": {
+              "title": "Show “Site code” only for one client, and prefill “Client reference” with the client’s ID",
+              "note": "Replace the example client ID with the ID of your client. Open the client in the MSP portal and copy the ID from the address, /msp/clients/<client ID>. The prefilled value is an ID, and the client can see and edit it in the form."
+            }
+          },
+          "copy": "Copy",
+          "copied": "Example copied",
+          "copyFailed": "Could not copy the example"
+        }
       },
       "visibility": {
-        "title": "Visibility Configuration",
-        "config": "Visibility Config (JSON object)",
-        "save": "Save Visibility Config",
+        "title": "Who can see this form",
+        "description": "Controls which client users can open this request. It does not show or hide answers inside the form.",
         "audience": {
           "removedReferences": "Unavailable audience selections were removed. Review and save the audience.",
           "reference_client_id": "Client",
@@ -289,8 +331,17 @@
       "title": "Submissions",
       "empty": "No submissions yet for this definition.",
       "viewDetail": "View Detail",
+      "cancel": "Cancel request",
+      "delete": "Delete",
       "detailTitle": "Submission Detail",
       "submissionId": "Submission ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pending",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
       "requesterUser": "Requester User",
       "client": "Client",
       "contact": "Contact",
@@ -305,10 +356,20 @@
       "historyTitle": "History",
       "historyEmpty": "No history recorded for this submission.",
       "historyActor": "by {{actor}}",
+      "deleteDialog": {
+        "title": "Delete submission",
+        "message": "\"{{name}}\" will be permanently removed, along with its attachments and mapping runs. The requester will no longer see it. This cannot be undone.",
+        "confirm": "Delete submission"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "This request has a Stripe checkout in flight and must stay so the payment can be matched to it. Cancel the request instead.",
+        "licenseOrderLicenseIssued": "This request holds the issued license details and must stay. Cancel the request instead."
+      },
       "historyOperations": {
         "service_request_submission_created": "Submission created",
         "service_request_submission_execution_succeeded": "Execution succeeded",
         "service_request_submission_execution_failed": "Execution failed",
+        "service_request_submission_cancelled": "Submission cancelled",
         "service_request_submission_mapping_applied": "Answer mapping applied",
         "service_request_submission_mapping_field_applied": "Mapped field updated",
         "service_request_submission_mapping_field_failed": "Mapped field failed"
@@ -317,11 +378,11 @@
         "title": "Answer mapping",
         "description": "Apply the published answer mapping to update the account and its assets from this submission. The original response is never changed.",
         "noPublishedMapping": "No published answer mapping for this definition. Publish one in the Answer Mapping section above.",
-        "preview": "Preview",
-        "previewing": "Previewing…",
+        "preview": "Dry run",
+        "previewing": "Running dry run…",
         "apply": "Apply mapping",
         "applying": "Applying…",
-        "previewTitle": "Preview (no changes written) · mapping v{{version}}",
+        "previewTitle": "Dry run (no changes written) · mapping v{{version}}",
         "resultsTitle": "Applied runs",
         "noRuns": "This submission has not had a mapping applied yet.",
         "runLabel": "Run {{date}} · {{status}}",
@@ -437,7 +498,7 @@
         "saveFailed": "Failed to save mapping rule",
         "removeFailed": "Failed to remove mapping rule",
         "publishFailed": "Failed to publish answer mapping",
-        "previewFailed": "Failed to preview answer mapping",
+        "previewFailed": "Answer mapping dry run failed",
         "applyFailed": "Failed to apply answer mapping",
         "applied": "Answer mapping applied"
       }
@@ -486,7 +547,9 @@
       "formBehaviorConfigUpdated": "Form behavior config updated",
       "visibilityConfigUpdated": "Visibility config updated",
       "audienceUpdated": "Audience updated",
-      "definitionDeleted": "Service request form deleted"
+      "definitionDeleted": "Service request form deleted",
+      "submissionCancelled": "Submission cancelled",
+      "submissionDeleted": "Submission deleted"
     },
     "error": {
       "loadFailed": "Failed to load service requests",
@@ -507,11 +570,11 @@
       "workflowConfigurationInvalid": "Invalid workflow configuration JSON",
       "formBehaviorNotObject": "Form behavior config must be a JSON object",
       "formBehaviorInvalid": "Invalid form behavior JSON",
-      "visibilityNotObject": "Visibility config must be a JSON object",
-      "visibilityInvalid": "Invalid visibility JSON",
       "saveAllPartial": "Some sections couldn't be saved: {{sections}}",
       "audienceSaveFailed": "Failed to update audience",
-      "deleteFailed": "Failed to delete service request form"
+      "deleteFailed": "Failed to delete service request form",
+      "submissionCancelFailed": "Failed to cancel submission",
+      "submissionDeleteFailed": "Failed to delete submission"
     }
   },
   "designer": {
@@ -648,6 +711,9 @@
       },
       "divider": {
         "description": "A line between elements"
+      },
+      "rating": {
+        "description": "A score on a scale, shown as emoji, stars or numbers"
       }
     },
     "inspector": {
@@ -714,7 +780,9 @@
         "is-true": "ticked",
         "is-false": "not ticked",
         "has-value": "answered",
-        "is-empty": "left blank"
+        "is-empty": "left blank",
+        "at-most": "at most",
+        "at-least": "at least"
       },
       "addVisibilityRule": "Add a condition",
       "formSettings": {
@@ -728,7 +796,17 @@
         "submitLabel": "Send button wording",
         "submitLabelPlaceholder": "Submit request",
         "successMessage": "What to say after it is sent",
-        "successMessagePlaceholder": "Thanks — we have your request and will be in touch."
+        "successMessagePlaceholder": "Thanks — we have your request and will be in touch.",
+        "appearance": "Colors",
+        "appearanceHelp": "Leave a color unset to keep the colors of the page the form is shown on.",
+        "appearanceClear": "Clear",
+        "appearanceContrastWarning": "{{first}} on {{second}} has a contrast of {{ratio}}:1, which is hard to read.",
+        "appearanceColors": {
+          "accent": "Buttons",
+          "pageBackground": "Page background",
+          "cardBackground": "Form background",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Start with this answer",
       "startWithThisAnswerHelp": "The form opens with this filled in. People can change it.",
@@ -739,7 +817,45 @@
       "legacyRuleOutsideBuilder": "This element also has a rule set outside the builder, which keeps applying.",
       "renameBreaksTemplates": "The ticket subject or description still refers to \"{{key}}\". Update it on the request page.",
       "renameKeyEmpty": "An answer key cannot be blank. The previous key is still in use.",
-      "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use."
+      "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use.",
+      "rating": {
+        "title": "Rating",
+        "description": "The scale this question is answered on. Its marks and wording are also what the invitation email shows.",
+        "marks": "Marks",
+        "marksOptions": {
+          "stars": "Stars",
+          "numbers": "Numbers",
+          "emojis": "Emoji"
+        },
+        "scale": "Scale",
+        "scaleOption": "1 to {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Poor",
+            "2": "Good",
+            "3": "Excellent"
+          },
+          "5": {
+            "1": "Very Poor",
+            "2": "Poor",
+            "3": "Average",
+            "4": "Good",
+            "5": "Excellent"
+          },
+          "10": {
+            "1": "Terrible",
+            "2": "Very Poor",
+            "3": "Poor",
+            "4": "Below Average",
+            "5": "Average",
+            "6": "Above Average",
+            "7": "Good",
+            "8": "Very Good",
+            "9": "Excellent",
+            "10": "Perfect"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Answers on this screen go nowhere. Rules and checks behave exactly as they will for a client.",
@@ -848,5 +964,35 @@
   },
   "deleteDialog": {
     "confirmation": "\"{{name}}\" and all of its versions will be permanently removed. This cannot be undone."
+  },
+  "submit": {
+    "title": "Submit service request",
+    "description": "File a published service request for a client contact. The contact is recorded as the requester and you as the submitter.",
+    "client": "Client",
+    "clientPlaceholder": "Select client",
+    "contact": "Requester (contact)",
+    "contactPlaceholder": "Select contact",
+    "definition": "Service request",
+    "definitionPlaceholder": "Select a service request",
+    "loadError": "Unable to load service requests for this contact.",
+    "emptyCatalog": "This contact cannot see any published service requests.",
+    "notAvailable": "This service request is not available to this contact.",
+    "unableToSubmit": "Unable to submit",
+    "noFields": "This request has no fields.",
+    "optionLabel": "Option {{index}}",
+    "selectOption": "Select an option",
+    "datePlaceholder": "Select a date",
+    "submit": "Submit request",
+    "requiredField": "This field is required",
+    "submitted": "Service request submitted",
+    "alreadySubmitted": "This request was already submitted",
+    "viewTicket": "View the ticket",
+    "noTicket": "No ticket was created for this request.",
+    "action": "Submit on behalf of…",
+    "actionShort": "Submit for a client",
+    "noAccess": {
+      "title": "You cannot submit service requests",
+      "description": "Submitting a request for a client contact requires permission to create tickets and to view clients and contacts. Ask an administrator to grant access."
+    }
   }
 }

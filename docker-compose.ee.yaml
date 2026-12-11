@@ -608,7 +608,29 @@ services:
       # exercised without adding real users to Entra. Format: comma-separated
       # `objectId|upn|displayName|bucketIndex` entries.
       - ENTRA_DIRECT_SMOKE_EXTRA_USERS=${ENTRA_DIRECT_SMOKE_EXTRA_USERS:-}
+      # File storage. migration_prepare converts uploaded exports in this
+      # worker's own process (FR15), so the worker reads the uploaded sources and
+      # writes the converted package through @alga-psa/storage and must resolve
+      # the same provider the server does. Unset, the provider falls back to
+      # `local` under the worker's working directory and every migration import
+      # fails `source_missing`. S3 additionally requires EDITION=enterprise.
+      # See docs/architecture/temporal-worker-job-execution.md.
+      - EDITION=${EDITION:-enterprise}
+      - STORAGE_DEFAULT_PROVIDER=${STORAGE_DEFAULT_PROVIDER:-local}
+      - STORAGE_LOCAL_BASE_PATH=${STORAGE_LOCAL_BASE_PATH:-/data/files}
+      # Passed through only when the host sets them: an empty value is not the
+      # same as unset here (STORAGE_S3_FORCE_PATH_STYLE defaults from the
+      # endpoint, and an empty region would hide the "not configured" error).
+      - STORAGE_S3_REGION
+      - STORAGE_S3_BUCKET
+      - STORAGE_S3_ENDPOINT
+      - STORAGE_S3_ACCESS_KEY
+      - STORAGE_S3_SECRET_KEY
+      - STORAGE_S3_FORCE_PATH_STYLE
     volumes:
+      # The local provider's base path: the same volume the server and
+      # workflow-worker mount, so a source uploaded by a web pod is readable here.
+      - files_data:/data/files
       - type: bind
         source: ./secrets/tenants
         target: /run/secrets/tenants

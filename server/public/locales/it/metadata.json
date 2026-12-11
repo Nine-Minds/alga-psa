@@ -235,6 +235,9 @@
       },
       "formBuilder": {
         "title": "Editor del modulo"
+      },
+      "submit": {
+        "title": "Invia richiesta di servizio"
       }
     },
     "surveys": {
@@ -253,7 +256,10 @@
       "settings": {
         "title": "Impostazioni dei sondaggi"
       },
-      "title": "Sondaggi"
+      "title": "Sondaggi",
+      "formBuilder": {
+        "title": "Modulo di risposta del sondaggio"
+      }
     },
     "technicianDispatch": {
       "title": "Smistamento tecnici"

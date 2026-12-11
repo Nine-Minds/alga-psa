@@ -20,10 +20,18 @@
       "types": "./src/server/tenantSettingsStore.ts",
       "import": "./src/server/tenantSettingsStore.ts"
     },
+    "./server/clientPortalBranding": {
+      "types": "./src/server/clientPortalBranding.ts",
+      "import": "./src/server/clientPortalBranding.ts"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "import": "./dist/server.mjs",
       "require": "./dist/server.js"
+    },
+    "./server/tenantSettings": {
+      "types": "./src/server/tenantSettings.ts",
+      "import": "./src/actions/tenant-settings-actions/tenantSettings.server.ts"
     },
     "./client": {
       "types": "./dist/client.d.ts",
@@ -46,6 +54,14 @@
     "./lib/tenantDefaultCompanyName": {
       "types": "./src/lib/tenantDefaultCompanyName.ts",
       "import": "./src/lib/tenantDefaultCompanyName.ts"
+    },
+    "./lib/tenantSupportContact": {
+      "types": "./src/lib/tenantSupportContact.ts",
+      "import": "./src/lib/tenantSupportContact.ts"
+    },
+    "./lib/supportContactDisplay": {
+      "types": "./src/lib/supportContactDisplay.ts",
+      "import": "./src/lib/supportContactDisplay.ts"
     }
   },
   "scripts": {

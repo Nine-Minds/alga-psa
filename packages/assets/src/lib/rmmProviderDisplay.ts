@@ -7,6 +7,10 @@ export function getRmmProviderDisplayName(provider?: RmmProvider | string): stri
       return 'NinjaOne';
     case 'tacticalrmm':
       return 'Tactical RMM';
+    case 'xcitium':
+      return 'Xcitium';
+    case 'action1':
+      return 'Action1';
     case 'tanium':
       return 'Tanium';
     case 'datto':

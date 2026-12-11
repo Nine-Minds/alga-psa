@@ -17,6 +17,7 @@ export default defineConfig({
       'tests/timeEntryProvider.defaultService.test.tsx',
       'tests/calendarSharePicker.component.test.tsx',
       'tests/timeEntryDialog.saveFailure.test.tsx',
+      'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.stopwatch.test.tsx',
       'tests/agentScheduleView.test.tsx',
       'tests/SchedulePage.accessRetry.test.tsx',
       'tests/SchedulePage.dialogRestore.test.tsx',
@@ -27,6 +28,8 @@ export default defineConfig({
       'tests/entryPopup.assigneeOptions.test.tsx',
       'tests/entryPopup.teamsMeetingRefresh.test.tsx',
       'tests/scheduleCalendar.teamsMeetingRefresh.test.tsx',
+      'tests/scheduleCalendar.entryDeepLink.test.tsx',
+      'tests/SchedulePage.entryDeepLink.test.tsx',
       'tests/monthScheduleChip.calendarColor.test.tsx',
       'tests/timeEntryLauncher.test.tsx',
       'tests/schedulingProjectTaskDetails.activityGroup.test.tsx',
@@ -37,6 +40,7 @@ export default defineConfig({
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
       'tests/timeSheetHeader.operationalMode.test.tsx',
+      'tests/timePeriodList.settingsLink.test.tsx',
       'tests/workItemDrawer.adHocAssignees.test.tsx',
     ],
     // 20s, matching the other heavy action-layer packages (billing, tickets,
@@ -49,6 +53,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: /^@alga-psa\/reference-data\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/$1') },
       // Lets component tests vi.mock the same specifier the components import.
       { find: /^@alga-psa\/scheduling\/actions$/, replacement: path.resolve(__dirname, 'src/actions/index.ts') },
       // EntryPopup/ScheduleCalendar self-import deep component paths the
@@ -86,6 +91,9 @@ export default defineConfig({
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/index.ts') },
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/$1') },
       { find: /^@alga-psa\/workflows(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/workflows/src$1') },
+      // Vitest does not consult the TypeScript path aliases; mirror the OSS
+      // entry selected by the workspace package export.
+      { find: /^@product\/service-principals\/entry$/, replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts') },
     ],
   },
 });

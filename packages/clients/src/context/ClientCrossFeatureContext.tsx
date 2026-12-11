@@ -65,6 +65,12 @@ export interface ClientTicketsRenderProps {
   initialStatuses?: any[];
   initialPriorities?: any[];
   initialCategories?: ITicketCategory[];
+  /**
+   * R9: the category list shows a standard category once across ITIL boards, so a ticket can carry
+   * another board's copy of a listed row. Maps that copy to the one in `initialCategories` so the
+   * row's label resolves instead of reading "Unknown Category".
+   */
+  initialCategoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   initialUsers?: IUser[];
 }
@@ -82,6 +88,8 @@ export interface ContactTicketsRenderProps {
   initialStatuses?: any[];
   initialPriorities?: any[];
   initialCategories?: ITicketCategory[];
+  /** See `ClientTicketsRenderProps.initialCategoryAliases`. */
+  initialCategoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   initialUsers?: IUser[];
 }
@@ -146,12 +154,11 @@ export interface ScheduleTeamsMeetingFromClientResult {
 
 /**
  * Feature slots the app-owned co-managed integration supplies once it has
- * resolved capability admission and client read authority. A null slots value
- * means "no feature UI" and the ordinary client renders.
+ * resolved capability admission and client read authority. The integration
+ * supplies the tab only; the client header carries no co-managed UI. A null
+ * slots value means "no feature UI" and the ordinary client renders.
  */
 export interface ClientCoManagedSlots {
-  /** Compact relationship state summary for the client header. */
-  summary: ReactNode;
   /** The stable `co-managed` entry registered in the client tab registry. */
   tab: TabContent;
 }

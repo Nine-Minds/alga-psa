@@ -64,6 +64,7 @@ describe('tickets actions: due date and recurring provenance (DB-backed)', () =>
   let clientId: string;
   let boardId: string;
   let statusId: string;
+  let teamId: string;
 
   useNativeCoManagedVerdict();
 
@@ -82,6 +83,8 @@ describe('tickets actions: due date and recurring provenance (DB-backed)', () =>
     await db('boards').insert({ tenant: runtimeState.tenantId, board_id: boardId, board_name: 'Action board', display_order: 0 });
     statusId = uuidv4();
     await db('statuses').insert({ tenant: runtimeState.tenantId, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket', order_number: 1, is_closed: false });
+    teamId = uuidv4();
+    await db('teams').insert({ tenant: runtimeState.tenantId, team_id: teamId, team_name: 'Action team', manager_id: runtimeState.actorUserId });
   }, 900_000);
 
   afterAll(async () => { await db?.destroy(); });
@@ -103,7 +106,7 @@ describe('tickets actions: due date and recurring provenance (DB-backed)', () =>
 
   it('tickets.find returns due_date, ticket_origin and recurrence for a recurring ticket with a created occurrence', async () => {
     const dueAt = '2027-01-08T17:00:00.000Z';
-    const ticketId = await makeTicket({ due_date: dueAt, ticket_origin: 'recurring', source: 'recurring_ticket' });
+    const ticketId = await makeTicket({ due_date: dueAt, ticket_origin: 'recurring', source: 'recurring_ticket', assigned_team_id: teamId });
     const definitionId = uuidv4();
     const definitionClientId = uuidv4();
     const occurrenceId = uuidv4();
@@ -117,7 +120,7 @@ describe('tickets actions: due date and recurring provenance (DB-backed)', () =>
 
     const out = await invoke('tickets.find', { ticket_id: ticketId });
     expect(out.ticket).toMatchObject({
-      ticket_id: ticketId, due_date: dueAt, ticket_origin: 'recurring',
+      ticket_id: ticketId, due_date: dueAt, ticket_origin: 'recurring', source: 'recurring_ticket', assigned_team_id: teamId,
       recurrence: { definition_id: definitionId, occurrence_id: occurrenceId, occurrence_date: '2027-01-08' },
     });
   });
@@ -130,7 +133,8 @@ describe('tickets actions: due date and recurring provenance (DB-backed)', () =>
     expect(a.ticket.ticket_origin).toBeTruthy();
     expect(a.ticket.ticket_origin).not.toBe('recurring');
     const b = await invoke('tickets.find', { ticket_id: without });
-    expect(b.ticket).toMatchObject({ due_date: null, recurrence: null });
+    expect(b.ticket).toMatchObject({ due_date: null, recurrence: null, assigned_team_id: null });
+    expect(b.ticket.source === null || typeof b.ticket.source === 'string').toBe(true);
   });
 
   it('tickets.update_fields writes the due_date column, mirrors attributes.due_date, and reports before/after', async () => {

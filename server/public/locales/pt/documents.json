@@ -11,7 +11,8 @@
       "oneTime": "Único",
       "other": "Outro",
       "quarterly": "Trimestral",
-      "semiAnnually": "Semestral"
+      "semiAnnually": "Semestral",
+      "weekly": "Semanal"
     },
     "cadenceTotal": "Total {{cadence}}",
     "currency": "Moeda",
@@ -141,7 +142,31 @@
     "replacementSerial": "Número de série da substituição",
     "shipping": "Envio",
     "returnBy": "Devolver até",
-    "returnShipTo": "Enviar devolução para"
+    "returnShipTo": "Enviar devolução para",
+    "yes": "Sim",
+    "no": "Não",
+    "worksheet": {
+      "ticketNumber": "Ticket n.º",
+      "customer": "Cliente",
+      "assetTag": "Etiqueta do ativo",
+      "serial": "Número de série",
+      "custodyLocation": "Local de custódia",
+      "nextAction": "Próxima ação",
+      "assetSpecifications": "Especificações do ativo",
+      "ticketDetails": "Detalhes do ticket",
+      "imageNotIncluded": "[Imagem não incluída]",
+      "imageNotIncludedNamed": "[Imagem não incluída: {{name}}]",
+      "assetName": "Nome",
+      "make": "Fabricante",
+      "model": "Modelo",
+      "os": "Sistema operacional",
+      "cpu": "Processador",
+      "ram": "Memória RAM",
+      "storage": "Armazenamento",
+      "cpuCoreCount_one": "{{count}} núcleo",
+      "cpuCoreCount_other": "{{count}} núcleos",
+      "cpuCoreCount_many": "{{count}} núcleos"
+    }
   },
   "errors": {
     "permissions": {

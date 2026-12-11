@@ -13,6 +13,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import {
+  type AssetOwnership,
   ISalesOrder,
   ISalesOrderLine,
   IPurchaseOrder,
@@ -344,6 +345,10 @@ export interface SalesOrderLineDetail extends ISalesOrderLine {
   sku: string | null;
   is_serialized: boolean;
   track_stock: boolean;
+  /** Delivering a serialized unit of this product creates a managed asset. */
+  creates_asset_on_delivery: boolean;
+  /** The product's default asset ownership; null when none is set (delivery then yields 'client'). */
+  default_asset_ownership: AssetOwnership | null;
   /** Live drop-ship PO backing this line, if one exists — gates Confirm shipment vs Create PO. */
   drop_ship_po_number: string | null;
 }
@@ -381,6 +386,8 @@ export const getSalesOrder = withAuth(
             'sc.sku',
             trx.raw('COALESCE(pis.is_serialized, false) as is_serialized'),
             trx.raw('COALESCE(pis.track_stock, false) as track_stock'),
+            trx.raw('COALESCE(pis.creates_asset_on_delivery, false) as creates_asset_on_delivery'),
+            'pis.default_asset_ownership',
             // Correlated (not a join): a backorder-suggested PO also links source_so_line_id,
             // so filter to live drop-ship POs and take at most one.
             trx.raw(`(

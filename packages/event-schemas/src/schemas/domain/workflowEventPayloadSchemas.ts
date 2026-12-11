@@ -10,6 +10,7 @@ import {
   quoteSupersededEventPayloadSchema,
   quoteCancelledEventPayloadSchema,
 } from './quoteEventSchemas';
+import { serviceRequestSubmittedEventPayloadSchema } from './serviceRequestEventSchemas';
 import type { ZodType } from 'zod';
 import {
   emailProviderConnectedEventPayloadSchema,
@@ -165,11 +166,15 @@ import {
 } from './integrationEventSchemas';
 import {
   assetAssignedEventPayloadSchema,
+  assetCheckedInEventPayloadSchema,
+  assetCheckedOutEventPayloadSchema,
   assetCreatedEventPayloadSchema,
   assetCustodyChangedEventPayloadSchema,
   assetUnassignedEventPayloadSchema,
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
+  checkoutAcceptedEventPayloadSchema,
+  checkoutDeclinedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -417,6 +422,10 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.AssetUnassigned.v1': assetUnassignedEventPayloadSchema,
   'payload.AssetWarrantyExpiring.v1': assetWarrantyExpiringEventPayloadSchema,
   'payload.AssetCustodyChanged.v1': assetCustodyChangedEventPayloadSchema,
+  'payload.AssetCheckedOut.v1': assetCheckedOutEventPayloadSchema,
+  'payload.AssetCheckedIn.v1': assetCheckedInEventPayloadSchema,
+  'payload.CheckoutAccepted.v1': checkoutAcceptedEventPayloadSchema,
+  'payload.CheckoutDeclined.v1': checkoutDeclinedEventPayloadSchema,
   'payload.FileUploaded.v1': fileUploadedEventPayloadSchema,
   'payload.MediaProcessingSucceeded.v1': mediaProcessingSucceededEventPayloadSchema,
   'payload.MediaProcessingFailed.v1': mediaProcessingFailedEventPayloadSchema,
@@ -446,6 +455,9 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.InventoryTransferReceived.v1': inventoryTransferReceivedEventPayloadSchema,
   'payload.InventoryCountSubmitted.v1': inventoryCountSubmittedEventPayloadSchema,
   'payload.InventoryCountApproved.v1': inventoryCountApprovedEventPayloadSchema,
+
+  // Service Requests
+  'payload.ServiceRequestSubmitted.v1': serviceRequestSubmittedEventPayloadSchema,
 };
 
 export type WorkflowEventPayloadSchemaRef = keyof typeof workflowEventPayloadSchemas;

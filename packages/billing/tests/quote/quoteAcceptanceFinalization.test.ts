@@ -12,6 +12,8 @@ const createActivity = vi.fn();
 const renderQuoteEmail = vi.fn();
 const lockRaw = vi.fn();
 const loadAcceptance = vi.fn();
+const enqueueQuoteDecisionMspNotification = vi.fn();
+const notifyMspOfQuoteDecision = vi.fn();
 const DECISION_ID = 'decision-1';
 
 // A trx stand-in whose lock is a real mutex, so concurrent finalizations queue
@@ -71,6 +73,12 @@ vi.mock('../../src/services/pdfGenerationService', () => ({
   SIGNED_QUOTE_FILE_SUFFIX: '-signed',
   createPDFGenerationService: () => ({ generateAndStore: (...a: unknown[]) => generateAndStore(...a) }),
 }));
+vi.mock('../../src/services/quoteDecisionNotificationJob', () => ({
+  enqueueQuoteDecisionMspNotification: (...a: unknown[]) => enqueueQuoteDecisionMspNotification(...a),
+}));
+vi.mock('../../src/services/quoteDecisionNotificationService', () => ({
+  notifyMspOfQuoteDecision: (...a: unknown[]) => notifyMspOfQuoteDecision(...a),
+}));
 
 import { finalizeLinkAcceptedQuote } from '../../src/services/quoteAcceptanceFinalizationService';
 
@@ -112,6 +120,32 @@ describe('finalizeLinkAcceptedQuote', () => {
     createActivity.mockResolvedValue({});
     renderQuoteEmail.mockResolvedValue({ subject: 'Quote Q-1 was accepted', html: '<p>ok</p>', text: 'ok' });
     sendEmail.mockResolvedValue({ success: true, messageId: 'm-1' });
+    enqueueQuoteDecisionMspNotification.mockReset();
+    enqueueQuoteDecisionMspNotification.mockResolvedValue(undefined);
+    notifyMspOfQuoteDecision.mockReset();
+    notifyMspOfQuoteDecision.mockResolvedValue(undefined);
+  });
+
+  it('enqueues the MSP notification before generating the PDF, so a PDF failure cannot suppress it', async () => {
+    const order: string[] = [];
+    enqueueQuoteDecisionMspNotification.mockImplementation(async () => {
+      order.push('enqueue');
+    });
+    generateAndStore.mockImplementation(async () => {
+      order.push('pdf');
+      throw new Error('chromium crashed');
+    });
+
+    const result = await finalizeLinkAcceptedQuote(TENANT, QUOTE_ID, DECISION_ID);
+
+    expect(enqueueQuoteDecisionMspNotification).toHaveBeenCalledWith({
+      tenant: TENANT,
+      quoteId: QUOTE_ID,
+      decisionId: DECISION_ID,
+    });
+    expect(order).toEqual(['enqueue', 'pdf']);
+    expect(notifyMspOfQuoteDecision).not.toHaveBeenCalled();
+    expect(result.documentId).toBeUndefined();
   });
 
   it('files the signed copy in the tenant zone and mails it, attached, to the signer only', async () => {

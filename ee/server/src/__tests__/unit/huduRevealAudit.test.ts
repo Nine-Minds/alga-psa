@@ -1,9 +1,8 @@
 /**
  * T068 (sink half) — writeHuduPasswordRevealAudit writes through the repo's
- * audit_logs util with who/when/which only: it sets the app.current_tenant
- * GUC transaction-locally (the audit_logs trigger stamps tenant from it, and
- * auditLog SKIPS when it is unset), and the payload never carries a value-
- * bearing field. Failures propagate so the caller can fail closed.
+ * audit_logs util with an explicit tenant and who/when/which only. The
+ * payload never carries a value-bearing field. Failures propagate so the
+ * caller can fail closed.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +33,7 @@ beforeEach(() => {
 });
 
 describe('writeHuduPasswordRevealAudit', () => {
-  it('sets the tenant GUC transaction-locally, then writes who/when/which via auditLog', async () => {
+  it('writes the owning tenant and who/when/which via auditLog', async () => {
     const { writeHuduPasswordRevealAudit } = await importSubject();
     await writeHuduPasswordRevealAudit(knex, TENANT, {
       userId: 'user-1',
@@ -43,13 +42,13 @@ describe('writeHuduPasswordRevealAudit', () => {
       huduCompanyId: '101',
     });
 
-    expect(rawMock).toHaveBeenCalledWith('select set_config(?, ?, true)', ['app.current_tenant', TENANT]);
-    expect(rawMock.mock.invocationCallOrder[0]).toBeLessThan(auditLogMock.mock.invocationCallOrder[0]);
+    expect(rawMock).not.toHaveBeenCalled();
 
     expect(auditLogMock).toHaveBeenCalledTimes(1);
     const [trxArg, payload] = auditLogMock.mock.calls[0];
     expect(trxArg).toBe(trx);
     expect(payload).toEqual({
+      tenant: TENANT,
       userId: 'user-1',
       operation: 'hudu_password_reveal',
       tableName: 'clients',

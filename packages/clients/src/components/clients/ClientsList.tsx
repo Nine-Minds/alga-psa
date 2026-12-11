@@ -10,7 +10,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
-import { TagManager } from '@alga-psa/tags/components';
+import { TagManager, type SharedTagChoices, type TagManagerPermissions } from '@alga-psa/tags/components';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { useRegisterChild } from '@alga-psa/ui/ui-reflection/useRegisterChild';
@@ -33,7 +33,8 @@ interface ClientsListProps {
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (size: number) => void;
     clientTags?: Record<string, ITag[]>;
-    allUniqueTags?: ITag[];
+    tagChoices?: SharedTagChoices;
+    tagPermissions?: TagManagerPermissions;
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     sortBy?: string;
     sortDirection?: 'asc' | 'desc';
@@ -136,7 +137,8 @@ const ClientsList = ({
   onPageChange,
   onPageSizeChange,
   clientTags = {},
-  allUniqueTags = [],
+  tagChoices,
+    tagPermissions,
   onTagsChange,
   sortBy,
   sortDirection,
@@ -281,6 +283,8 @@ const ClientsList = ({
                         <TagManager
                             entityId={record.client_id}
                             entityType="client"
+                            sharedChoices={tagChoices}
+                            permissions={tagPermissions}
                             initialTags={initialTags}
                             onTagsChange={(tags) => onTagsChange(record.client_id, tags)}
                         />

@@ -6,26 +6,40 @@
  * so a board that already had every standard status looked broken.
  */
 import React from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createInstance } from 'i18next';
+import { Toaster, toast } from 'react-hot-toast';
+import esTickets from '../../../../public/locales/es/features/tickets.json';
 
 import { TicketingConfigStep } from '../../../../../packages/onboarding/src/components/steps/TicketingConfigStep';
 import type { WizardData } from '@alga-psa/types';
 
 const interpolate = (template: string, values: Record<string, unknown> = {}) =>
   template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, key) => String(values[key] ?? ''));
+const spanish = createInstance();
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
+  useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) =>
-      interpolate(String(options?.defaultValue ?? key), options),
+      mocks.spanish && namespace === 'features/tickets'
+        ? spanish.t(key, options)
+        : interpolate(String(options?.defaultValue ?? key), options),
   }),
   useI18n: () => ({
     locale: 'en',
     setLocale: vi.fn(),
   }),
+}));
+
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, options, value, onValueChange, disabled }: any) => <select id={id} value={value}
+    disabled={disabled} onChange={event => onValueChange(event.target.value)}>
+    <option value="" />
+    {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+  </select>,
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -38,6 +52,9 @@ const mocks = vi.hoisted(() => ({
   getTenantTicketingData: vi.fn(),
   getAvailableReferenceData: vi.fn(),
   importReferenceData: vi.fn(),
+  deleteReferenceDataItem: vi.fn(),
+  preCheckDeletion: vi.fn(),
+  spanish: false,
 }));
 
 vi.mock('@alga-psa/onboarding/actions', () => ({
@@ -47,7 +64,7 @@ vi.mock('@alga-psa/onboarding/actions', () => ({
 vi.mock('@alga-psa/reference-data/actions', () => ({
   getAvailableReferenceData: mocks.getAvailableReferenceData,
   importReferenceData: mocks.importReferenceData,
-  deleteReferenceDataItem: vi.fn(),
+  deleteReferenceDataItem: mocks.deleteReferenceDataItem,
   deletePriority: vi.fn(),
   validatePriorityDeletion: vi.fn(),
   createPriority: vi.fn(),
@@ -69,11 +86,11 @@ vi.mock('@alga-psa/tickets/actions/ticketCategoryActions', () => ({
 }));
 
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({
-  preCheckDeletion: vi.fn(),
+  preCheckDeletion: mocks.preCheckDeletion,
 }));
 
-vi.mock('@alga-psa/ui', () => ({
-  DeleteEntityDialog: () => null,
+vi.mock('@alga-psa/ui', async () => ({
+  DeleteEntityDialog: (await import('@alga-psa/ui/components/DeleteEntityDialog')).DeleteEntityDialog,
 }));
 
 const BOARD = {
@@ -128,7 +145,7 @@ function deferred<T>() {
 
 const renderStep = async (data: WizardData = makeWizardData()) => {
   await act(async () => {
-    render(<TicketingConfigStep data={data} updateData={vi.fn()} />);
+    render(<><Toaster /><TicketingConfigStep data={data} updateData={vi.fn()} /></>);
   });
 };
 
@@ -140,7 +157,11 @@ const openImportDialog = async (id: 'import-statuses-button' | 'import-prioritie
   await userEvent.click(document.getElementById(id) as HTMLElement);
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  mocks.spanish = false;
+  await spanish.init({ lng: 'es', resources: { es: { 'features/tickets': esTickets } }, defaultNS: 'features/tickets' });
+  mocks.deleteReferenceDataItem.mockReset();
+  mocks.preCheckDeletion.mockReset().mockResolvedValue({ canDelete: true, dependencies: [], alternatives: [] });
   mocks.getTenantTicketingData.mockReset().mockResolvedValue({
     success: true,
     data: {
@@ -165,9 +186,178 @@ beforeEach(() => {
   mocks.importReferenceData.mockReset().mockResolvedValue({ success: true });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  toast.remove();
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
+  it.each([
+    ['permission', { permissionError: esTickets.errors.settings.updateDenied }],
+    ['action', { actionError: 'This board now uses ITIL categories.' }],
+    ['missing board', new Error('The selected board no longer exists')],
+    ['ITIL board', new Error('Cannot add categories to a board using ITIL standard categories')],
+  ] as const)('T295: displays a %s import refusal, retains selection and allows retry', async (_kind, refusal) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const category = { id: 'standard-hardware', category_name: 'Hardware', display_order: 1 };
+    mocks.getAvailableReferenceData.mockImplementation(async (type: string) => type === 'categories' ? [category] : []);
+    if (refusal instanceof Error) mocks.importReferenceData.mockRejectedValueOnce(refusal);
+    else mocks.importReferenceData.mockResolvedValueOnce(refusal);
+    await renderStep(makeWizardData({ categories: [
+      { category_id: 'existing-category', category_name: 'Existing', board_id: BOARD.board_id },
+    ] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('import-categories-button')!);
+    await userEvent.selectOptions(document.getElementById('import-category-target-select')!, BOARD.board_id);
+    await userEvent.click(await waitFor(() => {
+      const checkbox = document.getElementById(`select-category-${category.id}-checkbox`);
+      expect(checkbox).toBeInTheDocument();
+      return checkbox!;
+    }));
+    await userEvent.click(document.getElementById('confirm-import-categories')!);
+
+    const message = refusal instanceof Error
+      ? 'Failed to import categories. Please try again.'
+      : 'permissionError' in refusal ? refusal.permissionError : refusal.actionError;
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/Successfully imported/)).not.toBeInTheDocument();
+    expect(document.getElementById(`select-category-${category.id}-checkbox`)).toBeChecked();
+    expect(document.getElementById('import-category-target-select')).toHaveValue(BOARD.board_id);
+    expect(document.getElementById('confirm-import-categories')).toBeEnabled();
+    expect(mocks.importReferenceData).toHaveBeenLastCalledWith('categories', [category.id], { board_id: BOARD.board_id });
+
+    mocks.importReferenceData.mockResolvedValueOnce({
+      imported: [{ category_id: 'hardware', category_name: 'Hardware', board_id: BOARD.board_id }], skipped: [],
+    });
+    await userEvent.click(document.getElementById('confirm-import-categories')!);
+    await waitFor(() => expect(document.getElementById('confirm-import-categories')).not.toBeInTheDocument());
+    expect(mocks.importReferenceData).toHaveBeenCalledTimes(2);
+    expect(mocks.importReferenceData).toHaveBeenLastCalledWith('categories', [category.id], { board_id: BOARD.board_id });
+    await userEvent.click(document.getElementById('import-categories-button')!);
+    expect(await screen.findByText('Successfully imported 1 category.')).toBeInTheDocument();
+    expect(document.getElementById(`select-category-${category.id}-checkbox`)).not.toBeChecked();
+
+    // A later failed attempt must not keep the previous success panel visible.
+    mocks.importReferenceData.mockRejectedValueOnce(new Error('The selected board no longer exists'));
+    await userEvent.click(document.getElementById(`select-category-${category.id}-checkbox`)!);
+    await userEvent.click(document.getElementById('confirm-import-categories')!);
+    expect(await screen.findAllByText('Failed to import categories. Please try again.')).not.toHaveLength(0);
+    expect(screen.queryByText(/Successfully imported/)).not.toBeInTheDocument();
+    expect(document.getElementById(`select-category-${category.id}-checkbox`)).toBeChecked();
+  });
+
+  it('T293: renders a standard subcategory deletion refusal in Spanish in the real dialog', async () => {
+    mocks.spanish = true;
+    const english = 'Standard ITIL category cannot be deleted while its board uses the standard ITIL categories.';
+    mocks.deleteReferenceDataItem.mockResolvedValue({
+      success: false, canDelete: false, code: 'VALIDATION_FAILED', message: english,
+      messageKey: 'features/tickets:errors.category.standardLocked', dependencies: [], alternatives: [],
+    });
+    await renderStep(makeWizardData({ categories: [
+      { category_id: 'parent', category_name: 'Hardware', standard_category_id: 'hardware', board_id: 'board-1', parent_category: null },
+      { category_id: 'child', category_name: 'Printer', standard_category_id: 'printer', board_id: 'board-1', parent_category: 'parent' },
+    ] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('remove-category-child-button')!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete', exact: true }));
+    expect(mocks.deleteReferenceDataItem).toHaveBeenCalledWith('categories', 'child');
+    expect(await screen.findByText(esTickets.errors.category.standardLocked)).toBeInTheDocument();
+    expect(screen.queryByText(english)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument();
+  });
+
+  it('T298: translates a permission revoked after successful deletion preflight', async () => {
+    mocks.spanish = true;
+    const english = 'Permission denied: Cannot delete ticket settings';
+    mocks.deleteReferenceDataItem.mockResolvedValue({
+      success: false, canDelete: false, code: 'PERMISSION_DENIED', message: english,
+      messageKey: 'features/tickets:errors.category.deleteDenied', dependencies: [], alternatives: [],
+    });
+    await renderStep(makeWizardData({ categories: [
+      { category_id: 'custom', category_name: 'Hardware', board_id: 'board-1', parent_category: null },
+    ] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('remove-category-custom-button')!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete', exact: true }));
+    expect(mocks.preCheckDeletion).toHaveBeenCalled();
+    expect(mocks.deleteReferenceDataItem).toHaveBeenCalledWith('categories', 'custom');
+    expect(await screen.findByText(esTickets.errors.category.deleteDenied)).toBeInTheDocument();
+    expect(screen.queryByText(english)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument();
+  });
+
+  it('T252: shows standard parents and children once across boards, with the displayed count', async () => {
+    const categories = ['board-b', 'board-a'].flatMap(board_id => [
+      { category_id: `${board_id}-hardware`, category_name: 'Hardware', board_id,
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+      { category_id: `${board_id}-printer`, category_name: 'Printer', board_id,
+        standard_category_id: 'standard-printer', parent_category: `${board_id}-hardware`, display_order: 1 },
+      { category_id: `${board_id}-network`, category_name: 'Network', board_id,
+        standard_category_id: 'standard-network', parent_category: null, display_order: 2 },
+    ]);
+    const originalCategories = structuredClone(categories);
+    await renderStep(makeWizardData({ categories }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+
+    const table = within(screen.getByRole('table'));
+    expect(table.getAllByText('Hardware')).toHaveLength(1);
+    expect(table.getAllByText('Network')).toHaveLength(1);
+    expect(table.getAllByText('Printer')).toHaveLength(1);
+    expect(table.getAllByRole('row')).toHaveLength(4); // header plus three categories
+    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    expect(categories).toEqual(originalCategories); // the wizard still owns every board's copy
+  });
+
+  it('T252: keeps same-named custom rows separate, including a legacy ITIL flag without a standard link', async () => {
+    const categories = ['board-a', 'board-b'].flatMap(board_id => [
+      { category_id: `${board_id}-standard`, category_name: 'Hardware', board_id,
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+      { category_id: `${board_id}-custom`, category_name: 'Hardware', board_id,
+        standard_category_id: null, is_from_itil_standard: true, parent_category: null, display_order: 2 },
+    ]);
+    await renderStep(makeWizardData({ categories: [...categories, categories[0]] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+
+    expect(within(screen.getByRole('table')).getAllByText('Hardware')).toHaveLength(3);
+    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    for (const board of ['board-a', 'board-b']) {
+      expect(document.getElementById(`remove-category-${board}-custom-button`)).toBeInTheDocument();
+    }
+  });
+
+  it('T252: keeps children visible when their parent representative belongs to another board', async () => {
+    const categories = [
+      { category_id: 'parent-b', category_name: 'Hardware', board_id: 'board-b',
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+      { category_id: 'child-b', category_name: 'Printer', board_id: 'board-b',
+        standard_category_id: 'standard-printer', parent_category: 'parent-b', display_order: 1 },
+      { category_id: 'parent-a', category_name: 'Hardware', board_id: 'board-a',
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+    ];
+    await renderStep(makeWizardData({ categories }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent('Hardware');
+    expect(rows[2]).toHaveTextContent('Printer');
+    expect(screen.getByText('Current Categories (2 total)')).toBeInTheDocument();
+    expect(categories[1].parent_category).toBe('parent-b');
+  });
+
+  it('offers only custom boards as category import destinations', async () => {
+    const data = await mocks.getTenantTicketingData();
+    data.data.boards.push({ ...BOARD, board_id: 'itil-board', board_name: 'ITIL Desk', category_type: 'itil' });
+    mocks.getTenantTicketingData.mockResolvedValue(data);
+    await renderStep();
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('import-categories-button')!);
+    await userEvent.click(document.getElementById('import-category-target-select')!);
+    expect(screen.getByRole('option', { name: BOARD.board_name })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'ITIL Desk' })).not.toBeInTheDocument();
+  });
+
   it('shows loading, not the empty message, while the statuses fetch is pending', async () => {
     const pending = deferred<unknown[]>();
     mocks.getAvailableReferenceData.mockImplementation((type: string) =>

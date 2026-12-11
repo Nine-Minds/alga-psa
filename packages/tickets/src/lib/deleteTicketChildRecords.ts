@@ -99,6 +99,12 @@ export async function deleteTicketChildRecords(
     .where({ ticket_id: ticketId })
     .update({ ticket_id: null, updated_at: new Date().toISOString() });
 
+  // Detach service request submissions the same way: created_ticket_id has no FK, and a
+  // dangling link leaves the requester a "View ticket" link in the portal that 404s.
+  await tenantScopedTable(trx, 'service_request_submissions', tenant)
+    .where({ created_ticket_id: ticketId })
+    .update({ created_ticket_id: null, updated_at: new Date().toISOString() });
+
   // Delete ticket activity/audit log rows (CitusDB doesn't support ON DELETE
   // CASCADE). Unlike sla_audit_log, ticket_audit_logs.ticket_id is NOT NULL
   // and its FK has no ON DELETE action, so the rows must be removed before the

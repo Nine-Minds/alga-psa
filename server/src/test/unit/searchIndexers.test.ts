@@ -42,6 +42,7 @@ function createFirstRowKnex(row: unknown, ownerRows: OwnerRow[] = []) {
   const joinBuilder = {
     on: vi.fn().mockReturnThis(),
     andOn: vi.fn().mockReturnThis(),
+    andOnVal: vi.fn().mockReturnThis(),
   };
   const queryBuilder = {
     join: vi.fn((_table: string, joinCallback: (this: typeof joinBuilder) => void) => {
@@ -300,6 +301,9 @@ describe('search entity indexers', () => {
       title: 'Exchange outage',
       client_id: 'client-1',
       client_name: 'ACME Corp',
+      // Recorded by an importer or a mirror: the number the ticket had in the
+      // system it came from.
+      origin_external_id: 'SR-77421',
       updated_at: '2026-05-13T10:00:00.000Z',
     });
 
@@ -318,16 +322,23 @@ describe('search entity indexers', () => {
       '11111111-1111-4111-8111-111111111111',
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith('t.ticket_id', 'ticket-1');
+    // One generic origin-link join, no special case per source system.
+    expect(queryBuilder.leftJoin).toHaveBeenCalledWith('external_entity_links as oel', expect.any(Function));
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.entity_type', 'ticket');
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.relationship', 'origin');
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.portal_visible', true);
     expect(doc).toMatchObject({
       objectType: 'ticket',
       objectId: 'ticket-1',
       title: 'Exchange outage',
-      subtitle: 'ACME Corp | TIC-1023',
+      // The old number is searchable text and searchable metadata.
+      subtitle: 'ACME Corp | TIC-1023 | SR-77421',
       url: '/msp/tickets/ticket-1',
-      metadata: { identifier: 'TIC-1023' },
+      metadata: { identifier: 'TIC-1023', originIdentifier: 'SR-77421' },
       acl: { requiredPermission: 'ticket:read', clientScopeId: 'client-1' },
     });
     expect((queryBuilder.select as any).mock.calls.flat()).toContain('t.client_id');
+    expect((queryBuilder.select as any).mock.calls.flat()).toContain('oel.external_id as origin_external_id');
   });
 
   it('T032 ticket-comment indexer marks internal comments as internal-only', async () => {
@@ -457,11 +468,13 @@ describe('search entity indexers', () => {
   });
 
   it("T034 project indexer sets client_scope_id to the project's client_id", async () => {
-    const { knex, queryBuilder } = createFirstRowKnex({
+    const { knex, queryBuilder, joinBuilder } = createFirstRowKnex({
       project_id: 'project-1',
+      project_number: 'PROJECT0004',
       project_name: 'Exchange rollout',
       description: 'Tenant migration project',
       client_id: 'client-1',
+      client_name: 'ACME Corp',
       updated_at: '2026-05-13T10:00:00.000Z',
     });
 
@@ -471,12 +484,15 @@ describe('search entity indexers', () => {
       'project-1',
     );
 
-    expect(knex).toHaveBeenCalledWith('projects as projects');
+    expect(knex).toHaveBeenCalledWith('projects as p');
+    expect(queryBuilder.leftJoin).toHaveBeenCalledWith('clients as c', expect.any(Function));
+    expect(joinBuilder.on).toHaveBeenCalledWith('c.client_id', '=', 'p.client_id');
+    expect(joinBuilder.andOn).toHaveBeenCalledWith('c.tenant', '=', 'p.tenant');
     expect(queryBuilder.where).toHaveBeenCalledWith(
-      'projects.tenant',
+      'p.tenant',
       '11111111-1111-4111-8111-111111111111',
     );
-    expect(queryBuilder.andWhere).toHaveBeenCalledWith('project_id', 'project-1');
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith('p.project_id', 'project-1');
     expect(doc).toMatchObject({
       objectType: 'project',
       objectId: 'project-1',
@@ -488,6 +504,58 @@ describe('search entity indexers', () => {
         clientScopeId: 'client-1',
       },
     });
+  });
+
+  it('T034 project indexer indexes the project number as identifier and subtitle', async () => {
+    const { knex, queryBuilder } = createFirstRowKnex({
+      project_id: 'project-4',
+      project_number: '  PROJECT0004 ',
+      project_name: 'Exchange rollout',
+      description: 'Tenant migration project',
+      client_id: 'client-1',
+      client_name: 'ACME Corp',
+      updated_at: '2026-05-13T10:00:00.000Z',
+    });
+
+    const doc = await projectIndexer.loadOne(
+      knex as never,
+      '11111111-1111-4111-8111-111111111111',
+      'project-4',
+    );
+
+    expect((queryBuilder.select as any).mock.calls.flat()).toContain('p.project_number');
+    expect(doc).toMatchObject({
+      objectType: 'project',
+      objectId: 'project-4',
+      subtitle: 'ACME Corp | PROJECT0004',
+      metadata: { identifier: 'PROJECT0004' },
+    });
+  });
+
+  it('T034 project indexer still indexes a project without a number', async () => {
+    const { knex } = createFirstRowKnex({
+      project_id: 'project-5',
+      project_number: null,
+      project_name: 'Unnumbered rollout',
+      description: null,
+      client_id: 'client-1',
+      client_name: 'ACME Corp',
+      updated_at: '2026-05-13T10:00:00.000Z',
+    });
+
+    const doc = await projectIndexer.loadOne(
+      knex as never,
+      '11111111-1111-4111-8111-111111111111',
+      'project-5',
+    );
+
+    expect(doc).toMatchObject({
+      objectType: 'project',
+      objectId: 'project-5',
+      title: 'Unnumbered rollout',
+      subtitle: 'ACME Corp',
+    });
+    expect(doc?.metadata).toBeUndefined();
   });
 
   it('T035 project phase and task indexers inherit parent project ACL fields', async () => {
@@ -1194,9 +1262,9 @@ describe('search entity indexers', () => {
       objectId: 'entry-1',
       title: 'Dispatch visit',
       body: 'Bring replacement switch',
-      url: '/msp/schedule/entry-1',
+      url: '/msp/schedule?entryId=entry-1',
       acl: {
-        requiredPermission: 'schedule:read',
+        requiredPermission: 'user_schedule:read',
         visibleToUserIds: [
           '11111111-1111-4111-8111-111111111111',
           '22222222-2222-4222-8222-222222222222',

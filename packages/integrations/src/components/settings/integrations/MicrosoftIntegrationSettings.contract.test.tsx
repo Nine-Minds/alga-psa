@@ -528,7 +528,55 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(manualChoice).toBeEnabled();
 
     await user.click(manualChoice);
-    expect(within(dialog).getByLabelText('Redirect URI to add in Entra')).toHaveAttribute('readonly');
+    expect(within(dialog).getByLabelText('Mailbox redirect URI')).toHaveAttribute('readonly');
+    expect(within(dialog).getByLabelText('Admin consent / setup redirect URI')).toHaveAttribute('readonly');
+  });
+
+  it('T005: renders both mailbox and admin-consent setup redirect URIs with copy buttons in manual setup', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    getMicrosoftIntegrationStatusMock.mockResolvedValue(buildStatus({
+      emailSetup: {
+        state: 'not_configured',
+        source: null,
+        hosted: false,
+        platformOffered: false,
+        automatedCreationAvailable: false,
+      },
+    }));
+    render(<MicrosoftIntegrationSettings />);
+
+    await user.click(await screen.findByRole('button', { name: 'Set up Microsoft' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set up Microsoft' });
+    await user.click(within(dialog).getByRole('button', { name: /Enter an existing app manually/ }));
+
+    expect(
+      within(dialog).getByText('Register both Web redirect URIs in your Microsoft Entra app before continuing.')
+    ).toBeInTheDocument();
+
+    const mailboxInput = document.getElementById('microsoft-email-manual-redirect-uri-input') as HTMLInputElement;
+    const setupInput = document.getElementById('microsoft-email-manual-setup-redirect-uri-input') as HTMLInputElement;
+    expect(mailboxInput).not.toBeNull();
+    expect(setupInput).not.toBeNull();
+    expect(mailboxInput).toHaveAttribute('readonly');
+    expect(setupInput).toHaveAttribute('readonly');
+    expect(mailboxInput.value).toBe('https://psa.example.com/api/auth/microsoft/callback');
+    expect(setupInput.value).toBe('https://psa.example.com/api/auth/microsoft/email-setup/callback');
+
+    const copyButtons = within(dialog).getAllByRole('button', { name: 'Copy' });
+    expect(copyButtons).toHaveLength(2);
+    const [copyMailboxBtn, copySetupBtn] = copyButtons;
+
+    await user.click(copyMailboxBtn);
+    expect(writeText).toHaveBeenCalledWith('https://psa.example.com/api/auth/microsoft/callback');
+
+    await user.click(copySetupBtn);
+    expect(writeText).toHaveBeenCalledWith('https://psa.example.com/api/auth/microsoft/email-setup/callback');
   });
 
   it('recovers the automated setup controls when the Microsoft popup is closed', async () => {

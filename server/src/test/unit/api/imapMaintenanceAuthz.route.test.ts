@@ -37,6 +37,12 @@ vi.mock('@alga-psa/auth/rbac', () => ({
     return resource === 'ticket_settings' && action === 'update' && state.canUpdateSettings;
   },
 }));
+vi.mock('@/lib/auth/rbac', () => ({
+  hasPermission: async (_user: unknown, resource: string, action: string) => {
+    state.permissionChecks += 1;
+    return resource === 'ticket_settings' && action === 'update' && state.canUpdateSettings;
+  },
+}));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (connection: unknown, tenant: unknown) => {
     state.tenantDbCalls.push({ connection, tenant });

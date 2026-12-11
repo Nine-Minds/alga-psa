@@ -610,14 +610,19 @@ export class TenantEmailService extends BaseEmailService {
         };
       }
       
-      // Check if at least one provider is enabled
+      // Check if at least one tenant provider is enabled, or fall back to the
+      // configured system provider (matches EmailProviderManager.initialize for
+      // Managed Resend tenants whose provider_configs array is empty).
       const hasEnabledProvider = settings.providerConfigs.some(config => config.isEnabled);
       
       if (!hasEnabledProvider) {
-        return {
-          valid: false,
-          error: 'No email provider is enabled. Please enable at least one email provider in settings.'
-        };
+        const systemProvider = await SystemEmailProviderFactory.createProvider().catch(() => null);
+        if (!systemProvider) {
+          return {
+            valid: false,
+            error: 'No email provider is enabled. Please enable at least one email provider in settings.'
+          };
+        }
       }    
       
       // Check if default from domain is set

@@ -1,10 +1,13 @@
+import { isClientCadenceFrequencyNotAllowedError, clientCadenceFrequencyErrorTranslation } from '../../../../billingClients/clientCadenceFrequencyRule';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { admitWrite, tenantDb, withTransaction } from '@alga-psa/db';
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import { v4 as uuidv4 } from 'uuid';
 import type { ActionContext } from '../../registries/actionRegistry';
+import type { ContactCreateActor } from '../../../../models/contactCreateCommand';
 import { coManagedWorkflowTicketSeam } from '../../../../lib/coManagedDelivery';
+import { isBoardFieldRuleError } from '../../../../lib/tickets/boardFieldRules';
 
 export type TenantTxContext = {
   tenantId: string;
@@ -68,6 +71,24 @@ export function rethrowAsStandardError(ctx: ActionContext, error: unknown): neve
   const message = error instanceof Error ? error.message : String(error);
 
   throwIfLifecycleRefusal(ctx, error);
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    const { key, params } = clientCadenceFrequencyErrorTranslation(error);
+    throwActionError(ctx, {
+      category: 'ValidationError', code: error.code, message,
+      details: { ...error.details, messageKey: key, messageParams: params },
+    });
+  }
+  // R6: a board-owned field the rules refused. The workflow author picked that priority or
+  // category, so it reads as a validation error naming the field — the way a server action reports
+  // it — instead of collapsing to INTERNAL_ERROR below.
+  if (isBoardFieldRuleError(error)) {
+    throwActionError(ctx, {
+      category: 'ValidationError',
+      code: 'VALIDATION_ERROR',
+      message,
+      details: { field: error.field },
+    });
+  }
   if (error instanceof z.ZodError) {
     throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message });
   }
@@ -331,6 +352,21 @@ export async function withTenantTransaction<T>(
     }
     return await fn({ tenantId, actorUserId: run.actorUserId, workflowId: run.workflowId, lineage: run.lineage, trx });
   });
+}
+
+/**
+ * The run's actor as the contact create command reads it. The run actor is always a user row (resolveRunContext);
+ * the command resolves roles, bundles and scope from the ids itself.
+ */
+export async function loadContactCreateActor(ctx: any, tx: TenantTxContext): Promise<ContactCreateActor> {
+  const row = await tenantDb(tx.trx, tx.tenantId)
+    .table('users')
+    .where({ user_id: tx.actorUserId })
+    .first<{ user_id: string; user_type: ContactCreateActor['user_type'] }>('user_id', 'user_type');
+  if (!row) {
+    throwActionError(ctx, { category: 'ActionError', code: 'INTERNAL_ERROR', message: 'Workflow actor user not found' });
+  }
+  return { user_id: row.user_id, user_type: row.user_type, tenant: tx.tenantId } as ContactCreateActor;
 }
 
 export const uuidSchema = z.string().guid();
@@ -626,7 +662,7 @@ const DEFINITE_NOT_SERVED_REASONS = new Set(['forced-off', 'not-participating'])
  * Fails closed: whenever no authority resolves (no provider, or a registered provider whose serves() verdict is unknown, e.g. participation-error), anything but a definite not-served throws,
  * so a worker that missed the co-managed registration can never fall back to the coarse role check.
  */
-export async function retainWorkflowTicketAuthority(ctx: ActionContext, tx: TenantTxContext, ticketId: string, fields: string[], readFields: string[] = []): Promise<void> {
+async function resolveWorkflowTicketAuthority(tx: TenantTxContext) {
   const authority = await coManagedWorkflowTicketSeam.resolve(tx.tenantId);
   if (!authority) {
     // resolve() is null for "not served" AND for no provider / unknown verdict; only a definite not-served may proceed.
@@ -636,7 +672,53 @@ export async function retainWorkflowTicketAuthority(ctx: ActionContext, tx: Tena
     if (verdict.served || !DEFINITE_NOT_SERVED_REASONS.has(verdict.reasons.served)) {
       throw new WorkflowTicketAuthorityUnavailableError(verdict.served ? 'served' : verdict.reasons.served, coManagedWorkflowTicketSeam.hasProvider());
     }
-    return;
+    return null;
   }
+  return authority;
+}
+
+export async function findWorkflowTicketCandidates(
+  ctx: ActionContext,
+  tx: TenantTxContext,
+  input: {
+    ticketId?: string;
+    ticketNumber?: string;
+    externalRef?: string;
+    responseState?: string;
+    predicateFields: string[];
+  }
+): Promise<string[] | null> {
+  const authority = await resolveWorkflowTicketAuthority(tx);
+  if (!authority) return null;
+  if (!authority.findCandidates) throw new WorkflowTicketAuthorityUnavailableError('selector-authorizer-missing', true);
+  return authority.findCandidates(tx.trx, {
+    tenant: tx.tenantId,
+    workflowRunId: ctx.runId,
+    actorUserId: tx.actorUserId,
+    selector: {
+      ...(input.ticketId ? { ticketId: input.ticketId } : {}),
+      ...(input.ticketNumber ? { ticketNumber: input.ticketNumber } : {}),
+      ...(input.externalRef ? { externalRef: input.externalRef } : {}),
+      ...(input.responseState ? { responseState: input.responseState } : {}),
+    },
+    predicateFields: input.predicateFields,
+  });
+}
+
+export async function retainWorkflowTicketAuthority(ctx: ActionContext, tx: TenantTxContext, ticketId: string, fields: string[], readFields: string[] = []): Promise<void> {
+  const authority = await resolveWorkflowTicketAuthority(tx);
+  if (!authority) return;
   await authority.retain(tx.trx, { tenant: tx.tenantId, ticketId, workflowRunId: ctx.runId, actorUserId: tx.actorUserId, fields, readFields });
+}
+
+/** Operation-aware entry point; an old mutation-only provider must fail closed. */
+export async function authorizeWorkflowTicket(
+  ctx: ActionContext,
+  tx: TenantTxContext,
+  input: Omit<import('../../../../lib/coManagedDelivery').WorkflowTicketAuthorizationInput, 'tenant' | 'workflowRunId' | 'actorUserId'>
+): Promise<{ redactedFields: string[] }> {
+  const authority = await resolveWorkflowTicketAuthority(tx);
+  if (!authority) return { redactedFields: [] };
+  if (!authority.authorize) throw new WorkflowTicketAuthorityUnavailableError('operation-authorizer-missing', true);
+  return authority.authorize(tx.trx, { ...input, tenant: tx.tenantId, workflowRunId: ctx.runId, actorUserId: tx.actorUserId });
 }

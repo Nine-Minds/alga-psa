@@ -1,5 +1,11 @@
 export { createTicketColumns } from './ticket-columns';
 export {
+  ticketReadFieldHidden,
+  ticketReadMask,
+  ticketRedactionKey,
+  redactTicketReadPayload,
+} from './ticketReadRedaction';
+export {
   hashString,
   statusPillHue,
   relativeDueLabel,
@@ -98,6 +104,7 @@ export {
 export type { TicketListIdentity, TicketListIdentitySource } from './ticketListIdentity';
 export { calculateItilPriority, ItilLabels } from './itilUtils';
 export { getCommentResponseSource, getLatestCustomerResponseSource } from './responseSource';
+export { isTicketOpenerComment, getTicketOpenerAttachmentCount } from './ticketOpenerComment';
 export { resolveCommentAuthor } from './commentAuthorResolution';
 export {
   convertProseMirrorToTicketRichTextBlocks,

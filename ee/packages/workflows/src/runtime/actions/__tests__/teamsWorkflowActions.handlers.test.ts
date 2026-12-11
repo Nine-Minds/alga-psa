@@ -31,6 +31,17 @@ type KnexFixture = {
   anyServiceUrl?: string | null;
 };
 
+// The context requireTeamsIntegration builds from the buildKnex fixture rows.
+const TEAMS_INTEGRATION_CONTEXT = {
+  appId: 'app-guid',
+  baseUrl: 'https://psa.example.com',
+  profile: {
+    clientId: 'client-1',
+    tenantAuthority: 'authority-1',
+    clientSecretRef: 'teams_profile_secret'
+  }
+};
+
 const buildKnex = (fixture: KnexFixture = {}): any => {
   const {
     installStatus = 'active',
@@ -172,7 +183,11 @@ describe('Teams workflow action handlers (T011)', () => {
       { user_id: USER_ID, message: 'Ticket #42 escalated' },
       { ...baseCtx, tenantId: 'tenant-1', knex: buildKnex() } as any
     );
+    // The send carries the tenant and the resolved integration context so bot
+    // credentials can come from the tenant's Microsoft profile.
     expect(mocks.sendConversationMessage).toHaveBeenCalledWith({
+      tenantId: 'tenant-1',
+      context: TEAMS_INTEGRATION_CONTEXT,
       serviceUrl: 'https://smba.trafficmanager.net/amer/',
       conversationId: 'conv-1',
       text: 'Ticket #42 escalated'
@@ -204,6 +219,8 @@ describe('Teams workflow action handlers (T011)', () => {
       { ...baseCtx, tenantId: 'tenant-1', knex: buildKnex() } as any
     );
     expect(mocks.createChannelConversation).toHaveBeenCalledWith({
+      tenantId: 'tenant-1',
+      context: TEAMS_INTEGRATION_CONTEXT,
       serviceUrl: 'https://smba.trafficmanager.net/amer/',
       channelId: '19:abc@thread.tacv2',
       text: 'New critical alert'

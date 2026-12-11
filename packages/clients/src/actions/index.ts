@@ -9,6 +9,8 @@
 // Re-export all client actions as legacy aliases
 // These will be gradually migrated to client-specific implementations
 export * from './clientActions';
+export { loadClientsPage, loadClientListPage } from './clientListPageActions';
+export { loadContactsPage, exportContactsList } from './contactListPageActions';
 export * from './clientLifecycleActions';
 export * from './clientLocationActions';
 export * from './clientLocaleActions';
@@ -36,6 +38,8 @@ export {
   getContactsByClient,
   searchContactListIds,
   getAllContacts,
+  getContactsListPage,
+  getContactListOutput,
   findContactByEmailAddress,
   createOrFindContactByEmail,
 } from './queryActions';

@@ -263,7 +263,8 @@
       "titleDelete": "Beim Löschen der Rechnungen sind Fehler aufgetreten:",
       "titleReverse": "Beim Rückgängigmachen der Rechnungen sind Fehler aufgetreten:",
       "loadReady": "Abrechnungszeiträume konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
-      "loadHistory": "Der Verlauf der wiederkehrenden Rechnungen konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+      "loadHistory": "Der Verlauf der wiederkehrenden Rechnungen konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "noInvoicesCreated": "Es wurde keine Rechnung erstellt. Aktualisieren Sie die Liste und prüfen Sie, ob dieser Zeitraum bereits abgerechnet wurde oder keine abrechenbaren Leistungen enthält."
     },
     "loading": {
       "billingData": "Abrechnungsdaten werden geladen",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Wird mit der nächsten Rechnung abgerechnet",
       "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet"
+    },
+    "billingProfile": {
+      "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",
+      "automatic": "Das den ausgewählten Leistungen zugewiesene Profil verwenden"
     }
   },
   "manualInvoices": {
@@ -430,12 +435,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Für die Festpreis-Vertragsposition {{lines}} ist kein Preis hinterlegt. Lege einen Preis für die Vertragsposition fest (oder einen Preis für ihre Dienste in der Vertragswährung) und versuche es erneut.",
       "FIXED_LINE_NO_SERVICES": "Die Festpreis-Position {{lines}} hat einen Preis, aber keine Leistung, auf die er abgerechnet werden kann. Fügen Sie der Vertragsposition eine Leistung hinzu und versuchen Sie es erneut.",
       "SOURCE_ALREADY_BILLED": "Einige ausgewählte Positionen sind nicht mehr abrechenbar (bereits abgerechnet, nicht genehmigt oder entfernt). Aktualisieren und erneut versuchen.",
+      "SOURCE_CHANGED": "Ein Produkt oder ein Dienst mit Festpreis wurde geändert oder bereits abgerechnet. Aktualisieren Sie die Positionen und versuchen Sie es erneut.",
       "SOURCE_NOT_ELIGIBLE": "Eine ausgewählte Position gehört nicht zu den abrechenbaren Positionen dieses Tickets oder ist nicht mehr zulässig. Aktualisieren und erneut versuchen.",
       "SOURCE_CURRENCY_MISMATCH": "Einige ausgewählte Produkte sind in einer anderen Währung bepreist als die Rechnungswährung dieses Kunden. Sie können nicht hinzugefügt werden. Rechnen Sie sie in ihrer eigenen Währung getrennt ab.",
       "SERVICE_REQUIRED": "Weisen Sie dieser Position vor dem Speichern einen Dienst zu.",
       "BILLING_PROFILE_NOT_FOUND": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar. Aktualisiere die Seite und versuche es erneut.",
       "sessionExpired": "Ihre Sitzung ist abgelaufen. Ihre Änderungen sind noch hier, wurden aber nicht gespeichert. Melden Sie sich in einem neuen Tab wieder an und versuchen Sie anschließend erneut zu speichern.",
-      "saveRefreshFailed": "Ihre Änderungen wurden gespeichert, aber die Rechnungsseite konnte nicht vollständig aktualisiert werden. Laden Sie die Seite neu, um die gespeicherte Rechnung anzuzeigen."
+      "saveRefreshFailed": "Ihre Änderungen wurden gespeichert, aber die Rechnungsseite konnte nicht vollständig aktualisiert werden. Laden Sie die Seite neu, um die gespeicherte Rechnung anzuzeigen.",
+      "BILLING_PROFILE_MISMATCH": "Das ausgewählte Abrechnungsprofil würde {{count}} Abrechnungsposten ausschließen. Wählen Sie das diesen Leistungen zugewiesene Abrechnungsprofil oder wählen Sie die Positionen jedes Profils separat aus."
     },
     "warnings": {
       "noBillingEmail": "Für diesen Kunden ist keine Rechnungs-E-Mail-Adresse hinterlegt. Die Rechnung kann erstellt werden, aber sie kann erst per E-Mail versendet oder online bezahlt werden, wenn Sie einen Rechnungskontakt, eine Rechnungs-E-Mail-Adresse des Kunden oder eine E-Mail-Adresse am Rechnungs- oder Standardstandort festlegen."
@@ -494,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Dienste",
+    "excludedFixedFees_one": "{{count}} Eintrag für einen Dienst mit Festpreis wurde ausgeschlossen, weil seine Währung von der Rechnungswährung abweicht.",
+    "excludedFixedFees_other": "{{count}} Einträge für Dienste mit Festpreis wurden ausgeschlossen, weil ihre Währung von der Rechnungswährung abweicht.",
     "currencyExcluded": "{{count}} Produkt(e) ausgeschlossen, da ihre Währung von {{currency}} abweicht.",
     "action": "Schnellrechnung",
     "title": "Dieses Ticket schnell abrechnen",
@@ -928,6 +938,23 @@
       "refusedCancelled": "Stornierte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "cycleFailed": "{{provider}}-Synchronisierung fehlgeschlagen: {{reason}} Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
       "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht."
+    },
+    "paymentLink": {
+      "copy": "Zahlungslink kopieren",
+      "copied": "Zahlungslink kopiert",
+      "manualCopy": "Ihr Browser hat das Kopieren blockiert. Kopieren Sie den Zahlungslink von hier:",
+      "reasons": {
+        "invoice-not-found": "Diese Rechnung wurde nicht gefunden.",
+        "invoice-voided": "Diese Rechnung wurde storniert und hat daher keinen Zahlungslink.",
+        "invoice-paid": "Diese Rechnung ist bereits bezahlt und hat daher keinen Zahlungslink.",
+        "invoice-not-finalized": "Diese Rechnung wurde noch nicht finalisiert und hat daher keinen Zahlungslink.",
+        "credit-note": "Für eine Gutschrift ist nichts zu zahlen, daher gibt es keinen Zahlungslink.",
+        "nothing-due": "Diese Rechnung hat keinen offenen Betrag und daher keinen Zahlungslink.",
+        "offline-payment-method": "Diese Rechnung wird nicht über eine Online-Zahlungsart abgerechnet und hat daher keinen Zahlungslink.",
+        "online-payments-off": "Online-Zahlungen sind für dieses Konto nicht aktiviert, daher gibt es keinen Zahlungslink.",
+        "no-public-origin": "Für das Kundenportal ist keine öffentliche Webadresse konfiguriert, daher kann kein Zahlungslink erstellt werden.",
+        "link-unavailable": "Der Zahlungslink konnte gerade nicht erstellt werden. Bitte versuchen Sie es erneut."
+      }
     }
   },
   "templateEditor": {
@@ -1184,7 +1211,9 @@
       "loadRecipients": "Empfängerinformationen konnten nicht geladen werden",
       "sendFailed": "E-Mails konnten nicht gesendet werden",
       "scheduleFailed": "Rechnungs-E-Mail konnte nicht geplant werden"
-    }
+    },
+    "invoiceCancelledRefusal": "Diese Rechnung wurde storniert und kann daher nicht per E-Mail versendet werden.",
+    "paidReceiptNotice": "Diese Rechnung ist bezahlt – die E-Mail wird als Zahlungsbeleg versendet."
   },
   "generateTab": {
     "fields": {
@@ -1402,7 +1431,9 @@
           "quote-totals": "Angebotssummen",
           "invoice": "Rechnung",
           "customer": "Kunde",
-          "tenant": "Mandant"
+          "tenant": "Mandant",
+          "work-tag": "Arbeitsetikett",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "Keine Felder gefunden.",
@@ -1461,6 +1492,11 @@
       "insertDataField": "+ Datenfeld einfügen…",
       "searchDataFields": "Datenfelder suchen…",
       "dataFields": "Datenfelder",
+      "bindingPathHint": "Geben Sie einen Bindungspfad ein, wenn das gewünschte Feld nicht aufgeführt ist.",
+      "useFieldPicker": "Feldauswahl verwenden",
+      "currentField": "Aktuell",
+      "unbound": "Nicht zugeordnet",
+      "useCustomPath": "Benutzerdefinierten Pfad verwenden",
       "box": {
         "top": "Oben",
         "right": "Rechts",
@@ -2328,6 +2364,98 @@
       "tenantClient_address": {
         "label": "Mandantenadresse",
         "description": "Die Adresse Ihres Unternehmens."
+      },
+      "label_recordUrl": {
+        "label": "Link zum Datensatz",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Kennung",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcodewert",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Kundenname",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / Grund",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Sekundäre Kennung",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Seriennummern-Endung",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Vollständige Asset-Seriennummer",
+        "description": "Vollständige Seriennummer des ausgewählten Assets, nur auf Kunden-Arbeitsblättern mit Hochformatseiten von mindestens 210 mm Breite verfügbar."
+      },
+      "label_ticketDescription": {
+        "label": "Ticketbeschreibung",
+        "description": "Ticketbeschreibung als Klartext, nur auf Kunden-Arbeitsblättern mit Hochformatseiten von mindestens 210 mm Breite verfügbar."
+      },
+      "label_contactName": {
+        "label": "Name des Kontakts",
+        "description": "Name des Kontakts, der dem Ticket zugeordnet ist."
+      },
+      "label_contactPhone": {
+        "label": "Telefon des Kontakts",
+        "description": "Primäre Telefonnummer des Kontakts, der dem Ticket zugeordnet ist."
+      },
+      "label_contactEmail": {
+        "label": "E-Mail des Kontakts",
+        "description": "E-Mail-Adresse des Kontakts, der dem Ticket zugeordnet ist."
+      },
+      "label_custodyLocation": {
+        "label": "Aufbewahrungsort",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Nächste Aktion",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Asset-Name",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Asset-Hersteller",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Asset-Modell",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Asset-Betriebssystem",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Asset-CPU",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Asset-RAM",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Asset-Speicher",
+        "description": "Datenpfad: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Firmenname ohne Logo",
+        "description": "Datenpfad: {{path}}"
       }
     },
     "canvas": {
@@ -2700,6 +2828,15 @@
         "clearLines": "Einzelne Zeile",
         "stackedLinesHint": "Jede nicht leere Zeile wird in einer eigenen Zeile dargestellt. Wenn alle Zeilen leer sind, wird der oben stehende Bindungsschlüssel der Spalte angezeigt.",
         "removeLine": "Zeile {{index}} entfernen",
+        "valueLabels": "Wortlaut für Werte",
+        "addKnownValues": "+ Bekannte Werte",
+        "addValueLabel": "+ Wert",
+        "valueLabelsHint": "Legen Sie fest, welcher Text für einen Wert gedruckt wird, z. B. true → Enthalten. Eine leere Bezeichnung druckt nichts.",
+        "valueLabelKey": "Wert",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Gedruckter Text",
+        "valueLabelTextPlaceholder": "Leer",
+        "removeValueLabel": "Wortlaut entfernen",
         "align": "Ausrichtung",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -2833,6 +2970,8 @@
         "labelClass": "Etikettenklasse",
         "labelFields": "Auf dem Etikett angezeigte Felder",
         "labelFieldsHint": "Der Datensatzlink (QR-Code) und die Kennung werden immer angezeigt.",
+        "worksheetPageHint": "Ein Ticket-Etikett mit einer Hochformatseite von mindestens 210 mm Breite (A4, Letter, Legal oder geeignetes benutzerdefiniertes Papier) wird als kundenbezogenes Arbeitsblatt auf einem ganzen Blatt gedruckt; dadurch kommen die Felder für vollständige Seriennummer und Ticketbeschreibung hinzu. Kleinere Seiten werden als Etiketten gedruckt.",
+        "worksheetFieldsHint": "Das Ausblenden der Seriennummern-Endung blendet auch die vollständige Nummer aus; das Ausblenden des Details auch die Ticketbeschreibung.",
         "notSaved": "Noch nicht gespeichert",
         "savedAt": "Gespeichert {{time}}",
         "version": "Version"
@@ -2873,6 +3012,34 @@
       "workTag": "Arbeitsetikett / Label",
       "stagingManifest": "Packliste",
       "rmaReturnSlip": "RMA-Rücksendeschein"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticket-Arbeitsetikett",
+      "asset-identity": "Asset-Etikett",
+      "stock-unit-identity": "Lagereinheiten-Etikett",
+      "staging-container": "Bereitstellungskarton-Etikett",
+      "rma-work-tag": "RMA-Etikett",
+      "product-identity": "Produktetikett"
+    },
+    "labelFields": {
+      "clientName": "Kundenname",
+      "title": "Titel",
+      "detail": "Detail / Grund",
+      "secondaryIdentifier": "Sekundäre Kennung",
+      "serialSuffix": "Seriennummern-Endung",
+      "assetSerialNumber": "Vollständige Asset-Seriennummer",
+      "ticketDescription": "Ticketbeschreibung",
+      "custodyLocation": "Aufbewahrungsort",
+      "nextAction": "Nächste Aktion",
+      "tenantLogo": "Firmenlogo",
+      "tenantName": "Firmenname",
+      "productPrice": "Preis",
+      "productStorageLocation": "Lagerort",
+      "productForLine": "Für (Kunde / Auftrag)",
+      "productManufacturerBarcode": "Hersteller-Barcode",
+      "productVendor": "Lieferant",
+      "productCategory": "Produktkategorie",
+      "productUnitOfMeasure": "Maßeinheit"
     }
   },
   "errors": {
@@ -3056,5 +3223,9 @@
     "toasts": {
       "reversed": "Zahlung storniert"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Für diese Rechnung sind Zahlungen in Höhe von {{amount}} erfasst.",
+    "overpaidWarning": "Der Entwurfsbetrag liegt unter dem bereits gezahlten Betrag ({{paid}}). Beim Finalisieren ist die Rechnung überzahlt."
   }
 }

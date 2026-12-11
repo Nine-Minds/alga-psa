@@ -255,10 +255,19 @@ const nextConfig = {
       '@alga-psa/auth/actions': '../packages/auth/src/actions/index.ts',
       '@alga-psa/auth/components': '../packages/auth/src/components/index.ts',
       '@product/service-principals/entry': (() => {
-        const eePath = path.join(__dirname, '../packages/product-service-principals/ee/entry.ts');
-        const ossPath = path.join(__dirname, '../packages/product-service-principals/oss/entry.ts');
-        return isEE ? eePath : ossPath;
+        // Keep this in the same server-relative form as the package aliases
+        // above; Turbopack interpreted the absolute target as a server-relative
+        // module path and could not resolve it.
+        return isEE
+          ? '../packages/product-service-principals/ee/entry.ts'
+          : '../packages/product-service-principals/oss/entry.ts';
       })(),
+      '@ee': isEE ? '../ee/server/src' : '../packages/ee/src',
+      '@ee/': isEE ? '../ee/server/src/' : '../packages/ee/src/',
+      // The EE entry imports this package through a tsconfig path alias. Give
+      // Turbopack the edition-specific module target explicitly so it does not
+      // fall back to the CE tsconfig path during compilation.
+      ...(isEE ? { '@ee/lib/service-principals': '../ee/server/src/lib/service-principals' } : {}),
       // SSO provider buttons - one shared component for both editions (edition is decided at render time)
       '@alga-psa/auth/sso/entry': '../packages/auth/src/components/SsoProviderButtons.tsx',
       // Notifications package
@@ -281,6 +290,7 @@ const nextConfig = {
       '@alga-psa/jobs/actions': '../packages/jobs/src/actions',
       '@alga-psa/jobs/components': '../packages/jobs/src/components',
       '@alga-psa/jobs/fanout': '../packages/jobs/src/lib/fanout',
+      '@alga-psa/jobs/lib/jobDescriptors': '../packages/jobs/src/lib/jobDescriptors.ts',
       '@alga-psa/jobs/runner': '../packages/jobs/src/lib/jobRunnerAccessor.ts',
       '@alga-psa/jobs/scheduler': '../packages/jobs/src/lib/jobSchedulerAccessor.ts',
       '@alga-psa/jobs/handlers': '../packages/jobs/src/lib/handlers',
@@ -331,6 +341,8 @@ const nextConfig = {
       '@alga-psa/predicates/': '../packages/predicates/src/',
       '@alga-psa/formatting': '../packages/formatting/src',
       '@alga-psa/formatting/': '../packages/formatting/src/',
+      '@alga-psa/forms': '../packages/forms/src',
+      '@alga-psa/forms/': '../packages/forms/src/',
       '@alga-psa/agent-tooling': '../packages/agent-tooling/src',
       '@alga-psa/agent-tooling/': '../packages/agent-tooling/src/',
       // Documents package
@@ -460,9 +472,6 @@ const nextConfig = {
       '@product/mcp/entry': isEE
         ? '@product/mcp/ee/entry'
         : '@product/mcp/oss/entry',
-      '@product/service-principals/entry': isEE
-        ? '@product/service-principals/ee/entry'
-        : '@product/service-principals/oss/entry',
       '@product/ext-proxy/handler': isEE
         ? '@product/ext-proxy/ee/handler'
         : '@product/ext-proxy/oss/handler',
@@ -557,6 +566,7 @@ const nextConfig = {
     '@alga-psa/list-views',
     '@alga-psa/surveys',
     '@alga-psa/tickets',
+    '@alga-psa/forms',
     // Product feature packages (only those needed in this app)
     '@product/extensions',
     '@product/settings-extensions',
@@ -701,12 +711,17 @@ const nextConfig = {
       '@alga-psa/jobs/actions': path.join(__dirname, '../packages/jobs/src/actions'),
       '@alga-psa/jobs/components': path.join(__dirname, '../packages/jobs/src/components'),
       '@alga-psa/jobs/fanout': path.join(__dirname, '../packages/jobs/src/lib/fanout'),
+      '@alga-psa/jobs/lib/jobDescriptors': path.join(__dirname, '../packages/jobs/src/lib/jobDescriptors.ts'),
       '@alga-psa/jobs/runner': path.join(__dirname, '../packages/jobs/src/lib/jobRunnerAccessor.ts'),
       '@alga-psa/jobs/scheduler': path.join(__dirname, '../packages/jobs/src/lib/jobSchedulerAccessor.ts'),
       '@alga-psa/jobs/handlers': path.join(__dirname, '../packages/jobs/src/lib/handlers'),
       '@alga-psa/jobs/handler-utils': path.join(__dirname, '../packages/jobs/src/lib/handler-utils'),
       '@alga-psa/jobs/runners': path.join(__dirname, '../packages/jobs/src/lib/jobs/runners'),
       '@alga-psa/search': path.join(__dirname, '../packages/search/src'),
+      // @alga-psa/forms is pure TS (schema, visibility, validation, appearance);
+      // source-transpiled so it needs no prebuilt dist.
+      '@alga-psa/forms': path.join(__dirname, '../packages/forms/src'),
+      '@alga-psa/forms/': `${path.join(__dirname, '../packages/forms/src')}/`,
       '@alga-psa/agent-tooling': path.join(__dirname, '../packages/agent-tooling/src'),
       '@alga-psa/agent-tooling/': `${path.join(__dirname, '../packages/agent-tooling/src')}/`,
       '@alga-psa/ee-calendar': path.join(__dirname, '../ee/packages/calendar/src'),
@@ -1305,6 +1320,7 @@ const nextConfig = {
     removeConsole: { exclude: ['error', 'warn'] },
   },
   experimental: {
+    agentUpgrade: 'security',
     // We alias certain EE-only modules directly into `../ee/server/src/**` (outside this Next.js app root).
     // Ensure Next is allowed to import/compile source files from outside `server/`.
     externalDir: true,
@@ -1326,6 +1342,12 @@ const nextConfig = {
     // also skip the API-key gate and CORS handling, so the cap stays and is not to be raised.
     // Keep equal to NEXT_PROXY_MAX_BODY_BYTES (packages/storage/src/ingest/bufferedCap.ts; pinned by test).
     proxyClientMaxBodySize: '100mb',
+    // Opt-in for isolated Turbopack production-build benchmarks. Next 16.4
+    // supports build filesystem caching experimentally; keep it disabled for
+    // the active Webpack production path until the Turbopack trial is validated.
+    ...(truthyEnv(process.env.ALGA_TURBOPACK_BUILD_CACHE)
+      ? { turbopackFileSystemCacheForBuild: true }
+      : {}),
     // Next build "Collecting page data" uses a worker pool sized from this value.
     // Default-capped (see buildCpus above) to bound peak memory; override with
     // NEXT_BUILD_CPUS. In large repos the uncapped default (== host CPU count)
@@ -1345,9 +1367,6 @@ const nextConfig = {
     // Disable server source maps (RSC + server actions). Build-only — does
     // not affect production error traces from Sentry or similar tools.
     serverSourceMaps: false,
-    // Tried turbopackPersistentCaching — Next 16.2 only supports
-    // turbopackFileSystemCacheForDev (dev mode), not production builds.
-    // Revisit when Next exposes persistent build cache.
     // Tried optimizePackageImports (broad list, then just lucide-react) —
     // both regressed cold builds by 20 s and 480 s respectively in this
     // monorepo's webpack+SWC setup. Leaving it off.

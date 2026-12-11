@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from './acl';
 import type { SearchObjectType } from '@alga-psa/types';
+import { restrictTicketOriginSearch } from './sql';
 
 const MAX_SEARCH_QUERY_CHARS = 200;
 const IDENTIFIER_QUERY_PATTERN = /^[A-Z]+-?\d+$/i;
@@ -294,7 +295,10 @@ function matchedRelationSql(
   const aclPredicate = options.acl
     ? aclPredicateSql(options.acl)
     : { sql: 'TRUE', bindings: [] };
-  const searchIndex = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
+  const searchIndex = restrictTicketOriginSearch(
+    scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex),
+    options.acl?.canSearchTicketOrigins === true,
+  );
 
   return {
     sql: `

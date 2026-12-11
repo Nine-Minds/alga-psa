@@ -14,6 +14,7 @@ import type {
 import { resolveChargeProfileFor } from "../billingProfileResolution";
 import { DEFAULT_UNIT_CODE, HOUR_UNIT_CODE, resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { DEFAULT_BILLING_CURRENCY } from "../../catalog/tenantDefaultCurrency";
 
 /**
  * A persisted bucket_usage row, or its in-memory simulator equivalent.
@@ -175,7 +176,7 @@ function numberOrZero(value: number | string | null | undefined): number {
 
 function formatCents(cents: number, currencyCode: string): string {
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
-  return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || "USD");
+  return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || DEFAULT_BILLING_CURRENCY);
 }
 
 function formatQuantity(quantity: number): string {
@@ -322,8 +323,8 @@ export function computeBucketCharges(
 
   for (const period of aggregateUsagePeriods(usageRecords, billingPeriod)) {
     if (inputs.timing?.servicePeriodRecordId && (
-      period.periodStart !== inputs.timing.servicePeriodStart.slice(0, 10)
-      || period.periodEnd !== inputs.timing.servicePeriodEnd.slice(0, 10)
+      period.periodEnd < inputs.timing.servicePeriodStartExclusive.slice(0, 10)
+      || period.periodEnd >= inputs.timing.servicePeriodEndExclusive.slice(0, 10)
     )) {
       throw new Error(`Bucket usage period ${period.periodStart} through ${period.periodEnd} does not match the selected recurring service period`);
     }
@@ -435,7 +436,7 @@ export function computeBucketCharges(
             period.periodEnd,
             effectiveTaxRegion,
             true,
-            clientContractLine.currency_code || "USD",
+            clientContractLine.currency_code || contractCurrency || DEFAULT_BILLING_CURRENCY,
             resolvedProfile?.billingProfileId ?? null,
           );
           taxRate = taxResult.taxRate;
@@ -489,6 +490,8 @@ export function computeBucketCharges(
         config_id: config.config_id,
         tax_amount: taxAmount,
         is_taxable: isTaxable,
+        // The selected period owns settlement; the usage dates below retain
+        // the original allowance window, which may span several client cycles.
         servicePeriodRecordId: inputs.timing?.servicePeriodRecordId ?? null,
         servicePeriodStart: period.periodStart,
         servicePeriodEnd: period.periodEnd,

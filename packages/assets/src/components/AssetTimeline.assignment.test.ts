@@ -88,6 +88,74 @@ describe('describeAssetHistoryEntry', () => {
       .toBe('Removed from Front desk 1');
   });
 
+  it('words checkout engine checked_out and checked_in entries with existing phrasing', () => {
+    expect(describeAssetHistoryEntry(
+      entry('checked_out', { source: 'manual', holder_kind: 'contact', holder_id: 'c1', holder_name: 'Jane Doe' }),
+      t
+    )).toMatchObject({ title: 'Assigned to Jane Doe', tone: 'good' });
+
+    expect(describeAssetHistoryEntry(
+      entry('checked_out', {
+        source: 'rmm',
+        provider: 'tacticalrmm',
+        holder_kind: 'contact',
+        holder_id: 'c1',
+        holder_name: 'Jane Doe',
+        note: 'CORP\\jdoe',
+      }),
+      t
+    )).toMatchObject({
+      title: 'Auto-assigned to Jane Doe from tacticalrmm',
+      detail: 'CORP\\jdoe',
+      tone: 'info',
+    });
+
+    expect(describeAssetHistoryEntry(
+      entry('checked_out', {
+        source: 'bundle',
+        holder_kind: 'contact',
+        holder_id: 'c1',
+        holder_name: 'Jane Doe',
+        note: 'Front desk 1',
+      }),
+      t
+    )).toMatchObject({
+      title: 'Assigned to Jane Doe via bundle Front desk 1',
+      tone: 'info',
+    });
+
+    expect(describeAssetHistoryEntry(
+      entry('checked_in', {
+        checkout_id: 'co-1',
+        holder_kind: 'contact',
+        holder_id: 'c1',
+        holder_name: 'Jane Doe',
+        note: 'Returned clean',
+      }),
+      t
+    )).toMatchObject({
+      title: 'Unassigned',
+      detail: 'Returned clean',
+      tone: 'neutral',
+    });
+
+    expect(describeAssetHistoryEntry(
+      entry('checked_in', {
+        checkout_id: 'co-1',
+        holder_kind: 'contact',
+        holder_id: 'c1',
+        holder_name: 'Jane Doe',
+        transfer: true,
+        note: null,
+      }),
+      t
+    )).toMatchObject({
+      title: 'Unassigned',
+      detail: 'Jane Doe',
+      tone: 'neutral',
+    });
+  });
+
   it('leaves every other change type to the generic renderer', () => {
     expect(describeAssetHistoryEntry(entry('updated', { name: 'x' }), t)).toBeNull();
     expect(describeAssetHistoryEntry(entry('created', {}), t)).toBeNull();

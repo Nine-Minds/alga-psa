@@ -97,11 +97,39 @@ describe('FirstInvoiceNotice', () => {
     expect(screen.getByText(/Checking the client's billing schedule/)).toBeTruthy();
     const notice = await screen.findByText(/Billed in arrears on the client's billing schedule/);
     expect(notice.textContent).toContain('2025-02-01');
-    expect(notice.textContent).toContain('billing period containing the start date ends');
+    expect(notice.textContent).toContain('billing period containing the start date (2025-01-01 – 2025-01-31) ends');
     expect(notice.textContent).not.toContain('current billing period');
     // Start 01-15 is partway through the 01-01 → 02-01 period: states what is covered.
     expect(notice.textContent).toContain('covers 2025-01-15 – 2025-01-31');
     expect(mocks.getClientBillingCycleAnchor).toHaveBeenCalledWith('client-1');
+  });
+
+  // A quarterly client is where the unnamed period read as a contradiction: the
+  // coverage ends 12-31, which on its own looks like a month from a 12-01 start.
+  // Naming the quarter is what makes the two dates agree.
+  it('client cadence, arrears: names the client QUARTER the partial first invoice sits in', async () => {
+    mocks.getClientBillingCycleAnchor.mockResolvedValue({
+      billingCycle: 'quarterly',
+      anchor: normalizeAnchorSettingsForCycle('quarterly', {}),
+    });
+
+    render(
+      <FirstInvoiceNotice
+        id="notice"
+        cadenceOwner="client"
+        billingTiming="arrears"
+        billingFrequency="quarterly"
+        startDate="2026-12-01"
+        clientId="client-1"
+      />,
+    );
+
+    const notice = await screen.findByText(/Billed in arrears on the client's billing schedule/);
+    expect(notice.textContent).toContain(
+      "billing period containing the start date (2026-10-01 – 2026-12-31) ends",
+    );
+    expect(notice.textContent).toContain('2027-01-01');
+    expect(notice.textContent).toContain('covers 2026-12-01 – 2026-12-31 only');
   });
 
   it('client cadence, arrears: a cycle-aligned start omits the partial-period clause', async () => {

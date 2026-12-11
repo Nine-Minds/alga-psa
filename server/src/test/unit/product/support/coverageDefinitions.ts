@@ -233,16 +233,34 @@ export interface AnalyzedEntry { entry: Entry; summary: Summary }
 export const OPAQUE_PATH = /(^|\/)(packages\/(auth|authorization|db)|shared\/(db|core)|server\/src\/lib\/(auth|db)|server\/src\/lib\/api\/middleware)\//;
 
 /**
- * Recipient-authorization modules: they decide what a notification's RECIPIENT may be told and return
- * only that decision (a recipient classification, an audience, an admission), never a covered row. Their
- * own reads (the S33 boundary reads `tickets.client_id`/`board_id`, `comments`, `comment_threads` to
- * place a seat technician) are therefore not what the caller does with tenant data, exactly as for
- * `OPAQUE_PATH`. Opaque, NOT an authorization entry point: reaching one gates nothing for the caller,
- * so an action's own covered reads stay visible and still need a real entry point.
- * Each file listed here must export no function that returns a covered table's rows.
+ * Modules whose own reads answer a question *about* the caller's request rather than returning any of
+ * the caller's data, exactly as for `OPAQUE_PATH`. Opaque, NOT an authorization entry point: reaching
+ * one gates nothing for the caller, so an action's own covered reads stay visible and still need a real
+ * entry point. Each file listed here must export no function that returns a covered table's rows.
+ *
+ *   `shared/lib/notificationAudience.ts` — recipient authorization: it decides what a notification's
+ *   RECIPIENT may be told and returns only that decision (a recipient classification, an audience, an
+ *   admission). Its own reads (the S33 boundary reads `tickets.client_id`/`board_id`, `comments`,
+ *   `comment_threads` to place a seat technician) are not what the caller does with tenant data.
+ *
+ *   `packages/ui/src/lib/i18n/serverOnly.ts` — localization: `getServerTranslation` resolves which
+ *   language to answer in and returns a `t`. Its chain reads `user_preferences`, then `clients` for
+ *   `properties.defaultLocale`, then `tenant_settings` — one column of one row, by an id the caller
+ *   already holds, and the only thing it can return is a locale string. Every server action that words
+ *   a message is otherwise charged with a `clients` read it never makes.
+ *
+ *   `server/src/lib/service-requests/submissionFileReclamation.ts` — file reclamation: after a
+ *   submission is deleted, `removeUnreferencedSubmissionFiles` decides whether the storage object an
+ *   attachment pointed at is still referenced anywhere else (another submission's attachment, a
+ *   `documents` row, a sibling `external_files` row, any FK into `external_files`) before asking the
+ *   storage provider to delete it. Its `documents` read answers only that referential-integrity
+ *   question; it never returns a document's data, and the caller sees only whether the file was
+ *   reclaimed.
  */
 export const OPAQUE_FILES: ReadonlySet<string> = new Set([
+  'packages/ui/src/lib/i18n/serverOnly.ts',
   'shared/lib/notificationAudience.ts',
+  'server/src/lib/service-requests/submissionFileReclamation.ts',
 ]);
 
 export const isOpaqueFile = (file: string): boolean => {
@@ -252,6 +270,11 @@ export const isOpaqueFile = (file: string): boolean => {
 
 export interface Analysis { analyzed: AnalyzedEntry[]; analyzer: Analyzer }
 
+// These public database helpers moved out of a server-action module so workers
+// can load them. Audit their bodies directly: db remains opaque to callers, but
+// moving an unchecked read into a library must not erase its recorded S20 gap.
+const AUDITED_LIBRARY_FILES = new Set(['packages/db/src/lib/getUserWithRolesCore.ts']);
+
 /** Entries sorted by file, then export, so every list and message is in one stable order. */
 export function analyzeFiles(program: Program, files: string[]): Analysis {
   const analyzer = createAnalyzer({
@@ -260,7 +283,10 @@ export function analyzeFiles(program: Program, files: string[]): Analysis {
     opaqueFile: isOpaqueFile,
   });
   const entries: Entry[] = [];
-  for (const file of files) entries.push(...findEntries(program.source(file), relativeToRepository(file)));
+  for (const file of files) {
+    const relative = relativeToRepository(file);
+    entries.push(...findEntries(program.source(file), relative, AUDITED_LIBRARY_FILES.has(relative)));
+  }
   const analyzed = withoutControllerDelegates(entries, analyzer)
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.export < b.export ? -1 : a.export > b.export ? 1 : 0))
     .map((entry) => ({ entry, summary: analyzer.summarize(entry.unit) }));
@@ -282,7 +308,7 @@ export function readCoverageViolations(analyzed: AnalyzedEntry[]): AnalyzedEntry
 
 /** Permission coverage: touches a tenant table and reaches no permission check. */
 export function permissionCoverageViolations(analyzed: AnalyzedEntry[]): AnalyzedEntry[] {
-  return analyzed.filter(({ entry, summary }) => entry.kind === 'server-action' && summary.touches.size > 0 && !reachesAny(summary, new Set(), isPermissionCheck));
+  return analyzed.filter(({ entry, summary }) => (entry.kind === 'server-action' || entry.kind === 'library-function') && summary.touches.size > 0 && !reachesAny(summary, new Set(), isPermissionCheck));
 }
 
 // ---------------------------------------------------------------------------------------------

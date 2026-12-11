@@ -877,7 +877,7 @@ const quoteConversionSources = [
   'net_amount', 'location_id', 'locations', 'locations.location_name',
 ] as const;
 
-export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task';
+export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task' | 'time_entry';
 
 const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
   project: {
@@ -990,6 +990,16 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       client_name: commonClientName,
     },
   },
+  time_entry: {
+    aliases: ['time_entry', 'time_entries'],
+    identifiers: ['entry_id', 'entryId', 'time_entries.entry_id'],
+    fields: {
+      user_name: ['user_name', 'user_id', 'users', 'users.first_name', 'users.last_name'],
+      service_name: ['service_name', 'service_id', 'service_catalog', 'service_catalog.service_name'],
+      duration_hours: ['duration_hours', 'billable_duration'],
+      is_billable: ['is_billable', 'billable_duration'],
+    },
+  },
 };
 
 function sourceAliases(definition: ResourceDefinition, sources: readonly string[]): string[] {
@@ -1022,6 +1032,11 @@ function projectableRecordSource(resource: ProjectableResource): RedactableRecor
     fields: {},
     derived: Object.fromEntries(Object.keys(definition.fields).map((field) => [field, definition.fields[field]])),
   };
+}
+
+/** Exact field spellings supported by the shared projector for one canonical field. */
+export function recordProjectionFieldAliases(resource: ProjectableResource, field: string): readonly string[] {
+  return recordFieldAliases(projectableRecordSource(resource), field);
 }
 
 export function isRecordFieldHidden(resource: ProjectableResource, field: string, redactedFields: readonly string[]): boolean {

@@ -15,23 +15,23 @@
     },
     {
       "name": "ticket.list",
-      "statements": 14,
+      "statements": 17,
       "locks": 0
     },
     {
       "name": "ticket.open",
-      "statements": 29,
+      "statements": 30,
       "locks": 0
     },
     {
       "name": "ticket.update",
       "statements": 16,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "ticket.boardMove",
       "statements": 31,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "comment.add",
@@ -40,12 +40,12 @@
     },
     {
       "name": "comment.edit",
-      "statements": 13,
+      "statements": 14,
       "locks": 2
     },
     {
       "name": "comment.delete",
-      "statements": 12,
+      "statements": 13,
       "locks": 0
     },
     {
@@ -70,7 +70,7 @@
     },
     {
       "name": "portal.ticketView",
-      "statements": 15,
+      "statements": 16,
       "locks": 0
     },
     {
@@ -85,7 +85,7 @@
     },
     {
       "name": "client.list",
-      "statements": 7,
+      "statements": 6,
       "locks": 0
     },
     {
@@ -95,8 +95,8 @@
     }
   ],
   "totals": {
-    "statements": 503,
-    "locks": 17
+    "statements": 509,
+    "locks": 19
   },
   "denylist": [
     "^co_managed_",
@@ -114,42 +114,17 @@
       "timeEntry.create"
     ],
     "postures": {
-      "seat-flag-off": {
-        "description": "release flag off: the gate never reaches eligibility or participation",
+      "seat-unentitled": {
+        "description": "tenant has no co-managed-seat entitlement or arrangement",
         "steps": [
           {
             "name": "ticket.list",
-            "statements": 14,
+            "statements": 17,
             "locks": 0
           },
           {
             "name": "ticket.open",
-            "statements": 29,
-            "locks": 0
-          },
-          {
-            "name": "comment.add",
-            "statements": 22,
-            "locks": 3
-          },
-          {
-            "name": "timeEntry.create",
-            "statements": 18,
-            "locks": 1
-          }
-        ]
-      },
-      "seat-flag-on-unentitled": {
-        "description": "release flag on, tenant has no co-managed-seat entitlement or arrangement",
-        "steps": [
-          {
-            "name": "ticket.list",
-            "statements": 14,
-            "locks": 0
-          },
-          {
-            "name": "ticket.open",
-            "statements": 29,
+            "statements": 30,
             "locks": 0
           },
           {

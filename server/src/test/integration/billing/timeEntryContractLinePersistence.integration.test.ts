@@ -29,7 +29,6 @@ vi.mock('@alga-psa/db', async () => {
       callback(knexOrTrx as unknown as Knex.Transaction),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -74,7 +73,9 @@ describe('time entry contract line persistence (picker -> persistTimeEntry -> DB
   let persistTimeEntry: typeof import('@alga-psa/scheduling/lib/timeEntryWriteCore')['persistTimeEntry'];
 
   const save = async (entry: Record<string, unknown>) => {
-    const actor: any = { user_id: userId, tenant: tenantId };
+    // The fixture user inserted in beforeAll is internal; pass user_type explicitly so
+    // fail-closed work-item destination admission recognizes the MSP principal.
+    const actor: any = { user_id: userId, tenant: tenantId, user_type: 'internal' };
     return db.transaction((trx) =>
       persistTimeEntry(trx, {
         tenant: tenantId,
