@@ -48,7 +48,9 @@ const hoisted = vi.hoisted(() => ({
   /** Removals that would publish a document event; a part must make none. */
   documentDeletes: [] as string[],
   /** Part objects storage holds for this job, as the orphan sweep reads them. */
-  partObjects: [] as Array<{ file_id: string; original_name: string }>,
+  partObjects: [] as Array<{ file_id: string; original_name: string; is_deleted: boolean }>,
+  /** Set by a case that needs to intervene while the credential is read. */
+  onSecretRead: null as null | (() => void),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -58,7 +60,12 @@ vi.mock('@alga-psa/core/logger', () => ({
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({
     getAppSecret: vi.fn(async () => null),
-    getTenantSecret: vi.fn(async (tenant: string, name: string) => hoisted.secrets.get(`${tenant}:${name}`)),
+    getTenantSecret: vi.fn(async (tenant: string, name: string) => {
+      // The one place a test can act between the claim and the sink, which is
+      // where a cancel and a removed credential can meet.
+      hoisted.onSecretRead?.();
+      return hoisted.secrets.get(`${tenant}:${name}`);
+    }),
     setTenantSecret: vi.fn(async () => undefined),
     deleteTenantSecret: vi.fn(async () => undefined),
   })),
@@ -287,6 +294,7 @@ beforeEach(() => {
   hoisted.deletedFiles.length = 0;
   hoisted.documentDeletes.length = 0;
   hoisted.partObjects.length = 0;
+  hoisted.onSecretRead = null;
 });
 
 afterEach(() => {
@@ -593,6 +601,43 @@ describe('migration_pull: the pulling phase', () => {
     expect(hoisted.documentDeletes).toEqual([]);
     expect(progress().storedParts).toEqual([]);
     expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('removes an earlier attempt\'s parts when a cancel beats this one\'s sink', async () => {
+    // The window that leaked: this attempt fails before it has a sink to
+    // discard — a credential gone from under it — and the operator cancels in
+    // that same moment. The row below stops naming the parts an earlier
+    // attempt stored, so if nothing removed them here, nothing could: the row
+    // is the only place the sweeps used to look.
+    hoisted.job.state = 'pulling';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'pulling',
+      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
+      storedParts: [
+        { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },
+      ],
+    });
+    // What the file store holds for this job: the metadata is the only thing
+    // tying these bytes to it once the row stops naming them.
+    hoisted.partObjects.push({
+      file_id: 'file-earlier', original_name: 'Customers.json.part0001', is_deleted: false,
+    });
+    hoisted.onSecretRead = () => {
+      hoisted.job.state = 'cancelled';
+      hoisted.secrets.clear();
+    };
+    const state = fakePuller();
+    await run('pull');
+
+    // Nothing was pulled, the cancel stands, and the bytes are gone.
+    expect(state.pulls).toBe(0);
+    expect(hoisted.job.state).toBe('cancelled');
+    expect(hoisted.job.failure_code).toBeFalsy();
+    expect(hoisted.deletedFiles).toEqual(['file-earlier']);
+    expect(hoisted.documentDeletes).toEqual([]);
+    expect(progress().storedParts).toEqual([]);
+    expect(progress().checkpoint).toBeNull();
   });
 
   it('takes a retryable failure back and resumes it, as the runner\'s retry does', async () => {

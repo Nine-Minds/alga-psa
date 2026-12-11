@@ -27,6 +27,18 @@ const PREPARED_STATES = [
 const RETRY_FROM_SOURCE_STATES = ['rejected', 'failed'];
 
 /**
+ * A pull parked at its review step, with nobody coming back to it.
+ *
+ * Nothing is running there and nothing downstream reads what it holds: a review
+ * is reached either before a part was ever stored, or after a Try again that
+ * could not resume dropped the parts it could not use — and that is the leak,
+ * because the row then names no object while the objects are still in storage.
+ * Given the same window a failure gets, so an operator who returns inside it
+ * still finds the counts and can start the copy.
+ */
+const ABANDONED_PULL_STATES = ['pull_review'];
+
+/**
  * Remove the uploaded source files of migration jobs that no longer need them
  * (FR14, retention defaults).
  *
@@ -47,9 +59,14 @@ const RETRY_FROM_SOURCE_STATES = ['rejected', 'failed'];
  * never retried or cancelled holds its parts in `pull_progress.storedParts`
  * alone — invisible to the list below and to the abandoned-upload sweep, which
  * walks upload sessions a pull never opens. That is tens of megabytes a feed,
- * so both lists are read and both are cleared, together with the objects an
- * interrupted attempt stored but never recorded, which only their file-store
- * metadata ties back to the job.
+ * so both lists are read and both are cleared.
+ *
+ * And a row can stop naming objects that are still there: a cancel that landed
+ * before the attempt had a sink to discard, a Try again that dropped a resume
+ * it could not trust. The attempt that follows either of those removes those
+ * objects itself, by the file-store metadata that ties them to the job, so this
+ * is only the backstop for the pull that never got another attempt — and it
+ * reads that same metadata, because the row no longer says anything.
  */
 export async function cleanupMigrationSources(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasColumn('migration_jobs', 'source_file_ids')) return 0;
@@ -61,10 +78,23 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
     .where((builder) => {
       builder.whereRaw(`jsonb_array_length(coalesce(source_file_ids, '[]'::jsonb)) > 0`);
       if (pulls) builder.orWhereRaw(storedParts);
+      // A pull whose row names nothing at all, left alone for the whole
+      // retention window: either it has nothing (the ordinary case, and asking
+      // storage costs one tenant-local read) or it is one of the rows that
+      // stopped naming objects it still holds, which nothing else will ever
+      // look at again. The window is what keeps this off every pull on every
+      // sweep — a row somebody is still working on is not stale.
+      if (pulls) {
+        builder.orWhere((stale) => stale
+          .whereRaw(`pull_progress is not null and not (${storedParts})`)
+          .where('updated_at', '<=', expiry));
+      }
     })
     .where((builder) => builder
       .whereIn('state', PREPARED_STATES)
-      .orWhere((expired) => expired.whereIn('state', RETRY_FROM_SOURCE_STATES).where('updated_at', '<=', expiry)))
+      .orWhere((expired) => expired
+        .whereIn('state', pulls ? [...RETRY_FROM_SOURCE_STATES, ...ABANDONED_PULL_STATES] : RETRY_FROM_SOURCE_STATES)
+        .where('updated_at', '<=', expiry)))
     .select('migration_job_id', 'owner_user_id', 'source_file_id', 'source_file_ids',
       ...(pulls ? ['pull_progress'] : []));
 
@@ -85,6 +115,10 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
       const fileIds = [...new Set([...(Array.isArray(raw) ? raw : []), ...parts, ...orphans])].filter(
         (fileId): fileId is string => typeof fileId === 'string' && fileId !== job.source_file_id,
       );
+      // A sweep that deletes nothing rewrites nothing: the row's lists are
+      // already true, and the stale pulls this reaches on every sweep from now
+      // on must not each be a write of their own.
+      if (fileIds.length === 0) continue;
       let allGone = true;
       for (const fileId of fileIds) {
         try {

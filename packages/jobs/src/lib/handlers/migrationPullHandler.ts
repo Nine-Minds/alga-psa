@@ -258,6 +258,27 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         outbound, outboundAddresses, attemptId, storedParts: () => series.current,
       });
 
+      // Objects this job stored that the row does not name are the work of an
+      // attempt that died between storing a part and recording it, or of one
+      // whose resume a Try again could not trust and dropped. They are removed
+      // before anything else happens, so what storage holds for this job is
+      // exactly what the row claims — and the part about to be rewritten leaves
+      // no second copy behind (FR24). Both phases, because a Try again that
+      // starts from the check is one of the two ways a row stops naming parts
+      // that are still there, and the operator who pressed it should not wait
+      // for the retention sweep to get the bytes back.
+      const orphans = await removeOrphanedPullPartObjects(
+        knex, tenantId, migrationJobId, series.current.map((part) => part.fileId), userId,
+      ).catch((error: unknown) => {
+        logger.warn('[migration_pull] could not sweep orphaned parts', { tenant: tenantId, migrationJobId, error });
+        return [];
+      });
+      if (orphans.length > 0) {
+        logger.info('[migration_pull] removed parts an interrupted attempt left', {
+          tenant: tenantId, migrationJobId, parts: orphans.length,
+        });
+      }
+
       if (phase === 'check') {
         const checked = await puller.check(connection, options, context);
         const reviewed = pullReviewProgress(puller.feeds, checked, progress);
@@ -278,23 +299,6 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
           boards: checked.boards?.length ?? 0, unreadable: checked.unreadable?.length ?? 0,
         });
         return;
-      }
-
-      // Objects this job stored that the row does not name are the work of an
-      // attempt that died between storing a part and recording it. They are
-      // removed before anything is written, so what storage holds for this job
-      // is exactly what the row claims — and the part about to be rewritten
-      // leaves no second copy behind (FR24).
-      const orphans = await removeOrphanedPullPartObjects(
-        knex, tenantId, migrationJobId, series.current.map((part) => part.fileId), userId,
-      ).catch((error: unknown) => {
-        logger.warn('[migration_pull] could not sweep orphaned parts', { tenant: tenantId, migrationJobId, error });
-        return [];
-      });
-      if (orphans.length > 0) {
-        logger.info('[migration_pull] removed parts an interrupted attempt left', {
-          tenant: tenantId, migrationJobId, parts: orphans.length,
-        });
       }
 
       sink = new PullStorageSink({
@@ -345,7 +349,24 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       if (cancelled) {
         // Nothing the operator cancelled is kept: the parts go, and the job
         // stays `cancelled` rather than becoming a failure they did not cause.
-        await sink?.discard();
+        //
+        // An attempt that failed before it had a sink — a connection removed
+        // under it, an address the firewall refused — has nothing to discard,
+        // but an attempt before it may well have stored parts. The row below
+        // stops naming them either way, so they are removed by what ties them
+        // to the job instead: the file-store metadata, which is also how the
+        // next attempt sweeps what a killed one left (FR24/FR28).
+        if (sink) await sink.discard();
+        else {
+          await removeOrphanedPullPartObjects(knex, tenantId, migrationJobId, [], userId)
+            .catch((error: unknown) => {
+              // Bytes to reclaim, never a reason to fail a cancel; the
+              // retention sweep reads the same metadata and tries again.
+              logger.warn('[migration_pull] could not remove a cancelled pull\'s parts',
+                { tenant: tenantId, migrationJobId, error });
+              return [];
+            });
+        }
         // Written over the row as it is *now*, not as this attempt found it, so
         // what the operator watched is what is kept — and with the checkpoint
         // cleared, because it points past parts that have just been removed.
