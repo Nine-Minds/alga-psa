@@ -1303,6 +1303,11 @@ async function withDefaultPhones(
   });
 }
 
+/** ContactModel stores the primary email lower-cased; compare the way it writes. */
+function sameEmail(a: string | null | undefined, b: string | null | undefined): boolean {
+  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+}
+
 /**
  * Only the fields the Hudu pull owns, and only where they actually differ.
  *
@@ -1319,7 +1324,10 @@ export function contactPullPatch(
   if (projection.full_name && projection.full_name !== contact.full_name) {
     patch.full_name = projection.full_name;
   }
-  if (projection.email && projection.email !== (contact.email ?? null)) {
+  // Case-only differences are NOT a change: Hudu keeps an AD export's
+  // `John.Smith@acme.com` verbatim, so a verbatim compare re-wrote (and
+  // re-counted) every such contact on every run, for ever.
+  if (projection.email && !sameEmail(projection.email, contact.email)) {
     patch.email = projection.email;
   }
   if (projection.role && projection.role !== (contact.role ?? null)) {

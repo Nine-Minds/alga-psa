@@ -374,6 +374,75 @@ describe('pull', () => {
     expect(updateContactMock).toHaveBeenCalledWith('contact-1', { role: 'Finance Manager' }, TENANT, expect.anything());
   });
 
+  /**
+   * ContactModel lower-cases the primary email on every write, so a Hudu
+   * address with any upper-case letter (the norm in an AD export) can never
+   * read back verbatim. A verbatim compare re-wrote and re-counted the contact
+   * on EVERY run — and under `pull` no hash suppression absorbs it.
+   */
+  it('IDEMPOTENT: a mixed-case Hudu email is not a change', async () => {
+    getAssetsMock.mockResolvedValue([
+      huduPerson({
+        fields: [
+          { label: 'Email Address', value: 'Sarah.Chen@Example.com', position: 2 },
+          { label: 'Cell Phone Number', value: '(555) 200-3001', position: 5 },
+          { label: 'Title', value: 'Finance Manager', position: 8 },
+          { label: 'Notes', value: '<p>Primary billing contact.</p>', position: 12 },
+        ],
+      }),
+    ]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        // What ContactModel stored the first time this person was pulled.
+        email: 'sarah.chen@example.com',
+        role: 'Finance Manager',
+        notes: 'Primary billing contact.',
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [{ contact_name_id: 'contact-1', phone_number: '(555) 200-3001' }];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 0, created: 0, failed: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+  });
+
+  it('a genuinely different Hudu email is still written', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 's.chen@example.com',
+        role: 'Finance Manager',
+        notes: 'Primary billing contact.',
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [{ contact_name_id: 'contact-1', phone_number: '(555) 200-3001' }];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1 });
+    expect(updateContactMock).toHaveBeenCalledWith(
+      'contact-1',
+      { email: 'sarah.chen@example.com' },
+      TENANT,
+      expect.anything()
+    );
+  });
+
   it('ENTRA-WON: never writes fields on a contact with an active Entra link', async () => {
     getAssetsMock.mockResolvedValue([huduPerson()]);
     getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
