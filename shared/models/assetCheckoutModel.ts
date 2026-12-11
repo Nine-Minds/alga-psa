@@ -20,8 +20,9 @@ import {
 } from '../workflow/streams/domainEventBuilders/assetEventBuilders';
 
 /**
- * Single transactional checkout engine for assets, software licenses, and accessory products
- * (plan 2026-11-09-asset-checkout-parity, FR-A A2–A6 / A9, FR-F F2–F3, FR-G G3 / G7).
+ * Single transactional checkout engine for assets, software licenses, and stocked products
+ * (accessories, consumables, and components; plan 2026-11-09-asset-checkout-parity,
+ * FR-A A2–A6 / A9, FR-F F2–F3, FR-G G3–G5 / G7).
  *
  * Every asset, license, and product checkout/check-in flows through `checkOut` and `checkIn` so
  * the `checkouts` ledger (and, for assets, `assets` denormalised holder/location/status columns
@@ -47,6 +48,29 @@ export const LICENSE_CHECKOUT_HOLDER_KINDS: readonly CheckoutHolderKind[] = [
   'contact',
   'user',
   'asset',
+];
+
+export const ACCESSORY_CONSUMABLE_HOLDER_KINDS: readonly CheckoutHolderKind[] = [
+  'contact',
+  'user',
+  'location',
+  'client',
+];
+
+export const COMPONENT_HOLDER_KINDS: readonly CheckoutHolderKind[] = ['asset'];
+
+type CheckoutProductRole = 'accessory' | 'consumable' | 'component';
+type ReturnableProductRole = 'accessory' | 'component';
+
+const CHECKOUT_PRODUCT_ROLES: readonly CheckoutProductRole[] = [
+  'accessory',
+  'consumable',
+  'component',
+];
+
+const RETURNABLE_PRODUCT_ROLES: readonly ReturnableProductRole[] = [
+  'accessory',
+  'component',
 ];
 
 export const CHECKOUT_SOURCES: readonly CheckoutSource[] = [
@@ -350,7 +374,7 @@ function resolveCheckoutId(checkout: CheckoutRef): string {
  * Validates that `holder` satisfies FR-A A4 ownership, active-state, user-type,
  * shared-mailbox, and asset-cycle invariants in `tenant`, and resolves its display
  * metadata. Structured around `CheckoutItemHolderContext` so asset, license, and
- * accessory checkouts share one invariant set.
+ * product checkouts share one invariant set.
  */
 export async function validateAndResolveHolder(
   trx: Knex | Knex.Transaction,
@@ -869,11 +893,12 @@ type StockLocationRow = {
   is_active?: boolean | null;
 };
 
-async function requireAccessoryProductSettings(
+async function requireProductInventorySettings<R extends CheckoutProductRole>(
   trx: Knex | Knex.Transaction,
   tenant: string,
   serviceId: string,
-): Promise<ProductInventorySettingsRow> {
+  allowedRoles: readonly R[],
+): Promise<{ settings: ProductInventorySettingsRow; assetRole: R }> {
   const settings = await table(trx, tenant, 'product_inventory_settings')
     .where({ service_id: serviceId })
     .first<ProductInventorySettingsRow>('service_id', 'track_stock', 'is_serialized', 'asset_role');
@@ -886,21 +911,22 @@ async function requireAccessoryProductSettings(
   }
 
   const assetRole = (settings.asset_role ?? 'none') as ProductAssetRole;
-  if (assetRole !== 'accessory') {
+  if (!allowedRoles.includes(assetRole as R)) {
+    const allowedList = allowedRoles.map((role) => `"${role}"`).join(', ');
     throw new AssetCheckoutError(
       'unsupported_product_role',
-      `Product "${serviceId}" has asset role "${assetRole}"; only "accessory" products are supported`,
+      `Product "${serviceId}" has asset role "${assetRole}"; allowed roles are ${allowedList}`,
     );
   }
 
   if (settings.is_serialized === true) {
     throw new AssetCheckoutError(
       'serialized_product_not_supported',
-      `Product "${serviceId}" is serialized and cannot use non-serialized accessory checkout`,
+      `Product "${serviceId}" is serialized and cannot use non-serialized ${assetRole} checkout`,
     );
   }
 
-  return settings;
+  return { settings, assetRole: assetRole as R };
 }
 
 async function resolveDefaultCompanyClientId(
@@ -922,7 +948,7 @@ async function resolveDefaultCompanyClientId(
   return row.client_id;
 }
 
-async function checkOutAccessoryProduct(
+async function checkOutProduct(
   trx: Knex.Transaction,
   tenant: string,
   serviceId: string,
@@ -945,7 +971,27 @@ async function checkOutAccessoryProduct(
     throw new AssetCheckoutError('product_not_found', `Product "${serviceId}" not found`);
   }
 
-  await requireAccessoryProductSettings(trx, tenant, serviceId);
+  const { assetRole } = await requireProductInventorySettings(
+    trx,
+    tenant,
+    serviceId,
+    CHECKOUT_PRODUCT_ROLES,
+  );
+
+  if (assetRole === 'component') {
+    if (!COMPONENT_HOLDER_KINDS.includes(holder.kind)) {
+      throw new AssetCheckoutError(
+        'invalid_holder_kind',
+        `Component product checkouts can only be held by an asset; received holder kind "${holder.kind}"`,
+      );
+    }
+  } else if (!ACCESSORY_CONSUMABLE_HOLDER_KINDS.includes(holder.kind)) {
+    const roleLabel = assetRole === 'consumable' ? 'Consumable' : 'Accessory';
+    throw new AssetCheckoutError(
+      'invalid_holder_kind',
+      `${roleLabel} product checkouts cannot be held by an asset; allowed holders are contact, user, location, or client`,
+    );
+  }
 
   const stockLocation = await table(trx, tenant, 'stock_locations')
     .where({ location_id: params.stockLocationId })
@@ -1011,6 +1057,8 @@ async function checkOutAccessoryProduct(
     );
   }
 
+  const isConsumable = assetRole === 'consumable';
+
   const [insertedRow] = await table(trx, tenant, 'checkouts')
     .insert({
       tenant,
@@ -1023,10 +1071,17 @@ async function checkOutAccessoryProduct(
       origin_stock_location_id: stockLocation.location_id,
       checked_out_at: params.now,
       checked_out_by: params.actorUserId,
-      expected_checkin_at: params.expectedCheckinAt,
+      expected_checkin_at: isConsumable ? null : params.expectedCheckinAt,
+      ...(isConsumable
+        ? {
+            checked_in_at: params.now,
+            checked_in_by: params.actorUserId,
+            checkin_note: null,
+          }
+        : {}),
       checkout_note: params.note,
       source: params.source,
-      state: 'open',
+      state: isConsumable ? 'closed' : 'open',
       acceptance_state: 'not_required',
     })
     .returning('*');
@@ -1077,7 +1132,7 @@ async function checkOutAccessoryProduct(
   return { checkout, previousCheckout: null };
 }
 
-async function checkInAccessoryProduct(
+async function checkInProduct(
   trx: Knex.Transaction,
   tenant: string,
   checkoutId: string,
@@ -1090,7 +1145,11 @@ async function checkInAccessoryProduct(
     note: string | null;
   },
 ): Promise<CheckInResult> {
-  await requireAccessoryProductSettings(trx, tenant, initialRow.item_id);
+  if (initialRow.state !== 'open' || initialRow.checked_in_at != null) {
+    throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+  }
+
+  await requireProductInventorySettings(trx, tenant, initialRow.item_id, RETURNABLE_PRODUCT_ROLES);
 
   let returnLocationId: string;
   if (params.requestedStockLocationId !== undefined && params.requestedStockLocationId !== null) {
@@ -1345,7 +1404,7 @@ async function checkInAccessoryProduct(
 }
 
 /**
- * Checks an asset, software license seat, or accessory product out to a holder.
+ * Checks an asset, software license seat, or stocked product out to a holder.
  *
  * - For `item.kind === 'asset'`: supports all five holder kinds (`contact`, `user`,
  *   `location`, `asset`, `client`), enforces at-most-one open checkout (or closes the
@@ -1355,10 +1414,17 @@ async function checkInAccessoryProduct(
  *   locks the `software_licenses` row `FOR UPDATE` to serialize seat allocation, enforces
  *   `usedSeats < license.seats`, and writes a ledger row without modifying `assets` or
  *   `asset_history`.
- * - For `item.kind === 'product'`: supports accessory-role tracked non-serialized products
- *   to `contact`, `user`, `location`, or `client` holders, locks `stock_levels` `FOR UPDATE`,
- *   enforces non-negative free stock, inserts the open ledger row, and writes an `issue_out`
- *   stock movement.
+ * - For `item.kind === 'product'`: supports tracked non-serialized products across three
+ *   `product_inventory_settings.asset_role` values, locking `stock_levels` `FOR UPDATE`,
+ *   enforcing non-negative free stock, and writing an `issue_out` stock movement:
+ *   - `'accessory'`: `contact`, `user`, `location`, or `client` holders; inserts an open
+ *     checkout row that can be returned via `checkIn` (full or partial split).
+ *   - `'consumable'`: `contact`, `user`, `location`, or `client` holders; inserts an
+ *     immediately closed checkout row (`checked_out_at === checked_in_at`, `state: 'closed'`,
+ *     `expected_checkin_at: null`) for history and is never returned.
+ *   - `'component'`: `asset` holders only (owned by the stock location's client or the
+ *     MSP default company); inserts an open checkout row without mutating the holder asset
+ *     and can be removed back to a compatible stock location via `checkIn`.
  */
 export async function checkOut(
   conn: Knex | Knex.Transaction,
@@ -1411,13 +1477,6 @@ export async function checkOut(
     );
   }
 
-  if (item.kind === 'product' && holder.kind === 'asset') {
-    throw new AssetCheckoutError(
-      'invalid_holder_kind',
-      'Accessory product checkouts cannot be held by an asset; allowed holders are contact, user, location, or client',
-    );
-  }
-
   if (item.kind === 'license' && !LICENSE_CHECKOUT_HOLDER_KINDS.includes(holder.kind)) {
     throw new AssetCheckoutError(
       'invalid_holder_kind',
@@ -1458,7 +1517,7 @@ export async function checkOut(
     }
 
     return withTransaction(conn, (trx) =>
-      checkOutAccessoryProduct(
+      checkOutProduct(
         trx,
         tenant,
         itemId,
@@ -1882,8 +1941,10 @@ export async function checkOut(
  * - For licenses: locks the `software_licenses` row before the checkout row, refuses
  *   non-reassignable licenses (`license_not_reassignable`), and closes the ledger row
  *   without modifying `assets` or `asset_history`.
- * - For accessory products: locks `stock_levels` before `checkouts` (matching `checkOut`),
- *   closes the row or splits it on partial check-in, and records an `issue_in` stock movement.
+ * - For accessory and component products: validates the checkout is open and returnable
+ *   (refusing consumables), locks `stock_levels` before `checkouts` (matching `checkOut`),
+ *   closes the row or splits it on partial check-in, and records an `issue_in` stock movement
+ *   to the chosen compatible stock location (defaulting to `origin_stock_location_id`).
  */
 export async function checkIn(
   conn: Knex | Knex.Transaction,
@@ -1918,7 +1979,7 @@ export async function checkIn(
     }
 
     if (initialRow.item_kind === 'product') {
-      return checkInAccessoryProduct(trx, tenant, checkoutId, initialRow, {
+      return checkInProduct(trx, tenant, checkoutId, initialRow, {
         requestedQuantity,
         requestedStockLocationId: options?.stockLocationId,
         now,
