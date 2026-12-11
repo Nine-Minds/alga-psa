@@ -96,3 +96,25 @@ Description compatibility and recovery review (mc15)
 - 150 tests across 11 focused suites passed, including 40 PostgreSQL cases.
   The disposable `description-copy-review-mc15` container and its storage were
   removed. No app browser or shared infrastructure was used.
+
+Parent access, cleanup concurrency and CSV review (mc15)
+
+- Document reads now require a readable associated task/project, including portal
+  contact scope, active projects, task visibility and inline description fields.
+  Internal readers also respect project decisions and field redactions. Copies
+  remain readable through an authorized destination task; document policy still
+  applies independently.
+- Discard uses session, document and file row locks. A PostgreSQL regression
+  pauses storage deletion while unrelated writes to tasks, both comment tables,
+  documents and associations complete in the same and another tenant. Discarded
+  pending images cannot be reused by their uploader; authorized cleanup can retry.
+- CSV export retains image captions and URLs, including nested and image-only
+  descriptions. Tests exercise the export action and CSV escaping as well as the
+  text projection helper; ordinary previews keep their existing behavior.
+- 198 tests across 10 focused suites passed, including 42 PostgreSQL cases,
+  task form/description/comment paste, shared upload sessions and document access.
+  PostgreSQL authorization tests use real tenant-scoped joins with mocked policy
+  resolution and storage; no application runtime or real storage provider ran.
+- The disposable `description-review-pg-mc15` container was removed after testing.
+  Browser clipboard/image-loading verification remains blocked by the missing
+  authorized isolated runtime and authenticated browser state. No browser ran.

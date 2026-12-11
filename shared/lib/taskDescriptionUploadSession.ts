@@ -134,8 +134,6 @@ export async function validateTaskDescriptionImageReferences(
   if (!await hasPermission(user, 'document', 'read', trx)) {
     throw new Error('Permission denied: Cannot read this description image');
   }
-  // Match cleanup's table-before-document lock order for legacy (sessionless) saves.
-  await trx.raw('LOCK TABLE project_tasks IN ROW EXCLUSIVE MODE');
   const db = tenantDb(trx, tenant);
   const docs = await db.table('documents').where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids)).forShare().select('*');
   const previousIds = descriptionImageIds(previousContent);
@@ -203,9 +201,7 @@ export async function associateCopiedTaskDescriptionImages(
       !await isDocumentAssociationCreateAllowed(trx, {
         tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
       })) throw new Error('Permission denied: Cannot share description images');
-  // Same table-before-document order as discard. A pending session's image must
-  // never be shared through a copy, even by its uploader.
-  await trx.raw('LOCK TABLE project_tasks IN ROW EXCLUSIVE MODE');
+  // A pending session's image must never be shared through a copy, even by its uploader.
   const db = tenantDb(trx, tenant);
   const documents = await db.table('documents')
     .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids))

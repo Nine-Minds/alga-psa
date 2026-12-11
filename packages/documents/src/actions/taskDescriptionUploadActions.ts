@@ -36,9 +36,9 @@ export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, sc
     const db = tenantDb(trx, tenant);
     const deletedDocumentIds: string[] = [];
     const failures: Array<{ documentId: string; reason: string }> = [];
-    // Coordinate even legacy description/comment writers that do not own a session.
-    // These short locks prevent a reference appearing between the check and deletion.
-    if (session.document_ids.length) await trx.raw('LOCK TABLE project_tasks, project_task_comments, comments, document_associations, documents IN SHARE ROW EXCLUSIVE MODE');
+    // The session lock serializes upload/save/discard. Document row locks also
+    // coordinate reference validation and association foreign keys, without
+    // blocking unrelated tenants or tasks while the storage provider responds.
     for (const documentId of session.document_ids as string[]) {
       const doc = await db.table('documents').where({ document_id: documentId }).forUpdate().first();
       if (!doc) { deletedDocumentIds.push(documentId); continue; }
@@ -68,6 +68,8 @@ export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, sc
         await trx.transaction(async cleanup => {
           const scoped = tenantDb(cleanup, tenant);
           for (const fileId of [...new Set([doc.file_id, doc.preview_file_id, doc.thumbnail_file_id].filter(Boolean))] as string[]) {
+            // Serialize shared-file checks with other deletions and FK writers.
+            await scoped.table('external_files').where({ file_id: fileId }).forUpdate().first();
             const shared = await scoped.table('documents').whereNot({ document_id: documentId }).where(builder => {
               builder.where({ file_id: fileId }).orWhere({ preview_file_id: fileId }).orWhere({ thumbnail_file_id: fileId });
             }).first();

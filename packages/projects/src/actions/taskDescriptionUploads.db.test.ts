@@ -10,11 +10,17 @@ const auth = vi.hoisted(() => ({
   user: { user_id: '', tenant: '', user_type: 'internal' },
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
   db: null as any, deleteFile: vi.fn(), failChecklist: false, lookupPhase: false,
+  visibility: null as any,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args), localizeActionError: (error: unknown) => error, withOptionalAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
-vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({ createProjectReadAuthorizer: async () => async () => auth.projectAllowed }));
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
+  createProjectReadAuthorizer: async () => async () => auth.projectAllowed,
+  createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [] }),
+}));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
+vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({ getClientContactVisibilityContext: async () => auth.visibility }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
   isResolverGovernedUser: async () => auth.governed,
   isDocumentAssociationCreateAllowed: async () => auth.denied !== 'document:associate',
@@ -48,6 +54,7 @@ import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from '.
 import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
+import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
 
 const url = process.env.TASK_DESCRIPTION_TEST_DATABASE_URL;
 if (url && !new URL(url).pathname.includes('mc15')) throw new Error('Description test database name must contain mc15');
@@ -77,16 +84,20 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     auth.user = { user_id: randomUUID(), tenant: auth.tenant, user_type: 'internal' };
     const migration = createRequire(import.meta.url)('../../../../server/migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
-    await db.schema.createTable('projects', t => { t.uuid('tenant'); t.uuid('project_id'); });
+    await db.schema.createTable('projects', t => {
+      t.uuid('tenant'); t.uuid('project_id'); t.uuid('client_id'); t.uuid('assigned_to');
+      t.uuid('contact_name_id'); t.boolean('is_inactive').defaultTo(false); t.jsonb('client_portal_config');
+    });
     await db.schema.createTable('project_phases', t => { t.uuid('tenant'); t.uuid('phase_id'); t.uuid('project_id'); });
     await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); t.text('order_key'); t.uuid('project_status_mapping_id'); t.uuid('assigned_to'); t.text('task_type_key'); t.integer('estimated_hours'); t.date('start_date'); t.date('due_date'); });
-    await db.schema.createTable('project_status_mappings', t => { t.uuid('tenant'); t.uuid('project_status_mapping_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.text('custom_name'); });
+    await db.schema.createTable('project_status_mappings', t => { t.uuid('tenant'); t.uuid('project_status_mapping_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.text('custom_name'); t.boolean('is_visible').defaultTo(true); });
     for (const table of ['statuses', 'standard_statuses']) await db.schema.createTable(table, t => { t.uuid('tenant'); t.uuid(table === 'statuses' ? 'status_id' : 'standard_status_id'); t.text('name'); t.boolean('is_closed'); });
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
       t.boolean('is_client_visible').defaultTo(false);
       t.uuid('preview_file_id'); t.uuid('thumbnail_file_id'); t.primary(['tenant', 'document_id']);
     });
+    await db.schema.createTable('external_files', t => { t.uuid('tenant'); t.uuid('file_id'); t.primary(['tenant', 'file_id']); });
     await db.schema.createTable('document_associations', t => {
       t.uuid('association_id').defaultTo(db.raw('gen_random_uuid()')).primary();
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('entity_id'); t.text('entity_type');
@@ -103,7 +114,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
-    for (const table of ['document_associations', DESCRIPTION_SESSIONS, 'documents', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
+    for (const table of ['document_associations', DESCRIPTION_SESSIONS, 'documents', 'external_files', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
     scope = { sessionId: randomUUID(), phaseId };
     await db('projects').insert({ tenant: auth.tenant, project_id: projectId });
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: phaseId, project_id: projectId });
@@ -111,6 +122,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
   async function upload() {
     await db.transaction(async trx => {
       await lockTaskDescriptionSession(trx, auth.tenant, auth.user as any, scope);
+      await trx('external_files').insert({ tenant: auth.tenant, file_id: fileId });
       await trx('documents').insert({ tenant: auth.tenant, document_id: documentId, file_id: fileId, created_by: auth.user.user_id, mime_type: 'image/png' });
       await trx(DESCRIPTION_SESSIONS).where({ session_id: scope.sessionId }).update({ document_ids: JSON.stringify([documentId]) });
     });
@@ -344,6 +356,55 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await upload(); await discardTaskDescriptionImages(scope);
     await expect(save()).rejects.toThrow();
     expect(await db('project_tasks')).toHaveLength(0);
+  });
+  it('allows unrelated writes across tenants while storage deletion is pending', async () => {
+    await upload();
+    let release!: () => void;
+    let started!: () => void;
+    const storageStarted = new Promise<void>(resolve => { started = resolve; });
+    const storageReleased = new Promise<void>(resolve => { release = resolve; });
+    auth.deleteFile.mockImplementationOnce(async () => { started(); await storageReleased; });
+    const cleanup = discardTaskDescriptionImages(scope);
+    try {
+      await Promise.race([storageStarted, cleanup.then(() => { throw new Error('Cleanup did not reach storage'); })]);
+      await db.transaction(async trx => {
+        await trx.raw("SET LOCAL lock_timeout = '500ms'");
+        for (const tenant of [auth.tenant, randomUUID()]) {
+          await trx('project_tasks').insert({ tenant, task_id: randomUUID(), description: 'Unrelated' });
+          await trx('project_task_comments').insert({ tenant, note: 'Unrelated' });
+          await trx('comments').insert({ tenant, note: 'Unrelated' });
+          const otherId = randomUUID();
+          await trx('documents').insert({ tenant, document_id: otherId });
+          await trx('document_associations').insert({ tenant, document_id: otherId, entity_id: randomUUID(), entity_type: 'project_task' });
+        }
+      });
+    } finally {
+      release();
+      await cleanup;
+    }
+    expect(await db('documents').where({ document_id: documentId })).toHaveLength(0);
+  });
+  it('checks the committed image parent using tenant-scoped project and task joins', async () => {
+    await upload(); await save();
+    const clientId = randomUUID(); const contactId = randomUUID(); const mappingId = randomUUID();
+    await db('projects').update({ client_id: clientId, contact_name_id: contactId,
+      client_portal_config: { show_tasks: true, visible_task_fields: ['description'] } });
+    await db('project_status_mappings').insert({ tenant: auth.tenant, project_status_mapping_id: mappingId });
+    await db('project_tasks').update({ project_status_mapping_id: mappingId });
+    const reader = { ...auth.user, user_type: 'client', contact_id: contactId } as any;
+    auth.visibility = { clientId, contactId, effectiveProjectScope: 'contact' };
+    const docs = await db('documents');
+    const denied = () => db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, reader, docs));
+    expect(await denied()).toEqual(new Set());
+    auth.visibility.contactId = randomUUID();
+    expect(await denied()).toEqual(new Set([documentId]));
+    auth.visibility.contactId = contactId;
+    await db('projects').update({ is_inactive: true });
+    expect(await denied()).toEqual(new Set([documentId]));
+    await db('projects').update({ is_inactive: false, client_portal_config: { show_tasks: true, visible_task_fields: ['task_name'] } });
+    expect(await denied()).toEqual(new Set([documentId]));
+    await db('projects').update({ tenant: randomUUID() });
+    expect(await denied()).toEqual(new Set([documentId]));
   });
   it.each(['rich', 'markdown', 'legacy JSON'])('associates copied %s images with the destination without rewriting blocks', async format => {
     await upload(); await save();
