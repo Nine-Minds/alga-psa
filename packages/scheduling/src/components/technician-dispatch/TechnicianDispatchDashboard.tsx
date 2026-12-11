@@ -67,6 +67,9 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
   const [users, setUsers] = useState<Omit<IUser, 'tenant'>[]>([]); // Changed type here
   const [events, setEvents] = useState<Omit<IScheduleEntry, 'tenant'>[]>([]);
   const [scheduleResultsTruncated, setScheduleResultsTruncated] = useState(false);
+  const [scheduleNextCursor, setScheduleNextCursor] = useState<string | null>(null);
+  const [loadingScheduleContinuation, setLoadingScheduleContinuation] = useState(false);
+  const scheduleRequestRef = useRef(0);
   const [workItems, setWorkItems] = useState<Omit<IExtendedWorkItem, "tenant">[]>([]);
   const [date, setDate] = useState(startOfDay(new Date()));
   
@@ -213,12 +216,15 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
       await performSearch(searchQuery);
 
       const { start, end } = calculateDateRange(date, viewMode);
-
+      const requestId = ++scheduleRequestRef.current;
+      setEvents([]); setScheduleNextCursor(null); setScheduleResultsTruncated(false);
       const scheduleResult = await getScheduleEntries(start, end);
-      if (scheduleResult.success && scheduleResult.entries) {
+      if (requestId === scheduleRequestRef.current && scheduleResult.success && scheduleResult.entries) {
         setEvents(scheduleResult.entries);
         setScheduleResultsTruncated(scheduleResult.hasMore === true);
+        setScheduleNextCursor(scheduleResult.nextCursor ?? null);
       } else {
+        if (requestId !== scheduleRequestRef.current) return;
          const message = t('dashboard.errors.refreshScheduleEntries', { defaultValue: 'Failed to refresh schedule entries' });
          setError(message);
          toast.error(message);
@@ -296,6 +302,8 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
     if (isLoadingPermissions || !canView) return;
 
     const fetchInitialData = async () => {
+      const requestId = ++scheduleRequestRef.current;
+      setEvents([]); setScheduleNextCursor(null); setScheduleResultsTruncated(false);
       try {
         if (canEdit || canView) {
           // Fetch all users including inactive ones - we'll filter them in the display logic
@@ -308,22 +316,50 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         const { start, end } = calculateDateRange(date, viewMode);
 
         const scheduleResult = await getScheduleEntries(start, end);
-        if (scheduleResult.success && scheduleResult.entries) {
+        if (requestId === scheduleRequestRef.current && scheduleResult.success && scheduleResult.entries) {
           setEvents(scheduleResult.entries);
           setScheduleResultsTruncated(scheduleResult.hasMore === true);
+          setScheduleNextCursor(scheduleResult.nextCursor ?? null);
         } else {
+          if (requestId !== scheduleRequestRef.current) return;
           setError(t('dashboard.errors.fetchScheduleEntries', { defaultValue: 'Failed to fetch schedule entries' }));
         }
         await performSearch(searchQuery);
 
       } catch (err) {
+        if (requestId !== scheduleRequestRef.current) return;
         console.error('Error fetching data:', err);
         setError(t('dashboard.errors.fetchData', { defaultValue: 'Failed to fetch data' }));
       }
     };
 
     fetchInitialData();
+    return () => { scheduleRequestRef.current++; };
   }, [date, viewMode, isLoadingPermissions, canView, canEdit, performSearch, searchQuery, t]);
+
+  const loadMoreScheduleEntries = useCallback(async () => {
+    const cursor = scheduleNextCursor;
+    if (!cursor || loadingScheduleContinuation) return;
+    const requestId = scheduleRequestRef.current;
+    const { start, end } = calculateDateRange(date, viewMode);
+    setLoadingScheduleContinuation(true);
+    try {
+      const result = await getScheduleEntries(start, end, undefined, undefined, cursor);
+      if (requestId !== scheduleRequestRef.current) return;
+      if (!result.success || !result.entries) {
+        setError(t('dashboard.errors.fetchScheduleEntries', { defaultValue: 'Failed to fetch schedule entries' }));
+        return;
+      }
+      setEvents(existing => {
+        const seen = new Set(existing.map(entry => entry.entry_id));
+        return [...existing, ...result.entries.filter(entry => !seen.has(entry.entry_id))];
+      });
+      setScheduleNextCursor(result.nextCursor ?? null);
+      setScheduleResultsTruncated(result.hasMore === true);
+    } finally {
+      if (requestId === scheduleRequestRef.current) setLoadingScheduleContinuation(false);
+    }
+  }, [scheduleNextCursor, loadingScheduleContinuation, date, viewMode, t]);
 
 
   useEffect(() => {
@@ -972,7 +1008,10 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
 
         {scheduleResultsTruncated && (
           <div role="status" className="mb-2 rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-            {t('dashboard.scheduleResultsTruncated', { defaultValue: 'Schedule results are incomplete. Narrow the date range to see fewer entries.' })}
+            {t('dashboard.scheduleResultsTruncated', { defaultValue: 'More schedule entries are available.' })}
+            <button id="dispatch-load-more-schedule" type="button" className="ml-2 underline disabled:opacity-50" onClick={loadMoreScheduleEntries} disabled={loadingScheduleContinuation}>
+              {loadingScheduleContinuation ? t('dashboard.loading', { defaultValue: 'Loading…' }) : t('dashboard.loadMore', { defaultValue: 'Load more' })}
+            </button>
           </div>
         )}
         <ScheduleViewPanel

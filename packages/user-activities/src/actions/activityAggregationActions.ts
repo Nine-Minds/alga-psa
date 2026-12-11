@@ -17,7 +17,7 @@ import {
 // resolves the user from an API key, so withAuth — which reads the NextAuth session — would
 // throw and the catch below would silently drop every schedule + ad-hoc item. The caller has
 // already gated `targetUserId` via resolveActivityTarget.
-import { getScheduleActivityEntriesForUser, ScheduleActivityReadIncompleteError, MAX_SCHEDULE_ACTIVITY_RESULTS } from '@alga-psa/scheduling/actions/scheduleActivityCore';
+import { getScheduleActivityEntriesPageForUser, ScheduleActivityReadIncompleteError, MAX_SCHEDULE_ACTIVITY_RESULTS } from '@alga-psa/scheduling/actions/scheduleActivityCore';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { ISO8601String } from '@alga-psa/types';
@@ -35,6 +35,7 @@ export { fetchWorkflowTaskActivities };
 import { mapStoredNotificationPriority } from './notificationPriority';
 import { collapseRecurringSeries } from '../lib/recurringSeries';
 import { whereProjectTaskOnUsersList, whereTicketOnUsersList } from './activityAssignmentScope';
+import { createScheduleReadCursor, readScheduleReadCursor } from '@alga-psa/shared/utils/scheduleReadCursor';
 
 // Enhanced in-memory cache implementation with different TTLs and invalidation
 const cache = {
@@ -223,12 +224,14 @@ async function collectProcessedActivities(
   user: any,
   tenantId: string,
   filters: ActivityFilters
-): Promise<{ activities: Activity[]; effectiveUserId: string; typesToFetch: ActivityType[] }> {
+): Promise<{ activities: Activity[]; effectiveUserId: string; typesToFetch: ActivityType[]; scheduleContinuation: string | null; adHocContinuation: string | null }> {
   // Determine whose activities to fetch (self, or another user if permitted).
   const { userId: effectiveUserId, viewingOther } =
     await resolveActivityTarget(user, tenantId, filters.targetUserId);
 
   const promises: Promise<Activity[]>[] = [];
+  let scheduleContinuation: string | null = null;
+  let adHocContinuation: string | null = null;
 
   // Only fetch requested activity types or all if not specified.
   // Note: An empty array is truthy, so we need to check length explicitly.
@@ -245,12 +248,18 @@ async function collectProcessedActivities(
   }
 
   if (typesToFetch.includes(ActivityType.SCHEDULE)) {
-    promises.push(fetchScheduleActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchScheduleActivitiesPage(effectiveUserId, tenantId, filters).then(page => {
+      scheduleContinuation = page.scheduleContinuation;
+      adHocContinuation = page.adHocContinuation;
+      return page.activities;
+    }));
     // Opportunity next actions use the schedule-compatible activity shape so
     // they render in the existing feed without adding a UI section in this lane.
-    promises.push(fetchOpportunityActivities(effectiveUserId, tenantId, filters));
-    // Marketing manual-publish queue (flag + marketing:manage gated inside).
-    promises.push(fetchMarketingActivities(effectiveUserId, tenantId, filters, user));
+    if (!filters.scheduleContinuation && !filters.adHocContinuation) {
+      promises.push(fetchOpportunityActivities(effectiveUserId, tenantId, filters));
+      // Marketing manual-publish queue (flag + marketing:manage gated inside).
+      promises.push(fetchMarketingActivities(effectiveUserId, tenantId, filters, user));
+    }
   }
   if (typesToFetch.includes(ActivityType.PROJECT_TASK)) {
     promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters));
@@ -272,7 +281,7 @@ async function collectProcessedActivities(
   const activities: Activity[] = [];
   results.forEach(result => activities.push(...result));
 
-  return { activities: processActivities(activities, filters), effectiveUserId, typesToFetch };
+  return { activities: processActivities(activities, filters), effectiveUserId, typesToFetch, scheduleContinuation, adHocContinuation };
 }
 
 /**
@@ -288,7 +297,7 @@ export async function fetchUserActivitiesForApi(
   page: number = 1,
   pageSize: number = 10
 ): Promise<ActivityResponse> {
-  const { activities: processedActivities, effectiveUserId, typesToFetch } =
+  const { activities: processedActivities, effectiveUserId, typesToFetch, scheduleContinuation, adHocContinuation } =
     await collectProcessedActivities(user, tenantId, filters);
 
   const totalCount = processedActivities.length;
@@ -302,6 +311,8 @@ export async function fetchUserActivitiesForApi(
     pageCount,
     pageSize,
     pageNumber: page,
+    ...(scheduleContinuation ? { scheduleContinuation } : {}),
+    ...(adHocContinuation ? { adHocContinuation } : {}),
   };
 
   // In-memory cache keyed on whose activities these are + filters + page.
@@ -510,8 +521,16 @@ async function fetchAdHocEntriesForUser(
   tenant: string,
   userId: string,
   remainingCapacity: number,
-  excludedEntryIds: string[]
-): Promise<any[]> {
+  excludedEntryIds: string[],
+  filters: ActivityFilters,
+  afterEntryId?: string
+): Promise<{ entries: any[]; hasMore: boolean; nextCursor: string | null }> {
+  if (filters.clientId || filters.contactId || filters.ticketNumber || filters.projectId || filters.projectIds?.length ||
+    filters.phaseId || filters.phaseIds?.length || filters.dueDateStart || filters.dueDateEnd ||
+    (filters.priority?.length && !filters.priority.some(priority => priority.toLowerCase() === 'medium')) ||
+    (filters.assignedTo?.length && !filters.assignedTo.includes(userId))) {
+    return { entries: [], hasMore: false, nextCursor: null };
+  }
   const scopedDb = tenantDb(knex, tenant);
   const query = scopedDb.tenantJoin(
     scopedDb.table('schedule_entries as se'),
@@ -526,15 +545,26 @@ async function fetchAdHocEntriesForUser(
       this.where('se.is_recurring', false).orWhereNull('se.is_recurring');
     });
   if (excludedEntryIds.length > 0) query.whereNotIn('se.entry_id', excludedEntryIds);
-  const rows = await query.orderBy('se.entry_id', 'asc').limit(remainingCapacity + 1).select('se.*');
-  if (rows.length > remainingCapacity) {
-    throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
+  if (afterEntryId) query.andWhere('se.entry_id', '>', afterEntryId);
+  if (filters.isClosed === false) query.andWhere('se.status', '<>', 'closed');
+  if (filters.isRecurring !== undefined) filters.isRecurring ? query.andWhere('se.is_recurring', true) : query.andWhere(function () { this.where('se.is_recurring', false).orWhereNull('se.is_recurring'); });
+  if (filters.workItemType) query.andWhere('se.work_item_type', filters.workItemType);
+  if (filters.status?.length) query.whereIn('se.status', filters.status);
+  if (filters.createdAtStart) query.andWhere('se.created_at', '>=', filters.createdAtStart);
+  if (filters.createdAtEnd) query.andWhere('se.created_at', '<=', filters.createdAtEnd);
+  if (filters.search) {
+    const term = `%${filters.search.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+    query.andWhere(function () { this.whereRaw('LOWER(se.title) LIKE ? ESCAPE \'\\\\\'', [term]).orWhereRaw('LOWER(se.notes) LIKE ? ESCAPE \'\\\\\'', [term]); });
   }
+  const rows = await query.orderBy('se.entry_id', 'asc').limit(Math.max(0, remainingCapacity) + 1).select('se.*');
+  const pageLimit = Math.max(1, remainingCapacity);
+  const hasMore = rows.length > pageLimit;
+  const selectedRows = rows.slice(0, pageLimit);
 
-  if (rows.length === 0) return [];
+  if (selectedRows.length === 0) return { entries: [], hasMore: false, nextCursor: null };
 
   // Resolve the full assignee list for each entry
-  const entryIds = rows.map((r: any) => r.entry_id);
+  const entryIds = selectedRows.map((r: any) => r.entry_id);
   const assigneeRows = await scopedDb.table('schedule_entry_assignees')
     .whereIn('entry_id', entryIds)
     .orderBy('entry_id', 'asc')
@@ -554,20 +584,22 @@ async function fetchAdHocEntriesForUser(
     assigneesByEntry.set(a.entry_id, list);
   }
 
-  return rows.map((r: any) => ({
+  return { entries: selectedRows.map((r: any) => ({
     ...r,
     assigned_user_ids: assigneesByEntry.get(r.entry_id) || [userId],
-  }));
+  })), hasMore, nextCursor: hasMore ? selectedRows[selectedRows.length - 1].entry_id : null };
 }
 
 /**
  * Fetch schedule activities for a user
  */
-export async function fetchScheduleActivities(
+export interface ScheduleActivitiesPage { activities: Activity[]; scheduleContinuation: string | null; adHocContinuation: string | null }
+
+export async function fetchScheduleActivitiesPage(
   userId: string,
   tenantId: string,
   filters: ActivityFilters
-): Promise<Activity[]> {
+): Promise<ScheduleActivitiesPage> {
   try {
     // Determine date range for schedule entries
     const start = filters.dateRangeStart
@@ -587,7 +619,8 @@ export async function fetchScheduleActivities(
     if (!tenant) {
       throw new Error("Tenant is required");
     }
-    let userEntries = await getScheduleActivityEntriesForUser(tenant, userId, start, end);
+    const schedulePage = await getScheduleActivityEntriesPageForUser(tenant, userId, start, end, filters.scheduleContinuation);
+    let userEntries = schedulePage.entries;
 
     // A timed opportunity step also has a schedule entry (work_item_type
     // 'opportunity_step'), but the feed already surfaces the step itself via
@@ -600,26 +633,32 @@ export async function fetchScheduleActivities(
     // Also include ad-hoc entries regardless of the date window — they may have no
     // scheduled time (which the window query above drops) or fall outside now→+30d.
     const existingEntryIds = new Set(userEntries.map(entry => entry.entry_id));
-    if (userEntries.length > MAX_SCHEDULE_ACTIVITY_RESULTS) {
-      throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
-    }
     const existingAdHocEntryIds = userEntries
       .filter(entry => entry.work_item_type === 'ad_hoc' && !entry.is_recurring && !entry.original_entry_id)
       .map(entry => entry.entry_id);
-    const adHocEntries = await fetchAdHocEntriesForUser(
+    const adHocScope = ['activities-ad-hoc', tenant, userId, filters.isClosed ?? null, filters.isRecurring ?? null,
+      filters.workItemType ?? null, filters.status ?? [], filters.search ?? '', filters.clientId ?? null,
+      filters.contactId ?? null, filters.ticketNumber ?? null, filters.projectId ?? null, filters.projectIds ?? [],
+      filters.phaseId ?? null, filters.phaseIds ?? [], filters.dueDateStart ?? null, filters.dueDateEnd ?? null,
+      filters.createdAtStart ?? null, filters.createdAtEnd ?? null, filters.priority ?? [], filters.assignedTo ?? []];
+    let adHocPosition: string | undefined;
+    try { adHocPosition = readScheduleReadCursor(filters.adHocContinuation, adHocScope)?.entryId; }
+    catch (error) { throw new ScheduleActivityReadIncompleteError(error instanceof Error ? error.message : 'Invalid ad-hoc schedule continuation.'); }
+    const adHocPage = await fetchAdHocEntriesForUser(
       knex,
       tenant,
       userId,
-      MAX_SCHEDULE_ACTIVITY_RESULTS - userEntries.length,
-      existingAdHocEntryIds
+      MAX_SCHEDULE_ACTIVITY_RESULTS - userEntries.length || MAX_SCHEDULE_ACTIVITY_RESULTS,
+      existingAdHocEntryIds,
+      filters,
+      adHocPosition
     );
+    if (adHocPage.nextCursor) adHocPage.nextCursor = createScheduleReadCursor(adHocScope, { entryId: adHocPage.nextCursor });
+    const adHocEntries = adHocPage.entries;
     for (const entry of adHocEntries) {
       if (!existingEntryIds.has(entry.entry_id)) {
         userEntries.push(entry);
       }
-    }
-    if (userEntries.length > MAX_SCHEDULE_ACTIVITY_RESULTS) {
-      throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
     }
 
     // Apply additional filters
@@ -665,12 +704,16 @@ export async function fetchScheduleActivities(
       await cache.set(cacheKey, JSON.stringify(filteredActivities), cache.ttl.LIST, [`user:${userId}`, `type:${ActivityType.SCHEDULE}`]);
     }
 
-    return filteredActivities;
+    return { activities: filteredActivities, scheduleContinuation: schedulePage.nextCursor, adHocContinuation: adHocPage.nextCursor };
   } catch (error) {
     if (error instanceof ScheduleActivityReadIncompleteError) throw error;
     console.error("Error fetching schedule activities:", error);
-    return [];
+    return { activities: [], scheduleContinuation: null, adHocContinuation: null };
   }
+}
+
+export async function fetchScheduleActivities(userId: string, tenantId: string, filters: ActivityFilters): Promise<Activity[]> {
+  return (await fetchScheduleActivitiesPage(userId, tenantId, filters)).activities;
 }
 
 /**

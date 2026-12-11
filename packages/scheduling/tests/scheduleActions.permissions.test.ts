@@ -11,6 +11,8 @@ const scheduleEntryDeleteMock = vi.hoisted(() => vi.fn());
 const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
 const deleteTeamsMeetingMock = vi.hoisted(() => vi.fn());
 const maybePublishCapacityThresholdReachedMock = vi.hoisted(() => vi.fn());
+const scheduleQueryLimitMock = vi.hoisted(() => vi.fn());
+const scheduleQuerySelectMock = vi.hoisted(() => vi.fn());
 
 const authState = vi.hoisted(() => ({
   currentUser: {
@@ -24,13 +26,15 @@ vi.mock('@alga-psa/db', () => {
   const builder: any = {
     first: () => scheduleEntryRowMock(),
     where: () => builder,
+    andWhere: () => builder,
+    whereRaw: () => builder,
     whereNull: () => builder,
     whereIn: () => builder,
     orderBy: () => builder,
-    limit: () => builder,
+    limit: (...args: any[]) => { scheduleQueryLimitMock(...args); return builder; },
     orWhere: () => builder,
     del: vi.fn().mockResolvedValue(0),
-    select: vi.fn().mockResolvedValue([]),
+    select: (...args: any[]) => scheduleQuerySelectMock(...args),
   };
   // resolveCalendarAccess (real, for non-admin viewers) issues tenant-scoped
   // joins; the stub returns no shares/teams so access resolves to self only.
@@ -137,6 +141,7 @@ const EXISTING_ENTRY = {
 describe('schedule entry mutation permissions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    scheduleQuerySelectMock.mockResolvedValue([]);
     hasPermissionMock.mockResolvedValue(true);
     scheduleEntryRowMock.mockResolvedValue({
       tenant: 'tenant-1',
@@ -394,6 +399,14 @@ describe('schedule entry mutation permissions', () => {
       });
       const { getScheduleEntryById } = await import('../src/actions/scheduleActions');
       expect(await getScheduleEntryById(entryId, '2026-11-04T09:00:00.000Z')).toBeNull();
+    });
+
+    it('propagates direct lookup assignee overflow before recurrence and entry authorization', async () => {
+      scheduleQuerySelectMock.mockResolvedValueOnce(Array.from({ length: 101 }, (_, i) => ({ user_id: `assignee-${i}` })));
+      const { getScheduleEntryById } = await import('../src/actions/scheduleActions');
+      await expect(getScheduleEntryById(entryId, '2026-11-04T09:00:00.000Z'))
+        .rejects.toMatchObject({ name: 'ScheduleReadLimitError', message: expect.stringMatching(/assignee limit/i) });
+      expect(scheduleQueryLimitMock).toHaveBeenCalledWith(101);
     });
 
     it('returns unavailable when the master entry has been deleted', async () => {

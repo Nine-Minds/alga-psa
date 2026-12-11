@@ -3,6 +3,7 @@ import type { AuthorizationRecord, AuthorizationSubject } from '@alga-psa/author
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { generateOccurrences, MAX_CALENDAR_WINDOW_MS, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
 import { createScheduleReadCursor, readScheduleReadCursor, type ScheduleReadPosition } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { getRelevantScheduleHolidays } from '@alga-psa/shared/utils/scheduleHolidayRead';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { lockCoManagedLocalAuthentication, snapshotCoManagedAuthenticatedActor, type CoManagedAuthenticatedActor } from './localAuthentication';
 import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid } from './sharedWorkIdentity';
@@ -11,7 +12,6 @@ import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 
 const MAX_SCHEDULE_CANDIDATES = 500;
 const MAX_SCHEDULE_RESULTS = 2000;
-const MAX_SCHEDULE_HOLIDAYS = 500;
 const MAX_SCHEDULE_ASSIGNEES = 100;
 const MAX_SCHEDULE_TECHNICIANS = 100;
 
@@ -197,11 +197,13 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
       const resumedAt = continuation?.entryId === row.entry_id ? continuation?.occurrenceStart : undefined;
       const from = new Date(Math.max(rangeStart - duration, resumedAt === undefined ? new Date(row.scheduled_start).getTime() : resumedAt));
       if (!holidays) {
-        const holidayRows = await owner.table('holidays').whereNull('schedule_id').orderBy('holiday_id').limit(MAX_SCHEDULE_HOLIDAYS + 1).forShare().select('*');
-        if (holidayRows.length > MAX_SCHEDULE_HOLIDAYS) throw new CoManagedScheduleLimitError();
-        holidays = holidayRows.map(holiday => ({
-          ...holiday, holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date,
-        }));
+        try {
+          holidays = await getRelevantScheduleHolidays(owner.table('holidays'),
+            new Date(Math.max(rangeStart - duration, new Date(row.scheduled_start).getTime())), new Date(rangeEnd));
+        } catch (error) {
+          if (error instanceof Error && error.message.startsWith('Schedule holiday')) throw new CoManagedScheduleLimitError();
+          throw error;
+        }
       }
       const occurrences = generateOccurrences({ ...row, recurrence_pattern: pattern }, from, new Date(rangeEnd), {
         holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, workBudget: masterBudget,
@@ -219,13 +221,13 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
         break;
       }
       try {
-        const source = await retainScheduleSource(trx, actor, credential.subject, hint);
         const row = await owner.table('schedule_entries').where('entry_id', hint.entry_id).forShare().first();
         if (!row || row.work_item_id !== hint.work_item_id || row.work_item_type !== hint.work_item_type) throw new CoManagedSharedWorkError();
         if ((options.calendar || occurrenceStart !== null) && row.original_entry_id) continue;
         const assignmentRows = await owner.table('schedule_entry_assignees').where('entry_id', row.entry_id).orderBy('user_id').limit(MAX_SCHEDULE_ASSIGNEES + 1).forShare().select('user_id');
         if (assignmentRows.length > MAX_SCHEDULE_ASSIGNEES) throw new CoManagedScheduleLimitError();
         const assignments = assignmentRows.map(item => item.user_id);
+        const source = await retainScheduleSource(trx, actor, credential.subject, hint);
         if (!canReadOthers && !assignments.includes(actor.userId)) throw new CoManagedSharedWorkError();
         const policy = await authorizeCoManagedLocalRecord(trx, actor, credential.subject, 'user_schedule', 'read', {
           ...source.record, id: row.entry_id, ownerUserId: assignments.length === 1 ? assignments[0] : undefined, assignedUserIds: assignments,

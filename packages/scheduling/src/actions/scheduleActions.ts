@@ -7,8 +7,9 @@ import { WorkItemType } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
+import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
 import { createScheduleReadCursor, isScheduleReadUuid, readScheduleReadCursor, type ScheduleReadPosition } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { getRelevantScheduleHolidays } from '@alga-psa/shared/utils/scheduleHolidayRead';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import {
@@ -203,10 +204,14 @@ export const getScheduleEntries = withAuth(async (
         includeUnassignedAppointmentRequests: canUpdate && !!narrowByPeople,
         visibility: buildVisibilityFilter(access), limit: 500,
       });
-      const holidayRows = await (tenantDb(trx, tenant) as any).table('holidays').whereNull('schedule_id').orderBy('holiday_id').limit(501).select('*');
-      if (holidayRows.length > 500) throw new Error('Schedule holiday results exceeded the work limit.');
-      const holidays = holidayRows.map((holiday: any) => ({ ...holiday,
-        holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date }));
+      const needsHolidays = candidates.entries.some(candidate => candidate.is_recurring && candidate.recurrence_pattern);
+      const holidayStart = needsHolidays ? new Date(candidates.entries.reduce((earliest, candidate) => {
+        if (!candidate.is_recurring || !candidate.recurrence_pattern) return earliest;
+        const duration = new Date(candidate.scheduled_end).getTime() - new Date(candidate.scheduled_start).getTime();
+        return Number.isFinite(duration) && duration > 0 ? Math.min(earliest, rangeStart.getTime() - duration) : earliest;
+      }, rangeStart.getTime())) : rangeStart;
+      const holidays = needsHolidays ? await getRelevantScheduleHolidays((tenantDb(trx, tenant) as any).table('holidays'),
+        holidayStart, rangeEnd) : [];
       const budget = { remaining: MAX_CALENDAR_RECURRENCE_WORK };
       const projected: IScheduleEntry[] = [];
       let cursorPosition: ScheduleReadPosition | null = null;
@@ -1354,7 +1359,10 @@ export const getScheduleEntryById = withAuth(async (
           entry_id: entryId,
           tenant
         })
+        .orderBy('user_id')
+        .limit(101)
         .select('user_id');
+      if (assignees.length > 100) throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
 
       const assignedUserIds = assignees.map((a: any) => a.user_id);
 
@@ -1378,12 +1386,7 @@ export const getScheduleEntryById = withAuth(async (
           const pattern = typeof entry.recurrence_pattern === 'string' ? JSON.parse(entry.recurrence_pattern) : entry.recurrence_pattern;
           const duration = new Date(entry.scheduled_end).getTime() - new Date(entry.scheduled_start).getTime();
           if (!Number.isFinite(duration) || duration <= 0) return null;
-          const holidayRows = await scopedDb.table('holidays').whereNull('schedule_id').orderBy('holiday_id').limit(501).select('*');
-          if (holidayRows.length > 500) return null;
-          const holidays = holidayRows.map((holiday: any) => ({
-            ...holiday,
-            holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date,
-          }));
+          const holidays = await getRelevantScheduleHolidays(scopedDb.table('holidays'), new Date(occurrenceTime - duration), new Date(occurrenceTime + 1));
           const budget = { remaining: 2000 };
           const occurrences = generateOccurrences({ ...scheduleEntry, recurrence_pattern: pattern },
             new Date(Math.max(occurrenceTime - duration, new Date(entry.scheduled_start).getTime())),

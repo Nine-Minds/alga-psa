@@ -22,13 +22,14 @@ vi.mock('@alga-psa/db', () => {
   }
   return { tenantDb: () => ({table, subquery: table, tenantJoin: (q: any) => q, tenantWhereColumn: () => {}}), createTenantKnex: async () => ({knex:{}}), withTransaction: async (_db: any, work: any) => work({ raw: () => ({}) }), };
 });
-import {getScheduleActivityEntriesForUser} from '../src/actions/scheduleActivityCore';
+import {getScheduleActivityEntriesForUser, getScheduleActivityEntriesPageForUser} from '../src/actions/scheduleActivityCore';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 it('rejects an oversized activity range before querying', async () => {
   state.queries = 0;
   await expect(getScheduleActivityEntriesForUser('tenant-1','user-1',new Date('1970-01-01'),new Date('9999-01-01'))).rejects.toThrow();
   expect(state.queries).toBe(0);
-  await expect(getScheduleActivityEntriesForUser('tenant-1','user-1',new Date('2025-01-01'),new Date('2026-01-02'))).resolves.toEqual([]);
+  state.masters = []; state.assignments = [];
+  await expect(getScheduleActivityEntriesForUser('tenant-1','user-1',new Date('2025-01-01'),new Date('2026-01-01'))).resolves.toEqual([]);
   expect(state.queries).toBeGreaterThan(0);
 });
 it('bounds the shared model range before it issues database queries', async () => {
@@ -57,4 +58,61 @@ it('filters technicians before expanding recurrence and reports incomplete outpu
   expect(result).toHaveLength(310);
   expect(state.requestedLimit).toBe(501);
   expect(state.requestedTechnicians).toContain('user-1');
+});
+
+it('retrieves 100 daily series across bounded Activities pages without losing or repeating occurrence identities', async () => {
+  const rangeStart = new Date('2025-01-01T00:00:00Z'), rangeEnd = new Date('2025-02-01T00:00:00Z');
+  const masters = Array.from({ length: 100 }, (_, index) => ({
+    tenant: 'tenant-1', entry_id: `00000000-0000-4000-8000-${(index + 1).toString().padStart(12, '0')}`,
+    title: `Daily ${index}`, scheduled_start: new Date('2025-01-01T09:00:00Z'), scheduled_end: new Date('2025-01-01T10:00:00Z'),
+    is_recurring: true, recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00Z' },
+    assigned_user_ids: ['user-1'], work_item_type: 'ticket', work_item_id: 'ticket-1', status: 'open',
+  }));
+  const candidateReader = vi.spyOn(ScheduleEntry, 'getCalendarCandidates').mockImplementation(async (_trx: any, _tenant: string, options: any) => {
+    let selected = masters;
+    if (options.afterEntryId) selected = selected.filter(row => row.entry_id > options.afterEntryId);
+    if (options.resumeEntryId) selected = selected.filter(row => row.entry_id >= options.resumeEntryId);
+    const page = selected.slice(0, options.limit);
+    return { entries: page, hasMore: selected.length > page.length };
+  });
+  try {
+    const all = [] as any[];
+    let cursor: string | undefined;
+    do {
+      const page = await getScheduleActivityEntriesPageForUser('tenant-1', 'user-1', rangeStart, rangeEnd, cursor);
+      expect(page.entries.length).toBeLessThanOrEqual(2000);
+      all.push(...page.entries);
+      cursor = page.nextCursor ?? undefined;
+      expect(page.hasMore).toBe(Boolean(cursor));
+    } while (cursor);
+    const identities = all.map(entry => entry.entry_id);
+    expect(all).toHaveLength(3100);
+    expect(new Set(identities).size).toBe(3100);
+    expect(identities.every(identity => /_[0-9]+$/.test(identity))).toBe(true);
+    expect(candidateReader).toHaveBeenCalledTimes(2);
+  } finally {
+    candidateReader.mockRestore();
+  }
+});
+
+it('advances the Activities candidate cursor when recurrence rules produce no eligible activities', async () => {
+  const rangeStart = new Date('2025-01-01T00:00:00Z'), rangeEnd = new Date('2025-02-01T00:00:00Z');
+  const entries = Array.from({ length: 500 }, (_, index) => ({
+    tenant: 'tenant-1', entry_id: `00000000-0000-4000-8000-${(index + 1).toString().padStart(12, '0')}`,
+    title: 'Excluded daily', scheduled_start: new Date('2025-01-01T09:00:00Z'), scheduled_end: new Date('2025-01-01T10:00:00Z'),
+    is_recurring: true, recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00Z',
+      count: 1, exceptions: ['2025-01-01T09:00:00.000Z'] }, assigned_user_ids: ['user-1'],
+  }));
+  const candidateReader = vi.spyOn(ScheduleEntry, 'getCalendarCandidates').mockResolvedValue({ entries, hasMore: true });
+  try {
+    const page = await getScheduleActivityEntriesPageForUser('tenant-1', 'user-1', rangeStart, rangeEnd);
+    expect(page.entries).toEqual([]);
+    expect(page.hasMore).toBe(true);
+    expect(page.nextCursor).toBeTruthy();
+    const { readScheduleReadCursor } = await import('@alga-psa/shared/utils/scheduleReadCursor');
+    expect(readScheduleReadCursor(page.nextCursor!, ['activities', 'tenant-1', 'user-1', rangeStart.toISOString(), rangeEnd.toISOString()]))
+      .toEqual({ entryId: entries[entries.length - 1].entry_id });
+  } finally {
+    candidateReader.mockRestore();
+  }
 });

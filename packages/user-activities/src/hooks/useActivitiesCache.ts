@@ -11,6 +11,8 @@ type CacheKey = string;
 interface CacheEntry {
   activities: Activity[];
   totalCount: number;
+  scheduleContinuation?: string | null;
+  adHocContinuation?: string | null;
   timestamp: number;
   expiresAt: number;
 }
@@ -91,6 +93,8 @@ export function useActivitiesCache() {
               pageCount: Math.ceil(entry.totalCount / pageSize),
               pageSize,
               pageNumber: page,
+              scheduleContinuation: entry.scheduleContinuation,
+              adHocContinuation: entry.adHocContinuation,
             };
           }
         }
@@ -118,6 +122,8 @@ export function useActivitiesCache() {
         cache.current.set(cacheKey, {
           activities: result.activities,
           totalCount: result.totalCount,
+          scheduleContinuation: result.scheduleContinuation,
+          adHocContinuation: result.adHocContinuation,
           timestamp: now,
           expiresAt: now + cacheTtl,
         });

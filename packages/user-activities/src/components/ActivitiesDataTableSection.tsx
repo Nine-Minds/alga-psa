@@ -231,6 +231,10 @@ function formatActivityPrintDate(dateString?: string): string {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalItems, setTotalItems] = useState(0);
+  const [scheduleContinuation, setScheduleContinuation] = useState<string | null>(null);
+  const [adHocContinuation, setAdHocContinuation] = useState<string | null>(null);
+  const [loadingScheduleContinuation, setLoadingScheduleContinuation] = useState(false);
+  const [scheduleBaseLoaded, setScheduleBaseLoaded] = useState(false);
 
   // Sort state (server-side)
   const [sortBy, setSortBy] = useState<ActivitySortBy | undefined>(undefined);
@@ -273,6 +277,9 @@ function formatActivityPrintDate(dateString?: string): string {
 
       setActivities(result.activities);
       setTotalItems(result.totalCount);
+      setScheduleContinuation(result.scheduleContinuation ?? null);
+      setAdHocContinuation(result.adHocContinuation ?? null);
+      setScheduleBaseLoaded(false);
       setLoadedKey(requestKey);
       setError(null);
     } catch (err) {
@@ -280,6 +287,44 @@ function formatActivityPrintDate(dateString?: string): string {
       setError(t('table.errors.loadFailed', { defaultValue: 'Failed to load activities. Please try again later.' }));
     }
   }, [currentPage, pageSize, getActivities, getEffectiveFilters, listViewMode, t]);
+
+  const loadMoreScheduleActivities = useCallback(async () => {
+    if (loadingScheduleContinuation || (!scheduleContinuation && !adHocContinuation)) return;
+    setLoadingScheduleContinuation(true);
+    try {
+      if (!scheduleBaseLoaded) {
+        // Normal list paging returns only ten rows. Load the bounded first
+        // aggregation page before advancing its schedule cursor so those
+        // already-counted schedule rows remain present in the client list.
+        const base = await fetchActivities(getEffectiveFilters(), 1, 2000);
+        setActivities(base.activities);
+        setTotalItems(base.totalCount);
+        setScheduleContinuation(base.scheduleContinuation ?? null);
+        setAdHocContinuation(base.adHocContinuation ?? null);
+        setCurrentPage(1);
+        setScheduleBaseLoaded(true);
+        return;
+      }
+      const result = await fetchActivities({
+        ...getEffectiveFilters(),
+        types: [ActivityType.SCHEDULE],
+        scheduleContinuation: scheduleContinuation ?? undefined,
+        adHocContinuation: adHocContinuation ?? undefined,
+      }, 1, 2000);
+      setActivities(previous => {
+        const seen = new Set(previous.map(activity => activity.id));
+        return [...previous, ...result.activities.filter(activity => !seen.has(activity.id))];
+      });
+      setScheduleContinuation(result.scheduleContinuation ?? null);
+      setAdHocContinuation(result.adHocContinuation ?? null);
+      setTotalItems(previous => previous + result.activities.length);
+    } catch (err) {
+      console.error('Error continuing schedule activities:', err);
+      setError(t('table.errors.loadFailed', { defaultValue: 'Failed to load activities. Please try again later.' }));
+    } finally {
+      setLoadingScheduleContinuation(false);
+    }
+  }, [loadingScheduleContinuation, scheduleContinuation, adHocContinuation, scheduleBaseLoaded, getEffectiveFilters, t]);
 
   // useEffect to trigger loadActivities when filters or pagination changes
   useEffect(() => {
@@ -629,6 +674,13 @@ function formatActivityPrintDate(dateString?: string): string {
             sortDirection={sortDirection}
             onSortChange={handleSortChange}
           />
+        )}
+        {(scheduleContinuation || adHocContinuation) && listViewMode !== 'grouped' && (
+          <div className="flex justify-center py-3">
+            <Button id={`${id}-load-more-schedule`} variant="outline" onClick={loadMoreScheduleActivities} disabled={loadingScheduleContinuation}>
+              {loadingScheduleContinuation ? t('table.actions.loadingMore', { defaultValue: 'Loading…' }) : t('table.actions.loadMoreSchedule', { defaultValue: 'Load more schedule activities' })}
+            </Button>
+          </div>
         )}
         </ActivityGroupMenuScope>
       </CardContent>

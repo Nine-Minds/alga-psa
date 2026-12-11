@@ -10,6 +10,8 @@ import React, { createContext, useCallback, useContext, useMemo, useRef, useStat
 export interface ActivitiesCacheEntry {
   activities: Activity[];
   totalCount: number;
+  scheduleContinuation?: string | null;
+  adHocContinuation?: string | null;
   timestamp: number;
   expiresAt: number;
 }

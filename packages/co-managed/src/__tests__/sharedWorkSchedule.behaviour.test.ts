@@ -278,6 +278,31 @@ describe('native calendar read work bounds', () => {
     expect(seen.size).toBe(3100);
   });
 
+  it('bounds relevant holiday reads and retains historical recurring holiday exclusions', async () => {
+    seedWorkspace();
+    for (let n = 0; n < 501; n++) store.seed('holidays', { tenant: TENANT, holiday_id: id(20000 + n),
+      schedule_id: null, holiday_date: '2020-01-01', is_recurring: false });
+    store.seed('holidays', { tenant: TENANT, holiday_id: id(21000), schedule_id: null,
+      holiday_date: '1980-07-04', is_recurring: true });
+    const start = new Date('2025-07-01T09:00:00.000Z');
+    seedEntry({ is_recurring: true, scheduled_start: start, scheduled_end: new Date(start.getTime() + 3600000),
+      recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-07-01T00:00:00.000Z' } });
+    const result = await readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { calendar: {
+      start: '2025-07-01T00:00:00.000Z', end: '2025-08-01T00:00:00.000Z', technicianIds: [USER],
+    } });
+    expect((result as any).entries).toHaveLength(30);
+    expect((result as any).entries.some((entry: any) => entry.scheduled_start.startsWith('2025-07-04'))).toBe(false);
+  });
+
+  it('fails before authorization when direct schedule lookup sees assignee overflow', async () => {
+    seedWorkspace();
+    const entryId = id(22000);
+    seedEntry({ entry_id: entryId, scheduled_start: new Date('2025-01-01T09:00:00.000Z'),
+      scheduled_end: new Date('2025-01-01T10:00:00.000Z') }, Array.from({ length: 101 }, (_, i) => id(23000 + i)));
+    await expect(readCoManagedNativeSchedules(db, TENANT, async () => calendarActor, { id: entryId }))
+      .rejects.toMatchObject({ name: 'NativeScheduleLimitError' });
+  });
+
   it('filters unrelated expensive recurrence candidates before charging the request budget', async () => {
     seedWorkspace();
     const oldStart = new Date('0001-01-01T09:00:00.000Z');

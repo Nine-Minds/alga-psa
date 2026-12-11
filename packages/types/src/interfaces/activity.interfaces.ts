@@ -275,6 +275,10 @@ export interface ActivityFilters {
    * contents count series rather than occurrences.
    */
   collapseRecurringSeries?: boolean;
+  /** Opaque continuation for the bounded schedule portion of an Activities read. */
+  scheduleContinuation?: string;
+  /** Opaque continuation for supplemental ad-hoc schedule items. */
+  adHocContinuation?: string;
 }
 
 /**
@@ -291,6 +295,8 @@ export interface ActivityResponse {
   pageCount: number;
   pageSize: number;
   pageNumber: number;
+  scheduleContinuation?: string | null;
+  adHocContinuation?: string | null;
 }
 
 /**

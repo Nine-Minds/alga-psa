@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   tenantDb: vi.fn(),
   withTransaction: vi.fn(),
   getScheduleActivityEntriesForUser: vi.fn(),
+  getScheduleActivityEntriesPageForUser: vi.fn(),
 }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -18,17 +19,23 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/scheduling/actions/scheduleActivityCore')>(),
   getScheduleActivityEntriesForUser: mocks.getScheduleActivityEntriesForUser,
+  getScheduleActivityEntriesPageForUser: (...args: any[]) => mocks.getScheduleActivityEntriesPageForUser(...args),
 }));
 
-import { fetchOpportunityActivities, fetchScheduleActivities } from './activityAggregationActions';
+import { fetchOpportunityActivities, fetchScheduleActivities, fetchScheduleActivitiesPage, fetchUserActivitiesForApi } from './activityAggregationActions';
 
 function queryReturning(rows: Record<string, unknown>[]) {
   let rowLimit = Number.MAX_SAFE_INTEGER;
   const excludedEntryIds = new Set<string>();
+  const predicates: Array<(row: Record<string, unknown>) => boolean> = [];
   const query: any = {
     where: vi.fn(),
     orWhere: vi.fn(),
+    orWhereExists: vi.fn(),
+    whereExists: vi.fn(),
     andWhere: vi.fn(),
+    whereRaw: vi.fn(),
+    orWhereRaw: vi.fn(),
     whereIn: vi.fn(),
     whereNotNull: vi.fn(),
     whereNull: vi.fn(),
@@ -37,16 +44,27 @@ function queryReturning(rows: Record<string, unknown>[]) {
     orderBy: vi.fn(),
     limit: vi.fn(),
     select: vi.fn(),
+    modify: vi.fn(),
     then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) =>
-      Promise.resolve(rows.filter(row => !excludedEntryIds.has(row.entry_id as string)).slice(0, rowLimit)).then(resolve, reject),
+      Promise.resolve(rows.filter(row => !excludedEntryIds.has(row.entry_id as string) && predicates.every(predicate => predicate(row))).slice(0, rowLimit)).then(resolve, reject),
   };
   const chainMaybeCallback = (value: unknown) => {
     if (typeof value === 'function') value.call(query);
     return query;
   };
   query.where.mockImplementation(chainMaybeCallback);
-  query.andWhere.mockImplementation(chainMaybeCallback);
+  query.andWhere.mockImplementation((...args: any[]) => {
+    if (typeof args[0] === 'function') args[0].call(query);
+    else if (args[0] === 'se.status' && args[1] === '<>') predicates.push(row => row.status !== args[2]);
+    else if (args[0] === 'se.entry_id' && args[1] === '>') predicates.push(row => String(row.entry_id) > args[2]);
+    else if (args[0] === 'se.work_item_type') predicates.push(row => row.work_item_type === args[1]);
+    return query;
+  });
   query.orWhere.mockReturnValue(query);
+  query.orWhereExists.mockReturnValue(query);
+  query.whereExists.mockReturnValue(query);
+  query.whereRaw.mockReturnValue(query);
+  query.modify.mockImplementation((callback: (query: any) => void) => { callback(query); return query; });
   query.whereIn.mockReturnValue(query);
   query.whereNotIn.mockImplementation((column: string, values: string[]) => {
     if (column === 'se.entry_id') {
@@ -72,7 +90,12 @@ function queryReturning(rows: Record<string, unknown>[]) {
 }
 
 describe('opportunity activity aggregation', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getScheduleActivityEntriesPageForUser.mockImplementation(async (...args: any[]) => ({
+      entries: (await mocks.getScheduleActivityEntriesForUser(...args)) ?? [], hasMore: false, nextCursor: null,
+    }));
+  });
 
   it('maps a step assigned to the user to an overdue feed activity with a direct link', async () => {
     const query = queryReturning([{
@@ -168,9 +191,14 @@ describe('opportunity activity aggregation', () => {
 });
 
 describe('schedule activity aggregation', () => {
+  beforeEach(() => {
+    mocks.getScheduleActivityEntriesPageForUser.mockImplementation(async (...args: any[]) => ({
+      entries: await mocks.getScheduleActivityEntriesForUser(...args), hasMore: false, nextCursor: null,
+    }));
+  });
   it('propagates bounded schedule read incompleteness instead of returning an empty section', async () => {
     const { ScheduleActivityReadIncompleteError } = await import('@alga-psa/scheduling/actions/scheduleActivityCore');
-    mocks.getScheduleActivityEntriesForUser.mockRejectedValueOnce(new ScheduleActivityReadIncompleteError('page incomplete'));
+    mocks.getScheduleActivityEntriesPageForUser.mockRejectedValueOnce(new ScheduleActivityReadIncompleteError('page incomplete'));
     await expect(fetchScheduleActivities('owner-1', 'tenant-1', {})).rejects.toThrow('page incomplete');
   });
   beforeEach(() => vi.clearAllMocks());
@@ -214,37 +242,87 @@ describe('schedule activity aggregation', () => {
     expect((result[0] as ScheduleActivity).workItemType).toBe('ticket');
   });
 
-  it('fails explicitly when supplemental dateless schedules exceed the bounded page', async () => {
+  it('continues through bounded supplemental ad-hoc pages', async () => {
     mocks.getScheduleActivityEntriesForUser.mockResolvedValue([]);
     mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
     const rows = Array.from({ length: 3000 }, (_, i) => ({
-      entry_id: `ad-hoc-${i.toString().padStart(4, '0')}`,
+      entry_id: `00000000-0000-4000-8000-${(i + 1).toString().padStart(12, '0')}`,
       work_item_type: 'ad_hoc', title: `Todo ${i}`, scheduled_start: null, scheduled_end: null,
-      status: 'open', is_recurring: false,
+      status: 'open', is_recurring: false, created_at: new Date(), updated_at: new Date(),
     }));
     const query = queryReturning(rows);
     const facade = { table: vi.fn(() => query), tenantJoin: vi.fn(() => query) };
     mocks.tenantDb.mockReturnValue(facade);
 
-    await expect(fetchScheduleActivities('owner-1', 'tenant-1', {})).rejects.toThrow(/incomplete.*output limit/i);
+    const first = await fetchScheduleActivitiesPage('owner-1', 'tenant-1', {});
+    expect(first.activities).toHaveLength(2000);
+    expect(first.adHocContinuation).toBeTruthy();
+    const second = await fetchScheduleActivitiesPage('owner-1', 'tenant-1', { adHocContinuation: first.adHocContinuation! });
+    expect(second.activities).toHaveLength(1000);
+    expect(second.adHocContinuation).toBeNull();
+    expect(new Set([...first.activities, ...second.activities].map(item => item.id)).size).toBe(3000);
     expect(query.limit).toHaveBeenCalledWith(2001);
-    expect(query.select).not.toHaveBeenCalledWith('entry_id', 'user_id');
+  });
+
+  it('filters historical closed supplemental rows before the eligible output page', async () => {
+    mocks.getScheduleActivityEntriesForUser.mockResolvedValue([]);
+    mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    const id = (i: number) => `00000000-0000-4000-8000-${i.toString().padStart(12, '0')}`;
+    const rows = [...Array.from({ length: 2001 }, (_, i) => ({ entry_id: id(i + 1), work_item_type: 'ad_hoc', title: `Closed ${i}`,
+      scheduled_start: null, scheduled_end: null, status: 'closed', is_recurring: false, created_at: new Date(), updated_at: new Date() })),
+      { entry_id: id(3000), work_item_type: 'ad_hoc', title: 'Matching open', scheduled_start: null, scheduled_end: null,
+        status: 'open', is_recurring: false, created_at: new Date(), updated_at: new Date() }];
+    const query = queryReturning(rows);
+    const facade = { table: vi.fn(() => query), tenantJoin: vi.fn(() => query) };
+    mocks.tenantDb.mockReturnValue(facade);
+    const result = await fetchScheduleActivities('owner-1', 'tenant-1', { isClosed: false });
+    expect(result.map(item => item.title)).toEqual(['Matching open']);
+  });
+
+  it('keeps other activity types available when a schedule page has a continuation', async () => {
+    const scheduleEntry = {
+      entry_id: '00000000-0000-4000-8000-000000000101', work_item_type: 'ticket', work_item_id: 'ticket-2',
+      title: 'Visit', status: 'open', is_recurring: false, scheduled_start: new Date('2025-01-02T09:00:00Z'),
+      scheduled_end: new Date('2025-01-02T10:00:00Z'), assigned_user_ids: ['owner-1'], created_at: new Date(), updated_at: new Date(),
+    };
+    mocks.getScheduleActivityEntriesPageForUser.mockResolvedValueOnce({ entries: [scheduleEntry], hasMore: true, nextCursor: 'schedule-next' });
+    mocks.createTenantKnex.mockResolvedValue({ knex: { raw: () => ({}) }, tenant: 'tenant-1' });
+    mocks.withTransaction.mockImplementation(async (_knex: unknown, callback: (trx: any) => unknown) => callback({ raw: () => ({}) }));
+    const emptyQuery = queryReturning([]);
+    const ticketQuery = queryReturning([{
+      ticket_id: 'ticket-2', title: 'Printer issue', status_name: 'Open', is_closed: false, priority_name: 'Medium',
+      entered_at: '2025-01-01T12:00:00.000Z', assigned_to: 'owner-1', ticket_number: 'T-2', tenant: 'tenant-1',
+    }]);
+    const facade = {
+      table: vi.fn((name: string) => name === 'tickets' ? ticketQuery : emptyQuery),
+      tenantJoin: vi.fn((_query: unknown) => emptyQuery),
+    };
+    mocks.tenantDb.mockReturnValue(facade);
+
+    const result = await fetchUserActivitiesForApi({ user_id: 'owner-1' }, 'tenant-1', {
+      types: [ActivityType.SCHEDULE, ActivityType.TICKET],
+    }, 1, 20);
+
+    expect(result.scheduleContinuation).toBe('schedule-next');
+    expect(result.activities.map(activity => activity.type)).toContain(ActivityType.TICKET);
   });
 
   it('enforces one output budget across dated and supplemental schedules', async () => {
     mocks.getScheduleActivityEntriesForUser.mockResolvedValue(Array.from({ length: 1999 }, (_, i) => ({
       entry_id: `dated-${i}`, work_item_type: 'ticket', title: `Dated ${i}`, scheduled_start: new Date(),
-      scheduled_end: new Date(), status: 'open', is_recurring: false,
+      scheduled_end: new Date(), status: 'open', is_recurring: false, created_at: new Date(), updated_at: new Date(),
     })));
     mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
     const query = queryReturning([
-      { entry_id: 'ad-hoc-a', work_item_type: 'ad_hoc', title: 'Todo A', status: 'open', is_recurring: false },
-      { entry_id: 'ad-hoc-b', work_item_type: 'ad_hoc', title: 'Todo B', status: 'open', is_recurring: false },
+      { entry_id: '00000000-0000-4000-8000-000000000001', work_item_type: 'ad_hoc', title: 'Todo A', status: 'open', is_recurring: false, created_at: new Date(), updated_at: new Date() },
+      { entry_id: '00000000-0000-4000-8000-000000000002', work_item_type: 'ad_hoc', title: 'Todo B', status: 'open', is_recurring: false, created_at: new Date(), updated_at: new Date() },
     ]);
     const facade = { table: vi.fn(() => query), tenantJoin: vi.fn(() => query) };
     mocks.tenantDb.mockReturnValue(facade);
 
-    await expect(fetchScheduleActivities('owner-1', 'tenant-1', {})).rejects.toThrow(/incomplete.*output limit/i);
+    const result = await fetchScheduleActivitiesPage('owner-1', 'tenant-1', {});
+    expect(result.activities).toHaveLength(2000);
+    expect(result.adHocContinuation).toBeTruthy();
     expect(query.limit).toHaveBeenCalledWith(2);
   });
 

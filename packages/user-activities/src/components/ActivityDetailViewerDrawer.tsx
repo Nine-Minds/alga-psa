@@ -341,45 +341,18 @@ export function ActivityDetailViewerDrawer({
             break;
           }
 
-          // For schedule entries, we need to get the entry from the schedule entries
-          // This assumes the schedule entries API can filter by entry_id
-          const now = new Date();
-          const oneMonthAgo = new Date(now);
-          oneMonthAgo.setMonth(now.getMonth() - 1);
-          const oneMonthAhead = new Date(now);
-          oneMonthAhead.setMonth(now.getMonth() + 1);
-
-          let scheduleResult: any;
           let resolvedScheduleEntry: any;
-          if (isOccurrence) {
-            resolvedScheduleEntry = await ctx.getScheduleEntryById(scheduleEntryId, occurrenceStart);
-            if (isReturnedActionError(resolvedScheduleEntry)) {
-              throw new Error(getErrorMessage(resolvedScheduleEntry));
-            }
-          } else {
-            scheduleResult = await ctx.getScheduleEntries(oneMonthAgo, oneMonthAhead);
-            if (!scheduleResult.success) {
-              throw new Error(t('drawer.errorLoadingMessage', { defaultValue: 'Failed to load activity details. Please try again later.' }));
-            }
-            resolvedScheduleEntry = scheduleResult.entries.find((e: any) => e.entry_id === activityId) ?? null;
+          // The stored UUID is the identity for ordinary entries. Calendar pages
+          // are bounded and cannot be used as an identity lookup.
+          resolvedScheduleEntry = await ctx.getScheduleEntryById(
+            isOccurrence ? scheduleEntryId : activityId,
+            isOccurrence ? occurrenceStart : undefined
+          );
+          if (isReturnedActionError(resolvedScheduleEntry)) {
+            throw new Error(getErrorMessage(resolvedScheduleEntry));
           }
 
           if (!resolvedScheduleEntry) {
-            if (isOccurrence) {
-              throw new Error(t('drawer.scheduleEntryNotFound', { defaultValue: 'Schedule entry not found' }));
-            }
-            if (scheduleResult?.hasMore) {
-              setContent(
-                <div className="h-full p-6">
-                  <Alert variant="destructive">
-                    <AlertDescription>
-                      {t('drawer.scheduleEntrySearchTruncated', { defaultValue: 'Schedule results are incomplete. Open the schedule to find this entry.' })}
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              );
-              break;
-            }
             throw new Error(t('drawer.scheduleEntryNotFound', { defaultValue: 'Schedule entry not found' }));
           }
 

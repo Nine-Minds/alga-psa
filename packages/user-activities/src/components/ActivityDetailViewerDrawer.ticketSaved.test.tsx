@@ -139,13 +139,6 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ActivityDetailViewerDrawer ticket save signal', () => {
-  it('shows an incomplete result when the bounded calendar read has continuation', async () => {
-    mocks.getScheduleEntries.mockResolvedValue({ success: true, entries: [], hasMore: true, nextCursor: 'cursor-500' });
-    renderDrawer('schedule', vi.fn(), 'ticket');
-    await waitFor(() => expect(document.body.textContent).toContain('Schedule results are incomplete. Open the schedule to find this entry.'));
-    expect(mocks.getScheduleEntries).toHaveBeenCalledTimes(1);
-  });
-
   it('renders the established generic unavailable error when the schedule read is rejected', async () => {
     mocks.getScheduleEntries.mockResolvedValue({ success: false, error: 'Schedule results exceeded the work limit.' });
     renderDrawer('schedule', vi.fn(), 'ticket');
@@ -206,16 +199,22 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
     });
   });
 
-  it('keeps ordinary schedule details on the bounded calendar read path', async () => {
-    mocks.getScheduleEntries.mockResolvedValue({
-      success: true,
-      entries: [{ entry_id: 'ordinary-entry', title: 'One off', scheduled_start: new Date(), scheduled_end: new Date(), assigned_user_ids: [] }],
-      hasMore: false,
-    });
-    renderDrawer('schedule', vi.fn(), 'ticket', { id: 'ordinary-entry' });
+  it('resolves ordinary ticket linked detail by its stored UUID through authorized direct lookup', async () => {
+    const ordinaryId = '1b1aa72b-c97a-5071-8a68-c0caf4e1f601';
+    mocks.getScheduleEntryById.mockResolvedValue({ entry_id: ordinaryId, title: 'One off', scheduled_start: new Date(), scheduled_end: new Date(), assigned_user_ids: [] });
+    renderDrawer('schedule', vi.fn(), 'ticket', { id: ordinaryId });
     await waitFor(() => expect(mocks.popupProps).toHaveLength(1));
-    expect(mocks.getScheduleEntryById).not.toHaveBeenCalled();
+    expect(mocks.getScheduleEntryById).toHaveBeenCalledWith(ordinaryId, undefined);
+    expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
     expect(mocks.popupProps[0].viewOnly).toBe(false);
+  });
+
+  it('does not fall back to a calendar scan when direct lookup denies access', async () => {
+    mocks.getScheduleEntryById.mockResolvedValue(null);
+    renderDrawer('schedule', vi.fn(), 'ticket', { id: '1b1aa72b-c97a-5071-8a68-c0caf4e1f601' });
+    await waitFor(() => expect(document.body.textContent).toContain('Error loading activity details'));
+    expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
+    expect(mocks.popupProps).toHaveLength(0);
   });
 
   it('keeps dateless ad-hoc details on their direct entry lookup path', async () => {
