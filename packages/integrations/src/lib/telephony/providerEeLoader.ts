@@ -30,7 +30,7 @@ export interface TelephonyProviderEeAdapter {
   activateProvider(tenantId: string): Promise<unknown>;
   deactivateProvider(tenantId: string): Promise<unknown>;
   setAutoCreateTickets(tenantId: string, autoCreateTickets: boolean): Promise<unknown>;
-  /** Absent for a provider that has no per-kind policy yet (Teams Phone). */
+  /** Optional only for a provider that has no per-kind policy; all three have one. */
   setAutoTicketDirections?(tenantId: string, directions: string[] | null): Promise<unknown>;
 }
 
@@ -56,6 +56,8 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
       deactivateProvider: (tenantId: string) => mod.deactivateTeamsPhoneProvider(tenantId),
       setAutoCreateTickets: (tenantId: string, autoCreateTickets: boolean) =>
         mod.setTeamsPhoneAutoTicketPolicy(tenantId, autoCreateTickets),
+      setAutoTicketDirections: (tenantId: string, directions: string[] | null) =>
+        mod.setTeamsPhoneAutoTicketDirections(tenantId, directions),
     };
   },
   '3cx': async () => {

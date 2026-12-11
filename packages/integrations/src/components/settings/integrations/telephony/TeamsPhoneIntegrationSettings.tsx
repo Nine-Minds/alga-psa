@@ -7,6 +7,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TelephonyProviderCard } from '../../../../actions/integrations/telephonyActions';
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
+import { AutoTicketCallKinds } from './AutoTicketCallKinds';
 
 interface TeamsPhoneIntegrationSettingsProps {
   provider: TelephonyProviderCard;
@@ -14,6 +15,8 @@ interface TeamsPhoneIntegrationSettingsProps {
   busy: boolean;
   onToggleEnabled: (enabled: boolean) => void;
   onToggleAutoTicket: (autoCreateTickets: boolean) => void;
+  /** Which kinds of call the automatic ticket is for; Teams journals history, so all three apply. */
+  onSetAutoTicketKinds: (directions: string[]) => void;
 }
 
 /**
@@ -27,6 +30,7 @@ export function TeamsPhoneIntegrationSettings({
   busy,
   onToggleEnabled,
   onToggleAutoTicket,
+  onSetAutoTicketKinds,
 }: TeamsPhoneIntegrationSettingsProps) {
   const { t } = useTranslation('msp/integrations');
   const isActive = provider.status === 'active';
@@ -88,6 +92,14 @@ export function TeamsPhoneIntegrationSettings({
               onCheckedChange={(checked) => onToggleAutoTicket(checked)}
             />
           </div>
+          {provider.autoCreateTickets && (
+            <AutoTicketCallKinds
+              idPrefix="telephony-teams-phone"
+              directions={provider.autoTicketDirections ?? null}
+              disabled={!canManage || busy || !isActive}
+              onChange={onSetAutoTicketKinds}
+            />
+          )}
         </CardContent>
 
         <CardFooter>

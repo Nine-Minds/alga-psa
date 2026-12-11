@@ -156,6 +156,41 @@ describe('T045/T046 click-to-call', () => {
     cleanup();
   });
 
+  it('the provider menu is guarded against repeated dialling too, not just the single button', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let release: (() => void) | undefined;
+      const placeThreecxCall = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+      const placeYeastarCall = vi.fn();
+      render(
+        <CallLinkProvider
+          teamsCallEnabled={false}
+          threecx={{ connected: true, extension: '101' }}
+          placeThreecxCall={placeThreecxCall}
+          yeastar={{ connected: true, extension: '1000' }}
+          placeYeastarCall={placeYeastarCall}
+        >
+          <CallLink id="contact-phone-menu-rapid" phoneNumber="+15551234567" />
+        </CallLinkProvider>,
+      );
+      const trigger = document.getElementById('contact-phone-menu-rapid-call-menu') as HTMLButtonElement;
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(await screen.findByText('Call via 3CX'));
+      expect(placeThreecxCall).toHaveBeenCalledTimes(1);
+
+      // The guard belongs to the number: while that call is in flight the menu
+      // cannot be opened to place another, by either provider.
+      expect(trigger.disabled).toBe(true);
+      await act(async () => { release?.(); });
+      expect(trigger.disabled).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(CALL_BUTTON_COOLDOWN_MS + 1); });
+      expect(trigger.disabled).toBe(false);
+      cleanup();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a call button is disabled while the call is in flight and briefly after it succeeds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

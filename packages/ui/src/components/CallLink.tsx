@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { ChevronDown, MessageSquare, Phone, PhoneForwarded, PhoneOutgoing } from 'lucide-react';
+import { ChevronDown, Headset, Phone, PhoneCall, PhoneForwarded, PhoneOutgoing } from 'lucide-react';
 import { useTranslation } from '../lib/i18n/client';
 import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 import { Tooltip } from './Tooltip';
@@ -157,6 +157,10 @@ export function CallLink({
   const yeastarCallLabel = t('callLink.yeastarCall', { defaultValue: 'Call via Yeastar' });
   const yeastarEnabled = yeastar.connected && Boolean(yeastar.extension) && Boolean(placeYeastarCall);
 
+  // One guard for every way of dialling this number, so the menu's items are
+  // as un-double-clickable as the single button.
+  const dial = useDialGuard();
+
   if (!telHref) {
     return <span className={className}>{(children ?? displayText) || phoneNumber || ''}</span>;
   }
@@ -175,7 +179,7 @@ export function CallLink({
     dialTargets.push({
       key: 'yeastar',
       label: yeastarCallLabel,
-      icon: <PhoneOutgoing className="h-3.5 w-3.5" aria-hidden="true" />,
+      icon: <Headset className="h-3.5 w-3.5" aria-hidden="true" />,
       place: () =>
         placeYeastarCall?.({ phoneNumber: dialPhoneNumber ?? phoneNumber!, ticketId: callIntent?.ticketId ?? null }),
     });
@@ -193,6 +197,7 @@ export function CallLink({
           id={`${id}-${dialTargets[0].key}`}
           target={dialTargets[0]}
           disabled={!phoneNumber}
+          dial={dial}
         />
       ) : dialTargets.length > 1 ? (
         <DropdownMenu>
@@ -202,7 +207,9 @@ export function CallLink({
                 type="button"
                 id={`${id}-call-menu`}
                 aria-label={t('callLink.callMenu', { defaultValue: 'Call this number' })}
-                className="inline-flex items-center text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))]"
+                aria-busy={dial.busy}
+                disabled={dial.busy || !phoneNumber}
+                className="inline-flex items-center text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))] disabled:opacity-50"
               >
                 <PhoneOutgoing className="h-3.5 w-3.5" aria-hidden="true" />
                 <ChevronDown className="h-3 w-3" aria-hidden="true" />
@@ -214,8 +221,9 @@ export function CallLink({
               <DropdownMenuItem
                 key={target.key}
                 id={`${id}-${target.key}`}
+                disabled={dial.busy}
                 onSelect={() => {
-                  if (phoneNumber) void target.place();
+                  if (phoneNumber) void dial.run(target.place);
                 }}
               >
                 <span className="mr-2">{target.icon}</span>
@@ -240,7 +248,7 @@ export function CallLink({
               }
             }}
           >
-            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </Tooltip>
       ) : null}
@@ -255,40 +263,71 @@ interface DialTarget {
   place: () => void | Promise<void>;
 }
 
+interface DialGuard {
+  busy: boolean;
+  run: (place: () => void | Promise<void>) => Promise<void>;
+}
+
 /**
- * A dial button that cannot be fired twice. It is disabled while the request
- * is in flight and for a short while after it succeeds; a failure re-enables
- * it at once, because then there is something to retry.
+ * One in-flight guard for every way of dialling a number.
+ *
+ * Three clicks in nine seconds placed three calls, and the menu is just as
+ * clickable as the button — so the guard belongs to the number, not to one
+ * control. Dialling is blocked while the request is in flight and for a short
+ * while after it succeeds; a failure releases it at once, because then there
+ * is something to retry.
  */
-function DialButton({ id, target, disabled }: { id: string; target: DialTarget; disabled?: boolean }) {
+function useDialGuard(): DialGuard {
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inFlight = useRef(false);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  const click = async () => {
-    if (busy || disabled) return;
+  const run = async (place: () => void | Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     try {
-      await target.place();
-      timer.current = setTimeout(() => setBusy(false), CALL_BUTTON_COOLDOWN_MS);
+      await place();
+      timer.current = setTimeout(() => {
+        inFlight.current = false;
+        setBusy(false);
+      }, CALL_BUTTON_COOLDOWN_MS);
     } catch {
+      inFlight.current = false;
       setBusy(false);
     }
   };
 
+  return { busy, run };
+}
+
+function DialButton({
+  id,
+  target,
+  disabled,
+  dial,
+}: {
+  id: string;
+  target: DialTarget;
+  disabled?: boolean;
+  dial: DialGuard;
+}) {
   return (
     <Tooltip content={target.label}>
       <button
         type="button"
         id={id}
         aria-label={target.label}
-        aria-busy={busy}
-        disabled={busy || disabled}
+        aria-busy={dial.busy}
+        disabled={dial.busy || disabled}
         className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))] disabled:opacity-50"
-        onClick={() => void click()}
+        onClick={() => {
+          if (!disabled) void dial.run(target.place);
+        }}
       >
         {target.icon}
       </button>

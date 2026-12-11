@@ -8,6 +8,7 @@ import { Phone } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getTelephonyOverview,
+  setTelephonyAutoTicketDirections,
   setTelephonyAutoTicketPolicy,
   setTelephonyProviderEnabled,
 } from '../../../../actions/integrations/telephonyActions';
@@ -143,6 +144,16 @@ export function TelephonyIntegrationSettings() {
     }
   };
 
+  const setAutoTicketKinds = async (provider: string, directions: string[]) => {
+    setBusy(true);
+    try {
+      await setTelephonyAutoTicketDirections({ provider, directions });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const updateUrlSelection = (nextSelection: string) => {
     const currentSearchParams = new URLSearchParams(window.location.search);
     currentSearchParams.delete('tab');
@@ -271,6 +282,9 @@ export function TelephonyIntegrationSettings() {
                 onToggleEnabled={(enabled) => void toggleProvider(selectedProvider.provider, enabled)}
                 onToggleAutoTicket={(autoCreateTickets) =>
                   void toggleAutoTicket(selectedProvider.provider, autoCreateTickets)
+                }
+                onSetAutoTicketKinds={(directions) =>
+                  void setAutoTicketKinds(selectedProvider.provider, directions)
                 }
               />
             ) : null}

@@ -144,6 +144,16 @@ describe('Telephony job wiring', () => {
     expect(autoTicketPolicySource).toContain('getThreecxProviderState(tenantId)');
   });
 
+  it('the per-call-kind policy reaches every provider, Teams Phone included', () => {
+    // Scope 7 is "separate options per provider": a Teams Phone tenant that
+    // ticks only "missed" must be obeyed, so its handler has to pass both the
+    // policy and the ingested call's direction to the shared tail.
+    expect(handlerSource).toContain('getAutoTicketCallKinds: async () =>');
+    expect(handlerSource).toContain('.autoTicketDirections ?? null');
+    expect(handlerSource).toContain('canonical.direction,');
+    expect(autoTicketPolicySource).toContain('getAutoTicketCallKinds:');
+  });
+
   it('F012: the deferred re-check takes the provider from the stored call record', () => {
     expect(deferredAutoTicketSource).toContain('telephonyAutoTicketDeps(data.tenantId, provider)');
     expect(deferredAutoTicketSource).toContain('telephonyAutoTicketDeps(input.tenantId, record.provider)');
