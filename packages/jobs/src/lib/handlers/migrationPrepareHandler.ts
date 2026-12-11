@@ -57,6 +57,7 @@ import {
 } from '../migrations/migrationFailure';
 import { downloadMigrationSources } from '../migrations/migrationSourceFiles';
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
+import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
 import { spreadsheetImportNamespace } from '../migrations/spreadsheetNamespace';
@@ -369,17 +370,26 @@ async function conversionFor(
   // the uploaded file names, and the set is re-checked here: the files were
   // validated at job creation, but the job row is what this attempt reads.
   const rows = await uploadedNames(fileIds);
-  const validated = (sourceType === 'connectwise-psa-csv' ? validateConnectWiseFiles : validateMspManagerFiles)(
+  const validator = sourceType === 'connectwise-psa-csv'
+    ? validateConnectWiseFiles
+    : sourceType === 'snipeit'
+      ? validateSnipeItFiles
+      : validateMspManagerFiles;
+  const validated = validator(
     rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null },
   );
   const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
   await downloadMigrationSources(requests, directory);
+  const defaultCurrency = sourceType === 'snipeit'
+    ? (await resolveConfiguredTenantCurrency(knex, tenant)) ?? undefined
+    : undefined;
   return {
     kind: 'connector',
     connector: sourceType,
     inputDir: directory,
     outputPath,
     namespace: mspManagerImportNamespace(tenant, job.source_account_key ?? 'default'),
+    ...(defaultCurrency ? { defaultCurrency } : {}),
   };
 }
 

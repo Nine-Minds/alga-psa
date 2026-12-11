@@ -461,7 +461,7 @@
   {
     "id": "T050",
     "description": "Integration: Snipe-IT fixture applied to a tenant with RMM-synced devices enriches matched assets without duplicates and imports open checkouts and history in part 1",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F099",
       "F107"

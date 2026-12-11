@@ -1,6 +1,7 @@
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 import { connectwisePsaCsvConnector } from './connectwise/index';
 import { mspManagerODataConnector } from './mspmanager/index';
+import { snipeItConnector } from './snipeit/index';
 
 /**
  * What a connector is, in one honest record: what it covers, what it knowingly
@@ -33,10 +34,11 @@ export interface AmpConnector {
     inputDir: string;
     outputPath: string;
     namespace: string;
+    defaultCurrency?: string;
   }): Promise<{ manifest: AmpManifest; rowCounts: Record<string, number>; diagnostics?: Array<{ code: string; message: string }> }>;
 }
 
 /** Every connector shipped by this package. */
 export function listConnectors(): AmpConnector[] {
-  return [connectwisePsaCsvConnector, mspManagerODataConnector];
+  return [connectwisePsaCsvConnector, mspManagerODataConnector, snipeItConnector];
 }

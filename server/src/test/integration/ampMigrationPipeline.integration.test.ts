@@ -535,6 +535,7 @@ function legacySampleRows(): AmpPackageRows {
   const rows = sampleEntityRows();
   delete rows.products;
   delete rows.vendor_products;
+  delete rows.checkouts;
   return rows;
 }
 

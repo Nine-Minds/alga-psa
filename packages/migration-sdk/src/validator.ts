@@ -4,6 +4,8 @@ import {
   AMP_ADDITIVE_COLUMNS,
   AMP_ALLOWLISTED_TABLES,
   AMP_AUXILIARY_TABLES,
+  AMP_CHECKOUT_HOLDER_KINDS,
+  AMP_CHECKOUT_ITEM_KINDS,
   AMP_DIAGNOSTIC_SEVERITIES,
   AMP_ENTITY_REFERENCES,
   AMP_POLYMORPHIC_REFERENCES,
@@ -46,8 +48,17 @@ const AMP_ZIP_HEADER = '504b0304';
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-const ENTITY_TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at', 'scheduled_at', 'published_at'];
-const ENTITY_DATE_COLUMNS = ['purchase_date'];
+const ENTITY_TIMESTAMP_COLUMNS = [
+  'created_at',
+  'updated_at',
+  'closed_at',
+  'scheduled_at',
+  'published_at',
+  'checked_out_at',
+  'expected_checkin_at',
+  'checked_in_at',
+];
+const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on'];
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
@@ -58,6 +69,7 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   assets: ['name'],
   products: ['name'],
   vendor_products: ['vendor_name'],
+  checkouts: ['item_kind', 'item_package_record_id', 'holder_kind', 'checked_out_at'],
 };
 
 /** Integer columns: value must be a safe integer within [min, max] (or null). */
@@ -66,9 +78,11 @@ const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
   cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   unit_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   lead_time_days: { min: 0, max: 3650 },
+  quantity: { min: 1, max: 1_000_000 },
   is_active: { min: 0, max: 1 },
   is_preferred: { min: 0, max: 1 },
   is_internal: { min: 0, max: 1 },
+  is_open: { min: 0, max: 1 },
 };
 const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
@@ -534,6 +548,56 @@ function validateEntityRow(
         table,
         recordId,
         field: 'product_package_record_id',
+      });
+    }
+  }
+
+  if (table === 'checkouts') {
+    const itemKind = typeof row.item_kind === 'string' ? row.item_kind : '';
+    if (!(AMP_CHECKOUT_ITEM_KINDS as readonly string[]).includes(itemKind)) {
+      diagnostics.push({
+        code: 'AMP_INVALID_VALUE',
+        message: `checkout item_kind "${String(row.item_kind ?? '')}" must be one of ${AMP_CHECKOUT_ITEM_KINDS.join(', ')}.`,
+        table,
+        recordId,
+        field: 'item_kind',
+      });
+    }
+    const holderKind = typeof row.holder_kind === 'string' ? row.holder_kind : '';
+    if (!(AMP_CHECKOUT_HOLDER_KINDS as readonly string[]).includes(holderKind)) {
+      diagnostics.push({
+        code: 'AMP_INVALID_VALUE',
+        message: `checkout holder_kind "${String(row.holder_kind ?? '')}" must be one of ${AMP_CHECKOUT_HOLDER_KINDS.join(', ')}.`,
+        table,
+        recordId,
+        field: 'holder_kind',
+      });
+    } else {
+      const hasNonEmpty = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+      const hasFallback = hasNonEmpty(row.holder_external_identifier) || hasNonEmpty(row.holder_name);
+      const hasHolderRef =
+        (holderKind === 'contact' && (hasNonEmpty(row.holder_contact_package_record_id) || hasFallback)) ||
+        (holderKind === 'user' && (hasNonEmpty(row.holder_user_email) || hasFallback)) ||
+        (holderKind === 'location' && (hasNonEmpty(row.holder_location_package_record_id) || hasFallback)) ||
+        (holderKind === 'asset' && (hasNonEmpty(row.holder_asset_package_record_id) || hasFallback)) ||
+        (holderKind === 'client' && (hasNonEmpty(row.holder_organization_package_record_id) || hasFallback));
+      if (!hasHolderRef) {
+        diagnostics.push({
+          code: 'AMP_INVALID_VALUE',
+          message: `checkouts record with holder_kind "${holderKind}" must identify its holder.`,
+          table,
+          recordId,
+          field: 'holder_kind',
+        });
+      }
+    }
+    if (row.is_open === 1 && row.checked_in_at !== null && row.checked_in_at !== undefined) {
+      diagnostics.push({
+        code: 'AMP_INVALID_VALUE',
+        message: 'An open checkout (is_open = 1) cannot carry checked_in_at.',
+        table,
+        recordId,
+        field: 'checked_in_at',
       });
     }
   }

@@ -16,6 +16,7 @@ export const AMP_ENTITY_TABLES = [
   'assets',
   'products',
   'vendor_products',
+  'checkouts',
   ...AMP_WORKSPACE_TABLES,
 ] as const;
 
@@ -175,6 +176,26 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'lead_time_days',
     'is_preferred',
   ],
+  checkouts: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'item_kind',
+    'item_package_record_id',
+    'holder_kind',
+    'holder_contact_package_record_id',
+    'holder_location_package_record_id',
+    'holder_asset_package_record_id',
+    'holder_organization_package_record_id',
+    'holder_user_email',
+    'holder_external_identifier',
+    'holder_name',
+    'quantity',
+    'checked_out_at',
+    'expected_checkin_at',
+    'checked_in_at',
+    'checkout_note',
+    'checkin_note',
+    'is_open',
+  ],
   external_identifiers: [
     'package_record_id',
     'entity_type',
@@ -252,6 +273,13 @@ export const AMP_ENTITY_REFERENCES: Record<
   // time); the validator enforces "one of the two".
   vendor_products: [
     { column: 'product_package_record_id', targetTable: 'products', required: false },
+  ],
+  checkouts: [
+    { column: 'item_package_record_id', targetTable: 'assets', required: true },
+    { column: 'holder_contact_package_record_id', targetTable: 'contacts', required: false },
+    { column: 'holder_location_package_record_id', targetTable: 'locations', required: false },
+    { column: 'holder_asset_package_record_id', targetTable: 'assets', required: false },
+    { column: 'holder_organization_package_record_id', targetTable: 'organizations', required: false },
   ],
 };
 

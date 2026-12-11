@@ -73,6 +73,9 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   const [statusMapping, setStatusMapping] = useState<Record<string, string>>({});
   const [priorityMapping, setPriorityMapping] = useState<Record<string, string>>({});
   const [assetTypeMapping, setAssetTypeMapping] = useState<Record<string, string>>({});
+  const [assetStatusMapping, setAssetStatusMapping] = useState<Record<string, string>>({});
+  const [assetVendorMapping, setAssetVendorMapping] = useState<Record<string, string>>({});
+  const [checkoutUserMapping, setCheckoutUserMapping] = useState<Record<string, string>>({});
   const [customFieldMapping, setCustomFieldMapping] = useState<Record<string, Record<string, string>>>({});
   const [defaultClientId, setDefaultClientId] = useState('');
   const [productServiceTypeId, setProductServiceTypeId] = useState('');
@@ -107,6 +110,43 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         setCategoryMapping(valid?.categoryMapping ?? {});
         setTicketDefaults({ defaultStatusId: valid?.defaultStatusId, defaultPriorityId: valid?.defaultPriorityId, defaultCategoryId: valid?.defaultCategoryId, defaultSubcategoryId: valid?.defaultSubcategoryId });
         setAssetTypeMapping(configuration.assets?.assetTypeMapping ?? {});
+        // Pre-seed asset status mapping from saved config, exact slug/label match, then kind match.
+        const savedAssetStatusMapping = configuration.assets?.statusMapping ?? {};
+        const seededAssetStatusMapping: Record<string, string> = { ...savedAssetStatusMapping };
+        for (const item of loaded.packageAssetStatuses ?? []) {
+          if (Object.prototype.hasOwnProperty.call(seededAssetStatusMapping, item.name)) continue;
+          const slugCandidate = normalizeName(item.name);
+          const exact = (loaded.assetStatuses ?? []).find(
+            (s) => s.slug.toLowerCase() === slugCandidate || s.label.toLowerCase() === item.name.toLowerCase()
+          );
+          if (exact) {
+            seededAssetStatusMapping[item.name] = exact.slug;
+          } else if (item.statusKind) {
+            const byKind = (loaded.assetStatuses ?? []).find(
+              (s) => s.kind.toLowerCase() === item.statusKind!.toLowerCase()
+            );
+            if (byKind) seededAssetStatusMapping[item.name] = byKind.slug;
+          }
+        }
+        setAssetStatusMapping(seededAssetStatusMapping);
+        setAssetVendorMapping(configuration.assets?.vendorMapping ?? {});
+        // Pre-seed MSP user checkout holder mapping by email/username match.
+        const savedCheckoutUserMapping = configuration.checkouts?.userMapping ?? {};
+        const seededCheckoutUserMapping: Record<string, string> = { ...savedCheckoutUserMapping };
+        for (const holder of loaded.packageCheckoutUsers ?? []) {
+          if (Object.prototype.hasOwnProperty.call(seededCheckoutUserMapping, holder.key)) continue;
+          const keyLower = holder.key.toLowerCase();
+          const matchedUser = (loaded.users ?? []).find(
+            (u) =>
+              (holder.email && u.email?.toLowerCase() === holder.email.toLowerCase()) ||
+              u.email?.toLowerCase() === keyLower ||
+              u.username?.toLowerCase() === keyLower
+          );
+          if (matchedUser) {
+            seededCheckoutUserMapping[holder.key] = matchedUser.id;
+          }
+        }
+        setCheckoutUserMapping(seededCheckoutUserMapping);
         const savedFieldMapping = configuration.assets?.customFieldMapping ?? {};
         setCustomFieldMapping(seedCustomAssetFieldMappings(configuration.assets?.assetTypeMapping ?? {}, savedFieldMapping, loaded.assetTypes, loaded.packageAssetCustomFields));
         setDefaultClientId(configuration.defaultClientId ?? '');
@@ -130,6 +170,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
 
   const hasTickets = options?.stagedEntityTypes.includes('tickets') ?? false;
   const hasAssets = options?.stagedEntityTypes.includes('assets') ?? false;
+  const hasCheckouts = options?.stagedEntityTypes.includes('checkouts') ?? false;
   const hasProducts = options?.stagedEntityTypes.includes('products') ?? false;
   const hasOrphanCandidates =
     (options?.stagedEntityTypes.includes('contacts') ?? false) || hasAssets;
@@ -146,6 +187,14 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   const assetTypeOptions = useMemo(
     () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: migrationAssetTypeLabel(assetType, tAssets) })),
     [options, tAssets]
+  );
+  const assetStatusOptions = useMemo(
+    () => (options?.assetStatuses ?? []).map((status) => ({ value: status.slug, label: `${status.label} (${status.kind})` })),
+    [options]
+  );
+  const vendorOptions = useMemo(
+    () => (options?.vendors ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name })),
+    [options]
   );
   // Default clients are picked by server search; the panel never loads the tenant's client list.
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
@@ -184,7 +233,31 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             }
           : {}),
         ...(hasProducts ? { products: { serviceTypeId: productServiceTypeId || null } } : {}),
-        ...(hasAssets ? { assets: { assetTypeMapping, customFieldMapping: Object.fromEntries(Object.entries(seedCustomAssetFieldMappings(assetTypeMapping, customFieldMapping, options.assetTypes, options.packageAssetCustomFields)).map(([slug, sourceMap]) => [slug, Object.fromEntries(Object.entries(sourceMap).filter(([, targetKey]) => targetKey))])) } } : {}),
+        ...(hasAssets
+          ? {
+              assets: {
+                assetTypeMapping,
+                ...(Object.keys(assetStatusMapping).length > 0 ? { statusMapping: assetStatusMapping } : {}),
+                ...(Object.keys(assetVendorMapping).length > 0 ? { vendorMapping: assetVendorMapping } : {}),
+                customFieldMapping: Object.fromEntries(
+                  Object.entries(
+                    seedCustomAssetFieldMappings(
+                      assetTypeMapping,
+                      customFieldMapping,
+                      options.assetTypes,
+                      options.packageAssetCustomFields,
+                    ),
+                  ).map(([slug, sourceMap]) => [
+                    slug,
+                    Object.fromEntries(Object.entries(sourceMap).filter(([, targetKey]) => targetKey)),
+                  ]),
+                ),
+              },
+            }
+          : {}),
+        ...(hasCheckouts && Object.keys(checkoutUserMapping).length > 0
+          ? { checkouts: { userMapping: checkoutUserMapping } }
+          : {}),
       });
       setSaveSucceeded(true);
       await onSaved();
@@ -204,6 +277,9 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     }
   }, [
     assetTypeMapping,
+    assetStatusMapping,
+    assetVendorMapping,
+    checkoutUserMapping,
     ticketDefaults,
     categoryMapping,
     customFieldMapping,
@@ -213,6 +289,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     defaultRequesterClientId,
     details.migrationJobId,
     hasAssets,
+    hasCheckouts,
     hasProducts,
     productServiceTypeId,
     hasTickets,
@@ -393,6 +470,59 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               {duplicateTargets.length > 0 && <p className="text-xs text-destructive">{t('importExport.migration.customFields.duplicate')}</p>}
             </section>;
           })}
+          {(options.packageAssetStatuses ?? []).length > 0 && (
+            <MappingGrid
+              title={t('importExport.migration.configure.assetStatusMapping.title', { defaultValue: 'Asset status mapping' })}
+              description={t('importExport.migration.configure.assetStatusMapping.description', { defaultValue: 'Confirm how source status labels map to tenant asset statuses (pre-matched by label and kind).' })}
+              idPrefix="amp-config-asset-status-mapping"
+              sourceNames={(options.packageAssetStatuses ?? []).map((s) => s.name)}
+              targetOptions={assetStatusOptions}
+              mapping={assetStatusMapping}
+              onChange={setAssetStatusMapping}
+              allowClear
+              emptyMessage={t('importExport.migration.configure.assetStatusMapping.empty', { defaultValue: 'No source status labels found.' })}
+              detail={(sourceName) => {
+                const entry = (options.packageAssetStatuses ?? []).find((s) => s.name === sourceName);
+                return entry?.statusKind ? t('importExport.migration.configure.assetStatusMapping.kind', { defaultValue: 'Kind: {{kind}}', kind: entry.statusKind }) : '';
+              }}
+            />
+          )}
+          {(options.packageAssetVendorNames ?? []).length > 0 && (
+            <MappingGrid
+              title={t('importExport.migration.configure.assetVendorMapping.title', { defaultValue: 'Supplier to vendor mapping' })}
+              description={t('importExport.migration.configure.assetVendorMapping.description', { defaultValue: 'Optionally map source suppliers to existing vendors. Leave blank to auto-match or create by supplier name.' })}
+              idPrefix="amp-config-asset-vendor-mapping"
+              sourceNames={options.packageAssetVendorNames ?? []}
+              targetOptions={vendorOptions}
+              mapping={assetVendorMapping}
+              onChange={setAssetVendorMapping}
+              allowClear
+              emptyMessage={t('importExport.migration.configure.assetVendorMapping.empty', { defaultValue: 'No source suppliers found.' })}
+            />
+          )}
+        </section>
+      )}
+
+      {hasCheckouts && (options.packageCheckoutUsers ?? []).length > 0 && (
+        <section className="space-y-4 rounded-md border border-border p-4">
+          <h4 className="text-sm font-semibold text-foreground">
+            {t('importExport.migration.configure.checkouts.title', { defaultValue: 'Checkouts (MSP staff holders)' })}
+          </h4>
+          <MappingGrid
+            title={t('importExport.migration.configure.checkouts.userMappingTitle', { defaultValue: 'MSP staff user mapping' })}
+            description={t('importExport.migration.configure.checkouts.userMappingDescription', { defaultValue: 'Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).' })}
+            idPrefix="amp-config-checkout-user-mapping"
+            sourceNames={(options.packageCheckoutUsers ?? []).map((u) => u.key)}
+            targetOptions={userOptions}
+            mapping={checkoutUserMapping}
+            onChange={setCheckoutUserMapping}
+            allowClear
+            emptyMessage={t('importExport.migration.configure.checkouts.userMappingEmpty', { defaultValue: 'No MSP staff holders in staged checkouts.' })}
+            detail={(sourceKey) => {
+              const holder = (options.packageCheckoutUsers ?? []).find((u) => u.key === sourceKey);
+              return holder?.name && holder.name !== sourceKey ? holder.name : '';
+            }}
+          />
         </section>
       )}
 

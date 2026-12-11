@@ -629,3 +629,128 @@ describe('AMP products and vendor_products entities', () => {
     expect(dangling.diagnostics.some((d) => d.code === 'AMP_INVALID_REFERENCE')).toBe(true);
   });
 });
+
+describe('AMP checkouts entity validation and backward compatibility', () => {
+  const baseIds = { source_record_id: 'src-co-1', external_identifier_namespace: 'snipeit:demo' };
+  const sampleAsset = {
+    package_record_id: 'asset-1',
+    source_record_id: 'hw-1',
+    external_identifier_namespace: 'snipeit:demo',
+    name: 'Laptop 1',
+  };
+
+  function build(rows: Parameters<AmpPackageBuilder['write']>[1], formatVersion?: string) {
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(
+      sampleManifest(formatVersion ? { format_version: formatVersion } : {}),
+      rows
+    );
+    return validateAmpPackage(path);
+  }
+
+  it('validates open and closed checkouts with external identifiers and holder kinds', () => {
+    const result = build({
+      organizations: [{ package_record_id: 'org-1', source_record_id: 'c-1', external_identifier_namespace: 'snipeit:demo', name: 'Acme' }],
+      locations: [{ package_record_id: 'loc-1', source_record_id: 'l-1', external_identifier_namespace: 'snipeit:demo', organization_package_record_id: 'org-1', name: 'HQ' }],
+      contacts: [{ package_record_id: 'con-1', source_record_id: 'u-1', external_identifier_namespace: 'snipeit:demo', organization_package_record_id: 'org-1', first_name: 'Jane', last_name: 'Doe', email: 'jane@acme.example' }],
+      assets: [
+        sampleAsset,
+        { package_record_id: 'asset-2', source_record_id: 'hw-2', external_identifier_namespace: 'snipeit:demo', name: 'Dock 1' },
+      ],
+      checkouts: [
+        {
+          package_record_id: 'co-contact',
+          ...baseIds,
+          item_kind: 'asset',
+          item_package_record_id: 'asset-1',
+          holder_kind: 'contact',
+          holder_contact_package_record_id: 'con-1',
+          holder_name: 'Jane Doe',
+          quantity: 1,
+          checked_out_at: '2026-01-10T09:00:00Z',
+          expected_checkin_at: '2026-06-10T00:00:00Z',
+          checkout_note: 'New hire laptop',
+          is_open: 1,
+        },
+        {
+          package_record_id: 'co-user',
+          source_record_id: 'src-co-2',
+          external_identifier_namespace: 'snipeit:demo',
+          item_kind: 'asset',
+          item_package_record_id: 'asset-2',
+          holder_kind: 'user',
+          holder_user_email: 'tech@msp.example',
+          holder_name: 'MSP Tech',
+          checked_out_at: '2026-01-12T10:00:00Z',
+          checked_in_at: '2026-01-20T17:00:00Z',
+          checkin_note: 'Returned clean',
+          is_open: 0,
+        },
+      ],
+      external_identifiers: [
+        {
+          package_record_id: 'ext-co-1',
+          entity_type: 'checkouts',
+          entity_package_record_id: 'co-contact',
+          namespace: 'snipeit:demo',
+          value: 'open:hw-1',
+        },
+      ],
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(result.rowCounts.checkouts).toBe(2);
+  });
+
+  it('rejects invalid checkout item_kind, holder_kind, timestamps, dangling refs, and open+checked_in_at conflict', () => {
+    const result = build({
+      assets: [sampleAsset],
+      checkouts: [
+        {
+          package_record_id: 'co-bad',
+          ...baseIds,
+          item_kind: 'widget' as never,
+          item_package_record_id: 'missing-asset',
+          holder_kind: 'alien' as never,
+          checked_out_at: 'not-a-timestamp',
+          expected_checkin_at: '2026-01-01',
+          checked_in_at: '2026-01-02T00:00:00Z',
+          is_open: 1,
+          quantity: 0,
+        },
+      ],
+    });
+    expect(result.valid).toBe(false);
+    const fields = result.diagnostics.map((d) => `${d.code}:${d.field ?? ''}`);
+    expect(fields).toContain('AMP_INVALID_VALUE:item_kind');
+    expect(fields).toContain('AMP_INVALID_REFERENCE:item_package_record_id');
+    expect(fields).toContain('AMP_INVALID_VALUE:holder_kind');
+    expect(fields).toContain('AMP_INVALID_VALUE:checked_out_at');
+    expect(fields).toContain('AMP_INVALID_VALUE:expected_checkin_at');
+    expect(fields).toContain('AMP_INVALID_VALUE:checked_in_at');
+    expect(fields).toContain('AMP_INVALID_VALUE:quantity');
+  });
+
+  it('remains backward-compatible with AMP 2.0 packages lacking the checkouts table', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    delete rows.checkouts;
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.0.0' }), rows);
+    const zip = new AdmZip(path);
+    const dbPath = join(workDir, `legacy-no-checkouts-${++fileCounter}.sqlite`);
+    writeFileSync(dbPath, zip.readFile('data.sqlite')!);
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
+      DatabaseSync: new (p: string) => { exec(sql: string): void; close(): void };
+    };
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec('DROP TABLE checkouts');
+    sqlite.close();
+    zip.updateFile('data.sqlite', readFileSync(dbPath));
+    zip.writeZip(path);
+    unlinkSync(dbPath);
+
+    const result = validateAmpPackage(path);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+});

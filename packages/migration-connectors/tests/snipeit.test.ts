@@ -1,0 +1,462 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { AMP_WORKSPACE_TABLES } from '@alga-psa/migration-spec';
+import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
+import {
+  SNIPEIT_PULL_FEEDS,
+  SnipeItPullError,
+  listConnectors,
+  normalizeSnipeItApiBaseUrl,
+  pullAndProduceSnipeItAmp,
+  pullSnipeItFeeds,
+  snipeItConnector,
+  type SnipeItFeedDataset,
+} from '../src/index';
+
+const workDir = mkdtempSync(join(tmpdir(), 'amp-snipeit-test-'));
+const SECRET_TOKEN = 'snipeit-super-secret-token-never-persist-998877';
+
+afterAll(() => {
+  rmSync(workDir, { recursive: true, force: true });
+});
+
+function sampleDataset(): SnipeItFeedDataset {
+  return {
+    companies: [
+      { id: 10, name: 'Acme &amp; Co.', phone: '+1-555-0101', website: 'https://acme.example' },
+      { id: 11, name: 'Beta Corp', phone: '+1-555-0202' },
+    ],
+    locations: [
+      {
+        id: 20,
+        name: 'Acme HQ',
+        address: '100 Main St',
+        address2: 'Suite 400',
+        city: 'Austin',
+        state: 'TX',
+        zip: '78701',
+        country: 'United States',
+        company: { id: 10, name: 'Acme &amp; Co.' },
+      },
+      {
+        // Incomplete address: should emit a warning diagnostic and not block valid hardware
+        id: 21,
+        name: 'Closet B',
+        address: null,
+        city: null,
+        country: null,
+        company: { id: 10, name: 'Acme &amp; Co.' },
+      },
+    ],
+    users: [
+      {
+        id: 30,
+        first_name: 'Jane',
+        last_name: 'Doe',
+        name: 'Jane Doe',
+        username: 'jdoe',
+        email: 'jane.doe@acme.example',
+        phone: '+1-555-0199',
+        jobtitle: 'Operations Director',
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        location: { id: 20, name: 'Acme HQ' },
+        permissions: { superuser: '0' },
+      },
+      {
+        id: 31,
+        first_name: 'Alex',
+        last_name: 'Admin',
+        name: 'Alex Admin',
+        username: 'aadmin',
+        email: 'alex@msp.example',
+        permissions: { superuser: '1' },
+      },
+    ],
+    categories: [
+      { id: 40, name: 'Laptop', category_type: 'asset' },
+      { id: 41, name: 'Dock', category_type: 'asset' },
+      { id: 42, name: 'Display', category_type: 'asset' },
+    ],
+    manufacturers: [
+      { id: 50, name: 'Dell' },
+      { id: 51, name: 'LG' },
+    ],
+    models: [
+      { id: 60, name: 'Latitude 7440', category: { id: 40, name: 'Laptop' }, manufacturer: { id: 50, name: 'Dell' } },
+      { id: 61, name: 'WD22TB4 Dock', category: { id: 41, name: 'Dock' }, manufacturer: { id: 50, name: 'Dell' } },
+      { id: 62, name: 'UltraFine 32', category: { id: 42, name: 'Display' }, manufacturer: { id: 51, name: 'LG' } },
+    ],
+    statuslabels: [
+      { id: 70, name: 'Ready to Deploy', type: 'deployable' },
+      { id: 71, name: 'In Repair', type: 'pending' },
+      { id: 72, name: 'Retired', type: 'archived' },
+    ],
+    suppliers: [
+      { id: 80, name: 'CDW Corporation' },
+    ],
+    hardware: [
+      {
+        id: 100,
+        name: 'ACME-LAPTOP-01',
+        asset_tag: 'TAG-SNIPE-100',
+        serial: 'SN-LAP-100',
+        model: { id: 60, name: 'Latitude 7440' },
+        category: { id: 40, name: 'Laptop' },
+        manufacturer: { id: 50, name: 'Dell' },
+        status_label: { id: 70, name: 'Ready to Deploy', status_meta: 'deployed' },
+        supplier: { id: 80, name: 'CDW Corporation' },
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        location: { id: 20, name: 'Acme HQ' },
+        purchase_date: { date: '2025-02-10', formatted: '2025-02-10' },
+        purchase_cost: '$1,499.50',
+        order_number: 'PO-2025-100',
+        warranty_months: 36,
+        notes: 'Issued with USB-C charger &amp; sleeve',
+        assigned_to: { id: 30, name: 'Jane Doe', type: 'user', email: 'jane.doe@acme.example' },
+        last_checkout: { datetime: '2025-03-01 14:30:00', formatted: '2025-03-01 14:30' },
+        expected_checkin: { date: '2027-03-01', formatted: '2027-03-01' },
+        custom_fields: {
+          'MAC Address': { field: '_snipeit_mac_1', value: 'AA:BB:CC:11:22:33' },
+          'Cost Center': { field: '_snipeit_cc_2', value: 'ENG-42' },
+        },
+      },
+      {
+        id: 101,
+        name: 'ACME-DOCK-01',
+        asset_tag: 'TAG-SNIPE-101',
+        serial: 'SN-DOCK-101',
+        model: { id: 61, name: 'WD22TB4 Dock' },
+        category: { id: 41, name: 'Dock' },
+        manufacturer: { id: 50, name: 'Dell' },
+        status_label: { id: 70, name: 'Ready to Deploy', status_meta: 'deployed' },
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        assigned_to: { id: 100, name: 'ACME-LAPTOP-01', type: 'asset' },
+        last_checkout: { datetime: '2025-03-02 09:00:00' },
+      },
+      {
+        id: 102,
+        name: 'BOARDROOM-TV',
+        asset_tag: 'TAG-SNIPE-102',
+        serial: 'SN-DISP-102',
+        model: { id: 62, name: 'UltraFine 32' },
+        category: { id: 42, name: 'Display' },
+        manufacturer: { id: 51, name: 'LG' },
+        status_label: { id: 71, name: 'In Repair', status_meta: 'pending' },
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        assigned_to: { id: 20, name: 'Acme HQ', type: 'location' },
+        last_checkout: { datetime: '2025-04-01 08:00:00' },
+      },
+      {
+        id: 103,
+        name: 'MSP-LOANER-01',
+        asset_tag: 'TAG-SNIPE-103',
+        serial: 'SN-LOAN-103',
+        model: { id: 60, name: 'Latitude 7440' },
+        category: { id: 40, name: 'Laptop' },
+        manufacturer: { id: 50, name: 'Dell' },
+        status_label: { id: 70, name: 'Ready to Deploy', status_meta: 'deployed' },
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        assigned_to: { id: 31, name: 'Alex Admin', type: 'user', email: 'alex@msp.example', username: 'aadmin' },
+        last_checkout: { datetime: '2025-05-01 11:15:00' },
+        expected_checkin: { date: '2026-12-31' },
+      },
+    ],
+    activity: [
+      // Earlier closed stay for asset 100 (F099)
+      {
+        id: 900,
+        action_type: 'checkout',
+        action_date: { datetime: '2025-02-12 09:00:00' },
+        note: 'Initial imaging checkout',
+        item: { id: 100, name: 'ACME-LAPTOP-01', type: 'asset' },
+        target: { id: 31, name: 'Alex Admin', type: 'user', email: 'alex@msp.example' },
+      },
+      {
+        id: 901,
+        action_type: 'checkin from',
+        action_date: { datetime: '2025-02-14 17:00:00' },
+        note: 'Imaging finished',
+        item: { id: 100, name: 'ACME-LAPTOP-01', type: 'asset' },
+        target: { id: 31, name: 'Alex Admin', type: 'user', email: 'alex@msp.example' },
+      },
+      // Active checkout activity matching open checkout for asset 100
+      {
+        id: 902,
+        action_type: 'checkout',
+        action_date: { datetime: '2025-03-01 14:30:00' },
+        note: 'Handed to Jane at onboarding',
+        item: { id: 100, name: 'ACME-LAPTOP-01', type: 'asset' },
+        target: { id: 30, name: 'Jane Doe', type: 'user', email: 'jane.doe@acme.example' },
+      },
+    ],
+  };
+}
+
+function createMockSnipeItFetch(dataset: SnipeItFeedDataset, calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }>): typeof fetch {
+  const mapPathToRows = (pathname: string): unknown[] => {
+    if (pathname.endsWith('/api/v1/companies')) return dataset.companies;
+    if (pathname.endsWith('/api/v1/locations')) return dataset.locations;
+    if (pathname.endsWith('/api/v1/users')) return dataset.users;
+    if (pathname.endsWith('/api/v1/categories')) return dataset.categories;
+    if (pathname.endsWith('/api/v1/manufacturers')) return dataset.manufacturers;
+    if (pathname.endsWith('/api/v1/models')) return dataset.models;
+    if (pathname.endsWith('/api/v1/statuslabels')) return dataset.statuslabels;
+    if (pathname.endsWith('/api/v1/suppliers')) return dataset.suppliers;
+    if (pathname.endsWith('/api/v1/hardware')) return dataset.hardware;
+    if (pathname.endsWith('/api/v1/reports/activity')) return dataset.activity;
+    return [];
+  };
+
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const url = new URL(rawUrl);
+    const headers = new Headers(init?.headers);
+    calls.push({
+      url: rawUrl,
+      method: init?.method ?? 'GET',
+      auth: headers.get('authorization'),
+      redirect: init?.redirect,
+    });
+    const allRows = mapPathToRows(url.pathname);
+    const limit = Number(url.searchParams.get('limit') ?? '500');
+    const offset = Number(url.searchParams.get('offset') ?? '0');
+    const slice = allRows.slice(offset, offset + limit);
+    return new Response(JSON.stringify({ total: allRows.length, rows: slice }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as typeof fetch;
+}
+
+describe('Snipe-IT read-only HTTP puller', () => {
+  it('normalizes base URLs with or without /api/v1 and rejects invalid or credential-bearing URLs', () => {
+    expect(normalizeSnipeItApiBaseUrl('https://snipe.example.com/').toString()).toBe('https://snipe.example.com/api/v1/');
+    expect(normalizeSnipeItApiBaseUrl('https://snipe.example.com/api/v1').toString()).toBe('https://snipe.example.com/api/v1/');
+    expect(() => normalizeSnipeItApiBaseUrl('ftp://snipe.example.com')).toThrow(SnipeItPullError);
+    expect(() => normalizeSnipeItApiBaseUrl('https://user:pass@snipe.example.com')).toThrow(SnipeItPullError);
+  });
+
+  it('pulls all 10 part-1 endpoints with pagination, Bearer auth, GET-only, and zero token leakage', async () => {
+    const dataset = sampleDataset();
+    const calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+    const logs: string[] = [];
+    const outDir = join(workDir, 'pulled-feeds');
+
+    const result = await pullSnipeItFeeds({
+      baseUrl: 'https://snipeit.example.test',
+      apiToken: SECRET_TOKEN,
+      outDir,
+      pageSize: 2, // Forces multi-page pagination on hardware (4 rows) and activity (3 rows)
+      fetchImpl: createMockSnipeItFetch(dataset, calls),
+      log: (line) => logs.push(line),
+    });
+
+    expect(result.feeds.map((f) => f.feed)).toEqual([...SNIPEIT_PULL_FEEDS]);
+    expect(result.data.hardware).toHaveLength(4);
+    expect(result.data.activity).toHaveLength(3);
+    expect(result.feeds.find((f) => f.feed === 'hardware')?.pages).toBe(2);
+    expect(result.feeds.find((f) => f.feed === 'activity')?.pages).toBe(2);
+
+    // Every single request is a read-only GET with Bearer auth and redirect: error
+    expect(calls.length).toBeGreaterThanOrEqual(12);
+    for (const call of calls) {
+      expect(call.method).toBe('GET');
+      expect(call.auth).toBe(`Bearer ${SECRET_TOKEN}`);
+      expect(call.redirect).toBe('error');
+    }
+
+    // Activity endpoint passes item_type=asset
+    expect(calls.some((c) => c.url.includes('/api/v1/reports/activity?item_type=asset'))).toBe(true);
+
+    // Proof that SECRET_TOKEN never appears in written files, logs, or summaries
+    for (const file of readdirSync(outDir)) {
+      const content = readFileSync(join(outDir, file), 'utf8');
+      expect(content).not.toContain(SECRET_TOKEN);
+    }
+    expect(logs.join('\n')).not.toContain(SECRET_TOKEN);
+    expect(JSON.stringify(result.feeds)).not.toContain(SECRET_TOKEN);
+  });
+
+  it('handles 401/403 auth failures, redirects, and 429 rate-limit retries cleanly without leaking tokens', async () => {
+    const authFailFetch = (async () => new Response(SECRET_TOKEN, { status: 401 })) as typeof fetch;
+    await expect(
+      pullSnipeItFeeds({ baseUrl: 'https://snipeit.example.test', apiToken: SECRET_TOKEN, fetchImpl: authFailFetch })
+    ).rejects.toSatisfy((error: unknown) => {
+      return error instanceof SnipeItPullError && error.code === 'auth_failed' && !error.message.includes(SECRET_TOKEN);
+    });
+
+    const redirectFetch = (async () => new Response('', { status: 302, headers: { location: 'https://evil.test' } })) as typeof fetch;
+    await expect(
+      pullSnipeItFeeds({ baseUrl: 'https://snipeit.example.test', apiToken: SECRET_TOKEN, fetchImpl: redirectFetch })
+    ).rejects.toMatchObject({ code: 'redirect_refused' });
+
+    let attempts = 0;
+    const retryFetch = (async () => {
+      attempts += 1;
+      if (attempts === 1) return new Response('slow down', { status: 429 });
+      return new Response(JSON.stringify({ total: 0, rows: [] }), { status: 200 });
+    }) as typeof fetch;
+    const ok = await pullSnipeItFeeds({
+      baseUrl: 'https://snipeit.example.test',
+      apiToken: SECRET_TOKEN,
+      fetchImpl: retryFetch,
+      retryDelayMs: 1,
+    });
+    expect(ok.feeds).toHaveLength(10);
+    expect(attempts).toBe(11);
+  });
+});
+
+describe('Snipe-IT AMP connector', () => {
+  it('is registered in listConnectors() with source_system snipe-it', () => {
+    const connector = listConnectors().find((c) => c.descriptor.name === 'snipeit');
+    expect(connector).toBe(snipeItConnector);
+    expect(connector?.descriptor.sourceSystem).toBe('snipe-it');
+  });
+
+  it('converts pulled Snipe-IT fixtures into a valid AMP package with checkouts, custom fields, and zero workspace tables', async () => {
+    const dataset = sampleDataset();
+    const calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+    const outputPath = join(workDir, 'snipeit-fixture.amp');
+
+    const { produced } = await pullAndProduceSnipeItAmp(
+      {
+        baseUrl: 'https://snipeit.example.test',
+        apiToken: SECRET_TOKEN,
+        fetchImpl: createMockSnipeItFetch(dataset, calls),
+      },
+      {
+        outputPath,
+        namespace: 'demo-instance',
+        defaultCurrency: 'EUR',
+      },
+    );
+
+    expect(produced.manifest.source_system).toBe('snipe-it');
+    expect(produced.manifest.producer_name).toBe('snipeit');
+
+    const validation = validateAmpPackage(outputPath);
+    expect(validation.diagnostics).toEqual([]);
+    expect(validation.valid).toBe(true);
+
+    // Must never emit workspace tables (people, documents, etc.)
+    for (const wsTable of AMP_WORKSPACE_TABLES) {
+      expect(validation.rowCounts[wsTable] ?? 0).toBe(0);
+    }
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const orgs = reader.allRows('organizations');
+      expect(orgs).toHaveLength(2);
+      expect(orgs[0].name).toBe('Acme & Co.'); // HTML entity decoded
+
+      // Only complete location emitted; incomplete Closet B warned in diagnostics
+      const locs = reader.allRows('locations');
+      expect(locs).toHaveLength(1);
+      expect(locs[0]).toMatchObject({ name: 'Acme HQ', country_code: 'US', city: 'Austin' });
+      expect(produced.diagnostics.some((d) => d.code === 'SNIPEIT_LOCATION_INCOMPLETE_ADDRESS')).toBe(true);
+
+      // Client user -> contact; MSP superuser excluded from contacts
+      const contacts = reader.allRows('contacts');
+      expect(contacts).toHaveLength(1);
+      expect(contacts[0]).toMatchObject({
+        first_name: 'Jane',
+        last_name: 'Doe',
+        email: 'jane.doe@acme.example',
+        title: 'Operations Director',
+      });
+
+      const assets = reader.allRows('assets');
+      expect(assets).toHaveLength(4);
+      const laptop = assets.find((a) => a.source_record_id === '100')!;
+      expect(laptop).toMatchObject({
+        name: 'ACME-LAPTOP-01',
+        asset_tag: 'TAG-SNIPE-100',
+        serial_number: 'SN-LAP-100',
+        asset_type_name: 'Laptop',
+        manufacturer: 'Dell',
+        model: 'Latitude 7440',
+        status: 'Ready to Deploy',
+        purchase_date: '2025-02-10',
+        warranty_ends_on: '2028-02-10',
+        assignee_package_record_id: null,
+      });
+      const laptopExt = JSON.parse(String(laptop.extension_json));
+      expect(laptopExt).toMatchObject({
+        status_kind: 'deployable',
+        vendor_name: 'CDW Corporation',
+        order_number: 'PO-2025-100',
+        notes: 'Issued with USB-C charger & sleeve',
+        purchase_cost: 149950,
+        __assumed_currency: 'EUR',
+      });
+
+      const customFields = reader.allRows('custom_field_values');
+      expect(customFields).toContainEqual(
+        expect.objectContaining({
+          entity_type: 'assets',
+          entity_package_record_id: laptop.package_record_id,
+          field_name: 'MAC Address',
+          value_json: '"AA:BB:CC:11:22:33"',
+        })
+      );
+
+      // 4 open checkouts (contact, asset, location, MSP user) + 1 closed history stay from activity log
+      const checkouts = reader.allRows('checkouts');
+      expect(checkouts).toHaveLength(5);
+
+      const openLaptop = checkouts.find((c) => c.source_record_id === 'open:asset:100')!;
+      expect(openLaptop).toMatchObject({
+        item_kind: 'asset',
+        item_package_record_id: 'snipeit-asset-100',
+        holder_kind: 'contact',
+        holder_contact_package_record_id: 'snipeit-contact-30',
+        checked_out_at: '2025-03-01T14:30:00Z',
+        expected_checkin_at: '2027-03-01T00:00:00Z',
+        checked_in_at: null,
+        checkout_note: 'Handed to Jane at onboarding',
+        is_open: 1,
+      });
+
+      const openDock = checkouts.find((c) => c.source_record_id === 'open:asset:101')!;
+      expect(openDock).toMatchObject({
+        holder_kind: 'asset',
+        holder_asset_package_record_id: 'snipeit-asset-100',
+        is_open: 1,
+      });
+
+      const openDisplay = checkouts.find((c) => c.source_record_id === 'open:asset:102')!;
+      expect(openDisplay).toMatchObject({
+        holder_kind: 'location',
+        holder_location_package_record_id: 'snipeit-loc-20',
+        is_open: 1,
+      });
+
+      const openLoaner = checkouts.find((c) => c.source_record_id === 'open:asset:103')!;
+      expect(openLoaner).toMatchObject({
+        holder_kind: 'user',
+        holder_user_email: 'alex@msp.example',
+        expected_checkin_at: '2026-12-31T00:00:00Z',
+        is_open: 1,
+      });
+
+      const closedHistory = checkouts.find((c) => c.source_record_id === 'history:900')!;
+      expect(closedHistory).toMatchObject({
+        item_package_record_id: 'snipeit-asset-100',
+        checked_out_at: '2025-02-12T09:00:00Z',
+        checked_in_at: '2025-02-14T17:00:00Z',
+        checkout_note: 'Initial imaging checkout',
+        checkin_note: 'Imaging finished',
+        is_open: 0,
+      });
+
+      const extIds = reader.allRows('external_identifiers');
+      expect(extIds.some((e) => e.entity_type === 'assets' && e.value === '100')).toBe(true);
+      expect(extIds.some((e) => e.entity_type === 'checkouts' && e.value === 'open:asset:100')).toBe(true);
+    } finally {
+      reader.close();
+    }
+  });
+});

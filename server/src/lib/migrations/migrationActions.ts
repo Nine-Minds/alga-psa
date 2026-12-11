@@ -10,6 +10,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { AssetTypeField } from '@alga-psa/types';
+import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
@@ -119,11 +120,16 @@ export interface MigrationConfigurationOptions {
   ticketChoicesByBoard: Record<string, TicketBoardChoices>;
   packageCategoryNames: string[];
   assetTypes: Array<{ slug: string; name: string; isBuiltin: boolean; fields: AssetTypeField[] }>;
+  assetStatuses: Array<{ slug: string; label: string; kind: string }>;
+  vendors: Array<{ id: string; name: string }>;
   serviceTypes: Array<{ id: string; name: string }>;
-  users: Array<{ id: string; name: string }>;
+  users: Array<{ id: string; name: string; email: string | null; username: string | null }>;
   packageStatusNames: string[];
   packagePriorityNames: string[];
   packageAssetTypeNames: string[];
+  packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
+  packageAssetVendorNames: string[];
+  packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
   stagedEntityTypes: AmpEntityType[];
 }
@@ -157,14 +163,16 @@ export async function loadMigrationConfigurationOptions(
   };
 
   // Clients are picked by server search in the panel, so they are not listed here.
-  const [boards, assetTypes, serviceTypes, users, stagedTypes] = await Promise.all([
+  const [boards, assetTypes, assetStatuses, vendors, serviceTypes, users, stagedTypes] = await Promise.all([
     db.table('boards').select('board_id', 'board_name').orderBy('board_name'),
     db.table('asset_type_registry').select('slug', 'name', 'is_builtin', 'fields_schema').orderBy('name'),
+    db.table('asset_statuses').where({ is_active: true }).select('slug', 'label', 'kind').orderBy('display_order', 'asc'),
+    db.table('vendors').select('vendor_id', 'vendor_name').orderBy('vendor_name'),
     db.table('service_types').where({ is_active: true }).select('id', 'name').orderBy('name'),
     db
       .table('users')
       .where({ is_inactive: false })
-      .select('user_id', 'first_name', 'last_name')
+      .select('user_id', 'first_name', 'last_name', 'email', 'username', 'user_type')
       .orderBy(['first_name', 'last_name']),
     db
       .table('migration_staged_records')
@@ -172,11 +180,40 @@ export async function loadMigrationConfigurationOptions(
       .distinct('entity_type'),
   ]);
 
-  const [packageStatusNames, packagePriorityNames, packageAssetTypeNames, packageCategoryNames] = await Promise.all([
+  const [
+    packageStatusNames,
+    packagePriorityNames,
+    packageAssetTypeNames,
+    packageCategoryNames,
+    stagedAssetStatusRows,
+    stagedAssetVendorRows,
+    stagedCheckoutUserRows,
+  ] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
     distinctPayloadValues('assets', 'asset_type_name'),
     distinctPayloadValues('tickets', 'category_name'),
+    db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'assets' })
+      .whereRaw(`COALESCE(BTRIM(payload ->> 'status'), '') <> ''`)
+      .select(
+        knex.raw(`BTRIM(payload ->> 'status') AS status_name`),
+        knex.raw(`NULLIF(BTRIM((NULLIF(payload ->> 'extension_json', '')::jsonb) ->> 'status_kind'), '') AS status_kind`),
+      ),
+    db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'assets' })
+      .whereRaw(`COALESCE(BTRIM((NULLIF(payload ->> 'extension_json', '')::jsonb) ->> 'vendor_name'), '') <> ''`)
+      .distinct(knex.raw(`BTRIM((NULLIF(payload ->> 'extension_json', '')::jsonb) ->> 'vendor_name') AS value`))
+      .orderBy('value'),
+    db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'checkouts' })
+      .whereRaw(`payload ->> 'holder_kind' = 'user'`)
+      .whereRaw(`COALESCE(payload ->> 'is_open', '1') <> '0'`)
+      .whereRaw(`payload ->> 'checked_in_at' IS NULL`)
+      .select('payload'),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -186,6 +223,39 @@ export async function loadMigrationConfigurationOptions(
     WHERE s.tenant = ? AND s.migration_job_id = ? AND s.entity_type = 'assets'
     GROUP BY s.payload->>'asset_type_name', field.key
     ORDER BY 1, 2`, [tenant, migrationJobId]);
+
+  const assetStatusMap = new Map<string, string | null>();
+  for (const row of stagedAssetStatusRows as Array<{ status_name: string; status_kind: string | null }>) {
+    if (!row.status_name) continue;
+    if (!assetStatusMap.has(row.status_name) || (!assetStatusMap.get(row.status_name) && row.status_kind)) {
+      assetStatusMap.set(row.status_name, row.status_kind ?? null);
+    }
+  }
+  const packageAssetStatuses = [...assetStatusMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, statusKind]) => ({ name, statusKind }));
+
+  const packageAssetVendorNames = (stagedAssetVendorRows as Array<{ value: string }>)
+    .map((row) => row.value)
+    .filter(Boolean);
+
+  const checkoutUserMap = new Map<string, { key: string; email: string | null; name: string | null }>();
+  for (const row of stagedCheckoutUserRows as Array<{ payload: unknown }>) {
+    const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>;
+    const email = typeof payload.holder_user_email === 'string' && payload.holder_user_email.trim()
+      ? payload.holder_user_email.trim().toLowerCase()
+      : null;
+    const ext = typeof payload.holder_external_identifier === 'string' && payload.holder_external_identifier.trim()
+      ? payload.holder_external_identifier.trim()
+      : null;
+    const name = typeof payload.holder_name === 'string' && payload.holder_name.trim()
+      ? payload.holder_name.trim()
+      : null;
+    const key = email ?? ext ?? name;
+    if (!key || checkoutUserMap.has(key)) continue;
+    checkoutUserMap.set(key, { key, email, name });
+  }
+  const packageCheckoutUsers = [...checkoutUserMap.values()].sort((a, b) => a.key.localeCompare(b.key));
 
   return {
     boards: boards.map((row) => ({ id: row.board_id, name: row.board_name })),
@@ -197,14 +267,30 @@ export async function loadMigrationConfigurationOptions(
       isBuiltin: Boolean(row.is_builtin),
       fields: (typeof row.fields_schema === 'string' ? JSON.parse(row.fields_schema) : row.fields_schema ?? []) as AssetTypeField[],
     })),
-    serviceTypes: serviceTypes.map((row) => ({ id: row.id, name: row.name })),
-    users: users.map((row) => ({
-      id: row.user_id,
-      name: [row.first_name, row.last_name].filter(Boolean).join(' '),
+    assetStatuses: assetStatuses.map((row: { slug: string; label: string; kind: string }) => ({
+      slug: row.slug,
+      label: row.label,
+      kind: row.kind,
     })),
+    vendors: vendors.map((row: { vendor_id: string; vendor_name: string }) => ({
+      id: row.vendor_id,
+      name: row.vendor_name,
+    })),
+    serviceTypes: serviceTypes.map((row) => ({ id: row.id, name: row.name })),
+    users: users
+      .filter((row: { user_type?: string | null }) => !row.user_type || isLicensedUserType(row.user_type))
+      .map((row: { user_id: string; first_name?: string | null; last_name?: string | null; email?: string | null; username?: string | null }) => ({
+        id: row.user_id,
+        name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username || row.email || 'User',
+        email: row.email ?? null,
+        username: row.username ?? null,
+      })),
     packageStatusNames,
     packagePriorityNames,
     packageAssetTypeNames,
+    packageAssetStatuses,
+    packageAssetVendorNames,
+    packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({
       assetTypeName: row.assetTypeName,
       fieldName: row.fieldName,

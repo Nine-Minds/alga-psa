@@ -61,12 +61,15 @@ async function runConnector(task) {
     ? connectors.connectwisePsaCsvConnector
     : task.connector === 'mspmanager-odata'
       ? connectors.mspManagerODataConnector
-      : null;
+      : task.connector === 'snipeit'
+        ? connectors.snipeItConnector
+        : null;
   if (!connector) throw new Error(`No connector named ${String(task.connector)}`);
   const produced = await connector.produce({
     inputDir: task.inputDir,
     outputPath: task.outputPath,
     namespace: task.namespace,
+    ...(task.defaultCurrency ? { defaultCurrency: task.defaultCurrency } : {}),
   });
   return notes(produced.diagnostics);
 }

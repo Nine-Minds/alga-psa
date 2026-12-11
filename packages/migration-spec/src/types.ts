@@ -142,6 +142,32 @@ export interface AmpVendorProductRecord extends AmpEntityRecordBase {
   is_preferred?: number | null;
 }
 
+export const AMP_CHECKOUT_ITEM_KINDS = ['asset', 'license', 'product'] as const;
+export type AmpCheckoutItemKind = (typeof AMP_CHECKOUT_ITEM_KINDS)[number];
+
+export const AMP_CHECKOUT_HOLDER_KINDS = ['contact', 'user', 'location', 'asset', 'client'] as const;
+export type AmpCheckoutHolderKind = (typeof AMP_CHECKOUT_HOLDER_KINDS)[number];
+
+export interface AmpCheckoutRecord extends AmpEntityRecordBase {
+  item_kind: AmpCheckoutItemKind;
+  item_package_record_id: string;
+  holder_kind: AmpCheckoutHolderKind;
+  holder_contact_package_record_id?: string | null;
+  holder_location_package_record_id?: string | null;
+  holder_asset_package_record_id?: string | null;
+  holder_organization_package_record_id?: string | null;
+  holder_user_email?: string | null;
+  holder_external_identifier?: string | null;
+  holder_name?: string | null;
+  quantity?: number | null;
+  checked_out_at: string;
+  expected_checkin_at?: string | null;
+  checked_in_at?: string | null;
+  checkout_note?: string | null;
+  checkin_note?: string | null;
+  is_open?: number | null;
+}
+
 export interface AmpExternalIdentifierRecord {
   package_record_id: string;
   entity_type: AmpEntityType;
@@ -200,6 +226,7 @@ export type AmpEntityRecordMap = Record<AmpWorkspaceEntity, AmpEntityRecordBase 
   assets: AmpAssetRecord;
   products: AmpProductRecord;
   vendor_products: AmpVendorProductRecord;
+  checkouts: AmpCheckoutRecord;
 }
 
 export type AmpEntityRecord = AmpEntityRecordMap[AmpEntityType];

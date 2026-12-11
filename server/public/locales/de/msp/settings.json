@@ -2693,7 +2693,17 @@
         "stagedRecordNotFound": "Bereitgestellter Migrationsdatensatz wurde nicht gefunden.",
         "invalidConflictResolution": "Ungültige Konfliktlösung.",
         "conflictResolutionState": "Konfliktlösungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
-        "fieldOverrideState": "Feldüberschreibungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist."
+        "fieldOverrideState": "Feldüberschreibungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
+        "snipeItFilesInvalid": "Wählen Sie nicht-leere Snipe-IT-JSON-Exportdateien (einschließlich hardware.json).",
+        "snipeItFeedMissing": "Fehlende erforderliche Snipe-IT-Feeds: {{files}}.",
+        "snipeItFeedDuplicate": "Doppelte Snipe-IT-Feeds: {{files}}. Wählen Sie nur eine Datei pro Feed.",
+        "snipeItFeedUnknown": "Nicht erkannte Snipe-IT-Dateien: {{files}}. Verwenden Sie nur die dokumentierten Snipe-IT-JSON-Dateinamen.",
+        "snipeItUrlInvalid": "Geben Sie eine gültige Snipe-IT-Basis-URL mit http:// oder https:// ohne eingebettete Zugangsdaten ein.",
+        "snipeItUrlUnsafe": "Diese Snipe-IT-URL ist nicht öffentlich erreichbar oder hat eine Weiterleitung versucht. Verwenden Sie die kanonische öffentliche Snipe-IT-URL.",
+        "snipeItTokenMissing": "Geben Sie ein Snipe-IT-API-Token zum Abrufen der Daten ein.",
+        "snipeItAuthFailed": "Snipe-IT hat das API-Token abgelehnt. Überprüfen Sie das Token und seine Leseberechtigungen.",
+        "snipeItRateLimited": "Snipe-IT hat die Abrufanfrage gedrosselt. Warten Sie einen Moment und versuchen Sie es erneut.",
+        "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -2977,7 +2987,24 @@
         },
         "saved": "Konfiguration gespeichert. Führen Sie die Vorprüfung aus, um sie anhand der bereitgestellten Datensätze zu validieren.",
         "saving": "Wird gespeichert…",
-        "save": "Konfiguration speichern"
+        "save": "Konfiguration speichern",
+        "assetStatusMapping": {
+          "title": "Asset-Statuszuordnung",
+          "description": "Bestätigen Sie, wie Quell-Statusbezeichnungen den Mandanten-Asset-Status zugeordnet werden (nach Bezeichnung und Typ vorab zugeordnet).",
+          "empty": "Keine Quell-Statusbezeichnungen gefunden.",
+          "kind": "Typ: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Lieferanten-Zuordnung",
+          "description": "Ordnen Sie Quell-Lieferanten optional bestehenden Lieferanten zu. Leer lassen für automatische Zuordnung oder Anlage nach Namen.",
+          "empty": "Keine Quell-Lieferanten gefunden."
+        },
+        "checkouts": {
+          "title": "Ausgaben (MSP-Mitarbeiter)",
+          "userMappingTitle": "MSP-Benutzerzuordnung",
+          "userMappingDescription": "Bestätigen Sie, welcher aktive MSP-Benutzer die jeweiligen Mitarbeiterausgaben hält (nach Möglichkeit automatisch per E-Mail zugeordnet).",
+          "userMappingEmpty": "Keine MSP-Mitarbeiter in den bereitgestellten Ausgaben."
+        }
       },
       "home": {
         "title": "Migrationen",
@@ -3208,7 +3235,8 @@
         "service_policy_settings": "Servicerichtlinieneinstellungen",
         "service_policy_alerts": "Servicerichtlinienwarnungen",
         "service_categories": "Servicekategorien",
-        "document_folder_rules": "Dokumentordnerregeln"
+        "document_folder_rules": "Dokumentordnerregeln",
+        "checkouts": "Ausgaben"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3281,6 +3309,19 @@
         "checksumMismatch": "Das gespeicherte Paket hat sich nach der Prüfung verändert, daher wurde nichts bereitgestellt. Laden Sie es erneut hoch.",
         "stagingFailed": "Das geprüfte Paket konnte nicht bereitgestellt werden. Bitte versuchen Sie es erneut.",
         "unknown": "Dieser Import konnte nicht vorbereitet werden."
+      },
+      "snipeIt": {
+        "instructions": "Verbinden Sie sich schreibgeschützt mit der Snipe-IT-API, um Unternehmen, Standorte, Benutzer, Kategorien, Hersteller, Modelle, Statusbezeichnungen, Lieferanten, Hardware mit benutzerdefinierten Feldern, offene Ausgaben und den Ausgabeverlauf abzurufen — oder laden Sie mit alga-migrate snipeit pull gespeicherte JSON-Dateien hoch.",
+        "modeLabel": "Importmethode",
+        "modeApi": "Mit Snipe-IT-API verbinden (schreibgeschützt)",
+        "modeFiles": "Abgerufene Snipe-IT-JSON-Dateien hochladen",
+        "baseUrlLabel": "Snipe-IT-Basis-URL",
+        "apiTokenLabel": "API-Token",
+        "tokenSecurityHint": "Wird einmalig für schreibgeschützte GET-Anfragen bei diesem Abruf verwendet. Wird niemals gespeichert, protokolliert oder im Migrationspaket abgelegt.",
+        "accountHelp": "Behalten Sie bei erneuten Importen derselben Snipe-IT-Instanz denselben Schlüssel bei, damit abgeglichene Assets ihre Quellidentität behalten.",
+        "omissions": "Hardware wird vor dem Schreiben mit vorhandenen RMM-synchronisierten Geräten abgeglichen. Lizenzen, Zubehör, Verbrauchsmaterialien und Komponenten werden separat importiert.",
+        "pulling": "Abruf von Snipe-IT…",
+        "connectSubmit": "Abrufen & Import starten"
       }
     },
     "jobDetails": {
