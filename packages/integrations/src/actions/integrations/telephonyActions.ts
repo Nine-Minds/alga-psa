@@ -29,10 +29,10 @@ export interface TelephonyProviderCard {
   autoCreateTickets: boolean;
   /**
    * Which kinds of call the automatic ticket is for
-   * ('answered_incoming' | 'missed' | 'outgoing'). null means every matched
-   * call, which is what the toggle alone has always meant.
+   * ('answered_incoming' | 'missed' | 'outgoing'). null (or absent) means
+   * every matched call, which is what the toggle alone has always meant.
    */
-  autoTicketDirections: string[] | null;
+  autoTicketDirections?: string[] | null;
   subscriptionId: string | null;
   subscriptionExpiresAt: string | null;
   lastError: string | null;
@@ -690,7 +690,7 @@ export interface ThreecxCardState {
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
   /** Which calls the automatic ticket is for; null means every matched call. */
-  autoTicketDirections: string[] | null;
+  autoTicketDirections?: string[] | null;
   keyLastFour: string | null;
   keyRotatedAt: string | null;
   templateVersion: number;
@@ -1043,7 +1043,7 @@ export interface YeastarCardState {
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
   /** Which calls the automatic ticket is for; null means every matched call. */
-  autoTicketDirections: string[] | null;
+  autoTicketDirections?: string[] | null;
   /** The URL the admin pastes into the PBX's Webhook Event Push. */
   webhookUrl: string;
   hasWebhookSecret: boolean;
