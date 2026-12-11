@@ -1,18 +1,9 @@
 import crypto from 'node:crypto';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('@alga-psa/telephony', () => ({
-  // The real normalizer is exercised by the telephony core's own suite; here
-  // it only has to be deterministic so the mapping assertions stay readable.
-  normalizeToE164: (value: string | null | undefined) => {
-    if (typeof value !== 'string') return null;
-    const digits = value.replace(/[^\d]/g, '');
-    if (digits.length === 10) return `+1${digits}`;
-    if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
-    return value.startsWith('+') ? value : null;
-  },
-}));
-
+// The mapper reads numbers through readYeastarNumber, which is the real
+// libphonenumber-backed reading (its own cases live in numbers.test.ts), so
+// nothing is stubbed here.
 import {
   mapYeastarCallEnd,
   mapYeastarCallState,

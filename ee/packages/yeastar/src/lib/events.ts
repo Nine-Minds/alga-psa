@@ -1,10 +1,10 @@
-import { normalizeToE164 } from '@alga-psa/telephony';
 import type { CallDirection, CanonicalCallRecord } from '@alga-psa/telephony/types';
 import {
   userForExtension,
   YEASTAR_PROVIDER,
   type YeastarExtensionMapHolder,
 } from './extensionMap';
+import { readYeastarNumber } from './numbers';
 import { verifyYeastarSignature, yeastarSignature } from './signature';
 
 export { verifyYeastarSignature, yeastarSignature };
@@ -145,7 +145,7 @@ export function mapYeastarCallEnd(
   const to = text(msg.call_to);
   const defaultCountryCode = ctx.defaultCountryCode ?? null;
   const party = (raw: string | null) =>
-    raw ? { raw, e164: normalizeToE164(raw, { defaultCountryCode }) } : undefined;
+    raw ? { raw, e164: readYeastarNumber(raw, defaultCountryCode) } : undefined;
 
   const startedAt = parseYeastarTimestamp(msg.time_start);
   const callDuration = num(msg.call_duration) ?? 0;
