@@ -342,7 +342,8 @@ describe('the ConnectWise puller', () => {
     const configurations = (await readFile(join(directory, 'configurations.csv'), 'utf8')).trim().split('\n');
     expect(configurations[1]).toContain('2024-02-02');
     expect(configurations[1]).not.toContain('2024-02-02T');
-    expect(produced.diagnostics.filter((diagnostic) => diagnostic.code.startsWith('CW_INVALID'))).toEqual([]);
+    expect(produced.diagnostics?.filter((diagnostic) => diagnostic.code.startsWith('CW_INVALID')))
+      .toEqual([]);
   });
 
   it('reads in keyset batches and checkpoints the key it reached', async () => {
