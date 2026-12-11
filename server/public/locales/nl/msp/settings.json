@@ -3322,7 +3322,8 @@
           "whatYouNeed": "Wat u nodig hebt",
           "permission": {
             "generic": "Een account op de bron dat de gegevens via de API mag lezen.",
-            "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft."
+            "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft.",
+            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat."
           },
           "addresses": "De bron moet verbindingen vanaf deze adressen aanvaarden:",
           "addressesNote": "Dit zijn de adressen waarvan imports op dit moment vertrekken. Ze kunnen veranderen nadat deze installatie is bijgewerkt; wordt een kopie geweigerd, sta dan het adres toe dat in de melding staat en probeer het opnieuw.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "Van een MSP Manager-gebruiker met een rol die via de openbare API gegevens mag lezen. Vul deze sleutel in, of een gebruikersnaam en wachtwoord.",
             "username": "Gebruikersnaam",
             "password": "Wachtwoord"
+          },
+          "connectwise": {
+            "host": "Serveradres",
+            "hostHelp": "De hostnaam van de SQL Server-instantie waarop de ConnectWise-database staat.",
+            "port": "Poort",
+            "database": "Databasenaam",
+            "databaseHelp": "De ConnectWise Manage-database, meestal cwwebapp_<bedrijf>.",
+            "username": "Aanmeldnaam",
+            "password": "Wachtwoord",
+            "encryption": "Versleuteling",
+            "encryptionHelp": "Instanties in de cloud vereisen „Strikt”; kies „Onderhandeld” alleen als strikt wordt geweigerd.",
+            "encryptionStrict": "Strikt (TDS 8.0)",
+            "encryptionMandatory": "Onderhandeld",
+            "trustServerCertificate": "Een certificaat aanvaarden dat deze server niet kan aantonen",
+            "trustServerCertificateHelp": "Laat dit uit, tenzij de database een certificaat gebruikt dat geen autoriteit heeft ondertekend. De verbinding blijft in beide gevallen versleuteld, maar een niet-gecontroleerd certificaat toont niet aan welke server antwoordde."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Nooit",
           "inUse": "Een import gebruikt deze verbinding."
-        }
+        },
+        "trustedCertificate": "Deze verbinding aanvaardt een certificaat waarvan de bron niet kan aantonen dat het haar eigen is. De gegevens blijven versleuteld onderweg, maar niets bevestigt welke server antwoordde."
       }
     },
     "jobDetails": {

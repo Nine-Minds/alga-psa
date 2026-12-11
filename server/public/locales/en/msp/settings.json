@@ -3322,7 +3322,8 @@
           "whatYouNeed": "What you need",
           "permission": {
             "generic": "An account at the source that is allowed to read its data through its API.",
-            "mspmanager-odata": "An MSP Manager account whose role has the “Read data via Public API” permission."
+            "mspmanager-odata": "An MSP Manager account whose role has the “Read data via Public API” permission.",
+            "connectwise-psa-csv": "A SQL Server login that may read the ConnectWise database, and a firewall rule that lets this installation reach it."
           },
           "addresses": "The source must accept connections from these addresses:",
           "addressesNote": "These are the addresses imports leave from at the moment. They can change after this installation is updated, so if a copy is refused, allow the address the failure names and try again.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "From an MSP Manager user whose role may read data through the public API. Enter this, or a user name and password.",
             "username": "User name",
             "password": "Password"
+          },
+          "connectwise": {
+            "host": "Server address",
+            "hostHelp": "The host name of the SQL Server instance that holds the ConnectWise database.",
+            "port": "Port",
+            "database": "Database name",
+            "databaseHelp": "The ConnectWise Manage database, usually cwwebapp_<company>.",
+            "username": "Login name",
+            "password": "Password",
+            "encryption": "Encryption",
+            "encryptionHelp": "Cloud-hosted instances need strict; choose negotiated only if strict is refused.",
+            "encryptionStrict": "Strict (TDS 8.0)",
+            "encryptionMandatory": "Negotiated",
+            "trustServerCertificate": "Accept a certificate this server cannot prove",
+            "trustServerCertificateHelp": "Leave this off unless the database uses a certificate no authority signed. The connection stays encrypted either way, but an unverified certificate cannot prove which server answered."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Never",
           "inUse": "An import is using this connection."
-        }
+        },
+        "trustedCertificate": "This connection accepts a certificate the source cannot prove is its own. The data is still encrypted in transit, but nothing confirms which server answered."
       }
     },
     "jobDetails": {

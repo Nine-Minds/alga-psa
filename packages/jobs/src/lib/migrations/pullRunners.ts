@@ -59,3 +59,60 @@ export async function livePullRunnerAddresses(knex: Knex): Promise<string[]> {
     .select('address');
   return [...new Set(rows.map((row: { address: string }) => String(row.address)))].sort();
 }
+
+/** How often a live runner refreshes its row and re-checks its address. */
+export const PULL_RUNNER_HEARTBEAT_MS = 5 * 60 * 1000;
+
+export interface PullRunnerHeartbeatOptions {
+  /** An admin connection: this table is the deployment's, not a tenant's. */
+  connection: () => Promise<Knex>;
+  runnerKind: PullRunnerRegistration['runnerKind'];
+  /** Defaults to the pod or host name, which is what an operator recognises. */
+  runnerId?: string;
+  /** Injected by tests; the default asks the configured echo endpoint. */
+  lookupAddress?: () => Promise<string | null>;
+  intervalMs?: number;
+  onError?: (error: unknown) => void;
+}
+
+/**
+ * Publish this process's outbound address for as long as it lives (FR34).
+ *
+ * Every process that can run a pull does this, and only those: the dialog shows
+ * what the *runners* report, never the web server's address, because in
+ * Enterprise they are different machines and the customer would allow the wrong
+ * one. The row expires on its own, so a worker that is replaced stops being
+ * advertised without anything having to notice it went.
+ */
+export function startPullRunnerHeartbeat(options: PullRunnerHeartbeatOptions): { stop: () => Promise<void> } {
+  const runnerId = options.runnerId ?? `${options.runnerKind}:${process.env.HOSTNAME ?? process.pid}`;
+  const interval = options.intervalMs ?? PULL_RUNNER_HEARTBEAT_MS;
+  let stopped = false;
+
+  const beat = async (): Promise<void> => {
+    if (stopped) return;
+    const address = options.lookupAddress ? await options.lookupAddress() : null;
+    const knex = await options.connection();
+    await recordPullRunner(knex, { runnerId, runnerKind: options.runnerKind, address });
+  };
+
+  const run = () => {
+    void beat().catch((error: unknown) => options.onError?.(error));
+  };
+
+  run();
+  const timer = setInterval(run, interval);
+  timer.unref?.();
+
+  return {
+    stop: async () => {
+      stopped = true;
+      clearInterval(timer);
+      // A clean shutdown takes its address out of the dialog at once, rather
+      // than leaving the operator allowlisting an address nothing uses.
+      await options.connection()
+        .then((knex) => removePullRunner(knex, runnerId))
+        .catch(() => undefined);
+    },
+  };
+}

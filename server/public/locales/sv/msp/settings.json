@@ -3322,7 +3322,8 @@
           "whatYouNeed": "Det här behövs",
           "permission": {
             "generic": "Ett konto i källan som får läsa dess data via dess API.",
-            "mspmanager-odata": "Ett MSP Manager-konto vars roll har behörigheten ”Read data via Public API”."
+            "mspmanager-odata": "Ett MSP Manager-konto vars roll har behörigheten ”Read data via Public API”.",
+            "connectwise-psa-csv": "En SQL Server-inloggning som får läsa ConnectWise-databasen, och en brandväggsregel som släpper fram den här installationen."
           },
           "addresses": "Källan måste ta emot anslutningar från de här adresserna:",
           "addressesNote": "Det är adresserna som importer utgår från just nu. De kan ändras när installationen uppdateras; om en kopiering nekas, tillåt adressen som felet anger och försök igen.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "Från en MSP Manager-användare vars roll får läsa data via det publika API:et. Ange nyckeln, eller ett användarnamn och ett lösenord.",
             "username": "Användarnamn",
             "password": "Lösenord"
+          },
+          "connectwise": {
+            "host": "Serveradress",
+            "hostHelp": "Värdnamnet för den SQL Server-instans som innehåller ConnectWise-databasen.",
+            "port": "Port",
+            "database": "Databasnamn",
+            "databaseHelp": "ConnectWise Manage-databasen, vanligen cwwebapp_<företag>.",
+            "username": "Inloggningsnamn",
+            "password": "Lösenord",
+            "encryption": "Kryptering",
+            "encryptionHelp": "Molndrivna instanser kräver ”Strikt”; välj ”Förhandlad” bara om strikt nekas.",
+            "encryptionStrict": "Strikt (TDS 8.0)",
+            "encryptionMandatory": "Förhandlad",
+            "trustServerCertificate": "Godta ett certifikat som servern inte kan styrka",
+            "trustServerCertificateHelp": "Låt detta vara av, om inte databasen använder ett certifikat som ingen utfärdare har signerat. Anslutningen är krypterad i båda fallen, men ett overifierat certifikat visar inte vilken server som svarade."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Aldrig",
           "inUse": "En import använder den här anslutningen."
-        }
+        },
+        "trustedCertificate": "Den här anslutningen godtar ett certifikat som källan inte kan styrka är dess eget. Data är fortfarande krypterad under överföringen, men inget bekräftar vilken server som svarade."
       }
     },
     "jobDetails": {

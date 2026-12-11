@@ -190,6 +190,68 @@ export function safeProxyHost(url: string): string {
 }
 
 /**
+ * Ask an endpoint outside the deployment what address this process's traffic
+ * appears to come from (FR34).
+ *
+ * A pod cannot see its own NAT address from the inside, and a request to our
+ * own hosted site would hairpin inside the cluster and report the wrong thing —
+ * which is why the endpoint is a deployment setting rather than a constant. The
+ * lookup is held to the same outbound policy as a pull, including the proxy:
+ * the address that matters is the one a *pull* would leave from, so it must be
+ * measured the way a pull travels.
+ */
+export async function lookupOutboundAddress(
+  echoUrl: string,
+  policy: PullOutboundPolicy = {},
+  deps: { request?: PullRequestFn; lookup?: LookupFn; timeoutMs?: number } = {},
+): Promise<string | null> {
+  const request = deps.request ?? pullOutboundRequest;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? 10_000);
+  timer.unref?.();
+  try {
+    const target = await resolvePullTarget(echoUrl, policy, deps.lookup);
+    const response = await request({
+      ...target,
+      signal: controller.signal,
+      method: 'GET',
+      headers: { accept: 'text/plain, application/json' },
+      policy,
+    });
+    if (response.status < 200 || response.status >= 300) {
+      response.destroy?.();
+      return null;
+    }
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of response.body) {
+      total += chunk.byteLength;
+      // An echo endpoint answers with an address. Anything larger is not one.
+      if (total > 4096) {
+        response.destroy?.();
+        return null;
+      }
+      chunks.push(Buffer.from(chunk));
+    }
+    return firstAddressIn(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    // A deployment whose echo endpoint is unreachable shows no address rather
+    // than a wrong one; the dialog says so plainly.
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The first IP address in a plain-text or JSON answer, or null. */
+export function firstAddressIn(body: string): string | null {
+  const text = body.trim();
+  if (isIP(text)) return text;
+  const match = /\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b/i.exec(text);
+  return match && isIP(match[0]) ? match[0] : null;
+}
+
+/**
  * A `CONNECT` tunnel for a protocol undici cannot speak: the SQL driver is
  * handed the socket and negotiates TLS inside it (FR34e). The tunnel request
  * itself is plain text inside the deployment, which is why the proxy password

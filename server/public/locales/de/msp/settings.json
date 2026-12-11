@@ -3322,7 +3322,8 @@
           "whatYouNeed": "Was Sie benötigen",
           "permission": {
             "generic": "Ein Konto im Quellsystem, das dessen Daten über die API lesen darf.",
-            "mspmanager-odata": "Ein MSP-Manager-Konto, dessen Rolle das Recht „Read data via Public API“ besitzt."
+            "mspmanager-odata": "Ein MSP-Manager-Konto, dessen Rolle das Recht „Read data via Public API“ besitzt.",
+            "connectwise-psa-csv": "Eine SQL-Server-Anmeldung, die die ConnectWise-Datenbank lesen darf, und eine Firewallregel, die diese Installation dorthin lässt."
           },
           "addresses": "Das Quellsystem muss Verbindungen von diesen Adressen annehmen:",
           "addressesNote": "Das sind die Adressen, von denen Importe derzeit ausgehen. Sie können sich nach einer Aktualisierung dieser Installation ändern; wird ein Kopiervorgang abgewiesen, geben Sie die in der Meldung genannte Adresse frei und versuchen es erneut.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "Von einem MSP-Manager-Benutzer, dessen Rolle Daten über die öffentliche API lesen darf. Geben Sie entweder diesen Schlüssel oder Benutzername und Kennwort an.",
             "username": "Benutzername",
             "password": "Kennwort"
+          },
+          "connectwise": {
+            "host": "Serveradresse",
+            "hostHelp": "Der Hostname der SQL-Server-Instanz, auf der die ConnectWise-Datenbank liegt.",
+            "port": "Port",
+            "database": "Datenbankname",
+            "databaseHelp": "Die ConnectWise-Manage-Datenbank, meist cwwebapp_<Firma>.",
+            "username": "Anmeldename",
+            "password": "Kennwort",
+            "encryption": "Verschlüsselung",
+            "encryptionHelp": "Cloud-Instanzen benötigen „Streng“; wählen Sie „Verhandelt“ nur, wenn „Streng“ abgelehnt wird.",
+            "encryptionStrict": "Streng (TDS 8.0)",
+            "encryptionMandatory": "Verhandelt",
+            "trustServerCertificate": "Zertifikat akzeptieren, das dieser Server nicht nachweisen kann",
+            "trustServerCertificateHelp": "Lassen Sie dies aus, sofern die Datenbank kein Zertifikat ohne Signatur einer Zertifizierungsstelle verwendet. Die Verbindung bleibt in beiden Fällen verschlüsselt, ein nicht verifiziertes Zertifikat kann jedoch nicht belegen, welcher Server geantwortet hat."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Nie",
           "inUse": "Ein Import verwendet diese Verbindung."
-        }
+        },
+        "trustedCertificate": "Diese Verbindung akzeptiert ein Zertifikat, dessen Zugehörigkeit das Quellsystem nicht nachweisen kann. Die Daten sind weiterhin verschlüsselt unterwegs, es ist aber nicht bestätigt, welcher Server geantwortet hat."
       }
     },
     "jobDetails": {

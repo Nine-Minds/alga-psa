@@ -423,3 +423,64 @@ first, in their own commit:
   `src/test/unit/settings/` (19 files, 180 tests), `src/test/unit/i18n/` plus
   `themeContract` (17 files, 226 tests), `generate-pseudo-locales.cjs`,
   `validate-translations.cjs`, `tools/i18n/audit-all.cjs`.
+
+## C05 as built (2026-12-11)
+
+**The driver, checked before anything was written on top of it (the plan's
+"must be checked first"):** `tedious@19.2.2`, verified in the installed
+package, not from memory —
+
+- `options.encrypt: 'strict'` exists and establishes TLS *before* the prelogin
+  (`connection.js:1261`), which is what TDS 8.0 means and what Azure-hosted
+  SQL Server requires.
+- `options.connector` takes a function returning a socket
+  (`connection.js:554`), so the address pinning and the `CONNECT` tunnel both
+  ride on it and the driver never resolves the host itself.
+- `options.readOnlyIntent` exists (`connection.js:732`) and rows arrive as
+  `row` events, with row collection off, so nothing accumulates.
+- No `gypfile`, no native dependency: it bundles into the worker like any other
+  JavaScript.
+- **Why 19 and not 20:** tedious 20 declares `engines.node >= 22`. The worker
+  image is node:22 and the server image newer, but local development is on
+  Node 20 and the test runners there would be on unsupported ground. 19.2.2
+  declares `>= 18.17` and has every capability above.
+
+- **`src/sql.ts`** keeps the three promises in one place: read-only intent plus
+  `READ UNCOMMITTED`, keyset batching (`readKeysetBatches`, which refuses to
+  loop when the key does not advance), and the address decision shared with the
+  HTTP client. `pullSqlDriverConfig` is exported separately so the encryption
+  choices can be asserted without a server — that is how T022 is tested here.
+- **Deployment settings are environment variables**, read per attempt, like
+  `STORAGE_DEFAULT_PROVIDER` and `EDITION`:
+  `MIGRATION_PULL_ALLOW_PRIVATE_ADDRESSES`, `MIGRATION_PULL_OUTBOUND_ADDRESSES`
+  (the manual list, which replaces the lookup), `MIGRATION_PULL_ADDRESS_ECHO_URL`,
+  `MIGRATION_PULL_PROXY_URL` and `MIGRATION_PULL_PROXY_USERNAME`. The proxy
+  password is a *deployment* secret (`migration_pull_proxy_password`), never a
+  setting and never a tenant's.
+- **The address helper** is a heartbeat table plus a reporter that both hosts
+  start: the Temporal worker in Enterprise (beside the native registration) and
+  the server in Community (only when it is not an Enterprise host, where the
+  server never executes the pull). A runner with no echo endpoint still
+  registers, with no address, and the dialog says it does not know rather than
+  showing a guess.
+- **ConnectWise statements.** Constants, with only bound parameters varying,
+  carrying the four corrections from the proven manual export (`NULLIF(contact,
+  0)`, the description from the first problem note by `OUTER APPLY`, UTC
+  ISO-8601, the internal-analysis flag). Notes are selected by their *ticket's*
+  membership, so a filtered pull stays referentially closed.
+  **Open risk, deliberately surfaced rather than hidden:** the physical column
+  names come from that export and cannot be confirmed without a real database.
+  `check` therefore runs every statement once, for one row, before the review
+  step, so a name this schema spells differently is reported as an unreadable
+  table while the operator is still choosing options — not half way through a
+  copy. The acceptance pull in the plan's operator actions is what confirms them.
+- **No SQL Server container.** None is provisioned for this card, so T020–T022
+  fake the session *below* the statements: the SQL sent is the shipped constant,
+  the keyset loop is the shipped one, and the output is converted by the
+  unmodified `connectwise-psa-csv` connector. T025 runs a real `CONNECT` proxy
+  in-process — tunnel, 407, 403, dead proxy, and the product refusing a private
+  destination before any tunnel is requested. What is left for a container is
+  ConnectWise's own column spellings and a TDS handshake, which is the operator
+  acceptance pull.
+- Commands: `packages/migration-sources` 51 tests, `packages/jobs`
+  `pullRunners.test.ts` 10, the server migration/settings/i18n suites 993.

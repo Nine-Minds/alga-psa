@@ -37,6 +37,7 @@ import {
 // stays responsive while a large export converts.
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
+import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker
@@ -400,6 +401,10 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
         clearInterval(timer);
       }
     });
+    // This worker is where a pull leaves from, so this worker is what the
+    // Connect tab must show the operator (FR34a). Silent when no echo endpoint
+    // is configured: the tab then says it does not know the address.
+    startPullRunnerAddressReporting({ runnerKind: 'temporal-worker' });
   } catch (error) {
     logger.error('Failed to register migration pull handler', {
       error: error instanceof Error ? error.message : String(error),

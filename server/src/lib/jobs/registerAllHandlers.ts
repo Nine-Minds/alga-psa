@@ -29,6 +29,7 @@ import {
   MigrationPullJobData,
 } from '@alga-psa/jobs/handlers/migrationPullHandler';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -530,6 +531,13 @@ export async function registerAllJobHandlers(
     },
     registerOpts
   );
+  // In Community this process is the pull runner, so it is the one whose
+  // outbound address the Connect tab must show (FR34). In Enterprise the
+  // Temporal worker reports its own and this never runs, because the server
+  // never executes the pull there.
+  if (!includeEnterprise) {
+    startPullRunnerAddressReporting({ runnerKind: 'server' });
+  }
 
   // AMP migration apply handler. Retries are safe by construction: the
   // identity ledger skips every record already applied under its source key.

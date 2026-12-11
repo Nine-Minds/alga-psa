@@ -3322,7 +3322,8 @@
           "whatYouNeed": "Ce qu’il vous faut",
           "permission": {
             "generic": "Un compte sur la source autorisé à lire ses données via son API.",
-            "mspmanager-odata": "Un compte MSP Manager dont le rôle possède l’autorisation « Read data via Public API »."
+            "mspmanager-odata": "Un compte MSP Manager dont le rôle possède l’autorisation « Read data via Public API ».",
+            "connectwise-psa-csv": "Un compte SQL Server autorisé à lire la base ConnectWise, et une règle de pare-feu qui laisse cette installation l’atteindre."
           },
           "addresses": "La source doit accepter les connexions depuis ces adresses :",
           "addressesNote": "Ce sont les adresses d’où partent les imports en ce moment. Elles peuvent changer après une mise à jour de cette installation ; si une copie est refusée, autorisez l’adresse indiquée par l’échec et réessayez.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "Celle d’un utilisateur MSP Manager dont le rôle peut lire les données via l’API publique. Indiquez cette clé, ou un nom d’utilisateur et un mot de passe.",
             "username": "Nom d’utilisateur",
             "password": "Mot de passe"
+          },
+          "connectwise": {
+            "host": "Adresse du serveur",
+            "hostHelp": "Le nom d’hôte de l’instance SQL Server qui héberge la base ConnectWise.",
+            "port": "Port",
+            "database": "Nom de la base",
+            "databaseHelp": "La base ConnectWise Manage, en général cwwebapp_<société>.",
+            "username": "Nom de connexion",
+            "password": "Mot de passe",
+            "encryption": "Chiffrement",
+            "encryptionHelp": "Les instances hébergées dans le nuage exigent « Strict » ; ne choisissez « Négocié » que si le strict est refusé.",
+            "encryptionStrict": "Chiffrement strict (TDS 8.0)",
+            "encryptionMandatory": "Chiffrement négocié",
+            "trustServerCertificate": "Accepter un certificat que ce serveur ne peut pas prouver",
+            "trustServerCertificateHelp": "Laissez cette option désactivée, sauf si la base utilise un certificat qu’aucune autorité n’a signé. La connexion reste chiffrée dans les deux cas, mais un certificat non vérifié ne prouve pas quel serveur a répondu."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Jamais",
           "inUse": "Un import utilise cette connexion."
-        }
+        },
+        "trustedCertificate": "Cette connexion accepte un certificat dont la source ne peut pas prouver qu’il est le sien. Les données restent chiffrées pendant le transfert, mais rien ne confirme quel serveur a répondu."
       }
     },
     "jobDetails": {

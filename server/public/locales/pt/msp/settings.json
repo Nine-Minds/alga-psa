@@ -3322,7 +3322,8 @@
           "whatYouNeed": "O que você precisa",
           "permission": {
             "generic": "Uma conta na origem com permissão para ler os dados pela API dela.",
-            "mspmanager-odata": "Uma conta do MSP Manager cujo perfil tenha a permissão «Read data via Public API»."
+            "mspmanager-odata": "Uma conta do MSP Manager cujo perfil tenha a permissão «Read data via Public API».",
+            "connectwise-psa-csv": "Um login do SQL Server que possa ler o banco do ConnectWise e uma regra de firewall que permita esta instalação alcançá-lo."
           },
           "addresses": "A origem precisa aceitar conexões destes endereços:",
           "addressesNote": "São os endereços de onde as importações saem neste momento. Eles podem mudar depois que esta instalação for atualizada; se uma cópia for recusada, autorize o endereço indicado na falha e tente novamente.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "De um usuário do MSP Manager cujo perfil possa ler dados pela API pública. Informe esta chave ou um nome de usuário e uma senha.",
             "username": "Nome de usuário",
             "password": "Senha"
+          },
+          "connectwise": {
+            "host": "Endereço do servidor",
+            "hostHelp": "O nome de host da instância do SQL Server que hospeda o banco de dados do ConnectWise.",
+            "port": "Porta",
+            "database": "Nome do banco de dados",
+            "databaseHelp": "O banco do ConnectWise Manage, em geral cwwebapp_<empresa>.",
+            "username": "Nome de login",
+            "password": "Senha",
+            "encryption": "Criptografia",
+            "encryptionHelp": "Instâncias na nuvem exigem «Estrita»; escolha «Negociada» apenas se a estrita for recusada.",
+            "encryptionStrict": "Estrita (TDS 8.0)",
+            "encryptionMandatory": "Negociada",
+            "trustServerCertificate": "Aceitar um certificado que este servidor não consegue comprovar",
+            "trustServerCertificateHelp": "Deixe desligado, a menos que o banco use um certificado que nenhuma autoridade assinou. A conexão continua criptografada nos dois casos, mas um certificado não verificado não comprova qual servidor respondeu."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Nunca",
           "inUse": "Uma importação está usando esta conexão."
-        }
+        },
+        "trustedCertificate": "Esta conexão aceita um certificado que a origem não consegue comprovar como seu. Os dados continuam criptografados em trânsito, mas nada confirma qual servidor respondeu."
       }
     },
     "jobDetails": {

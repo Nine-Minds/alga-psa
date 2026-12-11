@@ -543,7 +543,7 @@
     "prdRefs": [
       "FR42"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F054",
@@ -554,7 +554,7 @@
       "FR45",
       "FR24"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F055",
@@ -564,7 +564,7 @@
     "prdRefs": [
       "FR32"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F056",
@@ -574,7 +574,7 @@
     "prdRefs": [
       "FR33"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F057",
@@ -585,7 +585,7 @@
       "FR34",
       "FR34d"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F058",
@@ -595,7 +595,7 @@
     "prdRefs": [
       "FR35"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F059",
@@ -605,7 +605,7 @@
     "prdRefs": [
       "FR41"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F060",
@@ -616,7 +616,7 @@
       "FR43",
       "FR5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F061",
@@ -626,7 +626,7 @@
     "prdRefs": [
       "FR43"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F062",
@@ -636,7 +636,7 @@
     "prdRefs": [
       "FR44"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F063",
@@ -647,7 +647,7 @@
       "FR46",
       "FR10"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F064",
@@ -657,7 +657,7 @@
     "prdRefs": [
       "FR47"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F065",
@@ -667,7 +667,7 @@
     "prdRefs": [
       "FR48"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F066",
@@ -677,7 +677,7 @@
     "prdRefs": [
       "FR42"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F067",
@@ -708,7 +708,7 @@
       "FR34c",
       "FR24"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F070",
@@ -718,7 +718,7 @@
     "prdRefs": [
       "FR34e"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F071",
@@ -728,6 +728,6 @@
     "prdRefs": [
       "FR34f"
     ],
-    "implemented": false
+    "implemented": true
   }
 ]

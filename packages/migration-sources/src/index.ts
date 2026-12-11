@@ -11,6 +11,8 @@
 export * from './framework';
 export { PullHttpClient, translateHttpFailure, type PullHttpAuth, type PullHttpClientOptions } from './http';
 export {
+  firstAddressIn,
+  lookupOutboundAddress,
   openProxyTunnel,
   pullOutboundRequest,
   resolvePullAddress,
@@ -20,6 +22,21 @@ export {
   type PullRequestFn,
   type PullTarget,
 } from './transport';
+export {
+  openPullSqlSession,
+  pullSqlDriverConfig,
+  readKeysetBatches,
+  translateSqlFailure,
+  type KeysetReadOptions,
+  type PullSqlConnectionSettings,
+  type PullSqlEncryption,
+  type PullSqlOpener,
+  type PullSqlParameter,
+  type PullSqlRow,
+  type PullSqlSession,
+  type PullSqlSessionOptions,
+  type PullSqlStatement,
+} from './sql';
 export { DirectoryPullSink } from './sinks/directorySink';
 export { MemoryPullSink, type MemoryPullPart } from './sinks/memorySink';
 export {
@@ -28,9 +45,28 @@ export {
   MSPMANAGER_PULL_FEEDS,
 } from './mspmanager/feeds';
 export { createMspManagerPuller, mspManagerPuller, MSPMANAGER_FIELDS } from './mspmanager/index';
+export {
+  CONNECTWISE_BATCH_SIZE,
+  CONNECTWISE_COLUMNS,
+  CONNECTWISE_FEEDS,
+  CONNECTWISE_STATEMENTS,
+  boardsStatement,
+  countStatement,
+  selectedNotesStatement,
+  selectedTicketsStatement,
+  type ConnectWiseFeedName,
+  type ConnectWiseStatementOptions,
+} from './connectwise/statements';
+export {
+  createConnectWisePuller,
+  connectWisePuller,
+  CONNECTWISE_FIELDS,
+  CONNECTWISE_PULL_FEEDS,
+} from './connectwise/index';
 
 import { registerPuller } from './framework';
 import { mspManagerPuller } from './mspmanager/index';
+import { connectWisePuller } from './connectwise/index';
 
 let registered = false;
 
@@ -42,6 +78,7 @@ export function registerBuiltInPullers(): void {
   if (registered) return;
   registered = true;
   registerPuller(mspManagerPuller);
+  registerPuller(connectWisePuller);
 }
 
 registerBuiltInPullers();

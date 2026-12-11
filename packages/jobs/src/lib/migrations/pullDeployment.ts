@@ -10,6 +10,7 @@
  * Off by default, every one of them: an installation that sets nothing gets
  * HTTPS to public addresses, connected directly.
  */
+import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import type { PullOutboundPolicy } from '@alga-psa/migration-sources';
 
 /** Permit a private, loopback or link-local destination (FR33). */
@@ -21,6 +22,23 @@ export const ALLOW_PRIVATE_ADDRESSES_ENV = 'MIGRATION_PULL_ALLOW_PRIVATE_ADDRESS
  */
 export const MANUAL_OUTBOUND_ADDRESSES_ENV = 'MIGRATION_PULL_OUTBOUND_ADDRESSES';
 
+/**
+ * An endpoint outside the deployment that answers with the caller's address
+ * (FR34). A pod cannot see its own NAT address from the inside, and asking our
+ * own hosted site would hairpin inside the cluster and report the wrong thing.
+ */
+export const ADDRESS_ECHO_URL_ENV = 'MIGRATION_PULL_ADDRESS_ECHO_URL';
+
+/** An HTTP `CONNECT` proxy every pull connection is opened through (FR34e). */
+export const PROXY_URL_ENV = 'MIGRATION_PULL_PROXY_URL';
+export const PROXY_USERNAME_ENV = 'MIGRATION_PULL_PROXY_USERNAME';
+
+/**
+ * The proxy password comes from the deployment's own secrets, never from the
+ * operator and never from a tenant: the proxy belongs to the installation.
+ */
+export const PROXY_PASSWORD_SECRET = 'migration_pull_proxy_password';
+
 function isOn(value: string | undefined): boolean {
   return value === 'true' || value === '1' || value === 'yes';
 }
@@ -28,11 +46,26 @@ function isOn(value: string | undefined): boolean {
 export async function loadPullOutboundPolicy(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<PullOutboundPolicy> {
-  return {
+  const proxyUrl = (env[PROXY_URL_ENV] ?? '').trim();
+  const policy: PullOutboundPolicy = {
     // Intended for a self-hosted install whose source system is on the same
     // network, and never enabled on hosted production.
     allowPrivateAddresses: isOn(env[ALLOW_PRIVATE_ADDRESSES_ENV]),
   };
+  if (proxyUrl.length === 0) return policy;
+  const username = (env[PROXY_USERNAME_ENV] ?? '').trim() || null;
+  const password = username
+    ? (await getSecretProviderInstance()
+      .then((provider) => provider.getAppSecret(PROXY_PASSWORD_SECRET))
+      .catch(() => undefined)) ?? null
+    : null;
+  return { ...policy, proxy: { url: proxyUrl, username, password } };
+}
+
+/** The echo endpoint, when the deployment named one. */
+export function addressEchoUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  const url = (env[ADDRESS_ECHO_URL_ENV] ?? '').trim();
+  return url.length > 0 ? url : null;
 }
 
 /** The administrator's own list, when they have set one. */

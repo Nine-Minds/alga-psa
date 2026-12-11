@@ -3322,7 +3322,8 @@
           "whatYouNeed": "Che cosa serve",
           "permission": {
             "generic": "Un account sull’origine autorizzato a leggerne i dati tramite la sua API.",
-            "mspmanager-odata": "Un account MSP Manager il cui ruolo abbia l’autorizzazione «Read data via Public API»."
+            "mspmanager-odata": "Un account MSP Manager il cui ruolo abbia l’autorizzazione «Read data via Public API».",
+            "connectwise-psa-csv": "Un accesso SQL Server che possa leggere il database ConnectWise e una regola del firewall che permetta a questa installazione di raggiungerlo."
           },
           "addresses": "L’origine deve accettare connessioni da questi indirizzi:",
           "addressesNote": "Sono gli indirizzi da cui partono le importazioni in questo momento. Possono cambiare dopo un aggiornamento di questa installazione: se una copia viene rifiutata, autorizzare l’indirizzo indicato nell’errore e riprovare.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "Di un utente MSP Manager il cui ruolo possa leggere i dati tramite l’API pubblica. Indicare questa chiave oppure nome utente e password.",
             "username": "Nome utente",
             "password": "Password"
+          },
+          "connectwise": {
+            "host": "Indirizzo del server",
+            "hostHelp": "Il nome host dell’istanza SQL Server che contiene il database ConnectWise.",
+            "port": "Porta",
+            "database": "Nome del database",
+            "databaseHelp": "Il database di ConnectWise Manage, di solito cwwebapp_<azienda>.",
+            "username": "Nome di accesso",
+            "password": "Password",
+            "encryption": "Cifratura",
+            "encryptionHelp": "Le istanze in cloud richiedono «Rigorosa»; scegliere «Negoziata» solo se la rigorosa viene rifiutata.",
+            "encryptionStrict": "Rigorosa (TDS 8.0)",
+            "encryptionMandatory": "Negoziata",
+            "trustServerCertificate": "Accettare un certificato che questo server non può dimostrare",
+            "trustServerCertificateHelp": "Lasciare disattivato, a meno che il database non usi un certificato non firmato da alcuna autorità. La connessione resta cifrata in entrambi i casi, ma un certificato non verificato non dimostra quale server abbia risposto."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Mai",
           "inUse": "Un’importazione sta usando questa connessione."
-        }
+        },
+        "trustedCertificate": "Questa connessione accetta un certificato che l’origine non può dimostrare come proprio. I dati restano cifrati durante il trasferimento, ma nulla conferma quale server abbia risposto."
       }
     },
     "jobDetails": {

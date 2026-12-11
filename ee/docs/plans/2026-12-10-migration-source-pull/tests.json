@@ -200,7 +200,7 @@
       "F055",
       "F056"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T020",
@@ -213,7 +213,7 @@
       "F061",
       "F064"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T021",
@@ -224,7 +224,7 @@
       "F063",
       "F065"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T022",
@@ -234,7 +234,7 @@
       "F053",
       "F058"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T023",
@@ -253,7 +253,7 @@
       "F057",
       "F069"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T025",
@@ -263,6 +263,6 @@
       "F070",
       "F071"
     ],
-    "implemented": false
+    "implemented": true
   }
 ]

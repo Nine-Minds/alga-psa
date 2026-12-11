@@ -3322,7 +3322,8 @@
           "whatYouNeed": "Qué necesita",
           "permission": {
             "generic": "Una cuenta en el origen con permiso para leer sus datos mediante la API.",
-            "mspmanager-odata": "Una cuenta de MSP Manager cuyo rol tenga el permiso «Read data via Public API»."
+            "mspmanager-odata": "Una cuenta de MSP Manager cuyo rol tenga el permiso «Read data via Public API».",
+            "connectwise-psa-csv": "Un inicio de sesión de SQL Server con permiso de lectura sobre la base de datos de ConnectWise, y una regla de firewall que permita llegar a ella desde esta instalación."
           },
           "addresses": "El origen debe aceptar conexiones desde estas direcciones:",
           "addressesNote": "Son las direcciones desde las que salen las importaciones en este momento. Pueden cambiar cuando se actualice esta instalación; si se rechaza una copia, autorice la dirección que indique el error y vuelva a intentarlo.",
@@ -3342,6 +3343,21 @@
             "apiKeyHelp": "De un usuario de MSP Manager cuyo rol pueda leer datos mediante la API pública. Indique esta clave, o bien un nombre de usuario y una contraseña.",
             "username": "Nombre de usuario",
             "password": "Contraseña"
+          },
+          "connectwise": {
+            "host": "Dirección del servidor",
+            "hostHelp": "El nombre de host de la instancia de SQL Server que aloja la base de datos de ConnectWise.",
+            "port": "Puerto",
+            "database": "Nombre de la base de datos",
+            "databaseHelp": "La base de datos de ConnectWise Manage, por lo general cwwebapp_<empresa>.",
+            "username": "Nombre de inicio de sesión",
+            "password": "Contraseña",
+            "encryption": "Cifrado",
+            "encryptionHelp": "Las instancias en la nube requieren «Estricto»; elija «Negociado» solo si se rechaza el estricto.",
+            "encryptionStrict": "Estricto (TDS 8.0)",
+            "encryptionMandatory": "Negociado",
+            "trustServerCertificate": "Aceptar un certificado que este servidor no puede acreditar",
+            "trustServerCertificateHelp": "Déjelo desactivado salvo que la base de datos use un certificado que ninguna autoridad firmó. La conexión sigue cifrada en ambos casos, pero un certificado sin verificar no acredita qué servidor respondió."
           }
         },
         "section": {
@@ -3410,7 +3426,8 @@
           },
           "never": "Nunca",
           "inUse": "Una importación está usando esta conexión."
-        }
+        },
+        "trustedCertificate": "Esta conexión acepta un certificado que el origen no puede acreditar como propio. Los datos siguen cifrados en tránsito, pero nada confirma qué servidor respondió."
       }
     },
     "jobDetails": {

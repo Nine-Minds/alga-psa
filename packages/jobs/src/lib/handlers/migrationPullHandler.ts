@@ -35,12 +35,15 @@ import {
   type PullContext,
   type PullFeedProgress,
   type PullOptions,
+  type PullOutboundPolicy,
   type ValidatedPullConnection,
 } from '@alga-psa/migration-sources';
 import { getJobRunner } from '../jobRunnerAccessor';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '../migrations/migrationJobNames';
 import { isMigrationFailureCode, type MigrationFailureCode } from '../migrations/migrationFailure';
 import { resolvePullConnection } from '../migrations/pullConnections';
+import { loadPullOutboundPolicy } from '../migrations/pullDeployment';
+import { livePullRunnerAddresses } from '../migrations/pullRunners';
 import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
 import { pullReviewProgress } from '../migrations/pullReview';
 import type {
@@ -168,17 +171,29 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       ({ connection } = await resolvePullConnection(knex, tenantId, job.source_connection_id, puller.fields));
       const secrets = pullSecretValues(connection);
       const progress = parsePullProgress(job.pull_progress);
+      // The installation's outbound policy is read per attempt, so an
+      // administrator's change (a proxy, private addresses) reaches this pull
+      // without a redeployment (FR33/FR34e).
+      const outbound = await loadPullOutboundPolicy();
+      const outboundAddresses = await livePullRunnerAddresses(knex).catch(() => []);
       const context = pullContext({
         knex, tenant: tenantId, migrationJobId, secrets, controller, progress,
+        outbound, outboundAddresses,
       });
 
       if (phase === 'check') {
         const checked = await puller.check(connection, options, context);
+        const reviewed = pullReviewProgress(puller.feeds, checked, progress);
         await db().table('migration_jobs')
           .where({ migration_job_id: migrationJobId, state: 'connecting' })
           .update({
             state: 'pull_review',
-            pull_progress: JSON.stringify(pullReviewProgress(puller.feeds, checked, progress)),
+            pull_progress: JSON.stringify({
+              ...reviewed,
+              // An unverified certificate was an explicit choice; the job says
+              // so for as long as it exists (FR35).
+              ...(connection.values.trustServerCertificate === true ? { trustServerCertificate: true } : {}),
+            }),
             updated_at: knex.fn.now(),
           });
         logger.info('[migration_pull] checked', {
@@ -283,6 +298,8 @@ interface PullContextOptions {
   secrets: readonly string[];
   controller: AbortController;
   progress: MigrationPullProgress | null;
+  outbound: PullOutboundPolicy;
+  outboundAddresses: readonly string[];
 }
 
 /**
@@ -313,6 +330,8 @@ function pullContext(options: PullContextOptions): PullContext & { lastStoredAt:
 
   return {
     signal: controller.signal,
+    outbound: options.outbound,
+    outboundAddresses: options.outboundAddresses,
     logger: createRedactingLogger(secrets, {
       info: (message, fields) => logger.info(message, { tenant, migrationJobId, ...fields }),
       warn: (message, fields) => logger.warn(message, { tenant, migrationJobId, ...fields }),

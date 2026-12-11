@@ -3338,7 +3338,8 @@
           "whatYouNeed": "Co jest potrzebne",
           "permission": {
             "generic": "Konto w systemie źródłowym z prawem odczytu danych przez jego API.",
-            "mspmanager-odata": "Konto MSP Manager, którego rola ma uprawnienie „Read data via Public API”."
+            "mspmanager-odata": "Konto MSP Manager, którego rola ma uprawnienie „Read data via Public API”.",
+            "connectwise-psa-csv": "Logowanie SQL Server z prawem odczytu bazy ConnectWise oraz reguła zapory, która przepuszcza do niej tę instalację."
           },
           "addresses": "Źródło musi przyjmować połączenia z tych adresów:",
           "addressesNote": "To adresy, z których obecnie wychodzą importy. Mogą się zmienić po aktualizacji tej instalacji; jeśli kopiowanie zostanie odrzucone, zezwól na adres podany w komunikacie i spróbuj ponownie.",
@@ -3358,6 +3359,21 @@
             "apiKeyHelp": "Od użytkownika MSP Manager, którego rola może czytać dane przez publiczne API. Podaj ten klucz albo nazwę użytkownika i hasło.",
             "username": "Nazwa użytkownika",
             "password": "Hasło"
+          },
+          "connectwise": {
+            "host": "Adres serwera",
+            "hostHelp": "Nazwa hosta instancji SQL Server, na której znajduje się baza ConnectWise.",
+            "port": "Port",
+            "database": "Nazwa bazy danych",
+            "databaseHelp": "Baza ConnectWise Manage, zwykle cwwebapp_<firma>.",
+            "username": "Nazwa logowania",
+            "password": "Hasło",
+            "encryption": "Szyfrowanie",
+            "encryptionHelp": "Instancje w chmurze wymagają „Ścisłego”; wybierz „Negocjowane” tylko wtedy, gdy ścisłe zostanie odrzucone.",
+            "encryptionStrict": "Ścisłe (TDS 8.0)",
+            "encryptionMandatory": "Negocjowane",
+            "trustServerCertificate": "Przyjmij certyfikat, którego ten serwer nie potrafi potwierdzić",
+            "trustServerCertificateHelp": "Pozostaw wyłączone, chyba że baza używa certyfikatu niepodpisanego przez żaden urząd. Połączenie pozostaje zaszyfrowane w obu przypadkach, ale niezweryfikowany certyfikat nie potwierdza, który serwer odpowiedział."
           }
         },
         "section": {
@@ -3426,7 +3442,8 @@
           },
           "never": "Nigdy",
           "inUse": "Z tego połączenia korzysta import."
-        }
+        },
+        "trustedCertificate": "To połączenie przyjmuje certyfikat, którego źródło nie potrafi potwierdzić jako własnego. Dane nadal są szyfrowane w przesyle, ale nic nie potwierdza, który serwer odpowiedział."
       }
     },
     "jobDetails": {

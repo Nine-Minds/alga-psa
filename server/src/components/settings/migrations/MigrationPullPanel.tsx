@@ -138,6 +138,16 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
         </Alert>
       )}
 
+      {progress?.trustServerCertificate && (
+        <Alert variant="warning" data-testid="amp-pull-trusted-certificate">
+          <AlertDescription>
+            {t('importExport.migration.pull.trustedCertificate', {
+              defaultValue: 'This connection accepts a certificate the source cannot prove is its own. The data is still encrypted in transit, but nothing confirms which server answered.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {progress?.unreadable && progress.unreadable.length > 0 && (
         <Alert variant="warning">
           <AlertDescription>
