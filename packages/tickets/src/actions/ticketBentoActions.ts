@@ -546,10 +546,6 @@ export const getTicketSlaDeadlineExplanation = withAuth(
     // Awaited so a denial inside the transaction is returned as an action error.
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
-      // Coarse RBAC is not enough for evidence this specific: apply the same
-      // per-record policy the ticket itself is read under.
-      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
-
       const ticket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: ticketId })
         .first([
