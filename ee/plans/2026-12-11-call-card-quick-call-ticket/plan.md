@@ -326,6 +326,44 @@ quick screen also shows a translated sentence instead of `error.message`.
 
 ---
 
+## 0d. Third code-review round (AA–AD)
+
+Found by the review of the S–Z implementation; these win over anything above.
+
+**AA. The quick screen could never log time, so it could never close either.** The payload handed
+to `saveTimeEntry` left out `created_at`/`updated_at`, which `saveTimeEntryParamsSchema` requires;
+`validateData` threw a `ZodError`, no branch of `timeSheetActionErrorFrom` matched it, and the
+throw escaped the action — so the default path (minutes prefilled from talk time, an ordinary
+technician who may log time) created the ticket, settled the claim, then showed "The call could not
+be saved." with no ticket number. The stamps are now sent, as every other caller sends them, and
+the step is pinned against the *real* schema rather than a restatement of it. The time and close
+steps also no longer let an unexpected throw escape: the ticket exists, so the result says which
+step failed and names the ticket, per C.
+
+**AB. The sheet was resolved by the wrong rule, in the wrong zone.** The work date came from
+`toISOString()` (UTC, not the technician's day) and the query asked for `end_date >= workDate` and
+took `.first()` with no ordering — but time periods are half-open `[start_date, end_date)`, so on
+the first day of a period the one that just *ended* also matched and an unordered row won. Both
+now match the write core: the day comes from `resolveUserTimeZone` + `workDateInTimeZone`, and
+which period covers it is decided by the shared `periodForWorkDate`. The query deliberately admits
+both neighbours at a boundary so the shared rule, not row order, picks.
+
+**AC. "Not this person?" was thrown away by the quick screen.** The route resolved the party from
+the number first and only honoured the handed-over `contactId`/`clientId` when the number matched
+nothing — exactly inverting the one case the ids exist for. Who the screen is about now lives in
+`resolveQuickCallParty` (packages/telephony, tested there): a named party wins over the match, a
+handover naming somebody unreadable resolves to nobody rather than falling back to the match the
+agent rejected, and everything still goes through the scoped lookups.
+
+**AD. `saveQuickCallTicket` had no test at all.** The one module that sequences ticket → call →
+time → close is now covered (`server/src/test/unit/telephony/quickCallTicketSave.test.ts`): the
+payload against the real save schema, the period rule at a boundary and across a timezone, pg's
+`Date` columns, a missing period, a throwing time step and save-and-close. Also keyed the last
+English strings on these paths (`Forbidden`, a pass-through throw message, the interaction
+dialog's `error.message`).
+
+---
+
 ## Out of scope
 
 New phone providers; answering calls from AlgaPSA where the PBX has no API for it (Yeastar); call
