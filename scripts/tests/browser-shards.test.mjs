@@ -34,7 +34,7 @@ test('only the per-edition evidence job carries the name, recorder and marker th
   assert.equal(evidence.name, 'Production browser (${{ matrix.edition }})');
   assert.deepEqual(evidence.strategy.matrix.edition, ['community', 'enterprise']);
   assert.ok(evidence.needs.includes('production-browser'));
-  assert.equal(evidence.if, 'always()');
+  assert.equal(evidence.if, '${{ !cancelled() }}');
   assert.equal(job.name, 'Production ${{ matrix.lane }} (${{ matrix.edition }})');
   assert.ok(shards.every(shard => shard.lane !== 'browser'), 'no shard may collide with the evidence job name');
   const recorders = evidence.steps.filter(step => step.name === 'Record browser journey readiness');
