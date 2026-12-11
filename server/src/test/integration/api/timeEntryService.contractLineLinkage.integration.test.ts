@@ -15,6 +15,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-uti
 import { createClient, createTenant } from '../../../../test-utils/testDataFactory';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { ValidationError } from '../../../lib/api/middleware/apiMiddleware';
+import { createTimeEntrySchema, updateTimeEntrySchema } from '../../../lib/api/schemas/timeEntry';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
 import { createPeriod, createStopwatchUser } from '../stopwatch/stopwatchTestSeed';
 import { registerTimeSource, resetTimeSourcesForTests } from '@alga-psa/scheduling/lib/timeSource';
@@ -218,6 +219,10 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
   it('rejects generic create/update status injection before REST source delegation or writes', async () => {
     const seed = await seedClient(['bucket']);
     const { userId, ctx } = await newUser('status-injection');
+    expect(createTimeEntrySchema.safeParse({
+      ...body(seed.ticketId, 8), approval_status: 'APPROVED',
+    }).success).toBe(false);
+    expect(updateTimeEntrySchema.safeParse({ approval_status: 'APPROVED' }).success).toBe(false);
     const existing = await asTenant(() => service.create(body(seed.ticketId, 8) as any, ctx));
     await tenantDb(db, tenantId).table('time_sheet_comments').insert({
       tenant: tenantId, comment_id: randomUUID(), time_sheet_id: existing.time_sheet_id, user_id: userId,

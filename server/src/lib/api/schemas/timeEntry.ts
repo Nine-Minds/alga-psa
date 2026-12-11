@@ -87,14 +87,32 @@ const createTimeEntryObjectSchema = baseTimeEntrySchema.extend({
     .describe('Required (it drives billing).')
 });
 
-export const createTimeEntrySchema = createTimeEntryObjectSchema.superRefine((data, ctx) => {
+const createTimeEntryObjectValidationSchema = createTimeEntryObjectSchema.superRefine((data, ctx) => {
   validateTimeEntryWrite(data, ctx, { requireServiceId: true });
 });
 
+/** Zod objects strip unrelated keys by default; inspect raw writes so lifecycle status is rejected, not ignored. */
+function rejectApprovalStatusInjection<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess((input, ctx) => {
+    if (input && typeof input === 'object' && Object.prototype.hasOwnProperty.call(input, 'approval_status')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['approval_status'],
+        message: 'approval_status is managed by the time-sheet lifecycle',
+      });
+    }
+    return input;
+  }, schema);
+}
+
+export const createTimeEntrySchema = rejectApprovalStatusInjection(createTimeEntryObjectValidationSchema);
+
 // Update time entry schema (all fields optional except validation)
-export const updateTimeEntrySchema = createUpdateSchema(baseTimeEntrySchema).superRefine((data, ctx) => {
+const updateTimeEntryObjectSchema = createUpdateSchema(baseTimeEntrySchema).superRefine((data, ctx) => {
   validateTimeEntryWrite(data, ctx, { requireServiceId: false, rejectClearingServiceId: true });
 });
+
+export const updateTimeEntrySchema = rejectApprovalStatusInjection(updateTimeEntryObjectSchema);
 
 // Time entry filter schema
 export const timeEntryFilterSchema = baseFilterSchema.extend({
