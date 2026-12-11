@@ -435,6 +435,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   { table: 'service_request_submissions', label: 'service request' },
   { table: 'appointment_requests', label: 'appointment request' },
   { table: 'telephony_call_intents', label: 'call intent' },
+  { table: 'telephony_call_ticket_claims', label: 'call ticket claim' },
 
   // Recurring tickets. An enrolment left behind keeps generating tickets for
   // the archived client. Where the target is already enrolled in the same

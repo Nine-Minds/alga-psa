@@ -612,6 +612,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'telephony_call_artifacts', deletion: 'ordered' },
   { table: 'telephony_call_intents', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'telephony_call_records', deletion: 'ordered', clientKeyed: { by: 'column', column: 'matched_client_id', enforced: false } },
+  { table: 'telephony_call_ticket_claims', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'telephony_chat_records', deletion: 'ordered', clientKeyed: { by: 'column', column: 'matched_client_id', enforced: false } },
   { table: 'telephony_providers', deletion: 'ordered' },
   { table: 'authorization_bundle_assignments', deletion: 'ordered' },
