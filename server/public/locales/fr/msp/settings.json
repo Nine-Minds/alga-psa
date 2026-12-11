@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés."
       },
       "pull": {
+        "dialogTitle": "Démarrer une migration",
         "tabs": {
           "connect": "Se connecter",
           "upload": "Envoyer des fichiers"

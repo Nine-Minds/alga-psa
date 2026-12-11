@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "Il proxy in uscita di questa installazione ha rifiutato la connessione. Chiedere all’amministrazione di controllarne le credenziali e le destinazioni consentite; le credenziali dell’origine non sono state rifiutate."
       },
       "pull": {
+        "dialogTitle": "Avvia una migrazione",
         "tabs": {
           "connect": "Connetti",
           "upload": "Carica file"

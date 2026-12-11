@@ -546,7 +546,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   );
 
   return (
-    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Start a migration' })}>
+    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={pullSource
+      // A source Alga can connect to opens a dialog that is not about
+      // uploading at all, so it is not titled as though it were.
+      ? t('importExport.migration.pull.dialogTitle', { defaultValue: 'Start a migration' })
+      : t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
       <DialogContent>
         <div className="space-y-4">
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>

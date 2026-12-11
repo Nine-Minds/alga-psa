@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
       },
       "pull": {
+        "dialogTitle": "Migration starten",
         "tabs": {
           "connect": "Verbinden",
           "upload": "Dateien hochladen"

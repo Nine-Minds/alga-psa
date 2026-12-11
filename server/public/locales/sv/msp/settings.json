@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
       },
       "pull": {
+        "dialogTitle": "Starta en migrering",
         "tabs": {
           "connect": "Anslut",
           "upload": "Ladda upp filer"

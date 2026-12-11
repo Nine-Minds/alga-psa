@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "El proxy de salida de esta instalación rechazó la conexión. Pida a su administración que revise sus credenciales y los destinos permitidos; las credenciales del origen no fueron rechazadas."
       },
       "pull": {
+        "dialogTitle": "Iniciar una migración",
         "tabs": {
           "connect": "Conectar",
           "upload": "Subir archivos"

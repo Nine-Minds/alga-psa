@@ -46,7 +46,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children }: any) => (isOpen ? <div>{children}</div> : null),
+  // The title is rendered, because which flow the dialog says it is opening is
+  // part of what is under test.
+  Dialog: ({ isOpen, title, children }: any) => (isOpen ? <div><h2>{title}</h2>{children}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
   DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
@@ -178,14 +180,18 @@ async function openDialog(): Promise<void> {
 describe('the Connect tab', () => {
   it('appears for a source with a puller and renders the fields it declares', async () => {
     await openDialog();
-    // The source select starts on the generic option, which has no puller.
+    // The source select starts on the generic option, which has no puller, and
+    // uploading a package is all the dialog does for it.
     expect(screen.queryByRole('tab', { name: 'Connect' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Upload migration package' })).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Import source'), { target: { value: 'mspmanager-odata' } });
     });
 
     expect(await screen.findByRole('tab', { name: 'Connect' })).toBeInTheDocument();
+    // Connecting is the default now, so the dialog is not titled as an upload.
+    expect(screen.getByRole('heading', { name: 'Start a migration' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Upload files' })).toBeInTheDocument();
     // One input per declared field, labelled from the descriptor's own key.
     expect(await screen.findByLabelText(/API address/)).toBeInTheDocument();

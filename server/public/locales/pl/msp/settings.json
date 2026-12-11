@@ -3325,6 +3325,7 @@
         "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
       },
       "pull": {
+        "dialogTitle": "Rozpocznij migrację",
         "tabs": {
           "connect": "Połącz",
           "upload": "Przesłij pliki"

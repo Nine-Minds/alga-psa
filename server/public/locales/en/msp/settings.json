@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected."
       },
       "pull": {
+        "dialogTitle": "Start a migration",
         "tabs": {
           "connect": "Connect",
           "upload": "Upload files"

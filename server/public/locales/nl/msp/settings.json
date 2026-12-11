@@ -3309,6 +3309,7 @@
         "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd."
       },
       "pull": {
+        "dialogTitle": "Een migratie starten",
         "tabs": {
           "connect": "Verbinden",
           "upload": "Bestanden uploaden"

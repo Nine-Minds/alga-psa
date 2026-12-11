@@ -567,6 +567,15 @@ package, not from memory —
   checkpoint and parts are left alone so it does. A deferred pull now stamps
   the row as each delivery passes through, so one waiting hours for another
   tenant job is never mistaken for an abandoned one.
+- **The Connect flow opened under an Upload title.** Only the English
+  `defaultValue` had been changed to "Start a migration", and
+  `importExport.migration.upload.title` exists in all ten packs, so every
+  language showed "Upload migration package" over a dialog whose default tab
+  connects to a source — and the new default was dead code. There is a
+  `pull.dialogTitle` key now, in all nine languages and both pseudo-locales,
+  used when the chosen source has a puller; a source without one still says
+  upload, because that is all it does. The test's Dialog double renders the
+  title, which is why nothing had caught it.
 
 ## What is left for a person (unchanged from the plan)
 
