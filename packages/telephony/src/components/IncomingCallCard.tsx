@@ -179,6 +179,10 @@ export function IncomingCallCard({
   const requestClose = () => {
     if (hasNotes && !confirmingClose) {
       setConfirmingClose(true);
+      // The warning lives in the card's body. A collapsed card must open to
+      // show it, or the second click on the header's X would discard typed
+      // notes with nothing shown and nothing announced.
+      if (entry.collapsed) onToggleCollapsed(entry.key, false);
       return;
     }
     onDismiss(entry.key);

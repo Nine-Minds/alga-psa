@@ -306,6 +306,23 @@ describe('IncomingCallCard', () => {
       expect(onDismiss).toHaveBeenCalledWith(key);
     });
 
+    it('opens a collapsed card to ask, rather than discarding notes unseen', () => {
+      // The warning lives in the body, which a collapsed card hides: without
+      // opening it, the second click on the header's X would drop typed notes
+      // with nothing shown and nothing announced.
+      const key = cardFor(matched).key;
+      const entry = patchIncomingCall([cardFor(matched, 'connected')], key, {
+        notes: 'call back at 4',
+        collapsed: true,
+      })[0];
+      const { onDismiss, onToggleCollapsed } = renderCard(matched, { entry });
+
+      fireEvent.click(document.getElementById('incoming-call-dismiss')!);
+
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(onToggleCollapsed).toHaveBeenCalledWith(key, false);
+    });
+
     it('a caller the agent may not see is not named, and Create contact is withheld', () => {
       renderCard({ ...unknown, matchStatus: 'restricted' });
       expect(screen.getByText('Caller cannot be shown')).toBeTruthy();
