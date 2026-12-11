@@ -3007,7 +3007,7 @@
         "save": "Zapisz konfigurację",
         "assetStatusMapping": {
           "title": "Mapowanie statusów zasobów",
-          "description": "Potwierdź, jak źródłowe etykiety statusów mapują się na statusy zasobów dzierżawcy (wstępnie dopasowane po nazwie i rodzaju).",
+          "description": "Potwierdź, jak źródłowe etykiety statusów mapują się na statusy zasobów w tej organizacji (wstępnie dopasowane po nazwie i rodzaju).",
           "empty": "Nie znaleziono źródłowych etykiet statusów.",
           "kind": "Rodzaj: {{kind}}"
         },
