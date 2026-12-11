@@ -163,6 +163,7 @@
     },
     "options": {
       "resolveContractLineLater": "Keine Position - später zuordnen",
+      "outOfScope": "Nicht im Leistungsumfang",
       "noServicesFound": "Keine Dienste gefunden"
     }
   },
