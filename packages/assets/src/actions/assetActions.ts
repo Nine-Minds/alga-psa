@@ -1355,7 +1355,7 @@ export async function createAssetRecord(
         }
 
         // Start transaction. The output-schema check lives inside it.
-        const created = await knex.transaction(async (trx: Knex.Transaction) => {
+        const created = await withTransaction(knex, async (trx: Knex.Transaction) => {
             // Same hook updateAssetRecord takes: the wrapper's user-scoped decision, run before any write.
             if (hooks?.authorize) await hooks.authorize(trx);
             return createAssetInTransaction(trx, tenant, actorUserId, data, options);
@@ -1471,7 +1471,7 @@ export async function updateAssetRecord(
     hooks?: AssetWriteHooks
 ): Promise<Asset> {
     try {
-        const result = await knex.transaction(async (trx: Knex.Transaction) => {
+        const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
             let redactedFields: readonly string[] = [];
             if (hooks?.authorize) {
                 const authorizationRedactions = await hooks.authorize(trx);

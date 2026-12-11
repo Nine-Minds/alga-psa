@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   isLicensedUserType,
   type Checkout,
@@ -9,6 +10,12 @@ import {
   type CheckoutSource,
   type CheckoutState,
 } from '@alga-psa/types';
+import {
+  buildAssetAssignedPayload,
+  buildAssetCheckedInPayload,
+  buildAssetCheckedOutPayload,
+  buildAssetUnassignedPayload,
+} from '../workflow/streams/domainEventBuilders/assetEventBuilders';
 
 /**
  * Single transactional checkout engine for assets (plan 2026-11-09-asset-checkout-parity,
@@ -191,6 +198,16 @@ export interface ResolvedHolder {
 
 function table(conn: Knex | Knex.Transaction, tenant: string, name: string): Knex.QueryBuilder<any, any> {
   return tenantDb(conn, tenant).table(name) as Knex.QueryBuilder<any, any>;
+}
+
+function checkoutEventCtx(tenant: string, occurredAt: string, actorUserId: string | null) {
+  return {
+    tenantId: tenant,
+    occurredAt,
+    actor: actorUserId
+      ? { actorType: 'USER' as const, actorUserId }
+      : { actorType: 'SYSTEM' as const },
+  };
 }
 
 function toIsoRequired(value: unknown): string {
@@ -875,6 +892,7 @@ export async function checkOut(
       .first();
 
     let previousCheckout: Checkout | null = null;
+    let previousHolderName: string | null = null;
 
     if (existingOpen) {
       if (!options?.transfer) {
@@ -896,7 +914,7 @@ export async function checkOut(
 
       previousCheckout = mapCheckoutRow(closedRow);
 
-      const previousHolderName = await resolveHolderDisplayName(
+      previousHolderName = await resolveHolderDisplayName(
         trx,
         tenant,
         previousCheckout.holder_kind,
@@ -995,6 +1013,119 @@ export async function checkOut(
       },
       changed_at: now,
     });
+
+    // Build all event payloads before registering after-commit hooks so any
+    // payload construction error rolls back the transaction instead of failing
+    // silently post-commit.
+    if (previousCheckout) {
+      const transferCtx = checkoutEventCtx(tenant, now, actorUserId);
+      const transferCheckedInPayload = buildAssetCheckedInPayload({
+        checkoutId: previousCheckout.checkout_id,
+        itemKind: previousCheckout.item_kind,
+        itemId: previousCheckout.item_id,
+        assetId: asset.asset_id,
+        clientId: previousCheckout.client_id,
+        quantity: previousCheckout.quantity,
+        holderKind: previousCheckout.holder_kind,
+        holderId: previousCheckout.holder_id,
+        holderName: previousHolderName,
+        expectedCheckinAt: previousCheckout.expected_checkin_at,
+        source: previousCheckout.source,
+        acceptanceState: previousCheckout.acceptance_state,
+        checkedInAt: now,
+        checkedInByUserId: actorUserId,
+        note: transferNote,
+        transfer: true,
+      });
+      const transferUnassignedPayload = buildAssetUnassignedPayload({
+        assetId: asset.asset_id,
+        previousOwnerType: previousCheckout.holder_kind,
+        previousOwnerId: previousCheckout.holder_id,
+        unassignedAt: now,
+        reason: transferNote ?? 'transfer',
+      });
+      const previousCheckoutId = previousCheckout.checkout_id;
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_IN',
+            payload: transferCheckedInPayload,
+            ctx: transferCtx,
+            idempotencyKey: `asset_checked_in:${previousCheckoutId}:${now}`,
+          }),
+        `ASSET_CHECKED_IN checkout=${previousCheckoutId} asset=${asset.asset_id}`,
+      );
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_UNASSIGNED',
+            payload: transferUnassignedPayload,
+            ctx: transferCtx,
+            idempotencyKey: `asset_unassigned:${previousCheckoutId}:${now}`,
+          }),
+        `ASSET_UNASSIGNED checkout=${previousCheckoutId} asset=${asset.asset_id}`,
+      );
+    }
+
+    const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
+    const checkedOutPayload = buildAssetCheckedOutPayload({
+      checkoutId: checkout.checkout_id,
+      itemKind: checkout.item_kind,
+      itemId: checkout.item_id,
+      assetId: asset.asset_id,
+      clientId: checkout.client_id,
+      quantity: checkout.quantity,
+      holderKind: checkout.holder_kind,
+      holderId: checkout.holder_id,
+      holderName: resolvedHolder.displayName,
+      expectedCheckinAt: checkout.expected_checkin_at,
+      source: checkout.source,
+      acceptanceState: checkout.acceptance_state,
+      checkedOutAt: checkout.checked_out_at,
+      checkedOutByUserId: checkout.checked_out_by,
+      note: checkout.checkout_note,
+      ...(previousCheckout
+        ? { transfer: true, previousCheckoutId: previousCheckout.checkout_id }
+        : {}),
+    });
+    const assignedPayload = buildAssetAssignedPayload({
+      assetId: asset.asset_id,
+      ...(previousCheckout
+        ? {
+            previousOwnerType: previousCheckout.holder_kind,
+            previousOwnerId: previousCheckout.holder_id,
+          }
+        : {}),
+      newOwnerType: checkout.holder_kind,
+      newOwnerId: checkout.holder_id,
+      assignedAt: checkout.checked_out_at,
+    });
+
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_CHECKED_OUT',
+          payload: checkedOutPayload,
+          ctx: checkoutCtx,
+          idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+        }),
+      `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
+    );
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_ASSIGNED',
+          payload: assignedPayload,
+          ctx: checkoutCtx,
+          idempotencyKey: `asset_assigned:${checkout.checkout_id}`,
+        }),
+      `ASSET_ASSIGNED checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
+    );
 
     return { checkout, previousCheckout };
   });
@@ -1160,6 +1291,59 @@ export async function checkIn(
       },
       changed_at: now,
     });
+
+    const checkedInAt = closedCheckout.checked_in_at ?? now;
+    const checkInCtx = checkoutEventCtx(tenant, checkedInAt, actorUserId);
+    const checkedInPayload = buildAssetCheckedInPayload({
+      checkoutId: closedCheckout.checkout_id,
+      itemKind: closedCheckout.item_kind,
+      itemId: closedCheckout.item_id,
+      assetId: asset.asset_id,
+      clientId: closedCheckout.client_id,
+      quantity: closedCheckout.quantity,
+      holderKind: closedCheckout.holder_kind,
+      holderId: closedCheckout.holder_id,
+      holderName,
+      expectedCheckinAt: closedCheckout.expected_checkin_at,
+      source: closedCheckout.source,
+      acceptanceState: closedCheckout.acceptance_state,
+      checkedInAt,
+      checkedInByUserId: closedCheckout.checked_in_by,
+      note: closedCheckout.checkin_note,
+      status: targetStatus,
+      previousStatus: asset.status,
+      ...(nextLocationId ? { locationId: nextLocationId } : {}),
+    });
+    const unassignedPayload = buildAssetUnassignedPayload({
+      assetId: asset.asset_id,
+      previousOwnerType: closedCheckout.holder_kind,
+      previousOwnerId: closedCheckout.holder_id,
+      unassignedAt: checkedInAt,
+      ...(note ? { reason: note } : {}),
+    });
+
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_CHECKED_IN',
+          payload: checkedInPayload,
+          ctx: checkInCtx,
+          idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+        }),
+      `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} asset=${asset.asset_id}`,
+    );
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_UNASSIGNED',
+          payload: unassignedPayload,
+          ctx: checkInCtx,
+          idempotencyKey: `asset_unassigned:${closedCheckout.checkout_id}`,
+        }),
+      `ASSET_UNASSIGNED checkout=${closedCheckout.checkout_id} asset=${asset.asset_id}`,
+    );
 
     return {
       checkout: closedCheckout,

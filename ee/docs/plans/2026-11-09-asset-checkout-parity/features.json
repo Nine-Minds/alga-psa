@@ -101,7 +101,7 @@
   {
     "id": "F013",
     "description": "Engine publishes ASSET_CHECKED_OUT and ASSET_CHECKED_IN after commit with item kind, holder kind/id, expected check-in, source and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1"
     ]
@@ -109,7 +109,7 @@
   {
     "id": "F014",
     "description": "Asset checkouts and check-ins also publish ASSET_ASSIGNED / ASSET_UNASSIGNED with owner type set to the holder kind, including from the Identity tile and bulk paths",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1"
     ]
@@ -117,7 +117,7 @@
   {
     "id": "F015",
     "description": "New events are registered in the event bus schema, workflow event catalog, payload schemas and builders, with designer catalog rows",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1",
       "FR-E E2"
