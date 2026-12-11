@@ -23,7 +23,7 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange, type RecurrenceWorkBudget } from '../utils/recurrenceUtils';
+import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange, type RecurrenceWorkBudget } from '../utils/recurrenceUtils';
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -173,11 +173,11 @@ const ScheduleEntry = {
     const assigneeRows = entries.length ? await tenantScopedTable(knexOrTrx, 'schedule_entry_assignees', tenant)
       .whereIn('entry_id', entries.map(entry => entry.entry_id)).orderBy('entry_id').orderBy('user_id')
       .limit(options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY + 1).select('entry_id', 'user_id') as Array<{ entry_id: string; user_id: string }> : [];
-    if (assigneeRows.length > options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new Error('Schedule assignees exceeded the calendar work limit.');
+    if (assigneeRows.length > options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new ScheduleReadLimitError('Schedule assignees exceeded the calendar work limit.');
     const assignments: Record<string, string[]> = {};
     for (const row of assigneeRows) {
       const list = assignments[row.entry_id] ?? (assignments[row.entry_id] = []);
-      if (list.length >= MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new Error('A schedule entry exceeds the assignee limit.');
+      if (list.length >= MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
       list.push(row.user_id);
     }
     return { entries: entries.map(entry => ({ ...entry, assigned_user_ids: assignments[entry.entry_id] ?? [] })), hasMore };
@@ -222,7 +222,7 @@ const ScheduleEntry = {
         entry_id: 'schedule_entry_assignees.entry_id',
         user_id: 'schedule_entry_assignees.user_id',
       });
-    if (assignments.length > maxAssignees) throw new Error('Schedule assignees exceeded the calendar work limit.');
+    if (assignments.length > maxAssignees) throw new ScheduleReadLimitError('Schedule assignees exceeded the calendar work limit.');
 
     // Group by entry_id
     return assignments.reduce(
@@ -232,7 +232,7 @@ const ScheduleEntry = {
         }
         acc[curr.entry_id].push(curr.user_id);
         if (maxAssignees !== Number.MAX_SAFE_INTEGER && acc[curr.entry_id].length > MAX_CALENDAR_ASSIGNEES_PER_ENTRY) {
-          throw new Error('A schedule entry exceeds the assignee limit.');
+          throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
         }
         return acc;
       },

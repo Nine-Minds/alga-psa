@@ -96,6 +96,14 @@ export class RecurrenceOccurrenceLimitError extends Error {
   }
 }
 
+/** A schedule read hit a configured candidate, assignee, holiday, or output cap. */
+export class ScheduleReadLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ScheduleReadLimitError';
+  }
+}
+
 // LEVERAGE: pattern recurrence-engine — schedule entries should move onto shared/lib/recurrence
 export function generateOccurrences(
   entry: IScheduleEntry,

@@ -2,7 +2,9 @@ import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 import type { IScheduleEntry } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
+import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
+
+export const MAX_SCHEDULE_ACTIVITY_RESULTS = 2000;
 
 export class ScheduleActivityReadIncompleteError extends Error {
   constructor(message: string) {
@@ -43,10 +45,16 @@ export async function getScheduleActivityEntriesForUser(
   catch (error) { throw new ScheduleActivityReadIncompleteError(error instanceof Error ? error.message : 'Invalid schedule activity range.'); }
   const { knex } = await createTenantKnex(tenant);
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    const candidates = await ScheduleEntry.getCalendarCandidates(trx, tenant, {
-      start: range.start, end: range.end, technicianIds: [targetUserId],
-      includeUnassignedAppointmentRequests: false, limit: 500,
-    });
+    let candidates: Awaited<ReturnType<typeof ScheduleEntry.getCalendarCandidates>>;
+    try {
+      candidates = await ScheduleEntry.getCalendarCandidates(trx, tenant, {
+        start: range.start, end: range.end, technicianIds: [targetUserId],
+        includeUnassignedAppointmentRequests: false, limit: 500,
+      });
+    } catch (error) {
+      if (error instanceof ScheduleReadLimitError) throw new ScheduleActivityReadIncompleteError(error.message);
+      throw error;
+    }
     if (candidates.hasMore) throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete; narrow the date range and retry.');
     const holidayRows = await (tenantDb(trx, tenant) as any).table('holidays').whereNull('schedule_id')
       .orderBy('holiday_id').limit(501).select('*');
@@ -78,7 +86,7 @@ export async function getScheduleActivityEntriesForUser(
         if (candidate.is_recurring) result.push({ ...candidate, entry_id: `${candidate.entry_id}_${occurrence.getTime()}`,
           original_entry_id: candidate.entry_id, scheduled_start: occurrence, scheduled_end: endAt });
         else result.push(candidate);
-        if (result.length > 2000) throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the output limit was reached.');
+        if (result.length > MAX_SCHEDULE_ACTIVITY_RESULTS) throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the output limit was reached.');
       }
     }
     return result;

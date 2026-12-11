@@ -17,7 +17,7 @@ import {
 // resolves the user from an API key, so withAuth — which reads the NextAuth session — would
 // throw and the catch below would silently drop every schedule + ad-hoc item. The caller has
 // already gated `targetUserId` via resolveActivityTarget.
-import { getScheduleActivityEntriesForUser, ScheduleActivityReadIncompleteError } from '@alga-psa/scheduling/actions/scheduleActivityCore';
+import { getScheduleActivityEntriesForUser, ScheduleActivityReadIncompleteError, MAX_SCHEDULE_ACTIVITY_RESULTS } from '@alga-psa/scheduling/actions/scheduleActivityCore';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { ISO8601String } from '@alga-psa/types';
@@ -508,10 +508,12 @@ export async function fetchUserActivitiesGroupedForApi(
 async function fetchAdHocEntriesForUser(
   knex: Knex,
   tenant: string,
-  userId: string
+  userId: string,
+  remainingCapacity: number,
+  excludedEntryIds: string[]
 ): Promise<any[]> {
   const scopedDb = tenantDb(knex, tenant);
-  const rows = await scopedDb.tenantJoin(
+  const query = scopedDb.tenantJoin(
     scopedDb.table('schedule_entries as se'),
     'schedule_entry_assignees as sea',
     'se.entry_id',
@@ -522,8 +524,12 @@ async function fetchAdHocEntriesForUser(
     .whereNull('se.original_entry_id')
     .andWhere(function () {
       this.where('se.is_recurring', false).orWhereNull('se.is_recurring');
-    })
-    .select('se.*');
+    });
+  if (excludedEntryIds.length > 0) query.whereNotIn('se.entry_id', excludedEntryIds);
+  const rows = await query.orderBy('se.entry_id', 'asc').limit(remainingCapacity + 1).select('se.*');
+  if (rows.length > remainingCapacity) {
+    throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
+  }
 
   if (rows.length === 0) return [];
 
@@ -531,10 +537,19 @@ async function fetchAdHocEntriesForUser(
   const entryIds = rows.map((r: any) => r.entry_id);
   const assigneeRows = await scopedDb.table('schedule_entry_assignees')
     .whereIn('entry_id', entryIds)
+    .orderBy('entry_id', 'asc')
+    .orderBy('user_id', 'asc')
+    .limit(entryIds.length * 100 + 1)
     .select('entry_id', 'user_id');
+  if (assigneeRows.length > entryIds.length * 100) {
+    throw new ScheduleActivityReadIncompleteError('Schedule activity assignee results exceeded the work limit.');
+  }
   const assigneesByEntry = new Map<string, string[]>();
   for (const a of assigneeRows as Array<{ entry_id: string; user_id: string }>) {
     const list = assigneesByEntry.get(a.entry_id) || [];
+    if (list.length >= 100) {
+      throw new ScheduleActivityReadIncompleteError('A schedule entry exceeds the assignee limit.');
+    }
     list.push(a.user_id);
     assigneesByEntry.set(a.entry_id, list);
   }
@@ -584,12 +599,24 @@ export async function fetchScheduleActivities(
 
     // Also include ad-hoc entries regardless of the date window — they may have no
     // scheduled time (which the window query above drops) or fall outside now→+30d.
-    const adHocEntries = await fetchAdHocEntriesForUser(knex, tenant, userId);
     const existingEntryIds = new Set(userEntries.map(entry => entry.entry_id));
+    if (userEntries.length > MAX_SCHEDULE_ACTIVITY_RESULTS) {
+      throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
+    }
+    const adHocEntries = await fetchAdHocEntriesForUser(
+      knex,
+      tenant,
+      userId,
+      MAX_SCHEDULE_ACTIVITY_RESULTS - userEntries.length,
+      [...existingEntryIds]
+    );
     for (const entry of adHocEntries) {
       if (!existingEntryIds.has(entry.entry_id)) {
         userEntries.push(entry);
       }
+    }
+    if (userEntries.length > MAX_SCHEDULE_ACTIVITY_RESULTS) {
+      throw new ScheduleActivityReadIncompleteError('Schedule activity results are incomplete because the combined output limit was reached.');
     }
 
     // Apply additional filters
