@@ -2530,7 +2530,7 @@
       "api": "API",
       "rmm": "RMM",
       "bundle": "Paket",
-      "import": "Import",
+      "import": "Importering",
       "merge": "Sammanslagning",
       "system": "System",
       "request": "Förfrågan",
@@ -2600,7 +2600,7 @@
       "showLess": "Visa färre",
       "byActor": "av {{name}}",
       "outNotePrefix": "Ut:",
-      "inNotePrefix": "In:",
+      "inNotePrefix": "Retur:",
       "columns": {
         "holder": "Innehavare",
         "checkedOut": "Utlämnad",

@@ -2530,7 +2530,7 @@
       "api": "API",
       "rmm": "RMM",
       "bundle": "Bundel",
-      "import": "Import",
+      "import": "Importeren",
       "merge": "Samenvoeging",
       "system": "Systeem",
       "request": "Aanvraag",
@@ -2600,7 +2600,7 @@
       "showLess": "Minder tonen",
       "byActor": "door {{name}}",
       "outNotePrefix": "Uit:",
-      "inNotePrefix": "In:",
+      "inNotePrefix": "Retour:",
       "columns": {
         "holder": "Ontvanger",
         "checkedOut": "Uitgegeven",
