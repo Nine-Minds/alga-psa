@@ -2520,6 +2520,29 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       pagination: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
     }),
   );
+  const AssetSoftwareReplaceBody = registry.registerSchema(
+    'AssetSoftwareReplaceBody',
+    zOpenApi.object({
+      software: zOpenApi.array(zOpenApi.object({
+        name: zOpenApi.string().max(500).describe('Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, ".", "+" or "-") is rejected.'),
+        publisher: zOpenApi.string().max(255).nullable().optional().describe('Publisher; part of the catalog identity. Omitted or null means no publisher.'),
+        version: zOpenApi.string().max(100).nullable().optional().describe('Installed version. Omitted keeps the stored value, null clears it.'),
+        install_date: zOpenApi.string().nullable().optional().describe('Calendar date (YYYY-MM-DD); the GET returns this column as a timestamp, so send only its calendar day. Omitted keeps the stored value, null clears it.'),
+        size_bytes: zOpenApi.number().int().min(0).nullable().optional().describe('Size on disk. Omitted keeps the stored value, null clears it.'),
+      })).max(5000).describe('The complete list of software currently installed. An empty array is valid and marks everything uninstalled.'),
+    }),
+  );
+  const AssetSoftwareReplaceResponse = registry.registerSchema(
+    'AssetSoftwareReplaceResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        installed: zOpenApi.number().int().nullable().describe('Titles newly installed or reinstalled by this request (null when the reader may not see install state).'),
+        uninstalled: zOpenApi.number().int().nullable().describe('Titles marked uninstalled by this request.'),
+        total_current: zOpenApi.number().int().nullable().describe('Titles currently installed on the asset after the request.'),
+      }),
+      message: zOpenApi.string().optional(),
+    }),
+  );
   const AssetSummaryResponse = registry.registerSchema(
     'AssetSummaryResponse',
     zOpenApi.object({
@@ -2621,6 +2644,27 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     tags: [tag], security: [{ ApiKeyAuth: [] }], request: { params: AssetIdParams, query: AssetSoftwareQuery },
     responses: { 200: { description: 'Asset software inventory.', schema: AssetSoftwareResponse }, ...assetSubErrs },
     extensions: assetExt('read'), edition: 'both',
+  });
+  registry.registerRoute({
+    method: 'put', path: '/api/v1/assets/{id}/software',
+    summary: 'Replace asset software inventory',
+    description: [
+      'Replaces the complete software list of the asset. Titles absent from the body are marked uninstalled —',
+      'never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything.',
+      'Within one title, an OMITTED field keeps the stored value while an explicit null clears it.',
+      'Two items that resolve to the same catalog identity (same normalized name and publisher) collapse into one row,',
+      'and the LAST such item in the list wins. At most 5000 items per request.',
+      'On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device,',
+      'so software added, edited, or removed through this endpoint may be overwritten at the next sync.',
+    ].join(' '),
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: AssetIdParams, body: { schema: AssetSoftwareReplaceBody } },
+    responses: {
+      200: { description: 'Software inventory replaced.', schema: AssetSoftwareReplaceResponse },
+      400: { description: 'Invalid body: software is not an array, an item is malformed, or a field exceeds its limit.', schema: ApiErrorEnvelope },
+      ...assetSubErrs,
+    },
+    extensions: assetExt('update'), edition: 'both',
   });
   registry.registerRoute({
     method: 'get', path: '/api/v1/assets/{id}/summary',

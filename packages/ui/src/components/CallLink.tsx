@@ -23,9 +23,14 @@ export interface ThreecxCallLinkState {
   extension: string | null;
 }
 
+/** Same shape as 3CX: the provider is connected and the user has an extension. */
+export type YeastarCallLinkState = ThreecxCallLinkState;
+
 export type PlaceThreecxCall = (
   input: { phoneNumber: string; ticketId?: string | null },
 ) => void | Promise<void>;
+
+export type PlaceYeastarCall = PlaceThreecxCall;
 
 interface CallLinkContextValue {
   teamsCallEnabled: boolean;
@@ -33,14 +38,18 @@ interface CallLinkContextValue {
   recordCallIntent?: (input: CallIntentTarget & { phoneNumber: string }) => void | Promise<void>;
   threecx: ThreecxCallLinkState;
   placeThreecxCall?: PlaceThreecxCall;
+  yeastar: YeastarCallLinkState;
+  placeYeastarCall?: PlaceYeastarCall;
 }
 
 const NO_THREECX: ThreecxCallLinkState = { connected: false, extension: null };
+const NO_YEASTAR: YeastarCallLinkState = { connected: false, extension: null };
 
 const CallLinkContext = createContext<CallLinkContextValue>({
   teamsCallEnabled: false,
   teamsPhoneConnected: false,
   threecx: NO_THREECX,
+  yeastar: NO_YEASTAR,
 });
 
 export function CallLinkProvider({
@@ -49,6 +58,8 @@ export function CallLinkProvider({
   recordCallIntent,
   threecx = NO_THREECX,
   placeThreecxCall,
+  yeastar = NO_YEASTAR,
+  placeYeastarCall,
   children,
 }: {
   teamsCallEnabled: boolean;
@@ -56,10 +67,22 @@ export function CallLinkProvider({
   recordCallIntent?: CallLinkContextValue['recordCallIntent'];
   threecx?: ThreecxCallLinkState;
   placeThreecxCall?: PlaceThreecxCall;
+  yeastar?: YeastarCallLinkState;
+  placeYeastarCall?: PlaceYeastarCall;
   children: React.ReactNode;
 }) {
   return (
-    <CallLinkContext.Provider value={{ teamsCallEnabled, teamsPhoneConnected, recordCallIntent, threecx, placeThreecxCall }}>
+    <CallLinkContext.Provider
+      value={{
+        teamsCallEnabled,
+        teamsPhoneConnected,
+        recordCallIntent,
+        threecx,
+        placeThreecxCall,
+        yeastar,
+        placeYeastarCall,
+      }}
+    >
       {children}
     </CallLinkContext.Provider>
   );
@@ -105,7 +128,8 @@ export function CallLink({
   defaultCountry?: string | null;
 }) {
   const { t } = useTranslation('common');
-  const { teamsCallEnabled, recordCallIntent, threecx, placeThreecxCall } = useCallLinkContext();
+  const { teamsCallEnabled, recordCallIntent, threecx, placeThreecxCall, yeastar, placeYeastarCall } =
+    useCallLinkContext();
   const formatted = formatPhoneForDisplay(phoneNumber, extension, defaultCountry);
   const displayText = formatPhoneLabel(formatted, t('phone.extension', { defaultValue: 'ext.' }));
   const dialPhoneNumber = formatted.e164 || phoneNumber;
@@ -115,6 +139,8 @@ export function CallLink({
   const teamsCallLabel = t('callLink.teamsCall', { defaultValue: 'Call in Microsoft Teams' });
   const threecxCallLabel = t('callLink.threecxCall', { defaultValue: 'Call via 3CX' });
   const threecxEnabled = threecx.connected && Boolean(threecx.extension) && Boolean(placeThreecxCall);
+  const yeastarCallLabel = t('callLink.yeastarCall', { defaultValue: 'Call via Yeastar' });
+  const yeastarEnabled = yeastar.connected && Boolean(yeastar.extension) && Boolean(placeYeastarCall);
 
   if (!telHref) {
     return <span className={className}>{(children ?? displayText) || phoneNumber || ''}</span>;
@@ -135,6 +161,23 @@ export function CallLink({
             onClick={() => {
               if (phoneNumber) {
                 void placeThreecxCall?.({ phoneNumber: dialPhoneNumber ?? phoneNumber, ticketId: callIntent?.ticketId ?? null });
+              }
+            }}
+          >
+            <PhoneOutgoing className="h-3.5 w-3.5" />
+          </button>
+        </Tooltip>
+      ) : null}
+      {yeastarEnabled ? (
+        <Tooltip content={yeastarCallLabel}>
+          <button
+            type="button"
+            id={`${id}-yeastar`}
+            aria-label={yeastarCallLabel}
+            className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))]"
+            onClick={() => {
+              if (phoneNumber) {
+                void placeYeastarCall?.({ phoneNumber: dialPhoneNumber ?? phoneNumber, ticketId: callIntent?.ticketId ?? null });
               }
             }}
           >

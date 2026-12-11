@@ -127,6 +127,14 @@ import {
   THREECX_CHAT_JOB,
 } from '@alga-psa/jobs/handlers/threecxChatHandler';
 import {
+  processYeastarCallEvent,
+  refreshYeastarExtensions,
+  YeastarCallEventJobData,
+  YeastarExtensionRefreshJobData,
+  YEASTAR_CALL_EVENT_JOB,
+  YEASTAR_EXTENSION_REFRESH_JOB,
+} from '@alga-psa/jobs/handlers/yeastarCallEventHandler';
+import {
   syncThreecxPhonebookContactHandler,
   ThreecxPhonebookContactJobData,
   THREECX_PHONEBOOK_CONTACT_JOB,
@@ -875,6 +883,30 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Yeastar Webhook Event Push: ring-time card events (30011) and the daily
+    // extension-map refresh the webhook asks for when the map goes stale.
+    JobHandlerRegistry.register<YeastarCallEventJobData & BaseJobData>(
+      {
+        name: YEASTAR_CALL_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processYeastarCallEvent(data);
+        },
+        retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
+
+    JobHandlerRegistry.register<YeastarExtensionRefreshJobData & BaseJobData>(
+      {
+        name: YEASTAR_EXTENSION_REFRESH_JOB,
+        handler: async (_jobId, data) => {
+          await refreshYeastarExtensions(data);
+        },
+        retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ThreecxChatJobData & BaseJobData>(
       {
         name: THREECX_CHAT_JOB,
@@ -1166,7 +1198,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA

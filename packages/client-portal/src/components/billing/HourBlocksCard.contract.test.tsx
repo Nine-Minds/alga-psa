@@ -5,12 +5,15 @@ import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HourBlocksCard from './HourBlocksCard';
+import { countryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 
 const getClientHourBlocksMock = vi.hoisted(() => vi.fn());
 const getClientHourBlockBurnHistoryMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useFormatters: () => ({ locale: 'en' }),
+  // The card's dates go through usePortalDateFormatter, which takes the
+  // client's country from here. GB = day first.
+  useFormatters: () => ({ locale: 'en', dateFormat: countryDateFormat('GB') }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
       if (!fallback) return key;
@@ -72,6 +75,8 @@ describe('HourBlocksCard contract label', () => {
     expect(await screen.findByText('5.0h left · €550.00')).toBeInTheDocument();
     expect(document.getElementById('hour-block-remaining-cad-1')).not.toBeNull();
     expect(document.getElementById('hour-block-valid-from-cad-1')).not.toBeNull();
+    expect(document.getElementById('hour-block-valid-from-cad-1')!.textContent)
+      .toBe('Valid from 01/11/2026');
     // A block without a rate has no value line.
     expect(document.getElementById('hour-block-remaining-nov-1')).toBeNull();
     expect(document.getElementById('hour-block-valid-from-nov-1')).toBeNull();
