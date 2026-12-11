@@ -254,7 +254,7 @@ export function parseSnipeItPurchaseCost(
   }
 
   const parsed = parseMoneyToMinorUnits(text, scaleCurrency);
-  if (!parsed.ok) {
+  if ('reason' in parsed) {
     return { ok: false, reason: parsed.reason };
   }
 

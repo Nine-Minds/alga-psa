@@ -571,7 +571,7 @@ export async function produceSnipeItAmpFromDataset(
       ?? decodeSnipeItText(hw.currency)
       ?? (companyId ? companyCurrencyById.get(companyId) ?? null : null);
     const parsedCost = parseSnipeItPurchaseCost(hw.purchase_cost, explicitCurrency, options.defaultCurrency);
-    if (!parsedCost.ok) {
+    if ('reason' in parsedCost) {
       diagnostics.push({
         severity: 'warning',
         code: 'SNIPEIT_PURCHASE_COST_DROPPED',
@@ -590,7 +590,7 @@ export async function produceSnipeItAmpFromDataset(
     if (supplierName) extension.vendor_name = supplierName;
     if (orderNumber) extension.order_number = orderNumber;
     if (notes) extension.notes = notes;
-    if (parsedCost.ok && parsedCost.value) {
+    if ('value' in parsedCost && parsedCost.value) {
       extension.purchase_cost = parsedCost.value.minor;
       if (parsedCost.value.currency) {
         extension.purchase_cost_currency = parsedCost.value.currency;

@@ -14,6 +14,7 @@ import {
   snipeItConnector,
   type SnipeItFeedDataset,
 } from '../src/index';
+import { parseSnipeItPurchaseCost } from '../src/snipeit/values';
 
 const workDir = mkdtempSync(join(tmpdir(), 'amp-snipeit-test-'));
 const SECRET_TOKEN = 'snipeit-super-secret-token-never-persist-998877';
@@ -592,6 +593,93 @@ describe('Snipe-IT AMP connector', () => {
       expect(checkouts.some((c) => c.source_record_id === 'open:asset:200')).toBe(false);
       expect(checkouts.some((c) => c.source_record_id === 'open:asset:201')).toBe(false);
       expect(checkouts.some((c) => c.source_record_id === 'open:asset:202')).toBe(false);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('drops invalid or unscaled purchase_cost values with reason diagnostics while keeping valid ones', async () => {
+    expect(parseSnipeItPurchaseCost('10.999', 'USD', undefined)).toEqual({
+      ok: false,
+      reason: 'precision',
+    });
+    expect(parseSnipeItPurchaseCost('-5.00', 'USD', undefined)).toEqual({
+      ok: false,
+      reason: 'negative',
+    });
+    expect(parseSnipeItPurchaseCost('$1,299.50', null, 'USD')).toEqual({
+      ok: true,
+      value: { minor: 129950, currency: null, assumedCurrency: 'USD' },
+    });
+
+    const dataset: SnipeItFeedDataset = {
+      companies: [{ id: 10, name: 'Acme Corp' }],
+      locations: [],
+      users: [],
+      categories: [{ id: 1, name: 'Laptop' }],
+      manufacturers: [{ id: 1, name: 'Dell' }],
+      models: [{ id: 1, name: 'XPS', category: { id: 1, name: 'Laptop' }, manufacturer: { id: 1, name: 'Dell' } }],
+      statuslabels: [{ id: 1, name: 'Deployed', type: 'deployable' }],
+      suppliers: [],
+      hardware: [
+        {
+          id: 300,
+          name: 'LAPTOP-BAD-PRECISION',
+          asset_tag: 'TAG-300',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          purchase_cost: '19.999',
+        },
+        {
+          id: 301,
+          name: 'LAPTOP-UNSUPPORTED-CCY',
+          asset_tag: 'TAG-301',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          purchase_cost: '100.00',
+          purchase_cost_currency: 'XYZ',
+        },
+        {
+          id: 302,
+          name: 'LAPTOP-VALID-COST',
+          asset_tag: 'TAG-302',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          purchase_cost: '$1,299.50',
+        },
+      ],
+      activity: [],
+    };
+
+    const outputPath = join(workDir, 'snipeit-cost-diagnostics.amp');
+    const calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+    const { produced } = await pullAndProduceSnipeItAmp(
+      {
+        baseUrl: 'https://snipeit.example.test',
+        apiToken: SECRET_TOKEN,
+        fetchImpl: createMockSnipeItFetch(dataset, calls),
+      },
+      { outputPath, namespace: 'cost-diag', defaultCurrency: 'USD' },
+    );
+
+    const costDiags = produced.diagnostics.filter((d) => d.code === 'SNIPEIT_PURCHASE_COST_DROPPED');
+    expect(costDiags).toHaveLength(2);
+    expect(costDiags[0].message).toContain('(precision)');
+    expect(costDiags[1].message).toContain('unsupported currency "XYZ"');
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const assets = reader.allRows('assets');
+      const badAsset = assets.find((a) => a.source_record_id === '300')!;
+      const goodAsset = assets.find((a) => a.source_record_id === '302')!;
+      expect(JSON.parse(String(badAsset.extension_json)).purchase_cost).toBeUndefined();
+      expect(JSON.parse(String(goodAsset.extension_json))).toMatchObject({
+        purchase_cost: 129950,
+        __assumed_currency: 'USD',
+      });
     } finally {
       reader.close();
     }
