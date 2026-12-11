@@ -1814,7 +1814,8 @@
     },
     "errors": {
       "removeFailed": "Nie udało się oznaczyć tego oprogramowania jako odinstalowanego.",
-      "softwareNotFound": "Ten wpis oprogramowania już nie istnieje. Odśwież stronę i spróbuj ponownie."
+      "softwareNotFound": "Ten wpis oprogramowania już nie istnieje. Odśwież stronę i spróbuj ponownie.",
+      "updateDenied": "Nie masz uprawnień do zmiany oprogramowania tego urządzenia."
     }
   },
   "alerts": {

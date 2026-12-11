@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "Diese Software konnte nicht als deinstalliert markiert werden.",
-      "softwareNotFound": "Dieser Softwareeintrag existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      "softwareNotFound": "Dieser Softwareeintrag existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "updateDenied": "Sie haben keine Berechtigung, die Software dieses Geräts zu ändern."
     }
   },
   "alerts": {

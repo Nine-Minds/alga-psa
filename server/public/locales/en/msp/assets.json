@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "Could not mark this software uninstalled.",
-      "softwareNotFound": "This software entry no longer exists. Please refresh and try again."
+      "softwareNotFound": "This software entry no longer exists. Please refresh and try again.",
+      "updateDenied": "You do not have permission to change this device's software."
     }
   },
   "alerts": {

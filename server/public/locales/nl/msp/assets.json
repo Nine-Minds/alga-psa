@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "Deze software kon niet als verwijderd worden gemarkeerd.",
-      "softwareNotFound": "Deze softwarevermelding bestaat niet meer. Vernieuw de pagina en probeer het opnieuw."
+      "softwareNotFound": "Deze softwarevermelding bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
+      "updateDenied": "U hebt geen rechten om de software van dit apparaat te wijzigen."
     }
   },
   "alerts": {

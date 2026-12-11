@@ -34,6 +34,7 @@ import {
   CLIENT_SOFTWARE_ASSET_PREVIEW_LIMIT,
 } from '@alga-psa/types';
 import type { Knex } from 'knex';
+import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import {
   findOrCreateSoftwareCatalogEntry,
   syncAssetSoftwareList,
@@ -94,32 +95,48 @@ async function authorizeSoftwareAssetRead(
 }
 
 /**
+ * A refused software write. Keyed so the `withAuth` boundary localizes it: the
+ * dialog behind these writers shows the server's sentence, and an English one
+ * in an otherwise translated screen is a defect of its own.
+ */
+function softwareWriteDenied(): Error {
+  return new CodedError(
+    'Permission denied: Cannot update assets',
+    'PERMISSION_DENIED',
+    'msp/assets:softwareInventoryTab.errors.updateDenied',
+  );
+}
+
+/**
  * Write boundary for the software of one asset — the decision `updateAsset`
  * makes, in the caller's transaction: coarse asset:update, then the record's
  * read decision (a missing and an unreadable asset are both 'Asset not found'),
  * then the record's update decision. No writer echoes row data, so field-level
  * redaction of a response stays the REST layer's job.
+ *
+ * Takes a plain connection as well as a transaction, because `canWriteAssetSoftware`
+ * asks the same question without writing anything.
  */
 async function authorizeSoftwareAssetWrite(
-  trx: Knex.Transaction,
+  db: Knex | Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   assetId: string
 ): Promise<void> {
-  if (!await hasPermission(user, 'asset', 'update', trx)) {
-    throw new Error('Permission denied: Cannot update assets');
+  if (!await hasPermission(user, 'asset', 'update', db)) {
+    throw softwareWriteDenied();
   }
 
-  const asset = await tenantScopedTable(trx, tenant, 'assets')
+  const asset = await tenantScopedTable(db, tenant, 'assets')
     .where({ asset_id: assetId })
     .first('asset_id', 'client_id');
   if (!asset) throw new Error('Asset not found');
 
-  const context = await createAssetReadContext(trx, tenant, user as unknown as AssetAuthUser);
-  const [decision] = await authorizeAssetsForAction(trx, tenant, context, [asset], 'read');
+  const context = await createAssetReadContext(db, tenant, user as unknown as AssetAuthUser);
+  const [decision] = await authorizeAssetsForAction(db, tenant, context, [asset], 'read');
   if (!decision?.allowed) throw new Error('Asset not found');
-  if (!await isAssetActionAllowed(trx, tenant, context, asset, 'update')) {
-    throw new Error('Permission denied: Cannot update assets');
+  if (!await isAssetActionAllowed(db, tenant, context, asset, 'update')) {
+    throw softwareWriteDenied();
   }
 }
 
@@ -669,6 +686,37 @@ export const updateSoftwareCatalogEntry = withAuth(async (
       return expected;
     }
     console.error('Error updating software catalog entry:', error);
+    throw error;
+  }
+});
+
+/**
+ * May the signed-in user change this asset's software? The write boundary's own
+ * decision, asked before the Add/Edit/Remove affordances render.
+ *
+ * The seat authority's closed actions answer a different question — what a seat
+ * class forbids whatever its role grants — and say nothing about the asset:update
+ * permission, which the default Dispatcher, Finance and Project Manager roles do
+ * not hold. Gating the controls on that alone offered buttons whose every save
+ * was refused. A refusal (coarse, record-level or a missing asset) answers false;
+ * an unexpected failure is thrown, so a transient fault reads as "unknown" to the
+ * caller rather than as permission.
+ */
+export const canWriteAssetSoftware = withAuth(async (
+  user,
+  { tenant },
+  assetId: string
+): Promise<{ can_update: boolean }> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    await authorizeSoftwareAssetWrite(knex, tenant, user, assetId);
+    return { can_update: true };
+  } catch (error) {
+    if (assetActionErrorFrom(error)) {
+      return { can_update: false };
+    }
+    console.error('Error checking asset software write access:', error);
     throw error;
   }
 });

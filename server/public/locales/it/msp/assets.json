@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "Non è stato possibile contrassegnare questo software come disinstallato.",
-      "softwareNotFound": "Questa voce software non esiste più. Aggiornare la pagina e riprovare."
+      "softwareNotFound": "Questa voce software non esiste più. Aggiornare la pagina e riprovare.",
+      "updateDenied": "Non si dispone dell'autorizzazione per modificare il software di questo dispositivo."
     }
   },
   "alerts": {

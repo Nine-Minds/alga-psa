@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "Det gick inte att markera programvaran som avinstallerad.",
-      "softwareNotFound": "Den här programvaruposten finns inte längre. Ladda om sidan och försök igen."
+      "softwareNotFound": "Den här programvaruposten finns inte längre. Ladda om sidan och försök igen.",
+      "updateDenied": "Du har inte behörighet att ändra programvaran på den här enheten."
     }
   },
   "alerts": {

@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "Impossible de marquer ce logiciel comme désinstallé.",
-      "softwareNotFound": "Cette entrée de logiciel n'existe plus. Veuillez actualiser la page et réessayer."
+      "softwareNotFound": "Cette entrée de logiciel n'existe plus. Veuillez actualiser la page et réessayer.",
+      "updateDenied": "Vous n'avez pas l'autorisation de modifier les logiciels de cet appareil."
     }
   },
   "alerts": {

@@ -1812,7 +1812,8 @@
     },
     "errors": {
       "removeFailed": "No se pudo marcar este software como desinstalado.",
-      "softwareNotFound": "Esta entrada de software ya no existe. Actualice la página e inténtelo de nuevo."
+      "softwareNotFound": "Esta entrada de software ya no existe. Actualice la página e inténtelo de nuevo.",
+      "updateDenied": "No tiene permiso para cambiar el software de este dispositivo."
     }
   },
   "alerts": {

@@ -115,6 +115,7 @@ vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({
 
 import { hasPermission } from '@alga-psa/auth';
 import {
+  canWriteAssetSoftware,
   getAssetSoftware,
   getAssetSoftwareSummary,
   getRecentSoftwareChanges,
@@ -588,5 +589,54 @@ describe('asset software writes', () => {
     expect(update?.data).toEqual({ is_current: false, uninstalled_at: expect.any(Date) });
     expect(h.calls.some((call) => call.method === 'del' || call.method === 'delete')).toBe(false);
     expect(result).toEqual({ uninstalled: true });
+  });
+
+  /**
+   * A refusal carries a localization key, so the dialog behind these writers
+   * shows the user's own language instead of the English sentence.
+   */
+  it('keys the refusal so the boundary can localize it', async () => {
+    h.state.updateAllowed = false;
+    const result: any = await upsertAssetSoftwareEntry(ASSET, { name: 'Slack' });
+    expect(result.messageKey).toBe('msp/assets:softwareInventoryTab.errors.updateDenied');
+  });
+
+  /**
+   * The probe the Software tab's Add/Edit/Remove controls are gated on. It must
+   * answer the same question the writers answer, because a yes it gets wrong
+   * puts a button on screen whose every save is refused.
+   */
+  describe('canWriteAssetSoftware', () => {
+    it('answers yes only when both the coarse permission and the record allow an update', async () => {
+      expect(await canWriteAssetSoftware(ASSET)).toEqual({ can_update: true });
+
+      h.state.permitted = false;
+      expect(await canWriteAssetSoftware(ASSET)).toEqual({ can_update: false });
+
+      h.state.permitted = true;
+      h.state.updateAllowed = false;
+      expect(await canWriteAssetSoftware(ASSET)).toEqual({ can_update: false });
+    });
+
+    it('answers no for an asset this caller cannot read, and for one that is gone', async () => {
+      h.state.readableClients = [];
+      expect(await canWriteAssetSoftware(ASSET)).toEqual({ can_update: false });
+
+      h.state.readableClients = ['x'];
+      h.state.assetExists = false;
+      expect(await canWriteAssetSoftware(ASSET)).toEqual({ can_update: false });
+    });
+
+    it('writes nothing and opens no transaction while probing', async () => {
+      await canWriteAssetSoftware(ASSET);
+      expect(h.calls.some((call) => ['insert', 'update', 'forUpdate', 'del'].includes(call.method))).toBe(false);
+      expect(h.state.syncCalls).toEqual([]);
+    });
+
+    it('lets an unexpected failure through instead of reading it as permission', async () => {
+      vi.mocked(hasPermission).mockRejectedValueOnce(new Error('connection terminated'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(canWriteAssetSoftware(ASSET)).rejects.toThrow('connection terminated');
+    });
   });
 });
