@@ -31,6 +31,9 @@ vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ default: () => null }
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));
 vi.mock('../contacts/QuickAddContact', () => ({ default: () => null }));
+vi.mock('./useClientBillingContactGroups', () => ({
+  useClientBillingContactGroups: () => ({ groups: [], error: null }),
+}));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, options, onValueChange }: any) => (

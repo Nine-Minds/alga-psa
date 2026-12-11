@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "Error al actualizar la descripción",
     "prepareTimeEntryFailed": "Se produjo un error al preparar la entrada de tiempo. Inténtelo de nuevo.",
     "updateContactFailed": "Error al actualizar el contacto",
+    "contactGroupUpdated": "Grupo de contactos actualizado",
+    "updateContactGroupFailed": "Error al actualizar el grupo de contactos",
     "updateClientFailed": "Error al actualizar el cliente",
     "updateLocationFailed": "Error al actualizar la ubicación",
     "deleteCommentFailed": "Error al eliminar el comentario",
@@ -524,7 +526,8 @@
     "pastedImagesDeleted_few": "Se eliminaron {{count}} imágenes pegadas.",
     "pastedImagesDeleted_many": "Se eliminaron {{count}} imágenes pegadas.",
     "sharedWorkspaceReadOnly": "Puede ver este ticket porque trata sobre un dispositivo de un espacio compartido. Solo quien lo creó puede añadir contenido.",
-    "loadPartyTagsFailed": "No se pudieron cargar las etiquetas del solicitante y del cliente"
+    "loadPartyTagsFailed": "No se pudieron cargar las etiquetas del solicitante y del cliente",
+    "contactGroupsLoadError": "No se pudieron cargar los grupos de contactos."
   },
   "conversation": {
     "comments": "Comentarios",
@@ -1371,7 +1374,13 @@
     "removeContactTitle": "¿Quitar el contacto del ticket?",
     "changeContactPrompt": "El contacto, el asignado y los observadores recibirán aviso de este cambio, salvo que desactive sus notificaciones.",
     "changeContact": "Cambiar contacto",
-    "removeContact": "Quitar contacto"
+    "removeContact": "Quitar contacto",
+    "changeContactGroupTitle": "¿Cambiar el grupo de contactos del ticket?",
+    "removeContactGroupTitle": "¿Quitar el grupo de contactos del ticket?",
+    "changeContactGroup": "Cambiar grupo",
+    "removeContactGroup": "Quitar grupo",
+    "changeContactAndGroupTitle": "¿Actualizar el contacto y el grupo del ticket?",
+    "changeContactAndGroup": "Actualizar contacto y grupo"
   },
   "properties": {
     "timeEntry": "Entrada de tiempo",
@@ -1428,7 +1437,9 @@
     "unnamedUser": "Usuario sin nombre",
     "billingProfile": "Perfil de facturación",
     "billingProfileUnassigned": "Usar el perfil predeterminado",
-    "billingProfileHint": "Solo se usa cuando ningún contrato asigna este trabajo a un perfil."
+    "billingProfileHint": "Solo se usa cuando ningún contrato asigna este trabajo a un perfil.",
+    "contactGroup": "Grupo de contactos",
+    "contactGroupAssigned": "Grupo asignado"
   },
   "settings": {
     "categories": {
@@ -2405,6 +2416,7 @@
       "editContact": "Editar contacto",
       "selectOrChangeContact": "Seleccionar o cambiar contacto",
       "clearContact": "Quitar contacto",
+      "clearContactGroup": "Quitar grupo de contactos",
       "cancel": "Cancelar",
       "save": "Guardar",
       "addContact": "Agregar contacto",
@@ -2433,7 +2445,9 @@
       "projectTasks": "Tareas del proyecto",
       "timeAndBilling": "Tiempo y facturación",
       "useContactLocation": "Usar la ubicación del contacto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactGroup": "Grupo de contactos",
+      "contactGroupAssigned": "Grupo asignado"
     },
     "timeline": {
       "subtitle": "Respuestas, tiempo y cambios del sistema en un solo lugar",

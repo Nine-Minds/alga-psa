@@ -331,6 +331,8 @@
       "retry": "Reintentar"
     },
     "audits": "Auditorías",
+    "individuals": "Individuos",
+    "groups": "Grupos",
     "submitServiceRequest": "Enviar solicitud de servicio"
   },
   "clientCommandCenter": {
@@ -1933,7 +1935,8 @@
     "cardExpiry": ", caduca {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» no es una condición de pago reconocida y nunca se ha aplicado. Se elimina al guardar.",
     "cardOnFile": "{{type}} terminada en {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Predeterminado del inquilino: {{value}}"
+    "tenantDefaultValue": "Predeterminado del inquilino: {{value}}",
+    "billingContact": "Contacto de facturación"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alertas de saldo prepagado",
@@ -2089,7 +2092,9 @@
       "archived": "Ese perfil de facturación está archivado.",
       "selectionNotThisClient": "Uno de los perfiles de facturación seleccionados no pertenece a este cliente.",
       "invalidPaymentTerms": "Elija uno de los plazos de pago de la lista.",
-      "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista."
+      "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista.",
+      "contactGroupNotThisClient": "Ese grupo de contactos no pertenece a este cliente.",
+      "contactGroupExclusive": "Un grupo de contacto de facturación no se puede combinar con un contacto de facturación o un correo de facturación."
     },
     "clientMerge": {
       "blocked": "Esta fusión no se puede completar.",

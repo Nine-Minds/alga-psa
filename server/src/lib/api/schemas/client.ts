@@ -54,6 +54,8 @@ const clientPropertiesSchema = z.object({
   annual_revenue: z.string().optional(),
   primary_contact_id: uuidSchema.optional(),
   primary_contact_name: z.string().optional(),
+  // Mutually exclusive with primary_contact_id; null clears it.
+  primary_contact_group_id: uuidSchema.nullable().optional(),
   status: z.string().optional(),
   type: z.string().optional(),
   billing_address: z.string().optional(),
@@ -122,6 +124,9 @@ export const updateClientSchema = createUpdateSchema(clientBodySchema)
     // With is_inactive=true: also deactivate the client's contacts and portal users (default) or
     // leave them active (false). Ignored otherwise; never written to the clients row.
     deactivate_contacts: z.boolean().optional(),
+    // Group alternative to billing_contact_id / billing_email (mutually exclusive
+    // with both). Update-only: a group belongs to an existing client.
+    billing_contact_group_id: uuidSchema.nullable().optional(),
   })
   .superRefine(rejectClientLocationFields);
 
@@ -173,6 +178,7 @@ export const clientResponseSchema = z.object({
   timezone: z.string().nullable(),
   invoice_template_id: uuidSchema.nullable(),
   billing_contact_id: uuidSchema.nullable(),
+  billing_contact_group_id: uuidSchema.nullable().optional(),
   billing_email: z.string().nullable(),
   account_manager_id: uuidSchema.nullable(),
   account_manager_full_name: z.string().nullable().optional(),
@@ -380,6 +386,8 @@ export const clientBillingProfileResponseSchema = z.object({
   bill_to_location_name: z.string().nullable(),
   billing_contact_id: uuidSchema.nullable(),
   billing_contact_name: z.string().nullable(),
+  billing_contact_group_id: uuidSchema.nullable(),
+  billing_contact_group_name: z.string().nullable(),
   billing_email: z.string().nullable(),
   is_tax_exempt: z.boolean().nullable(),
   tax_exemption_certificate: z.string().nullable(),

@@ -454,6 +454,8 @@
     "updateDescriptionFailed": "Beschreibung konnte nicht aktualisiert werden",
     "prepareTimeEntryFailed": "Beim Vorbereiten des Zeiteintrags ist ein Fehler aufgetreten. Bitte erneut versuchen.",
     "updateContactFailed": "Kontakt konnte nicht aktualisiert werden",
+    "contactGroupUpdated": "Kontaktgruppe aktualisiert",
+    "updateContactGroupFailed": "Kontaktgruppe konnte nicht aktualisiert werden",
     "updateClientFailed": "Kunde konnte nicht aktualisiert werden",
     "updateLocationFailed": "Standort konnte nicht aktualisiert werden",
     "deleteCommentFailed": "Kommentar konnte nicht gelöscht werden",
@@ -482,7 +484,8 @@
     "updateBillingProfileFailed": "Abrechnungsprofil konnte nicht aktualisiert werden",
     "scheduleOpenFailed": "Der Planer konnte nicht geöffnet werden",
     "sharedWorkspaceReadOnly": "Sie sehen dieses Ticket, weil es ein Gerät in einem gemeinsam genutzten Arbeitsplatz betrifft. Nur die Person, die es gemeldet hat, kann etwas hinzufügen.",
-    "loadPartyTagsFailed": "Tags für Anforderer und Kunde konnten nicht geladen werden"
+    "loadPartyTagsFailed": "Tags für Anforderer und Kunde konnten nicht geladen werden",
+    "contactGroupsLoadError": "Kontaktgruppen konnten nicht geladen werden."
   },
   "conversation": {
     "comments": "Kommentare",
@@ -1259,7 +1262,13 @@
     "removeContactTitle": "Ticketkontakt entfernen?",
     "changeContactPrompt": "Kontakt, Bearbeiter und Beobachter werden über diese Änderung informiert, sofern Sie ihre Benachrichtigungen nicht ausschalten.",
     "changeContact": "Kontakt ändern",
-    "removeContact": "Kontakt entfernen"
+    "removeContact": "Kontakt entfernen",
+    "changeContactGroupTitle": "Kontaktgruppe des Tickets ändern?",
+    "removeContactGroupTitle": "Kontaktgruppe des Tickets entfernen?",
+    "changeContactGroup": "Gruppe ändern",
+    "removeContactGroup": "Gruppe entfernen",
+    "changeContactAndGroupTitle": "Kontakt und Gruppe des Tickets aktualisieren?",
+    "changeContactAndGroup": "Kontakt und Gruppe aktualisieren"
   },
   "properties": {
     "timeEntry": "Zeiteintrag",
@@ -1316,7 +1325,9 @@
     "unnamedUser": "Unbenannter Benutzer",
     "billingProfile": "Abrechnungsprofil",
     "billingProfileUnassigned": "Standardprofil verwenden",
-    "billingProfileHint": "Wird nur verwendet, wenn kein Vertrag diese Arbeit einem Profil zuordnet."
+    "billingProfileHint": "Wird nur verwendet, wenn kein Vertrag diese Arbeit einem Profil zuordnet.",
+    "contactGroup": "Kontaktgruppe",
+    "contactGroupAssigned": "Gruppe zugewiesen"
   },
   "settings": {
     "categories": {
@@ -2261,6 +2272,7 @@
       "editContact": "Kontakt bearbeiten",
       "selectOrChangeContact": "Kontakt auswählen oder ändern",
       "clearContact": "Kontakt entfernen",
+      "clearContactGroup": "Kontaktgruppe entfernen",
       "cancel": "Abbrechen",
       "save": "Speichern",
       "addContact": "Kontakt hinzufügen",
@@ -2287,7 +2299,9 @@
       "projectTasks": "Projektaufgaben",
       "timeAndBilling": "Zeit & Abrechnung",
       "useContactLocation": "Standort des Kontakts übernehmen",
-      "remote": "Im Homeoffice"
+      "remote": "Im Homeoffice",
+      "contactGroup": "Kontaktgruppe",
+      "contactGroupAssigned": "Gruppe zugewiesen"
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",

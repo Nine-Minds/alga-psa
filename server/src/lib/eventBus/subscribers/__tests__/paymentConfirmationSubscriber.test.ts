@@ -54,6 +54,7 @@ vi.mock('@alga-psa/db', () => {
 vi.mock('@alga-psa/billing/services', () => ({
   resolveInvoiceBillingRecipient: async () => ({
     clientId: 'c-1', clientName: 'Acme', recipientEmail: state.recipientEmail, recipientName: 'AP', recipientSource: 'billing_email',
+    recipients: state.recipientEmail ? [{ email: state.recipientEmail, name: 'AP' }] : [],
   }),
 }));
 vi.mock('@alga-psa/billing/actions/invoiceEmailLinkContext', () => ({

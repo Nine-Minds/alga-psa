@@ -386,6 +386,12 @@
           "title": "{{contactName}} - Activiteit",
           "fallbackTitle": "Contactactiviteit"
         }
+      },
+      "groups": {
+        "title": "Contactgroepen",
+        "detail": {
+          "fallbackTitle": "Contactgroep"
+        }
       }
     },
     "createContact": {

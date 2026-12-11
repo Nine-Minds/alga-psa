@@ -448,6 +448,7 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  * `--place <table>`; never edit a lifecycle list.
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
+  { table: 'ticket_email_event_deliveries', deletion: 'ordered' },
   { table: 'email_sender_routes', deletion: 'ordered' },
   { table: 'email_sender_addresses', deletion: 'ordered' },
   { table: 'rma_events', deletion: 'ordered' },
@@ -1013,6 +1014,8 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'client_billing_profiles', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'client_merges', deletion: 'ordered' },
   { table: 'client_tax_id_migration_conflicts', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
+  { table: 'contact_group_members', deletion: 'ordered' },
+  { table: 'contact_groups', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'clients', deletion: 'ordered', export: { rank: 3 }, clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'users', column: 'account_manager_id', onDelete: 'NONE', resolution: 'null-before-delete' }] },
   { table: 'contacts', deletion: 'ordered', export: { rank: 1 }, clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'clients', column: 'client_id', onDelete: 'CASCADE', resolution: 'null-before-delete' }] },
   { table: 'contact_email_type_definitions', deletion: 'ordered' },

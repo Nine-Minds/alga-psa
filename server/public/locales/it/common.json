@@ -1490,7 +1490,9 @@
     "boards": "Bacheche",
     "inactiveSuffix": "(Inattiva)",
     "searchClients": "Cerca clienti...",
-    "noClientsFound": "Nessun cliente trovato."
+    "noClientsFound": "Nessun cliente trovato.",
+    "contactGroupsSection": "Gruppi",
+    "contactGroupMemberCount": "{{count}} membri"
   },
   "serviceTypeSelect": {
     "placeholder": "Seleziona un tipo di servizio...",
@@ -2352,5 +2354,9 @@
       "enter": "Modalità focus",
       "exit": "Esci dalla modalità focus"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Icona di {{name}}",
+    "defaultAlt": "Icona del gruppo di contatti"
   }
 }

@@ -183,6 +183,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   ticket_comment_attachments: { scope: 'tenant' },
   comment_attachment_drafts: { scope: 'tenant' },
   ticket_comment_email_deliveries: { scope: 'tenant' },
+  ticket_email_event_deliveries: { scope: 'tenant' },
   ticket_comment_attachment_challenges: { scope: 'tenant' },
 
   comment_reactions: { scope: 'tenant' },
@@ -198,6 +199,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   count_sessions: { scope: 'tenant' },
   contact_additional_email_addresses: { scope: 'tenant' },
   contact_email_type_definitions: { scope: 'tenant' },
+  contact_group_members: { scope: 'tenant' },
+  contact_groups: { scope: 'tenant' },
   contact_phone_numbers: { scope: 'tenant' },
   contact_phone_type_definitions: { scope: 'tenant' },
   contacts: { scope: 'tenant' },

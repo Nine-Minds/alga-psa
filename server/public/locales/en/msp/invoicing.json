@@ -1174,7 +1174,9 @@
       "notConfigured": "No email address is configured for this client.",
       "billingProfile": "Billing Profile",
       "billingProfileNamed": "Billing profile: {{name}}",
-      "billingProfileDefault": "the client's default profile"
+      "billingProfileDefault": "the client's default profile",
+      "billingContactGroup": "Billing Contact Group",
+      "ccLabel": "Cc"
     },
     "fields": {
       "due": "Due",

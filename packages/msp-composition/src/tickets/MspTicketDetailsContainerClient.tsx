@@ -4,6 +4,7 @@ import React, { useCallback } from 'react';
 import TicketDetailsContainer from '@alga-psa/tickets/components/ticket/TicketDetailsContainer';
 import { useTicketDataSource } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
 import ContactDetailsView from '@alga-psa/clients/components/contacts/ContactDetailsView';
+import { useContactGroupDrawers } from '@alga-psa/clients/components/contacts/groups/useContactGroupDrawers';
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
 import type { IClient, IContact, ITicketLinkedTask, SurveyTicketSatisfactionSummary } from '@alga-psa/types';
 import CreateTaskFromTicketDialog from '@alga-psa/projects/components/CreateTaskFromTicketDialog';
@@ -44,6 +45,10 @@ export default function MspTicketDetailsContainerClient({
   const ticketIntegrationValue = useTicketIntegrationValue();
   // The contact drawer's interaction feed is the same MSP record the ticket's Calls and emails tile shows.
   const showContactInteractions = useTicketDataSource().capabilities.interactions;
+  const { openQuickView: openContactGroupQuickView } = useContactGroupDrawers();
+  const onContactGroupClick = useCallback((groupId: string) => {
+    void openContactGroupQuickView(groupId);
+  }, [openContactGroupQuickView]);
 
   const renderContactDetails = useCallback(
     ({ id, contact, clients, userId }: { id: string; contact: IContact; clients: IClient[]; userId?: string }) => {
@@ -119,6 +124,7 @@ export default function MspTicketDetailsContainerClient({
             : undefined
         }
         renderContactDetails={renderContactDetails}
+        onContactGroupClick={onContactGroupClick}
         renderCreateProjectTask={isAlgaDeskMode ? undefined : renderCreateProjectTask}
         renderQuickInvoice={isAlgaDeskMode ? undefined : renderQuickInvoice}
         renderReceiveEquipment={isAlgaDeskMode ? undefined : renderReceiveEquipment}

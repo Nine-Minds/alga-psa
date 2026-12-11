@@ -19,7 +19,8 @@
       "select": "Select",
       "update": "Update",
       "uploadCsv": "Upload CSV",
-      "view": "View"
+      "view": "View",
+      "done": "Done"
     },
     "states": {
       "active": "Active",
@@ -92,7 +93,11 @@
         "description": "Choose which columns to include when printing contacts."
       }
     },
-    "shareTooltip": "Print, import and export"
+    "shareTooltip": "Print, import and export",
+    "tabs": {
+      "individuals": "Individuals",
+      "groups": "Groups"
+    }
   },
   "contactDetails": {
     "title": "Contact Details",
@@ -1027,6 +1032,10 @@
       "importLocationUnknown": "Cannot import {{name}}: the location \"{{location}}\" does not exist for that client",
       "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row",
       "emailInUse": "This email address is already in use."
+    },
+    "contactGroup": {
+      "notFound": "Contact group not found",
+      "duplicateName": "A group with this name already exists for this client"
     }
   },
   "portal": {
@@ -1122,6 +1131,112 @@
       "title": "Change client?",
       "message": "This removes {{count}} location link(s). Locations belong to a client, so they cannot follow the contact.",
       "confirm": "Change client"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Failed to load groups. Please try again."
+    },
+    "actions": {
+      "expand": "Show members",
+      "openMenu": "Open menu",
+      "quickView": "Quick View",
+      "editGroup": "Edit group",
+      "deleteGroup": "Delete group",
+      "addGroup": "Add group",
+      "collapse": "Collapse members"
+    },
+    "table": {
+      "name": "Group name",
+      "members": "Members",
+      "created": "Created",
+      "description": "Description",
+      "client": "Client"
+    },
+    "empty": {
+      "members": "No members yet."
+    },
+    "filter": {
+      "active": "Active groups",
+      "inactive": "Inactive groups",
+      "all": "All groups",
+      "searchPlaceholder": "Search groups..."
+    },
+    "delete": {
+      "title": "Delete group",
+      "prompt": "Delete \"{{name}}\"? Members are not deleted, only the group and its membership."
+    },
+    "edit": {
+      "addLabel": "Add contacts",
+      "addBtn": "Add to group"
+    },
+    "create": {
+      "title": "Add contact group",
+      "nameLabel": "Group name",
+      "descriptionLabel": "Description",
+      "membersLabel": "Members",
+      "nameRequired": "Group name is required.",
+      "failed": "Failed to create group."
+    }
+  },
+  "contactGroupDetail": {
+    "backToGroups": "Back to Groups",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
+    "clientFallback": "Client",
+    "created": "Created {{date}}",
+    "edit": {
+      "title": "Edit group",
+      "inactiveLabel": "Mark group inactive",
+      "failed": "Failed to update group."
+    },
+    "members": {
+      "title": "Members",
+      "manage": "Manage members",
+      "addFirst": "Add members",
+      "failed": "Failed to change members."
+    },
+    "tickets": {
+      "title": "Tickets",
+      "empty": "No tickets for this group or its members yet"
+    },
+    "relatedWork": {
+      "empty": "No projects or quotes for members yet"
+    },
+    "documents": {
+      "title": "Documents",
+      "dialogTitle": "Group documents"
+    },
+    "notes": {
+      "title": "Notes",
+      "empty": "No notes yet",
+      "lastUpdated": "Last updated: {{date}}",
+      "saveSuccess": "Notes saved",
+      "saveFailed": "Failed to save notes"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Groups",
+    "searchPlaceholder": "Search groups and clients...",
+    "create": {
+      "clientLabel": "Client",
+      "clientRequired": "Select a client first."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Loading group...",
+    "loadFailed": "Failed to load group."
+  },
+  "contactGroupMembers": {
+    "primary": "Primary",
+    "primaryHint": "First active member: used where only one address is allowed",
+    "orderHint": "Drag to reorder. The first active member is used where only one address is allowed.",
+    "reorder": "Reorder {{name}}",
+    "remove": "Remove {{name}}",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "phones": "Phone numbers"
     }
   }
 }

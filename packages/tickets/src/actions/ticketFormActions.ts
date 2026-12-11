@@ -22,6 +22,11 @@ export interface TicketFormData {
     client_type: string;
     /** The client's default contact (`properties.primary_contact_id`), if one is set. */
     default_contact_id?: string | null;
+    /**
+     * The client's default contact group (`properties.primary_contact_group_id`), set only when
+     * no default individual is — a new ticket then addresses the group with no requester.
+     */
+    default_contact_group_id?: string | null;
   };
 }
 
@@ -93,7 +98,10 @@ export const getTicketFormData = withAuth(async (_user, _ctx, prefilledClientId?
         client_id: selectedClient.client_id,
         client_name: selectedClient.client_name,
         client_type: selectedClient.client_type,
-        default_contact_id: selectedClient.properties?.primary_contact_id || null
+        default_contact_id: selectedClient.properties?.primary_contact_id || null,
+        default_contact_group_id: selectedClient.properties?.primary_contact_id
+          ? null
+          : selectedClient.properties?.primary_contact_group_id || null
       } : undefined
     };
   } catch (error) {

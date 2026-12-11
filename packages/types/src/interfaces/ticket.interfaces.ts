@@ -49,6 +49,12 @@ export interface ITicket extends TenantEntity, ITaggable {
    */
   billing_profile_id?: string | null;
   contact_name_id: string | null;
+  /**
+   * Contact group the ticket was raised for, kept on the row the way
+   * `assigned_team_id` keeps a team: the group identity stays on the ticket and
+   * the email fanout expands it to active members at send time.
+   */
+  contact_group_id?: string | null;
   status_id: string;
   category_id: string | null;
   subcategory_id: string | null;

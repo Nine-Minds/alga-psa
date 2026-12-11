@@ -19,7 +19,8 @@
       "select": "Sélectionner",
       "update": "Mettre à jour",
       "uploadCsv": "Téléverser le CSV",
-      "view": "Afficher"
+      "view": "Afficher",
+      "done": "Terminé"
     },
     "states": {
       "active": "Actif",
@@ -92,7 +93,11 @@
         "description": "Choisissez les colonnes à inclure lors de l'impression des contacts."
       }
     },
-    "shareTooltip": "Imprimer, importer et exporter"
+    "shareTooltip": "Imprimer, importer et exporter",
+    "tabs": {
+      "individuals": "Contacts individuels",
+      "groups": "Groupes"
+    }
   },
   "contactDetails": {
     "title": "Détails du contact",
@@ -1027,6 +1032,10 @@
       "importLocationUnknown": "Impossible d’importer {{name}} : le site « {{location}} » n’existe pas pour ce client",
       "importLocationNoClient": "Impossible d’importer {{name}} : les sites exigent un client sur la même ligne",
       "emailInUse": "Cette adresse e-mail est déjà utilisée."
+    },
+    "contactGroup": {
+      "notFound": "Groupe de contacts introuvable",
+      "duplicateName": "Un groupe portant ce nom existe déjà pour ce client"
     }
   },
   "portal": {
@@ -1122,6 +1131,112 @@
       "title": "Changer de client ?",
       "message": "Cette action supprime {{count}} lien(s) de site. Les sites appartiennent à un client et ne peuvent pas suivre le contact.",
       "confirm": "Changer de client"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Échec du chargement des groupes. Veuillez réessayer."
+    },
+    "actions": {
+      "expand": "Afficher les membres",
+      "openMenu": "Ouvrir le menu",
+      "quickView": "Aperçu rapide",
+      "editGroup": "Modifier le groupe",
+      "deleteGroup": "Supprimer le groupe",
+      "addGroup": "Ajouter un groupe",
+      "collapse": "Masquer les membres"
+    },
+    "table": {
+      "name": "Nom du groupe",
+      "members": "Membres",
+      "created": "Créé le",
+      "description": "Description",
+      "client": "Client"
+    },
+    "empty": {
+      "members": "Aucun membre pour le moment."
+    },
+    "filter": {
+      "active": "Groupes actifs",
+      "inactive": "Groupes inactifs",
+      "all": "Tous les groupes",
+      "searchPlaceholder": "Rechercher des groupes..."
+    },
+    "delete": {
+      "title": "Supprimer le groupe",
+      "prompt": "Supprimer « {{name}} » ? Les membres ne sont pas supprimés, seul le groupe et son appartenance le sont."
+    },
+    "edit": {
+      "addLabel": "Ajouter des contacts",
+      "addBtn": "Ajouter au groupe"
+    },
+    "create": {
+      "title": "Ajouter un groupe de contacts",
+      "nameLabel": "Nom du groupe",
+      "descriptionLabel": "Description",
+      "membersLabel": "Membres",
+      "nameRequired": "Le nom du groupe est obligatoire.",
+      "failed": "Échec de la création du groupe."
+    }
+  },
+  "contactGroupDetail": {
+    "backToGroups": "Retour aux groupes",
+    "memberCount_one": "{{count}} membre",
+    "memberCount_other": "{{count}} membres",
+    "clientFallback": "Client",
+    "created": "Créé le {{date}}",
+    "edit": {
+      "title": "Modifier le groupe",
+      "inactiveLabel": "Marquer le groupe comme inactif",
+      "failed": "Échec de la mise à jour du groupe."
+    },
+    "members": {
+      "title": "Membres",
+      "manage": "Gérer les membres",
+      "addFirst": "Ajouter des membres",
+      "failed": "Échec de la modification des membres."
+    },
+    "tickets": {
+      "title": "Tickets",
+      "empty": "Aucun ticket pour ce groupe ou ses membres pour le moment"
+    },
+    "relatedWork": {
+      "empty": "Aucun projet ni devis pour les membres pour le moment"
+    },
+    "documents": {
+      "title": "Documents",
+      "dialogTitle": "Documents du groupe"
+    },
+    "notes": {
+      "title": "Notes",
+      "empty": "Aucune note pour le moment",
+      "lastUpdated": "Dernière modification : {{date}}",
+      "saveSuccess": "Notes enregistrées",
+      "saveFailed": "Échec de l’enregistrement des notes"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Groupes",
+    "searchPlaceholder": "Rechercher groupes et clients...",
+    "create": {
+      "clientLabel": "Client",
+      "clientRequired": "Sélectionnez d’abord un client."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Chargement du groupe...",
+    "loadFailed": "Impossible de charger le groupe."
+  },
+  "contactGroupMembers": {
+    "primary": "Principal",
+    "primaryHint": "Premier membre actif : utilisé lorsqu’une seule adresse est autorisée",
+    "orderHint": "Faites glisser pour réorganiser. Le premier membre actif est utilisé lorsqu’une seule adresse est autorisée.",
+    "reorder": "Réorganiser {{name}}",
+    "remove": "Retirer {{name}}",
+    "columns": {
+      "name": "Nom",
+      "email": "E-mail",
+      "phones": "Numéros de téléphone"
     }
   }
 }

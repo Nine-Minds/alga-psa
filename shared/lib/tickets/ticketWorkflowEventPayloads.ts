@@ -210,6 +210,7 @@ export function buildTicketClosedPayload(
     userId?: string;
     closedByUserId?: string;
     closedAt: string;
+    resolutionCommentId?: string;
     changes?: TicketChangeMap;
   }
 ) {
@@ -217,7 +218,7 @@ export function buildTicketClosedPayload(
     ticketId: input.ticketId,
     ...withDefined({ userId: input.userId, closedByUserId: input.closedByUserId }),
     closedAt: input.closedAt,
-    ...withDefined({ changes: input.changes }),
+    ...withDefined({ changes: input.changes, resolutionCommentId: input.resolutionCommentId }),
     ...suppressionFields(input),
   });
 }

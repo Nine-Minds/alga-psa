@@ -95,6 +95,15 @@ describe('client workflow action registration metadata', () => {
     expect(outputProps.matched_count).toBeDefined();
   });
 
+  it('rejects a default contact group when creating a client because groups must already belong to a client', () => {
+    const create = getActionRegistryV2().get('clients.create', 1);
+    expect(create).toBeDefined();
+    expect(create?.inputSchema.safeParse({
+      client_name: 'New Client',
+      properties: { primary_contact_group_id: 'group-1' },
+    }).success).toBe(false);
+  });
+
   it('T003: client mutation schemas expose picker metadata for client/ticket/contact/location fields', () => {
     const registry = getActionRegistryV2();
 

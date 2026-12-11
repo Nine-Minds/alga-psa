@@ -12823,6 +12823,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "primary_contact_name": {
                     "type": "string"
                   },
+                  "primary_contact_group_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
                   "status": {
                     "type": "string"
                   },
@@ -12930,6 +12937,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "format": "uuid"
               },
               "billing_contact_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "billing_contact_group_id": {
                 "type": [
                   "string",
                   "null"
@@ -13324,6 +13338,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "primary_contact_name": {
                   "type": "string"
                 },
+                "primary_contact_group_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
                 "status": {
                   "type": "string"
                 },
@@ -13431,6 +13452,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "format": "uuid"
             },
             "billing_contact_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "billing_contact_group_id": {
               "type": [
                 "string",
                 "null"
@@ -13654,6 +13682,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "primary_contact_name": {
                   "type": "string"
                 },
+                "primary_contact_group_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
                 "status": {
                   "type": "string"
                 },
@@ -13761,6 +13796,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "format": "uuid"
             },
             "billing_contact_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "billing_contact_group_id": {
               "type": [
                 "string",
                 "null"
@@ -14010,6 +14052,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "type": "string"
           }
         },
+        "billing_contact_group_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Contact group of this client whose active members all receive billing mail (first in To, the rest Cc). Mutually exclusive with billing_contact_id and billing_email: set those to null when setting a group."
+        },
         "deactivate_contacts": {
           "type": "boolean",
           "description": "With is_inactive=true: also deactivate the client's contacts and their portal users (default true). Requires contact:update when true."
@@ -14108,6 +14158,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 },
                 "primary_contact_name": {
                   "type": "string"
+                },
+                "primary_contact_group_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
                 },
                 "status": {
                   "type": "string"
@@ -14216,6 +14273,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "format": "uuid"
             },
             "billing_contact_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "billing_contact_group_id": {
               "type": [
                 "string",
                 "null"

@@ -1,5 +1,6 @@
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { resolvePrimaryContactGroupRecipient } from '@alga-psa/shared/models/contactGroups';
 import { flattenBlockContentToPlainText, getMeaningfulBlockContentMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import {
   recordUrl,
@@ -25,6 +26,11 @@ import { authorizeTicketRecordAccess } from './ticketRecordAuthorization';
  *
  * Deliberately NOT included: the linked asset tag / serial suffix. Reading it needs the asset-side
  * record-level check, and tickets must not import assets; the composition root merges those parts.
+ *
+ * Contact-group tickets (#4598): when a ticket is addressed to a group and not an individual, the
+ * label prints the group's primary (first active) member — the same "wherever only one address
+ * fits" rule Stripe receipts and the group UI's Primary badge use. An individual contact, when set,
+ * always wins.
  */
 
 export { deriveWorkReason };
@@ -36,6 +42,7 @@ interface TicketLabelRow {
   ticket_number: string | null;
   title: string | null;
   contact_name_id: string | null;
+  contact_group_id: string | null;
   client_name: string | null;
   contact_name: string | null;
   contact_email: string | null;
@@ -80,6 +87,7 @@ export const ticketLabelViewModelProvider: LabelViewModelProvider = {
             't.ticket_number',
             't.title',
             't.contact_name_id',
+            't.contact_group_id',
             'c.client_name',
             'ct.full_name as contact_name',
             'ct.email as contact_email',
@@ -101,9 +109,31 @@ export const ticketLabelViewModelProvider: LabelViewModelProvider = {
     // stays, since the ticket itself already shows who it is for.
     const canReadContacts = await hasPermission(context.user, 'contact', 'read');
 
+    // A ticket addressed to a contact group and not to an individual prints the group's primary
+    // (first active) member, the same "wherever only one address fits" rule Stripe receipts use.
+    // An individual contact, when set, always wins.
+    const groupIdsWithoutContact = Array.from(
+      new Set(
+        rows
+          .map((row) => (row && !row.contact_name_id ? row.contact_group_id : null))
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const primaryByGroup = new Map<string, { contact_name_id: string; full_name: string; email: string }>();
+    for (const groupId of groupIdsWithoutContact) {
+      const primary = await resolvePrimaryContactGroupRecipient(knex, context.tenant, groupId);
+      if (primary) primaryByGroup.set(groupId, primary);
+    }
+    const contactIdByRow = rows.map((row) => {
+      if (!row) return null;
+      if (row.contact_name_id) return row.contact_name_id;
+      const primary = row.contact_group_id ? primaryByGroup.get(row.contact_group_id) : undefined;
+      return primary?.contact_name_id ?? null;
+    });
+
     // One phone query for the whole batch; the first row per contact is its preferred number.
     const contactIds = canReadContacts
-      ? Array.from(new Set(rows.map((row) => row?.contact_name_id).filter((id): id is string => Boolean(id))))
+      ? Array.from(new Set(contactIdByRow.filter((id): id is string => Boolean(id))))
       : [];
     const phoneByContact = new Map<string, string>();
     if (contactIds.length > 0) {
@@ -127,10 +157,16 @@ export const ticketLabelViewModelProvider: LabelViewModelProvider = {
       }
     }
 
-    return rows.map((row): LabelViewModel | null => {
+    return rows.map((row, index): LabelViewModel | null => {
       if (!row) {
         return null;
       }
+      const primary =
+        !row.contact_name_id && row.contact_group_id
+          ? primaryByGroup.get(row.contact_group_id) ?? null
+          : null;
+      const contactName = row.contact_name ?? primary?.full_name ?? null;
+      const contactEmail = primary?.email ?? row.contact_email ?? null;
       const description = row.attributes?.description;
       const ticketDescription = flattenBlockContentToPlainText(description).trim() || null;
 
@@ -143,9 +179,9 @@ export const ticketLabelViewModelProvider: LabelViewModelProvider = {
         code128Value: null,
         title: row.title ?? null,
         clientName: row.client_name ?? null,
-        contactName: row.contact_name ?? null,
-        contactPhone: (row.contact_name_id && phoneByContact.get(row.contact_name_id)) || null,
-        contactEmail: canReadContacts ? row.contact_email ?? null : null,
+        contactName,
+        contactPhone: (contactIdByRow[index] && phoneByContact.get(contactIdByRow[index]!)) || null,
+        contactEmail: canReadContacts ? contactEmail : null,
         detail: deriveWorkReason(row.subcategory_name, row.category_name),
         ...(context.includeWorksheetDetails
           ? {

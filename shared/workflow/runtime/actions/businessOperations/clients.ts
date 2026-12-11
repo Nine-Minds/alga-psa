@@ -15,6 +15,7 @@ import {
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import { ClientModel } from '../../../../models/clientModel';
+import { applyClientDefaultContactProperties } from '../../../../models/clientDefaultContact';
 import {
   buildClientArchivedPayload,
   buildClientCreatedPayload,
@@ -146,6 +147,15 @@ const clientCreateInputSchema = z.object({
   is_default: z.boolean().optional(),
   tags: z.array(z.string()).optional(),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
+}).superRefine((input, ctx) => {
+  const defaultContactGroupId = input.properties?.primary_contact_group_id;
+  if (typeof defaultContactGroupId === 'string' && defaultContactGroupId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['properties', 'primary_contact_group_id'],
+      message: 'primary_contact_group_id cannot be set when creating a client; contact groups belong to an existing client',
+    });
+  }
 });
 
 const clientUpdatePatchSchema = z
@@ -1492,6 +1502,17 @@ export function registerClientActions(): void {
           const nextProperties = patch.properties === null
             ? null
             : { ...(parseClientProperties(before.properties) ?? {}), ...(patch.properties as Record<string, unknown>) };
+          // The default contact is one contact or one of this client's contact groups, never both.
+          try {
+            await applyClientDefaultContactProperties(tx.trx, tx.tenantId, input.client_id, patch.properties, nextProperties);
+          } catch (error) {
+            throwActionError(ctx, {
+              category: 'ValidationError',
+              code: 'VALIDATION_ERROR',
+              message: error instanceof Error ? error.message : String(error),
+              details: { client_id: input.client_id },
+            });
+          }
           clientPatchSource.properties = nextProperties ? JSON.stringify(nextProperties) : null;
         }
 

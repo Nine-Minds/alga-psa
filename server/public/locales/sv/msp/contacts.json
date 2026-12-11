@@ -19,7 +19,8 @@
       "select": "Välj",
       "update": "Uppdatera",
       "uploadCsv": "Ladda upp CSV",
-      "view": "Visa"
+      "view": "Visa",
+      "done": "Klar"
     },
     "states": {
       "active": "Aktiv",
@@ -92,7 +93,11 @@
         "description": "Välj vilka kolumner som ska ingå när du skriver ut kontakter."
       }
     },
-    "shareTooltip": "Skriv ut, importera och exportera"
+    "shareTooltip": "Skriv ut, importera och exportera",
+    "tabs": {
+      "individuals": "Individuella kontakter",
+      "groups": "Grupper"
+    }
   },
   "contactDetails": {
     "title": "Kontaktuppgifter",
@@ -1027,6 +1032,10 @@
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
       "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
       "emailInUse": "Den här e-postadressen används redan."
+    },
+    "contactGroup": {
+      "notFound": "Kontaktgrupp hittades inte",
+      "duplicateName": "En grupp med det här namnet finns redan för den här kunden"
     }
   },
   "portal": {
@@ -1122,6 +1131,112 @@
       "title": "Byta klient?",
       "message": "Detta tar bort {{count}} platskoppling(ar). Platser hör till en klient och kan därför inte följa kontakten.",
       "confirm": "Byt klient"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Det gick inte att läsa in grupper. Försök igen."
+    },
+    "actions": {
+      "expand": "Visa medlemmar",
+      "openMenu": "Öppna meny",
+      "quickView": "Snabbvisning",
+      "editGroup": "Redigera grupp",
+      "deleteGroup": "Ta bort grupp",
+      "addGroup": "Lägg till grupp",
+      "collapse": "Dölj medlemmar"
+    },
+    "table": {
+      "name": "Gruppnamn",
+      "members": "Medlemmar",
+      "created": "Skapad",
+      "description": "Beskrivning",
+      "client": "Kund"
+    },
+    "empty": {
+      "members": "Inga medlemmar ännu."
+    },
+    "filter": {
+      "active": "Aktiva grupper",
+      "inactive": "Inaktiva grupper",
+      "all": "Alla grupper",
+      "searchPlaceholder": "Sök grupper..."
+    },
+    "delete": {
+      "title": "Ta bort grupp",
+      "prompt": "Ta bort \"{{name}}\"? Medlemmarna tas inte bort, bara gruppen och medlemskapet."
+    },
+    "edit": {
+      "addLabel": "Lägg till kontakter",
+      "addBtn": "Lägg till i gruppen"
+    },
+    "create": {
+      "title": "Lägg till kontaktgrupp",
+      "nameLabel": "Gruppnamn",
+      "descriptionLabel": "Beskrivning",
+      "membersLabel": "Medlemmar",
+      "nameRequired": "Gruppnamn krävs.",
+      "failed": "Det gick inte att skapa gruppen."
+    }
+  },
+  "contactGroupDetail": {
+    "backToGroups": "Tillbaka till grupper",
+    "memberCount_one": "{{count}} medlem",
+    "memberCount_other": "{{count}} medlemmar",
+    "clientFallback": "Kund",
+    "created": "Skapad {{date}}",
+    "edit": {
+      "title": "Redigera grupp",
+      "inactiveLabel": "Markera gruppen som inaktiv",
+      "failed": "Det gick inte att uppdatera gruppen."
+    },
+    "members": {
+      "title": "Medlemmar",
+      "manage": "Hantera medlemmar",
+      "addFirst": "Lägg till medlemmar",
+      "failed": "Det gick inte att ändra medlemmar."
+    },
+    "tickets": {
+      "title": "Ärenden",
+      "empty": "Inga ärenden för den här gruppen eller dess medlemmar ännu"
+    },
+    "relatedWork": {
+      "empty": "Inga projekt eller offerter för medlemmar ännu"
+    },
+    "documents": {
+      "title": "Dokument",
+      "dialogTitle": "Gruppdokument"
+    },
+    "notes": {
+      "title": "Anteckningar",
+      "empty": "Inga anteckningar ännu",
+      "lastUpdated": "Senast uppdaterad: {{date}}",
+      "saveSuccess": "Anteckningar sparade",
+      "saveFailed": "Det gick inte att spara anteckningar"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Grupper",
+    "searchPlaceholder": "Sök grupper och kunder...",
+    "create": {
+      "clientLabel": "Kund",
+      "clientRequired": "Välj en kund först."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Läser in grupp...",
+    "loadFailed": "Det gick inte att läsa in gruppen."
+  },
+  "contactGroupMembers": {
+    "primary": "Primär",
+    "primaryHint": "Första aktiva medlem: används där bara en adress tillåts",
+    "orderHint": "Dra för att ändra ordning. Den första aktiva medlemmen används där bara en adress tillåts.",
+    "reorder": "Flytta {{name}}",
+    "remove": "Ta bort {{name}}",
+    "columns": {
+      "name": "Namn",
+      "email": "E-post",
+      "phones": "Telefonnummer"
     }
   }
 }

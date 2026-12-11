@@ -24,7 +24,8 @@ it.each(['reply', 'new', 'unmatched', 'missing-defaults', 'attachment-failure', 
     const parsedEmail = { sanitizedText: 'Help', sanitizedHtml: '<p>Help</p>', confidence: 'high' };
     const ticketContext = { ticketDefaults: scenario === 'missing-defaults' ? null : { board_id: 'board-email' },
       matchedClient: scenario === 'unmatched' ? null : { email: 'sender@example.invalid' },
-      targetClientId: 'client-email', targetContactId: 'contact-email', targetAuthorUserId: null, targetLocationId: null };
+      targetClientId: 'client-email', targetContactId: 'contact-email', targetContactGroupId: null,
+      targetAuthorUserId: null, targetLocationId: null };
     const calls: Array<{ action: string; input: any; key: unknown }> = [];
     const states: string[] = [];
     const completions: unknown[] = [];

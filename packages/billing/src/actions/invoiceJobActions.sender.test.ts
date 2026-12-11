@@ -56,7 +56,7 @@ vi.mock('@alga-psa/shared/billingClients/clients', () => ({
 vi.mock('../lib/adapters/tenantPartyAdapter', () => ({ fetchTenantParty: vi.fn(async () => ({ name: 'Test MSP' })) }));
 vi.mock('../services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: vi.fn(async () => ({
-    recipientEmail: 'billing@example.test', recipientName: 'Billing Contact', recipientSource: 'billing_email',
+    recipientEmail: 'billing@example.test', recipientName: 'Billing Contact', recipientSource: 'billing_email', recipients: [{ email: 'billing@example.test', name: 'Billing Contact' }],
   })),
 }));
 vi.mock('../services/pdfGenerationService', () => ({

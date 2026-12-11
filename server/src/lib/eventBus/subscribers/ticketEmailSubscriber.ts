@@ -34,6 +34,7 @@ import { createTenantKnex } from '../../db';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { getEmailEventChannel } from '@alga-psa/notifications';
 import { tenantDb } from '@alga-psa/db';
+import { TICKET_EMAIL_EVENT_LEDGER, finishDelivery } from '@shared/lib/deliveryLedger';
 import type { Knex } from 'knex';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import {
@@ -76,6 +77,7 @@ import {
   resolveInternalWatcherEmails,
 } from './watcherRecipients';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
+import { resolveActiveContactGroupRecipients } from '@shared/models/contactGroups';
 import {
   NOTIFICATION_AUDIENCE_TOKEN_KEY,
   TICKET_FACTS_AUDIENCE,
@@ -95,6 +97,11 @@ import {
   ticketEmailRecipientVariables,
 } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 import { optionalEmailData } from '../../notifications/optionalEmailData';
+import { deliverUserMentionEmail, prefetchMentionRecipients, renderMentionComment } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
+import { readTicketNotificationActor, resolveTicketNotificationActorName } from '../../notifications/ticketNotificationContext';
+import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { usableDisplayName } from '@alga-psa/shared/lib/ticketRequesterDisplay';
 import type { CommentEmailRecipient, CommentEmailRecipients } from '@alga-psa/types';
 import type { EmailAddress } from '../../../types/email.types';
 import {
@@ -672,7 +679,9 @@ function selectOneOffEmailRecipients(
 async function sendNotificationIfEnabled(
   audiencedParams: AudiencedSendEmailParams,
   subtypeName: string,
-  recipientUserId?: string
+  recipientUserId?: string,
+  onHandedOff?: (email: string) => void,
+  onUnresolved?: (email: string) => void,
 ): Promise<boolean> {
   if (!isValidEmail(audiencedParams.to)) {
     logger.warn('[TicketEmailSubscriber] Skipping email send due to invalid recipient address:', {
@@ -698,14 +707,14 @@ async function sendNotificationIfEnabled(
       ...(message.cc.length > 0 ? { cc: message.cc } : {}),
       ...(message.bcc.length > 0 ? { bcc: message.bcc } : {}),
     };
-    let sent: boolean;
+    let recipients: readonly string[];
     if (message.original) {
-      sent = await sendTicketEmailMessage(knex, { ...unaddressed, ...copies }, subtypeName, message.recipient, recipientUserId);
+      recipients = await sendTicketEmailMessage(knex, { ...unaddressed, ...copies }, subtypeName, message.recipient, recipientUserId);
     } else {
       // A different person than the caller addressed: nothing that names the original `To`
       // (their contact, their delivery claim, their sponsor identity) travels with it.
       const { contactId: _contactId, delivery: _delivery, coManagedRecipient: _coManagedRecipient, ...shared } = unaddressed;
-      sent = await sendTicketEmailMessage(
+      recipients = await sendTicketEmailMessage(
         knex,
         { ...shared, to: message.to, ...copies },
         subtypeName,
@@ -713,7 +722,21 @@ async function sendNotificationIfEnabled(
         message.recipient.seat ? message.recipient.userId : undefined,
       );
     }
-    handedOff = sent || handedOff;
+    if (onHandedOff) recipients.forEach(onHandedOff);
+    if (onUnresolved && audiencedParams.ticketEmailEventId) {
+      const confirmed = new Set(recipients.map(normalizeRecipientEmail));
+      const unconfirmed = [message.to, ...message.cc.map(address => address.email), ...message.bcc.map(address => address.email)]
+        .map(normalizeRecipientEmail).filter(email => !confirmed.has(email));
+      if (unconfirmed.length) {
+        // A partial handoff can create new reconciliation rows after the initial event read.
+        const unresolved: Array<{ recipient: string }> = await tenantDb(knex, audiencedParams.tenantId)
+          .table(TICKET_EMAIL_EVENT_LEDGER.table)
+          .where({ event_id: audiencedParams.ticketEmailEventId, state: 'sending' })
+          .whereIn('recipient', unconfirmed).select('recipient');
+        unresolved.forEach(row => onUnresolved(normalizeRecipientEmail(row.recipient)));
+      }
+    }
+    handedOff = recipients.length > 0 || handedOff;
   }
   return handedOff;
 }
@@ -735,7 +758,7 @@ async function sendTicketEmailMessage(
   subtypeName: string,
   recipient: TicketNotificationRecipient,
   recipientUserId?: string
-): Promise<boolean> {
+): Promise<readonly string[]> {
   // `audienceContent` and `addressedAs` are read here and never travel further (email service, retry queue).
   const { audienceContent, addressedAs, detailBlocksForLocale, ...unaudienced } = audiencedParams;
   let params: SendEmailParams = unaudienced;
@@ -749,7 +772,7 @@ async function sendTicketEmailMessage(
         tenantId: params.tenantId,
         recipientUserId: recipient.seat ? recipient.userId : recipientUserId,
       });
-      return false;
+      return [];
     }
     // An external party (a seat technician outside the ticket's scope) is never handed the MSP
     // link, whichever path built the message (watcher, assignee, agent): it is swapped for the
@@ -829,7 +852,7 @@ async function sendTicketEmailMessage(
         recipient: params.to,
         subtypeName
       });
-      return false;
+      return [];
     }
 
     if (gate.kind === 'subtype-missing') {
@@ -837,8 +860,7 @@ async function sendTicketEmailMessage(
         subtypeName,
         recipient: params.to
       });
-      await sendEventEmail(params);
-      return true;
+      return await sendEventEmail(params);
     }
 
     if (gate.kind === 'subtype-disabled') {
@@ -847,7 +869,7 @@ async function sendTicketEmailMessage(
         tenantId: params.tenantId,
         recipient: params.to
       });
-      return false;
+      return [];
     }
 
     if (gate.kind === 'category-disabled') {
@@ -856,7 +878,7 @@ async function sendTicketEmailMessage(
         tenantId: params.tenantId,
         recipient: params.to
       });
-      return false;
+      return [];
     }
 
     const subtype = gate.subtype;
@@ -877,7 +899,7 @@ async function sendTicketEmailMessage(
           subtypeName,
           recipient: params.to
         });
-        return false;
+        return [];
       }
 
       // Rate limiting is now centralized in TenantEmailService.sendEmail()
@@ -885,7 +907,7 @@ async function sendTicketEmailMessage(
 
     // 6. All checks passed - send the email
     // Pass recipientUserId for rate limiting in TenantEmailService
-    await sendEventEmail({
+    const recipients = await sendEventEmail({
       ...params,
       mailClass: 'ticket',
       recipientUserId,
@@ -893,7 +915,7 @@ async function sendTicketEmailMessage(
     });
 
     // 7. Log the notification (only for internal users with userId)
-    if (recipientUserId && subtype) {
+    if (recipients.length > 0 && recipientUserId && subtype) {
       try {
         await scopedDb.table('notification_logs').insert({
           tenant: params.tenantId,
@@ -912,7 +934,7 @@ async function sendTicketEmailMessage(
       }
     }
 
-    return true;
+    return recipients;
   } catch (error) {
     const isEmailProviderError =
       typeof error === 'object' &&
@@ -927,7 +949,7 @@ async function sendTicketEmailMessage(
         recipient: params.to,
         tenantId: params.tenantId
       });
-      return false;
+      return [];
     }
 
     if (isEmailProviderError && (error as any).isRetryable === true) {
@@ -948,7 +970,7 @@ async function sendTicketEmailMessage(
         });
         // The queued params carry the Cc/Bcc headers, so the retry delivers
         // the combined message: treat it as sent, not as a dropped recipient.
-        return true;
+        return [params.to, ...(params.cc ?? []).map(address => address.email), ...(params.bcc ?? []).map(address => address.email)];
       }
     }
 
@@ -1431,6 +1453,59 @@ export async function buildTicketSummaryEmailContext(
   };
 }
 
+/**
+ * Contact-group fanout: a ticket carrying `contact_group_id` sends the same
+ * client-facing copy to every ACTIVE member of the group with an email
+ * (inactive members are dropped in SQL — deactivating a contact stops group
+ * mail but leaves the contact individually addressable). Each copy goes
+ * through the caller's `sendIfUnique`, so the primary contact, the client
+ * address, and any watcher in the group never receive a second message; the
+ * send gates inside `sendNotificationIfEnabled` still apply per recipient.
+ * Group mail is always `client`-addressed with the portal link and pinned to
+ * the ticket's client for locale resolution, never an internal rendering.
+ * Resolution failures are logged and swallowed so the base notification never
+ * depends on the group query.
+ */
+async function sendContactGroupEmailCopies(
+  sendIfUnique: (params: TicketNotificationParams, subtypeName: string) => Promise<unknown>,
+  db: Knex,
+  tenantId: string,
+  ticket: TicketEmailRow,
+  subtypeName: string,
+  base: Omit<TicketNotificationParams, 'to' | 'contactId' | 'addressedAs'>,
+): Promise<void> {
+  const members = await resolveContactGroupEmailRecipients(db, tenantId, ticket, base.entityId);
+  for (const member of members) {
+    await sendIfUnique({
+      ...base,
+      addressedAs: 'client',
+      contactId: member.contact_name_id,
+      to: member.email,
+    }, subtypeName);
+  }
+}
+
+async function resolveContactGroupEmailRecipients(
+  db: Knex,
+  tenantId: string,
+  ticket: TicketEmailRow,
+  ticketId?: string,
+): Promise<Array<{ contact_name_id: string; full_name: string; email: string }>> {
+  const groupId = typeof ticket?.contact_group_id === 'string' ? ticket.contact_group_id.trim() : '';
+  if (!groupId) return [];
+  try {
+    return await resolveActiveContactGroupRecipients(db, tenantId, groupId);
+  } catch (error) {
+    logger.error('Could not resolve contact group recipients - sending base notification only:', {
+      tenantId,
+      ticketId,
+      contactGroupId: groupId,
+      error,
+    });
+    return [];
+  }
+}
+
 async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
   const { payload } = event;
   const { tenantId } = payload;
@@ -1541,7 +1616,8 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       !assignedEmail &&
       !hasActiveWatchers &&
       boardRuleRecipients.length === 0 &&
-      boardRuleAddresses.length === 0
+      boardRuleAddresses.length === 0 &&
+      !(shouldSendContactFacingTicketEmail(suppression) && ticket.contact_group_id)
     ) {
       logger.warn('Could not send ticket created email - missing contact, client, assigned user, and watcher emails:', {
         eventId: event.id,
@@ -1620,6 +1696,21 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
         context: buildContext(portalUrl),
         replyContext,
       }, 'Ticket Created');
+    }
+
+    // Contact-group fanout: active members get the same client-facing copy.
+    // `sendIfUnique` keeps the primary contact, client address, and group
+    // members who already watch this ticket to a single message each.
+    if (shouldSendContactFacingTicketEmail(suppression)) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Created', {
+        tenantId,
+        ...emailEntityContext,
+        subject: emailSubject,
+        template: 'ticket-created',
+        context: buildContext(portalUrl),
+        replyContext,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // Send to assigned user if different from primary recipient
@@ -2133,6 +2224,22 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       }, 'Ticket Updated');
     }
 
+    // Contact-group fanout: active members get the same client-facing copy.
+    if (shouldSendContactFacingTicketEmail(suppression)) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Updated', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `Ticket Updated: ${ticket.title}`,
+        template: 'ticket-updated',
+        context: buildContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || payload.ticketId,
+          threadId: ticket.email_metadata?.threadId
+        },
+        recipientClientId: ticket.client_id || undefined,
+      });
+    }
+
     // Send to assigned user if different from primary recipient
     if (!shouldSendInternalTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped ticket updated internal email notifications due to suppression', {
@@ -2615,6 +2722,22 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       }, 'Ticket Updated');
     }
 
+    // Contact-group members receive only the changes visible to the requester.
+    if (shouldSendContactFacingTicketEmail(suppression) && contactFacingChanges.length > 0) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Updated', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `Ticket Updated: ${ticket.title}${contactSubjectSuffix}`,
+        template: 'ticket-updated',
+        context: buildContactContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || ticketId,
+          threadId: ticket.email_metadata?.threadId
+        },
+        recipientClientId: ticket.client_id || undefined,
+      });
+    }
+
     if (!shouldSendInternalTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated internal email notifications due to suppression', {
         ticketId,
@@ -2942,13 +3065,21 @@ async function sendTicketAssignedNotifications(
       teamName = team?.team_name;
     }
 
+    let clientAssignmentNotification: {
+      subtypeName: string;
+      subject: string;
+      template: string;
+      context: TicketNotificationParams['context'];
+      attachments?: TicketNotificationParams['attachments'];
+    } | null = null;
+
     if (!shouldSendContactFacingTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped ticket assigned contact notification due to suppression', {
         eventId,
         ticketId: payload.ticketId,
         tenantId,
       });
-    } else if (isValidEmail(primaryEmail) && teamName) {
+    } else if ((isValidEmail(primaryEmail) || ticket.contact_group_id) && teamName) {
       // Team assignment: notify the client with the client-facing
       // ticket-team-assigned template.
       const teamContext = {
@@ -2958,19 +3089,28 @@ async function sendTicketAssignedNotifications(
           url: portalUrl
         }
       };
-      await sendIfUnique({
-        tenantId,
-        ...emailEntityContext,
-        contactId: primaryContactId,
-        to: primaryEmail,
-        addressedAs: 'client',
+      clientAssignmentNotification = {
+        subtypeName: 'Ticket Team Assigned',
         subject: `Team Assigned to Your Ticket: ${ticket.title}`,
         template: 'ticket-team-assigned',
         context: teamContext,
         attachments: descriptionAttachments,
-        replyContext
-      }, 'Ticket Team Assigned');
-    } else if (isValidEmail(primaryEmail) && ticket.assigned_to) {
+      };
+      if (isValidEmail(primaryEmail)) {
+        await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          contactId: primaryContactId,
+          to: primaryEmail,
+          addressedAs: 'client',
+          subject: `Team Assigned to Your Ticket: ${ticket.title}`,
+          template: 'ticket-team-assigned',
+          context: teamContext,
+          attachments: descriptionAttachments,
+          replyContext
+        }, 'Ticket Team Assigned');
+      }
+    } else if ((isValidEmail(primaryEmail) || ticket.contact_group_id) && ticket.assigned_to) {
       // Individual agent assignment. Only notify the client when:
       //   (a) this is a FIRST individual assignment (the previous assignee was
       //       null or a team) — reassignments between agents are MSP-internal
@@ -3010,18 +3150,42 @@ async function sendTicketAssignedNotifications(
             url: portalUrl
           }
         };
-        await sendIfUnique({
-          tenantId,
-          ...emailEntityContext,
-          contactId: primaryContactId,
-          to: primaryEmail,
-          addressedAs: 'client',
+        clientAssignmentNotification = {
+          subtypeName: 'Ticket Agent Assigned Client',
           subject: `Your Ticket Is Being Worked On: ${ticket.title}`,
           template: 'ticket-agent-assigned-client',
           context: clientContext,
-          replyContext
-        }, 'Ticket Agent Assigned Client');
+        };
+        if (isValidEmail(primaryEmail)) {
+          await sendIfUnique({
+            tenantId,
+            ...emailEntityContext,
+            contactId: primaryContactId,
+            to: primaryEmail,
+            addressedAs: 'client',
+            subject: `Your Ticket Is Being Worked On: ${ticket.title}`,
+            template: 'ticket-agent-assigned-client',
+            context: clientContext,
+            replyContext
+          }, 'Ticket Agent Assigned Client');
+        }
       }
+    }
+
+    // Contact-group fanout: active members are stakeholders of the ticket, so
+    // they get the same client-facing assignment copy the requester got (team
+    // or first individual assignment). `sendIfUnique` dedupes against it.
+    if (clientAssignmentNotification && ticket.contact_group_id) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, clientAssignmentNotification.subtypeName, {
+        tenantId,
+        ...emailEntityContext,
+        subject: clientAssignmentNotification.subject,
+        template: clientAssignmentNotification.template,
+        context: clientAssignmentNotification.context,
+        attachments: clientAssignmentNotification.attachments,
+        replyContext,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // Get all additional resources
@@ -3122,7 +3286,50 @@ async function handleTicketAssigned(event: TicketAssignedEvent): Promise<void> {
   await sendTicketAssignedNotifications(event.id, payload);
 }
 
-async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise<void> {
+type TicketEmailEventDeliveries = { reachedEmails: Set<string>; unresolvedEmails: Set<string> };
+
+/**
+ * Loads this event's prior deliveries and flags claims still 'sending' (no confirmed
+ * outcome) for reconciliation in one update, so they are withheld from resend.
+ */
+async function reconcileTicketEmailEventDeliveries(db: Knex, tenantId: string, eventId: string): Promise<TicketEmailEventDeliveries> {
+  const rows: Array<{ recipient: string; state: 'sent' | 'sending' }> = await tenantDb(db, tenantId)
+    .table(TICKET_EMAIL_EVENT_LEDGER.table)
+    .where({ event_id: eventId })
+    .whereIn('state', ['sent', 'sending'])
+    .select('recipient', 'state');
+  const reachedEmails = new Set<string>();
+  const unresolvedEmails = new Set<string>();
+  const unresolvedRecipients: string[] = [];
+  for (const row of rows) {
+    const email = normalizeRecipientEmail(row.recipient);
+    if (row.state === 'sent') {
+      reachedEmails.add(email);
+    } else {
+      unresolvedEmails.add(email);
+      unresolvedRecipients.push(row.recipient);
+    }
+  }
+  if (unresolvedRecipients.length) {
+    await tenantDb(db, tenantId).table(TICKET_EMAIL_EVENT_LEDGER.table)
+      .where({ event_id: eventId, state: 'sending' })
+      .whereIn('recipient', unresolvedRecipients)
+      .update({
+        updated_at: new Date(),
+        last_error: 'Ticket email was claimed but has no confirmed outcome; reconcile before resending.',
+        error_code: 'TICKET_EMAIL_RECONCILIATION_REQUIRED',
+        requires_reconciliation: true,
+      });
+  }
+  if (unresolvedEmails.size) {
+    logger.error('[TicketEmailSubscriber] Ticket email deliveries require reconciliation; automatic resend withheld', {
+      tenantId, eventId, recipientCount: unresolvedEmails.size,
+    });
+  }
+  return { reachedEmails, unresolvedEmails };
+}
+
+async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise<TicketEmailEventDeliveries | null> {
   const { payload } = event;
   const { tenantId } = payload;
   const suppression = resolveTicketNotificationSuppression(payload);
@@ -3140,7 +3347,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         eventId: event.id,
         ticketId: payload.ticketId
       });
-      return;
+      return null;
     }
 
     const safeString = (value?: unknown) => {
@@ -3207,8 +3414,10 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         ticketId: payload.ticketId,
         commentId: payload.comment?.id,
       });
-      return;
+      return null;
     }
+
+    const { reachedEmails, unresolvedEmails } = await reconcileTicketEmailEventDeliveries(db, tenantId, event.id);
 
     if (!commentAuthorEmail && payload.comment?.author && isValidEmail(payload.comment.author)) {
       commentAuthorEmail = payload.comment.author.trim();
@@ -3385,7 +3594,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       audience: lazyAudience(() => readTicketCommentAudience(db, tenantId, payload.comment?.id)),
     }];
 
-    const sentEmails = new Set<string>();
+    const sentEmails = new Set([...reachedEmails, ...unresolvedEmails]);
     const sendIfUnique = async (
       params: TicketNotificationParams,
       subtypeName: string,
@@ -3406,7 +3615,13 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       // The returned flag reports whether a message really went out: a
       // notification gate can skip the send silently, and the Cc/Bcc fallback
       // must not treat that as "the requester was reached".
-      return sendNotificationIfEnabled({ ...params, audienceContent: commentEmailAudience, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id }, subtypeName, recipientUserId ?? undefined);
+      return sendNotificationIfEnabled(
+        { ...params, ticketEmailEventId: event.id, audienceContent: commentEmailAudience, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id },
+        subtypeName,
+        recipientUserId ?? undefined,
+        email => reachedEmails.add(normalizeRecipientEmail(email)),
+        email => { unresolvedEmails.add(email); sentEmails.add(email); },
+      );
     };
 
     // Only notify external contacts (primaryEmail) if the comment is public and from an internal agent.
@@ -3500,7 +3715,23 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         ...additionalResources.map((r) => toRecipient('customer_user', r.user_id, r.email)),
       ].filter((r): r is NonNullable<typeof r> => r !== null);
       const requester = toRecipient('requester_contact', primaryContactId, primaryEmail);
+      const contactGroupRecipients = (
+        coManagedStep.plan.audience === 'requester' &&
+        isPublicComment &&
+        isFromAgent &&
+        shouldSendTicketCommentNotification(suppression, 'contact')
+      )
+        ? await resolveContactGroupEmailRecipients(db, tenantId, ticket, payload.ticketId)
+        : [];
+      const contactGroupContactIds = new Set(contactGroupRecipients.map((member) => member.contact_name_id));
       const recipients = audienceRecipients(coManagedStep, { customerUsers, requester });
+      if (coManagedStep.plan.audience === 'requester') {
+        recipients.push(...contactGroupRecipients.map((member) => ({
+          kind: 'requester_contact' as const,
+          principalId: member.contact_name_id,
+          email: member.email,
+        })));
+      }
       const sourceId = payload.comment!.id!;
       for (const recipient of recipients) {
         const internal = recipient.kind !== 'requester_contact';
@@ -3544,7 +3775,14 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         await sendIfUnique({
           tenantId,
           ...emailEntityContext,
-          ...(recipient.kind === 'requester_contact' && primaryContactId ? { contactId: primaryContactId } : {}),
+          ...(recipient.kind === 'requester_contact'
+            && (contactGroupContactIds.has(recipient.principalId) || primaryContactId)
+            ? {
+              contactId: contactGroupContactIds.has(recipient.principalId)
+                ? recipient.principalId
+                : primaryContactId,
+            }
+            : {}),
           to: recipient.email!,
           addressedAs: internal ? 'msp' : 'client',
           subject: `New Comment on Ticket: ${projectedContext.ticket.title}`,
@@ -3569,7 +3807,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           ...commentThreadHeaderParams,
         }, 'Ticket Comment Added', recipient.kind === 'customer_user' ? recipient.principalId : undefined);
       }
-      return;
+      return { reachedEmails, unresolvedEmails };
     }
 
     // Send to primary email if available - external user, no userId
@@ -3659,6 +3897,30 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           await sendIfUnique({ ...fallbackBase, to: entry.email }, 'Ticket Comment Added');
         }
       }
+    }
+
+    // Send group copies after the Cc/Bcc fallback so successful combined
+    // deliveries are already present in `sentEmails` and cannot be duplicated.
+    if (
+      isPublicComment &&
+      isFromAgent &&
+      shouldSendTicketCommentNotification(suppression, 'contact')
+    ) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Comment Added', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `New Comment on Ticket: ${ticket.title}`,
+        template: 'ticket-comment-added',
+        context: buildContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || payload.ticketId,
+          commentId: payload.comment?.id,
+          threadId: ticket.email_metadata?.threadId
+        },
+        attachments: inlineCommentImageAttachments,
+        ...commentThreadHeaderParams,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // If this ticket is a bundle master, default behavior is to notify all child requesters for public comments.
@@ -4054,6 +4316,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
+    return { reachedEmails, unresolvedEmails };
   } catch (error) {
     logger.error('Error handling ticket comment added event:', {
       error,
@@ -4062,6 +4325,90 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     });
     throw error;
   }
+}
+
+/**
+ * `deliveries` is this event's ledger state from the post handler: addresses already
+ * reached (including sends made in this run) and claims awaiting reconciliation.
+ * Both are excluded so a mention never duplicates or races a post email.
+ */
+async function handleTicketCommentMentionEmails(
+  payload: TicketCommentAddedEvent['payload'],
+  deliveries: TicketEmailEventDeliveries,
+  eventId: string,
+): Promise<void> {
+  const { tenantId, ticketId, comment } = payload;
+  const mentionIds = extractMentionUserIds(comment?.content);
+  if (mentionIds.length === 0) return;
+
+  const db = await getConnection(tenantId);
+  const excludedEmails = new Set([...deliveries.reachedEmails, ...deliveries.unresolvedEmails]);
+  const scopedDb = tenantDb(db, tenantId);
+  const actor = readTicketNotificationActor(payload, tenantId, payload.userId);
+  const userIds = (await resolveEveryoneMention(db, tenantId, mentionIds))
+    .filter(id => id !== actor.userId);
+  if (userIds.length === 0) return;
+
+  const ticket = await scopedDb.table('tickets')
+    .select('ticket_id', 'ticket_number', 'title', 'board_id')
+    .where({ ticket_id: ticketId })
+    .first();
+  if (!ticket) throw new Error(`Ticket ${ticketId} is missing while sending mention emails`);
+
+  const authorName = await resolveTicketNotificationActorName(tenantId, actor, async () => {
+    const author = actor.userId
+      ? await scopedDb.table('users').select('first_name', 'last_name').where({ user_id: actor.userId }).first()
+      : null;
+    const displayName = author ? `${author.first_name ?? ''} ${author.last_name ?? ''}`.trim() : '';
+    return displayName || usableDisplayName(comment?.author) || (actor.userId ? 'Someone' : 'System');
+  });
+  const suppression = resolveTicketNotificationSuppression(payload);
+  if (!shouldSendTicketCommentNotification(suppression, 'internal')) return;
+  const batch = await prefetchMentionRecipients(db, tenantId, userIds, ticketId);
+  const recipients = userIds.filter(userId => {
+    const target = batch.forUser(userId);
+    return target && !excludedEmails.has(normalizeRecipientEmail(target.email));
+  });
+  if (recipients.length === 0) return;
+
+  const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
+    type: 'ticket',
+    ticketId,
+    ticketNumber: ticket.ticket_number,
+    commentId: comment?.id,
+  });
+  const audience = lazyAudience(() => readTicketCommentAudience(db, tenantId, comment?.id));
+  // One mention fan-out would otherwise repeat the recipient lookups and the inline
+  // image rewrite per recipient, so both are done once up front and shared.
+  const renderedComment = await renderMentionComment(db, tenantId, comment?.content, ticketId);
+  const sendMention = async (userId: string) => {
+    try {
+      await deliverUserMentionEmail(db, tenantId, userId, {
+        authorName,
+        entityType: 'ticket',
+        entityName: `#${ticket.ticket_number || 'New Ticket'}`,
+        contextName: ticket.title,
+        commentContent: comment?.content,
+        url: internalUrl,
+        mailClass: 'ticket',
+        entityId: ticket.ticket_id,
+        boardId: ticket.board_id,
+        ticketEmailEventId: eventId,
+        ticketAudience: { ticketId, audience },
+      }, batch, renderedComment);
+    } catch (error) {
+      logger.error('[TicketEmailSubscriber] Mention email failed', { tenantId, ticketId, userId, error });
+      throw error;
+    }
+  };
+  // Complete every batch before propagating failures, without bursting an @everyone send.
+  const concurrency = 5;
+  let failure: PromiseRejectedResult | undefined;
+  for (let offset = 0; offset < recipients.length; offset += concurrency) {
+    const results = await Promise.allSettled(recipients.slice(offset, offset + concurrency).map(sendMention));
+    failure ??= results.find(result => result.status === 'rejected');
+  }
+  if (failure) throw failure.reason;
 }
 
 type ResolutionCommentRow = { note?: unknown; is_internal?: boolean | null } | null | undefined;
@@ -4112,6 +4459,17 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       });
       return;
     }
+
+    const pairedResolution = payload.resolutionCommentId
+      ? await tenantDb(db, tenantId).table('comments')
+        .where({ ticket_id: payload.ticketId, comment_id: payload.resolutionCommentId, is_resolution: true })
+        .first()
+      : null;
+    if (payload.resolutionCommentId && (!pairedResolution || pairedResolution.metadata?.closes_ticket !== true)) {
+      throw new Error(`Paired resolution comment ${payload.resolutionCommentId} is missing or invalid for ticket ${payload.ticketId}`);
+    }
+
+    const { reachedEmails, unresolvedEmails } = await reconcileTicketEmailEventDeliveries(db, tenantId, event.id);
 
     const safeString = (value?: unknown) => {
       if (typeof value === 'string') {
@@ -4357,7 +4715,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       entityId: ticket.ticket_id || payload.ticketId
     };
     const activeWatcherEmails = extractActiveWatcherEmails(ticket.attributes);
-    const sentEmails = new Set<string>();
+    const sentEmails = new Set([...reachedEmails, ...unresolvedEmails]);
     const sendIfUnique = async (
       params: TicketNotificationParams,
       subtypeName: string,
@@ -4378,11 +4736,13 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       // fallback below never treats a gated send as "the requester was reached".
       return sendNotificationIfEnabled({
         ...params,
+        ticketEmailEventId: event.id,
         detailBlocksForLocale: params.detailBlocksForLocale ?? masterDetailsForLocale,
         audienceContent: params.context === internalContext ? internalCloseAudience : TICKET_FACTS_AUDIENCE,
         mailClass: 'ticket',
         boardId: params.boardId ?? ticket.board_id,
-      }, subtypeName, recipientUserId ?? undefined);
+      }, subtypeName, recipientUserId ?? undefined, email => reachedEmails.add(normalizeRecipientEmail(email)),
+        email => { unresolvedEmails.add(email); sentEmails.add(email); });
     };
 
     // The requester is the `To` of the close message, so they never belong in
@@ -4478,6 +4838,21 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
           await sendIfUnique({ ...fallbackBase, to: entry.email }, 'Ticket Closed');
         }
       }
+    }
+
+    // Contact-group fanout: active members get the same client-facing close
+    // copy. `sendIfUnique` keeps the requester, the client address, and group
+    // members carried on the close message's Cc/Bcc to one message each.
+    if (shouldSendContactFacingTicketEmail(suppression) && ticket.contact_group_id) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Closed', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `Ticket Closed: ${ticket.title}`,
+        template: 'ticket-closed',
+        context: externalContext,
+        replyContext: closeReplyContext,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // If this ticket is a bundle master, default behavior is to notify all child requesters on closure.
@@ -4634,6 +5009,22 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       }
     );
 
+    if (pairedResolution) {
+      await handleTicketCommentMentionEmails({
+        tenantId,
+        ticketId: payload.ticketId,
+        userId: pairedResolution.user_id ?? undefined,
+        suppressContactNotifications: payload.suppressContactNotifications,
+        suppressInternalNotifications: payload.suppressInternalNotifications,
+        comment: {
+          id: pairedResolution.comment_id,
+          content: pairedResolution.note,
+          isInternal: pairedResolution.is_internal,
+          author: closedBy,
+        },
+      }, { reachedEmails, unresolvedEmails }, event.id);
+    }
+
   } catch (error) {
     logger.error('Error handling ticket closed event:', {
       error,
@@ -4734,7 +5125,11 @@ async function dispatchTicketEmailHandlers(validatedEvent: any): Promise<void> {
       await handleTicketAssigned(validatedEvent as TicketAssignedEvent);
       break;
     case 'TICKET_COMMENT_ADDED':
-      await handleTicketCommentAdded(validatedEvent as TicketCommentAddedEvent);
+      {
+        const event = validatedEvent as TicketCommentAddedEvent;
+        const deliveries = await handleTicketCommentAdded(event);
+        if (deliveries) await handleTicketCommentMentionEmails(event.payload, deliveries, event.id);
+      }
       break;
     default:
       logger.warn('[TicketEmailSubscriber] Unhandled ticket event type:', {
@@ -4755,11 +5150,14 @@ export const ticketEmailSubscriberTestHarness = {
   shouldSendTicketWatcherEmail,
   shouldSendTicketClosedWatcherEmail,
   resolveCloseEmailResolutions,
+  sendContactGroupEmailCopies,
   handleTicketCreated,
   handleTicketStatusChanged,
   handleTicketUpdated,
   handleTicketAssigned,
   handleTicketCommentAdded,
+  handleTicketCommentMentionEmails,
+  dispatchTicketEmailHandlers,
   handleTicketClosed,
   handleTicketEvent,
   formatAccumulatedChanges,

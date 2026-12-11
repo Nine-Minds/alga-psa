@@ -24,6 +24,7 @@ import { clientSinceInputValue } from '../../lib/clientSince';
 import QuickAddContact from '../contacts/QuickAddContact';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
 import ClientLocations from './ClientLocations';
+import { useClientBillingContactGroups } from './useClientBillingContactGroups';
 
 const SwitchDetailItem: React.FC<{
   value: boolean;
@@ -194,6 +195,8 @@ export interface ClientDetailsTabContentProps {
   isSaving: boolean;
   onFieldChange: (field: string, value: string | boolean | null) => void | Promise<void>;
   onDefaultContactChange: (contactId: string) => void;
+  /** A group default replaces the individual default contact (and vice versa). */
+  onDefaultContactGroupChange: (groupId: string | null, groupName: string) => void;
   onAddInboundDomain: () => void | Promise<void>;
   onRemoveInboundDomain: (domainId: string) => void | Promise<void>;
   onToggleInboundDomainAutoCreate: (domainId: string, enabled: boolean) => void | Promise<void>;
@@ -237,6 +240,7 @@ export function ClientDetailsTabContent({
   isSaving,
   onFieldChange,
   onDefaultContactChange,
+  onDefaultContactGroupChange,
   onAddInboundDomain,
   onRemoveInboundDomain,
   onToggleInboundDomainAutoCreate,
@@ -250,6 +254,8 @@ export function ClientDetailsTabContent({
 }: ClientDetailsTabContentProps) {
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const { t } = useTranslation('msp/clients');
+  const { groups: defaultContactGroups } = useClientBillingContactGroups(editedClient.client_id);
+  const defaultContactGroupId = editedClient.properties?.primary_contact_group_id || null;
 
   return (
     <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
@@ -290,7 +296,7 @@ export function ClientDetailsTabContent({
           <FieldContainer
             label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
             fieldType="select"
-            value={editedClient.properties?.primary_contact_id || ''}
+            value={editedClient.properties?.primary_contact_id || defaultContactGroupId || ''}
             helperText="Used when inbound email sender is not a known contact but matches this client by configured inbound email domain."
             automationId="default-contact-field"
           >
@@ -302,6 +308,12 @@ export function ClientDetailsTabContent({
               contacts={clientActiveContacts}
               value={editedClient.properties?.primary_contact_id || ''}
               onValueChange={onDefaultContactChange}
+              groups={defaultContactGroups}
+              contactGroupId={defaultContactGroupId}
+              onContactGroupChange={(groupId) => {
+                const group = groupId ? defaultContactGroups.find((g) => g.group_id === groupId) : undefined;
+                onDefaultContactGroupChange(groupId, group?.name ?? '');
+              }}
               clientId={editedClient.client_id}
               label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
               placeholder={clientActiveContacts.length

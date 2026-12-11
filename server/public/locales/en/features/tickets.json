@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "Failed to update description",
     "prepareTimeEntryFailed": "An error occurred while preparing the time entry. Please try again.",
     "updateContactFailed": "Failed to update contact",
+    "contactGroupUpdated": "Contact group updated",
+    "updateContactGroupFailed": "Failed to update contact group",
     "updateClientFailed": "Failed to update client",
     "updateLocationFailed": "Failed to update location",
     "deleteCommentFailed": "Failed to delete comment",
@@ -524,7 +526,8 @@
     "pastedImagesDeleted_few": "Deleted {{count}} pasted images.",
     "pastedImagesDeleted_many": "Deleted {{count}} pasted images.",
     "sharedWorkspaceReadOnly": "You can see this ticket because it is about a device in a workspace you share. Only the person who raised it can add to it.",
-    "loadPartyTagsFailed": "Failed to load requester and client tags"
+    "loadPartyTagsFailed": "Failed to load requester and client tags",
+    "contactGroupsLoadError": "Unable to load contact groups."
   },
   "conversation": {
     "comments": "Comments",
@@ -1371,7 +1374,13 @@
     "removeContactTitle": "Remove the ticket contact?",
     "changeContactPrompt": "The contact, assignee and watchers are told about this update unless you turn their notifications off.",
     "changeContact": "Change contact",
-    "removeContact": "Remove contact"
+    "removeContact": "Remove contact",
+    "changeContactGroupTitle": "Change the ticket contact group?",
+    "removeContactGroupTitle": "Remove the ticket contact group?",
+    "changeContactGroup": "Change group",
+    "removeContactGroup": "Remove group",
+    "changeContactAndGroupTitle": "Update the ticket contact and group?",
+    "changeContactAndGroup": "Update contact and group"
   },
   "properties": {
     "timeEntry": "Time Entry",
@@ -1428,7 +1437,9 @@
     "unnamedUser": "Unnamed User",
     "billingProfile": "Billing profile",
     "billingProfileUnassigned": "Use the default profile",
-    "billingProfileHint": "Only used when no contract assigns this work to a profile."
+    "billingProfileHint": "Only used when no contract assigns this work to a profile.",
+    "contactGroup": "Contact group",
+    "contactGroupAssigned": "Group assigned"
   },
   "settings": {
     "categories": {
@@ -2405,6 +2416,7 @@
       "editContact": "Edit contact",
       "selectOrChangeContact": "Select or change contact",
       "clearContact": "Clear contact",
+      "clearContactGroup": "Clear contact group",
       "cancel": "Cancel",
       "save": "Save",
       "addContact": "Add contact",
@@ -2433,7 +2445,9 @@
       "projectTasks": "Project tasks",
       "timeAndBilling": "Time & billing",
       "useContactLocation": "Use contact's location",
-      "remote": "Remote"
+      "remote": "Remote",
+      "contactGroup": "Contact group",
+      "contactGroupAssigned": "Group assigned"
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",

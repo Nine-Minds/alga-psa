@@ -1490,7 +1490,9 @@
     "boards": "Tableaux",
     "inactiveSuffix": "(Inactif)",
     "searchClients": "Rechercher des clients...",
-    "noClientsFound": "Aucun client trouvé."
+    "noClientsFound": "Aucun client trouvé.",
+    "contactGroupsSection": "Groupes",
+    "contactGroupMemberCount": "{{count}} membres"
   },
   "serviceTypeSelect": {
     "placeholder": "Sélectionner un type de service...",
@@ -2352,5 +2354,9 @@
       "enter": "Mode focus",
       "exit": "Quitter le mode focus"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Icône de {{name}}",
+    "defaultAlt": "Icône du groupe de contacts"
   }
 }

@@ -99,6 +99,7 @@ interface TicketDetailsContainerProps {
   /** Server-gathered startup payload (resolved values + streamed tile promises). */
   bootstrap?: TicketScreenBootstrap;
   renderContactDetails?: React.ComponentProps<typeof TicketDetails>['renderContactDetails'];
+  onContactGroupClick?: React.ComponentProps<typeof TicketDetails>['onContactGroupClick'];
   renderCreateProjectTask?: React.ComponentProps<typeof TicketDetails>['renderCreateProjectTask'];
   renderQuickInvoice?: React.ComponentProps<typeof TicketDetails>['renderQuickInvoice'];
   renderReceiveEquipment?: React.ComponentProps<typeof TicketDetails>['renderReceiveEquipment'];
@@ -136,6 +137,7 @@ export default function TicketDetailsContainer({
   associatedAssets = null,
   bootstrap,
   renderContactDetails,
+  onContactGroupClick,
   renderCreateProjectTask,
   renderQuickInvoice,
   renderReceiveEquipment,
@@ -358,6 +360,7 @@ export default function TicketDetailsContainer({
       associatedAssets={associatedAssets}
       bootstrap={bootstrap}
       renderContactDetails={renderContactDetails}
+      onContactGroupClick={onContactGroupClick}
       renderCreateProjectTask={renderCreateProjectTask}
       renderQuickInvoice={renderQuickInvoice}
       renderReceiveEquipment={renderReceiveEquipment}

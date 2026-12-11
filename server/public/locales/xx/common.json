@@ -185,7 +185,9 @@
     "boards": "⟦Ɓȯȧřḓş⟧",
     "inactiveSuffix": "⟦(Īƞȧƈŧīṽḗ)⟧",
     "searchClients": "⟦Şḗȧřƈħ ƈŀīḗƞŧş...⟧",
-    "noClientsFound": "⟦Ƞȯ ƈŀīḗƞŧş ƒȯŭƞḓ.⟧"
+    "noClientsFound": "⟦Ƞȯ ƈŀīḗƞŧş ƒȯŭƞḓ.⟧",
+    "contactGroupsSection": "⟦Ɠřȯŭƥş⟧",
+    "contactGroupMemberCount": "⟦{{count}} ḿḗḿƀḗřş⟧"
   },
   "serviceTypeSelect": {
     "placeholder": "⟦Şḗŀḗƈŧ şḗřṽīƈḗ ŧẏƥḗ...⟧",
@@ -2352,5 +2354,9 @@
       "enter": "⟦Ƒȯƈŭş ḿȯḓḗ⟧",
       "exit": "⟦Ḗẋīŧ ƒȯƈŭş ḿȯḓḗ⟧"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "⟦{{name}} īƈȯƞ⟧",
+    "defaultAlt": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ īƈȯƞ⟧"
   }
 }

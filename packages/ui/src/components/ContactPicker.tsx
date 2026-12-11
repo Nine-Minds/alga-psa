@@ -6,10 +6,11 @@ import { FocusScope } from '@radix-ui/react-focus-scope';
 import { RemoveScroll } from 'react-remove-scroll';
 import { Input } from './Input';
 import { Button } from './Button';
-import { ChevronDown, Plus, Search } from 'lucide-react';
+import { ChevronDown, Plus, Search, Users } from 'lucide-react';
 import ContactAvatar from './ContactAvatar';
+import ContactGroupAvatar from './ContactGroupAvatar';
 import { EntityTagBadges } from './EntityChip';
-import type { IContact } from '@alga-psa/types';
+import type { IContact, IContactGroup } from '@alga-psa/types';
 import { useTranslation } from '../lib/i18n/client';
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
@@ -51,6 +52,18 @@ interface ContactPickerProps {
   labelStyle?: 'bold' | 'medium' | 'normal' | 'none';
   modal?: boolean;
   onAddNew?: () => void;
+  /**
+   * Contact groups offered under a "Groups" section below the contacts, in the
+   * same shape the teams section takes in `MultiUserAndTeamPicker`. Group
+   * selection is a separate value from the contact (`onContactGroupChange`)
+   * because a ticket keeps one requester contact and carries the group as an
+   * additional recipient audience, so the caller owns how the two combine.
+   * Callers pass only the active groups for the picked client; the same
+   * `clientId` filter applies here as a guard.
+   */
+  groups?: IContactGroup[];
+  contactGroupId?: string | null;
+  onContactGroupChange?: (groupId: string | null) => void;
 }
 
 interface ContactOptionButtonProps {
@@ -115,6 +128,9 @@ export const ContactPicker = ({
   buttonWidth = 'full',
   modal = true,
   onAddNew,
+  groups,
+  contactGroupId,
+  onContactGroupChange,
   "data-automation-type": dataAutomationType = 'picker',
 }: ContactPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
@@ -152,6 +168,29 @@ export const ContactPicker = ({
 
     return results;
   }, [contacts, searchTerm, clientId]); // Removed internalFilterState from dependencies
+
+  const selectedGroup = useMemo(() =>
+    groups?.find((g) => g.group_id === contactGroupId) ?? null,
+    [groups, contactGroupId]
+  );
+
+  const filteredGroups = useMemo(() => {
+    if (!onContactGroupChange || !groups || groups.length === 0) return [];
+    let results = groups.filter((group) => !group.is_inactive);
+    if (searchTerm) {
+      const lowerSearchTerm = searchTerm.toLowerCase();
+      results = results.filter((group) => group.name.toLowerCase().includes(lowerSearchTerm));
+    }
+    if (clientId) {
+      results = results.filter((group) => group.client_id === clientId);
+    }
+    // A selected group stays visible even when the search term hides it, so the
+    // trigger and the list never disagree about what is chosen.
+    if (selectedGroup && !results.some((g) => g.group_id === selectedGroup.group_id)) {
+      results = [selectedGroup, ...results];
+    }
+    return results;
+  }, [groups, searchTerm, clientId, contactGroupId, onContactGroupChange, selectedGroup]); // Removed internalFilterState from dependencies
 
   useEffect(() => {
     if (!isOpen) return;
@@ -193,7 +232,11 @@ export const ContactPicker = ({
     const spaceAbove = buttonRect.top;
 
     const baseHeight = 40 + 40 + 16 + (onAddNew ? 49 : 0);
-    const itemsHeight = Math.min(filteredContacts.length, 5) * 36;
+    const groupHeaderHeight = filteredGroups.length > 0 ? 24 : 0;
+    const itemsHeight = (
+      Math.min(filteredContacts.length, 5)
+      + Math.min(filteredGroups.length, 3)
+    ) * 36 + groupHeaderHeight;
     const estimatedDropdownHeight = baseHeight + itemsHeight + 10;
 
     // Determine vertical position
@@ -223,7 +266,7 @@ export const ContactPicker = ({
         window.removeEventListener('resize', updateDropdownPosition);
       };
     }
-  }, [isOpen, filteredContacts.length, onAddNew]);
+  }, [isOpen, filteredContacts.length, filteredGroups.length, onAddNew]);
 
   const toggleDropdown = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -239,6 +282,11 @@ export const ContactPicker = ({
 
   const handleSelect = (contactId: string) => {
     onValueChange(contactId);
+    setIsOpen(false);
+  };
+
+  const handleSelectGroup = (groupId: string) => {
+    onContactGroupChange?.(groupId === contactGroupId ? null : groupId);
     setIsOpen(false);
   };
 
@@ -363,6 +411,49 @@ export const ContactPicker = ({
                 </ContactOptionButton>
               ))
             )}
+
+            {/* Groups section: a separate audience from the requester contact, so
+                selecting one never replaces the contact selection above. */}
+            {filteredGroups.length > 0 && (
+              <div className="px-3 pt-3 pb-1 text-xs uppercase text-[rgb(var(--color-text-500))] tracking-wide">
+                {t('pickers.contactGroupsSection', { defaultValue: 'Groups' })}
+              </div>
+            )}
+            {filteredGroups.map((group) => (
+              <ContactOptionButton
+                key={group.group_id}
+                id={`${id || 'contact-picker'}-group-${group.group_id}`}
+                label={`${group.name} (${group.member_count ?? group.members?.length ?? 0})`}
+                selected={group.group_id === contactGroupId}
+                onSelect={() => handleSelectGroup(group.group_id)}
+                className={`
+                  relative flex w-full items-center justify-between px-3 py-2 text-left text-sm rounded cursor-pointer
+                  hover:bg-[rgb(var(--color-primary-500)/0.08)] focus:bg-[rgb(var(--color-primary-500)/0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset
+                  ${group.group_id === contactGroupId
+                    ? 'bg-[rgb(var(--color-table-selected))] font-medium text-[rgb(var(--color-text-900))]'
+                    : 'text-[rgb(var(--color-text-900))]'
+                  }
+                `}
+              >
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <ContactGroupAvatar
+                    groupId={group.group_id}
+                    groupName={group.name}
+                    avatarUrl={group.avatarUrl ?? null}
+                    size="sm"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="truncate">{group.name}</div>
+                    <div className="text-xs text-[rgb(var(--color-text-500))] truncate">
+                      {t('pickers.contactGroupMemberCount', {
+                        count: group.member_count ?? group.members?.length ?? 0,
+                        defaultValue: '{{count}} members',
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </ContactOptionButton>
+            ))}
           </div>
           {onAddNew && (
             <>
@@ -499,7 +590,23 @@ export const ContactPicker = ({
                   size="xs"
                 />
               )}
-              <span className={!selectedContact ? 'text-gray-400' : ''}>{selectedContact ? selectedContact.full_name : placeholder}</span>
+              {selectedGroup && !selectedContact && (
+                <ContactGroupAvatar
+                  groupId={selectedGroup.group_id}
+                  groupName={selectedGroup.name}
+                  avatarUrl={selectedGroup.avatarUrl ?? null}
+                  size="xs"
+                />
+              )}
+              <span className={!selectedContact && !selectedGroup ? 'text-gray-400' : ''}>
+                {selectedContact?.full_name ?? (!selectedGroup ? placeholder : '')}
+              </span>
+              {selectedGroup && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-primary-700))]">
+                  <Users className="h-3 w-3" aria-hidden="true" />
+                  {selectedGroup.name}
+                </span>
+              )}
               {selectedContact && <EntityTagBadges tags={selectedContact.displayTags} maxBadges={2} />}
               {selectedContact && contactLocationHint(selectedContact, remoteLabel) ? (
                 <span className="text-xs text-gray-500" data-contact-location-selected>

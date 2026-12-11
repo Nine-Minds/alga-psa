@@ -4,6 +4,7 @@ import {
   findContactByEmail,
   findClientIdByInboundEmailDomain,
   findValidClientPrimaryContactId,
+  findValidClientPrimaryContactGroupId,
   findTicketByEmailThread,
   findTicketByReplyToken,
   resolveInboundTicketDefaults,
@@ -411,6 +412,7 @@ export function registerEmailWorkflowActionsV2(): void {
       matchedClient: contactOutputSchema.nullable().optional().describe('Matched contact for sender email'),
       targetClientId: z.string().nullable().describe('Resolved target client ID'),
       targetContactId: z.string().nullable().describe('Resolved target contact ID'),
+      targetContactGroupId: z.string().nullable().optional().describe('Resolved client default contact group ID (set only when no target contact)'),
       targetAuthorUserId: z.string().nullable().optional().describe('Resolved client user ID for comment authorship'),
       targetLocationId: z.string().nullable().describe('Resolved target location ID')
     }),
@@ -445,6 +447,7 @@ export function registerEmailWorkflowActionsV2(): void {
 
       let domainMatchedClientId: string | null = null;
       let domainMatchedContactId: string | null = null;
+      let domainMatchedContactGroupId: string | null = null;
       if (!matchedClient?.contact_id) {
         try {
           const domain = extractEmailDomain(input.senderEmail);
@@ -452,6 +455,9 @@ export function registerEmailWorkflowActionsV2(): void {
             domainMatchedClientId = await findClientIdByInboundEmailDomain(domain, tenant);
             if (domainMatchedClientId) {
               domainMatchedContactId = await findValidClientPrimaryContactId(domainMatchedClientId, tenant);
+              if (!domainMatchedContactId) {
+                domainMatchedContactGroupId = await findValidClientPrimaryContactGroupId(domainMatchedClientId, tenant);
+              }
             }
           }
         } catch {
@@ -490,12 +496,14 @@ export function registerEmailWorkflowActionsV2(): void {
 
       let targetClientId = matchedClient?.client_id ?? ticketDefaults.client_id ?? null;
       let targetContactId = matchedClient?.contact_id ?? null;
+      let targetContactGroupId: string | null = null;
       const targetAuthorUserId = matchedClient?.user_id ?? null;
 
       // Domain fallback: if no exact contact match, use explicit domain-mapped client/contact.
       if (!matchedClient?.contact_id && domainMatchedClientId) {
         targetClientId = domainMatchedClientId;
         targetContactId = domainMatchedContactId;
+        targetContactGroupId = domainMatchedContactId ? null : domainMatchedContactGroupId;
       }
 
       const targetLocationId =
@@ -508,6 +516,7 @@ export function registerEmailWorkflowActionsV2(): void {
         matchedClient,
         targetClientId,
         targetContactId,
+        targetContactGroupId,
         targetAuthorUserId,
         targetLocationId
       };
@@ -522,6 +531,7 @@ export function registerEmailWorkflowActionsV2(): void {
       description: z.string().describe('Ticket description (email body content)'),
       client_id: z.string().nullable().optional().describe('Client ID to associate with ticket'),
       contact_id: z.string().nullable().optional().describe('Contact ID who sent the email'),
+      contact_group_id: z.string().nullable().optional().describe('Contact group to address when there is no individual contact'),
       source: z.string().optional().describe('Ticket source (defaults to "email")'),
       board_id: z.string().optional().describe('Board to create ticket on'),
       status_id: z.string().optional().describe('Initial status for the ticket'),
@@ -556,6 +566,7 @@ export function registerEmailWorkflowActionsV2(): void {
         description: input.description,
         client_id: input.client_id ?? undefined,
         contact_id: input.contact_id ?? undefined,
+        contact_group_id: input.contact_id ? undefined : input.contact_group_id ?? undefined,
         location_id: input.location_id ?? undefined,
         source: input.source,
         board_id: input.board_id,
@@ -578,6 +589,7 @@ export function registerEmailWorkflowActionsV2(): void {
       ticketDefaults: inboundTicketDefaultsSchema.describe('Resolved ticket defaults'),
       targetClientId: z.string().nullable().describe('Resolved client ID'),
       targetContactId: z.string().nullable().describe('Resolved contact ID'),
+      targetContactGroupId: z.string().nullable().optional().describe('Resolved client default contact group ID (used only when there is no contact)'),
       targetAuthorUserId: z.string().nullable().optional().describe('Resolved client user ID for comment authorship'),
       targetLocationId: z.string().nullable().describe('Resolved location ID')
     }),
@@ -602,6 +614,7 @@ export function registerEmailWorkflowActionsV2(): void {
         description: bodyBlocks,
         client_id: input.targetClientId ?? undefined,
         contact_id: input.targetContactId ?? undefined,
+        contact_group_id: input.targetContactId ? undefined : input.targetContactGroupId ?? undefined,
         source: 'email',
         board_id: input.ticketDefaults.board_id,
         status_id: input.ticketDefaults.status_id,
