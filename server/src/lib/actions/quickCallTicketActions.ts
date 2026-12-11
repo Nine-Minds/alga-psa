@@ -23,6 +23,7 @@ import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { normalizeToE164 } from '@alga-psa/telephony/lib/phoneNumbers';
 import { resolveTenantPhoneCountryCode } from '@alga-psa/telephony';
+import { authorizeCallParty } from '@/lib/telephony/callPartyScope';
 import { addTicket } from '@alga-psa/tickets/actions/ticketActions';
 import {
   addTicketCommentWithCache,
@@ -165,6 +166,27 @@ export const openQuickCallClaim = withAuth(async (
     ? normalizeToE164(input.numberE164, { defaultCountryCode }) ?? input.numberE164
     : null;
 
+  // The claim's party outlives this request: ingestion files the call and its
+  // interaction on it with no acting user left to check. So the ids the browser
+  // sent are re-checked here against this technician's own client access, and a
+  // record they could not open is refused rather than quietly stored.
+  const party = await authorizeCallParty({
+    knex,
+    tenant,
+    user,
+    contactId: input.contactId,
+    clientId: input.clientId,
+  });
+  if (!party) {
+    return {
+      success: false,
+      ...failure(
+        'That contact or client is not available to you.',
+        'msp/core:telephony.quickCall.errors.partyUnavailable',
+      ),
+    };
+  }
+
   try {
     const claim = await telephony.openCallTicketClaim({
       tenantId: tenant,
@@ -173,8 +195,8 @@ export const openQuickCallClaim = withAuth(async (
       phoneNumberE164: numberE164,
       direction: input.direction ?? 'inbound',
       userId: (user as any).user_id,
-      clientId: input.clientId ?? null,
-      contactId: input.contactId ?? null,
+      clientId: party.clientId,
+      contactId: party.contactId,
       ringAt: input.ringAt ?? null,
       source: input.source ?? 'card',
       knex,
@@ -293,6 +315,24 @@ export const saveQuickCallTicket = withAuth(async (
     };
   }
 
+  // The party the claim will carry into ingestion, checked before anything is
+  // written: `addTicket` guards its own creation, but a save that re-uses an
+  // existing ticket never reaches that guard, and the claim's party is what the
+  // journaled call and its interaction are filed on.
+  const party = claim
+    ? await authorizeCallParty({ knex, tenant, user, contactId: input.contactId, clientId: input.clientId })
+    : { contactId: input.contactId ?? null, clientId: input.clientId ?? null };
+  if (!party) {
+    return {
+      success: false,
+      ...failure(
+        'That contact or client is not available to you.',
+        'msp/core:telephony.quickCall.errors.partyUnavailable',
+      ),
+      failedStep: 'ticket',
+    };
+  }
+
   // Step 1 — the ticket. A claim that already carries one (a retry, a second
   // click, or the automatic ticket having won) is re-used, never duplicated.
   let ticketId = claim?.ticket_id ?? null;
@@ -358,8 +398,10 @@ export const saveQuickCallTicket = withAuth(async (
       tenantId: tenant,
       claimId: claim.claim_id,
       ticketId,
-      contactId: input.contactId ?? null,
-      clientId: input.clientId,
+      // Only what this technician may name is written; anything else leaves the
+      // party the claim already carries (the caller they picked on the card).
+      contactId: party.contactId ?? undefined,
+      clientId: party.clientId ?? undefined,
       knex,
     });
     const record = await callRecordForClaim(knex, tenant, claim);

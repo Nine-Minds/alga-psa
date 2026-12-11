@@ -32,6 +32,10 @@ const state = vi.hoisted(() => ({
   closedWith: [] as Array<[string, any]>,
   createdTickets: 0,
   sheet: { id: 'sheet-1', approval_status: 'DRAFT' } as any,
+  /** The claim the save finds, when the call has one. */
+  claim: null as any,
+  /** Whether the party the browser sent is one this technician may name. */
+  partyAllowed: true,
 }));
 
 function builderFor(table: string) {
@@ -80,9 +84,17 @@ vi.mock('@alga-psa/telephony/lib/phoneNumbers', () => ({
   normalizeToE164: (value: string) => value,
 }));
 
+vi.mock('@/lib/telephony/callPartyScope', () => ({
+  // The real narrowing has its own tests; what matters here is that the save
+  // asks before it lets a claim carry a party.
+  authorizeCallParty: vi.fn(async (input: any) =>
+    state.partyAllowed ? { contactId: input.contactId ?? null, clientId: input.clientId ?? null } : null),
+  resolveAgentCallScope: vi.fn(async () => ({ clientIds: null, boardIds: null })),
+}));
+
 vi.mock('@alga-psa/telephony', () => ({
   resolveTenantPhoneCountryCode: vi.fn(async () => 'US'),
-  getCallTicketClaim: vi.fn(async () => null),
+  getCallTicketClaim: vi.fn(async () => state.claim),
   settleCallTicketClaim: vi.fn(async () => undefined),
   attachClaimTicketToCall: vi.fn(async () => ({ wonRace: true, ticketId: null })),
   findCallRecordForClaim: vi.fn(async () => null),
@@ -159,6 +171,42 @@ beforeEach(() => {
   state.closedWith = [];
   state.createdTickets = 0;
   state.sheet = { id: 'sheet-1', approval_status: 'DRAFT' };
+  state.claim = null;
+  state.partyAllowed = true;
+  vi.clearAllMocks();
+});
+
+/** A claim whose call already carries the automatic path's ticket. */
+const ticketedClaim = {
+  claim_id: 'claim-1',
+  user_id: USER_ID,
+  provider: '3cx',
+  provider_call_id: null,
+  phone_number_e164: '+15551234567',
+  ring_at: '2026-12-10T09:00:00.000Z',
+  created_at: '2026-12-10T09:00:00.000Z',
+  ticket_id: 'ticket-auto',
+  status: 'linked' as const,
+};
+
+describe('saveQuickCallTicket: the party the claim may carry', () => {
+  it('refuses a contact or client the technician may not name, before writing anything', async () => {
+    // Ingestion files the call and its interaction on the claim's party with
+    // no acting user left to check, so this is the only place it can be
+    // checked at all.
+    state.claim = { ...ticketedClaim, ticket_id: null };
+    state.partyAllowed = false;
+
+    const result = await saveQuickCallTicket(input({ claimId: 'claim-1' }));
+
+    expect(result).toMatchObject({
+      success: false,
+      failedStep: 'ticket',
+      messageKey: 'msp/core:telephony.quickCall.errors.partyUnavailable',
+    });
+    expect(state.createdTickets).toBe(0);
+    expect(state.savedTimeEntries).toHaveLength(0);
+  });
 });
 
 describe('saveQuickCallTicket: the time entry it hands to saveTimeEntry', () => {

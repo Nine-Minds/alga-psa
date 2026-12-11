@@ -13,9 +13,9 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from '@alga-psa/db';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
-import { resolveReadableScope } from '@alga-psa/authorization';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { createIncomingCallLookups } from '@alga-psa/telephony/services/incomingCallPayload';
+import { resolveAgentCallScope } from '@/lib/telephony/callPartyScope';
 import { matchCallParty, resolveTenantPhoneCountryCode } from '@alga-psa/telephony';
 import { normalizeToE164 } from '@alga-psa/telephony/lib/phoneNumbers';
 import type {
@@ -71,21 +71,8 @@ function nestedError(value: unknown): { error: string; messageKey?: string } {
 }
 
 /** The clients and boards this agent may read, resolved once per action. */
-async function agentScope(knex: any, tenant: string, user: any) {
-  const requestCache = new RequestLocalAuthorizationCache();
-  const scope = await resolveReadableScope(knex, {
-    tenant,
-    user,
-    clientResources: ['contact', 'client', 'ticket', 'interaction'],
-    boardResource: 'ticket',
-    requestCache,
-  });
-  const sets = Object.values(scope.clientIdsByResource).filter((ids): ids is string[] => ids !== null);
-  const clientIds = sets.length === 0
-    ? null
-    : sets.reduce((narrowest, ids) => (ids.length < narrowest.length ? ids : narrowest), sets[0]);
-  return { clientIds, boardIds: scope.boardIds };
-}
+const agentScope = (knex: any, tenant: string, user: any) =>
+  resolveAgentCallScope(knex, tenant, user, new RequestLocalAuthorizationCache());
 
 /**
  * Re-loads the card for the party the agent picked (or searched for).

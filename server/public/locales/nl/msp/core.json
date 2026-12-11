@@ -967,6 +967,7 @@
         "noTicketPermission": "U hebt geen rechten om tickets te maken.",
         "claimElsewhere": "Dit gesprek wordt elders behandeld. Laad het gesprek opnieuw en probeer het nogmaals.",
         "ticketUnavailable": "Dat ticket is niet langer voor u beschikbaar.",
+        "partyUnavailable": "Die contactpersoon of klant is niet voor u beschikbaar.",
         "ticketNotCreated": "Het ticket kon niet worden gemaakt.",
         "noTimePermission": "U hebt geen rechten om tijd te registreren. Het ticket is zonder tijdregistratie opgeslagen.",
         "noTimePeriod": "Geen enkele periode dekt {{date}}. Het ticket is zonder tijdregistratie opgeslagen.",

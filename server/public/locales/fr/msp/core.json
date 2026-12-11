@@ -967,6 +967,7 @@
         "noTicketPermission": "Vous n'avez pas l'autorisation de créer des tickets.",
         "claimElsewhere": "Cet appel est traité ailleurs. Rechargez l'appel et réessayez.",
         "ticketUnavailable": "Ce ticket ne vous est plus accessible.",
+        "partyUnavailable": "Ce contact ou ce client ne vous est pas accessible.",
         "ticketNotCreated": "Le ticket n'a pas pu être créé.",
         "noTimePermission": "Vous n'avez pas l'autorisation de saisir du temps. Le ticket a été enregistré sans saisie de temps.",
         "noTimePeriod": "Aucune période ne couvre {{date}}. Le ticket a été enregistré sans saisie de temps.",

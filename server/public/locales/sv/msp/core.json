@@ -967,6 +967,7 @@
         "noTicketPermission": "Du har inte behörighet att skapa ärenden.",
         "claimElsewhere": "Det här samtalet hanteras någon annanstans. Ladda om samtalet och försök igen.",
         "ticketUnavailable": "Det ärendet är inte längre tillgängligt för dig.",
+        "partyUnavailable": "Den kontakten eller kunden är inte tillgänglig för dig.",
         "ticketNotCreated": "Ärendet kunde inte skapas.",
         "noTimePermission": "Du har inte behörighet att registrera tid. Ärendet sparades utan tidspost.",
         "noTimePeriod": "Ingen tidsperiod täcker {{date}}. Ärendet sparades utan tidspost.",

@@ -967,6 +967,7 @@
         "noTicketPermission": "Nie masz uprawnień do tworzenia zgłoszeń.",
         "claimElsewhere": "To połączenie jest obsługiwane w innym miejscu. Odśwież połączenie i spróbuj ponownie.",
         "ticketUnavailable": "To zgłoszenie nie jest już dla Ciebie dostępne.",
+        "partyUnavailable": "Ten kontakt lub klient nie jest dla Ciebie dostępny.",
         "ticketNotCreated": "Nie udało się utworzyć zgłoszenia.",
         "noTimePermission": "Nie masz uprawnień do rejestrowania czasu. Zgłoszenie zapisano bez wpisu czasu.",
         "noTimePeriod": "Żaden okres rozliczeniowy nie obejmuje {{date}}. Zgłoszenie zapisano bez wpisu czasu.",
