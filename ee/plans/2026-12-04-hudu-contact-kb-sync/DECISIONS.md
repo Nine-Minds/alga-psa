@@ -343,6 +343,59 @@ Accepted limits, stated up front:
   budget). A body that exceeds it fails that one record, with the reason on the
   card, rather than stalling the rest of the tenant's sync.
 
+### 5a. `block_data` has TWO stored shapes, and the push must read both
+
+This is the one thing the original plan got wrong, and it cost customer data in
+review rather than in production.
+
+`document_block_content.block_data` holds **either**:
+
+1. a **BlockNote array** — `[{ type: 'paragraph', … }]`, what the KB pull writes;
+   or
+2. a **ProseMirror/TipTap document** — `{ type: 'doc', content: [...] }`, what
+   the app's own editor stores.
+
+The trap is how a document moves from (1) to (2). `CollaborativeEditor` detects
+a BlockNote array, converts it with `blockNoteJsonToProsemirrorJson`, and
+**persists the conversion** right there in its init effect — so every article
+this sync pulls is rewritten to ProseMirror the first time somebody **opens**
+it. No edit of any kind is required; looking at it is enough.
+
+The push originally read only shape (1). For shape (2) its reader returned no
+blocks, the serializer turned "no blocks" into its non-empty-body fallback
+`<p></p>`, and the run issued `PUT /articles/{id}` with that body — replacing
+the customer's real Hudu article with an empty paragraph, counting it as
+`pushedUpdated`, and reporting success. It cannot be undone from AlgaPSA. The
+sequence needed no misconfiguration: enable `two_way`, pull an article, open it
+once, wait for the next run.
+
+The rules now:
+
+- `readDocumentBlocks` reads **both** shapes. `proseMirrorToBlocks` is the
+  inverse of `blockNoteJsonToProsemirrorJson`, covering its whole vocabulary:
+  paragraph, heading (`attrs.level`), bullet/ordered lists with nesting,
+  `codeBlock`, `blockquote`, `horizontalRule`, `image`, tables
+  (`tableRow`/`tableHeader`/`tableCell`), `hardBreak`, mentions, the
+  bold/italic/underline/strike/code marks, `link` marks, and the legacy
+  snake_case node names `normalizeProsemirrorJson` repairs.
+- **A body we cannot read is refused out loud.** Anything that is neither shape
+  (unparseable JSON, a bare object) fails that one record with a readable issue
+  and writes nothing. Serializing an unknown shape as an empty body is never
+  acceptable: the write is destructive and irreversible from our side.
+- **An empty AlgaPSA document never blanks a non-empty Hudu article.** A
+  document row can simply have no block content, which is nobody's editorial
+  decision, so the push refuses and says so. If the article's body is already
+  blank there is nothing to protect and the write proceeds. Deliberately
+  emptying an article stays a Hudu-side action.
+- Detection and the ProseMirror vocabulary are re-implemented in
+  `articleContent.ts` rather than imported from `@alga-psa/documents`, for the
+  same react-server reason the pull parser is (that package is React
+  components plus this lib).
+- Checklist fidelity is a content-preserving limit in this direction too: the
+  BlockNote→ProseMirror conversion encodes `checkListItem` as a bullet whose
+  text begins `[x] `/`[ ] `, so it returns as a bullet carrying that literal
+  marker.
+
 ## 6. Scope of the KB sync
 
 - `pull`: per mapped client, Hudu company articles → in-app documents, filed

@@ -23,8 +23,10 @@ import articleContentSource from '@ee/lib/integrations/hudu/articleContent.ts?ra
 import {
   blockPlainText,
   blocksToHuduHtml,
+  huduArticleHasBody,
   huduHtmlToBlocks,
   parseBlockData,
+  readDocumentBlocks,
   sanitizeArticleHtml,
   type HuduBlock,
 } from '@ee/lib/integrations/hudu/articleContent';
@@ -251,5 +253,244 @@ describe('parseBlockData', () => {
     expect(parseBlockData('not json')).toEqual([]);
     expect(parseBlockData('{"type":"paragraph"}')).toEqual([]);
     expect(parseBlockData(null)).toEqual([]);
+  });
+});
+
+/**
+ * The column has TWO stored shapes. `CollaborativeEditor` converts a BlockNote
+ * array to a ProseMirror document and PERSISTS it the first time the document
+ * is opened — so every article this sync pulls becomes ProseMirror as soon as
+ * an admin looks at it, with no edit of any kind. Reading only the array shape
+ * made the push serialize an EMPTY body over the customer's live Hudu article
+ * and report the write as a success.
+ */
+describe('the editor shape (ProseMirror) is readable', () => {
+  const pmDoc = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Runbook' }] },
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Call ' },
+          { type: 'text', text: 'the on-call', marks: [{ type: 'bold' }] },
+          { type: 'text', text: ' first.' },
+        ],
+      },
+    ],
+  };
+
+  it('does not read as an empty body — the push defect this guards', () => {
+    const read = readDocumentBlocks(pmDoc);
+    expect(read.ok).toBe(true);
+    expect(read.ok && read.blocks.length).toBe(2);
+
+    const html = blocksToHuduHtml(parseBlockData(pmDoc));
+    // The precise failure: '<p></p>' is what used to reach Hudu.
+    expect(html).not.toBe('<p></p>');
+    expect(html).toBe('<h2>Runbook</h2><p>Call <strong>the on-call</strong> first.</p>');
+  });
+
+  it('reads the same document whether the column holds JSON text or jsonb', () => {
+    expect(blocksToHuduHtml(parseBlockData(JSON.stringify(pmDoc)))).toBe(
+      blocksToHuduHtml(parseBlockData(pmDoc))
+    );
+  });
+
+  it('carries every mark, link and structure the editor can store', () => {
+    const html = blocksToHuduHtml(
+      parseBlockData({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'i', marks: [{ type: 'italic' }] },
+              { type: 'text', text: 's', marks: [{ type: 'strike' }] },
+              { type: 'text', text: 'u', marks: [{ type: 'underline' }] },
+              { type: 'text', text: 'c', marks: [{ type: 'code' }] },
+              {
+                type: 'text',
+                text: 'docs',
+                marks: [{ type: 'link', attrs: { href: 'https://example.com/x' } }],
+              },
+            ],
+          },
+          {
+            type: 'bulletList',
+            content: [
+              { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }] },
+              { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'two' }] }] },
+            ],
+          },
+          {
+            type: 'orderedList',
+            content: [
+              { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'first' }] }] },
+            ],
+          },
+          { type: 'codeBlock', content: [{ type: 'text', text: 'rm -rf /tmp/x' }] },
+          { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'quoted' }] }] },
+          { type: 'horizontalRule' },
+          { type: 'image', attrs: { src: 'https://hudu.example.com/a.png', alt: 'diagram' } },
+        ],
+      })
+    );
+
+    expect(html).toContain('<em>i</em>');
+    expect(html).toContain('<s>s</s>');
+    expect(html).toContain('<u>u</u>');
+    expect(html).toContain('<code>c</code>');
+    expect(html).toContain('<a href="https://example.com/x">docs</a>');
+    expect(html).toContain('<ul><li>one</li><li>two</li></ul>');
+    expect(html).toContain('<ol><li>first</li></ol>');
+    expect(html).toContain('<pre><code>rm -rf /tmp/x</code></pre>');
+    expect(html).toContain('<blockquote><p>quoted</p></blockquote>');
+    expect(html).toContain('<hr />');
+    expect(html).toContain('<img src="https://hudu.example.com/a.png" alt="diagram" />');
+  });
+
+  it('keeps a table and its cells', () => {
+    const html = blocksToHuduHtml(
+      parseBlockData({
+        type: 'doc',
+        content: [
+          {
+            type: 'table',
+            content: [
+              {
+                type: 'tableRow',
+                content: [
+                  { type: 'tableHeader', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Host' }] }] },
+                  { type: 'tableHeader', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'IP' }] }] },
+                ],
+              },
+              {
+                type: 'tableRow',
+                content: [
+                  { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'dc01' }] }] },
+                  { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: '10.0.0.1' }] }] },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+    );
+    expect(html).toContain('<td>Host</td><td>IP</td>');
+    expect(html).toContain('<td>dc01</td><td>10.0.0.1</td>');
+  });
+
+  it('keeps nested list text instead of flattening it away', () => {
+    const html = blocksToHuduHtml(
+      parseBlockData({
+        type: 'doc',
+        content: [
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  { type: 'paragraph', content: [{ type: 'text', text: 'outer' }] },
+                  {
+                    type: 'bulletList',
+                    content: [
+                      {
+                        type: 'listItem',
+                        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'inner' }] }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+    );
+    expect(html).toContain('outer');
+    expect(html).toContain('inner');
+  });
+
+  it('normalizes the legacy snake_case node types', () => {
+    const html = blocksToHuduHtml(
+      parseBlockData({
+        type: 'doc',
+        content: [
+          {
+            type: 'bullet_list',
+            content: [
+              { type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'legacy' }] }] },
+            ],
+          },
+          { type: 'horizontal_rule' },
+        ],
+      })
+    );
+    expect(html).toContain('<ul><li>legacy</li></ul>');
+    expect(html).toContain('<hr />');
+  });
+
+  it('degrades an unknown node to its text rather than dropping it', () => {
+    const html = blocksToHuduHtml(
+      parseBlockData({
+        type: 'doc',
+        content: [{ type: 'someFutureNode', content: [{ type: 'text', text: 'still here' }] }],
+      })
+    );
+    expect(html).toContain('still here');
+  });
+
+  it('strips script content coming from the editor shape too', () => {
+    const html = blocksToHuduHtml(
+      parseBlockData({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'ok', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+            ],
+          },
+        ],
+      })
+    );
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain('ok');
+  });
+});
+
+describe('readDocumentBlocks refuses what it cannot read', () => {
+  it('reports an unreadable column instead of yielding no blocks', () => {
+    expect(readDocumentBlocks('not json')).toEqual({ ok: false, reason: 'unreadable' });
+    expect(readDocumentBlocks('{"type":"paragraph"}')).toEqual({ ok: false, reason: 'unreadable' });
+    expect(readDocumentBlocks({ some: 'object' })).toEqual({ ok: false, reason: 'unreadable' });
+    expect(readDocumentBlocks(42)).toEqual({ ok: false, reason: 'unreadable' });
+  });
+
+  it('treats a genuinely empty document as readable and empty', () => {
+    expect(readDocumentBlocks(null)).toEqual({ ok: true, blocks: [] });
+    expect(readDocumentBlocks(undefined)).toEqual({ ok: true, blocks: [] });
+    expect(readDocumentBlocks('')).toEqual({ ok: true, blocks: [] });
+    expect(readDocumentBlocks('   ')).toEqual({ ok: true, blocks: [] });
+    expect(readDocumentBlocks([])).toEqual({ ok: true, blocks: [] });
+    expect(readDocumentBlocks({ type: 'doc', content: [] })).toEqual({ ok: true, blocks: [] });
+  });
+});
+
+describe('huduArticleHasBody', () => {
+  it('sees text, images and tables as a body', () => {
+    expect(huduArticleHasBody('<p>Real content</p>')).toBe(true);
+    expect(huduArticleHasBody('<p><img src="https://x/y.png" /></p>')).toBe(true);
+    expect(huduArticleHasBody('<table><tbody><tr><td></td></tr></tbody></table>')).toBe(true);
+  });
+
+  it('sees a blank body as blank', () => {
+    expect(huduArticleHasBody('<p></p>')).toBe(false);
+    expect(huduArticleHasBody('<p>&nbsp;</p>')).toBe(false);
+    expect(huduArticleHasBody('')).toBe(false);
+    expect(huduArticleHasBody(null)).toBe(false);
+    expect(huduArticleHasBody(undefined)).toBe(false);
   });
 });

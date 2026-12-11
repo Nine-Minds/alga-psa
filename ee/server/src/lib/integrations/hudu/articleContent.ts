@@ -24,6 +24,22 @@
  * data-* round-trip attributes, no inline style payloads, and no custom
  * elements.
  *
+ * `block_data` HAS TWO SHAPES and the push must read both. A document this sync
+ * pulled is stored as a BlockNote array, but `CollaborativeEditor` rewrites the
+ * column to a ProseMirror/TipTap document (`{ type: 'doc', content: [...] }`)
+ * the first time the document is OPENED — persisting the conversion itself, no
+ * user edit required (see CollaborativeEditor.tsx's `blockNoteJsonToProsemirrorJson`
+ * branch). Reading only the array shape therefore turned "an admin looked at a
+ * synced article" into an empty `<p></p>` body overwriting the customer's real
+ * Hudu article on the next push, reported as a successful update. Anything this
+ * module cannot read is now refused OUT LOUD (`readDocumentBlocks`) instead of
+ * being serialized as an empty body.
+ *
+ * Detection mirrors `@alga-psa/documents` `detectBlockContentFormat`, and the
+ * ProseMirror vocabulary mirrors its `blockNoteJsonToProsemirrorJson` inverse;
+ * both are re-implemented here rather than imported for the same react-server
+ * reason the pull parser is.
+ *
  * Documented limits (see the plan's DECISIONS.md §5):
  * - Inline Hudu-hosted images keep their REMOTE URL on pull; nothing is
  *   downloaded into AlgaPSA storage.
@@ -261,16 +277,270 @@ export function blocksToHuduHtml(blocks: unknown): string {
   return html || '<p></p>';
 }
 
-/** Parse the `block_data` column, which stores either JSON text or jsonb. */
-export function parseBlockData(blockData: unknown): HuduBlock[] {
-  if (Array.isArray(blockData)) return blockData as HuduBlock[];
-  if (typeof blockData === 'string') {
-    try {
-      const parsed = JSON.parse(blockData);
-      return Array.isArray(parsed) ? (parsed as HuduBlock[]) : [];
-    } catch {
+// ============ ProseMirror (editor shape) → BlockNote blocks ============
+
+/** Legacy snake_case node types, same map `normalizeProsemirrorJson` applies. */
+const LEGACY_PM_TYPES: Record<string, string> = {
+  bullet_list: 'bulletList',
+  ordered_list: 'orderedList',
+  list_item: 'listItem',
+  code_block: 'codeBlock',
+  hard_break: 'hardBreak',
+  horizontal_rule: 'horizontalRule',
+  block_quote: 'blockquote',
+  table_row: 'tableRow',
+  table_cell: 'tableCell',
+  table_header: 'tableHeader',
+};
+
+const PM_MARK_STYLES: Record<string, string> = {
+  bold: 'bold',
+  strong: 'bold',
+  italic: 'italic',
+  em: 'italic',
+  underline: 'underline',
+  strike: 'strike',
+  strikethrough: 'strike',
+  s: 'strike',
+  code: 'code',
+};
+
+interface PmNode {
+  type?: unknown;
+  attrs?: Record<string, unknown>;
+  content?: unknown;
+  text?: unknown;
+  marks?: unknown;
+}
+
+function pmType(node: unknown): string {
+  const raw = String((node as PmNode | null)?.type ?? '');
+  return LEGACY_PM_TYPES[raw] ?? raw;
+}
+
+function pmChildren(node: unknown): PmNode[] {
+  const content = (node as PmNode | null)?.content;
+  return Array.isArray(content) ? (content as PmNode[]) : [];
+}
+
+/** ProseMirror marks → the BlockNote `styles` bag the serializer reads. */
+function marksToStyles(marks: unknown): Record<string, unknown> {
+  const styles: Record<string, unknown> = {};
+  if (!Array.isArray(marks)) return styles;
+  for (const mark of marks) {
+    const type = String((mark as PmNode | null)?.type ?? '');
+    const attrs = ((mark as PmNode | null)?.attrs ?? {}) as Record<string, unknown>;
+    if (type === 'link') {
+      const href = safeUrl(attrs.href);
+      if (href) styles.link = { href };
+      continue;
+    }
+    const style = PM_MARK_STYLES[type];
+    if (style) styles[style] = true;
+  }
+  return styles;
+}
+
+/** ProseMirror inline content → BlockNote inline content. */
+function pmInlineContent(content: unknown): unknown[] {
+  if (!Array.isArray(content)) return [];
+  const out: unknown[] = [];
+  for (const node of content) {
+    const type = pmType(node);
+    if (type === 'hardBreak') {
+      out.push({ type: 'text', text: '\n', styles: {} });
+      continue;
+    }
+    if (type === 'mention') {
+      const attrs = ((node as PmNode).attrs ?? {}) as Record<string, unknown>;
+      const label = attrs.label ?? attrs.displayName ?? attrs.username ?? attrs.id ?? 'mention';
+      out.push({ type: 'text', text: `@${String(label)}`, styles: {} });
+      continue;
+    }
+    const text = (node as PmNode)?.text;
+    if (typeof text === 'string') {
+      out.push({ type: 'text', text, styles: marksToStyles((node as PmNode).marks) });
+      continue;
+    }
+    // Any other wrapper (an inline node with children) contributes its own
+    // inline content rather than disappearing.
+    out.push(...pmInlineContent((node as PmNode)?.content));
+  }
+  return out;
+}
+
+/** All inline content beneath a node — used for table cells and blockquotes. */
+function pmInlineDeep(node: unknown): unknown[] {
+  const own = pmInlineContent((node as PmNode)?.content);
+  if (own.length > 0) return own;
+  return pmChildren(node).flatMap((child) => pmInlineDeep(child));
+}
+
+function pmPlainText(node: unknown): string {
+  const walk = (value: unknown): string => {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return value.map(walk).join('');
+    const item = value as PmNode;
+    if (typeof item.text === 'string') return item.text;
+    return walk(item.content);
+  };
+  return walk(node).trim();
+}
+
+function pmListItems(node: PmNode, itemType: string): HuduBlock[] {
+  const items: HuduBlock[] = [];
+  for (const entry of pmChildren(node)) {
+    if (pmType(entry) !== 'listItem') {
+      items.push(...pmNodeToBlocks(entry));
+      continue;
+    }
+    // A listItem is paragraph(s) plus any nested list. The first paragraph is
+    // the item's own text; everything after it becomes a child block.
+    let inline: unknown[] = [];
+    let tookText = false;
+    const children: HuduBlock[] = [];
+    for (const child of pmChildren(entry)) {
+      if (!tookText && pmType(child) === 'paragraph') {
+        inline = pmInlineContent(child.content);
+        tookText = true;
+        continue;
+      }
+      children.push(...pmNodeToBlocks(child));
+    }
+    items.push({
+      type: itemType,
+      content: inline,
+      ...(children.length > 0 ? { children } : {}),
+    });
+  }
+  return items;
+}
+
+function pmNodeToBlocks(node: PmNode): HuduBlock[] {
+  switch (pmType(node)) {
+    case 'paragraph':
+      return [{ type: 'paragraph', content: pmInlineContent(node.content) }];
+    case 'heading': {
+      const raw = Number((node.attrs ?? {}).level ?? 1);
+      const level = Number.isFinite(raw) && raw >= 1 && raw <= 6 ? Math.floor(raw) : 1;
+      return [{ type: 'heading', props: { level }, content: pmInlineContent(node.content) }];
+    }
+    case 'bulletList':
+      return pmListItems(node, 'bulletListItem');
+    case 'orderedList':
+      return pmListItems(node, 'numberedListItem');
+    case 'codeBlock':
+      return [{ type: 'codeBlock', content: [{ type: 'text', text: pmPlainText(node), styles: {} }] }];
+    case 'blockquote': {
+      // The serializer renders one <blockquote><p> per quote block, so each
+      // paragraph inside the quote becomes its own quote block.
+      const paragraphs = pmChildren(node).filter((child) => pmType(child) === 'paragraph');
+      if (paragraphs.length === 0) return [{ type: 'quote', content: pmInlineDeep(node) }];
+      return paragraphs.map((child) => ({ type: 'quote', content: pmInlineContent(child.content) }));
+    }
+    case 'horizontalRule':
+      return [{ type: 'horizontalRule' }];
+    case 'image': {
+      const attrs = (node.attrs ?? {}) as Record<string, unknown>;
+      const url = attrs.src ?? attrs.url;
+      const caption = attrs.alt ?? attrs.title ?? '';
+      return [{ type: 'image', props: { url, caption: String(caption ?? '') } }];
+    }
+    case 'table': {
+      const rows = pmChildren(node)
+        .filter((row) => pmType(row) === 'tableRow')
+        .map((row) => ({ cells: pmChildren(row).map((cell) => pmInlineDeep(cell)) }));
+      return rows.length > 0 ? [{ type: 'table', content: { rows } }] : [];
+    }
+    case 'hardBreak':
       return [];
+    default: {
+      // Never drop an unrecognized node: degrade it to a paragraph of its text,
+      // the same contract the blocks→HTML fallback keeps.
+      const text = pmPlainText(node);
+      const nested = pmChildren(node).flatMap((child) => pmNodeToBlocks(child));
+      if (!text && nested.length === 0) return [];
+      if (nested.length > 0) return nested;
+      return [{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }];
     }
   }
-  return [];
+}
+
+/**
+ * Convert the editor's ProseMirror document into the BlockNote blocks the
+ * serializer renders.
+ *
+ * Checklist fidelity is a known, content-preserving limit: the BlockNote→
+ * ProseMirror direction encodes a `checkListItem` as a bullet whose text starts
+ * with "[x] "/"[ ] ", so coming back it stays a bullet carrying that literal
+ * marker rather than becoming a checkbox again.
+ */
+export function proseMirrorToBlocks(doc: unknown): HuduBlock[] {
+  return pmChildren(doc).flatMap((node) => pmNodeToBlocks(node));
+}
+
+// ============ Reading the block_data column ============
+
+export type DocumentBodyRead =
+  | { ok: true; blocks: HuduBlock[] }
+  | { ok: false; reason: 'unreadable' };
+
+/**
+ * Read the `block_data` column (JSON text or jsonb) in either stored shape.
+ *
+ * Returns `ok: false` when the column holds something neither shape explains.
+ * The push MUST NOT turn that into an empty body: a blank `content` would
+ * replace the customer's real Hudu article with `<p></p>`, which cannot be
+ * undone from AlgaPSA. A genuinely empty document (null column, empty array,
+ * empty doc) is readable and yields no blocks.
+ */
+export function readDocumentBlocks(blockData: unknown): DocumentBodyRead {
+  if (blockData === null || blockData === undefined) return { ok: true, blocks: [] };
+
+  if (typeof blockData === 'string') {
+    const trimmed = blockData.trim();
+    if (!trimmed) return { ok: true, blocks: [] };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return { ok: false, reason: 'unreadable' };
+    }
+    return readDocumentBlocks(parsed);
+  }
+
+  if (Array.isArray(blockData)) return { ok: true, blocks: blockData as HuduBlock[] };
+
+  if (typeof blockData === 'object') {
+    const doc = blockData as PmNode;
+    if (String(doc.type ?? '') === 'doc') {
+      return { ok: true, blocks: proseMirrorToBlocks(doc) };
+    }
+  }
+
+  return { ok: false, reason: 'unreadable' };
+}
+
+/**
+ * Blocks for a `block_data` column, with an unreadable column flattened to no
+ * blocks. Callers that must not write an empty body use `readDocumentBlocks`.
+ */
+export function parseBlockData(blockData: unknown): HuduBlock[] {
+  const read = readDocumentBlocks(blockData);
+  return read.ok ? read.blocks : [];
+}
+
+/**
+ * Does an article body carry anything a reader would see? Used to refuse a
+ * push that would blank a real Hudu article.
+ */
+export function huduArticleHasBody(content: unknown): boolean {
+  if (typeof content !== 'string') return false;
+  const stripped = sanitizeArticleHtml(content)
+    .replace(/<(img|br|hr|table|td|th)\b[^>]*>/gi, ' x ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, '');
+  return stripped.length > 0;
 }

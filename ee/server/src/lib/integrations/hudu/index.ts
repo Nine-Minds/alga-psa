@@ -284,8 +284,11 @@ export {
   blocksToHuduHtml,
   blockPlainText,
   parseBlockData,
+  readDocumentBlocks,
+  proseMirrorToBlocks,
+  huduArticleHasBody,
 } from './articleContent';
-export type { HuduBlock } from './articleContent';
+export type { HuduBlock, DocumentBodyRead } from './articleContent';
 
 export {
   syncHuduClientContactsCore,

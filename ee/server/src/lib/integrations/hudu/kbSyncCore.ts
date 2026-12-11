@@ -40,7 +40,7 @@ import type { HuduClient, HuduErrorKind } from './huduClient';
 import { getHuduIntegration } from './huduIntegrationRepository';
 import { resolveHuduCompanyIdForClient } from './companyMapping';
 import { buildHuduRecordUrl } from './referenceData';
-import { blocksToHuduHtml, huduHtmlToBlocks, parseBlockData } from './articleContent';
+import { blocksToHuduHtml, huduArticleHasBody, huduHtmlToBlocks, readDocumentBlocks } from './articleContent';
 import {
   HUDU_KB_FOLDER_PATH,
   parseHuduKbSync,
@@ -139,6 +139,11 @@ function issueReason(error: unknown): string {
     .trim();
   const reason = cleaned || 'the sync could not complete this record (see the server log)';
   return reason.length > ISSUE_REASON_MAX ? `${reason.slice(0, ISSUE_REASON_MAX - 1)}…` : reason;
+}
+
+/** How a document names itself in a run issue: its title, else its id. */
+function documentLabel(document: Pick<AlgaDocumentRow, 'document_id' | 'document_name'>): string {
+  return String(document.document_name ?? '').trim() || document.document_id;
 }
 
 /** Why a mapping write was refused. The EE tsconfig does not narrow on `.ok`. */
@@ -468,7 +473,25 @@ export async function syncHuduKbRealmCore(
             countConflict(mapping!.id);
             continue;
           }
-          const blocks = parseBlockData(document.block_data);
+          // The column holds either a BlockNote array or the editor's
+          // ProseMirror document; a shape that is neither is REFUSED here. A
+          // body we cannot read must never be serialized as an empty paragraph
+          // over the customer's real article — that is unrecoverable from
+          // AlgaPSA, so it is reported as a failed record instead.
+          const body = readDocumentBlocks(document.block_data);
+          if (!body.ok) {
+            counts.failed += 1;
+            noteIssue(
+              `Document "${documentLabel(document)}": its stored content is in a format this sync cannot read, so nothing was written to Hudu and the existing article was left as it is.`
+            );
+            logger.warn('[HuduKbSyncCore] unreadable document body, push refused', {
+              tenant,
+              realm,
+              documentId: document.document_id,
+            });
+            continue;
+          }
+          const blocks = body.blocks;
           const content = blocksToHuduHtml(blocks);
           const pushHash = documentPushHash(document.document_name, blocks);
 
@@ -551,6 +574,24 @@ export async function syncHuduKbRealmCore(
               counts.skipped += 1;
               continue;
             }
+          }
+
+          // Last stop before a destructive write: an in-app document with no
+          // content at all would blank an article that still has a body in
+          // Hudu. That is nobody's edit — a document row can simply have no
+          // block content — so it is refused and reported rather than applied.
+          if (blocks.length === 0 && huduArticleHasBody(article.content)) {
+            counts.failed += 1;
+            noteIssue(
+              `Document "${documentLabel(document)}": it has no content in AlgaPSA, so it was not pushed over the Hudu article's existing body. Edit the document, or clear the article in Hudu.`
+            );
+            logger.warn('[HuduKbSyncCore] empty document body, push refused', {
+              tenant,
+              realm,
+              documentId: document.document_id,
+              articleId: mapping.external_entity_id,
+            });
+            continue;
           }
 
           const updated = await client.updateArticle(Number(mapping.external_entity_id), {

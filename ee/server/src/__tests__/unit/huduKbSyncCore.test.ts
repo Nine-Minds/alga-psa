@@ -774,6 +774,92 @@ describe('push', () => {
 
     expect(result).toMatchObject({ state: 'ok', failed: 1 });
   });
+
+  /**
+   * The push has to read the column in BOTH stored shapes. Opening a synced
+   * document in the collaborative editor rewrites `block_data` from a BlockNote
+   * array to a ProseMirror document and persists it on open — no user edit.
+   * While the push only understood the array, that rewrite turned the next run
+   * into "PUT the customer's article with <p></p>", counted as pushedUpdated.
+   */
+  it('pushes the real body of a document the EDITOR rewrote to ProseMirror', async () => {
+    const editorShape = JSON.stringify({
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Runbook' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Step one.' }] },
+      ],
+    });
+    getArticlesMock.mockResolvedValue([article()]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: editorShape }];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1 });
+    expect(updateArticleMock).toHaveBeenCalledWith(5, {
+      name: 'Runbook',
+      content: '<h2>Runbook</h2><p>Step one.</p>',
+    });
+    // The exact destructive payload must never be what we send.
+    expect(updateArticleMock).not.toHaveBeenCalledWith(5, {
+      name: 'Runbook',
+      content: '<p></p>',
+    });
+  });
+
+  it('REFUSES to push a body it cannot read, leaving the article alone', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: '<<not json at all>>' }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(updateArticleMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', failed: 1, pushedUpdated: 0 });
+    // Reported, not silent: the admin has to be able to see which document.
+    expect((result as { issues: string[] }).issues.join(' ')).toContain('Runbook');
+  });
+
+  it('REFUSES to blank a Hudu article from a document with no content', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: JSON.stringify({ type: 'doc', content: [] }) }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(updateArticleMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', failed: 1, pushedUpdated: 0 });
+  });
+
+  it('still blanks an article whose Hudu body is already empty', async () => {
+    // Nothing to protect here, so the refusal must not become a dead end.
+    getArticlesMock.mockResolvedValue([article({ content: '<p>&nbsp;</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: '[]' }];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1 });
+  });
 });
 
 describe('two_way newest-wins', () => {
