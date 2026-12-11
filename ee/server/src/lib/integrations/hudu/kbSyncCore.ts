@@ -853,25 +853,43 @@ async function listPushableDocuments(
   let ownedElsewhere = 0;
   let clientOwned = 0;
 
-  const candidates: string[] = [];
+  // Two kinds of candidate, qualified differently (see below).
+  const articleCandidates: string[] = [];
+  const folderCandidates: string[] = [];
   if (options.includeUnmapped) {
-    candidates.push(...(await listRealmArticleDocumentIds(knex, tenant, clientId, options.includeDrafts)));
+    articleCandidates.push(
+      ...(await listRealmArticleDocumentIds(knex, tenant, clientId, options.includeDrafts))
+    );
     // Documents filed under the legacy `/Hudu KB` folder that never became KB
-    // articles (an import from before §11 whose conversion failed). Held to the
-    // same realm test below, so nothing new slips in through the folder.
+    // articles (an import from before §11 whose conversion failed). They carry
+    // no restriction, so they stay on the association test below.
     const folderRows = await db.table('documents')
       .where('folder_path', HUDU_KB_FOLDER_PATH)
       .select('document_id');
-    candidates.push(
+    folderCandidates.push(
       ...(folderRows as Array<{ document_id: string }>).map((row) => String(row.document_id))
     );
   }
 
   // Ownership is read for the scanned candidates AND for everything already
   // mapped in this realm.
-  const owners = await loadDocumentClientOwners(db, [...new Set([...ids, ...candidates])]);
+  const owners = await loadDocumentClientOwners(db, [
+    ...new Set([...ids, ...articleCandidates, ...folderCandidates]),
+  ]);
 
-  for (const documentId of candidates) {
+  for (const documentId of articleCandidates) {
+    // The article is already restricted to exactly this realm's client (§11),
+    // and THAT is the statement of who it is for: an article written in the KB
+    // editor has no `document_associations` row, so requiring one here meant
+    // "push new articles" only ever pushed articles Hudu had sent us first.
+    // A document explicitly associated with a DIFFERENT client is still
+    // withheld — the wrong destination cannot be taken back.
+    const direct = clientId ? owners.directClients.get(documentId) : undefined;
+    if (direct && direct.size > 0 && !direct.has(clientId as string)) continue;
+    ids.add(documentId);
+  }
+
+  for (const documentId of folderCandidates) {
     // A client realm takes only the documents associated with that client. The
     // central realm takes the candidates as they stand and then applies the
     // ownership sweep below, which covers the documents it already linked too.

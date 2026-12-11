@@ -233,7 +233,10 @@ export async function runHuduTenantSync(
     const completed = new Date().toISOString();
     summary.completed_at = completed;
     summary.errors.push('No tenant user found to attribute imported assets to.');
-    carryForwardSkippedPhases(summary, previousSummary, {
+    // NO phase ran, so every one of them carries forward — including on a full
+    // run, which has no `previousSummary` of its own. Without the extra read
+    // the card would report this run's zeroes under the previous run's date.
+    carryForwardSkippedPhases(summary, previousSummary ?? (await readStoredSummary(knex, tenant)), {
       assets: false,
       contacts: false,
       kb: false,

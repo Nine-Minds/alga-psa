@@ -20,12 +20,20 @@ Revised 2026-12-10: §1 (a two-way conflict is PARKED for an operator — the
 Hudu), §3 (the contact sync's explicit layout picks are what the asset import
 honours, not the designation alone), §8a (the mapping tables are paged).
 
-Revised 2026-12-11 after the operator's hands-on round (both items in PR #4735):
-§0 (reconnecting Hudu must not erase the sync settings), §10 (a KB article may
-be restricted to particular clients — a general KB feature) and §11 (a pulled
+Revised 2026-12-11 after the operator's hands-on round. Authority, verbatim:
+"OPERATOR DECISION, scope expansion approved by the user after testing this
+card by hand. Two work items, both in PR #4735. Merge origin/main into the
+branch first." The two items are §0 (reconnecting Hudu must not erase the sync
+settings — reproduced live) and, as the second, §10 (a KB article may be
+restricted to particular clients — a general KB feature) with §11 (a pulled
 Hudu article becomes a real KB article, not a bare document in a locked
-folder). §6 is superseded by §11 for new imports. These two carry the one
-migration this phase has.
+folder). §6 is superseded by §11 for new imports.
+
+That approved expansion is also why this phase has a DB migration at all — the
+"no migration is needed" line above described the contact/KB sync itself, which
+still needs none. `20261211120000_add_kb_article_client_scope` belongs to §10:
+additive only (one defaulted column plus one join table), reversible, no
+backfill, and every existing article keeps `client_scope = 'all'`.
 
 ## 0. Reconnecting Hudu keeps the tenant's sync configuration
 
@@ -79,7 +87,14 @@ removes them and leaves the article restricted — hidden, not public.
 
 - Citus-safe like the rest of the KB: distributed on `tenant`, composite
   primary key `(tenant, article_id, client_id)`, composite FKs to `kb_articles`
-  (CASCADE) and `clients`. Registered wherever `kb_articles` is: the tenant
+  (CASCADE) and `clients`. Both FKs are added AFTER `ensureTenantDistribution`
+  (through `ensureCompositeFk`), because whether Citus can enforce a key is
+  only knowable once both sides have their final distribution state: probing
+  first left the table local against two distributed parents, so BOTH
+  constraints were skipped and the documented cascade held on plain Postgres
+  only. Verified on citus:12.1 and on plain Postgres — both FKs present, the
+  table distributed, `up()` idempotent, and deleting an article taking its
+  restriction rows with it. Registered wherever `kb_articles` is: the tenant
   table manifest and metadata, the FK list, operational write tables, the
   workspace mapping + migration UI, and the tenant-deletion order.
 - `restricted` is **refused with audience `public`** (server-side, in one
@@ -129,7 +144,12 @@ The reader's client ids always come from the server: the portal's authenticated
 client, or the seat's arrangement. Never from the browser.
 
 **UI.** The article editor offers "Visible to: All clients / Selected clients"
-with a multi-client picker, shown when the audience is `client`; the list shows
+with a multi-client picker, shown for every audience a per-client list can
+narrow — that is, all but `public` (where the save path forces `all` and the
+editor says why). Internal counts: it is what the co-managed seat technician
+reads, and a Hudu-imported article is an internal restricted draft, so hiding
+the control for internal left that article's own restriction invisible to the
+person editing it. The list shows
 the restriction (naming the clients, and calling out a restricted article with
 none) and can filter by client. "New Article" creates the article and opens
 that editor straight away, so there is no separate create dialog to put the
@@ -180,7 +200,12 @@ flow nor the client portal. That misses the point of the import.
   restricted to exactly the one mapped client (or unrestricted ones for the
   central KB, under the §6 ownership rule). An article restricted to SEVERAL
   clients, or an unrestricted one, is never pushed into a single company's KB:
-  the wrong destination cannot be taken back. Drafts are pushed only with
+  the wrong destination cannot be taken back. The restriction is the whole
+  test: an article written in the KB editor has no `document_associations` row,
+  so demanding one as well meant the push only ever carried articles Hudu had
+  sent us first. A document explicitly associated with a DIFFERENT client is
+  still withheld, and documents in the legacy `/Hudu KB` folder (no article, no
+  restriction) still need the direct association. Drafts are pushed only with
   `include_drafts`. Two-way edits and conflict parking are unchanged and cover
   edits made in the KB editor, because the body still lives in
   `document_block_content`.
@@ -769,12 +794,43 @@ an arbitrary pair still needs a caller. The duplicate-on-next-pull case above is
 therefore covered for a parked suggestion but not for a link cleared by hand —
 a picker for both is the follow-up.
 
-The list is **paged** (50 rows, `limit` capped at 500) and reports the tenant's
+The list is **paged** (50 rows, `limit` capped at 500) and reports the caller's
 total, with the rows that need a human — parked suggestions and pending
 conflicts — ordered first, then most-recently-synced. The settings cards render
 every row they are handed, so an unbounded list shipped and rendered every link
 a tenant has; the per-client asset table has been paged from the start and
 these now match it.
+
+## 8b. Every mapping surface is client-scoped, not just the run buttons
+
+`system_settings` says WHO may administer the integration. It is tenant-wide
+and is not a kernel resource type, so the closed baseline cannot deny it to a
+co-managed seat technician whose role was widened to hold it
+(`packages/co-managed/src/seatAuthority.ts`). The per-client run actions
+therefore ask the authorization kernel for the client — and so must every other
+mapping path, or the gate is decoration: a tenant-wide list of contact names,
+emails and Hudu URLs is the same disclosure as running a sync on a client
+outside the caller's portfolio.
+
+One home, `mappingScope.ts`:
+
+- **Lists narrow in SQL.** The contact list hands the kernel's compiled
+  `contact` narrowing to BOTH the row query and the count, so the page and its
+  total come from the same predicate; the KB list resolves the caller's clients'
+  Hudu company ids and restricts the rows and the count to those realms.
+- **Single-row writes ask `permits`** for the client behind the row:
+  `confirmHuduContactMapping`, `resolveHuduContactConflict` and
+  `clearHuduContactMapping` (by mapping id as much as by contact id) on the
+  mapped contact; `setHuduKbMapping`, `resolveHuduKbConflict` and
+  `clearHuduKbMapping` on the link's realm.
+- **The central KB (`global`) stays in scope** for anyone who may administer
+  the sync: it is the MSP's own documentation, not a client's. That is the rule
+  the central-KB run path already follows.
+- **Fail closed**: a realm whose client mapping is gone is refused rather than
+  read as central, and a contact with no client is outside every portfolio (the
+  kernel's own `contact` rule).
+- Nothing changes for an ordinary admin: a tenant with nothing that can narrow
+  takes the kernel's fast path and the queries are what they were.
 
 ## 9. Not in scope
 

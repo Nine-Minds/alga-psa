@@ -965,6 +965,50 @@ describe('push', () => {
     expect(result).toMatchObject({ state: 'ok', pushedCreated: 1 });
   });
 
+  it('pushes an MSP-authored restricted article that has no client association', async () => {
+    // The KB editor creates no `document_associations` row, so the restriction
+    // is the only statement of who the article is for. Requiring an association
+    // meant "push new articles" only ever pushed articles Hudu sent us first.
+    documentRows = [
+      { document_id: 'doc-7b', document_name: 'Written here', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-7b', block_data: blockData }];
+    kbArticleRows = [
+      { article_id: 'article-7b', document_id: 'doc-7b', status: 'published', client_scope: 'restricted' },
+    ];
+    kbArticleClientRows = [{ article_id: 'article-7b', client_id: CLIENT }];
+    associationRows = [];
+    createArticleMock.mockResolvedValue({ id: 312, name: 'Written here', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 1 });
+  });
+
+  it('withholds a restricted article associated with ANOTHER client', async () => {
+    const otherClient = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+    documentRows = [
+      { document_id: 'doc-7c', document_name: 'Somebody else’s file', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-7c', block_data: blockData }];
+    kbArticleRows = [
+      { article_id: 'article-7c', document_id: 'doc-7c', status: 'published', client_scope: 'restricted' },
+    ];
+    kbArticleClientRows = [{ article_id: 'article-7c', client_id: CLIENT }];
+    associationRows = [{ document_id: 'doc-7c', entity_type: 'client', entity_id: otherClient }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 0 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+  });
+
   it('never pushes an article restricted to SEVERAL clients into one company KB', async () => {
     const otherClient = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
     documentRows = [

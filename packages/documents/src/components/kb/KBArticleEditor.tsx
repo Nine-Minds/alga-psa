@@ -659,8 +659,13 @@ export default function KBArticleEditor({
               />
             </div>
 
-            {/* Client restriction — only for the client audience. */}
-            {audience === 'client' && (
+            {/* Client restriction — every audience a per-client list can narrow.
+                Not `public` (the whole internet; the save path forces `all`
+                there), but internal counts: it is what a co-managed seat
+                technician reads, and a Hudu-imported article is internal and
+                restricted, so hiding it here left that article's restriction
+                invisible to the person editing it. */}
+            {audience !== 'public' && (
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
                   {t('editor.metadata.fields.clientScope', { defaultValue: 'Visible to' })}
