@@ -44,18 +44,24 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<MigrationDisplayError | null>(null);
 
+  // Both reads need `import_export:manage`, and this page is not gated on it:
+  // a role with `import_export:read` only (Dispatcher) legitimately opens
+  // Imports & exports and is refused both. That refusal means "no saved
+  // connections for you to see", not a failure worth a destructive alert on
+  // every load — and it cannot be told apart from any other failed read here,
+  // because a production build replaces the thrown message with a digest. So a
+  // listing we could not get is simply nothing to show: the card renders
+  // nothing, exactly as it does for an administrator with none saved. A read
+  // that failed for any other reason is already reported by the jobs list
+  // above, which reads the same tenant database; the two actions the operator
+  // starts here still report their own failures.
   const load = useCallback(async () => {
-    try {
-      const [saved, capabilities] = await Promise.all([
-        listMigrationSourceConnections(),
-        getMigrationPullCapabilities().catch(() => null),
-      ]);
-      setSources(capabilities?.sources ?? []);
-      setConnections(saved);
-    } catch (error) {
-      setError({ error, key: 'importExport.migration.errors.loadJobs', defaultValue: 'Failed to load saved connections.' });
-      setConnections([]);
-    }
+    const [saved, capabilities] = await Promise.all([
+      listMigrationSourceConnections().catch(() => null),
+      getMigrationPullCapabilities().catch(() => null),
+    ]);
+    setSources(capabilities?.sources ?? []);
+    setConnections(saved ?? []);
   }, []);
 
   useEffect(() => {

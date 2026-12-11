@@ -34,7 +34,7 @@ const mocks = vi.hoisted(() => ({
   locale: 'en',
   translations: {} as Record<string, unknown>,
   capabilities: null as unknown,
-  connections: [] as unknown[],
+  connections: [] as unknown[] | Error,
   jobs: [] as unknown[],
   fetch: vi.fn(),
 }));
@@ -115,7 +115,10 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   listMigrationJobs: vi.fn(async () => mocks.jobs),
   getMigrationUploadLimit: vi.fn(async () => ({ maxFileSize: 50 * 1024 * 1024 })),
   getMigrationPullCapabilities: vi.fn(async () => mocks.capabilities),
-  listMigrationSourceConnections: vi.fn(async () => mocks.connections),
+  listMigrationSourceConnections: vi.fn(async () => {
+    if (mocks.connections instanceof Error) throw mocks.connections;
+    return mocks.connections;
+  }),
   getMigrationJobDetails: vi.fn(async () => null),
 }));
 
@@ -563,7 +566,7 @@ describe('saved connections', () => {
     inUse: false,
   };
 
-  const renderCard = async (connections: unknown[]) => {
+  const renderCard = async (connections: unknown[] | Error) => {
     mocks.connections = connections;
     const { default: MigrationConnectionsCard } = await import('@/components/settings/migrations/MigrationConnectionsCard');
     const onJobCreated = vi.fn();
@@ -608,6 +611,32 @@ describe('saved connections', () => {
     const [url, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/migrations/connections/conn-1');
     expect(init.method).toBe('DELETE');
+  });
+
+  /**
+   * The listing needs `import_export:manage` and the settings tab is not gated
+   * on it, so a role that legitimately has this page with `import_export:read`
+   * only (Dispatcher) is refused it. That used to render the card around a
+   * destructive "You do not have permission to import or export data." on
+   * every single load. There is nothing to show them, so nothing shows —
+   * including when a production build has replaced the refusal with a digest,
+   * which is why the reason is not inspected.
+   */
+  it('shows nothing at all when the listing is refused', async () => {
+    const { default: MigrationConnectionsCard } = await import('@/components/settings/migrations/MigrationConnectionsCard');
+    const refusals = [
+      new Error('Permission denied for imports & exports'),
+      Object.assign(new Error('An error occurred in the Server Components render'), { digest: '3862109841' }),
+    ];
+    for (const refusal of refusals) {
+      mocks.connections = refusal;
+      let container: HTMLElement | undefined;
+      await act(async () => { container = render(<MigrationConnectionsCard onJobCreated={vi.fn()} />).container; });
+      await act(async () => { await Promise.resolve(); });
+      expect(container?.textContent, refusal.message).toBe('');
+      expect(screen.queryByTestId('amp-pull-connections'), refusal.message).toBeNull();
+      cleanup();
+    }
   });
 });
 

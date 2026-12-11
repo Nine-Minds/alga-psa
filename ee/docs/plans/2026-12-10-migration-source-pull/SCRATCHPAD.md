@@ -827,6 +827,31 @@ acceptance pull.
   the window a failure already gets — never `connecting` or `pulling`, where an
   attempt is live.
 
+## What the seventh review found (2026-12-11)
+
+- **The saved-connections card told a legitimate reader they had no
+  permission, on every load.** Listing connections needs
+  `import_export:manage` (the credentials' half of the feature), but the
+  Imports & exports settings tab is gated on product, edition and tier only —
+  so a Dispatcher, who holds `import_export:read` and has had a working
+  read-only page since that permission was split, opened the page and got a
+  destructive red alert reading "You do not have permission to import or export
+  data." The refused listing set an error, and the card's own "nothing saved,
+  so render nothing" guard asks for *no error*, so the error brought the empty
+  card back on screen with the alert inside it. The refusal is now caught like
+  its already-guarded sibling `getMigrationPullCapabilities`, and an unanswered
+  listing is simply nothing to show. The reason deliberately is not inspected:
+  a production build replaces a thrown server-action message with a digest, so
+  the one case that matters most — the refusal in the hosted product — is
+  exactly the case message-matching cannot see. Anything else that could fail
+  this read is the tenant database, which the jobs list directly above reports
+  for itself; the two actions the operator starts here still report their own
+  failures. That also retires the borrowed `errors.loadJobs` key, whose "Failed
+  to load saved connections." default could never render and whose translated
+  text said "Failed to load migration jobs." The case renders the card for both
+  shapes of refusal, the thrown message and the masked digest, and fails on the
+  old code for both.
+
 ## What the browser found (2026-12-11)
 
 - **A pull summary moved the operator's since date back a day.** The review
