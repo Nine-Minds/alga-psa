@@ -13,6 +13,7 @@ import {
   formatMigrationTimestamp,
   migrationConnectionSummary,
   migrationDisplayErrorMessage,
+  migrationSourceTypeLabel,
   migrationUploadErrorCopy,
   type MigrationDisplayError,
 } from './migrationUi';
@@ -142,7 +143,9 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
           <TableHeader>
             <TableRow>
               <TableHead>{t('importExport.migration.pull.connections.columns.name', { defaultValue: 'Name' })}</TableHead>
+              <TableHead>{t('importExport.migration.pull.connections.columns.source', { defaultValue: 'Source' })}</TableHead>
               <TableHead>{t('importExport.migration.pull.connections.columns.details', { defaultValue: 'Connection' })}</TableHead>
+              <TableHead>{t('importExport.migration.pull.connections.columns.createdBy', { defaultValue: 'Added by' })}</TableHead>
               <TableHead>{t('importExport.migration.pull.connections.columns.lastUsed', { defaultValue: 'Last used' })}</TableHead>
               <TableHead className="text-right">{t('importExport.migration.pull.connections.columns.actions', { defaultValue: 'Actions' })}</TableHead>
             </TableRow>
@@ -152,8 +155,15 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
               <TableRow key={connection.connectionId}>
                 <TableCell className="font-medium text-foreground">{connection.name}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">
+                  {migrationSourceTypeLabel(connection.sourceType, t)}
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
                   {/* The non-secret summary only: host, port, database, base URL. */}
                   {migrationConnectionSummary(connection, sources, t) || '—'}
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
+                  {/* Whose credential this is. A deleted user leaves no name. */}
+                  {connection.createdByName || t('importExport.migration.pull.connections.creatorUnknown', { defaultValue: 'No longer a user' })}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {connection.lastUsedAt

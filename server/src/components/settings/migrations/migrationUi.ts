@@ -20,6 +20,7 @@ import type {
   MigrationPullSourceDescriptor,
   MigrationSkipProvenance,
   MigrationSourceOrigin,
+  MigrationSourceType,
 } from '@/lib/migrations/types';
 
 /** Visual tone + label for every migration job state. */
@@ -844,6 +845,35 @@ export function migrationFailureMessage(
 
 /** Every failure code, exposed so a test can assert copy coverage. */
 export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
+
+/**
+ * The sources the migration dialog offers, in the order it offers them, with
+ * the name each goes by.
+ *
+ * These are product names and not copy, so they are not translated — and they
+ * live here rather than inside the dialog because the saved-connections list
+ * has to call the same source by the same name. A new source is one entry.
+ */
+export const MIGRATION_SOURCE_PICKER: ReadonlyArray<{
+  sourceType: MigrationSourceType;
+  /** null means "there is no brand name"; the copy below supplies one. */
+  brand: string | null;
+}> = [
+  { sourceType: 'generic', brand: null },
+  { sourceType: 'mspmanager-odata', brand: 'N-able MSP Manager' },
+  { sourceType: 'connectwise-psa-csv', brand: 'ConnectWise PSA (Manage)' },
+];
+
+/** What to call a source on screen; its own name, or the generic label. */
+export function migrationSourceTypeLabel(sourceType: string, translate: MigrationTranslate): string {
+  const entry = MIGRATION_SOURCE_PICKER.find((candidate) => candidate.sourceType === sourceType);
+  if (entry?.brand) return entry.brand;
+  if (entry?.sourceType === 'generic') {
+    return translate('importExport.migration.mspManager.generic', { defaultValue: 'AMP package or generic CSV/XLSX' });
+  }
+  // A source whose entry is gone is still named, by the only name there is.
+  return sourceType;
+}
 
 /**
  * A saved connection's non-secret summary, in the operator's own language.

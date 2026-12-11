@@ -3430,11 +3430,14 @@
           "description": "Conexiones a sistemas de origen desde los que puede volver a importar. Sus credenciales se conservan cifradas en el almacén de secretos de esta cuenta hasta que elimine la conexión aquí.",
           "columns": {
             "name": "Nombre",
+            "source": "Origen",
             "details": "Conexión",
+            "createdBy": "Agregada por",
             "lastUsed": "Último uso",
             "actions": "Acciones"
           },
           "never": "Nunca",
+          "creatorUnknown": "Ya no es un usuario",
           "on": "Activado",
           "off": "Desactivado",
           "inUse": "Una importación está usando esta conexión."

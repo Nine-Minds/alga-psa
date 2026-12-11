@@ -151,12 +151,30 @@ export async function listSourceConnections(
     latest.set(key, { startedAt, accountKey: (job.source_account_key as string | null) ?? null });
   }
 
+  /**
+   * Who saved each one (F049). A credential for somebody else's system is
+   * somebody's to answer for, so the list says whose — by name, because a user
+   * id tells the next operator nothing. A user since deleted keeps the id and
+   * no name.
+   */
+  const creators = await db
+    .table('users')
+    .whereIn('user_id', rows.map((row: { created_by: string }) => row.created_by))
+    .select('user_id', 'first_name', 'last_name', 'email');
+  const creatorNames = new Map<string, string>(
+    creators.map((user: { user_id: string; first_name?: string | null; last_name?: string | null; email?: string | null }) => [
+      String(user.user_id),
+      [user.first_name, user.last_name].filter(Boolean).join(' ') || String(user.email ?? ''),
+    ]),
+  );
+
   return rows.map((row: Record<string, unknown>) => ({
     connectionId: String(row.connection_id),
     sourceType: String(row.source_type) as MigrationSourceType,
     name: String(row.name),
     summary: parseConnectionSummary(row.summary),
     createdBy: String(row.created_by),
+    createdByName: creatorNames.get(String(row.created_by)) || null,
     createdAt: isoOrNull(row.created_at) ?? '',
     lastUsedAt: isoOrNull(row.last_used_at),
     lastPullStartedAt: latest.get(String(row.connection_id))?.startedAt ?? null,

@@ -3446,11 +3446,14 @@
           "description": "Połączenia z systemami źródłowymi, z których można importować ponownie. Dane uwierzytelniające pozostają zaszyfrowane w magazynie sekretów tego konta do usunięcia połączenia w tym miejscu.",
           "columns": {
             "name": "Nazwa",
+            "source": "Źródło",
             "details": "Połączenie",
+            "createdBy": "Dodane przez",
             "lastUsed": "Ostatnie użycie",
             "actions": "Działania"
           },
           "never": "Nigdy",
+          "creatorUnknown": "Już nie jest użytkownikiem",
           "on": "Włączone",
           "off": "Wyłączone",
           "inUse": "Z tego połączenia korzysta import."

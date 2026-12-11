@@ -548,6 +548,7 @@ describe('saved connections', () => {
     name: 'Northwind',
     summary: { baseUrl: 'https://api.mspmanager.com/odata' },
     createdBy: 'user-1',
+    createdByName: 'Alice Liddell',
     createdAt: '2026-12-01T09:00:00.000Z',
     lastUsedAt: '2026-12-05T09:00:00.000Z',
     lastPullStartedAt: '2026-12-05T09:00:00.000Z',
@@ -572,6 +573,9 @@ describe('saved connections', () => {
     // reads is the label the form used for the same field.
     expect(listed).toContain('API address: https://api.mspmanager.com/odata');
     expect(listed).not.toContain('baseUrl');
+    // Which source it is, and whose credential (F049).
+    expect(listed).toContain('N-able MSP Manager');
+    expect(listed).toContain('Alice Liddell');
 
     await act(async () => { fireEvent.click(screen.getByText('Pull again')); });
 

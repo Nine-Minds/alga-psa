@@ -3430,11 +3430,14 @@
           "description": "Verbindungen zu Quellsystemen, aus denen Sie erneut importieren können. Ihre Anmeldedaten bleiben verschlüsselt im Geheimnisspeicher dieses Kontos, bis Sie die Verbindung hier entfernen.",
           "columns": {
             "name": "Name",
+            "source": "Quelle",
             "details": "Verbindung",
+            "createdBy": "Hinzugefügt von",
             "lastUsed": "Zuletzt verwendet",
             "actions": "Aktionen"
           },
           "never": "Nie",
+          "creatorUnknown": "Kein Benutzer mehr",
           "on": "Ein",
           "off": "Aus",
           "inUse": "Ein Import verwendet diese Verbindung."

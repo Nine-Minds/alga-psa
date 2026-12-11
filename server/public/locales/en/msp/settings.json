@@ -3430,11 +3430,14 @@
           "description": "Connections to source systems you can import from again. Their credentials are kept in this account's secret store, encrypted, until you remove the connection here.",
           "columns": {
             "name": "Name",
+            "source": "Source",
             "details": "Connection",
+            "createdBy": "Added by",
             "lastUsed": "Last used",
             "actions": "Actions"
           },
           "never": "Never",
+          "creatorUnknown": "No longer a user",
           "on": "On",
           "off": "Off",
           "inUse": "An import is using this connection."

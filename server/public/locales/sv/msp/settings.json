@@ -3430,11 +3430,14 @@
           "description": "Anslutningar till källsystem du kan importera från igen. Inloggningsuppgifterna ligger krypterade i kontots hemlighetsförvar till du tar bort anslutningen här.",
           "columns": {
             "name": "Namn",
+            "source": "Källa",
             "details": "Anslutning",
+            "createdBy": "Tillagd av",
             "lastUsed": "Senast använd",
             "actions": "Åtgärder"
           },
           "never": "Aldrig",
+          "creatorUnknown": "Inte längre en användare",
           "on": "På",
           "off": "Av",
           "inUse": "En import använder den här anslutningen."

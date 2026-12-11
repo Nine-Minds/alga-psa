@@ -3430,11 +3430,14 @@
           "description": "Verbindingen met bronsystemen waaruit u opnieuw kunt importeren. De inloggegevens blijven versleuteld in de geheimenkluis van dit account tot u de verbinding hier verwijdert.",
           "columns": {
             "name": "Naam",
+            "source": "Bron",
             "details": "Verbinding",
+            "createdBy": "Toegevoegd door",
             "lastUsed": "Laatst gebruikt",
             "actions": "Acties"
           },
           "never": "Nooit",
+          "creatorUnknown": "Niet langer een gebruiker",
           "on": "Aan",
           "off": "Uit",
           "inUse": "Een import gebruikt deze verbinding."

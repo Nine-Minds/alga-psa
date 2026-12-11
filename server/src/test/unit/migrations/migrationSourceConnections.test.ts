@@ -23,6 +23,8 @@ const hoisted = vi.hoisted(() => ({
   connections: new Map<string, Record<string, unknown>>(),
   /** `migration_jobs` rows that exist, for the in-use check. */
   jobs: [] as Record<string, unknown>[],
+  /** `users`, so the list can say who saved a connection (F049). */
+  users: [{ user_id: 'user-1', first_name: 'Alice', last_name: 'Liddell', email: 'alice@example.com' }] as Record<string, unknown>[],
   inserted: [] as Record<string, unknown>[],
   deleted: [] as Record<string, unknown>[],
   updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
@@ -70,6 +72,7 @@ vi.mock('@alga-psa/db', () => ({
         const rowsOf = (): Record<string, unknown>[] => {
           if (name === 'migration_source_connections') return [...hoisted.connections.values()];
           if (name === 'migration_jobs') return hoisted.jobs;
+          if (name === 'users') return hoisted.users;
           return [];
         };
         const selected = (): Record<string, unknown>[] => rowsOf().filter((row) => {
@@ -243,6 +246,10 @@ describe('saved source connections', () => {
       name: 'Northwind MSP Manager',
       sourceType: 'mspmanager-odata',
       summary: { baseUrl: 'https://api.mspmanager.com/odata' },
+      // Whose credential it is, by name: a user id tells the next operator
+      // nothing (F049).
+      createdBy: 'user-1',
+      createdByName: 'Alice Liddell',
       inUse: false,
     });
     expect(JSON.stringify(body)).not.toContain(API_KEY);

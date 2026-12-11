@@ -264,6 +264,8 @@ export interface MigrationSourceConnectionSummary {
   /** Host, port, database, base URL, account name, encryption mode. */
   summary: Record<string, string | number | boolean>;
   createdBy: string;
+  /** The creator's name, for the list; null when that user is gone. */
+  createdByName?: string | null;
   createdAt: string;
   lastUsedAt: string | null;
   /** The previous pull's start, which **Pull again** defaults `since` to (FR30). */

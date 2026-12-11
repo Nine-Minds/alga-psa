@@ -39,10 +39,12 @@ import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
   formatMigrationTimestamp,
   isMigrationStateTransient,
+  MIGRATION_SOURCE_PICKER,
   migrationEntityLabel,
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   migrationOutcomeBadge,
+  migrationSourceTypeLabel,
   migrationUploadErrorCopy,
 } from './migrationUi';
 
@@ -554,11 +556,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       <DialogContent>
         <div className="space-y-4">
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
-          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={[
-            { value: 'generic', label: t('importExport.migration.mspManager.generic') },
-            { value: 'mspmanager-odata', label: 'N-able MSP Manager' },
-            { value: 'connectwise-psa-csv', label: 'ConnectWise PSA (Manage)' },
-          ]} />
+          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
+            value: entry.sourceType,
+            label: migrationSourceTypeLabel(entry.sourceType, t),
+          }))} />
           {source !== 'generic' && <>
             <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
             <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading || isConnecting}

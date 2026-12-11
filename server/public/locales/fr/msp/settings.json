@@ -3430,11 +3430,14 @@
           "description": "Connexions aux systèmes sources depuis lesquels vous pouvez importer à nouveau. Leurs identifiants restent chiffrés dans le coffre de secrets de ce compte jusqu’à ce que vous supprimiez la connexion ici.",
           "columns": {
             "name": "Nom",
+            "source": "Source",
             "details": "Connexion",
+            "createdBy": "Ajoutée par",
             "lastUsed": "Dernière utilisation",
             "actions": "Actions"
           },
           "never": "Jamais",
+          "creatorUnknown": "N’est plus un utilisateur",
           "on": "Activé",
           "off": "Désactivé",
           "inUse": "Un import utilise cette connexion."
