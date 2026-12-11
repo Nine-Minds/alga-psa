@@ -219,6 +219,29 @@ describe('the job page\'s pull actions', () => {
     expect(hoisted.scheduled.at(-1)![1]).toMatchObject({ phase: 'check' });
   });
 
+  /**
+   * A pulled job that failed in *conversion* still carries its pull record, so
+   * Try again used to see stored parts, call itself resumable and download
+   * every feed again — for a failure that had nothing to do with the source.
+   * A finished pull is retried through conversion, not from here.
+   */
+  it('refuses to pull again once the pull itself finished', async () => {
+    hoisted.job.state = 'failed';
+    hoisted.job.failure_code = 'conversion_failed';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'stored',
+      feeds: [],
+      storedParts: [{ feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 }],
+      finishedAt: '2026-12-11T10:00:00.000Z',
+    });
+    const response = await post({ action: 'retry' });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('AMP_PULL_STATE_INVALID');
+    expect(hoisted.job.state).toBe('failed');
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
   it('refuses an action on a job that does not pull, and an unknown action', async () => {
     hoisted.job.source_origin = 'upload';
     hoisted.job.source_connection_id = null;

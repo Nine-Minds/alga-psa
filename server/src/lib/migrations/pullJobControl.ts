@@ -235,6 +235,11 @@ export async function retryPull(
     throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   }
   const progress = parseProgress(job.pull_progress);
+  // A pull that finished is not retried from here. The job kept its stored
+  // parts, so `resumable` would be true and every feed would be downloaded
+  // again — for a failure that happened after the copying, in conversion,
+  // which has its own retry and its own diagnostics.
+  if (progress?.phase === 'stored') throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   const resumable = Boolean(progress?.checkpoint) || (progress?.storedParts?.length ?? 0) > 0;
   const state = resumable ? 'pulling' : 'connecting';
   const updated = await tenantDb(knex, tenant).table('migration_jobs')

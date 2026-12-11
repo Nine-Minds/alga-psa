@@ -20,6 +20,7 @@ import {
   MIGRATION_STEPS,
   migrationStepLabel,
   formatMigrationTimestamp,
+  isMigrationPullStage,
   isMigrationStateTransient,
   migrationDiagnosticMessage,
   migrationDisplayErrorMessage,
@@ -135,11 +136,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   }
 
   const badge = migrationOutcomeBadge(details.state, details.entityCounts, t);
-  // Everything a pull owns: the three states before `uploaded`, and the two
-  // outcomes it can end in before conversion ever starts.
-  const isPullStage = details.sourceOrigin === 'pull'
-    && (['connecting', 'pull_review', 'pulling'].includes(details.state)
-      || ((details.state === 'failed' || details.state === 'cancelled') && Boolean(details.pullProgress)));
+  const isPullStage = isMigrationPullStage(details);
   const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
   return (

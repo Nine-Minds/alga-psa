@@ -18,6 +18,7 @@ import type {
   MigrationOutcomeClaim,
   MigrationPlannedOutcome,
   MigrationSkipProvenance,
+  MigrationSourceOrigin,
 } from '@/lib/migrations/types';
 
 /** Visual tone + label for every migration job state. */
@@ -367,6 +368,27 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
     case 'rejected':
       return [];
   }
+}
+
+/**
+ * Does the job page belong to the pull rather than to the package?
+ *
+ * The three states before `uploaded` are the pull's, and so is a pull that
+ * failed or was cancelled *before it finished* — the cause and **Try again**
+ * are what the operator came for. What decides the last case is the pull's own
+ * phase and not the job's state: the pull leaves its record behind for good, so
+ * a conversion that failed afterwards is `failed` with a pull record too, and
+ * belongs to the panels that can explain it.
+ */
+export function isMigrationPullStage(details: {
+  sourceOrigin?: MigrationSourceOrigin | null;
+  state: MigrationJobState;
+  pullProgress?: { phase?: string } | null;
+}): boolean {
+  if (details.sourceOrigin !== 'pull') return false;
+  if (['connecting', 'pull_review', 'pulling'].includes(details.state)) return true;
+  if (details.state !== 'failed' && details.state !== 'cancelled') return false;
+  return Boolean(details.pullProgress) && details.pullProgress?.phase !== 'stored';
 }
 
 /** States that change on their own and therefore warrant polling. */

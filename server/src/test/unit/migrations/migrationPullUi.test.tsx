@@ -24,6 +24,7 @@ import nl from '../../../../public/locales/nl/msp/settings.json';
 import pl from '../../../../public/locales/pl/msp/settings.json';
 import pt from '../../../../public/locales/pt/msp/settings.json';
 import sv from '../../../../public/locales/sv/msp/settings.json';
+import { isMigrationPullStage } from '@/components/settings/migrations/migrationUi';
 
 const mocks = vi.hoisted(() => ({
   locale: 'en',
@@ -480,6 +481,39 @@ describe('saved connections', () => {
     const [url, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/migrations/connections/conn-1');
     expect(init.method).toBe('DELETE');
+  });
+});
+
+/**
+ * Which half of the job page a pulled job gets. The pull's record outlives the
+ * pull, so the job's state alone cannot decide: a conversion that failed after
+ * a successful pull was rendering the pull panel, which hid the diagnostics and
+ * the failure details that explain it and offered a full re-download instead.
+ */
+describe('whose stage a pulled job is on', () => {
+  const stage = (overrides: Record<string, unknown>) =>
+    isMigrationPullStage({ sourceOrigin: 'pull', state: 'failed', ...overrides } as never);
+
+  it('belongs to the pull while it connects, waits and copies', () => {
+    for (const state of ['connecting', 'pull_review', 'pulling']) {
+      expect(stage({ state, pullProgress: null }), state).toBe(true);
+    }
+  });
+
+  it('belongs to the pull when it failed or was cancelled before finishing', () => {
+    expect(stage({ state: 'failed', pullProgress: { phase: 'failed' } })).toBe(true);
+    expect(stage({ state: 'cancelled', pullProgress: { phase: 'failed' } })).toBe(true);
+  });
+
+  it('hands a finished pull back to conversion, whatever happened next', () => {
+    expect(stage({ state: 'failed', pullProgress: { phase: 'stored' } })).toBe(false);
+    expect(stage({ state: 'cancelled', pullProgress: { phase: 'stored' } })).toBe(false);
+    expect(stage({ state: 'needs_configuration', pullProgress: { phase: 'stored' } })).toBe(false);
+    expect(stage({ state: 'completed', pullProgress: { phase: 'stored' } })).toBe(false);
+  });
+
+  it('never claims an uploaded job', () => {
+    expect(isMigrationPullStage({ sourceOrigin: 'upload', state: 'failed', pullProgress: null } as never)).toBe(false);
   });
 });
 
