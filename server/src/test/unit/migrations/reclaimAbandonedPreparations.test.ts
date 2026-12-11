@@ -91,10 +91,8 @@ describe('abandoned migration preparations', () => {
     expect(await sweep()).toBe(1);
   });
 
-  it('fails a staging hand-off nothing is coming back for either', async () => {
-    // `inspecting` waits for `migration_stage`, whose trusted validation result
-    // travelled in the delivery: a lost one can never be re-staged, and the job
-    // would otherwise be polled forever by both screens.
+  it('fails an abandoned native staging attempt so a prepare retry can reclaim it', async () => {
+    // A later prepare retry can reclaim failed or stale inspecting states.
     hoisted.jobs.push({ migration_job_id: 'job-1', state: 'inspecting', updated_at: minutesAgo(40) });
 
     expect(await sweep()).toBe(1);
@@ -107,8 +105,7 @@ describe('abandoned migration preparations', () => {
   });
 
   it('leaves a staging run that is still stamping alone', async () => {
-    // The stage handler stamps every minute while it writes, as the prepare
-    // attempt does, so a large package's batched inserts are not given up on.
+    // The prepare handler stamps inspecting every minute while it writes, so a large package's batched inserts are not given up on.
     hoisted.jobs.push({ migration_job_id: 'job-1', state: 'inspecting', updated_at: minutesAgo(3) });
 
     expect(await sweep()).toBe(0);

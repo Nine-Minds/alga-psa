@@ -101,7 +101,7 @@
   {
     "id": "F013",
     "description": "Engine publishes ASSET_CHECKED_OUT and ASSET_CHECKED_IN after commit with item kind, holder kind/id, expected check-in, source and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1"
     ]
@@ -109,7 +109,7 @@
   {
     "id": "F014",
     "description": "Asset checkouts and check-ins also publish ASSET_ASSIGNED / ASSET_UNASSIGNED with owner type set to the holder kind, including from the Identity tile and bulk paths",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1"
     ]
@@ -117,7 +117,7 @@
   {
     "id": "F015",
     "description": "New events are registered in the event bus schema, workflow event catalog, payload schemas and builders, with designer catalog rows",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1",
       "FR-E E2"
@@ -144,7 +144,7 @@
   {
     "id": "F018",
     "description": "Asset detail holder row shows holder chip with kind icon and link, expected check-in, overdue badge and acceptance badge, with Check out / Check in actions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B1"
     ]
@@ -152,7 +152,7 @@
   {
     "id": "F019",
     "description": "Check out dialog supports contact, user, location, asset and client holders with expected check-in (defaulted from settings), note, requires-acceptance and email-holder options, each control appearing once its slice has landed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B2",
       "FR-C C1"
@@ -161,7 +161,7 @@
   {
     "id": "F020",
     "description": "Check in dialog captures condition note, status and optional return location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B3"
     ]
@@ -169,7 +169,7 @@
   {
     "id": "F021",
     "description": "Checkouts panel on the asset detail page lists ledger history for the asset",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B4"
     ]
@@ -355,7 +355,7 @@
   {
     "id": "F044",
     "description": "Migration creates software_licenses with seats, client, software catalog link, manufacturer, vendor, licensed-to, purchase and expiry fields, reassignable flag and acceptance default",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F1"
     ]
@@ -380,7 +380,7 @@
   {
     "id": "F047",
     "description": "Engine supports license items: seats check out to contact, user or asset holders, refusing beyond seat count; non-reassignable licenses refuse seat check-in",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F2",
       "FR-F F3"
@@ -716,7 +716,7 @@
   {
     "id": "F088",
     "description": "Feature flag asset-checkout gates the changed MSP assignment surfaces, ledger screen, portal My equipment and acceptance, and the Equipment service-request field; with the flag off the existing Assign UI behaves as today",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Rollout / Migration",
       "Decisions"
@@ -884,7 +884,7 @@
   {
     "id": "F108",
     "description": "Webhook registry gains asset and checkout entities with asset.created/updated/deleted/checked_out/checked_in and checkout.requested/approved/rejected/accepted/declined/overdue mapped to domain events",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-L L1"
     ]
@@ -892,7 +892,7 @@
   {
     "id": "F109",
     "description": "Asset and checkout webhook payload allowlists exclude license keys and commercial fields unless selected",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-L L2"
     ]
@@ -900,7 +900,7 @@
   {
     "id": "F110",
     "description": "Legacy asset.* webhook rows stay non-delivering until re-saved; the legacy rule narrows to names outside the registry",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-L L3"
     ]

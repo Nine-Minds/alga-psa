@@ -35,6 +35,7 @@ export interface GetTelephonyProviderAvailabilityInput extends GetTelephonyAvail
 
 const PROVIDER_TIER_FEATURES: Partial<Record<TelephonyProviderKind, TIER_FEATURES>> = {
   '3cx': TIER_FEATURES.PBX_TELEPHONY,
+  yeastar: TIER_FEATURES.PBX_TELEPHONY,
 };
 
 /**

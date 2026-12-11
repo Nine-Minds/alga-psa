@@ -266,7 +266,10 @@ function buildWebhookUpdatePayload(input: UpdateWebhookInput): Record<string, un
   if (input.name !== undefined) payload.name = input.name;
   if (input.url !== undefined) payload.url = input.url;
   if (input.method !== undefined) payload.method = input.method;
-  if (input.eventTypes !== undefined) payload.event_types = input.eventTypes;
+  if (input.eventTypes !== undefined) {
+    payload.event_types = input.eventTypes;
+    payload.legacy_inert_event_types = [];
+  }
   if (input.customHeaders !== undefined) payload.custom_headers = input.customHeaders;
   if (input.eventFilter !== undefined) payload.event_filter = input.eventFilter;
   if (input.payloadFields !== undefined) payload.payload_fields = input.payloadFields;
@@ -356,6 +359,7 @@ async function listForEventType(
       is_active: true,
     })
     .whereRaw('? = ANY(event_types)', [eventType])
+    .whereRaw('NOT (? = ANY(legacy_inert_event_types))', [eventType])
     .orderBy('created_at', 'asc');
 
   return rows.map(mapWebhookRow);

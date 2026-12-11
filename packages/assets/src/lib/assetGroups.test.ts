@@ -162,6 +162,7 @@ vi.mock('@alga-psa/db', () => ({
     table: (name: string) => conn(name).where({ tenant }),
     tenantJoin: (builder: any) => builder,
   }),
+  registerAfterCommit: vi.fn(),
   withTransaction: async (conn: any, cb: (tx: any) => Promise<any>) => cb(conn),
 }));
 

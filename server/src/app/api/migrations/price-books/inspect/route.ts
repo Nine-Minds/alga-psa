@@ -10,7 +10,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
+import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 
 export const runtime = 'nodejs';
 
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const directory = await mkdtemp(join(tmpdir(), 'amp-inspect-'));
   const inputPath = join(directory, name.toLowerCase().endsWith('.xlsx') ? 'source.xlsx' : 'source.csv');
   let bytes = 0;
-  const meter = new Transform({ transform(chunk, _encoding, callback) { bytes += chunk.length; callback(bytes > MAX_CONVERTIBLE_SOURCE_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk); } });
+  const meter = new Transform({ transform(chunk, _encoding, callback) { bytes += chunk.length; callback(bytes > MAX_PRICE_BOOK_UPLOAD_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk); } });
   try {
     return await runWithTenant(user.tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));

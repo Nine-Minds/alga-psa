@@ -150,7 +150,12 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (name: string) => conn(name).where({ tenant }),
   }),
+  registerAfterCommit: vi.fn(),
   withTransaction: async (conn: any, cb: (tx: any) => Promise<any>) => cb(conn),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishWorkflowEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 const { setAssetAssignee, isAssetAssigneeError } = await import('../assetAssignmentModel');

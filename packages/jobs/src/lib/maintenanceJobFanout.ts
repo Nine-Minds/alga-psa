@@ -38,7 +38,6 @@ import { reconcileThreecxCallControlHandler, THREECX_CALL_CONTROL_RECONCILE_JOB 
 import { backfillThreecxCdrHandler, THREECX_CDR_BACKFILL_JOB } from './handlers/threecxCdrBackfillHandler';
 import { reconcileThreecxPhonebookHandler, THREECX_PHONEBOOK_RECONCILE_JOB } from './handlers/threecxPhonebookHandlers';
 import { workflowQuotaResumeScanHandler } from './handlers/workflowQuotaResumeScanHandler';
-import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
 import { cleanupTemporaryFormsJob } from './handlers/cleanupTemporaryFormsJob';
 import { cleanupWebhookDeliveriesJob } from './handlers/cleanupWebhookDeliveriesJob';
 import { cleanupInboundEmailQuarantineJob } from './handlers/cleanupInboundEmailQuarantineJob';
@@ -171,7 +170,6 @@ const MAINTENANCE_JOBS: Record<string, MaintenanceJobDef> = {
   'cleanup-temporary-workflow-forms': { scope: 'system', run: () => cleanupTemporaryFormsJob() },
   'cleanup-webhook-deliveries': { scope: 'system', run: () => cleanupWebhookDeliveriesJob() },
   'cleanup-inbound-email-quarantine': { scope: 'system', run: () => cleanupInboundEmailQuarantineJob() },
-  'cleanup-ai-session-keys': { scope: 'system', run: () => cleanupAiSessionKeysHandler() },
   'inbound-email-recovery': { scope: 'tenant', run: (tenantId) => inboundEmailRecoveryHandler({ tenantId }), tenants: tenantsWithInboundEmail, concurrency: 3 },
   'provider-disconnect-retry': { scope: 'tenant', run: (tenantId) => providerDisconnectRetryHandler({ tenantId }) },
   // The sweep owns tenant enumeration and per-tenant advisory locking itself,

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   isLicensedUserType,
   type Checkout,
@@ -11,14 +12,21 @@ import {
   type ProductAssetRole,
 } from '@alga-psa/types';
 import { lockStockLevel, recordStockMovement } from '../lib/inventory/stockMovements';
+import {
+  buildAssetAssignedPayload,
+  buildAssetCheckedInPayload,
+  buildAssetCheckedOutPayload,
+  buildAssetUnassignedPayload,
+} from '../workflow/streams/domainEventBuilders/assetEventBuilders';
 
 /**
- * Single transactional checkout engine for assets (plan 2026-11-09-asset-checkout-parity,
- * FR-A A2 / A3 / A4 / A5 / A6 / A9).
+ * Single transactional checkout engine for assets, software licenses, and accessory products
+ * (plan 2026-11-09-asset-checkout-parity, FR-A A2–A6 / A9, FR-F F2–F3, FR-G G3 / G7).
  *
- * Every asset checkout and check-in flows through `checkOut` and `checkIn` so the
- * `checkouts` ledger, `assets` denormalised holder/location/status columns, and
- * `asset_history` stay consistent inside one transaction.
+ * Every asset, license, and product checkout/check-in flows through `checkOut` and `checkIn` so
+ * the `checkouts` ledger (and, for assets, `assets` denormalised holder/location/status columns
+ * and `asset_history`; for products, `stock_levels` and `stock_movements`) stay consistent inside
+ * one transaction.
  *
  * Dependency boundary: `packages/assets` depends on `@alga-psa/shared`, so this module
  * must not import from `@alga-psa/assets`. Builtin status slugs are mirrored locally
@@ -33,6 +41,12 @@ export const CHECKOUT_HOLDER_KINDS: readonly CheckoutHolderKind[] = [
   'location',
   'asset',
   'client',
+];
+
+export const LICENSE_CHECKOUT_HOLDER_KINDS: readonly CheckoutHolderKind[] = [
+  'contact',
+  'user',
+  'asset',
 ];
 
 export const CHECKOUT_SOURCES: readonly CheckoutSource[] = [
@@ -80,8 +94,11 @@ export type AssetCheckoutErrorCode =
   | 'serialized_product_not_supported'
   | 'invalid_quantity'
   | 'invalid_stock_location'
-  | 'missing_default_company'
   | 'insufficient_stock'
+  | 'license_not_found'
+  | 'no_seats_available'
+  | 'license_not_reassignable'
+  | 'missing_default_company'
   | 'holder_not_found'
   | 'holder_client_mismatch'
   | 'shared_mailbox_contact'
@@ -163,8 +180,8 @@ export interface CheckInOptions {
 
 export interface CheckInResult {
   checkout: Checkout;
-  status: string;
-  previousStatus: string;
+  status: string | null;
+  previousStatus: string | null;
   locationId: string | null;
   previousLocationId: string | null;
   /** Updated still-open checkout row when a product check-in splits an open row; `null` on full check-in. */
@@ -202,6 +219,20 @@ const ASSET_LOCK_COLUMNS = [
   'contact_name_id',
 ] as const;
 
+type LicenseLockRow = {
+  license_id: string;
+  client_id: string | null;
+  seats: number;
+  reassignable: boolean;
+};
+
+const LICENSE_LOCK_COLUMNS = [
+  'license_id',
+  'client_id',
+  'seats',
+  'reassignable',
+] as const;
+
 export interface ResolvedHolder {
   kind: CheckoutHolderKind;
   id: string;
@@ -211,6 +242,16 @@ export interface ResolvedHolder {
 
 function table(conn: Knex | Knex.Transaction, tenant: string, name: string): Knex.QueryBuilder<any, any> {
   return tenantDb(conn, tenant).table(name) as Knex.QueryBuilder<any, any>;
+}
+
+function checkoutEventCtx(tenant: string, occurredAt: string, actorUserId: string | null) {
+  return {
+    tenantId: tenant,
+    occurredAt,
+    actor: actorUserId
+      ? { actorType: 'USER' as const, actorUserId }
+      : { actorType: 'SYSTEM' as const },
+  };
 }
 
 function toIsoRequired(value: unknown): string {
@@ -1003,6 +1044,36 @@ async function checkOutAccessoryProduct(
     reason: params.note,
   });
 
+  const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, params.actorUserId);
+  const checkedOutPayload = buildAssetCheckedOutPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName: resolvedHolder.displayName,
+    expectedCheckinAt: checkout.expected_checkin_at,
+    source: checkout.source,
+    acceptanceState: checkout.acceptance_state,
+    checkedOutAt: checkout.checked_out_at,
+    checkedOutByUserId: checkout.checked_out_by,
+    note: checkout.checkout_note,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'ASSET_CHECKED_OUT',
+        payload: checkedOutPayload,
+        ctx: checkoutCtx,
+        idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+      }),
+    `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} product=${serviceId}`,
+  );
+
   return { checkout, previousCheckout: null };
 }
 
@@ -1130,11 +1201,49 @@ async function checkInAccessoryProduct(
       reason: params.note,
     });
 
+    const holderName = await resolveHolderDisplayName(
+      trx,
+      tenant,
+      closedCheckout.holder_kind,
+      closedCheckout.holder_id,
+    );
+    const checkedInAt = closedCheckout.checked_in_at ?? params.now;
+    const checkInCtx = checkoutEventCtx(tenant, checkedInAt, params.actorUserId);
+    const checkedInPayload = buildAssetCheckedInPayload({
+      checkoutId: closedCheckout.checkout_id,
+      itemKind: closedCheckout.item_kind,
+      itemId: closedCheckout.item_id,
+      clientId: closedCheckout.client_id,
+      quantity: closedCheckout.quantity,
+      holderKind: closedCheckout.holder_kind,
+      holderId: closedCheckout.holder_id,
+      holderName,
+      expectedCheckinAt: closedCheckout.expected_checkin_at,
+      source: closedCheckout.source,
+      acceptanceState: closedCheckout.acceptance_state,
+      checkedInAt,
+      checkedInByUserId: closedCheckout.checked_in_by,
+      note: closedCheckout.checkin_note,
+      locationId: targetLocation.location_id,
+    });
+
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_CHECKED_IN',
+          payload: checkedInPayload,
+          ctx: checkInCtx,
+          idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+        }),
+      `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} product=${checkoutRow.item_id}`,
+    );
+
     return {
       checkout: closedCheckout,
       remainingCheckout: null,
-      status: '',
-      previousStatus: '',
+      status: null,
+      previousStatus: null,
       locationId: targetLocation.location_id,
       previousLocationId: checkoutRow.origin_stock_location_id ?? null,
     };
@@ -1187,26 +1296,69 @@ async function checkInAccessoryProduct(
     reason: params.note,
   });
 
+  const holderName = await resolveHolderDisplayName(
+    trx,
+    tenant,
+    closedCheckout.holder_kind,
+    closedCheckout.holder_id,
+  );
+  const checkedInAt = closedCheckout.checked_in_at ?? params.now;
+  const checkInCtx = checkoutEventCtx(tenant, checkedInAt, params.actorUserId);
+  const checkedInPayload = buildAssetCheckedInPayload({
+    checkoutId: closedCheckout.checkout_id,
+    itemKind: closedCheckout.item_kind,
+    itemId: closedCheckout.item_id,
+    clientId: closedCheckout.client_id,
+    quantity: closedCheckout.quantity,
+    holderKind: closedCheckout.holder_kind,
+    holderId: closedCheckout.holder_id,
+    holderName,
+    expectedCheckinAt: closedCheckout.expected_checkin_at,
+    source: closedCheckout.source,
+    acceptanceState: closedCheckout.acceptance_state,
+    checkedInAt,
+    checkedInByUserId: closedCheckout.checked_in_by,
+    note: closedCheckout.checkin_note,
+    locationId: targetLocation.location_id,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'ASSET_CHECKED_IN',
+        payload: checkedInPayload,
+        ctx: checkInCtx,
+        idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+      }),
+    `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} product=${checkoutRow.item_id}`,
+  );
+
   return {
     checkout: closedCheckout,
     remainingCheckout,
-    status: '',
-    previousStatus: '',
+    status: null,
+    previousStatus: null,
     locationId: targetLocation.location_id,
     previousLocationId: checkoutRow.origin_stock_location_id ?? null,
   };
 }
 
 /**
- * Checks an asset or accessory product out to a holder (`contact`, `user`, `location`,
- * `asset` for assets only, or `client`).
+ * Checks an asset, software license seat, or accessory product out to a holder.
  *
- * Runs inside a single transaction (reusing `conn` if it is already a `Knex.Transaction`):
- * - For assets: locks the asset row, validates the holder, enforces at-most-one open
- *   checkout (or closes the prior open checkout atomically when `options.transfer === true`),
- *   writes the ledger row, updates `assets` holder/contact/location columns, and records `asset_history`.
- * - For accessory products: locks `stock_levels` `FOR UPDATE`, enforces non-negative free
- *   stock, inserts the open ledger row, and writes an `issue_out` stock movement.
+ * - For `item.kind === 'asset'`: supports all five holder kinds (`contact`, `user`,
+ *   `location`, `asset`, `client`), enforces at-most-one open checkout (or closes the
+ *   prior open checkout atomically when `options.transfer === true`), updates `assets`
+ *   holder/contact/location columns, and records `asset_history`.
+ * - For `item.kind === 'license'`: supports `contact`, `user`, and `asset` holders only,
+ *   locks the `software_licenses` row `FOR UPDATE` to serialize seat allocation, enforces
+ *   `usedSeats < license.seats`, and writes a ledger row without modifying `assets` or
+ *   `asset_history`.
+ * - For `item.kind === 'product'`: supports accessory-role tracked non-serialized products
+ *   to `contact`, `user`, `location`, or `client` holders, locks `stock_levels` `FOR UPDATE`,
+ *   enforces non-negative free stock, inserts the open ledger row, and writes an `issue_out`
+ *   stock movement.
  */
 export async function checkOut(
   conn: Knex | Knex.Transaction,
@@ -1215,10 +1367,10 @@ export async function checkOut(
   holder: CheckoutHolderRef,
   options?: CheckOutOptions,
 ): Promise<CheckOutResult> {
-  if (!item || (item.kind !== 'asset' && item.kind !== 'product')) {
+  if (!item || !CHECKOUT_ITEM_KINDS.includes(item.kind)) {
     throw new AssetCheckoutError(
       'unsupported_item_kind',
-      `Checkout item kind "${String(item?.kind ?? '')}" is not supported; only "asset" and "product" are supported`,
+      `Checkout item kind "${String(item?.kind ?? '')}" is not supported; only "asset", "license", and "product" are supported`,
     );
   }
 
@@ -1234,10 +1386,20 @@ export async function checkOut(
     );
   }
 
+  if (item.kind === 'license' && quantity !== 1) {
+    throw new AssetCheckoutError(
+      'invalid_quantity',
+      'License checkouts must have quantity 1',
+    );
+  }
+
   const itemId = typeof item.id === 'string' ? item.id.trim() : '';
   if (!itemId) {
     if (item.kind === 'product') {
       throw new AssetCheckoutError('product_not_found', 'Product ID is required');
+    }
+    if (item.kind === 'license') {
+      throw new AssetCheckoutError('license_not_found', 'License ID is required');
     }
     throw new AssetCheckoutError('asset_not_found', 'Asset ID is required');
   }
@@ -1253,6 +1415,13 @@ export async function checkOut(
     throw new AssetCheckoutError(
       'invalid_holder_kind',
       'Accessory product checkouts cannot be held by an asset; allowed holders are contact, user, location, or client',
+    );
+  }
+
+  if (item.kind === 'license' && !LICENSE_CHECKOUT_HOLDER_KINDS.includes(holder.kind)) {
+    throw new AssetCheckoutError(
+      'invalid_holder_kind',
+      `Holder kind "${holder.kind}" is not allowed for license checkouts; allowed kinds are contact, user, asset`,
     );
   }
 
@@ -1307,6 +1476,129 @@ export async function checkOut(
     );
   }
 
+  if (item.kind === 'license') {
+    return withTransaction(conn, async (trx) => {
+      // Lock the license row FOR UPDATE first (software_licenses -> checkouts) to serialize
+      // concurrent seat allocations and match `checkIn` lock order.
+      const license = await table(trx, tenant, 'software_licenses')
+        .where({ license_id: itemId })
+        .forUpdate()
+        .first<LicenseLockRow>(...LICENSE_LOCK_COLUMNS);
+
+      if (!license) {
+        throw new AssetCheckoutError('license_not_found', `License "${itemId}" not found`);
+      }
+
+      let ownership: CheckoutItemOwnership;
+      let checkoutClientId: string;
+      if (license.client_id != null) {
+        ownership = 'client';
+        checkoutClientId = license.client_id;
+      } else {
+        ownership = 'msp';
+        const defaultCompany = await table(trx, tenant, 'tenant_companies')
+          .where({ is_default: true })
+          .whereNull('deleted_at')
+          .first<{ client_id: string }>('client_id');
+
+        if (!defaultCompany?.client_id) {
+          throw new AssetCheckoutError(
+            'missing_default_company',
+            'Cannot check out an MSP-internal license because the tenant has no active default company',
+          );
+        }
+        checkoutClientId = defaultCompany.client_id;
+      }
+
+      const resolvedHolder = await validateAndResolveHolder(
+        trx,
+        tenant,
+        {
+          ownership,
+          clientId: checkoutClientId,
+          itemKind: 'license',
+          itemId: license.license_id,
+        },
+        {
+          kind: holder.kind,
+          id: holderId,
+        },
+      );
+
+      const seatUsageRow = await table(trx, tenant, 'checkouts')
+        .where({ item_kind: 'license', item_id: license.license_id })
+        .whereNull('checked_in_at')
+        .whereNot({ state: 'requested' })
+        .whereNot({ state: 'rejected' })
+        .sum<{ used_seats: string | number | null }>('quantity as used_seats')
+        .first();
+
+      const usedSeats = Number(seatUsageRow?.used_seats ?? 0);
+      const totalSeats = Number(license.seats);
+      if (usedSeats >= totalSeats) {
+        throw new AssetCheckoutError(
+          'no_seats_available',
+          `License "${license.license_id}" has no available seats (${usedSeats}/${totalSeats} in use)`,
+        );
+      }
+
+      const [insertedRow] = await table(trx, tenant, 'checkouts')
+        .insert({
+          tenant,
+          item_kind: 'license',
+          item_id: license.license_id,
+          quantity: 1,
+          holder_kind: resolvedHolder.kind,
+          holder_id: resolvedHolder.id,
+          client_id: checkoutClientId,
+          checked_out_at: now,
+          checked_out_by: actorUserId,
+          expected_checkin_at: expectedCheckinAt,
+          checkout_note: note,
+          source,
+          state: 'open',
+          acceptance_state: 'not_required',
+        })
+        .returning('*');
+
+      const checkout = mapCheckoutRow(insertedRow);
+      const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
+      const checkedOutPayload = buildAssetCheckedOutPayload({
+        checkoutId: checkout.checkout_id,
+        itemKind: checkout.item_kind,
+        itemId: checkout.item_id,
+        clientId: checkout.client_id,
+        quantity: checkout.quantity,
+        holderKind: checkout.holder_kind,
+        holderId: checkout.holder_id,
+        holderName: resolvedHolder.displayName,
+        expectedCheckinAt: checkout.expected_checkin_at,
+        source: checkout.source,
+        acceptanceState: checkout.acceptance_state,
+        checkedOutAt: checkout.checked_out_at,
+        checkedOutByUserId: checkout.checked_out_by,
+        note: checkout.checkout_note,
+      });
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_OUT',
+            payload: checkedOutPayload,
+            ctx: checkoutCtx,
+            idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+          }),
+        `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} license=${license.license_id}`,
+      );
+
+      return {
+        checkout,
+        previousCheckout: null,
+      };
+    });
+  }
+
   return withTransaction(conn, async (trx) => {
     const asset = await lockAssetForCheckOut(trx, tenant, itemId, {
       kind: holder.kind,
@@ -1340,6 +1632,7 @@ export async function checkOut(
       .first();
 
     let previousCheckout: Checkout | null = null;
+    let previousHolderName: string | null = null;
 
     if (existingOpen) {
       if (!options?.transfer) {
@@ -1361,7 +1654,7 @@ export async function checkOut(
 
       previousCheckout = mapCheckoutRow(closedRow);
 
-      const previousHolderName = await resolveHolderDisplayName(
+      previousHolderName = await resolveHolderDisplayName(
         trx,
         tenant,
         previousCheckout.holder_kind,
@@ -1461,17 +1754,134 @@ export async function checkOut(
       changed_at: now,
     });
 
+    // Build all event payloads before registering after-commit hooks so any
+    // payload construction error rolls back the transaction instead of failing
+    // silently post-commit.
+    if (previousCheckout) {
+      const transferCtx = checkoutEventCtx(tenant, now, actorUserId);
+      const transferCheckedInPayload = buildAssetCheckedInPayload({
+        checkoutId: previousCheckout.checkout_id,
+        itemKind: previousCheckout.item_kind,
+        itemId: previousCheckout.item_id,
+        assetId: asset.asset_id,
+        clientId: previousCheckout.client_id,
+        quantity: previousCheckout.quantity,
+        holderKind: previousCheckout.holder_kind,
+        holderId: previousCheckout.holder_id,
+        holderName: previousHolderName,
+        expectedCheckinAt: previousCheckout.expected_checkin_at,
+        source: previousCheckout.source,
+        acceptanceState: previousCheckout.acceptance_state,
+        checkedInAt: now,
+        checkedInByUserId: actorUserId,
+        note: transferNote,
+        transfer: true,
+      });
+      const transferUnassignedPayload = buildAssetUnassignedPayload({
+        assetId: asset.asset_id,
+        previousOwnerType: previousCheckout.holder_kind,
+        previousOwnerId: previousCheckout.holder_id,
+        unassignedAt: now,
+        reason: transferNote ?? 'transfer',
+      });
+      const previousCheckoutId = previousCheckout.checkout_id;
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_IN',
+            payload: transferCheckedInPayload,
+            ctx: transferCtx,
+            idempotencyKey: `asset_checked_in:${previousCheckoutId}:${now}`,
+          }),
+        `ASSET_CHECKED_IN checkout=${previousCheckoutId} asset=${asset.asset_id}`,
+      );
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_UNASSIGNED',
+            payload: transferUnassignedPayload,
+            ctx: transferCtx,
+            idempotencyKey: `asset_unassigned:${previousCheckoutId}:${now}`,
+          }),
+        `ASSET_UNASSIGNED checkout=${previousCheckoutId} asset=${asset.asset_id}`,
+      );
+    }
+
+    const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
+    const checkedOutPayload = buildAssetCheckedOutPayload({
+      checkoutId: checkout.checkout_id,
+      itemKind: checkout.item_kind,
+      itemId: checkout.item_id,
+      assetId: asset.asset_id,
+      clientId: checkout.client_id,
+      quantity: checkout.quantity,
+      holderKind: checkout.holder_kind,
+      holderId: checkout.holder_id,
+      holderName: resolvedHolder.displayName,
+      expectedCheckinAt: checkout.expected_checkin_at,
+      source: checkout.source,
+      acceptanceState: checkout.acceptance_state,
+      checkedOutAt: checkout.checked_out_at,
+      checkedOutByUserId: checkout.checked_out_by,
+      note: checkout.checkout_note,
+      ...(previousCheckout
+        ? { transfer: true, previousCheckoutId: previousCheckout.checkout_id }
+        : {}),
+    });
+    const assignedPayload = buildAssetAssignedPayload({
+      assetId: asset.asset_id,
+      ...(previousCheckout
+        ? {
+            previousOwnerType: previousCheckout.holder_kind,
+            previousOwnerId: previousCheckout.holder_id,
+          }
+        : {}),
+      newOwnerType: checkout.holder_kind,
+      newOwnerId: checkout.holder_id,
+      assignedAt: checkout.checked_out_at,
+    });
+
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_CHECKED_OUT',
+          payload: checkedOutPayload,
+          ctx: checkoutCtx,
+          idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+        }),
+      `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
+    );
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_ASSIGNED',
+          payload: assignedPayload,
+          ctx: checkoutCtx,
+          idempotencyKey: `asset_assigned:${checkout.checkout_id}`,
+        }),
+      `ASSET_ASSIGNED checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
+    );
+
     return { checkout, previousCheckout };
   });
 }
 
 /**
- * Checks an open asset or accessory product checkout back in.
+ * Checks an open asset, software license, or accessory product checkout back in.
  *
  * Runs inside a single transaction (reusing `conn` if it is already a `Knex.Transaction`):
  * - For assets: locks the asset row before the checkout row (matching `checkOut` lock
  *   ordering), closes the ledger row, clears holder columns, applies the chosen or default
- *   deployable status, optionally updates `assets.location_id`, and writes `asset_history`.
+ *   deployable status, optionally updates `assets.location_id`, and writes a `checked_in`
+ *   `asset_history` row.
+ * - For licenses: locks the `software_licenses` row before the checkout row, refuses
+ *   non-reassignable licenses (`license_not_reassignable`), and closes the ledger row
+ *   without modifying `assets` or `asset_history`.
  * - For accessory products: locks `stock_levels` before `checkouts` (matching `checkOut`),
  *   closes the row or splits it on partial check-in, and records an `issue_in` stock movement.
  */
@@ -1517,10 +1927,110 @@ export async function checkIn(
       });
     }
 
+    if (initialRow.item_kind === 'license') {
+      if (requestedQuantity !== undefined && requestedQuantity !== 1) {
+        throw new AssetCheckoutError(
+          'invalid_quantity',
+          'License check-ins must have quantity 1',
+        );
+      }
+
+      // Lock the license row before locking the checkout row so lock acquisition order matches
+      // `checkOut` (software_licenses -> checkouts) and cannot deadlock under concurrency.
+      const license = await table(trx, tenant, 'software_licenses')
+        .where({ license_id: initialRow.item_id })
+        .forUpdate()
+        .first<LicenseLockRow>(...LICENSE_LOCK_COLUMNS);
+
+      if (!license) {
+        throw new AssetCheckoutError('license_not_found', `License "${initialRow.item_id}" not found`);
+      }
+
+      const checkoutRow = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .forUpdate()
+        .first();
+
+      if (!checkoutRow) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+      }
+
+      if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+        throw new AssetCheckoutError(
+          'checkout_not_open',
+          `Checkout "${checkoutId}" is not open`,
+        );
+      }
+
+      if (license.reassignable === false) {
+        throw new AssetCheckoutError(
+          'license_not_reassignable',
+          `License "${license.license_id}" is not reassignable and its seats cannot be checked in`,
+        );
+      }
+
+      const [closedRow] = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .update({
+          checked_in_at: now,
+          checked_in_by: actorUserId,
+          checkin_note: note,
+          state: 'closed',
+        })
+        .returning('*');
+
+      const closedCheckout = mapCheckoutRow(closedRow);
+      const holderName = await resolveHolderDisplayName(
+        trx,
+        tenant,
+        closedCheckout.holder_kind,
+        closedCheckout.holder_id,
+      );
+
+      const checkedInAt = closedCheckout.checked_in_at ?? now;
+      const checkInCtx = checkoutEventCtx(tenant, checkedInAt, actorUserId);
+      const checkedInPayload = buildAssetCheckedInPayload({
+        checkoutId: closedCheckout.checkout_id,
+        itemKind: closedCheckout.item_kind,
+        itemId: closedCheckout.item_id,
+        clientId: closedCheckout.client_id,
+        quantity: closedCheckout.quantity,
+        holderKind: closedCheckout.holder_kind,
+        holderId: closedCheckout.holder_id,
+        holderName,
+        expectedCheckinAt: closedCheckout.expected_checkin_at,
+        source: closedCheckout.source,
+        acceptanceState: closedCheckout.acceptance_state,
+        checkedInAt,
+        checkedInByUserId: closedCheckout.checked_in_by,
+        note: closedCheckout.checkin_note,
+      });
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_IN',
+            payload: checkedInPayload,
+            ctx: checkInCtx,
+            idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+          }),
+        `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} license=${license.license_id}`,
+      );
+
+      return {
+        checkout: closedCheckout,
+        status: null,
+        previousStatus: null,
+        locationId: null,
+        previousLocationId: null,
+      };
+    }
+
     if (initialRow.item_kind !== 'asset') {
       throw new AssetCheckoutError(
         'unsupported_item_kind',
-        `Checkout item kind "${String(initialRow.item_kind)}" is not supported; only "asset" and "product" are supported`,
+        `Checkout item kind "${String(initialRow.item_kind)}" is not supported; only "asset", "license", and "product" are supported`,
       );
     }
 
@@ -1649,6 +2159,59 @@ export async function checkIn(
       },
       changed_at: now,
     });
+
+    const checkedInAt = closedCheckout.checked_in_at ?? now;
+    const checkInCtx = checkoutEventCtx(tenant, checkedInAt, actorUserId);
+    const checkedInPayload = buildAssetCheckedInPayload({
+      checkoutId: closedCheckout.checkout_id,
+      itemKind: closedCheckout.item_kind,
+      itemId: closedCheckout.item_id,
+      assetId: asset.asset_id,
+      clientId: closedCheckout.client_id,
+      quantity: closedCheckout.quantity,
+      holderKind: closedCheckout.holder_kind,
+      holderId: closedCheckout.holder_id,
+      holderName,
+      expectedCheckinAt: closedCheckout.expected_checkin_at,
+      source: closedCheckout.source,
+      acceptanceState: closedCheckout.acceptance_state,
+      checkedInAt,
+      checkedInByUserId: closedCheckout.checked_in_by,
+      note: closedCheckout.checkin_note,
+      status: targetStatus,
+      previousStatus: asset.status,
+      ...(nextLocationId ? { locationId: nextLocationId } : {}),
+    });
+    const unassignedPayload = buildAssetUnassignedPayload({
+      assetId: asset.asset_id,
+      previousOwnerType: closedCheckout.holder_kind,
+      previousOwnerId: closedCheckout.holder_id,
+      unassignedAt: checkedInAt,
+      ...(note ? { reason: note } : {}),
+    });
+
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_CHECKED_IN',
+          payload: checkedInPayload,
+          ctx: checkInCtx,
+          idempotencyKey: `asset_checked_in:${closedCheckout.checkout_id}`,
+        }),
+      `ASSET_CHECKED_IN checkout=${closedCheckout.checkout_id} asset=${asset.asset_id}`,
+    );
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_UNASSIGNED',
+          payload: unassignedPayload,
+          ctx: checkInCtx,
+          idempotencyKey: `asset_unassigned:${closedCheckout.checkout_id}`,
+        }),
+      `ASSET_UNASSIGNED checkout=${closedCheckout.checkout_id} asset=${asset.asset_id}`,
+    );
 
     return {
       checkout: closedCheckout,

@@ -172,6 +172,10 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: vi.fn(),
+  withTransaction: vi.fn(async (conn: any, cb: (tx: any) => Promise<any>) =>
+    typeof conn?.transaction === 'function' ? conn.transaction(cb) : cb(conn),
+  ),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
     scoped: (t: string) => conn(t),

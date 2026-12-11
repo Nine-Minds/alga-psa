@@ -1762,7 +1762,8 @@
       "name": "Nome",
       "version": "Versione",
       "publisher": "Editore",
-      "installDate": "Data di installazione"
+      "installDate": "Data di installazione",
+      "actions": "Azioni"
     },
     "empty": "Nessun software trovato corrispondente alla tua ricerca.",
     "noInventory": "Non è ancora stato raccolto alcun inventario software per questo dispositivo.",
@@ -1770,6 +1771,50 @@
     "totalItems": "Articoli totali: {{count}}",
     "values": {
       "unknown": "Sconosciuto"
+    },
+    "actions": {
+      "add": "Aggiungi software",
+      "edit": "Modifica",
+      "remove": "Rimuovi"
+    },
+    "rmmNotice": "L'elenco software di questo dispositivo è sincronizzato dal suo RMM. Le modifiche manuali possono essere sostituite alla sincronizzazione successiva.",
+    "dialog": {
+      "addTitle": "Aggiungi software",
+      "editTitle": "Modifica software",
+      "cancel": "Annulla",
+      "save": "Salva",
+      "clear": "Cancella",
+      "clearHint": "Un campo vuoto cancella il valore memorizzato per questo dispositivo.",
+      "installDatePlaceholder": "Seleziona una data",
+      "identityLocked": "Nome ed editore identificano il software stesso. Per modificarli, rimuovi questa voce e aggiungi il titolo corretto.",
+      "categoryLabel": "Categoria",
+      "categoryTenantWide": "La categoria appartiene al software stesso: modificarla vale per tutti i dispositivi con questo software.",
+      "categories": {
+        "none": "Senza categoria",
+        "communication": "Comunicazione",
+        "creative": "Creatività",
+        "runtime": "Ambiente di esecuzione",
+        "driver": "Driver di dispositivo"
+      },
+      "errors": {
+        "nameRequired": "È richiesto un nome software.",
+        "nameUnsupported": "Un nome software deve contenere lettere A-Z, cifre, '.', '+' o '-'.",
+        "saveFailed": "Non è stato possibile salvare questa voce software."
+      }
+    },
+    "remove": {
+      "title": "Rimuovi software",
+      "message": "{{name}} sarà contrassegnato come disinstallato su questo dispositivo. La cronologia di installazione viene conservata."
+    },
+    "success": {
+      "added": "Software aggiunto",
+      "updated": "Software aggiornato",
+      "removed": "Software contrassegnato come disinstallato"
+    },
+    "errors": {
+      "removeFailed": "Non è stato possibile contrassegnare questo software come disinstallato.",
+      "softwareNotFound": "Questa voce software non esiste più. Aggiornare la pagina e riprovare.",
+      "updateDenied": "Non si dispone dell'autorizzazione per modificare il software di questo dispositivo."
     }
   },
   "alerts": {
@@ -2510,5 +2555,104 @@
     "createPrint": "Crea e stampa la coppia",
     "modePrint": "Stampa nuove etichette",
     "modeResume": "Riprendi da un'etichetta"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contatto",
+      "user": "Utente",
+      "location": "Sede",
+      "asset": "Asset",
+      "client": "Cliente"
+    },
+    "acceptance": {
+      "pending": "Accettazione in attesa",
+      "accepted": "Accettato",
+      "declined": "Rifiutato",
+      "notRequired": "Non richiesta"
+    },
+    "sources": {
+      "manual": "Manuale",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Pacchetto",
+      "import": "Importazione",
+      "merge": "Unione",
+      "system": "Sistema",
+      "request": "Richiesta",
+      "receiving": "Ricezione",
+      "delivery": "Consegna",
+      "staging": "Allestimento"
+    },
+    "actions": {
+      "checkOut": "Assegna in uscita",
+      "checkIn": "Riconsegna"
+    },
+    "badges": {
+      "overdue": "Scaduto"
+    },
+    "states": {
+      "open": "Aperto"
+    },
+    "holderRow": {
+      "heldBy": "In uso a",
+      "available": "Disponibile",
+      "dueDate": "Scadenza {{date}}"
+    },
+    "checkOut": {
+      "title": "Assegna asset in uscita",
+      "holderKindLabel": "Assegna a",
+      "expectedCheckinLabel": "Data di riconsegna prevista",
+      "noteLabel": "Nota",
+      "submit": "Assegna in uscita",
+      "submitting": "Assegnazione in corso...",
+      "success": "Asset assegnato in uscita",
+      "emptyAssets": "Nessun altro asset disponibile per questo cliente",
+      "placeholders": {
+        "selectUser": "Seleziona un utente",
+        "selectLocation": "Seleziona una sede",
+        "selectAsset": "Seleziona un asset",
+        "searchAssets": "Cerca asset del cliente...",
+        "expectedCheckin": "Data di rientro facoltativa",
+        "note": "Nota di consegna facoltativa"
+      },
+      "errors": {
+        "holderRequired": "Seleziona un assegnatario prima di procedere.",
+        "failed": "Impossibile assegnare l’asset in uscita."
+      }
+    },
+    "checkIn": {
+      "title": "Riconsegna asset",
+      "checkingInFrom": "Riconsegna da:",
+      "statusLabel": "Stato dopo la riconsegna",
+      "locationLabel": "Sede di rientro (facoltativa)",
+      "keepCurrentLocation": "Mantieni sede attuale",
+      "noteLabel": "Nota sulle condizioni",
+      "submit": "Riconsegna",
+      "submitting": "Riconsegna in corso...",
+      "success": "Asset riconsegnato",
+      "placeholders": {
+        "note": "Nota facoltativa sulle condizioni o sul rientro"
+      },
+      "errors": {
+        "failed": "Impossibile riconsegnare l’asset."
+      }
+    },
+    "panel": {
+      "title": "Assegnazioni",
+      "empty": "Nessuna assegnazione registrata per questo asset.",
+      "loadError": "Impossibile caricare la cronologia delle assegnazioni.",
+      "showAll": "Mostra tutte ({{count}})",
+      "showLess": "Mostra meno",
+      "byActor": "da {{name}}",
+      "outNotePrefix": "Uscita:",
+      "inNotePrefix": "Rientro:",
+      "columns": {
+        "holder": "Assegnatario",
+        "checkedOut": "Assegnato",
+        "due": "Riconsegna prevista",
+        "checkedIn": "Riconsegnato",
+        "details": "Dettagli"
+      }
+    }
   }
 }

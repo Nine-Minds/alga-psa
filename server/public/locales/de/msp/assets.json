@@ -1762,7 +1762,8 @@
       "name": "Name",
       "version": "Version",
       "publisher": "Herausgeber",
-      "installDate": "Installationsdatum"
+      "installDate": "Installationsdatum",
+      "actions": "Aktionen"
     },
     "empty": "Es wurde keine Software gefunden, die Ihrer Suche entspricht.",
     "noInventory": "Für dieses Gerät wurde noch kein Softwareinventar erfasst.",
@@ -1770,6 +1771,50 @@
     "totalItems": "Gesamtzahl der Artikel: {{count}}",
     "values": {
       "unknown": "Unbekannt"
+    },
+    "actions": {
+      "add": "Software hinzufügen",
+      "edit": "Bearbeiten",
+      "remove": "Entfernen"
+    },
+    "rmmNotice": "Die Softwareliste dieses Geräts wird von seinem RMM synchronisiert. Manuelle Änderungen können bei der nächsten Synchronisierung ersetzt werden.",
+    "dialog": {
+      "addTitle": "Software hinzufügen",
+      "editTitle": "Software bearbeiten",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "clear": "Leeren",
+      "clearHint": "Ein leeres Feld löscht den gespeicherten Wert für dieses Gerät.",
+      "installDatePlaceholder": "Datum auswählen",
+      "identityLocked": "Name und Herausgeber identifizieren die Software selbst. Um sie zu ändern, entfernen Sie diesen Eintrag und fügen Sie den richtigen Titel hinzu.",
+      "categoryLabel": "Kategorie",
+      "categoryTenantWide": "Die Kategorie gehört zur Software selbst: Eine Änderung gilt für jedes Gerät mit dieser Software.",
+      "categories": {
+        "none": "Ohne Kategorie",
+        "communication": "Kommunikation",
+        "creative": "Kreativ",
+        "runtime": "Laufzeitumgebung",
+        "driver": "Treiber"
+      },
+      "errors": {
+        "nameRequired": "Ein Softwarename ist erforderlich.",
+        "nameUnsupported": "Ein Softwarename muss Buchstaben A-Z, Ziffern, '.', '+' oder '-' enthalten.",
+        "saveFailed": "Dieser Softwareeintrag konnte nicht gespeichert werden."
+      }
+    },
+    "remove": {
+      "title": "Software entfernen",
+      "message": "{{name}} wird auf diesem Gerät als deinstalliert markiert. Der Installationsverlauf bleibt erhalten."
+    },
+    "success": {
+      "added": "Software hinzugefügt",
+      "updated": "Software aktualisiert",
+      "removed": "Software als deinstalliert markiert"
+    },
+    "errors": {
+      "removeFailed": "Diese Software konnte nicht als deinstalliert markiert werden.",
+      "softwareNotFound": "Dieser Softwareeintrag existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "updateDenied": "Sie haben keine Berechtigung, die Software dieses Geräts zu ändern."
     }
   },
   "alerts": {
@@ -2510,5 +2555,104 @@
     "createPrint": "Erstellen und Etikettenpaar drucken",
     "modePrint": "Neue Etiketten drucken",
     "modeResume": "Über Etikett fortsetzen"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Kontakt",
+      "user": "Benutzer",
+      "location": "Standort",
+      "asset": "Asset",
+      "client": "Kunde"
+    },
+    "acceptance": {
+      "pending": "Annahme ausstehend",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt",
+      "notRequired": "Nicht erforderlich"
+    },
+    "sources": {
+      "manual": "Manuell",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Paket",
+      "import": "Datenimport",
+      "merge": "Zusammenführung",
+      "system": "System",
+      "request": "Anfrage",
+      "receiving": "Wareneingang",
+      "delivery": "Lieferung",
+      "staging": "Bereitstellung"
+    },
+    "actions": {
+      "checkOut": "Ausgeben",
+      "checkIn": "Zurücknehmen"
+    },
+    "badges": {
+      "overdue": "Überfällig"
+    },
+    "states": {
+      "open": "Offen"
+    },
+    "holderRow": {
+      "heldBy": "Ausgegeben an",
+      "available": "Verfügbar",
+      "dueDate": "Fällig am {{date}}"
+    },
+    "checkOut": {
+      "title": "Asset ausgeben",
+      "holderKindLabel": "Ausgeben an",
+      "expectedCheckinLabel": "Erwartetes Rückgabedatum",
+      "noteLabel": "Notiz",
+      "submit": "Ausgeben",
+      "submitting": "Wird ausgegeben...",
+      "success": "Asset ausgegeben",
+      "emptyAssets": "Keine weiteren Assets für diesen Kunden verfügbar",
+      "placeholders": {
+        "selectUser": "Benutzer auswählen",
+        "selectLocation": "Standort auswählen",
+        "selectAsset": "Asset auswählen",
+        "searchAssets": "Kunden-Assets suchen...",
+        "expectedCheckin": "Optionales Rückgabedatum",
+        "note": "Optionale Ausgabenotiz"
+      },
+      "errors": {
+        "holderRequired": "Bitte wählen Sie vor der Ausgabe einen Empfänger aus.",
+        "failed": "Asset konnte nicht ausgegeben werden."
+      }
+    },
+    "checkIn": {
+      "title": "Asset zurücknehmen",
+      "checkingInFrom": "Rücknahme von:",
+      "statusLabel": "Status nach Rücknahme",
+      "locationLabel": "Rückgabestandort (optional)",
+      "keepCurrentLocation": "Aktuellen Standort beibehalten",
+      "noteLabel": "Zustandsnotiz",
+      "submit": "Zurücknehmen",
+      "submitting": "Wird zurückgenommen...",
+      "success": "Asset zurückgenommen",
+      "placeholders": {
+        "note": "Optionale Zustands- oder Rückgabenotiz"
+      },
+      "errors": {
+        "failed": "Asset konnte nicht zurückgenommen werden."
+      }
+    },
+    "panel": {
+      "title": "Ausgaben",
+      "empty": "Für dieses Asset wurden noch keine Ausgaben erfasst.",
+      "loadError": "Ausgabeverlauf konnte nicht geladen werden.",
+      "showAll": "Alle anzeigen ({{count}})",
+      "showLess": "Weniger anzeigen",
+      "byActor": "von {{name}}",
+      "outNotePrefix": "Aus:",
+      "inNotePrefix": "Ein:",
+      "columns": {
+        "holder": "Empfänger",
+        "checkedOut": "Ausgegeben",
+        "due": "Erwartete Rückgabe",
+        "checkedIn": "Zurückgenommen",
+        "details": "Details"
+      }
+    }
   }
 }

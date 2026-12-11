@@ -91,6 +91,26 @@ describe('getTelephonyProviderAvailability', () => {
     })).resolves.toEqual({ enabled: true, reason: 'enabled' });
   });
 
+  it('T011: returns tier_required for a yeastar tenant below pro', async () => {
+    await expect(getTelephonyProviderAvailability('yeastar', {
+      isEnterpriseEdition: true,
+      tenantId: 'tenant-1',
+      resolveTier: async () => 'solo',
+    })).resolves.toEqual({
+      enabled: false,
+      reason: 'tier_required',
+      message: TELEPHONY_AVAILABILITY_MESSAGES.tier_required,
+    });
+  });
+
+  it('T011: enables yeastar for a pro tenant on EE', async () => {
+    await expect(getTelephonyProviderAvailability('yeastar', {
+      isEnterpriseEdition: true,
+      tenantId: 'tenant-1',
+      resolveTier: async () => 'pro',
+    })).resolves.toEqual({ enabled: true, reason: 'enabled' });
+  });
+
   it('adds no tier checks for teams-phone even on a solo tenant', async () => {
     const resolveTier = vi.fn(async () => 'solo' as const);
     await expect(getTelephonyProviderAvailability('teams-phone', {

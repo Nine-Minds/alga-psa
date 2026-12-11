@@ -1762,7 +1762,8 @@
       "name": "Nome",
       "version": "Versão",
       "publisher": "Editor",
-      "installDate": "Data de instalação"
+      "installDate": "Data de instalação",
+      "actions": "Ações"
     },
     "empty": "Nenhum software encontrado que corresponda à sua pesquisa.",
     "noInventory": "Ainda não foi coletado inventário de software para este dispositivo.",
@@ -1770,6 +1771,50 @@
     "totalItems": "Total de itens: {{count}}",
     "values": {
       "unknown": "Desconhecido"
+    },
+    "actions": {
+      "add": "Adicionar software",
+      "edit": "Editar",
+      "remove": "Remover"
+    },
+    "rmmNotice": "A lista de software deste dispositivo é sincronizada pelo RMM dele. Alterações manuais podem ser substituídas na próxima sincronização.",
+    "dialog": {
+      "addTitle": "Adicionar software",
+      "editTitle": "Editar software",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "clear": "Limpar",
+      "clearHint": "Um campo vazio limpa o valor armazenado para este dispositivo.",
+      "installDatePlaceholder": "Selecione uma data",
+      "identityLocked": "Nome e editor identificam o próprio software. Para alterá-los, remova esta entrada e adicione o título correto.",
+      "categoryLabel": "Categoria",
+      "categoryTenantWide": "A categoria pertence ao próprio software: alterá-la se aplica a todos os dispositivos com este software.",
+      "categories": {
+        "none": "Sem categoria",
+        "communication": "Comunicação",
+        "creative": "Criação",
+        "runtime": "Ambiente de execução",
+        "driver": "Driver de dispositivo"
+      },
+      "errors": {
+        "nameRequired": "É necessário informar um nome de software.",
+        "nameUnsupported": "Um nome de software deve conter letras A-Z, dígitos, '.', '+' ou '-'.",
+        "saveFailed": "Não foi possível salvar esta entrada de software."
+      }
+    },
+    "remove": {
+      "title": "Remover software",
+      "message": "{{name}} será marcado como desinstalado neste dispositivo. O histórico de instalação é mantido."
+    },
+    "success": {
+      "added": "Software adicionado",
+      "updated": "Software atualizado",
+      "removed": "Software marcado como desinstalado"
+    },
+    "errors": {
+      "removeFailed": "Não foi possível marcar este software como desinstalado.",
+      "softwareNotFound": "Esta entrada de software já não existe. Atualize a página e tente novamente.",
+      "updateDenied": "Não tem permissão para alterar o software deste dispositivo."
     }
   },
   "alerts": {
@@ -2510,5 +2555,104 @@
     "createPrint": "Criar e imprimir o par",
     "modePrint": "Imprimir novas etiquetas",
     "modeResume": "Retomar a partir da etiqueta"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contato",
+      "user": "Usuário",
+      "location": "Local",
+      "asset": "Ativo",
+      "client": "Cliente"
+    },
+    "acceptance": {
+      "pending": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado",
+      "notRequired": "Não exigido"
+    },
+    "sources": {
+      "manual": "Manual",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Pacote",
+      "import": "Importação",
+      "merge": "Mesclagem",
+      "system": "Sistema",
+      "request": "Solicitação",
+      "receiving": "Recebimento",
+      "delivery": "Entrega",
+      "staging": "Preparação"
+    },
+    "actions": {
+      "checkOut": "Entregar",
+      "checkIn": "Devolver"
+    },
+    "badges": {
+      "overdue": "Em atraso"
+    },
+    "states": {
+      "open": "Em aberto"
+    },
+    "holderRow": {
+      "heldBy": "Com",
+      "available": "Disponível",
+      "dueDate": "Previsto {{date}}"
+    },
+    "checkOut": {
+      "title": "Entregar ativo",
+      "holderKindLabel": "Entregar para",
+      "expectedCheckinLabel": "Data prevista de devolução",
+      "noteLabel": "Observação",
+      "submit": "Entregar",
+      "submitting": "Entregando...",
+      "success": "Ativo entregue",
+      "emptyAssets": "Nenhum outro ativo disponível para este cliente",
+      "placeholders": {
+        "selectUser": "Selecione um usuário",
+        "selectLocation": "Selecione um local",
+        "selectAsset": "Selecione um ativo",
+        "searchAssets": "Buscar ativos do cliente...",
+        "expectedCheckin": "Data de devolução opcional",
+        "note": "Observação de entrega opcional"
+      },
+      "errors": {
+        "holderRequired": "Selecione um responsável antes de entregar.",
+        "failed": "Falha ao entregar o ativo."
+      }
+    },
+    "checkIn": {
+      "title": "Devolver ativo",
+      "checkingInFrom": "Devolução de:",
+      "statusLabel": "Status após devolução",
+      "locationLabel": "Local de devolução (opcional)",
+      "keepCurrentLocation": "Manter local atual",
+      "noteLabel": "Nota de condição",
+      "submit": "Devolver",
+      "submitting": "Devolvendo...",
+      "success": "Ativo devolvido",
+      "placeholders": {
+        "note": "Nota opcional de condição ou devolução"
+      },
+      "errors": {
+        "failed": "Falha ao devolver o ativo."
+      }
+    },
+    "panel": {
+      "title": "Entregas",
+      "empty": "Nenhuma entrega registrada para este ativo ainda.",
+      "loadError": "Não foi possível carregar o histórico de entregas.",
+      "showAll": "Mostrar tudo ({{count}})",
+      "showLess": "Mostrar menos",
+      "byActor": "por {{name}}",
+      "outNotePrefix": "Saída:",
+      "inNotePrefix": "Devolução:",
+      "columns": {
+        "holder": "Responsável",
+        "checkedOut": "Entregue",
+        "due": "Devolução prevista",
+        "checkedIn": "Devolvido",
+        "details": "Detalhes"
+      }
+    }
   }
 }

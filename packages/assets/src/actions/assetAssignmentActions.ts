@@ -164,6 +164,10 @@ export const assignAssetContact = withAuth(async (
         ...(note ? { note } : {}),
       });
 
+      const assetRow = await table(trx, tenant, 'assets')
+        .where({ asset_id: assetId })
+        .first<{ client_id?: string | null }>('client_id');
+
       const contact = contactId
         ? await table(trx, tenant, 'contacts')
             .where({ contact_name_id: contactId })
@@ -173,6 +177,7 @@ export const assignAssetContact = withAuth(async (
       return {
         changed: applied.changed,
         previousContactId: applied.previousContactId,
+        clientId: assetRow?.client_id ?? null,
         contact_name_id: contactId,
         contact_name: contact?.full_name ?? null,
       };
@@ -185,6 +190,7 @@ export const assignAssetContact = withAuth(async (
         before: { contact_name_id: result.previousContactId },
         after: { contact_name_id: contactId },
         updatedPaths: ['contact_name_id'],
+        clientId: result.clientId,
         actorUserId: user.user_id,
       });
     }

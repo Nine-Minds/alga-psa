@@ -1762,7 +1762,8 @@
       "name": "Naam",
       "version": "Versie",
       "publisher": "Uitgever",
-      "installDate": "Installatiedatum"
+      "installDate": "Installatiedatum",
+      "actions": "Acties"
     },
     "empty": "Er is geen software gevonden die voldoet aan uw zoekopdracht.",
     "noInventory": "Voor dit apparaat is nog geen software-inventaris verzameld.",
@@ -1770,6 +1771,50 @@
     "totalItems": "Totaal aantal artikelen: {{count}}",
     "values": {
       "unknown": "Onbekend"
+    },
+    "actions": {
+      "add": "Software toevoegen",
+      "edit": "Bewerken",
+      "remove": "Verwijderen"
+    },
+    "rmmNotice": "De softwarelijst van dit apparaat wordt vanuit de RMM gesynchroniseerd. Handmatige wijzigingen kunnen bij de volgende synchronisatie worden vervangen.",
+    "dialog": {
+      "addTitle": "Software toevoegen",
+      "editTitle": "Software bewerken",
+      "cancel": "Annuleren",
+      "save": "Opslaan",
+      "clear": "Wissen",
+      "clearHint": "Een leeg veld wist de opgeslagen waarde voor dit apparaat.",
+      "installDatePlaceholder": "Selecteer een datum",
+      "identityLocked": "Naam en uitgever identificeren de software zelf. Verwijder deze vermelding en voeg de juiste titel toe om ze te wijzigen.",
+      "categoryLabel": "Categorie",
+      "categoryTenantWide": "De categorie hoort bij de software zelf: een wijziging geldt voor elk apparaat met deze software.",
+      "categories": {
+        "none": "Zonder categorie",
+        "communication": "Communicatie",
+        "creative": "Creatief",
+        "runtime": "Runtime-omgeving",
+        "driver": "Stuurprogramma"
+      },
+      "errors": {
+        "nameRequired": "Een softwarenaam is verplicht.",
+        "nameUnsupported": "Een softwarenaam moet letters A-Z, cijfers, '.', '+' of '-' bevatten.",
+        "saveFailed": "Deze softwarevermelding kon niet worden opgeslagen."
+      }
+    },
+    "remove": {
+      "title": "Software verwijderen",
+      "message": "{{name}} wordt op dit apparaat als verwijderd gemarkeerd. De installatiegeschiedenis blijft bewaard."
+    },
+    "success": {
+      "added": "Software toegevoegd",
+      "updated": "Software bijgewerkt",
+      "removed": "Software als verwijderd gemarkeerd"
+    },
+    "errors": {
+      "removeFailed": "Deze software kon niet als verwijderd worden gemarkeerd.",
+      "softwareNotFound": "Deze softwarevermelding bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
+      "updateDenied": "U hebt geen rechten om de software van dit apparaat te wijzigen."
     }
   },
   "alerts": {
@@ -2510,5 +2555,104 @@
     "createPrint": "Aanmaken en paar afdrukken",
     "modePrint": "Nieuwe labels afdrukken",
     "modeResume": "Hervatten vanaf label"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contact",
+      "user": "Gebruiker",
+      "location": "Locatie",
+      "asset": "Asset",
+      "client": "Klant"
+    },
+    "acceptance": {
+      "pending": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd",
+      "notRequired": "Niet vereist"
+    },
+    "sources": {
+      "manual": "Handmatig",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Bundel",
+      "import": "Importeren",
+      "merge": "Samenvoeging",
+      "system": "Systeem",
+      "request": "Aanvraag",
+      "receiving": "Ontvangst",
+      "delivery": "Levering",
+      "staging": "Voorbereiding"
+    },
+    "actions": {
+      "checkOut": "Uitgeven",
+      "checkIn": "Innemen"
+    },
+    "badges": {
+      "overdue": "Verlopen"
+    },
+    "states": {
+      "open": "Open"
+    },
+    "holderRow": {
+      "heldBy": "In bezit van",
+      "available": "Beschikbaar",
+      "dueDate": "Vervalt {{date}}"
+    },
+    "checkOut": {
+      "title": "Asset uitgeven",
+      "holderKindLabel": "Uitgeven aan",
+      "expectedCheckinLabel": "Verwachte retourdatum",
+      "noteLabel": "Notitie",
+      "submit": "Uitgeven",
+      "submitting": "Bezig met uitgeven...",
+      "success": "Asset uitgegeven",
+      "emptyAssets": "Geen andere assets beschikbaar voor deze klant",
+      "placeholders": {
+        "selectUser": "Selecteer een gebruiker",
+        "selectLocation": "Selecteer een locatie",
+        "selectAsset": "Selecteer een asset",
+        "searchAssets": "Zoek klantassets...",
+        "expectedCheckin": "Optionele retourdatum",
+        "note": "Optionele uitgiftenotitie"
+      },
+      "errors": {
+        "holderRequired": "Selecteer een ontvanger voordat u uitgeeft.",
+        "failed": "Kan asset niet uitgeven."
+      }
+    },
+    "checkIn": {
+      "title": "Asset innemen",
+      "checkingInFrom": "Innemen van:",
+      "statusLabel": "Status na inname",
+      "locationLabel": "Retourlocatie (optioneel)",
+      "keepCurrentLocation": "Huidige locatie behouden",
+      "noteLabel": "Staatnotitie",
+      "submit": "Innemen",
+      "submitting": "Bezig met innemen...",
+      "success": "Asset ingenomen",
+      "placeholders": {
+        "note": "Optionele staat- of retournotitie"
+      },
+      "errors": {
+        "failed": "Kan asset niet innemen."
+      }
+    },
+    "panel": {
+      "title": "Uitgiften",
+      "empty": "Nog geen uitgiften geregistreerd voor dit asset.",
+      "loadError": "Kan uitgiftegeschiedenis niet laden.",
+      "showAll": "Alles tonen ({{count}})",
+      "showLess": "Minder tonen",
+      "byActor": "door {{name}}",
+      "outNotePrefix": "Uit:",
+      "inNotePrefix": "Retour:",
+      "columns": {
+        "holder": "Ontvanger",
+        "checkedOut": "Uitgegeven",
+        "due": "Verwachte retour",
+        "checkedIn": "Ingenomen",
+        "details": "Details"
+      }
+    }
   }
 }

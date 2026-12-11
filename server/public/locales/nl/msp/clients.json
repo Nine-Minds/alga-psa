@@ -331,7 +331,8 @@
       "retry": "Opnieuw proberen"
     },
     "audits": "Audits",
-    "submitServiceRequest": "Serviceaanvraag indienen"
+    "submitServiceRequest": "Serviceaanvraag indienen",
+    "editDetails": "Details bewerken"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Accountmanager",
       "additionalInfo": "Aanvullende informatie",
+      "clientName": "Klantnaam",
       "clientSince": "Klant sinds",
       "defaultContact": "Standaardcontact",
       "edit": "Bewerken",
