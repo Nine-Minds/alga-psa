@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import { verifyYeastarSignature } from '@alga-psa/ee-yeastar/lib/signature';
@@ -303,5 +305,22 @@ describe('Yeastar emulator — Webhook Event Push', () => {
     await seed('pbx-app', APP);
     const refused = await action('send-test-event');
     expect(refused.error ?? refused.message ?? JSON.stringify(refused)).toMatch(/configure/i);
+  });
+});
+
+describe('Yeastar emulator registration', () => {
+  it('T010: build-image.sh, compose.yml and the README register yeastar on 4110', () => {
+    // The suite depends on this package, so leaving it out of build-image.sh
+    // breaks the container the README tells people to run; and the README is
+    // the only place that names YEASTAR_EMULATOR_MODE and the port together.
+    const dir = path.resolve(__dirname, '..', '..');
+    const buildImage = fs.readFileSync(path.join(dir, 'build-image.sh'), 'utf8');
+    const compose = fs.readFileSync(path.join(dir, 'compose.yml'), 'utf8');
+    const readme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8');
+    expect(buildImage).toMatch(/PACKAGES=\([^)]*\byeastar\b/);
+    expect(compose).toContain('4110:4110');
+    expect(readme).toContain('@alga-psa/emulator-yeastar');
+    expect(readme).toContain('4110');
+    expect(readme).toContain('YEASTAR_EMULATOR_MODE=true');
   });
 });
