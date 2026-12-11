@@ -26524,6 +26524,17 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string"
         }
+      },
+      {
+        "name": "client_id",
+        "in": "query",
+        "required": false,
+        "description": "Only articles restricted to this client.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only articles restricted to this client."
+        }
       }
     ],
     "responseBodySchema": {
@@ -26657,6 +26668,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "blocknote"
           ],
           "description": "Defaults to markdown."
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "restricted"
+          ],
+          "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+        },
+        "client_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Clients a restricted article is visible to; must belong to the tenant."
         }
       },
       "required": [
@@ -26959,6 +26986,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "published",
             "archived"
           ]
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "restricted"
+          ],
+          "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+        },
+        "client_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Replaces the restricted article's clients. Omitted leaves them as they are."
         }
       }
     },
