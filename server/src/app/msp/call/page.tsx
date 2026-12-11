@@ -17,6 +17,7 @@ import { normalizeToE164 } from '@alga-psa/telephony/lib/phoneNumbers';
 import {
   parseQuickCallDirection,
   parseQuickCallNumber,
+  parseQuickCallRingAt,
   quickCallClaimsOnOpen,
 } from '@alga-psa/telephony/lib/quickCallRoute';
 import {
@@ -59,6 +60,11 @@ export default async function QuickCallPage({
   const direction = parseQuickCallDirection(first(params.direction));
   const callId = first(params.callId);
   const provider = first(params.provider);
+  // The call's ring time, when whoever opened the link knows it (the card
+  // always does). It is what matches the claim to the journaled call, so a
+  // screen opened well into the conversation still suppresses the automatic
+  // ticket; a missing or absurd value falls back to "now" at claim time.
+  const ringAt = parseQuickCallRingAt(first(params.ringAt));
 
   const session = await getSession();
   const user = session?.user;
@@ -139,6 +145,7 @@ export default async function QuickCallPage({
         callId={callId}
         provider={provider}
         direction={direction}
+        ringAt={ringAt}
         candidates={candidates}
         ambiguous={match.status === 'ambiguous'}
         restricted={
@@ -169,6 +176,7 @@ export default async function QuickCallPage({
         number: parsed.number,
         numberE164,
         direction,
+        ringAt,
         callerName: contact?.name ?? null,
         clientId: client.id,
         clientName: client.name,

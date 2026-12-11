@@ -74,6 +74,32 @@ describe('/msp/call', () => {
     expect(mountEffect).toContain('void ensureClaim();');
   });
 
+  it('carries the call’s ring time, not the moment the screen opened', () => {
+    // A claim is matched to its journaled call by number *and* ring time for
+    // every provider whose ledger id differs from the card's (3CX hashes the
+    // finished call; the softphone link has no provider at all). Stamping the
+    // claim with "now" turned that tolerance into a five-minute deadline for
+    // the technician — after which the automatic ticket was minted too and one
+    // call ended with two tickets.
+    const cardSource = fs.readFileSync(
+      path.join(repoRoot, 'server/src/components/layout/IncomingCallProvider.tsx'),
+      'utf8',
+    );
+    const pickerSource = fs.readFileSync(
+      path.join(repoRoot, 'server/src/components/telephony/QuickCallPartyPicker.tsx'),
+      'utf8',
+    );
+    expect(cardSource).toContain('ringAt: entry.receivedAt,');
+    expect(routeSource).toContain('parseQuickCallRingAt(first(params.ringAt))');
+    expect(routeSource).toContain('ringAt,');
+    // Picking a caller re-opens the same link, which must not lose it.
+    expect(pickerSource).toContain('ringAt,');
+    expect(routeSource).toContain('ringAt={ringAt}');
+    // And the claim is opened with it — falling back to the card's own stored
+    // ring time for a link that arrived without one.
+    expect(formSource).toContain('ringAt: prefill.ringAt ?? cardRingAt.current,');
+  });
+
   it('refuses to name a caller the technician may not see', () => {
     // Who the screen is about — and the rule that a party out of the read
     // scope is not named at all — lives in resolveQuickCallParty, which has

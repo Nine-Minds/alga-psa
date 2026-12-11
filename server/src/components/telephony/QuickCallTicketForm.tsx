@@ -142,6 +142,10 @@ export function QuickCallTicketForm({
   const claimId = React.useRef<string | null>(null);
   const claiming = React.useRef<Promise<void> | null>(null);
   const claimTried = React.useRef(false);
+  // The ring time the card recorded, for a link that arrived without one: the
+  // claim is matched to the journaled call by it, so guessing "now" would stop
+  // suppressing the automatic ticket a few minutes into the call.
+  const cardRingAt = React.useRef<string | null>(null);
 
   const closedStatusId = statuses.find((status) => status.is_closed)?.status_id ?? null;
 
@@ -157,6 +161,7 @@ export function QuickCallTicketForm({
     );
     const card = stored.find((entry) => entry.call.callId === prefill.callId);
     if (!card) return;
+    cardRingAt.current = card.receivedAt;
     if (card.notes.trim()) {
       setDescription((current) => (current.trim() ? current : card.notes));
     }
@@ -231,7 +236,7 @@ export function QuickCallTicketForm({
         direction: prefill.direction ?? 'inbound',
         clientId: prefill.clientId ?? null,
         contactId: prefill.contactId ?? null,
-        ringAt: prefill.ringAt ?? null,
+        ringAt: prefill.ringAt ?? cardRingAt.current,
         source: prefill.callId ? 'card' : 'link',
       });
       claimId.current = result.claimId ?? null;
@@ -291,7 +296,7 @@ export function QuickCallTicketForm({
         callId: prefill.callId ?? null,
         numberE164: prefill.numberE164 ?? prefill.number ?? null,
         direction: prefill.direction ?? 'inbound',
-        ringAt: prefill.ringAt ?? null,
+        ringAt: prefill.ringAt ?? cardRingAt.current,
         clientId: prefill.clientId ?? '',
         contactId: prefill.contactId ?? null,
         title,
@@ -300,7 +305,9 @@ export function QuickCallTicketForm({
         statusId,
         priorityId,
         assignedTo,
-        // A step already done is not redone on a retry.
+        // A step already done is not redone on a retry: the minutes are
+        // dropped once logged, and the notes are not filed a second time.
+        completed,
         timeMinutes: minutes,
         timeServiceId: timeServiceId || null,
         closeStatusId: closing ? closedStatusId ?? null : null,

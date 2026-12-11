@@ -63,6 +63,11 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
           callId: entry.call.callId,
           provider: entry.call.provider ?? null,
           direction: 'inbound',
+          // The call's own ring time, not the moment this screen opened: the
+          // claim is matched to the journaled call by number *and* ring time
+          // for every provider whose ledger id differs from the card's, and a
+          // technician may click this ten minutes into the conversation.
+          ringAt: entry.receivedAt,
           contactId: entry.call.contact?.id ?? null,
           clientId: entry.call.client?.id ?? null,
           // This click is the technician saying they are writing this ticket,

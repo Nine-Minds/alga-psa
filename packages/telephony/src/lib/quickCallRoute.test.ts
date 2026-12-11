@@ -3,10 +3,13 @@ import {
   buildQuickCallHref,
   quickCallClaimsOnOpen,
   MAX_CALL_NUMBER_LENGTH,
+  MAX_RING_AT_SKEW_MS,
   parseQuickCallDirection,
   parseQuickCallNumber,
+  parseQuickCallRingAt,
   quickCallLinkTemplate,
 } from './quickCallRoute';
+import { STORED_CALL_MAX_AGE_MS } from './incomingCallCard';
 
 describe('parseQuickCallNumber', () => {
   it('takes a normal E.164 number', () => {
@@ -60,11 +63,47 @@ describe('parseQuickCallDirection', () => {
   });
 });
 
+describe('parseQuickCallRingAt', () => {
+  const now = Date.parse('2026-12-11T13:10:00.000Z');
+
+  it('keeps the call’s own ring time, minutes before the screen was opened', () => {
+    // The whole point: a claim opened at 13:10 for a call that started at
+    // 13:00 must carry 13:00, or number-and-window matching (3CX, the
+    // softphone link, any provider whose ledger id differs from the card's)
+    // stops finding the call.
+    expect(parseQuickCallRingAt('2026-12-11T13:00:00.000Z', now)).toBe('2026-12-11T13:00:00.000Z');
+  });
+
+  it('ignores anything that is not a time', () => {
+    expect(parseQuickCallRingAt(null, now)).toBeNull();
+    expect(parseQuickCallRingAt(undefined, now)).toBeNull();
+    expect(parseQuickCallRingAt('', now)).toBeNull();
+    expect(parseQuickCallRingAt('yesterday', now)).toBeNull();
+    expect(parseQuickCallRingAt('NaN', now)).toBeNull();
+  });
+
+  it('bounds it: clock skew ahead, a stored card’s lifetime behind', () => {
+    const ahead = (ms: number) => new Date(now + ms).toISOString();
+    expect(parseQuickCallRingAt(ahead(MAX_RING_AT_SKEW_MS - 1_000), now)).not.toBeNull();
+    expect(parseQuickCallRingAt(ahead(MAX_RING_AT_SKEW_MS + 1_000), now)).toBeNull();
+    expect(parseQuickCallRingAt(ahead(-(STORED_CALL_MAX_AGE_MS - 1_000)), now)).not.toBeNull();
+    expect(parseQuickCallRingAt(ahead(-(STORED_CALL_MAX_AGE_MS + 1_000)), now)).toBeNull();
+  });
+});
+
 describe('buildQuickCallHref', () => {
   it('encodes what it is given and nothing else', () => {
     expect(buildQuickCallHref({ number: '+15551234567', callId: 'c 1', provider: 'yeastar' }))
       .toBe('/msp/call?number=%2B15551234567&callId=c+1&provider=yeastar');
     expect(buildQuickCallHref()).toBe('/msp/call');
+  });
+
+  it('carries the ring time, which is what ties the claim to the call', () => {
+    const href = buildQuickCallHref({ number: '+15551234567', ringAt: '2026-12-11T13:00:00.000Z' });
+    const params = new URL(`https://example.test${href}`).searchParams;
+    expect(params.get('ringAt')).toBe('2026-12-11T13:00:00.000Z');
+    expect(parseQuickCallRingAt(params.get('ringAt'), Date.parse('2026-12-11T13:07:00.000Z')))
+      .toBe('2026-12-11T13:00:00.000Z');
   });
 });
 

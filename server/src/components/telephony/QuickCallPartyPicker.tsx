@@ -34,6 +34,7 @@ export function QuickCallPartyPicker({
   callId,
   provider,
   direction,
+  ringAt,
   candidates,
   ambiguous,
   restricted,
@@ -43,6 +44,8 @@ export function QuickCallPartyPicker({
   callId: string | null;
   provider: string | null;
   direction: 'inbound' | 'outbound';
+  /** The call's ring time, carried on so the pick still claims *this* call. */
+  ringAt?: string | null;
   candidates: IncomingCallCandidate[];
   ambiguous: boolean;
   restricted: boolean;
@@ -60,6 +63,7 @@ export function QuickCallPartyPicker({
         callId,
         provider,
         direction,
+        ringAt,
         contactId: party.contactId ?? null,
         clientId: party.clientId ?? null,
         // Picking the caller is the technician taking this call on, so the

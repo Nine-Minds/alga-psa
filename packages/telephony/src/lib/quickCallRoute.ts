@@ -7,10 +7,15 @@
  * resolves and prefills, and nothing is created until the technician saves.
  */
 
+import { STORED_CALL_MAX_AGE_MS } from './incomingCallCard';
+
 export const QUICK_CALL_PATH = '/msp/call';
 
 /** A phone number longer than this is not a phone number; it is an attack or a mistake. */
 export const MAX_CALL_NUMBER_LENGTH = 40;
+
+/** A ring time this far ahead of now is clock skew; further is nonsense. */
+export const MAX_RING_AT_SKEW_MS = 5 * 60_000;
 
 export type QuickCallDirection = 'inbound' | 'outbound';
 
@@ -66,6 +71,35 @@ export function parseQuickCallDirection(raw: string | null | undefined): QuickCa
   return raw === 'outbound' ? 'outbound' : 'inbound';
 }
 
+/**
+ * When the call this screen is about started ringing.
+ *
+ * This is the one piece of the call the claim cannot do without. Most phone
+ * systems journal a finished call under an id no ring-time event could know
+ * (3CX hashes it; a softphone link has no provider at all), so the claim is
+ * matched to the call by number *and* ring time — and a ring time of "whenever
+ * the technician got round to opening this screen" would turn that window into
+ * a deadline. The card therefore passes the call's own ring time, and this
+ * reads it back.
+ *
+ * Bounded on both sides: no further in the past than a stored card can live,
+ * and no further ahead than clock skew explains. Anything else is ignored, and
+ * the claim falls back to "now" as it always did.
+ */
+export function parseQuickCallRingAt(
+  raw: string | null | undefined,
+  now: number = Date.now(),
+): string | null {
+  if (raw === null || raw === undefined) return null;
+  const value = String(raw).trim();
+  if (value === '') return null;
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  if (parsed > now + MAX_RING_AT_SKEW_MS) return null;
+  if (parsed < now - STORED_CALL_MAX_AGE_MS) return null;
+  return new Date(parsed).toISOString();
+}
+
 export interface BuildQuickCallHrefInput {
   number?: string | null;
   callId?: string | null;
@@ -73,6 +107,8 @@ export interface BuildQuickCallHrefInput {
   direction?: QuickCallDirection | null;
   contactId?: string | null;
   clientId?: string | null;
+  /** The call's ring time, so the claim it opens is matched to *this* call. */
+  ringAt?: string | null;
   /**
    * Set when the technician asked for this screen (the card's "New ticket"),
    * which claims the call at once. A link a phone system opens never carries
@@ -87,6 +123,7 @@ export function buildQuickCallHref(input: BuildQuickCallHrefInput = {}): string 
   if (input.callId) params.set('callId', input.callId);
   if (input.provider) params.set('provider', input.provider);
   if (input.direction) params.set('direction', input.direction);
+  if (input.ringAt) params.set('ringAt', input.ringAt);
   if (input.contactId) params.set('contactId', input.contactId);
   if (input.clientId) params.set('clientId', input.clientId);
   if (input.claim) params.set('claim', '1');

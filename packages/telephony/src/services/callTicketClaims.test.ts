@@ -6,6 +6,7 @@ import {
   MANUAL_CALL_PROVIDER,
   type CallTicketClaimRow,
 } from './callTicketClaims';
+import { buildQuickCallHref, parseQuickCallRingAt } from '../lib/quickCallRoute';
 
 /**
  * Which claim belongs to which call (#alga-2026-0003510).
@@ -84,6 +85,36 @@ describe('claimMatchesCall', () => {
   it('needs a number and a start time to match on the number', () => {
     expect(claimMatchesCall(claim({ phone_number_e164: null }), call)).toBeNull();
     expect(claimMatchesCall(claim(), { ...call, startedAt: null })).toBeNull();
+  });
+
+  it('still matches when the technician opened the screen long into the call', () => {
+    // The window is clock-skew tolerance between the claim's ring time and the
+    // call's start — not a deadline for the technician. The quick screen is
+    // routinely opened minutes in (or from the wrap-up card after hangup), so
+    // what it must carry is the call's ring time, through the link the card
+    // builds. Taking "now" instead is what silently stopped suppression after
+    // five minutes and minted a second ticket for one call.
+    const href = buildQuickCallHref({
+      number: '+15551234567',
+      ringAt,
+      claim: true,
+    });
+    const openedAt = Date.parse(ringAt) + 7 * 60_000;
+    const carried = parseQuickCallRingAt(
+      new URL(`https://example.test${href}`).searchParams.get('ringAt'),
+      openedAt,
+    );
+    expect(carried).toBe(ringAt);
+    expect(claimMatchesCall(claim({ ring_at: carried, created_at: new Date(openedAt).toISOString() }), call))
+      .toBe('number');
+
+    // What the old path stored — the moment the screen opened — finds nothing.
+    expect(
+      claimMatchesCall(
+        claim({ ring_at: new Date(openedAt).toISOString(), created_at: new Date(openedAt).toISOString() }),
+        call,
+      ),
+    ).toBeNull();
   });
 });
 
