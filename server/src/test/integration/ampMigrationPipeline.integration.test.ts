@@ -617,6 +617,7 @@ describe('AMP migration pipeline integration', () => {
       assets: 1,
       products: 0,
       vendor_products: 0,
+      checkouts: 0,
     });
     expect(await stagedCountsByEntity(fixture.tenantId, migrationJobId)).toEqual({
       organizations: 1,

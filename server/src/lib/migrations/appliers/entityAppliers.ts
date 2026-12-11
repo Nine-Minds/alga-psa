@@ -1800,19 +1800,95 @@ export class CheckoutMigrationApplier implements EntityApplier {
       );
     }
 
-    // If the matched asset already has an open checkout to the exact same holder,
-    // treat it as already matched so re-imports / RMM-assigned matches don't churn.
+    // If the matched asset already has an open checkout to the exact same holder
+    // (for example, an RMM auto-assign created before migration), enrich any
+    // missing Snipe-IT metadata (expected_checkin_at, checkout_note) and preserve
+    // Snipe-IT's earlier/authoritative checkout date without creating duplicate
+    // open rows or churning the ledger.
     const existingOpen = await tenantDb(trx, context.tenant)
       .table('checkouts')
       .where({ item_kind: 'asset', item_id: assetId, state: 'open' })
       .whereNull('checked_in_at')
-      .first<{ checkout_id: string; holder_kind: string; holder_id: string }>('checkout_id', 'holder_kind', 'holder_id');
+      .first<{
+        checkout_id: string;
+        holder_kind: string;
+        holder_id: string;
+        checked_out_at: Date | string | null;
+        expected_checkin_at: Date | string | null;
+        checkout_note: string | null;
+        source: string | null;
+      }>(
+        'checkout_id',
+        'holder_kind',
+        'holder_id',
+        'checked_out_at',
+        'expected_checkin_at',
+        'checkout_note',
+        'source',
+      );
 
     if (
       existingOpen &&
       existingOpen.holder_kind === record.holder_kind &&
       existingOpen.holder_id === holderId
     ) {
+      const enrichmentPatch: Record<string, unknown> = {};
+
+      const incomingExpected = asNonEmptyString(record.expected_checkin_at);
+      if (existingOpen.expected_checkin_at == null && incomingExpected) {
+        enrichmentPatch.expected_checkin_at = incomingExpected;
+      }
+
+      const incomingNote = asNonEmptyString(record.checkout_note);
+      if (!asNonEmptyString(existingOpen.checkout_note) && incomingNote) {
+        enrichmentPatch.checkout_note = incomingNote;
+      }
+
+      const incomingCheckedOut = asNonEmptyString(record.checked_out_at);
+      if (incomingCheckedOut) {
+        const incomingMs = Date.parse(incomingCheckedOut);
+        const existingMs = existingOpen.checked_out_at
+          ? Date.parse(
+              existingOpen.checked_out_at instanceof Date
+                ? existingOpen.checked_out_at.toISOString()
+                : String(existingOpen.checked_out_at),
+            )
+          : Number.NaN;
+        const shouldAdoptDate =
+          Number.isFinite(incomingMs) &&
+          (existingOpen.source === 'rmm' || !Number.isFinite(existingMs) || incomingMs < existingMs);
+        if (shouldAdoptDate && (!Number.isFinite(existingMs) || incomingMs !== existingMs)) {
+          enrichmentPatch.checked_out_at = incomingCheckedOut;
+        }
+      }
+
+      if (Object.keys(enrichmentPatch).length > 0) {
+        const db = tenantDb(trx, context.tenant);
+        await db
+          .table('checkouts')
+          .where({ checkout_id: existingOpen.checkout_id })
+          .update(enrichmentPatch);
+
+        await db.table('asset_history').insert({
+          tenant: context.tenant,
+          asset_id: assetId,
+          changed_by: context.actorUserId,
+          change_type: 'updated',
+          changes: {
+            source: 'import',
+            enrichment: true,
+            checkout_id: existingOpen.checkout_id,
+            ...enrichmentPatch,
+          },
+          changed_at: trx.fn.now(),
+        });
+
+        return {
+          targetEntityType: this.targetEntityType,
+          targetEntityId: existingOpen.checkout_id,
+        };
+      }
+
       return {
         targetEntityType: this.targetEntityType,
         targetEntityId: existingOpen.checkout_id,

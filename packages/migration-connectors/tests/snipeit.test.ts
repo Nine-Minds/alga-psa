@@ -459,4 +459,141 @@ describe('Snipe-IT AMP connector', () => {
       reader.close();
     }
   });
+
+  it('does not misclassify skipped non-MSP users or inline client users as MSP staff holders', async () => {
+    const dataset: SnipeItFeedDataset = {
+      companies: [{ id: 10, name: 'Acme Corp' }],
+      locations: [],
+      users: [
+        // Non-MSP user skipped for blank email (still carries a username)
+        {
+          id: 40,
+          first_name: 'NoEmail',
+          last_name: 'User',
+          name: 'NoEmail User',
+          username: 'noemail',
+          email: null,
+          company: { id: 10, name: 'Acme Corp' },
+          permissions: { superuser: '0' },
+        },
+        // Non-MSP user skipped for blank name (still carries an email)
+        {
+          id: 41,
+          first_name: null,
+          last_name: null,
+          name: null,
+          username: null,
+          email: 'nameless@acme.example',
+          company: { id: 10, name: 'Acme Corp' },
+          permissions: { superuser: '0' },
+        },
+        // Legitimate MSP staff user
+        {
+          id: 42,
+          first_name: 'Tech',
+          last_name: 'Staff',
+          name: 'Tech Staff',
+          username: 'tstaff',
+          email: 'tech@msp.example',
+          permissions: { admin: '1' },
+        },
+      ],
+      categories: [{ id: 1, name: 'Laptop' }],
+      manufacturers: [{ id: 1, name: 'Dell' }],
+      models: [{ id: 1, name: 'XPS', category: { id: 1, name: 'Laptop' }, manufacturer: { id: 1, name: 'Dell' } }],
+      statuslabels: [{ id: 1, name: 'Deployed', type: 'deployable' }],
+      suppliers: [],
+      hardware: [
+        {
+          id: 200,
+          name: 'LAPTOP-NO-EMAIL',
+          asset_tag: 'TAG-200',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          assigned_to: { id: 40, name: 'NoEmail User', username: 'noemail', type: 'user' },
+          last_checkout: { datetime: '2025-06-01 10:00:00' },
+        },
+        {
+          id: 201,
+          name: 'LAPTOP-NO-NAME',
+          asset_tag: 'TAG-201',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          assigned_to: { id: 41, email: 'nameless@acme.example', type: 'user' },
+          last_checkout: { datetime: '2025-06-02 10:00:00' },
+        },
+        {
+          id: 202,
+          name: 'LAPTOP-INLINE-CLIENT',
+          asset_tag: 'TAG-202',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          // Inline user not present in users feed and not flagged as MSP staff
+          assigned_to: { id: 99, name: 'Ghost Client', email: 'ghost@acme.example', username: 'ghost', type: 'user' },
+          last_checkout: { datetime: '2025-06-03 10:00:00' },
+        },
+        {
+          id: 203,
+          name: 'LAPTOP-MSP-STAFF',
+          asset_tag: 'TAG-203',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          assigned_to: { id: 42, name: 'Tech Staff', email: 'tech@msp.example', type: 'user' },
+          last_checkout: { datetime: '2025-06-04 10:00:00' },
+        },
+        {
+          id: 204,
+          name: 'LAPTOP-COMPANY-LOAN',
+          asset_tag: 'TAG-204',
+          model: { id: 1, name: 'XPS' },
+          status_label: { id: 1, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          assigned_to: { id: 10, name: 'Acme Corp', type: 'company' },
+          last_checkout: { datetime: '2025-06-05 10:00:00' },
+        },
+      ],
+      activity: [],
+    };
+
+    const outputPath = join(workDir, 'snipeit-skipped-users.amp');
+    const calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+    const { produced } = await pullAndProduceSnipeItAmp(
+      {
+        baseUrl: 'https://snipeit.example.test',
+        apiToken: SECRET_TOKEN,
+        fetchImpl: createMockSnipeItFetch(dataset, calls),
+      },
+      { outputPath, namespace: 'skipped-users', defaultCurrency: 'EUR' },
+    );
+
+    const unresolvedDiags = produced.diagnostics.filter(
+      (d) => d.code === 'SNIPEIT_OPEN_CHECKOUT_HOLDER_UNRESOLVED',
+    );
+    expect(unresolvedDiags).toHaveLength(3);
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const checkouts = reader.allRows('checkouts');
+      expect(checkouts).toHaveLength(2);
+      expect(checkouts.find((c) => c.source_record_id === 'open:asset:203')).toMatchObject({
+        holder_kind: 'user',
+        holder_user_email: 'tech@msp.example',
+        is_open: 1,
+      });
+      expect(checkouts.find((c) => c.source_record_id === 'open:asset:204')).toMatchObject({
+        holder_kind: 'client',
+        holder_organization_package_record_id: 'snipeit-org-10',
+        is_open: 1,
+      });
+      expect(checkouts.some((c) => c.source_record_id === 'open:asset:200')).toBe(false);
+      expect(checkouts.some((c) => c.source_record_id === 'open:asset:201')).toBe(false);
+      expect(checkouts.some((c) => c.source_record_id === 'open:asset:202')).toBe(false);
+    } finally {
+      reader.close();
+    }
+  });
 });

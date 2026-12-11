@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { tenantDb } from '@alga-psa/db';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   pullAndProduceSnipeItAmp,
   type SnipeItFeedDataset,
@@ -750,5 +751,184 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
       .where({ entity_type: 'checkouts' });
     expect(checkoutMappings).toHaveLength(4);
     expect(checkoutMappings.some((m: any) => String(m.source_record_id).startsWith('history:'))).toBe(false);
+  }, HOOK_TIMEOUT);
+
+  it('enriches an existing RMM open checkout for the same holder, supports client holders, and honors operator vendorMapping overrides', async () => {
+    const fixture = await createFixture();
+
+    // Seed an existing RMM auto-assign open checkout for Jane on RMM asset #1
+    // (lacks expected_checkin_at and checkout_note, with a later RMM-detected date).
+    const rmmCheckout = await checkOut(
+      db,
+      fixture.tenantId,
+      { kind: 'asset', id: fixture.rmmSerialAssetId },
+      { kind: 'contact', id: fixture.existingContactId },
+      {
+        actorUserId: fixture.ownerUserId,
+        source: 'rmm',
+        checkedOutAt: '2026-01-15T12:00:00Z',
+        expectedCheckinAt: null,
+        note: null,
+      },
+    );
+
+    // Pre-seed a tenant vendor that the operator explicitly maps Snipe-IT's supplier to.
+    const mappedVendorId = uuidv4();
+    await tenantTable(fixture.tenantId, 'vendors').insert({
+      tenant: fixture.tenantId,
+      vendor_id: mappedVendorId,
+      vendor_name: 'CDW Preferred Partner',
+    });
+
+    const dataset: SnipeItFeedDataset = {
+      companies: [{ id: 10, name: 'Acme Corp' }],
+      locations: [],
+      users: [
+        {
+          id: 30,
+          first_name: 'Jane',
+          last_name: 'Doe',
+          name: 'Jane Doe',
+          email: 'jane.doe@acme.example',
+          company: { id: 10, name: 'Acme Corp' },
+          permissions: { superuser: '0' },
+        },
+      ],
+      categories: [{ id: 40, name: 'Laptop', category_type: 'asset' }],
+      manufacturers: [{ id: 50, name: 'Dell' }],
+      models: [{ id: 60, name: 'Latitude 7440', category: { id: 40, name: 'Laptop' }, manufacturer: { id: 50, name: 'Dell' } }],
+      statuslabels: [{ id: 70, name: 'Ready to Deploy', type: 'deployable' }],
+      suppliers: [{ id: 80, name: 'CDW Corporation' }],
+      hardware: [
+        {
+          id: 100,
+          name: 'Snipe-IT Laptop Name',
+          asset_tag: 'SNIPE-ENRICH-100',
+          serial: 'SN-RMM-100',
+          model: { id: 60, name: 'Latitude 7440' },
+          category: { id: 40, name: 'Laptop' },
+          manufacturer: { id: 50, name: 'Dell' },
+          status_label: { id: 70, name: 'Ready to Deploy', status_meta: 'deployed' },
+          supplier: { id: 80, name: 'CDW Corporation' },
+          company: { id: 10, name: 'Acme Corp' },
+          purchase_cost: '999.00',
+          assigned_to: { id: 30, name: 'Jane Doe', type: 'user', email: 'jane.doe@acme.example' },
+          last_checkout: { datetime: '2025-04-01 10:30:00' },
+          expected_checkin: { date: '2027-04-01' },
+        },
+        {
+          id: 105,
+          name: 'Company Loaner Kit',
+          asset_tag: 'SNIPE-CLIENT-105',
+          serial: 'SN-CL-105',
+          model: { id: 60, name: 'Latitude 7440' },
+          category: { id: 40, name: 'Laptop' },
+          manufacturer: { id: 50, name: 'Dell' },
+          status_label: { id: 70, name: 'Ready to Deploy', status_meta: 'deployed' },
+          supplier: { id: 80, name: 'CDW Corporation' },
+          company: { id: 10, name: 'Acme Corp' },
+          assigned_to: { id: 10, name: 'Acme Corp', type: 'company' },
+          last_checkout: { datetime: '2025-07-01 09:00:00' },
+          expected_checkin: { date: '2026-12-31' },
+        },
+      ],
+      activity: [
+        {
+          id: 601,
+          action_type: 'checkout',
+          action_date: { datetime: '2025-04-01 10:30:00' },
+          note: 'Snipe-IT checkout note preserved over RMM',
+          item: { id: 100, name: 'Snipe-IT Laptop Name', type: 'asset' },
+          target: { id: 30, name: 'Jane Doe', type: 'user', email: 'jane.doe@acme.example' },
+        },
+      ],
+    };
+
+    const packagePath = path.join(workDir, `snipeit-rmm-enrich-${uuidv4().slice(0, 8)}.amp`);
+    await pullAndProduceSnipeItAmp(
+      {
+        baseUrl: 'https://snipeit.t050.test',
+        apiToken: 'test-token-t050-rmm',
+        fetchImpl: createFixtureFetch(dataset),
+      },
+      { outputPath: packagePath, namespace: 't050-rmm', defaultCurrency: 'EUR' },
+    );
+
+    const migrationJobId = uuidv4();
+    await tenantTable(fixture.tenantId, 'migration_jobs').insert({
+      tenant: fixture.tenantId,
+      migration_job_id: migrationJobId,
+      owner_user_id: fixture.ownerUserId,
+      source_file_name: 'Snipe-IT',
+      source_type: 'snipeit',
+      package_sha256: 't050-rmm-sha',
+      state: 'inspecting',
+    });
+
+    const staging = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, packagePath);
+    expect(staging.rejected).toBe(false);
+
+    const configuration: MigrationJobConfiguration = {
+      assets: {
+        assetTypeMapping: { Laptop: 'managed_laptop' },
+        vendorMapping: { 'CDW Corporation': mappedVendorId },
+      },
+    };
+    await tenantTable(fixture.tenantId, 'migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .update({ configuration: JSON.stringify(configuration) });
+
+    const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+    expect(preflight.state).toBe('ready');
+
+    const applyResult = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(
+      migrationJobId,
+      fixture.ownerUserId,
+    );
+    expect(applyResult.failed).toBe(0);
+
+    // Operator vendorMapping override used instead of creating a duplicate 'CDW Corporation' vendor
+    const allVendors = await tenantTable(fixture.tenantId, 'vendors').select('*');
+    expect(allVendors).toHaveLength(1);
+    expect(allVendors[0].vendor_id).toBe(mappedVendorId);
+
+    const enrichedAsset = await tenantTable(fixture.tenantId, 'assets')
+      .where({ asset_id: fixture.rmmSerialAssetId })
+      .first();
+    expect(enrichedAsset.vendor_id).toBe(mappedVendorId);
+
+    // Single open checkout row for RMM asset #1, enriched with Snipe-IT dates & note (no duplicate / no closed churn)
+    const rmmAssetCheckouts = await tenantTable(fixture.tenantId, 'checkouts')
+      .where({ item_id: fixture.rmmSerialAssetId });
+    expect(rmmAssetCheckouts).toHaveLength(1);
+    expect(rmmAssetCheckouts[0]).toMatchObject({
+      checkout_id: rmmCheckout.checkout.checkout_id,
+      state: 'open',
+      checked_in_at: null,
+      holder_kind: 'contact',
+      holder_id: fixture.existingContactId,
+      checkout_note: 'Snipe-IT checkout note preserved over RMM',
+    });
+    expect(new Date(rmmAssetCheckouts[0].checked_out_at).toISOString()).toBe('2025-04-01T10:30:00.000Z');
+    expect(new Date(rmmAssetCheckouts[0].expected_checkin_at).toISOString()).toBe('2027-04-01T00:00:00.000Z');
+
+    // Client-holder open checkout applied cleanly through the checkout engine
+    const clientAsset = await tenantTable(fixture.tenantId, 'assets')
+      .where({ asset_tag: 'SNIPE-CLIENT-105' })
+      .first();
+    expect(clientAsset).toBeDefined();
+    expect(clientAsset.vendor_id).toBe(mappedVendorId);
+    const clientCheckout = await tenantTable(fixture.tenantId, 'checkouts')
+      .where({ item_id: clientAsset.asset_id })
+      .first();
+    expect(clientCheckout).toMatchObject({
+      item_kind: 'asset',
+      holder_kind: 'client',
+      holder_id: fixture.clientAcmeId,
+      source: 'import',
+      state: 'open',
+    });
+    expect(new Date(clientCheckout.checked_out_at).toISOString()).toBe('2025-07-01T09:00:00.000Z');
+    expect(new Date(clientCheckout.expected_checkin_at).toISOString()).toBe('2026-12-31T00:00:00.000Z');
   }, HOOK_TIMEOUT);
 });

@@ -471,4 +471,43 @@ describe('migration_prepare', () => {
     await runPrepare();
     expect(hoisted.runConversionTask.mock.calls[1][0].namespace).toBe(first.namespace);
   });
+
+  it('converts an uploaded Snipe-IT feed set with tenant defaultCurrency and uploads Snipe-IT.amp', async () => {
+    const SNIPE_IDS = [
+      '77777777-7777-4777-8777-777777777771',
+      '77777777-7777-4777-8777-777777777772',
+    ];
+    NAME_BY_ID[SNIPE_IDS[0]] = 'hardware.json';
+    NAME_BY_ID[SNIPE_IDS[1]] = 'activity.json';
+
+    hoisted.job = {
+      migration_job_id: 'job-1',
+      state: 'uploaded',
+      owner_user_id: 'user-1',
+      source_file_id: null,
+      source_file_name: 'Snipe-IT',
+      source_file_ids: JSON.stringify(SNIPE_IDS),
+      source_type: 'snipeit',
+      source_account_key: 'snipe-prod',
+      entity_type: null,
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing({
+      ...VALID_VALIDATION,
+      manifest: { ...VALID_VALIDATION.manifest, source_system: 'snipe-it' },
+      rowCounts: { assets: 4, checkouts: 2 },
+    }));
+
+    await runPrepare();
+
+    expect(hoisted.updates.map((entry) => entry.update.state)).toEqual(['converting', 'inspecting']);
+    const task = hoisted.runConversionTask.mock.calls[0][0];
+    expect(task).toMatchObject({
+      kind: 'connector',
+      connector: 'snipeit',
+      defaultCurrency: 'USD',
+    });
+    expect(task.namespace).toContain('account:snipe-prod');
+    expect(hoisted.uploadStream.mock.calls[0][2]).toBe('Snipe-IT.amp');
+    expect(hoisted.scheduled[0][0]).toBe('migration_stage');
+  });
 });

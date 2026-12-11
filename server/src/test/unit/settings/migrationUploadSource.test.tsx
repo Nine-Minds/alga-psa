@@ -34,7 +34,7 @@ vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) =>
   uploadFileInSession: uploads.upload,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange, disabled }: any) => <select id={id} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null, DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div> }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null, DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant, ...props }: any) => <button {...props} /> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => <span>Loading</span> }));
@@ -241,5 +241,64 @@ it('keeps the entity selector for a generic spreadsheet and sends the chosen typ
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
+  });
+});
+
+it('connects to Snipe-IT in api mode and submits baseUrl, apiToken, and sourceAccountKey to /api/migrations/jobs/snipeit', async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-snipeit-api', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('snipeit');
+
+  const submitButton = document.getElementById('amp-upload-submit-button') as HTMLButtonElement;
+  expect(submitButton.disabled).toBe(true);
+  expect(document.getElementById('amp-package-file-input')).toBeNull();
+
+  fireEvent.change(document.getElementById('amp-snipeit-base-url')!, { target: { value: 'https://snipe.customer.test' } });
+  fireEvent.change(document.getElementById('amp-snipeit-api-token')!, { target: { value: 'tok-abc-123' } });
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'snipe-hq' } });
+  expect(submitButton.disabled).toBe(false);
+
+  fireEvent.click(submitButton);
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-snipeit-api'));
+  expect(uploads.upload).not.toHaveBeenCalled();
+  const [url, request] = fetch.mock.calls[0];
+  expect(url).toBe('/api/migrations/jobs/snipeit');
+  expect(JSON.parse(request.body)).toEqual({
+    baseUrl: 'https://snipe.customer.test',
+    apiToken: 'tok-abc-123',
+    sourceAccountKey: 'snipe-hq',
+  });
+});
+
+it('uploads Snipe-IT JSON files through the session client in files mode and creates a snipeit job', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-snipeit-files', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('snipeit');
+  fireEvent.change(document.getElementById('amp-snipeit-mode')!, { target: { value: 'files' } });
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'snipe-dump' } });
+
+  const files = [
+    new File(['{"rows":[]}'], 'hardware.json', { type: 'application/json' }),
+    new File(['{"rows":[]}'], 'activity.json', { type: 'application/json' }),
+  ];
+  chooseFiles(files);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-snipeit-files'));
+  expect(uploads.upload).toHaveBeenCalledTimes(2);
+  const [url, request] = fetch.mock.calls[0];
+  expect(url).toBe('/api/migrations/jobs');
+  expect(JSON.parse(request.body)).toEqual({
+    fileIds: ['file-1', 'file-2'],
+    sourceType: 'snipeit',
+    sourceAccountKey: 'snipe-dump',
   });
 });

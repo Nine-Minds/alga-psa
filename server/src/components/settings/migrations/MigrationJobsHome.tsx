@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -452,8 +452,47 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
+  const dialogFooter = (
+    <div className="flex justify-end gap-2">
+      <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
+        {isUploading
+          ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
+          : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
+      </Button>
+      <Button
+        id="amp-upload-submit-button"
+        onClick={() => void (source === 'snipeit' && snipeItMode === 'api' ? handleSnipeItApiConnect() : handleUpload())}
+        disabled={
+          isUploading ||
+          (source === 'snipeit' && snipeItMode === 'api'
+            ? !snipeItBaseUrl.trim() || !snipeItApiToken.trim()
+            : selected.length === 0)
+        }
+      >
+        {isUploading ? (
+          <span className="flex items-center gap-2">
+            <Spinner size="sm" />
+            {source === 'snipeit' && snipeItMode === 'api'
+              ? t('importExport.migration.snipeIt.pulling', { defaultValue: 'Pulling from Snipe-IT…' })
+              : t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
+          </span>
+        ) : source === 'snipeit' && snipeItMode === 'api' ? (
+          t('importExport.migration.snipeIt.connectSubmit', { defaultValue: 'Pull & start import' })
+        ) : (
+          t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
+        )}
+      </Button>
+    </div>
+  );
+
   return (
-    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
+    <Dialog
+      id="amp-upload-package-dialog"
+      isOpen={isOpen}
+      onClose={resetAndClose}
+      title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}
+      footer={dialogFooter}
+    >
       <DialogContent>
         <div className="space-y-4">
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
@@ -630,36 +669,6 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           )}
         </div>
       </DialogContent>
-      <DialogFooter>
-        <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
-          {isUploading
-            ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
-            : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
-        </Button>
-        <Button
-          id="amp-upload-submit-button"
-          onClick={() => void (source === 'snipeit' && snipeItMode === 'api' ? handleSnipeItApiConnect() : handleUpload())}
-          disabled={
-            isUploading ||
-            (source === 'snipeit' && snipeItMode === 'api'
-              ? !snipeItBaseUrl.trim() || !snipeItApiToken.trim()
-              : selected.length === 0)
-          }
-        >
-          {isUploading ? (
-            <span className="flex items-center gap-2">
-              <Spinner size="sm" />
-              {source === 'snipeit' && snipeItMode === 'api'
-                ? t('importExport.migration.snipeIt.pulling', { defaultValue: 'Pulling from Snipe-IT…' })
-                : t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
-            </span>
-          ) : source === 'snipeit' && snipeItMode === 'api' ? (
-            t('importExport.migration.snipeIt.connectSubmit', { defaultValue: 'Pull & start import' })
-          ) : (
-            t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
-          )}
-        </Button>
-      </DialogFooter>
     </Dialog>
   );
 };

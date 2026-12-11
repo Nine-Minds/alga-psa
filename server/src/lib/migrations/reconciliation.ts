@@ -13,6 +13,7 @@ import {
 import type { AssetTypeField } from '@alga-psa/types';
 import { normalizeAssetTag } from '@alga-psa/shared/services/assetNumbering';
 import { normalizeProductSku } from '@alga-psa/billing/lib/catalog/productCatalogCore';
+import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import {
   asNonEmptyString,
   computeAssetEnrichment,
@@ -622,7 +623,7 @@ async function populateMatchedFieldDifferences(
   );
   if (matchedAssets.length > 0) {
     const assetIds = [...new Set(matchedAssets.map((d) => d.targetEntityId!))];
-    const [assetRows, typeRows, statusRows, vendorRows] = await Promise.all([
+    const [assetRows, typeRows, statusRows, vendorRows, tenantCurrency] = await Promise.all([
       db
         .table<ExistingAssetEnrichmentRow>('assets')
         .whereIn('asset_id', assetIds)
@@ -663,6 +664,7 @@ async function populateMatchedFieldDifferences(
       db
         .table<{ vendor_id: string; vendor_name: string | null }>('vendors')
         .select('vendor_id', 'vendor_name'),
+      resolveConfiguredTenantCurrency(knex, tenant).catch(() => null),
     ]);
 
     const assetsById = new Map(assetRows.map((row) => [row.asset_id, row]));
@@ -762,6 +764,10 @@ async function populateMatchedFieldDifferences(
         resolvedNotesDocumentId: notesRef ? plannedIds.documents.get(notesRef) ?? null : null,
         fallbackNotesRef: notesRef,
         resolvedVendorId,
+        resolvedPurchaseCostCurrency:
+          purchaseExt.purchase_cost !== undefined
+            ? purchaseExt.purchase_cost_currency ?? tenantCurrency
+            : purchaseExt.purchase_cost_currency ?? null,
         fallbackVendorName: purchaseExt.vendor_name ?? null,
       });
       decision.fieldDifferences = plan.differences;

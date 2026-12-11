@@ -367,7 +367,12 @@ export async function produceSnipeItAmpFromDataset(
       ensureInlineCompany(user.company);
     }
   }
-  for (const hw of dataset.hardware) ensureInlineCompany(hw.company);
+  for (const hw of dataset.hardware) {
+    ensureInlineCompany(hw.company);
+    if (normalizeHolderKind(hw.assigned_to?.type) === 'client') {
+      ensureInlineCompany(hw.assigned_to);
+    }
+  }
 
   // Infer single owning company for company-less locations when referenced exclusively by one company.
   const inferredLocationCompanies = new Map<string, Set<string>>();
@@ -709,7 +714,11 @@ export async function produceSnipeItAmpFromDataset(
         };
       }
       const mspStaff = targetId ? mspStaffByUserId.get(targetId) : undefined;
-      if (mspStaff || email || username) {
+      const inlineMatchesMsp = !mspStaff && Boolean(
+        (email && mspUserEmails.has(email.toLowerCase())) ||
+        (inlineTarget && isMspStaffUser(inlineTarget as SnipeItUser, mspCompanyIds, mspUserEmails))
+      );
+      if (mspStaff || inlineMatchesMsp) {
         return {
           holderKind: 'user',
           userEmail: mspStaff?.email ?? email ?? null,
