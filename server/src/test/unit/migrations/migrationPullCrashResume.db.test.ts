@@ -28,7 +28,6 @@
  *     npx vitest run --config vitest.workspace-db.config.ts \
  *     src/test/unit/migrations/migrationPullCrashResume.db.test.ts
  */
-import { mkdtempSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
