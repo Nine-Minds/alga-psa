@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { resolve, join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { AMP_CONTENT_TABLES } from '@alga-psa/migration-spec';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
@@ -8,6 +9,8 @@ import * as engine from '../src/csv/engine';
 import { convertSpreadsheets } from '../src/csv/convert';
 import { connectwisePsaCsvConnector } from '../src/connectwise';
 import { mspManagerODataConnector } from '../src/mspmanager';
+
+const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
 
 function records(path: string) {
   const reader = new AmpSqliteReader(path);
@@ -20,7 +23,7 @@ function records(path: string) {
 describe('T013 streaming parity', () => {
   for (const kind of ['connectwise', 'mspmanager', 'csv'] as const) it(`preserves byte-identical records, identities and diagnostics for ${kind}`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'amp-parity-mc3-'));
-    const fixture = resolve('fixtures', kind);
+    const fixture = join(fixturesDir, kind);
     const produce = async (outputPath: string) => kind === 'csv'
       ? convertSpreadsheets({ ...JSON.parse(await readFile(join(fixture, 'convert-config.json'), 'utf8')), outputPath }, fixture)
       : (kind === 'connectwise' ? connectwisePsaCsvConnector : mspManagerODataConnector).produce({ inputDir: fixture, outputPath, namespace: 'parity' });

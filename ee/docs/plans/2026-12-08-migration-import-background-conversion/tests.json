@@ -131,7 +131,7 @@
       "F039"
     ],
     "implemented": true,
-    "verificationNote": "Loader regression follow-up: all three streamingParity fixtures pass with byte-identical records, identities, content hashes and diagnostics. SDK ordering/source-loader tests: 4 passed; connector parity/diagnostic/benchmark tests: 8 passed; conversion-thread/workbook tests: 9 passed. Logs: .verification-mc3/loader-fix/. Main merge: existing parity suite and unmodified main price-book connector tests pass. New priceBookStreaming tests pass for record/hash/diagnostic parity, 500-row batching, 1200 total warnings/500 samples, and disk-backed duplicate detection. Review merge-fallout regression: priceBookUploadLimits.test.ts exercises declared and streamed oversize CSV/XLSX rejection and exact-boundary parsing for both request routes."
+    "verificationNote": "Loader regression follow-up: all three streamingParity fixtures pass with byte-identical records, identities, content hashes and diagnostics. SDK ordering/source-loader tests: 4 passed; connector parity/diagnostic/benchmark tests: 8 passed; conversion-thread/workbook tests: 9 passed. Logs: .verification-mc3/loader-fix/. Main merge: existing parity suite and unmodified main price-book connector tests pass. New priceBookStreaming tests pass for record/hash/diagnostic parity, 500-row batching, 1200 total warnings/500 samples, and disk-backed duplicate detection. Review merge-fallout regression: priceBookUploadLimits.test.ts exercises declared and streamed oversize CSV/XLSX rejection and exact-boundary parsing for both request routes. CI test-portability follow-up: fixture roots now resolve from streamingParity.test.ts. From server/, all 112 connector tests (14 files) pass, including all three byte-identical records/identities/content-hash/diagnostic parity cases. No assertions changed. Log: .verification-mc3/ci-test-portability/connectors.log."
   },
   {
     "id": "T014",
@@ -142,7 +142,7 @@
       "F037"
     ],
     "implemented": true,
-    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: Node 22.23.5, 2 CPU/2 GiB; 198833519-byte CSV converted with peak sampled heap 42232952 bytes, RSS 297246720 bytes, cgroup peak 1243656192 bytes and no OOM kills. Legacy conversion exhausted the 768 MiB ceiling. Scaling: 49576338/198833519-byte inputs used 101799600/101887488-byte sampled heaps, both below 256 MiB. Prior run read during diagnostics reporting follow-up; not rerun."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: Node 22.23.5, 2 CPU/2 GiB; 198833519-byte CSV converted with peak sampled heap 42232952 bytes, RSS 297246720 bytes, cgroup peak 1243656192 bytes and no OOM kills. Legacy conversion exhausted the 768 MiB ceiling. Scaling: 49576338/198833519-byte inputs used 101799600/101887488-byte sampled heaps, both below 256 MiB. Prior run read during diagnostics reporting follow-up; not rerun. CI test-portability follow-up: always-on T014 passed from server/ in 123.700 seconds with the production 768 MiB thread ceiling and unchanged fixed <256 MiB sampled-heap assertion at both input scales (large input >150 MiB). Existing 900-second timeout leaves over seven times this measured runtime for slower CI. Log: .verification-mc3/ci-test-portability/connectors.log. Retained RSS/cgroup evidence above remains applicable; no fresh total-RSS measurement in this round."
   },
   {
     "id": "T015",
@@ -189,7 +189,7 @@
       "F051"
     ],
     "implemented": true,
-    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: T018 stored and staged >250 MiB with 500001 organizations. Storage policy bound 524288000 bytes, oversized artifact rejected, oversized upload-session handler returned HTTP 413. Prior run read during diagnostics reporting follow-up; not rerun."
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: T018 stored and staged >250 MiB with 500001 organizations. Storage policy bound 524288000 bytes, oversized artifact rejected, oversized upload-session handler returned HTTP 413. Prior run read during diagnostics reporting follow-up; not rerun. CI test-portability follow-up: removed AMP_LARGE_PACKAGE_DB_TEST gate without changing size/count/assertions. Focused run with that variable unset passed in 48.883 seconds, 410 MB heap, 77.37 seconds including setup, with Node capped at 2 GiB and private Postgres capped at 2 CPU/2 GiB. Retained normal integration-lane collection; no skip exemption. Log: .verification-mc3/ci-test-portability/pipeline-t018.log. Complete affected pipeline file under normal server config: 113 passed, zero skipped, 104.01 seconds total. Disposable mc3 Postgres/Redis and generated data removed; log: .verification-mc3/ci-test-portability/pipeline.log."
   },
   {
     "id": "T019",

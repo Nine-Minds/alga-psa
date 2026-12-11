@@ -1862,3 +1862,76 @@ alternative deletion mechanism was used. The reviewer-established local
 ampRetiredWorkspaceSurface failure therefore remains possible until the host
 removes that directory. This round created no containers, databases, external
 files or other resources outside the worktree.
+
+
+## CI test-portability follow-up — 2026-12-10
+
+Scope: operator's three CI test comments only. Product implementation was not
+re-reviewed or changed. Relative to verified 02e3de6599, the only non-test/code
+change is the two formatting aliases already committed in c6135191da's worker
+tsconfig. The requested main merge is already committed as 25f634a570. C08–C11
+feature/test flags remain implemented; no phase-1 routes were restored.
+
+- streamingParity.test.ts resolves fixtures from its own file, matching the
+  connector tests. Records, identities, content hashes and diagnostics still
+  compare byte for byte; no assertions were weakened.
+- Audited tests changed relative to the merge's main parent for cwd-dependent
+  reads. Also anchored migrationI18n.test.tsx locale/workspace-map paths and
+  ampMigrationPipeline.integration.test.ts's optional packaged planner path to
+  their test directories. The latter still resolves to server/node_modules/
+  .cache/pricebooks/catalogPricePlan.packaged.mjs. The optional prebuilt-bundle
+  mode was not rebuilt; its resolved path was checked for exact equivalence.
+- T018 now runs unconditionally in the collected integration suite. With
+  AMP_LARGE_PACKAGE_DB_TEST unset it passed in 48.883 seconds, using 410 MB heap;
+  total including setup was 77.37 seconds. Node was limited to 2 GiB; private
+  Postgres was limited to 2 CPU/2 GiB. It retains 500001 organizations, package
+  size >250 MiB and <storage limit, oversized-artifact rejection, exact staged
+  count and needs_configuration assertions. No skip-gate exemption added.
+- T014 already has a 900-second timeout. The fresh run took 123.700 seconds
+  (over sevenfold time allowance) and retained the 768 MiB production thread
+  ceiling, clean child NODE_OPTIONS, fixed <256 MiB sampled heap bound at both
+  scales and >150 MiB source assertion. No test change was needed. Retained
+  two-CPU/two-GiB evidence records RSS 297246720 and cgroup peak 1243656192;
+  fresh total RSS is NOT VERIFIED - missing fresh RSS measurement (macOS
+  /usr/bin/time -l could not access kern.clockrate in this sandbox).
+
+Fresh commands, all run from server/ with TMPDIR inside this worktree:
+
+```text
+SKIP_DB_TESTS=1 npx vitest run ../packages/migration-connectors/tests
+14 files / 112 tests passed, no skips; 137.61 seconds
+SKIP_DB_TESTS=1 npx vitest run src/test/unit/settings/migrationI18n.test.tsx --coverage.enabled=false
+78 tests passed, no skips; 2.69 seconds
+```
+
+T018's focused run used vitest.amp-existing.config.ts, -t T018 and an isolated
+amp_ci_mc3_test database. Its 112 nonmatching cases were filtered by -t, not
+conditionally skipped; the committed T018 has no runtime gate. The complete
+pipeline file is separately checked with the normal server Vitest config.
+Evidence lives at .verification-mc3/ci-test-portability/. The initial locale
+path attempt hit Vite's URL rewrite in jsdom; using node:path with __dirname
+fixed it and the entire locale suite passed on rerun.
+
+Browser skipped: no product change since the verified head (except the two
+previous tsconfig aliases). No app/browser requests, CI polling, deployment,
+push, or operator proposals were executed. Runtime C08–C11 evidence in the
+previous round remains retained evidence, not a fresh Temporal/browser pass.
+
+Final affected-suite result (normal server config, no test-name filter):
+
+```text
+node ../.verification-mc3/ci-test-portability/run-pipeline-mc3.mjs
+  -> vitest run src/test/integration/ampMigrationPipeline.integration.test.ts --coverage.enabled=false
+113 passed / 0 skipped; 104.01 seconds total (91.51 seconds tests)
+```
+
+303 distinct affected tests passed in this round (112 connector, 78 locale,
+113 pipeline). The earlier focused T018 run is not counted twice. The complete
+pipeline also exercised its existing native-worker scenarios; this is not a
+repeat of the slot SIGKILL/browser verification. git diff --check passed.
+amp-ci-pg-mc3 and amp-ci-redis-mc3 were stopped and automatically removed;
+the private amp_ci_mc3_test database disappeared with its container. Verified
+no amp-ci containers remained. Worktree-owned generated tmp/storage files were
+removed; logs retained. No shared database was touched. The pre-existing
+server/.ee-combined-migrations-wFOdjM cleanup rejection belongs to the earlier
+round; this round did not create or alter that directory.

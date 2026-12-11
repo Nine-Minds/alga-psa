@@ -628,7 +628,7 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 180_000);
 
-  it.runIf(process.env.AMP_LARGE_PACKAGE_DB_TEST === '1')('T018 stores and stages a converted package beyond the former size and row caps', async () => {
+  it('T018 stores and stages a converted package beyond the former size and row caps', async () => {
     const fixture = await createFixture();
     const source = path.join(packageDir, 'large-mc3.csv');
     const outputPath = path.join(packageDir, 'large-mc3.amp');
@@ -3536,7 +3536,7 @@ describe('AMP migration pipeline integration', () => {
           .where({ migration_job_id: imported.migrationJobId }).first('configuration');
         const configuration = typeof job.configuration === 'string' ? JSON.parse(job.configuration) : job.configuration;
         const planner = process.env.AMP_PACKAGED_TEMPORAL_WORKER === '1'
-          ? await import(pathToFileURL(path.join(process.cwd(), 'node_modules/.cache/pricebooks/catalogPricePlan.packaged.mjs')).href)
+          ? await import(pathToFileURL(path.resolve(__dirname, '../../../node_modules/.cache/pricebooks/catalogPricePlan.packaged.mjs')).href)
           : await import('../../lib/migrations/catalogPricePlan');
         const packagedPlan = await planner.planCatalogPrices(db, fixture.tenantId, imported.migrationJobId, configuration);
         expect(packagedPlan.plan.rows).toMatchObject([
