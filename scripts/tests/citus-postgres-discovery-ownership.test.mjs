@@ -36,6 +36,18 @@ test('actual Vitest collections reconcile PostgreSQL and mandatory Citus ownersh
 
   const postgresCollection = collect({ backend: 'postgres', requireCitus: false, suites: candidateFiles });
   assert.deepEqual(postgresCollection, [postgresSuite]);
+
+  const disabledReport = path.join(temporary, 'citus-disabled-run.json');
+  const disabledRun = spawnSync(process.execPath, [vitest, 'run',
+    path.join(server, citusSuite.slice('server/'.length)), '--reporter=json',
+    `--outputFile.json=${disabledReport}`, '--passWithNoTests'],
+  { cwd: server, encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, TEST_DB_BACKEND: 'postgres', REQUIRE_CITUS: '' } });
+  assert.equal(disabledRun.status, 0, `${disabledRun.stdout}\n${disabledRun.stderr}`);
+  const disabledResults = JSON.parse(readFileSync(disabledReport, 'utf8'));
+  assert.equal(disabledResults.numPendingTests, 0,
+    'Citus-only cases must not count as skipped when their required service is disabled');
+
   const postgresDiscovery = reconcileDiscovery({ root, candidates: postgresCandidates,
     collections: [{ runner: 'integration', status: 'passed', files: postgresCollection }] });
   assert.equal(postgresDiscovery.status, 'passed', postgresDiscovery.failures.join('\n'));

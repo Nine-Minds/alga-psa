@@ -6,7 +6,9 @@ import { randomUUID } from 'node:crypto';
 import knex, { type Knex } from 'knex';
 
 const requireCitus = process.env.REQUIRE_CITUS === '1';
-const describeCitus = requireCitus ? describe : describe.skip;
+const describeCitus = (...args: Parameters<typeof describe>) => {
+  if (requireCitus) describe(...args);
+};
 const databaseNames = [
   `oauth_grants_citus_${randomUUID().replaceAll('-', '')}`,
   `oauth_grants_partial_${randomUUID().replaceAll('-', '')}`,
