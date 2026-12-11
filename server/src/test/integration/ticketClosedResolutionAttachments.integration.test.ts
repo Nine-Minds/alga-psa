@@ -196,6 +196,30 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     expect(mailFor(childRequester).to.value[0].address).toBe(childRequester);
   });
 
+  // A resolution typed as nothing but an attached file renders to no text at all, so a quote keyed
+  // on the rendered body prepares no files for the client side while staff get both — an empty
+  // Resolution box for the customer and the file only for the agents. alga-2026-0003565 itself.
+  it('delivers a resolution whose only content is an attached file', async () => {
+    const pdf = await upload('resolution.pdf', 'application/pdf');
+    await table('ticket_comment_attachments').insert({ tenant, document_id: pdf.document, ticket_id: ticket,
+      created_by: actor, expires_at: new Date(Date.now() + 86400000) });
+    await table('comments').where({ comment_id: resolutionComment }).update({ note: JSON.stringify([
+      { type: 'paragraph', content: [] },
+      { type: 'file', props: { url: `/api/documents/download/${pdf.file}`, name: 'resolution.pdf' } },
+    ]) });
+    await reconcileCommentAttachments(trx, tenant, resolutionComment, actor);
+    await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' } });
+
+    await closeTicket();
+
+    for (const address of [requester, watcher, childRequester, assigneeEmail, agentEmail]) {
+      const mail = mailFor(address);
+      expect(mail, address).toBeTruthy();
+      expect(attachmentsOf(mail), address).toEqual([pdfBytes.toString()]);
+      expect(mail.html, address).toContain('resolution.pdf');
+    }
+  });
+
   it('inlines a resolution image that no attachment row tracks', async () => {
     const { pdf, img } = await attachResolutionFiles(resolutionComment, false);
     await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
