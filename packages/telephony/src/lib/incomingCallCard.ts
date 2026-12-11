@@ -238,9 +238,30 @@ export function patchIncomingCall(
   );
 }
 
+/** Prefix every identity's stored card list shares. */
+export const INCOMING_CALL_STORAGE_PREFIX = 'alga.telephony.incomingCalls.';
+
 /** localStorage key: one call list per tenant *and* user, never shared. */
 export function incomingCallStorageKey(tenant: string, userId: string): string {
-  return `alga.telephony.incomingCalls.${tenant}.${userId}`;
+  return `${INCOMING_CALL_STORAGE_PREFIX}${tenant}.${userId}`;
+}
+
+/**
+ * Stored card lists that are not this identity's.
+ *
+ * Cards hold caller names and the agent's own notes, so the next person to sign
+ * in on a shared computer must not find the previous one's: whoever mounts the
+ * card surface sweeps every other identity's list, which is also what a
+ * sign-out leaves behind.
+ */
+export function foreignIncomingCallStorageKeys(
+  keys: readonly (string | null)[],
+  currentKey: string | null,
+): string[] {
+  return keys.filter(
+    (key): key is string =>
+      typeof key === 'string' && key.startsWith(INCOMING_CALL_STORAGE_PREFIX) && key !== currentKey,
+  );
 }
 
 export function serializeIncomingCalls(cards: readonly IncomingCallCardEntry[]): string {
@@ -316,17 +337,4 @@ export function mergeIncomingCalls(
     byKey.set(card.key, Date.parse(card.touchedAt) >= Date.parse(other.touchedAt) ? card : other);
   }
   return [...byKey.values()].sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
-}
-
-/** The shape the bell's existing consumers expect: the live call, if any. */
-export function currentIncomingCallEntry(
-  cards: readonly IncomingCallCardEntry[],
-): IncomingCallEntry | null {
-  const card = cards.find((entry) => entry.state !== 'wrapUp') ?? cards[0] ?? null;
-  if (!card) return null;
-  return {
-    event: card.state === 'ringing' ? 'ringing' : card.state === 'connected' ? 'connected' : 'ended',
-    call: card.call,
-    receivedAt: card.receivedAt,
-  };
 }

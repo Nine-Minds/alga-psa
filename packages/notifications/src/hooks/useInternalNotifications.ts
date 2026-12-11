@@ -17,7 +17,7 @@ import {
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 import type { InboxSeedNotification } from './inboxSeed';
 import {
-  currentIncomingCallEntry,
+  foreignIncomingCallStorageKeys,
   incomingCallStorageKey,
   mergeIncomingCalls,
   parseStoredIncomingCalls,
@@ -26,7 +26,6 @@ import {
   reduceIncomingCalls,
   serializeIncomingCalls,
   type IncomingCallCardEntry,
-  type IncomingCallEntry,
 } from './incomingCall';
 import { subscribeNotificationSignals } from './notificationSignalTransport';
 	
@@ -107,8 +106,6 @@ interface UseInternalNotificationsReturn {
   markAsRead: (notificationId: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   refresh: () => Promise<void>;
-  /** Latest ringing call for this user, until connected/ended, dismiss, or expiry. */
-  incomingCall: IncomingCallEntry | null;
   /**
    * Every call still on screen for this user: a ring, a call in progress, or
    * one in wrap-up. Survives navigation, reload and a second concurrent call.
@@ -201,6 +198,32 @@ export function useInternalNotifications(
     }
     setIncomingCalls([]);
   }, []);
+
+  // Nobody else's cards stay on this computer. A sign-out that never comes
+  // back cannot clear anything itself, so the next identity to mount the card
+  // surface sweeps every stored list that is not its own — and an explicitly
+  // unauthenticated session forgets this one's too, with its caller names and
+  // notes, rather than waiting out STORED_CALL_MAX_AGE_MS.
+  useEffect(() => {
+    if (!ownsCallCards || typeof window === 'undefined') return;
+    try {
+      // Enumerated by index: `Object.keys` on a Storage is not dependable.
+      const keys: Array<string | null> = [];
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        keys.push(window.localStorage.key(index));
+      }
+      for (const key of foreignIncomingCallStorageKeys(keys, callStorageKey)) {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // A blocked store is not a reason to fail the card surface.
+    }
+  }, [callStorageKey, ownsCallCards]);
+
+  useEffect(() => {
+    if (auth?.status !== 'unauthenticated') return;
+    clearCards(true);
+  }, [auth?.status, clearCards]);
 
   // Restore this identity's cards, and follow other tabs. Cards are keyed by
   // tenant and user, so one user's call never shows on another's screen. Only
@@ -430,7 +453,6 @@ export function useInternalNotifications(
     markAsRead,
     markAllAsRead,
     refresh,
-    incomingCall: canReadInbox ? currentIncomingCallEntry(visibleCalls) : null,
     incomingCalls: visibleCalls,
     dismissIncomingCall,
     setIncomingCallNotes,

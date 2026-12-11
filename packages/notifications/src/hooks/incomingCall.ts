@@ -4,12 +4,13 @@
  * module stays the notification layer's entry point to it.
  */
 export {
-  currentIncomingCallEntry,
+  foreignIncomingCallStorageKeys,
   incomingCallElapsedMs,
   incomingCallKey,
   incomingCallStorageKey,
   incomingCallTimedOut,
   INCOMING_CALL_MAX_AGE_MS,
+  INCOMING_CALL_STORAGE_PREFIX,
   MAX_CALL_DURATION_MS,
   MAX_INCOMING_CALL_CARDS,
   mergeIncomingCalls,

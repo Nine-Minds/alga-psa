@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  currentIncomingCallEntry,
   incomingCallElapsedMs,
+  foreignIncomingCallStorageKeys,
   incomingCallStorageKey,
+  INCOMING_CALL_STORAGE_PREFIX,
   incomingCallTimedOut,
   INCOMING_CALL_MAX_AGE_MS,
   MAX_CALL_DURATION_MS,
@@ -14,7 +15,6 @@ import {
   serializeIncomingCalls,
   STORED_CALL_MAX_AGE_MS,
   WRAP_UP_IDLE_MS,
-  type IncomingCallCardEntry,
   type IncomingCallEntry,
 } from './incomingCallCard';
 
@@ -240,22 +240,25 @@ describe('restore and several tabs', () => {
   });
 });
 
-describe('currentIncomingCallEntry', () => {
-  it('reports the live call first and falls back to the wrap-up one', () => {
-    const connected = reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now);
-    expect(currentIncomingCallEntry(connected)).toMatchObject({ event: 'connected' });
-    const wrapUp = reduceIncomingCalls(connected, event('ended'), now);
-    expect(currentIncomingCallEntry(wrapUp)).toMatchObject({ event: 'ended' });
-    expect(currentIncomingCallEntry([])).toBeNull();
-  });
-
-  it('prefers a live second call over a card in wrap-up', () => {
-    const wrapUp = reduceIncomingCalls(
-      reduceIncomingCalls(reduceIncomingCalls([], ringing, now), event('connected'), now),
-      event('ended'),
-      now,
-    );
-    const second = reduceIncomingCalls(wrapUp, event('ringing', { callId: 'call-2' }, '2026-09-15T10:00:28.000Z'), now);
-    expect(currentIncomingCallEntry(second as IncomingCallCardEntry[])?.call.callId).toBe('call-2');
+describe('cards left on a shared computer', () => {
+  it('names every other identity’s stored list, and never this one’s', () => {
+    // A sign-out that never comes back cannot clear anything itself, so the
+    // next identity to mount the card surface sweeps what it finds. Cards hold
+    // caller names and the agent's own notes.
+    const mine = incomingCallStorageKey('t1', 'u1');
+    const keys = [
+      mine,
+      incomingCallStorageKey('t1', 'u2'),
+      incomingCallStorageKey('t2', 'u1'),
+      'alga.theme',
+      null,
+    ];
+    expect(foreignIncomingCallStorageKeys(keys, mine)).toEqual([
+      incomingCallStorageKey('t1', 'u2'),
+      incomingCallStorageKey('t2', 'u1'),
+    ]);
+    // No identity of our own yet: everything stored is somebody else's.
+    expect(foreignIncomingCallStorageKeys(keys, null)).toHaveLength(3);
+    expect(mine.startsWith(INCOMING_CALL_STORAGE_PREFIX)).toBe(true);
   });
 });
