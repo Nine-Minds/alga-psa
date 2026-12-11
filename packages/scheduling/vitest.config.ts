@@ -14,6 +14,7 @@ export default defineConfig({
       'src/**/*.test.ts',
       'tests/AvailabilitySettings.component.test.tsx',
       'tests/timeEntryProvider.defaultService.test.tsx',
+      'tests/timeEntryProvider.actionBoundary.test.tsx',
       'tests/calendarSharePicker.component.test.tsx',
       'tests/timeEntryDialog.saveFailure.test.tsx',
       'tests/agentScheduleView.test.tsx',
