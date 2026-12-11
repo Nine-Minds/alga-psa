@@ -11,7 +11,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex } from '@alga-psa/db';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { resolveReadableScope } from '@alga-psa/authorization';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
@@ -36,6 +36,8 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 export interface CallCardPartyResult {
   success: boolean;
   error?: string;
+  /** Translation key for `error`, resolved by the action boundary. */
+  messageKey?: string;
   matchStatus?: IncomingCallMatchStatus;
   contact?: IncomingCallContact | null;
   client?: IncomingCallClient | null;
@@ -82,7 +84,11 @@ export const resolveCallCardParty = withAuth(async (
   }
   const { knex } = await createTenantKnex();
   if (!(await hasPermission(user as any, 'contact', 'read', knex))) {
-    return { success: false, error: 'Permission denied: Cannot read contacts' };
+    return {
+      success: false,
+      error: 'You do not have permission to read contacts.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.noContactPermission',
+    };
   }
 
   const scope = await agentScope(knex, tenant, user);
@@ -101,7 +107,11 @@ export const resolveCallCardParty = withAuth(async (
   if (input.contactId) {
     const loaded = await lookups.loadContact(input.contactId);
     if (!loaded) {
-      return { success: false, error: 'That contact is not available to you.' };
+      return {
+        success: false,
+        error: 'That contact is not available to you.',
+        messageKey: 'msp/core:telephony.incomingCall.errors.contactUnavailable',
+      };
     }
     const { clientId: contactClientId, ...rest } = loaded;
     contact = rest;
@@ -109,10 +119,18 @@ export const resolveCallCardParty = withAuth(async (
   }
   const client = clientId ? await lookups.loadClient(clientId) : null;
   if (clientId && !client) {
-    return { success: false, error: 'That client is not available to you.' };
+    return {
+      success: false,
+      error: 'That client is not available to you.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.clientUnavailable',
+    };
   }
   if (!contact && !client) {
-    return { success: false, error: 'Pick a contact or a client for this call.' };
+    return {
+      success: false,
+      error: 'Pick a contact or a client for this call.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.pickParty',
+    };
   }
 
   let tickets: IncomingCallTicket[] = [];
@@ -140,26 +158,35 @@ export const saveCallerNumberToContact = withAuth(async (
   user,
   { tenant },
   input: { contactId: string; phoneNumber: string },
-): Promise<{ success: boolean; error?: string }> => {
+): Promise<{ success: boolean; error?: string; messageKey?: string }> => {
   if (isClientPortalUser(user as any)) {
     return { success: false, error: 'Forbidden' };
   }
   const { knex } = await createTenantKnex();
   const scope = await agentScope(knex, tenant, user);
 
+  const unavailable = {
+    success: false as const,
+    error: 'That contact is not available to you.',
+    messageKey: 'msp/core:telephony.incomingCall.errors.contactUnavailable',
+  };
   const contact = await getContactByContactNameId(input.contactId);
   if (!contact) {
-    return { success: false, error: 'That contact is not available to you.' };
+    return unavailable;
   }
   if (scope.clientIds !== null && contact.client_id && !scope.clientIds.includes(contact.client_id)) {
-    return { success: false, error: 'That contact is not available to you.' };
+    return unavailable;
   }
 
   const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenant);
   const normalized = normalizeToE164(input.phoneNumber, { defaultCountryCode });
   const phoneNumber = normalized ?? input.phoneNumber.trim();
   if (!phoneNumber) {
-    return { success: false, error: 'That is not a phone number we can store.' };
+    return {
+      success: false,
+      error: 'That is not a phone number we can store.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.badNumber',
+    };
   }
 
   const existing = contact.phone_numbers ?? [];
@@ -212,7 +239,7 @@ export const linkCallToTicket = withAuth(async (
     ringAt?: string | null;
     notes?: string | null;
   },
-): Promise<{ success: boolean; error?: string; claimId?: string }> => {
+): Promise<{ success: boolean; error?: string; messageKey?: string; claimId?: string }> => {
   if (isClientPortalUser(user as any)) {
     return { success: false, error: 'Forbidden' };
   }
@@ -229,13 +256,21 @@ export const linkCallToTicket = withAuth(async (
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Ticket not found';
-    return { success: false, error: message === 'Ticket not found' ? 'Ticket not found.' : message };
+    return message === 'Ticket not found'
+      ? {
+          success: false,
+          error: 'That ticket is not available to you.',
+          messageKey: 'msp/core:telephony.incomingCall.errors.ticketUnavailable',
+        }
+      : { success: false, error: message };
   }
 
   const telephony = await import('@alga-psa/telephony');
   const claim = await telephony.openCallTicketClaim({
     tenantId: tenant,
-    provider: input.provider,
+    // A card with no provider (or one we do not know) claims as the softphone
+    // link does, so the claim still finds the call whichever PBX journals it.
+    provider: input.provider || telephony.MANUAL_CALL_PROVIDER,
     providerCallId: input.callId ?? null,
     phoneNumberE164: input.numberE164 ?? null,
     userId: (user as any).user_id,
@@ -253,15 +288,9 @@ export const linkCallToTicket = withAuth(async (
 
   // The hangup may already have journalled the call: point that row (and its
   // interaction) at the ticket too, without ever overwriting another ticket.
-  const record = await tenantDb(knex, tenant)
-    .table('telephony_call_records')
-    .where({ provider: input.provider })
-    .modify((query: any) => {
-      if (input.callId) query.where({ provider_call_id: input.callId });
-      else query.where({ caller_number_e164: input.numberE164 ?? null });
-    })
-    .orderBy('created_at', 'desc')
-    .first('call_record_id');
+  // Found through the shared claim rule, so an older unticketed call from the
+  // same number is never re-pointed at this one's ticket.
+  const record = await telephony.findCallRecordForClaim({ knex, tenantId: tenant, claim });
   if (record?.call_record_id) {
     await telephony.attachClaimTicketToCall({
       tenantId: tenant,

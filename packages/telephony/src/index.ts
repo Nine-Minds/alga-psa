@@ -52,7 +52,9 @@ export type { IngestCanonicalCallInput, IngestCanonicalCallOutcome } from './ser
 export {
   attachClaimTicketToCall,
   cancelCallTicketClaim,
+  claimMatchesCall,
   expireCallTicketClaims,
+  findCallRecordForClaim,
   getCallTicketClaim,
   listCallsOwedAnAutoTicket,
   matchCallTicketClaim,
@@ -62,10 +64,13 @@ export {
   CLAIM_CALL_WINDOW_MS,
   CLAIM_RETENTION_DAYS,
   CLAIM_TTL_MS,
+  MANUAL_CALL_PROVIDER,
 } from './services/callTicketClaims';
 export type {
   CallTicketClaimRow,
   CallTicketClaimStatus,
+  ClaimCallFacts,
+  ClaimCallMatch,
   OpenCallTicketClaimInput,
 } from './services/callTicketClaims';
 export {

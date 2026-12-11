@@ -17,6 +17,14 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 
 export const CLAIM_TABLE = 'telephony_call_ticket_claims';
 
+/**
+ * The provider of a claim opened without one: the softphone link carries a
+ * number, not a PBX. Such a claim is matched against any provider's call,
+ * because the call it is for is the one the technician just answered on
+ * whatever phone system the tenant runs.
+ */
+export const MANUAL_CALL_PROVIDER = 'manual';
+
 /** How long a claim suppresses the automatic ticket before it is re-checked. */
 export const CLAIM_TTL_MS = 30 * 60_000;
 
@@ -209,14 +217,72 @@ export interface MatchCallTicketClaimInput {
   now?: Date;
 }
 
+/** One call, as a claim is matched against it. */
+export interface ClaimCallFacts {
+  provider: string;
+  providerCallId?: string | null;
+  /** Both ends of the call: a claim's number may be either, depending on direction. */
+  phoneNumbers: Array<string | null | undefined>;
+  startedAt?: string | Date | null;
+}
+
+export type ClaimCallMatch = 'exact' | 'number' | null;
+
+/**
+ * How (and whether) one claim belongs to one call. Pure, so the rule is the
+ * same wherever it is asked: at ingest, in the deferred re-check, and when the
+ * quick form looks for the ledger row to stamp.
+ *
+ * `exact` is proof: the claim carries the provider's own call id and it is this
+ * call's. Only some providers can give the card that id — Yeastar's ring and
+ * CDR share one, while 3CX's ReportCall id is a hash of the finished call that
+ * no ring-time event could know — so a claim's call id is a *card*-side id
+ * until proven otherwise, and the number plus the call window is what matches
+ * those. A claim opened from the softphone link has no provider at all, so it
+ * matches whichever provider journaled the call.
+ */
+export function claimMatchesCall(
+  claim: Pick<
+    CallTicketClaimRow,
+    'provider' | 'provider_call_id' | 'phone_number_e164' | 'ring_at' | 'created_at'
+  >,
+  call: ClaimCallFacts,
+  windowMs: number = CLAIM_CALL_WINDOW_MS,
+): ClaimCallMatch {
+  if (claim.provider !== call.provider && claim.provider !== MANUAL_CALL_PROVIDER) return null;
+  if (claim.provider_call_id && call.providerCallId && claim.provider_call_id === call.providerCallId) {
+    return 'exact';
+  }
+  if (!claim.phone_number_e164) return null;
+  if (!call.phoneNumbers.some((number) => number === claim.phone_number_e164)) return null;
+
+  const startedAt = toMs(typeof call.startedAt === 'string' || call.startedAt instanceof Date ? call.startedAt : null);
+  if (startedAt === null) return null;
+  const ringAt = toMs(claim.ring_at) ?? toMs(claim.created_at);
+  if (ringAt === null) return null;
+  // One claim, one call: the same caller's next call must not consume it.
+  return Math.abs(ringAt - startedAt) <= windowMs ? 'number' : null;
+}
+
+/** A pending claim whose window has closed no longer suppresses anything. */
+function claimIsLive(claim: CallTicketClaimRow, now: Date): boolean {
+  if (claim.status !== 'pending') return true;
+  const expiresAt = toMs(claim.expires_at);
+  return expiresAt === null || expiresAt >= now.getTime();
+}
+
 /**
  * The claim that belongs to this call, or null.
  *
- * An exact `provider_call_id` is proof (Yeastar's ring and CDR share the id).
- * Without one we accept a single unambiguous claim for the same number whose
- * ring time sits inside the call window — and refuse to guess when two claims
- * could fit, because attaching the call to the wrong one of two near-identical
- * calls is worse than letting the automatic ticket happen.
+ * An exact `provider_call_id` is taken first. Everything else is matched on the
+ * number inside the call window, including a claim that carries a call id of
+ * its own — which for most providers is the card's id, not the ledger's. The
+ * one case that must not be confused is a claim whose call id *is* a ledger id
+ * for another call: that claim belongs to that call, so it is skipped here.
+ *
+ * Two claims that could both fit are refused rather than guessed at: attaching
+ * a call to the wrong one of two near-identical calls is worse than letting the
+ * automatic ticket happen.
  */
 export async function matchCallTicketClaim(
   input: MatchCallTicketClaimInput,
@@ -234,47 +300,118 @@ export async function matchCallTicketClaim(
   }
 
   if (!input.phoneNumberE164) return null;
-  const startedAt = toMs(input.startedAt ?? null);
-  if (startedAt === null) return null;
+  if (toMs(input.startedAt ?? null) === null) return null;
 
   const rows: CallTicketClaimRow[] = await db.table(CLAIM_TABLE)
-    .where({ provider: input.provider, phone_number_e164: input.phoneNumberE164 })
-    .whereNull('provider_call_id')
+    .whereIn('provider', [input.provider, MANUAL_CALL_PROVIDER])
+    .where({ phone_number_e164: input.phoneNumberE164 })
     .whereIn('status', ['pending', 'linked'])
     .orderBy('created_at', 'desc')
     .limit(20);
 
-  const eligible = rows.filter((row) => {
-    const expiresAt = toMs(row.expires_at);
-    if (row.status === 'pending' && expiresAt !== null && expiresAt < now.getTime()) return false;
-    const ringAt = toMs(row.ring_at) ?? toMs(row.created_at);
-    if (ringAt === null) return false;
-    // One claim, one call: the same caller's next call must not consume it.
-    return Math.abs(ringAt - startedAt) <= CLAIM_CALL_WINDOW_MS;
-  });
+  const call: ClaimCallFacts = {
+    provider: input.provider,
+    providerCallId: input.providerCallId ?? null,
+    phoneNumbers: [input.phoneNumberE164],
+    startedAt: input.startedAt ?? null,
+  };
 
-  // Consumed once. A claim whose ticket is already on a call record has done
-  // its job; without this, two calls from one number minutes apart would both
-  // be filed on the ticket the technician wrote for the first.
-  const unconsumed: CallTicketClaimRow[] = [];
-  for (const row of eligible) {
+  const candidates: CallTicketClaimRow[] = [];
+  for (const row of rows) {
+    if (!claimIsLive(row, now)) continue;
+    if (claimMatchesCall(row, call) !== 'number') continue;
+    // A claim whose call id is some other call's ledger id is that call's.
+    if (row.provider_call_id && row.provider_call_id !== input.providerCallId) {
+      const otherCall = await db.table('telephony_call_records')
+        .where({ provider: row.provider, provider_call_id: row.provider_call_id })
+        .first('call_record_id');
+      if (otherCall) continue;
+    }
+    // Consumed once. A claim whose ticket is already on a call record has done
+    // its job; without this, two calls from one number minutes apart would both
+    // be filed on the ticket the technician wrote for the first.
     if (row.ticket_id) {
       const already = await db.table('telephony_call_records')
         .where({ ticket_id: row.ticket_id })
         .first('call_record_id');
       if (already) continue;
     }
-    unconsumed.push(row);
+    candidates.push(row);
   }
 
-  if (unconsumed.length === 0) return null;
+  if (candidates.length === 0) return null;
   if (input.userId) {
-    const mine = unconsumed.filter((row) => row.user_id === input.userId);
+    const mine = candidates.filter((row) => row.user_id === input.userId);
     if (mine.length === 1) return mine[0];
     if (mine.length > 1) return null;
   }
   // Two claims could fit: do not guess. The automatic ticket is the safe answer.
-  return unconsumed.length === 1 ? unconsumed[0] : null;
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+/**
+ * The journaled call a claim is for, or null when the hangup has not landed
+ * yet. The same rule as `matchCallTicketClaim`, read from the other end: the
+ * quick form and "log this call here" need the ledger row to stamp their
+ * ticket on, and must never stamp an older unticketed call from the same
+ * number (which the call window is what prevents).
+ */
+export async function findCallRecordForClaim(input: {
+  knex: any;
+  tenantId: string;
+  claim: Pick<
+    CallTicketClaimRow,
+    'provider' | 'provider_call_id' | 'phone_number_e164' | 'ring_at' | 'created_at'
+  >;
+}): Promise<{ call_record_id: string } | null> {
+  const db = tenantDb(input.knex, input.tenantId);
+  const claim = input.claim;
+
+  if (claim.provider_call_id && claim.provider !== MANUAL_CALL_PROVIDER) {
+    const exact = await db.table('telephony_call_records')
+      .where({ provider: claim.provider, provider_call_id: claim.provider_call_id })
+      .first('call_record_id');
+    if (exact) return exact;
+  }
+  if (!claim.phone_number_e164) return null;
+
+  const query = db.table('telephony_call_records')
+    .where((builder: any) =>
+      builder
+        .where({ caller_number_e164: claim.phone_number_e164 })
+        .orWhere({ callee_number_e164: claim.phone_number_e164 }));
+  if (claim.provider !== MANUAL_CALL_PROVIDER) {
+    query.where({ provider: claim.provider });
+  }
+  const rows: Array<{
+    call_record_id: string;
+    provider: string;
+    provider_call_id: string | null;
+    caller_number_e164: string | null;
+    callee_number_e164: string | null;
+    started_at: string | Date | null;
+  }> = await query
+    .orderBy('created_at', 'desc')
+    .limit(10)
+    .select(
+      'call_record_id',
+      'provider',
+      'provider_call_id',
+      'caller_number_e164',
+      'callee_number_e164',
+      'started_at',
+    );
+
+  for (const row of rows) {
+    const match = claimMatchesCall(claim, {
+      provider: row.provider,
+      providerCallId: row.provider_call_id,
+      phoneNumbers: [row.caller_number_e164, row.callee_number_e164],
+      startedAt: row.started_at,
+    });
+    if (match) return { call_record_id: row.call_record_id };
+  }
+  return null;
 }
 
 /**
@@ -365,6 +502,7 @@ export async function listCallsOwedAnAutoTicket(input: {
     provider_call_id: string;
     caller_number_e164: string | null;
     callee_number_e164: string | null;
+    started_at: string | Date | null;
   }> = await db.table('telephony_call_records')
     .where({ auto_ticket_state: 'deferred' })
     .whereNull('ticket_id')
@@ -377,23 +515,23 @@ export async function listCallsOwedAnAutoTicket(input: {
       'provider_call_id',
       'caller_number_e164',
       'callee_number_e164',
+      'started_at',
     );
   if (deferred.length === 0) return [];
 
   // Correlating this against the claims table in SQL would be an EXISTS over
-  // two distributed tables; the pending set is tiny, so it is matched here.
+  // two distributed tables; the pending set is tiny, so it is matched here —
+  // through the same rule ingestion used to defer the call in the first place.
   const pending: CallTicketClaimRow[] = await db.table(CLAIM_TABLE).where({ status: 'pending' });
 
   const stillClaimed = (record: (typeof deferred)[number]): boolean =>
-    pending.some((claim) => {
-      if (claim.provider !== record.provider) return false;
-      if (claim.provider_call_id) return claim.provider_call_id === record.provider_call_id;
-      if (!claim.phone_number_e164) return false;
-      return (
-        claim.phone_number_e164 === record.caller_number_e164 ||
-        claim.phone_number_e164 === record.callee_number_e164
-      );
-    });
+    pending.some((claim) =>
+      claimMatchesCall(claim, {
+        provider: record.provider,
+        providerCallId: record.provider_call_id,
+        phoneNumbers: [record.caller_number_e164, record.callee_number_e164],
+        startedAt: record.started_at,
+      }) !== null);
 
   return deferred
     .filter((record) => !stillClaimed(record))

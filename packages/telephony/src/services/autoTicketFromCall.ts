@@ -86,6 +86,14 @@ export async function autoCreateTicketForCall(
         .where({ call_record_id: input.callRecordId })
         .whereNull('ticket_id')
         .update({ ticket_id: claim.ticket_id, auto_ticket_state: 'skipped', updated_at: trx.fn.now() });
+      // The call's interaction belongs on the technician's ticket too, or the
+      // call never shows on the ticket it was written for.
+      if (record.interaction_id) {
+        await db.table('interactions')
+          .where({ interaction_id: record.interaction_id })
+          .whereNull('ticket_id')
+          .update({ ticket_id: claim.ticket_id });
+      }
       return { status: 'skipped' as const, reason: 'already_ticketed' as const };
     }
 

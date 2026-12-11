@@ -44,15 +44,24 @@ import {
   attachClaimTicketToCall,
   autoCreateTicketForCall,
   cancelCallTicketClaim,
+  findCallRecordForClaim,
   ingestCanonicalCall,
   listCallsOwedAnAutoTicket,
   matchCallTicketClaim,
   openCallTicketClaim,
   settleCallTicketClaim,
+  MANUAL_CALL_PROVIDER,
 } from '@alga-psa/telephony';
 
 const HOOK_TIMEOUT = 240_000;
 const PROVIDER = 'yeastar';
+/**
+ * The other shape a claim comes in. 3CX's ledger `provider_call_id` is a hash
+ * of the finished call (agent + number + type + start), so the card's claim
+ * carries the PBX's *live* call id and the two never match: suppression has to
+ * work on the number and the call window instead.
+ */
+const HASHED_PROVIDER = '3cx';
 const CALLER = '+15550100123';
 
 let db: Knex;
@@ -129,7 +138,7 @@ afterAll(async () => {
 beforeEach(async () => {
   createdTickets.count = 0;
   await scoped().table('telephony_call_ticket_claims').del();
-  await scoped().table('telephony_call_records').where({ provider: PROVIDER }).del();
+  await scoped().table('telephony_call_records').whereIn('provider', [PROVIDER, HASHED_PROVIDER]).del();
 });
 
 describe('a ticket made from the card before the hangup', () => {
@@ -297,8 +306,8 @@ describe('two calls from the same number ten minutes apart', () => {
     const firstStart = new Date('2026-12-11T09:00:00.000Z');
     const secondStart = new Date('2026-12-11T09:10:00.000Z');
 
-    // 3CX hashes its ReportCall id, so this claim has no provider call id and
-    // must be matched on number + ring time alone.
+    // A claim with no provider call id at all (the softphone link's shape),
+    // matched on number + ring time alone.
     const claim = await openCallTicketClaim({
       tenantId: tenant,
       provider: PROVIDER,
@@ -382,6 +391,146 @@ describe('two calls from the same number ten minutes apart', () => {
       startedAt: ringAt,
     });
     expect(matched).toBeNull();
+  });
+});
+
+describe('a provider whose ledger call id the card could never know (3CX)', () => {
+  const ringAt = new Date('2026-12-11T13:00:00.000Z');
+  /** What the card has: the PBX's live call id, not the hash the CDR brings. */
+  const cardCallId = 'pbx-live-1834';
+  const hashedCall = () => canonical({
+    provider: HASHED_PROVIDER,
+    providerCallId: `sha-${randomUUID()}`,
+    startedAt: new Date(ringAt.getTime() + 10_000).toISOString(),
+    endedAt: new Date(ringAt.getTime() + 95_000).toISOString(),
+  });
+
+  it('suppresses the automatic ticket for a ticket already made from the card', async () => {
+    const claim = await openCallTicketClaim({
+      tenantId: tenant,
+      provider: HASHED_PROVIDER,
+      providerCallId: cardCallId,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      contactId: fixture.contactId,
+      ringAt: ringAt.toISOString(),
+      knex: db,
+    });
+    const ticketId = await makeTicket();
+    await settleCallTicketClaim({ tenantId: tenant, claimId: claim.claim_id, ticketId, knex: db });
+
+    const outcome = await ingest(hashedCall());
+    expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(ticketId);
+
+    const tail = await autoCreateTicketForCall({
+      tenantId: tenant,
+      callRecordId: outcome.callRecordId,
+      defaults: DEFAULTS,
+      knex: db,
+    });
+    expect(tail).toEqual({ status: 'skipped', reason: 'already_ticketed' });
+    expect(createdTickets.count).toBe(0);
+  });
+
+  it('defers the automatic ticket while the technician is still filling the form', async () => {
+    await openCallTicketClaim({
+      tenantId: tenant,
+      provider: HASHED_PROVIDER,
+      providerCallId: cardCallId,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      contactId: fixture.contactId,
+      ringAt: ringAt.toISOString(),
+      knex: db,
+    });
+
+    const outcome = await ingest(hashedCall());
+    expect((await callRecord(outcome.callRecordId)).auto_ticket_state).toBe('deferred');
+    const tail = await autoCreateTicketForCall({
+      tenantId: tenant,
+      callRecordId: outcome.callRecordId,
+      defaults: DEFAULTS,
+      knex: db,
+    });
+    expect(tail).toEqual({ status: 'skipped', reason: 'claimed' });
+    expect(createdTickets.count).toBe(0);
+  });
+});
+
+describe('a claim opened from the softphone link, which knows no provider', () => {
+  it('still becomes the call’s ticket, whichever phone system journals it', async () => {
+    const ringAt = new Date('2026-12-11T14:00:00.000Z');
+    const claim = await openCallTicketClaim({
+      tenantId: tenant,
+      provider: MANUAL_CALL_PROVIDER,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      contactId: fixture.contactId,
+      ringAt: ringAt.toISOString(),
+      source: 'link',
+      knex: db,
+    });
+    const ticketId = await makeTicket();
+    await settleCallTicketClaim({ tenantId: tenant, claimId: claim.claim_id, ticketId, knex: db });
+
+    const outcome = await ingest(canonical({
+      startedAt: new Date(ringAt.getTime() + 20_000).toISOString(),
+      endedAt: new Date(ringAt.getTime() + 120_000).toISOString(),
+    }));
+    expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(ticketId);
+    expect(await findCallRecordForClaim({ knex: db, tenantId: tenant, claim })).toEqual({
+      call_record_id: outcome.callRecordId,
+    });
+
+    const tail = await autoCreateTicketForCall({
+      tenantId: tenant,
+      callRecordId: outcome.callRecordId,
+      defaults: DEFAULTS,
+      knex: db,
+    });
+    expect(tail).toEqual({ status: 'skipped', reason: 'already_ticketed' });
+    expect(createdTickets.count).toBe(0);
+  });
+});
+
+describe('a claim whose call id is another call’s ledger id', () => {
+  it('is left to that call, so the next call still gets its automatic ticket', async () => {
+    const firstStart = new Date('2026-12-11T15:00:00.000Z');
+    const first = canonical({
+      startedAt: firstStart.toISOString(),
+      endedAt: new Date(firstStart.getTime() + 60_000).toISOString(),
+    });
+    // Yeastar's ring and CDR share one id, so this claim names call one exactly.
+    await openCallTicketClaim({
+      tenantId: tenant,
+      provider: PROVIDER,
+      providerCallId: first.providerCallId,
+      phoneNumberE164: CALLER,
+      userId,
+      clientId: fixture.clientId,
+      ringAt: firstStart.toISOString(),
+      knex: db,
+    });
+    const firstRecord = await ingest(first);
+    expect((await callRecord(firstRecord.callRecordId)).auto_ticket_state).toBe('deferred');
+
+    // A second call from the same number two minutes later: inside the window,
+    // but that claim is call one's by its id.
+    const second = await ingest(canonical({
+      startedAt: new Date(firstStart.getTime() + 120_000).toISOString(),
+      endedAt: new Date(firstStart.getTime() + 180_000).toISOString(),
+    }));
+    expect((await callRecord(second.callRecordId)).auto_ticket_state).toBeNull();
+    const tail = await autoCreateTicketForCall({
+      tenantId: tenant,
+      callRecordId: second.callRecordId,
+      defaults: DEFAULTS,
+      knex: db,
+    });
+    expect(tail.status).toBe('created');
   });
 });
 

@@ -1595,7 +1595,9 @@ export const createTicketFromTelephonyCall = withAuth(async (
       }
       await db.table('telephony_call_records')
         .where({ call_record_id: input.callRecordId })
-        .update({ ticket_id: created.ticket_id, updated_at: trx.fn.now() });
+        // A ticket made by hand settles any deferral, so the five-minute
+        // re-check stops waking this tenant for a call that is now done.
+        .update({ ticket_id: created.ticket_id, auto_ticket_state: 'skipped', updated_at: trx.fn.now() });
 
       return { success: true, ticketId: created.ticket_id, ticketNumber: created.ticket_number };
     });
