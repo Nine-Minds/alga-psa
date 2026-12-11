@@ -43,6 +43,7 @@ export const updateProjectSchema = createUpdateSchema(createProjectSchema);
 // Project filter schema
 export const projectFilterSchema = baseFilterSchema.extend({
   project_name: z.string().optional(),
+  project_number: z.string().optional(),
   client_id: uuidSchema.optional(),
   status: projectStatusSchema.optional(),
   assigned_to: uuidSchema.optional(),
@@ -192,7 +193,13 @@ export const createProjectTaskSchema = z.object({
   tags: z.array(z.string()).optional()
 });
 
-export const updateProjectTaskSchema = createUpdateSchema(createProjectTaskSchema);
+// Assignment, due date and priority are clearable on update (mobile's task
+// detail offers Unassign and Clear), so these three accept an explicit null.
+export const updateProjectTaskSchema = createUpdateSchema(createProjectTaskSchema).extend({
+  assigned_to: uuidSchema.nullable().optional(),
+  due_date: dateSchema.nullable().optional(),
+  priority_id: uuidSchema.nullable().optional()
+});
 
 export const projectTaskResponseSchema = z.object({
   task_id: uuidSchema,
@@ -322,6 +329,27 @@ export const createProjectTicketLinkSchema = z.object({
   // Linking a ticket to a project means its time is project work; untick to
   // keep billing it at the client level (alga-2026-0002622).
   bill_under_project: z.boolean().optional().default(true)
+});
+
+// POST /api/v1/tickets/{id}/project-links: the same rule set as the schema
+// above, minus the ticket, which the path carries.
+//
+// `task_id` is required even though the column is nullable. A link with a null
+// task is a row no surface in the product can show -- both readers drop it
+// (ProjectTaskModel.getLinkedTasksForTicket filters `task_id IS NOT NULL`,
+// getAllTaskTicketLinks keys by task) -- while the billing resolver still
+// counts it, so it would move a ticket's uninvoiced time with nothing on screen
+// to explain it, and a second such link would silently stop attribution
+// altogether (project_count > 1). Every existing writer sends a task; this
+// keeps the API to the one shape the product can render and undo.
+// `phase_id` stays accepted as an assertion about the task's own phase.
+export const createTicketProjectLinkSchema = createProjectTicketLinkSchema
+  .omit({ ticket_id: true })
+  .extend({ task_id: uuidSchema });
+
+// PATCH /api/v1/tickets/{id}/project-links/{linkId}: the one mutable field.
+export const updateProjectTicketLinkSchema = z.object({
+  bill_under_project: z.boolean()
 });
 
 export const projectTicketLinkResponseSchema = z.object({
@@ -461,3 +489,48 @@ export type ProjectSearchData = z.infer<typeof projectSearchSchema>;
 export type ProjectExportQuery = z.infer<typeof projectExportQuerySchema>;
 export type CreateProjectTemplateData = z.infer<typeof createProjectTemplateSchema>;
 export type ProjectTemplateResponse = z.infer<typeof projectTemplateResponseSchema>;
+
+// Project materials (POST /projects/{id}/materials). client_id is derived from the project and
+// allow_reserved_override is an interactive confirmation, so .strict() rejects both with a 400.
+export const projectMaterialBillingDestinationSchema = z.enum([
+  'next_project_invoice',
+  'schedule_entry',
+  'separate',
+  'project_completion',
+  'on_hold',
+]);
+
+export const createProjectMaterialSchema = z.object({
+  service_id: uuidSchema,
+  quantity: z.number().int('Quantity must be a whole number').positive('Quantity must be greater than 0'),
+  rate: z.number().min(0, 'Rate must be 0 or greater'),
+  currency_code: z.string().trim().length(3, 'currency_code must be a 3-letter ISO code').transform((value) => value.toUpperCase()),
+  description: z.string().trim().max(1000).nullable().optional(),
+  // Serialized tracked products require the specific stock unit to deliver.
+  unit_id: uuidSchema.nullable().optional(),
+  billing_destination: projectMaterialBillingDestinationSchema.optional(),
+  billing_schedule_entry_id: uuidSchema.nullable().optional(),
+}).strict();
+
+export type CreateProjectMaterialData = z.infer<typeof createProjectMaterialSchema>;
+
+export const projectMaterialResponseSchema = z.object({
+  project_material_id: uuidSchema,
+  project_id: uuidSchema,
+  client_id: uuidSchema,
+  service_id: uuidSchema,
+  service_name: z.string().nullable().optional(),
+  sku: z.string().nullable().optional(),
+  quantity: z.number(),
+  rate: z.number().describe('Integer minor units (cents).'),
+  currency_code: z.string(),
+  description: z.string().nullable().optional(),
+  is_billed: z.boolean(),
+  billed_invoice_id: uuidSchema.nullable().optional(),
+  billed_at: z.string().nullable().optional(),
+  billing_destination: projectMaterialBillingDestinationSchema,
+  billing_schedule_entry_id: uuidSchema.nullable().optional(),
+  from_staging_line_id: uuidSchema.nullable().optional(),
+  created_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
+});

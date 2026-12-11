@@ -1,9 +1,20 @@
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
+import { RecordCreateDeniedError, assertWorkItemParentAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import type { SubjectUserInput } from '@alga-psa/authorization/subject';
+import {
+  assertTimeEntryWorkItemAccess,
+  authorizeTimeEntryMutation,
+  canStaffProjectTaskOnTimeEntry,
+  canStaffTicketOnTimeEntry,
+  type TimeEntryWorkItemAccessResult,
+} from './timeEntryAuthorization';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { formatISO } from 'date-fns';
 import {
   computeWorkDateFields,
   recalculateProjectTaskActualHoursForEntryChange,
+  recordTicketAssigneeChange,
   resolveUserTimeZone,
   tenantDb,
   truncateToMinute,
@@ -17,7 +28,7 @@ import {
 // Bucket usage MUST go through the shared canonical service. See the note in
 // actions/timeEntryCrudActions.ts history: a local fork once queried the dropped
 // `client_contract_lines` table and caused a prod outage on time-entry save.
-import { assertHumanWorkAssignee, assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { adjustTimeSpanDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import { isBucketUsageError } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 // Hour-block burn MUST go through the shared canonical service too.
@@ -32,6 +43,7 @@ import { getClientIdForWorkItem } from '../actions/timeEntryHelpers';
 import { assertCanActOnBehalf } from '../actions/timeEntryDelegationAuth';
 import { markTimeEntryChangeRequestsHandled } from '../actions/timeEntryChangeRequestActions';
 import type { SaveTimeEntryParams } from '../actions/timeEntrySchemas';
+import { operationalTimeEntryFields, type CoManagedTimeEntryMode } from './timeEntryMode';
 
 /**
  * Shared time-entry write core (plan D6).
@@ -63,10 +75,18 @@ import type { SaveTimeEntryParams } from '../actions/timeEntrySchemas';
 
 export type TimeEntrySearchEventType = 'TIME_ENTRY_CREATED' | 'TIME_ENTRY_UPDATED';
 
+export type TimeEntryWriteAuthorizationContext =
+  | { kind: 'user'; user: IUser & SubjectUserInput }
+  | { kind: 'system'; actor: IUser; reason: string };
+
 export interface PersistTimeEntryInput {
   tenant: string;
-  /** The acting user (who is doing the write; may differ from the entry's subject). */
-  actor: IUser;
+  /** The acting user (who is doing the write; may differ from the entry's subject). May carry `apiKeyId`. */
+  actor: IUser & SubjectUserInput;
+  /** Explicit authorization context; defaults to `{ kind: 'user', user: actor }`. */
+  authorizationContext?: TimeEntryWriteAuthorizationContext;
+  /** Optional EE attribution supplied by an authenticated API boundary. */
+  viaPrincipalUserId?: string | null;
   /** Already validated with saveTimeEntryParamsSchema. */
   entry: SaveTimeEntryParams;
   /**
@@ -92,6 +112,15 @@ export interface PersistTimeEntryInput {
    *    400 rather than a correctable one.
    */
   sheetPeriodCheck?: 'span' | 'work_date';
+  /**
+   * Billing mode the SERVER resolved for the acting principal (`resolveTimeEntryMode`); never taken from
+   * the client payload. Omitted means `commercial`: every existing caller keeps today's path. `operational`
+   * writes the row from `operationalTimeEntryFields()` (no service, contract line or tax, zero billable
+   * minutes), and runs neither contract resolution nor billing allocation.
+   */
+  mode?: CoManagedTimeEntryMode;
+  /** Request cache the caller used to resolve `mode`; shared so the tenant authorization probe runs once. */
+  requestCache?: AuthorizationRequestCache;
 }
 
 export interface WorkItemBillingContext {
@@ -109,6 +138,7 @@ export async function getWorkItemBillingContext(
   tenantScopedDb: any,
   workItemType: string | null | undefined,
   workItemId: string | null | undefined,
+  preloadedTicketRow?: { client_id?: string | null; billing_profile_id?: string | null },
 ): Promise<WorkItemBillingContext> {
   // Time-source seam: a registered non-native source may own this work item; native falls through (0 statements).
   const delegated = await delegateToTimeSource(
@@ -143,7 +173,7 @@ export async function getWorkItemBillingContext(
     clientId = projectRow?.client_id ?? null;
     billingProfileId = projectRow?.billing_profile_id ?? null;
   } else if (workItemType === 'ticket') {
-    const ticketRow = await tenantScopedDb.table('tickets')
+    const ticketRow = preloadedTicketRow ?? await tenantScopedDb.table('tickets')
       .where({ ticket_id: workItemId })
       .first('client_id', 'billing_profile_id');
     clientId = ticketRow?.client_id ?? null;
@@ -234,11 +264,50 @@ export async function publishPersistedTimeEntryEvents(persisted: PersistedTimeEn
   }
 }
 
+/**
+ * A new entry is created for the client of its work item (S4 `work_item` resolver), so a client-restricted
+ * subject cannot log time against a client outside their scope. An entry whose work item has no client
+ * (ad hoc, non-billable) is the subject's own to log, exactly as such entries stay readable by their own
+ * user (see timeEntryAuthorizationSql.ts); for anyone else's, the candidate has no client and a narrowed
+ * subject is refused.
+ */
+export async function assertTimeEntryCreateInScope(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: IUser & SubjectUserInput,
+  entryUserId: string,
+  entry: Pick<SaveTimeEntryParams, 'work_item_type' | 'work_item_id'>,
+  requestCache?: AuthorizationRequestCache,
+): Promise<void> {
+  const decision = await authorizeTimeEntryMutation(trx, {
+    tenant,
+    user: actor,
+    action: 'create',
+    ownerUserId: entryUserId,
+    workItemType: entry.work_item_type,
+    workItemId: entry.work_item_id,
+    requestCache,
+  });
+  if (!decision.allowed) {
+    throw new RecordCreateDeniedError('time_entry', 'time entries');
+  }
+  // Time on a task is also work on the task's project: a subject narrowed to some projects (a seat technician's
+  // shared projects) may not log it on another. No statement for a subject no resolver governs.
+  await assertWorkItemParentAllowed(trx, {
+    tenant, user: actor, requestCache, resolver: 'work_item', discriminator: entry.work_item_type, id: entry.work_item_id,
+  }, 'time entries');
+}
+
 export async function persistTimeEntry(
   trx: Knex.Transaction,
   input: PersistTimeEntryInput,
 ): Promise<PersistedTimeEntry> {
   const { tenant, actor } = input;
+  if (!actor?.user_id) {
+    throw new Error('Permission denied: Explicit actor authorization context is required to persist a time entry');
+  }
+  const authContext: TimeEntryWriteAuthorizationContext = input.authorizationContext ?? { kind: 'user', user: actor };
+  const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
   // Time-source seam: a registered non-native source may own this write; native falls through (0 statements).
   const delegated = await delegateToTimeSource(
     {
@@ -251,15 +320,24 @@ export async function persistTimeEntry(
   );
   if (delegated.handled) return delegated.value;
   const tenantScopedDb = tenantDb(trx, tenant) as any;
+  const isOperational = input.mode === 'operational';
 
   const validatedTimeEntry = input.entry;
   const actorUserId = actor.user_id;
   let timeEntryUserId = validatedTimeEntry.user_id || actorUserId;
+  let existingRow: {
+    user_id: string;
+    invoiced: boolean;
+    time_sheet_id?: string | null;
+    work_item_type?: string | null;
+    work_item_id?: string | null;
+    billing_mode?: string | null;
+  } | null = null;
 
   if (validatedTimeEntry.entry_id) {
     const existing = await tenantScopedDb.table('time_entries')
       .where({ entry_id: validatedTimeEntry.entry_id })
-      .select('user_id', 'invoiced', 'time_sheet_id')
+      .select('user_id', 'invoiced', 'time_sheet_id', 'work_item_type', 'work_item_id', ...(isOperational ? ['billing_mode'] : []))
       .first();
 
     if (!existing) {
@@ -270,6 +348,12 @@ export async function persistTimeEntry(
       throw new Error('This time entry has already been invoiced and cannot be modified.');
     }
 
+    // An operational write never converts a commercial row: its bucket draws and allocations would be orphaned.
+    if (isOperational && existing.billing_mode !== 'operational') {
+      throw new Error('A commercial time entry cannot be saved as operational.');
+    }
+
+    existingRow = existing;
     timeEntryUserId = existing.user_id;
   }
 
@@ -277,15 +361,59 @@ export async function persistTimeEntry(
 
   // Human-work guard (new entries only; an existing entry's owner never changes here).
   // An explicit owner must be a licensed user; a defaulted owner (the actor) must be one too.
+  let workItemAccess: TimeEntryWorkItemAccessResult = {};
   if (!validatedTimeEntry.entry_id) {
     if (validatedTimeEntry.user_id) {
-      await assertHumanWorkAssignee(trx, tenant, [validatedTimeEntry.user_id]);
+      await assertHumanWorkAssignee(trx, tenant, [validatedTimeEntry.user_id], timeEntryWorkItem(validatedTimeEntry.work_item_type, validatedTimeEntry.work_item_id));
     } else {
       await assertHumanWorkOwner(trx, tenant, actorUserId, 'user_id');
     }
+    if (authContext.kind === 'user') {
+      await assertTimeEntryCreateInScope(trx, tenant, authContext.user, timeEntryUserId, validatedTimeEntry, requestCache);
+      workItemAccess = await assertTimeEntryWorkItemAccess(trx, {
+        tenant,
+        user: authContext.user,
+        workItemType: validatedTimeEntry.work_item_type,
+        workItemId: validatedTimeEntry.work_item_id,
+        requestCache,
+      });
+    }
+  } else {
+    const destinationChanged =
+      (validatedTimeEntry.work_item_type ?? null) !== (existingRow?.work_item_type ?? null) ||
+      (validatedTimeEntry.work_item_id ?? null) !== (existingRow?.work_item_id ?? null);
+    if (destinationChanged && authContext.kind === 'user') {
+      const destDecision = await authorizeTimeEntryMutation(trx, {
+        tenant,
+        user: authContext.user,
+        action: 'update',
+        entryId: validatedTimeEntry.entry_id,
+        ownerUserId: timeEntryUserId,
+        workItemType: validatedTimeEntry.work_item_type,
+        workItemId: validatedTimeEntry.work_item_id,
+        requestCache,
+      });
+      if (!destDecision.allowed) {
+        throw new Error('Permission denied: Cannot update time entries');
+      }
+      workItemAccess = await assertTimeEntryWorkItemAccess(trx, {
+        tenant,
+        user: authContext.user,
+        workItemType: validatedTimeEntry.work_item_type,
+        workItemId: validatedTimeEntry.work_item_id,
+        requestCache,
+      });
+    }
+    // An edit keeps the entry on its work item; a project unshared since it was logged closes the task to edits too.
+    await assertWorkItemParentAllowed(trx, {
+      tenant, user: actor, requestCache, resolver: 'work_item',
+      discriminator: validatedTimeEntry.work_item_type, id: validatedTimeEntry.work_item_id,
+    }, 'time entries');
   }
 
-  // Extract only the fields that exist in the database schema
+  // Extract only the fields that exist in the database schema.
+  // approval_status is NEVER accepted from ordinary save input (F010): new entries are forced to DRAFT and
+  // updates omit approval_status so the stored lifecycle state is preserved.
   const {
     entry_id,
     work_item_id,
@@ -295,7 +423,6 @@ export async function persistTimeEntry(
     billable_duration,
     notes,
     time_sheet_id,
-    approval_status,
     service_id,
     tax_region,
     contract_line_id,
@@ -350,7 +477,7 @@ export async function persistTimeEntry(
   const actualDurationMinutes = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
   
   // Always store actual duration, only set billable_duration to 0 if explicitly non-billable
-  const finalBillableDuration = billable_duration === 0 ? 0 :
+  const finalBillableDuration = isOperational ? 0 : billable_duration === 0 ? 0 :
                              (typeof billable_duration === 'number' && billable_duration > 0 ? billable_duration : actualDurationMinutes);
 
   console.log('Calculating billable duration:', {
@@ -372,7 +499,6 @@ export async function persistTimeEntry(
     billable_duration: finalBillableDuration,
     notes,
     time_sheet_id,
-    approval_status,
     service_id,
     tax_region,
     contract_line_id,
@@ -384,7 +510,10 @@ export async function persistTimeEntry(
     user_id: timeEntryUserId,
     updated_by: actorUserId,
     tenant: tenant as string,
-    updated_at: new Date().toISOString()
+    updated_at: new Date().toISOString(),
+    // The operational field set overrides every commercial column above and throws
+    // OPERATIONAL_TIME_COMMERCIAL_FIELDS if the entry carries one (policy: reject, never silently drop).
+    ...(isOperational ? operationalTimeEntryFields(validatedTimeEntry) : {}),
   };
 
   // Log the cleaned entry for debugging
@@ -392,7 +521,9 @@ export async function persistTimeEntry(
 
   let resultingEntry: ITimeEntry | null = null;
 
-  if (input.contractLine) {
+  if (isOperational) {
+    // Operational: nothing to resolve. The row is already built from operationalTimeEntryFields().
+  } else if (input.contractLine) {
     // The caller already decided the linkage (see PersistTimeEntryInput.contractLine).
     cleanedEntry.contract_line_id = input.contractLine.id ?? (null as any);
     cleanedEntry.contract_line_source = input.contractLine.source;
@@ -401,7 +532,7 @@ export async function persistTimeEntry(
     const resolved = await resolveTimeEntryContract({
       serviceId: service_id,
       effectiveDate: work_date || start_time,
-      getBillingContext: () => getWorkItemBillingContext(tenantScopedDb, work_item_type, work_item_id),
+      getBillingContext: () => getWorkItemBillingContext(tenantScopedDb, work_item_type, work_item_id, workItemAccess.ticketRow),
     });
     cleanedEntry.contract_line_id = resolved.contractLineId as any;
     cleanedEntry.contract_line_source = resolved.source;
@@ -506,10 +637,11 @@ export async function persistTimeEntry(
       updated,
     );
   } else {
-    // Insert new entry
+    // Insert new entry — always starts in DRAFT; lifecycle transitions go through dedicated approval operations.
     const [inserted] = await tenantScopedDb.table('time_entries')
       .insert({
         ...cleanedEntry,
+        approval_status: 'DRAFT',
         entry_id: uuidv4(),
         created_at: new Date().toISOString(),
         created_by: actorUserId
@@ -523,22 +655,82 @@ export async function persistTimeEntry(
     resultingEntry = inserted;
     console.log('Inserted entry:', resultingEntry);
 
-    // Add user to ticket_resources or task_resources when a new time entry is created.
+    // Add user to ticket_resources or task_resources when a new time entry is created,
+    // ONLY when the actor also holds update authority on the target ticket/project (F011).
     if (work_item_type === 'project_task') {
       await recalculateProjectTaskActualHoursForEntryChange(trx, tenant, null, inserted);
 
-      // Get current task to check if it already has an assignee
-      const task = await tenantScopedDb.table('project_tasks')
-        .where({
-          task_id: work_item_id,
-        })
-        .first();
+      const canStaffTask =
+        authContext.kind === 'system' ||
+        await canStaffProjectTaskOnTimeEntry(trx, {
+          tenant,
+          user: authContext.user,
+          projectRow: workItemAccess.projectRow,
+          requestCache,
+        });
 
-      if (task) {
-        // Check if user is already in task_resources for this task
-        const existingResource = await tenantScopedDb.table('task_resources')
+      if (canStaffTask) {
+        // Get current task to check if it already has an assignee
+        const task = await tenantScopedDb.table('project_tasks')
           .where({
             task_id: work_item_id,
+          })
+          .first();
+
+        if (task) {
+          // Check if user is already in task_resources for this task
+          const existingResource = await tenantScopedDb.table('task_resources')
+            .where({
+              task_id: work_item_id,
+            })
+            .where(function(this: any) {
+              this.where('assigned_to', timeEntryUserId)
+                .orWhere('additional_user_id', timeEntryUserId);
+            })
+            .first();
+
+          // If task already has an assignee and it's not the current user
+          if (task.assigned_to && task.assigned_to !== timeEntryUserId) {
+            // Only add as additional user if not already in resources
+            if (!existingResource) {
+              await tenantScopedDb.table('task_resources').insert({
+                task_id: work_item_id,
+                assigned_to: task.assigned_to,
+                additional_user_id: timeEntryUserId,
+                assigned_at: new Date(),
+                tenant,
+              });
+            }
+          } else if (!task.assigned_to) {
+            // If task has no assignee, only update the task's assigned_to field
+            await tenantScopedDb.table('project_tasks')
+              .where({
+                task_id: work_item_id,
+              })
+              .update({
+                assigned_to: timeEntryUserId,
+                updated_at: new Date(),
+              });
+            // No task_resources record is created when there's no additional user
+          }
+        }
+      }
+    } else if (work_item_type === 'ticket') {
+      const canStaffTicket =
+        authContext.kind === 'system' ||
+        await canStaffTicketOnTimeEntry(trx, {
+          tenant,
+          user: authContext.user,
+          ticketId: work_item_id,
+          ticketRow: workItemAccess.ticketRow,
+          requestCache,
+        });
+
+      if (canStaffTicket) {
+        // Check if user is already in ticket_resources for this ticket
+        const existingResource = await tenantScopedDb.table('ticket_resources')
+          .where({
+            ticket_id: work_item_id,
           })
           .where(function(this: any) {
             this.where('assigned_to', timeEntryUserId)
@@ -546,86 +738,78 @@ export async function persistTimeEntry(
           })
           .first();
 
-        // If task already has an assignee and it's not the current user
-        if (task.assigned_to && task.assigned_to !== timeEntryUserId) {
-          // Only add as additional user if not already in resources
-          if (!existingResource) {
-            await tenantScopedDb.table('task_resources').insert({
-              task_id: work_item_id,
-              assigned_to: task.assigned_to,
-              additional_user_id: timeEntryUserId,
-              assigned_at: new Date(),
-              tenant,
-            });
-          }
-        } else if (!task.assigned_to) {
-          // If task has no assignee, only update the task's assigned_to field
-          await tenantScopedDb.table('project_tasks')
+        if (!existingResource) {
+          // Get current ticket to check if it already has an assignee
+          const ticket = workItemAccess.ticketRow ?? await tenantScopedDb.table('tickets')
             .where({
-              task_id: work_item_id,
-            })
-            .update({
-              assigned_to: timeEntryUserId,
-              updated_at: new Date(),
-            });
-          // No task_resources record is created when there's no additional user
-        }
-      }
-    } else if (work_item_type === 'ticket') {
-      // Check if user is already in ticket_resources for this ticket
-      const existingResource = await tenantScopedDb.table('ticket_resources')
-        .where({
-          ticket_id: work_item_id,
-        })
-        .where(function(this: any) {
-          this.where('assigned_to', timeEntryUserId)
-            .orWhere('additional_user_id', timeEntryUserId);
-        })
-        .first();
-
-      if (!existingResource) {
-        // Get current ticket to check if it already has an assignee
-        const ticket = await tenantScopedDb.table('tickets')
-          .where({
-            ticket_id: work_item_id,
-          })
-          .first();
-
-        if (ticket) {
-          // If ticket already has an assignee, add user as additional_user_id
-          if (ticket.assigned_to && ticket.assigned_to !== timeEntryUserId) {
-            await tenantScopedDb.table('ticket_resources').insert({
               ticket_id: work_item_id,
-              assigned_to: ticket.assigned_to,
-              additional_user_id: timeEntryUserId,
-              assigned_at: new Date(),
-              tenant,
-            });
-          } else if (!ticket.assigned_to) {
-            // If ticket has no assignee, update the ticket to set user as assigned_to
-            // Note: We do NOT create a ticket_resources record here because that table
-            // is only for additional agents, not the primary assignee
-            await tenantScopedDb.table('tickets')
-              .where({
+            })
+            .first();
+
+          if (ticket) {
+            // If ticket already has an assignee, add user as additional_user_id
+            if (ticket.assigned_to && ticket.assigned_to !== timeEntryUserId) {
+              await tenantScopedDb.table('ticket_resources').insert({
                 ticket_id: work_item_id,
-              })
-              .update({
-                assigned_to: timeEntryUserId,
-                updated_at: new Date().toISOString(),
-                updated_by: actorUserId,
+                assigned_to: ticket.assigned_to,
+                additional_user_id: timeEntryUserId,
+                assigned_at: new Date(),
+                tenant,
               });
+            } else if (!ticket.assigned_to) {
+              // If ticket has no assignee, update the ticket to set user as assigned_to
+              // Note: We do NOT create a ticket_resources record here because that table
+              // is only for additional agents, not the primary assignee
+              await tenantScopedDb.table('tickets')
+                .where({
+                  ticket_id: work_item_id,
+                })
+                .update({
+                  assigned_to: timeEntryUserId,
+                  updated_at: new Date().toISOString(),
+                  updated_by: actorUserId,
+                });
+              // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+              await recordTicketAssigneeChange(trx, tenant, work_item_id);
+            }
           }
         }
       }
     }
   }
+
+  // Provenance columns belong to EE. The edition seam clears stale update
+  // attribution for human writes and stamps the current principal for delegated
+  // writes; its CE implementation is inert against the CE schema.
+  const entryId = (resultingEntry as { entry_id?: string } | null)?.entry_id;
+  if (entryId && resultingEntry) {
+    const { stampTimeEntryAttribution } = await import('@product/service-principals/entry');
+    const stampedAttribution = await stampTimeEntryAttribution(
+      trx,
+      tenant,
+      entryId,
+      entry_id ? 'update' : 'create',
+      input.viaPrincipalUserId,
+    );
+    Object.assign(resultingEntry, stampedAttribution);
+  }
+
   // Bucket draw + hour-block reconciliation (extracted verbatim; see timeEntryBillingAllocations.ts).
-  const { prepaidBlockUsage } = await reconcileTimeEntryBillingAllocations(trx, tenant, {
-    entry_id,
-    resultingEntry,
-    oldEntrySpan,
-    oldDuration,
-  });
+  // An operational entry draws from nothing, so allocation is skipped for it and only for it.
+  const { prepaidBlockUsage } = isOperational
+    ? { prepaidBlockUsage: undefined }
+    : await reconcileTimeEntryBillingAllocations(trx, tenant, {
+      entry_id,
+      resultingEntry,
+      oldEntrySpan,
+      oldDuration,
+      preloadedNewClientId:
+        work_item_type === 'ticket' && workItemAccess.ticketRow
+          ? (workItemAccess.ticketRow.client_id ?? null)
+          : work_item_type === 'project_task' && workItemAccess.projectRow
+            ? (workItemAccess.projectRow.client_id ?? null)
+            : undefined,
+    });
 
   if (!resultingEntry) {
     throw new Error('Time entry save completed without creating or updating a row.');
@@ -674,6 +858,94 @@ export async function persistTimeEntry(
  * Permission checks and event publishing stay with the caller (publish only
  * after commit).
  */
+const EDITABLE_SHEET_STATUSES = new Set(['DRAFT', 'CHANGES_REQUESTED']);
+
+/**
+ * Shared immutable-sheet and invoiced delete guard (F012).
+ *
+ * Locks the parent `time_sheets` row (`FOR UPDATE`, canonical `time_sheets` -> `time_entries` lock order)
+ * when `time_sheet_id` is present, runs caller-specific actor `guard(entry)`, and enforces:
+ *  - never delete an invoiced entry,
+ *  - never delete an `APPROVED` entry,
+ *  - when attached to a time sheet, the sheet must be `DRAFT` or `CHANGES_REQUESTED`,
+ *  - when standalone (no sheet), the entry itself must be `DRAFT` or `CHANGES_REQUESTED`.
+ *
+ * Shared by `deleteTimeEntryCore` and the delegated co-managed `removeCore` handler.
+ */
+export async function assertTimeEntryDeletableInTrx(
+  trx: Knex.Transaction,
+  tenant: string,
+  entryId: string,
+  options: { guard?: (entry: any) => Promise<void> | void } = {},
+): Promise<any> {
+  const trxTenantDb = tenantDb(trx, tenant) as any;
+  const probe = await trxTenantDb.table('time_entries')
+    .where({ entry_id: entryId })
+    .first('entry_id', 'time_sheet_id');
+
+  if (!probe) {
+    throw new Error('Time entry not found');
+  }
+
+  let lockedSheetId: string | null = probe.time_sheet_id ?? null;
+  let lockedSheet: { approval_status: string } | undefined;
+  if (lockedSheetId) {
+    lockedSheet = await trxTenantDb.table('time_sheets')
+      .where({ id: lockedSheetId })
+      .forUpdate()
+      .first('approval_status');
+  }
+
+  const timeEntry = await trxTenantDb.table('time_entries')
+    .where({ entry_id: entryId })
+    .forUpdate()
+    .first();
+
+  if (!timeEntry) {
+    throw new Error('Time entry not found');
+  }
+
+  if (timeEntry.time_sheet_id && timeEntry.time_sheet_id !== lockedSheetId) {
+    lockedSheetId = timeEntry.time_sheet_id;
+    lockedSheet = await trxTenantDb.table('time_sheets')
+      .where({ id: lockedSheetId })
+      .forUpdate()
+      .first('approval_status');
+  }
+
+  if (options.guard) {
+    await options.guard(timeEntry);
+  }
+
+  if (timeEntry.invoiced) {
+    throw new Error('This time entry has already been invoiced and cannot be deleted.');
+  }
+
+  // Operational time stays outside commercial billing and approval (S28 / F068 + F070),
+  // so commercial entry approval status never blocks deleting an operational row.
+  const isOperationalEntry = timeEntry.billing_mode === 'operational';
+  if (!isOperationalEntry && timeEntry.approval_status === 'APPROVED') {
+    throw new Error('Cannot delete approved time entries');
+  }
+
+  if (timeEntry.time_sheet_id) {
+    if (!lockedSheet) {
+      throw new Error('Time sheet not found');
+    }
+    if (!EDITABLE_SHEET_STATUSES.has(lockedSheet.approval_status)) {
+      throw new Error('Time sheet is not editable');
+    }
+  } else if (
+    !isOperationalEntry &&
+    timeEntry.approval_status &&
+    !EDITABLE_SHEET_STATUSES.has(timeEntry.approval_status)
+  ) {
+    throw new Error('Time entry is not editable');
+  }
+
+  return timeEntry;
+}
+
 export async function deleteTimeEntryCore(
   trx: Knex.Transaction,
   tenant: string,
@@ -685,17 +957,7 @@ export async function deleteTimeEntryCore(
     source.entries.removeCore(trx, ctx, tenant, entryId, options));
   if (delegated.handled) return delegated.value;
   const trxTenantDb = tenantDb(trx, tenant) as any;
-  const timeEntry = await trxTenantDb.table('time_entries')
-    .where({ entry_id: entryId })
-    .first();
-
-  if (!timeEntry) {
-    throw new Error('Time entry not found');
-  }
-
-  if (options.guard) {
-    await options.guard(timeEntry);
-  }
+  const timeEntry = await assertTimeEntryDeletableInTrx(trx, tenant, entryId, options);
 
   // --- Bucket Usage Update Logic (Before Delete) ---
   if (timeEntry.service_id && (timeEntry.billable_duration || 0) > 0) {

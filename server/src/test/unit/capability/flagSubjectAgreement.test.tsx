@@ -5,16 +5,18 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Server and client agree on `release-v2-0-feature` and on the capability,
- * through the real evaluator and the real client hooks.
+ * Server and client agree on the capability, through the real evaluator and the
+ * real client hooks, whatever any feature flag says.
  *
- * Server: `featureFlags.isEnabled` (registered as initializeApp does) against a
- * posthog-node fake. Client: `useFeatureFlag` / `useCapability` against a
- * posthog-js fake that answers for the PERSON subject
- * (`anonymous_<tenant>_<user>`, no group) — deliberately the opposite of the
- * tenant-group answer, which is what a group-targeted, person-targeted or
- * percentage rule can do. The bootstrapped value must win on first paint and
- * after PostHog delivers its own flags.
+ * Server: the capability gate, with `featureFlags.isEnabled` (registered as
+ * initializeApp does) against a posthog-node fake. Client: `useCapability`
+ * beside `useFeatureFlag` for an unrelated sample flag, against a posthog-js
+ * fake that answers for the PERSON subject (`anonymous_<tenant>_<user>`, no
+ * group) — deliberately the opposite of the capability's verdict, which is what
+ * a group-targeted, person-targeted or percentage rule can do. The capability
+ * is bootstrapped from the server and must win on first paint and after PostHog
+ * delivers its own flags; no gate carries a release flag any more, so the
+ * server's verdict asks PostHog nothing at all.
  */
 
 const posthogNode = vi.hoisted(() => ({ onTenants: new Set<string>(), isFeatureEnabled: vi.fn() }));
@@ -48,14 +50,15 @@ import { FeatureFlagBootstrapProvider, useCapability, useFeatureFlag } from '@al
 import { clearTenantFlagPropertiesCache, featureFlags } from '../../../lib/feature-flags/featureFlags';
 import { resolveCapabilityBootstrap } from '../../../lib/capability/bootstrap';
 
-const FLAG = 'release-v2-0-feature';
+/** Stands in for a future release flag: no capability is keyed on it. */
+const SAMPLE_FLAG = 'sample-release-flag';
 
 function renderClient(bootstrap: Record<string, boolean>) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <FeatureFlagBootstrapProvider initialFeatureFlags={bootstrap}>{children}</FeatureFlagBootstrapProvider>
   );
   return renderHook(
-    () => ({ flag: useFeatureFlag(FLAG, { defaultValue: false }), capability: useCapability('co-managed') }),
+    () => ({ flag: useFeatureFlag(SAMPLE_FLAG, { defaultValue: false }), capability: useCapability('co-managed') }),
     { wrapper },
   );
 }
@@ -94,32 +97,33 @@ describe('server/client agreement through the real evaluator', () => {
   it.each([
     ['internal', true],
     ['control', false],
-  ])('tenant %s: client flag and capability equal the server, even when the person-subject answer disagrees', async (tenant, expected) => {
+  ])('tenant %s: the client capability equals the server, even when the person-subject flag answer disagrees', async (tenant, expected) => {
     const bootstrap = await resolveCapabilityBootstrap(tenant);
-    expect(bootstrap[FLAG]).toBe(expected);
+    // Only capability verdicts are bootstrapped; no raw release flag rides along.
+    expect(Object.keys(bootstrap).sort()).toEqual([
+      'capability:co-managed', 'capability:co-managed-seat', 'capability:co-managed-seat:admit', 'capability:co-managed:admit',
+    ]);
 
-    // posthog-js (person subject) answers the opposite.
+    // posthog-js (person subject) answers the opposite for the sample flag.
     posthogJs.isFeatureEnabled.mockReset();
     posthogJs.isFeatureEnabled.mockReturnValue(!expected);
     const { result } = renderClient(bootstrap);
-    expect(result.current.flag).toMatchObject({ enabled: expected, resolved: true });
+    expect(result.current.capability).toMatchObject({ enabled: expected, admitted: expected, resolved: true });
 
     await act(async () => {
       for (const deliver of posthogJs.deliver) deliver();
       await new Promise((r) => setTimeout(r, 250));
     });
 
-    expect(result.current.flag.enabled).toBe(expected);
+    // Its own flags delivered, posthog-js moves the sample flag and nothing else.
+    expect(result.current.flag.enabled).toBe(!expected);
     expect(result.current.capability).toMatchObject({
       enabled: (await serves('co-managed', tenant)).served,
       admitted: (await admits('co-managed', tenant)).admitted,
       resolved: true,
     });
     expect(result.current.capability.admitted).toBe(expected);
-    // The server evaluated the tenant subject, never a user.
-    for (const [, distinctId, opts] of posthogNode.isFeatureEnabled.mock.calls) {
-      expect(distinctId).toBe(`tenant_${tenant}`);
-      expect(opts.groups).toEqual({ tenant });
-    }
+    // The server's verdict never asked PostHog: the gate has no flag term.
+    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@ export interface PushTokenRow {
   expo_push_token: string;
   device_id: string;
   platform: string;
+  app_version: string | null;
   /** Lowest notification priority this device wants pushed ('low' = everything). */
   push_priority_threshold: PushPriority;
 }
@@ -91,7 +92,7 @@ export async function getActivePushTokensForUser(
 ): Promise<PushTokenRow[]> {
   const db = tenantDb(await getConnection(tenant), tenant);
   return db.table('mobile_push_tokens')
-    .select('mobile_push_token_id', 'expo_push_token', 'device_id', 'platform', 'push_priority_threshold')
+    .select('mobile_push_token_id', 'expo_push_token', 'device_id', 'platform', 'app_version', 'push_priority_threshold')
     .where({ user_id: userId, is_active: true });
 }
 

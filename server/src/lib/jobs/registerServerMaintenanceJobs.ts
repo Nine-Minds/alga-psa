@@ -1,5 +1,12 @@
+import {
+  cleanupAmpStaging,
+  cleanupMigrationSources,
+  cleanupOrphanedMigrationUploads,
+} from '../migrations/cleanupAmpStaging';
+import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
+import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import { lowStockNotificationHandler } from './handlers/lowStockNotificationHandler';
@@ -12,8 +19,13 @@ import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
 import { generateRecurringTicketsHandler, tenantsWithActiveRecurringTickets } from './handlers/generateRecurringTicketsHandler';
+import { wireJobCapabilityFilter } from './capabilityJobFilter';
+import { defineCoManagedSlaObservationJob } from './handlers/coManagedSlaObservationJob';
 import { initializeJobRunner } from './initializeJobRunner';
+import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanupHandler';
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
+import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
+import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
 // (packages/types/src/constants/maintenanceFanoutSchedules.ts). They are
@@ -27,6 +39,16 @@ const tenantsWithHuduAutoSync: TenantSelector = async (db) => {
   return typeof mod.listHuduAutoSyncTenants === 'function' ? mod.listHuduAutoSyncTenants(db) : [];
 };
 
+/** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
+export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) => db
+  .unscoped<{ tenant: string; is_enabled: boolean; unassigned_escalation_minutes: number | null }>(
+    'board_notification_rules',
+    'maintenance fanout narrows board unassigned escalation sweep to tenants with an enabled escalation rule',
+  )
+  .where({ is_enabled: true })
+  .whereNotNull('unassigned_escalation_minutes')
+  .distinct('tenant');
+
 let registered = false;
 
 export function registerServerMaintenanceJobs(): void {
@@ -34,11 +56,35 @@ export function registerServerMaintenanceJobs(): void {
     return;
   }
 
+  // Descriptor-declared jobs (capability-gated; idempotent) resolve in the same registry as the maintenance map.
+  wireJobCapabilityFilter();
+  defineCoManagedSlaObservationJob();
+  defineScheduleReminderScanJob();
+
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.recoverFileUploads, {
     scope: 'tenant',
+    // Storage recovery and retention are housekeeping, including isolated imports awaiting review.
+    includeSuspended: true,
     run: async tenant => {
       const { knex } = await createTenantKnex(tenant);
       await recoverFileUploads(knex, tenant);
+      await cleanupAmpStaging(knex, tenant);
+      await cleanupMigrationSources(knex, tenant);
+      // Uploaded sources that never became a job: the dialog commits the bytes
+      // before it asks for one, so a refusal there leaves them referenced by
+      // nothing (FR14).
+      await cleanupOrphanedMigrationUploads(knex, tenant);
+      // A conversion whose host was killed mid-flight recorded no reason, and
+      // nothing re-delivers it: without this the job stays `converting` and the
+      // screens poll it forever (FR13).
+      await reclaimAbandonedPreparations(knex, tenant);
+    },
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.expireDocumentUploadSessions, {
+    scope: 'tenant',
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await expireUploadSessions(knex, tenant);
     },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.lowStockNotification, {
@@ -94,6 +140,13 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithActiveRecurringTickets,
     concurrency: 5,
   });
+  // Narrow to tenants with an enabled unassigned escalation rule: most tenants have none, and the sweep runs every 5 minutes.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.boardUnassignedEscalationSweep, {
+    scope: 'tenant',
+    run: (tenantId) => runBoardUnassignedEscalationSweep({ tenantId }),
+    tenants: tenantsWithBoardUnassignedEscalationRules,
+    concurrency: 5,
+  });
   // Converges per-integration RMM polling schedules with rmm_integrations.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.rmmPollingReconcile, {
     scope: 'system',
@@ -102,6 +155,9 @@ export function registerServerMaintenanceJobs(): void {
       return reconcileRmmPollingSchedules(await initializeJobRunner());
     },
   });
+
+  // Co-managed upload cleanup: descriptor + schedule + capability filter (gated on `co-managed`).
+  registerCoManagedUploadCleanup();
 
   registered = true;
 }

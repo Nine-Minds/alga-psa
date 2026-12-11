@@ -1,6 +1,6 @@
 import { ensureMiscellaneousService } from '@alga-psa/db';
 import { Context, ApplicationFailure } from '@temporalio/activity';
-import { tenantDb } from '@alga-psa/db';
+import { runAsTenantTeardown, tenantDb } from '@alga-psa/db';
 import { getAdminConnection, withAdminTransactionRetryReadOnly } from '@alga-psa/db/admin.js';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation.js';
 import type { Knex } from 'knex';
@@ -38,6 +38,32 @@ export interface InsertStripeSubscriptionForTenantInput {
   stripeBaseItemId?: string;
   stripeBasePriceId?: string;
   quantity?: number;
+}
+
+/**
+ * Claim a Stripe customer id for a tenant in the global stripe_customer_bindings table
+ * (alga-2026-0002926). Must run in the same transaction as the stripe_customers insert.
+ * Idempotent for the same tenant; throws if another tenant already holds the id.
+ */
+export async function bindStripeCustomerToTenant(
+  trx: Knex.Transaction,
+  tenantId: string,
+  stripeCustomerId: string,
+): Promise<void> {
+  const scoped = tenantDb(trx, tenantId);
+  const claimed = await scoped.table('stripe_customer_bindings')
+    .insert({ stripe_customer_external_id: stripeCustomerId, tenant: tenantId })
+    .onConflict('stripe_customer_external_id')
+    .ignore()
+    .returning('stripe_customer_external_id');
+  if (claimed.length > 0) return;
+  const existing = await scoped
+    .unscoped('stripe_customer_bindings', 'Global uniqueness check: which tenant already holds this Stripe customer id')
+    .where({ stripe_customer_external_id: stripeCustomerId })
+    .first();
+  if (existing?.tenant !== tenantId) {
+    throw new Error(`Stripe customer ${stripeCustomerId} is already bound to another tenant`);
+  }
 }
 
 export async function insertStripeSubscriptionForTenant(
@@ -255,6 +281,7 @@ export async function createTenantInDB(
           stripeCustomerId: input.stripeCustomerId
         });
 
+        await bindStripeCustomerToTenant(trx, tenantId, input.stripeCustomerId);
         const [stripeCustomer] = await tenantScopedDb.table('stripe_customers')
           .insert({
             tenant: tenantId,
@@ -683,7 +710,8 @@ export async function rollbackTenantInDB(
       // Delete in proper order to avoid foreign key violations
 
       // Delete user roles first (references users)
-      await db.table('user_roles').delete();
+      // Whole-tenant teardown: admitted by the managed-role ownership guard (deletes of this tenant only).
+      await runAsTenantTeardown(tenantId, async () => await db.table('user_roles').delete());
 
       // Delete users (references tenant)
       await db.table('users').delete();

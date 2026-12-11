@@ -19,6 +19,9 @@
  *                 read unitId yet. C3 of alga-2026-0002683 adds the reader.)
  *   rma           /msp/inventory/rma?rmaId={id}          (no detail route; the list page reads
  *                 only ?status= today. C3 adds the reader.)
+ *   product       /msp/inventory/stock?productId={id}    (a catalog product has no detail page - it is
+ *                 edited in a dialog - so its canonical link opens the product in Stock Overview,
+ *                 which reads ?productId= and opens its stock-levels drill-in)
  *   staging_container
  *                 /msp/projects/{projectId}/staging?containerId={id}
  *                 (a project staging box, C6 of alga-2026-0002683; like project_task it is
@@ -35,6 +38,7 @@ export const RECORD_ENTITY_TYPES = [
   'project_task',
   'stock_unit',
   'rma',
+  'product',
   'staging_container',
 ] as const;
 
@@ -88,6 +92,8 @@ export function recordPath(
       return `/msp/inventory/units?unitId=${safeId}`;
     case 'rma':
       return `/msp/inventory/rma?rmaId=${safeId}`;
+    case 'product':
+      return `/msp/inventory/stock?productId=${safeId}`;
     case 'staging_container': {
       const projectId = requireId('staging_container projectId', options.projectId);
       return `/msp/projects/${projectId}/staging?containerId=${safeId}`;
@@ -183,6 +189,7 @@ export function matchRecordPath(input: string): MatchedRecordPath | null {
       if (parts.length !== 2) return null;
       if (parts[1] === 'units' && query.unitId) return { entityType: 'stock_unit', id: query.unitId };
       if (parts[1] === 'rma' && query.rmaId) return { entityType: 'rma', id: query.rmaId };
+      if (parts[1] === 'stock' && query.productId) return { entityType: 'product', id: query.productId };
       return null;
     }
     default:

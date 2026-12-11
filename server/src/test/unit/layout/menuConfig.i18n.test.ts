@@ -76,9 +76,12 @@ describe('menuConfig i18n metadata', () => {
 
     expect(keyedSubItems.map((item) => item.translationKey)).toEqual([
       'nav.ticketsAll',
+      'nav.ticketsCustomer',
       'nav.ticketsRecurring',
       'nav.ticketsTemplates',
       'nav.ticketsCannedResponses',
+      'nav.serviceRequestsManage',
+      'nav.serviceRequestsSubmit',
       'nav.projectsAll',
       'nav.projectsTemplates',
       'nav.marketing.calendar',
@@ -93,6 +96,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.assetsAll',
       'nav.assetsMaintenance',
       'nav.assetsCustody',
+      'nav.assetsAudits',
       'nav.timeEntry',
       'nav.approvals',
       'nav.controlPanel',

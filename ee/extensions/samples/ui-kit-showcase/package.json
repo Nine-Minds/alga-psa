@@ -29,7 +29,7 @@
   },
   "overrides": {
     "postcss": ">=8.5.23",
-    "vitest": "^4.1.12",
+    "vitest": "$vitest",
     "@vitest/mocker": ">=4.1.12 <5",
     "nanoid@3": ">=3.3.18",
     "source-map-js": ">=1.2.2"

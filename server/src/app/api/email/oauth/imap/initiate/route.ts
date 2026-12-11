@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { encodeImapOAuthState, type ImapOAuthState } from '@/utils/email/oauthHelpers';
+import { createImapOAuthState } from '@/utils/email/imapOAuthState';
 import { createTenantKnex } from '@/lib/db';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
 import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
-import { randomUUID } from 'crypto';
+import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,18 +14,26 @@ export async function POST(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const { knex, tenant } = await createTenantKnex();
+    if (tenant !== user.tenant) {
+      return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
+    }
+    const access = await requireOutboundEmailAdmin(user, knex);
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.message }, { status: 403 });
+    }
     await assertTenantProductAccess({
       tenantId: user.tenant,
+      userId: user.user_id,
       capability: 'email_to_ticket',
       allowedProducts: ['psa', 'algadesk'],
     });
 
-    const { knex, tenant } = await createTenantKnex(user.tenant);
     if (!tenant || tenant !== user.tenant) return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
     await assertProviderMutationAuthority(user, knex);
 
     const body = await request.json();
-    const { providerId, redirectUri } = body;
+    const { providerId } = body;
     if (!providerId) {
       return NextResponse.json({ error: 'providerId is required' }, { status: 400 });
     }
@@ -53,24 +61,27 @@ export async function POST(request: NextRequest) {
 
     const secretProvider = await getSecretProviderInstance();
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || (await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')) || 'http://localhost:3000';
-    const effectiveRedirectUri = redirectUri || `${baseUrl}/api/email/oauth/imap/callback`;
+    const effectiveRedirectUri = new URL('/api/email/oauth/imap/callback', baseUrl).toString();
 
-    const signingKey = await secretProvider.getAppSecret('OAUTH_STATE_SIGNING_KEY');
-    if (!signingKey) throw new Error('OAUTH_STATE_SIGNING_KEY is not configured');
-    const nonce = randomUUID();
-    const state: ImapOAuthState = {
-      tenant: user.tenant,
+    const { state, token: signedState } = await createImapOAuthState({
+      tenant,
       userId: user.user_id,
       providerId,
       redirectUri: effectiveRedirectUri,
-      timestamp: Date.now(),
-      nonce,
-      purpose: 'reconnect',
-    };
+    });
+    await db.table('imap_oauth_states')
+      .where('expires_at', '<=', new Date().toISOString())
+      .delete();
+    await db.table('imap_oauth_states').insert({
+      tenant,
+      nonce: state.nonce,
+      state,
+      expires_at: new Date(state.expiresAt).toISOString(),
+    });
 
-    const expiresAt = new Date(state.timestamp + 10 * 60 * 1000);
+    const expiresAt = new Date(state.expiresAt);
     await db.table('email_oauth_grants').insert({
-      id: nonce,
+      id: state.nonce,
       tenant,
       provider_id: providerId,
       initiated_by_user_id: user.user_id,
@@ -80,7 +91,6 @@ export async function POST(request: NextRequest) {
       expires_at: expiresAt,
       consumed_at: null,
     });
-    const signedState = encodeImapOAuthState(state, signingKey);
 
     const scopes = imapConfig.oauth_scopes ? imapConfig.oauth_scopes : '';
 
@@ -109,7 +119,7 @@ export async function POST(request: NextRequest) {
     if (isProductAccessError(error)) {
       return toProductAccessDeniedResponse(error);
     }
-    console.error('IMAP OAuth initiate error:', error);
+    console.error('IMAP OAuth initiate failed');
     return NextResponse.json({ error: 'Failed to initiate IMAP OAuth. Please try again.' }, { status: 500 });
   }
 }

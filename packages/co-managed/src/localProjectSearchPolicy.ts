@@ -22,14 +22,15 @@ export async function getCoManagedLocalProjectSearchPolicy(trx: Knex.Transaction
   actor = { ...actor };
   authentication = authentication ? { ...authentication } : undefined;
   if (!trx.isTransaction || ![actor.tenant, actor.userId].every(isCoManagedUuid)) throw new CoManagedSharedWorkError();
-  // Flag off, no entitlement or kill switch: the capability does not serve, so nothing changes.
+  // No participation, or the kill switch: the capability does not serve, so nothing changes.
   if (!(await serves('co-managed', actor.tenant)).served) return null;
   const owner = tenantDb(trx, actor.tenant);
   if (!await isCoManagedWorkspace(trx, actor.tenant)) return null;
   await getCoManagedOperationalState(trx, actor.tenant);
   const locked = await owner.table('tenants').forShare().first('product_code', 'suspended_at');
   if (!locked || locked.suspended_at) throw new CoManagedSharedWorkError();
-  const base = owner.table('projects').select('tenant', 'project_id', 'client_id', 'assigned_to', 'project_name', 'description', 'created_at', 'updated_at',
+  // project_number rides along so search can index it as the identifier (masked by the reader's redactions).
+  const base = owner.table('projects').select('tenant', 'project_id', 'client_id', 'assigned_to', 'project_number', 'project_name', 'description', 'created_at', 'updated_at',
     trx.raw('NULL::uuid as auth_owner'), { auth_client: 'client_id', auth_assigned: 'assigned_to' }, trx.raw('NULL::uuid as auth_board'), trx.raw('NULL::uuid as auth_team'));
   const projects = trx.from(base.as('q')).select('q.*');
   // Task notes have never been a client-portal surface; requester project policy needs its own admission.
@@ -37,9 +38,10 @@ export async function getCoManagedLocalProjectSearchPolicy(trx: Knex.Transaction
   if (actor.userType !== 'internal' || !authentication) throw new CoManagedSharedWorkError();
   const { subject, assertCurrent } = await lockCoManagedLocalAuthentication(trx, { tenant: actor.tenant, userId: actor.userId, ...authentication });
   if (!await hasCoManagedLocalPermission(trx, actor, 'project', 'read', true)) projects.whereRaw('false');
-  const rules = (await resolveBundleNarrowingRulesForEvaluation(trx, { subject, resource: { type: 'project', action: 'read' }, knex: trx }, { lock: true }))
-    .filter(rule => rule.resource === 'project' && rule.action === 'read');
-  applyCoManagedQueuePolicy(projects, subject, rules, { resourceType: 'project', shared: false, ownerAvailable: false, boardAvailable: false });
+  // The full rule set goes to the queue policy (closed bundles are derived from it); redactions come from project:read rules.
+  const allRules = await resolveBundleNarrowingRulesForEvaluation(trx, { subject, resource: { type: 'project', action: 'read' }, knex: trx }, { lock: true });
+  const rules = allRules.filter(rule => rule.resource === 'project' && rule.action === 'read');
+  applyCoManagedQueuePolicy(projects, subject, allRules, { resourceType: 'project', shared: false, ownerAvailable: false, boardAvailable: false });
   await assertCurrent();
   return { projects, redactedFields: rules.flatMap(rule => rule.redactedFields ?? []), assertCurrent };
 }

@@ -36,6 +36,49 @@
         "suggested": "Sugerido",
         "toSave": "{{total}} para guardar"
       },
+      "customerMapping": {
+        "unlink": "Desvincular",
+        "unlinkConfirm": {
+          "title": "Desvincular {{client}} do QuickBooks?",
+          "body": "{{client}} deixa de ser exportado para o cliente do QuickBooks {{customer}}. Nada muda no QuickBooks e você pode vinculá-lo novamente por esta lista a qualquer momento.",
+          "confirm": "Desvincular",
+          "cancel": "Manter o vínculo"
+        },
+        "linkFailed": "Falha ao vincular.",
+        "unlinkFailed": "Falha ao desvincular.",
+        "createFailed": "Falha ao criar.",
+        "createFailedInQbo": "Falha ao criar no QuickBooks.",
+        "loadFailed": "Falha ao carregar os mapeamentos de clientes.",
+        "relink": "Vincular novamente",
+        "exact": "Correspondência exata: {{name}}",
+        "suggestion": "Sugestão: {{name}}",
+        "linking": "Vinculando…",
+        "accept": "Aceitar",
+        "confirm": "Confirmar",
+        "search": "Pesquisar",
+        "searchPlaceholder": "Pesquisar clientes do QBO…",
+        "linkToCustomer": "Vincular a um cliente do QBO",
+        "creating": "Criando…",
+        "createInQbo": "Criar no QuickBooks",
+        "leave": "Manter sem vínculo",
+        "noCustomers": "Nenhum cliente do QBO encontrado.",
+        "noClients": "Nenhum cliente encontrado.",
+        "notMapped": "Não mapeado",
+        "subCustomer": "subcliente",
+        "bulkLinked_one": "{{count}} correspondência exata vinculada.",
+        "bulkLinked_other": "{{count}} correspondências exatas vinculadas.",
+        "bulkFailed": "Falha ao aceitar em massa.",
+        "exactReady_one": "{{count}} correspondência exata de nome pronta para aceitar",
+        "exactReady_other": "{{count}} correspondências exatas de nome prontas para aceitar",
+        "accepting": "Aceitando…",
+        "acceptExact_one": "Aceitar {{count}} correspondência exata",
+        "acceptExact_other": "Aceitar {{count}} correspondências exatas",
+        "columns": {
+          "client": "Cliente",
+          "customer": "Cliente do QBO",
+          "action": "Ação"
+        }
+      },
       "dialog": {
         "cancel": "Cancelar",
         "enterPlaceholder": "Digite {{field}}...",
@@ -78,6 +121,8 @@
         },
         "comingSoon": "Em breve",
         "configure": "Configurar integração",
+        "changeIntegration": "Escolher outra",
+        "currentIntegration": "Integração contábil",
         "highlightValues": {
           "csv": "CSV",
           "instant": "Instantâneo",
@@ -110,6 +155,9 @@
           }
         },
         "selected": "{{title}} selecionado",
+        "selectedAction": "Selecionada",
+        "reconnectRequired": "É necessário reconectar",
+        "settingsTitle": "Configurações de {{title}}",
         "unavailable": {
           "description": "Esta integração ainda não está disponível. Selecione QuickBooks CSV ou Xero CSV para configurar exportações manuais.",
           "title": "Configuração indisponível"
@@ -117,12 +165,7 @@
         "noPermission": {
           "title": "Sem acesso às integrações contábeis",
           "description": "Você não tem permissão para visualizar ou configurar integrações contábeis. Solicite acesso a um administrador."
-        },
-        "changeIntegration": "Escolher outra",
-        "currentIntegration": "Integração contábil",
-        "selectedAction": "Selecionada",
-        "reconnectRequired": "É necessário reconectar",
-        "settingsTitle": "Configurações de {{title}}"
+        }
       },
       "modules": {
         "tabs": {
@@ -844,7 +887,13 @@
             "expired": "A tentativa de conexão expirou antes da conclusão. Nada foi salvo. Inicie a conexão novamente.",
             "generic": "O Microsoft Entra não foi conectado e nada foi salvo. Tente novamente.",
             "validationFailed": "A Microsoft fez seu login, mas a lista de tenants gerenciados não pôde ser lida; nada foi salvo. Suas permissões foram aceitas — geralmente significa que o tenant de parceiro não está integrado ao Microsoft 365 Lighthouse ou não tem relações GDAP ativas.",
-            "tokenRejected": "A Microsoft rejeitou o token de acesso da conexão; nada foi salvo. Inicie a conexão novamente."
+            "tokenRejected": "A Microsoft rejeitou o token de acesso da conexão; nada foi salvo. Inicie a conexão novamente.",
+            "singleTenantApp": "A Microsoft rejeitou o início de sessão porque este registro de aplicação é de inquilino único. O Entra precisa de uma aplicação multi-inquilino: abra o registro da aplicação, aceda a Autenticação, defina Tipos de conta suportados como \"Contas em qualquer diretório organizacional\" e volte a ligar. Nada foi guardado.",
+            "appNotInDirectory": "A Microsoft não encontrou esta aplicação no diretório indicado pelo ID de inquilino do perfil Microsoft. Verifique se o ID de inquilino é o ID do diretório (inquilino) onde a aplicação está registrada. Nada foi guardado.",
+            "wrongDirectory": "A conta com que iniciou sessão pertence a um diretório diferente do desta aplicação de inquilino único. Torne a aplicação multi-inquilino (Contas em qualquer diretório organizacional) e volte a ligar. Nada foi guardado.",
+            "redirectUriMismatch": "A Microsoft rejeitou o URI de redirecionamento porque não está registrado na aplicação. Adicione este URI exato em Autenticação > URIs de redirecionamento Web e volte a ligar: {{redirectUri}}",
+            "invalidClientSecret": "A Microsoft rejeitou o segredo do cliente no perfil Microsoft. Verifique se você salvou o Valor do segredo, não o ID do segredo.",
+            "expiredClientSecret": "O segredo do cliente no perfil Microsoft expirou. Crie um novo segredo no Azure e atualize o perfil."
           },
           "connectingSuffix": "(Conectando...)",
           "details": "Detalhes da conexão",
@@ -1081,12 +1130,13 @@
             "description": "O Alga comunica com o Microsoft Graph através da sua relação de parceiro.",
             "label": "Parceiro Microsoft direto",
             "prerequisites": {
-              "appRegistration": "Um registro de aplicativo Microsoft escolhido abaixo — a conexão direta sempre usa o aplicativo da sua própria organização.",
+              "appRegistration": "Um registro de aplicativo Microsoft escolhido acima — a conexão direta sempre usa o aplicativo da sua própria organização.",
               "globalAdmin": "Um administrador global que possa aprovar as permissões.",
               "partnerRelationship": "Uma relação de parceiro (GDAP) com os tenants que você gerencia.",
               "lighthouse": "Microsoft 365 Lighthouse integrado no seu tenant de parceiro."
             }
           },
+          "directNeedsAppRegistration": "Adicione ou selecione um registro de aplicativo Microsoft acima para continuar.",
           "directReassurance": "Você poderá revisar as permissões solicitadas antes de concedê-las.",
           "prerequisitesTitle": "Vai precisar de",
           "recommendation": "A maioria dos MSP deve escolher Direto. Escolha CIPP apenas se já tiver uma instância.",
@@ -1176,11 +1226,23 @@
           "viewDetails": "Ver detalhes"
         },
         "details": {
+          "contactsFailed_one": "{{count}} contato com falha",
+          "contactsFailed_other": "{{count}} contatos com falha",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "e mais {{count}}",
           "noResults": "Nenhum resultado de tenant registrado.",
+          "noticeHeading": "Notas",
+          "stages": {
+            "create": "criação",
+            "link": "associação",
+            "match": "correspondência"
+          },
           "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado",
+          "summaryFailed": "Contatos com falha: {{count}}",
           "summarySkipped": "Resultados de provisionamento ignorados: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",
-          "unknownTenant": "desconhecido"
+          "unknownTenant": "desconhecido",
+          "userUnknown": "usuário desconhecido"
         },
         "empty": "Nenhuma execução de sincronização foi encontrada ainda.",
         "errors": {
@@ -1204,6 +1266,7 @@
           "confirming": "Confirmando…",
           "import": "Importar como novo cliente",
           "importing": "Importando…",
+          "selectedClient": "o cliente selecionado",
           "preselectExact": "Pré-selecionar correspondências exatas",
           "refresh": "Atualizar visualização",
           "skip": "Pular",
@@ -1317,16 +1380,21 @@
     "google": {
       "settings": {
         "actions": {
+          "disconnectProviders": "Desconectar provedores do Google",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores do Google",
           "resetting": "Redefinindo…",
           "save": "Salvar",
-          "saving": "Salvando…",
-          "disconnectProviders": "Desconectar provedores do Google"
+          "saving": "Salvando…"
         },
         "afterSaveNotice": "Depois de salvar, vá para Integrações de e-mail de entrada e calendário e autorize novamente os provedores. Os provedores existentes do Google não são migrados.",
         "consoleLink": "Console do Google Cloud",
         "description": "Configure credenciais do Google Cloud de propriedade do locatário para e-mails de entrada do Gmail e Google Agenda.",
+        "disconnectDialog": {
+          "cancel": "Manter provedores conectados",
+          "message": "As conexões existentes dos provedores do Gmail e do Google Agenda serão marcadas como desconectadas e precisarão de nova autorização. As credenciais armazenadas do Google serão mantidas.",
+          "title": "Desconectar provedores do Google?"
+        },
         "errors": {
           "loadFailed": "Falha ao carregar as configurações do Google",
           "resetFailed": "Falha ao redefinir os provedores do Google",
@@ -1344,12 +1412,16 @@
           "enterSecret": "Insira o segredo do cliente",
           "gmailClientId": "ID do cliente OAuth do Gmail",
           "gmailClientSecret": "Segredo do cliente Gmail OAuth",
+          "locationHelp": "Google Cloud: APIs e serviços > Credenciais > IDs de cliente OAuth 2.0.",
           "sectionTitle": "Aplicativo OAuth",
           "shareApp": "Use o mesmo aplicativo OAuth para Gmail + Agenda",
           "shareAppHelp": "Recomendado. Você ainda pode autorizar contas do Google separadas por integração.",
-          "storedSecret": "Segredo armazenado: {{secret}}",
-          "locationHelp": "Google Cloud: APIs e serviços > Credenciais > IDs de cliente OAuth 2.0."
+          "storedSecret": "Segredo armazenado: {{secret}}"
         },
+        "oauthValues": {
+          "title": "Valores do aplicativo Google OAuth"
+        },
+        "redirectUrisHelp": "O login da equipe usa o cliente OAuth salvo abaixo. Adicione no Google Cloud os URLs de retorno do Gmail e da Agenda listados.",
         "redirectUrisLabel": "Redirecionar URIs (copiar para o cliente Google OAuth)",
         "scopes": "Escopos",
         "scopesCalendar": "Calendário: {{scopes}}",
@@ -1357,8 +1429,8 @@
         "serviceAccount": {
           "alreadyStored": "Uma chave de conta de serviço já está armazenada (não mostrada).",
           "description": "Cole a chave da conta de serviço JSON da conta de serviço de propriedade do locatário usada para provisionar o Pub/Sub.",
-          "title": "Conta de serviço do Pub/Sub (obrigatória para Gmail)",
-          "locationHelp": "Google Cloud: IAM e administrador > Contas de serviço > Chaves > Adicionar chave > JSON."
+          "locationHelp": "Google Cloud: IAM e administrador > Contas de serviço > Chaves > Adicionar chave > JSON.",
+          "title": "Conta de serviço do Pub/Sub (obrigatória para Gmail)"
         },
         "setupGuide": "Guia de configuração",
         "title": "Google",
@@ -1370,16 +1442,7 @@
           "savedDescription": "Configuração do locatário do Google atualizada com sucesso.",
           "savedTitle": "Configurações do Google salvas",
           "unknownError": "Erro desconhecido"
-        },
-        "disconnectDialog": {
-          "cancel": "Manter provedores conectados",
-          "message": "As conexões existentes dos provedores do Gmail e do Google Agenda serão marcadas como desconectadas e precisarão de nova autorização. As credenciais armazenadas do Google serão mantidas.",
-          "title": "Desconectar provedores do Google?"
-        },
-        "oauthValues": {
-          "title": "Valores do aplicativo Google OAuth"
-        },
-        "redirectUrisHelp": "O login da equipe usa o cliente OAuth salvo abaixo. Adicione no Google Cloud os URLs de retorno do Gmail e da Agenda listados."
+        }
       }
     },
     "hudu": {
@@ -1694,6 +1757,7 @@
           "importDoneTitle": "Importação do Hudu concluída",
           "syncDoneTitle": "Sincronização do Hudu concluída",
           "importing": "Importando…",
+          "selectedClient": "o cliente selecionado",
           "importAll": "Importar todos os clientes mapeados",
           "syncing2": "Sincronizando…",
           "syncAll": "Sincronizar tudo",
@@ -1713,16 +1777,16 @@
       "emailSetup": {
         "action": "Configurar a Microsoft",
         "actions": {
+          "approve": "Aprovar na Microsoft",
           "back": "Voltar",
           "cancel": "Cancelar",
           "copy": "Copiar",
+          "copyApprovalLink": "Copiar o link de aprovação para seu administrador",
           "finish": "Concluir",
+          "saveManual": "Salvar o aplicativo e continuar",
           "savePlatform": "Criar perfil e continuar",
           "signIn": "Entrar com a Microsoft",
-          "working": "Processando…",
-          "approve": "Aprovar na Microsoft",
-          "copyApprovalLink": "Copiar o link de aprovação para seu administrador",
-          "saveManual": "Salvar o aplicativo e continuar"
+          "working": "Processando…"
         },
         "automated": {
           "description": "O AlgaPSA registra automaticamente um aplicativo dedicado no Entra. Entre como administrador do Microsoft 365.",
@@ -1739,22 +1803,22 @@
         "consent": {
           "confirmedDescription": "O aplicativo da Microsoft está pronto para autorizar a caixa de correio.",
           "confirmedTitle": "Consentimento do administrador confirmado",
+          "approvalLink": "Link de aprovação",
           "url": "URL de consentimento do administrador",
-          "urlLabel": "URL de consentimento",
-          "approvalLink": "Link de aprovação"
+          "urlLabel": "URL de consentimento"
         },
         "copied": "{{label}} copiado",
         "description": "Escolha como o AlgaPSA se conecta à Microsoft. Você conectará as caixas de correio separadamente.",
         "errors": {
           "automated": "Não foi possível iniciar a criação automática do aplicativo da Microsoft.",
           "generic": "A configuração do email da Microsoft não foi concluída.",
+          "manual": "Não foi possível configurar o aplicativo da Microsoft.",
+          "manualRequired": "Informe o nome de exibição, o ID do cliente, o segredo do cliente e o ID do tenant da Microsoft.",
           "nameRequired": "Informe um nome de exibição para o aplicativo da Microsoft.",
           "platform": "Não foi possível configurar o aplicativo da Microsoft da plataforma.",
           "popupBlocked": "Permita pop-ups neste site e tente novamente.",
           "popupClosed": "A janela da Microsoft foi fechada antes da conclusão da configuração. Tente novamente ou escolha outra opção de configuração.",
           "tenantRequired": "Informe o ID do tenant da Microsoft ou um domínio verificado.",
-          "manual": "Não foi possível configurar o aplicativo da Microsoft.",
-          "manualRequired": "Informe o nome de exibição, o ID do cliente, o segredo do cliente e o ID do tenant da Microsoft.",
           "pendingProfileMissing": "Não foi possível encontrar o aplicativo pendente da Microsoft.",
           "approvalLink": "Não foi possível criar o link de aprovação da Microsoft.",
           "consentDenied": "O login na Microsoft ou o consentimento do administrador foi negado. Escolha outra opção de configuração ou tente novamente.",
@@ -1773,11 +1837,13 @@
         },
         "fields": {
           "clientId": "ID do cliente",
-          "displayName": "Nome de exibição do perfil",
-          "tenantId": "ID do tenant da Microsoft",
           "clientSecret": "Segredo do cliente",
+          "displayName": "Nome de exibição do perfil",
           "microsoftTenant": "ID do tenant da Microsoft ou domínio verificado",
-          "redirectUri": "URI de redirecionamento a ser adicionada no Entra"
+          "tenantId": "ID do tenant da Microsoft",
+          "redirectUri": "URI de redirecionamento da caixa de correio",
+          "setupRedirectUri": "URI de redirecionamento de consentimento do administrador / configuração",
+          "redirectUrisHelp": "Registre ambos os URIs de redirecionamento Web no seu aplicativo do Microsoft Entra antes de continuar."
         },
         "manual": {
           "description": "Use um aplicativo Entra existente gerenciado pela sua organização.",
@@ -1807,13 +1873,13 @@
           "unavailableDescription": "Esta implantação requer um aplicativo mantido pela sua organização. Use a configuração avançada abaixo para adicionar um."
         },
         "actions": {
+          "disconnectProviders": "Desconectar provedores da Microsoft",
           "entraLink": "Microsoft Entrada",
           "newProfile": "Novo perfil",
           "openTeamsSetup": "Configuração de equipes abertas",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores Microsoft",
-          "resetting": "Redefinindo…",
-          "disconnectProviders": "Desconectar provedores da Microsoft"
+          "resetting": "Redefinindo…"
         },
         "archiveDialog": {
           "archiving": "Arquivando…",
@@ -1837,12 +1903,12 @@
           "summaryNone": "Nenhum perfil da Microsoft está atualmente vinculado a {{consumer}}.",
           "summaryUnavailable": "O aplicativo selecionado não está disponível.",
           "warningArchived": "{{profile}} está arquivado. Escolha um aplicativo ativo da Microsoft.",
+          "warningNoApps": "Crie um aplicativo da Microsoft, ative {{consumer}} e selecione-o aqui.",
           "warningNoBinding": "Escolha um aplicativo da Microsoft para {{consumer}}.",
+          "warningNoCapable": "Nenhum aplicativo pode processar {{consumer}} ainda. Edite um aplicativo da Microsoft, ative {{consumer}} e selecione-o aqui.",
           "warningNotReady": "{{profile}} ainda precisa de configuração. Abra o aplicativo abaixo e adicione os valores ausentes antes que {{consumer}} possa usá-lo.",
           "warningProfileMissing": "O aplicativo selecionado da Microsoft não está mais disponível. Escolha outro aplicativo.",
-          "warningMissingCapability": "{{profile}} está selecionado, mas ainda não pode processar {{consumer}}. Edite o aplicativo e ative {{consumer}} ou escolha outro aplicativo.",
-          "warningNoApps": "Crie um aplicativo da Microsoft, ative {{consumer}} e selecione-o aqui.",
-          "warningNoCapable": "Nenhum aplicativo pode processar {{consumer}} ainda. Edite um aplicativo da Microsoft, ative {{consumer}} e selecione-o aqui."
+          "warningMissingCapability": "{{profile}} está selecionado, mas ainda não pode processar {{consumer}}. Edite o aplicativo e ative {{consumer}} ou escolha outro aplicativo."
         },
         "consumerBindings": {
           "descriptionCe": "Vincule um perfil da Microsoft ao SSO do MSP para uso de login e domínio de login.",
@@ -1877,6 +1943,11 @@
         },
         "descriptionCe": "Gerencie os registros de aplicativos Microsoft da sua empresa para o e-mail do Outlook.",
         "descriptionEe": "Gerencie perfis da Microsoft de propriedade de locatários para MSP SSO, email do Outlook, sincronização de calendário e Microsoft Teams.",
+        "disconnectDialog": {
+          "cancel": "Manter provedores conectados",
+          "message": "Existing Outlook email and calendar provider connections will be marked disconnected and must be re-authorized. Microsoft profiles and service bindings stay in place.",
+          "title": "Desconectar provedores da Microsoft?"
+        },
         "dialog": {
           "cancel": "Cancelar",
           "clientId": "ID do cliente",
@@ -1919,8 +1990,12 @@
           "calendarRedirect": "URI de redirecionamento de sincronização de calendário",
           "calendarTitle": "Orientação de calendário",
           "clientId": "ID do cliente",
+          "copied": "Copiado",
+          "copy": "Copiar",
+          "copyFailed": "Não foi possível copiar",
           "currentProfileTitle": "Valores atuais do perfil",
           "emailRedirect": "URI de redirecionamento de e-mail de entrada",
+          "emailSetupRedirect": "URI de redirecionamento da configuração de e-mail",
           "emailTitle": "Orientação por e-mail",
           "entraConsent": "Requisito",
           "entraConsentValue": "Registre este aplicativo como multilocatário e conceda o consentimento de administrador no locatário de parceiro.",
@@ -1961,6 +2036,10 @@
           "description": "Use isto se você alternar credenciais ou revincular intencionalmente o e-mail ou calendário do Outlook a um perfil diferente da Microsoft.",
           "title": "Reconexão do provedor"
         },
+        "profileLibrary": {
+          "description": "Named Microsoft app registrations that services can bind to.",
+          "title": "Profile library"
+        },
         "readiness": {
           "archived": "Aplicativos arquivados não podem ser selecionados para os serviços da Microsoft.",
           "clientIdMissing": "O ID do cliente está ausente.",
@@ -2000,17 +2079,31 @@
           "clientSecretRequired": "O segredo do cliente Microsoft OAuth é obrigatório",
           "displayNameRequired": "O nome de exibição do perfil da Microsoft é obrigatório",
           "tenantIdRequired": "O ID do tenant da Microsoft é obrigatório"
-        },
-        "disconnectDialog": {
-          "cancel": "Manter provedores conectados",
-          "message": "Existing Outlook email and calendar provider connections will be marked disconnected and must be re-authorized. Microsoft profiles and service bindings stay in place.",
-          "title": "Desconectar provedores da Microsoft?"
-        },
-        "profileLibrary": {
-          "description": "Named Microsoft app registrations that services can bind to.",
-          "title": "Profile library"
         }
       }
+    },
+    "providersWorkbench": {
+      "badges": {
+        "loading": "Carregando",
+        "needsAttention": "Requer atenção",
+        "needsSetup": "Requer configuração",
+        "notConfigured": "Não configurado",
+        "ready": "Pronto"
+      },
+      "descriptionCe": "Set up the provider path your tenant uses. Configure both only when email or SSO workflows require both ecosystems.",
+      "descriptionEe": "Set up the provider path your tenant uses. Configure both only when email, calendar, SSO, or Teams workflows require both ecosystems.",
+      "eyebrow": "Configuração de provedores",
+      "google": {
+        "description": "Gmail inbound email and Google Calendar.",
+        "label": "Google"
+      },
+      "microsoft": {
+        "descriptionCe": "E-mail de entrada do Outlook para o registro de aplicativo Microsoft da sua empresa.",
+        "descriptionEe": "MSP SSO, Outlook email, calendar sync, and Teams.",
+        "label": "Microsoft"
+      },
+      "selectorLabel": "Provider credential paths",
+      "title": "Provider Credentials"
     },
     "qbo": {
       "live": {
@@ -2074,11 +2167,18 @@
         "environment": "Ambiente intuitivo",
         "environmentProduction": "Produção",
         "environmentSandbox": "Caixa de areia",
+        "environmentHint": "A produção se conecta a empresas reais do QuickBooks. A caixa de areia se conecta a uma empresa de teste da Intuit, para você testar exportações sem alterar a contabilidade real.",
+        "environmentLockedHint": "Desconecte o QuickBooks antes de trocar de ambiente. A empresa conectada e seus tokens existem apenas no ambiente em que foram autorizados.",
+        "environmentSandboxKeysTitle": "A caixa de areia exige seu próprio aplicativo da Intuit",
+        "environmentSandboxKeysDescription": "As empresas da caixa de areia da Intuit aceitam apenas as chaves Development de um aplicativo da Intuit que você controla. O aplicativo compartilhado desta instalação usa chaves Production, então registre seu próprio aplicativo e salve as chaves Development abaixo antes de conectar.",
+        "environmentSavedSandbox": "O QuickBooks passará a se conectar a uma empresa da caixa de areia da Intuit. Conecte-se com as chaves Development do seu próprio aplicativo da Intuit.",
+        "environmentSavedProduction": "O QuickBooks passará a se conectar a empresas reais do QuickBooks.",
         "errors": {
           "automatedSalesTax": "Não foi possível atualizar o modo Automated Sales Tax.",
           "disconnect": "Falha ao desconectar QuickBooks.",
           "load": "Falha ao carregar as configurações do QuickBooks.",
-          "saveCredentials": "Falha ao salvar as credenciais do QuickBooks."
+          "saveCredentials": "Falha ao salvar as credenciais do QuickBooks.",
+          "environment": "Não foi possível alterar o ambiente da Intuit."
         },
         "howItWorksDescription": "Conecte sua empresa QuickBooks fazendo login na Intuit, e o AlgaPSA a usará como contexto ao vivo padrão para exportações e mapeamentos. O cartão «Aplicativo Intuit» abaixo informa se sua implantação já fornece o aplicativo usado nesse login ou se você precisa registrar um primeiro.",
         "howItWorksTitle": "Como funciona o QuickBooks ao vivo nesta versão",
@@ -2110,6 +2210,7 @@
         "credentialSource": {
           "app": "Esta implantação fornece um aplicativo Intuit compartilhado, então você pode conectar o QuickBooks sem registrar um. Pule este cartão e clique em «Conectar QuickBooks» abaixo.",
           "none": "Nenhum aplicativo Intuit está disponível ainda. Registre um na Intuit antes de poder conectar.",
+          "noneSandbox": "A caixa de areia precisa de um aplicativo da Intuit próprio. Registre um e salve suas chaves Development antes de poder conectar.",
           "tenant": "Este tenant se conecta por meio do seu próprio aplicativo Intuit, usando as credenciais armazenadas abaixo. Para rotacionar uma chave, cole o novo valor e salve.",
           "appTitle": "Nenhuma credencial necessária"
         },
@@ -2186,17 +2287,51 @@
         "catalogLoadError": "Falha ao carregar as opções de configuração da sincronização com o QuickBooks.",
         "healthCardTitleProvider": "Status de sincronização do {{provider}}",
         "healthCardDescriptionProvider": "Status e controles da sincronização contábil do {{provider}}. Executa a cada 15 minutos.",
-        "refreshTokenExpiredProvider": "Token do {{provider}} expirado — reconecte para retomar a sincronização.",
-        "refreshTokenExpiryProvider": "O token do {{provider}} expira em {{date}}",
-        "autoProvisionCustomersLabelProvider": "Criar clientes do {{provider}} automaticamente",
         "connectedOrganisations": "Organizações Xero",
         "defaultOrganisationDescription": "A organização padrão é utilizada para sincronização, exportações e mapeamentos.",
         "outstandingItems": "Itens pendentes",
         "outstandingItemsDescription": "Itens que ainda precisam de revisão ou de outra tentativa de sincronização.",
         "outstandingItemsReconnect": "Em todas as organizações associadas. Estes itens são preservados até reconectar o Xero.",
+        "refreshTokenExpiredProvider": "Token do {{provider}} expirado — reconecte para retomar a sincronização.",
+        "refreshTokenExpiryProvider": "O token do {{provider}} expira em {{date}}",
         "refreshTokenValidUntilProvider": "Autorização {{provider}} válida até {{date}}. Os tokens são renovados automaticamente.",
+        "autoProvisionCustomersLabelProvider": "Criar clientes do {{provider}} automaticamente",
         "syncSucceeded": "Sincronização concluída",
-        "syncStopped": "Sincronização interrompida"
+        "syncStopped": "Sincronização interrompida",
+        "erroredOpsDialogTitle": "Operações de sincronização com {{provider}} com erro",
+        "erroredOpsDialogDescription": "Operações que falharam ou foram ignoradas após várias tentativas.",
+        "erroredOpsOpen": "Ver operações com erro",
+        "erroredOpsColItem": "Item",
+        "erroredOpsColOperation": "Operação",
+        "erroredOpsColError": "Erro",
+        "erroredOpsColWhen": "Data",
+        "erroredOpsColBatch": "Lote de exportação",
+        "erroredOpsLoading": "Carregando operações com erro…",
+        "erroredOpsEmpty": "Nenhuma operação com erro.",
+        "erroredOpsLoadError": "Não foi possível carregar as operações com erro.",
+        "erroredOpsNoError": "Nenhum detalhe do erro foi registrado.",
+        "erroredOpsBatchLink": "Ver lote {{batch}}",
+        "erroredOpsClose": "Fechar",
+        "erroredOpsDeleted": {
+          "invoice": "Fatura excluída",
+          "credit_memo": "Nota de crédito excluída",
+          "vendor_bill": "Fatura de fornecedor excluída",
+          "payment": "Pagamento excluído",
+          "credit_application": "Aplicação de crédito excluída",
+          "other": "Item indisponível"
+        },
+        "erroredOpsItem": {
+          "payment": "Pagamento da {{invoice}}",
+          "creditApplication": "Crédito aplicado à {{invoice}}"
+        },
+        "erroredOpsOperation": {
+          "export_invoice": "Exportar fatura",
+          "export_credit_memo": "Exportar nota de crédito",
+          "export_vendor_bill": "Exportar fatura de fornecedor",
+          "apply_credit": "Aplicar crédito",
+          "record_payment": "Registrar pagamento",
+          "void_invoice": "Anular fatura"
+        }
       },
       "itemImport": {
         "description": "Importe seus produtos e serviços do QuickBooks para o catálogo de serviços do Alga para a empresa conectada do QuickBooks. O QuickBooks continua sendo a fonte oficial para nomes, preços, SKUs, descrições e custos; o método de faturamento, a unidade de medida e o tipo de serviço são definidos aqui e depois passam a ser gerenciados no Alga. Esta etapa é opcional — pule-a com Avançar.",
@@ -2408,6 +2543,42 @@
           "title": "Janelas de manutenção",
           "description": "Os alertas recebidos durante uma janela ativa são suprimidos e não criam tickets.",
           "empty": "Nenhuma janela de manutenção configurada."
+        },
+        "predicate": {
+          "matchAll": "Correspondência",
+          "all": "Todas as condições",
+          "any": "Qualquer condição",
+          "add": "Adicionar condição",
+          "remove": "Remover",
+          "value": "Valor",
+          "nestedGroup": "Grupo aninhado",
+          "legacyRegex": "Expressão regular legada da mensagem",
+          "and": "e",
+          "or": "ou",
+          "fields": {
+            "severity": "Gravidade",
+            "alertClass": "Classe do alerta",
+            "activityType": "Tipo de atividade",
+            "sourceType": "Tipo de origem",
+            "organizationId": "ID da organização",
+            "text": "Mensagem e detalhes",
+            "deviceName": "Nome do dispositivo",
+            "externalDeviceId": "ID externo do dispositivo",
+            "message": "Mensagem",
+            "details": "Detalhes"
+          },
+          "operators": {
+            "equals": "é",
+            "not_equals": "não é",
+            "in": "é um de",
+            "not_in": "não é nenhum de",
+            "contains": "contém",
+            "not_contains": "não contém",
+            "contains_ci": "contém, ignorando maiúsculas e minúsculas",
+            "not_contains_ci": "não contém, ignorando maiúsculas e minúsculas"
+          },
+          "addGroup": "Adicionar grupo",
+          "removeGroup": "Remover grupo"
         }
       },
       "ninjaOne": {
@@ -3059,6 +3230,138 @@
           "url": "URL do webhook"
         }
       },
+      "unifi": {
+        "proFeature": {
+          "description": "A integração com UniFi está disponível no AlgaPSA Pro."
+        },
+        "actions": {
+          "saveConfiguration": "Guardar configuração",
+          "testConnection": "Verificar novamente todas as chaves",
+          "disconnect": "Desligar",
+          "discoverSites": "Descobrir sites",
+          "runDeviceSync": "Executar sincronização de dispositivos",
+          "checkOfflineNow": "Verificar dispositivos offline agora",
+          "saveAlerting": "Guardar definições de alertas"
+        },
+        "alerting": {
+          "title": "Alertas de dispositivos offline",
+          "description": "Um dispositivo que permanece offline além do período de tolerância gera um alerta e, se as suas regras de alerta o indicarem, um ticket. O alerta é resolvido quando o dispositivo volta a ficar online.",
+          "graceMinutes": "Período de tolerância offline (minutos)",
+          "graceHelp": "Durante quanto tempo um dispositivo tem de estar continuamente offline antes de ser gerado um alerta. Use 0 para alertar imediatamente.",
+          "rulesNote": "A criação de tickets, as prioridades e a resolução automática são configuradas nas regras de alerta abaixo."
+        },
+        "connection": {
+          "title": "Ligação UniFi",
+          "description": "Ligue-se com uma ou mais chaves de API UniFi. Uma chave Site Manager criada em Independent alcança as suas consolas independentes; uma chave criada numa fabric alcança apenas essa fabric, por isso adicione uma chave por fabric. As chaves de controlador local funcionam para um controlador a que aceda diretamente. Os gateways, switches e pontos de acesso adotados são sincronizados.",
+          "syncLabel": "Sincronização: {{status}}",
+          "syncLabelWithError": "Sincronização: {{status}} ({{error}})",
+          "connectedAt": "Ligado: {{time}}",
+          "never": "nunca"
+        },
+        "errors": {
+          "loadSettings": "Falha ao carregar as definições do UniFi",
+          "loadMappings": "Falha ao carregar os mapeamentos de sites do UniFi",
+          "loadSummary": "Falha ao carregar o resumo da ligação UniFi",
+          "loadState": "Falha ao carregar o estado da integração UniFi",
+          "saveConfiguration": "Falha ao guardar a configuração do UniFi",
+          "testConnectionFailed": "O teste de ligação falhou",
+          "disconnectFailed": "Falha ao desligar a integração UniFi",
+          "siteSyncFailed": "A descoberta de sites falhou",
+          "deviceSyncFailed": "A sincronização de dispositivos falhou",
+          "updateMappingFailed": "Falha ao atualizar o mapeamento",
+          "reconnectRequired": "A UniFi rejeitou todas as chaves de API guardadas. Substitua uma chave abaixo para retomar a sincronização.",
+          "alertCheckFailed": "A verificação offline falhou",
+          "saveAlertingFailed": "Falha ao guardar as definições de alertas",
+          "invalidGraceMinutes": "Introduza um número inteiro de minutos entre 0 e 1440."
+        },
+        "fields": {
+          "apiKey": "Chave de API ({{state}})",
+          "apiKeyStateSaved": "guardada",
+          "apiKeyStateRequired": "obrigatória",
+          "apiKeyPlaceholderExisting": "Chave guardada. Introduza uma nova chave para a substituir",
+          "apiKeyPlaceholderNew": "Cole a sua chave de API UniFi",
+          "connectionMode": "Modo de ligação",
+          "modeSiteManager": "Site Manager (nuvem)",
+          "modeLocal": "Controlador local",
+          "localBaseUrl": "URL do controlador",
+          "localBaseUrlPlaceholder": "https://unifi.example.com"
+        },
+        "mappings": {
+          "site": "Site UniFi",
+          "reachedBy": "Alcançado por",
+          "mappedClient": "Cliente mapeado",
+          "defaultContact": "Contato padrão",
+          "selectContact": "Selecionar contato",
+          "autoSync": "Sincronização automática",
+          "autoSyncEnabled": "Ativada",
+          "autoSyncDisabled": "Desativada"
+        },
+        "status": {
+          "label": "Estado: ",
+          "connected": "Ligado",
+          "disconnected": "Não ligado",
+          "reconnectRequired": "Religação necessária"
+        },
+        "success": {
+          "configurationSaved": "Configuração do UniFi guardada",
+          "connectionTestSucceeded": "Ligação ao UniFi bem-sucedida",
+          "disconnected": "Integração UniFi desligada",
+          "siteSyncCompleted": "Descoberta de sites concluída: {{processed}} processados, {{created}} criados, {{updated}} atualizados",
+          "deviceSyncCompleted": "Sincronização de dispositivos concluída: {{processed}} processados, {{created}} criados, {{updated}} atualizados",
+          "alertCheckCompleted": "Verificação offline concluída",
+          "alertingSaved": "Definições de alertas guardadas"
+        },
+        "sync": {
+          "title": "Sincronização e mapeamentos de sites",
+          "description": "Descubra os sites UniFi e mapeie cada um para um cliente. Os dispositivos em sites não mapeados são ignorados.",
+          "summary": "{{mappedSites}} sites mapeados · {{devices}} dispositivos · {{activeAlerts}} alertas ativos"
+        },
+        "credentials": {
+          "columns": {
+            "label": "Chave",
+            "type": "Tipo",
+            "status": "Estado",
+            "consoles": "Consoles alcançados",
+            "lastError": "Último erro",
+            "lastChecked": "Última verificação",
+            "actions": "Ações"
+          },
+          "statusActive": "Ativa",
+          "statusReconnect": "Chave rejeitada",
+          "statusDisabled": "Desativada",
+          "noConsoles": "Ainda nenhum",
+          "unreachableTitle": "Algumas consoles estão visíveis, mas nenhuma das suas chaves consegue aceder-lhes.",
+          "unreachableAction": "Se uma consola pertencer a uma fabric, adicione uma chave criada nessa fabric. Crie-a no UniFi Site Manager com essa fabric selecionada.",
+          "firstKeyHelp": "Cole uma chave de API UniFi para ligar. Mais tarde pode adicionar mais chaves, por exemplo uma por fabric.",
+          "addHelp": "Uma chave criada em Independent alcança as suas consolas independentes. Uma chave criada numa fabric alcança apenas essa fabric, por isso adicione uma por fabric.",
+          "labelField": "Etiqueta",
+          "labelPlaceholderFirst": "Predefinida",
+          "labelPlaceholder": "Por exemplo: fabric Acme",
+          "keyField": "Chave de API",
+          "addKey": "Adicionar chave",
+          "addAnother": "Adicionar outra chave",
+          "cancel": "Cancelar",
+          "replaceKey": "Substituir chave",
+          "replaceTitle": "Substituir chave: {{label}}",
+          "replaceHelp": "A nova chave é verificada antes de substituir a guardada. A chave antiga é descartada.",
+          "replaceUrlField": "URL do controlador (deixe vazio para manter o guardado)",
+          "newKeyField": "Nova chave de API",
+          "rename": "Mudar o nome",
+          "renameTitle": "Mudar o nome da chave",
+          "remove": "Remover",
+          "actionsMenu": "Ações para {{label}}",
+          "removeTitle": "Remover chave: {{label}}",
+          "removeWarning": "Estes sites mapeados usam esta chave. Mantêm o mapeamento de cliente e os ativos, mas deixam de sincronizar até que outra chave alcance a sua consola.",
+          "added": "Chave de API adicionada",
+          "replaced": "Chave de API substituída",
+          "renamed": "Etiqueta atualizada",
+          "removed": "Chave de API removida",
+          "addFailed": "Falha ao adicionar a chave de API",
+          "replaceFailed": "Falha ao substituir a chave de API",
+          "renameFailed": "Falha ao atualizar a etiqueta",
+          "removeFailed": "Falha ao remover a chave de API"
+        }
+      },
       "huntress": {
         "proFeature": {
           "title": "Integração com Huntress",
@@ -3257,6 +3560,192 @@
         "forbidden": "Você não tem permissão para alterar isso.",
         "clientNotFound": "Esse cliente já não existe. Atualize e tente novamente.",
         "contactNotForClient": "Esse contato não pertence ao cliente a que este site está mapeado."
+      },
+      "xcitium": {
+        "loadError": "Não foi possível carregar as configurações do Xcitium.",
+        "operationError": "A operação falhou. Tente novamente.",
+        "mappingSaved": "Mapeamento da empresa salvo.",
+        "title": "Xcitium",
+        "host": "Host do Endpoint Manager",
+        "token": "Token da API",
+        "showToken": "Mostrar token",
+        "hideToken": "Ocultar token",
+        "keepToken": "Há um token salvo. Deixe em branco para mantê-lo.",
+        "saved": "Configuração salva. Nenhuma conexão foi realizada.",
+        "save": "Salvar configuração",
+        "tested": "API de empresas acessível para leitura: {{count}} empresas.",
+        "tested_one": "API de empresas acessível para leitura: {{count}} empresa.",
+        "tested_other": "API de empresas acessível para leitura: {{count}} empresas.",
+        "test": "Testar conexão",
+        "disconnected": "Token salvo removido. Os ativos importados foram mantidos.",
+        "disconnect": "Remover token salvo",
+        "companies": "Mapeamento de empresas",
+        "discovered": "{{count}} empresas encontradas. Mapeie um cliente antes de importar dispositivos.",
+        "discovered_one": "{{count}} empresa encontrada. Mapeie um cliente antes de importar dispositivos.",
+        "discovered_other": "{{count}} empresas encontradas. Mapeie um cliente antes de importar dispositivos.",
+        "discover": "Sincronizar empresas",
+        "ownerHelp": "Associe o email do responsável pelo registro no Xcitium a um contato existente no Alga. Esse responsável não é o usuário conectado ao Windows. Deixe desativado se os responsáveis forem contas de administrador; as atribuições manuais são preservadas.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} dispositivo importado",
+        "devicesImported_other": "{{count}} dispositivos importados",
+        "contactsAssigned_one": "{{count}} contato atribuído",
+        "contactsAssigned_other": "{{count}} contatos atribuídos",
+        "companyColumn": "Empresa Xcitium",
+        "companyId": "ID do Xcitium: {{id}}",
+        "clientColumn": "Cliente Alga",
+        "selectClient": "Selecione o cliente",
+        "ownerColumn": "Associar responsável a contato",
+        "ownerForCompany": "Associar responsáveis a contatos de {{company}}",
+        "lastImport": "Última importação",
+        "never": "Nunca",
+        "actionsColumn": "Ações",
+        "description": "Conecte o Xcitium e mapeie suas empresas a clientes do Alga para importar dispositivos.",
+        "configured": "Credenciais salvas",
+        "notConfigured": "Não configurado",
+        "hostNotSet": "Host do Endpoint Manager não definido",
+        "mappingCount": "{{mapped}} de {{total}} empresas mapeadas",
+        "mappingDescription": "Mapeie cada empresa do Xcitium para um cliente existente ou novo no Alga e selecione os dispositivos a importar.",
+        "searchCompanies": "Buscar empresas",
+        "mappingStatus": "Status do mapeamento",
+        "allCompanies": "Todas as empresas",
+        "mapped": "Mapeadas",
+        "unmapped": "Não mapeadas",
+        "loading": "Carregando empresas…",
+        "emptyCompanies": "Nenhuma empresa encontrada. Clique em Sincronizar empresas para carregá-las do Xcitium.",
+        "noMatches": "Nenhuma empresa corresponde à sua busca ou ao filtro.",
+        "capabilitiesHelp": "Explore os dispositivos de cada empresa e importe os selecionados. A sincronização agendada de dispositivos da integração atualiza apenas os dispositivos importados de todas as empresas mapeadas. A Área de Trabalho Remota abre o aplicativo cliente do Xcitium instalado.",
+        "monitorAlertsHelp": "Alertas de monitores: ative a Consulta de alertas abaixo para verificar os monitores do Xcitium dos dispositivos importados. Um monitor acionado se torna um alerta, suas regras de alerta decidem se um ticket é aberto e o alerta é resolvido quando o Xcitium informa que o monitor se recuperou. Cada verificação faz uma chamada ao Xcitium por dispositivo importado. As detecções de antivírus e EDR não estão incluídas.",
+        "selectedClient": "o cliente selecionado",
+        "viewDevices": "Ver dispositivos",
+        "devices": {
+          "select": "Selecionar {{name}}",
+          "name": "Dispositivo",
+          "identityMissing": "Identificação do dispositivo indisponível",
+          "os": "Sistema operacional",
+          "status": "Status",
+          "deleted": "Excluído",
+          "unknown": "Desconhecido",
+          "online": "On-line",
+          "offline": "Off-line",
+          "owner": "Responsável pelo registro",
+          "asset": "Ativo Alga",
+          "viewAsset": "Ver ativo",
+          "differentClient": "Mapeado para outro cliente",
+          "notImported": "Não importado",
+          "title": "Dispositivos — {{company}}",
+          "destination": "Os dispositivos selecionados serão importados para {{client}}.",
+          "mappedClient": "o cliente mapeado no Alga",
+          "mapFirst": "Mapeie esta empresa para um cliente do Alga antes de importar dispositivos.",
+          "mappingChanged": "O mapeamento da empresa mudou. Feche esta lista e abra-a novamente antes de importar.",
+          "search": "Buscar dispositivos",
+          "filter": "Status da importação",
+          "all": "Todos os dispositivos",
+          "imported": "Importado",
+          "refresh": "Atualizar lista",
+          "selectFiltered": "Selecionar dispositivos filtrados (até {{limit}})",
+          "clear": "Limpar seleção",
+          "selectedCount": "{{selected}} selecionados · {{devices}}",
+          "loading": "Carregando dispositivos…",
+          "empty": "Nenhum dispositivo corresponde a esta visualização.",
+          "help": "Importar um dispositivo existente atualiza seu ativo. As atribuições de contatos seguem a configuração de associação de responsáveis da empresa; você pode gerenciar as atribuições em Ver ativo.",
+          "close": "Fechar",
+          "importFailed": "Não foi possível concluir a importação ou atualizar o resultado. Atualize a lista antes de tentar novamente.",
+          "softwareFailed_one": "Não foi possível atualizar o inventário de software de {{count}} dispositivo; o software existente foi mantido.",
+          "softwareFailed_other": "Não foi possível atualizar o inventário de software de {{count}} dispositivos; o software existente foi mantido.",
+          "importing": "Importando…",
+          "importSelected": "Importar selecionados ({{count}})",
+          "loadFailed": "Não foi possível carregar os dispositivos. Tente atualizar a lista.",
+          "total_one": "{{count}} dispositivo",
+          "total_other": "{{count}} dispositivos"
+        }
+      },
+      "action1": {
+        "loadError": "Não foi possível carregar as configurações do Action1.",
+        "operationError": "A operação falhou. Tente novamente.",
+        "mappingSaved": "Mapeamento da organização salvo.",
+        "title": "Action1",
+        "description": "Conecte o Action1 e mapeie suas organizações para clientes do Alga a fim de sincronizar os endpoints delas.",
+        "configured": "Credenciais salvas",
+        "notConfigured": "Não configurado",
+        "regionSaved": "Região: {{region}}",
+        "regionNotSet": "Região não definida",
+        "mappingCount": "{{mapped}} de {{total}} organizações mapeadas",
+        "region": "Região",
+        "regions": {
+          "na": "América do Norte",
+          "na-2": "América do Norte 2",
+          "eu": "Europa",
+          "uk": "Reino Unido",
+          "au": "Austrália"
+        },
+        "regionLocked": "A região não pode ser alterada depois que organizações forem mapeadas.",
+        "clientId": "ID do cliente",
+        "keepClientId": "Há um ID do cliente salvo. Deixe em branco para mantê-lo.",
+        "clientSecret": "Segredo do cliente",
+        "keepSecret": "Há um segredo do cliente salvo. Deixe em branco para mantê-lo.",
+        "showSecret": "Mostrar o segredo do cliente",
+        "hideSecret": "Ocultar o segredo do cliente",
+        "save": "Salvar configuração",
+        "saved": "Configuração salva. Nenhuma conexão foi realizada.",
+        "test": "Testar conexão",
+        "tested": "O Action1 está acessível. A integração está ativa.",
+        "disconnect": "Remover credenciais salvas",
+        "disconnected": "Credenciais salvas removidas. Os ativos sincronizados foram mantidos.",
+        "organizations": "Mapeamento de organizações",
+        "mappingDescription": "Mapeie cada organização do Action1 para um cliente existente ou novo no Alga. Todos os endpoints de uma organização mapeada são sincronizados.",
+        "discover": "Sincronizar organizações",
+        "discovered": "{{count}} organizações encontradas. Mapeie um cliente antes de sincronizar os endpoints.",
+        "discovered_one": "{{count}} organização encontrada. Mapeie um cliente antes de sincronizar os endpoints.",
+        "discovered_other": "{{count}} organizações encontradas. Mapeie um cliente antes de sincronizar os endpoints.",
+        "syncDevices": "Sincronizar endpoints agora",
+        "synced": "{{created}} criados, {{updated}} atualizados, {{failed}} com falha.",
+        "softwareRotation": "O software instalado é atualizado apenas para alguns endpoints em cada execução; os restantes seguem o agendamento de sincronização de endpoints.",
+        "searchOrganizations": "Buscar organizações",
+        "mappingStatus": "Status do mapeamento",
+        "allOrganizations": "Todas as organizações",
+        "mapped": "Mapeadas",
+        "unmapped": "Não mapeadas",
+        "loading": "Carregando organizações…",
+        "emptyOrganizations": "Nenhuma organização encontrada. Clique em “Sincronizar organizações” para carregá-las do Action1.",
+        "noMatches": "Nenhuma organização corresponde à sua busca ou ao filtro.",
+        "organizationColumn": "Organização do Action1",
+        "organizationId": "ID do Action1: {{id}}",
+        "clientColumn": "Cliente Alga",
+        "selectClient": "Selecione o cliente",
+        "userColumn": "Associar usuário ao contato",
+        "userForOrganization": "Associar os usuários conectados a contatos de {{organization}}",
+        "lastSync": "Última sincronização",
+        "never": "Nunca",
+        "userHelp": "Associe o usuário conectado do endpoint a um contato existente no Alga. As atribuições manuais são preservadas.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "A Action1 não oferece uma API de alertas, por isso o Alga deriva estes estados da listagem de endpoints de acordo com o agendamento de sondagem de alertas. Cada um está desativado por predefinição; é aberto um ticket através das regras de alerta quando o estado se mantém durante o período de tolerância, e volta a fechar quando o endpoint recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint desconectado",
+            "help": "O endpoint está desligado da Action1 há mais tempo do que o período de tolerância."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinício necessário",
+            "help": "A Action1 comunica um reinício pendente há mais tempo do que o período de tolerância."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Atualizações críticas em falta",
+            "help": "Falta pelo menos uma atualização crítica no endpoint. Requer a recolha das contagens de atualizações."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "A Action1 comunica pelo menos uma vulnerabilidade crítica. Requer a recolha das contagens de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Período de tolerância (minutos)",
+        "saveAlerts": "Guardar sinais de alerta",
+        "checkAlerts": "Verificar estados agora",
+        "alertsChecked": "Verificação de estados concluída: {{opened}} tickets abertos, {{resolved}} resolvidos.",
+        "alertsCheckedRecorded": "{{recorded}} estados foram registrados sem ticket porque nenhuma regra de alerta correspondeu. Adicione uma regra de alerta abaixo e execute esta verificação novamente.",
+        "alertsSaved": "Sinais de alerta guardados.",
+        "alertsHelp": "Os sinais de atualizações e vulnerabilidades precisam das contagens comunicadas pela Action1, que a listagem de endpoints só recolhe quando as contagens de patches estão ativadas.",
+        "capabilitiesHelp": "Os endpoints das organizações mapeadas são sincronizados com o software instalado, um lote de endpoints por execução. O Ambiente de trabalho remoto abre uma sessão Action1 no navegador para endpoints Windows.",
+        "selectedClient": "o cliente selecionado"
       }
     },
     "sso": {
@@ -3405,7 +3894,11 @@
           "saveChanges": "Salvar alterações",
           "saveDraft": "Salvar rascunho",
           "saving": "Salvando...",
-          "teamsActive": "Equipes ativas"
+          "teamsActive": "Equipes ativas",
+          "changeStatus": {
+            "label": "Alterar status",
+            "description": "Permitir ações rápidas de alteração de status do chamado."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3413,7 +3906,7 @@
             "label": "Notificações de atividades"
           },
           "channelBot": {
-            "description": "Permita que o bot responda quando for mencionado com @ em canais de equipe. As respostas do bot (incluindo detalhes do ticket) ficam visíveis para todos os membros do canal.",
+            "description": "Permitir que o bot responda quando @mencionado e publique cartões interativos proativos de chamados nos canais da equipe. Mensagens do canal e detalhes do chamado são visíveis para todos os membros do canal.",
             "label": "Bot de canal"
           },
           "groupChatBot": {
@@ -3508,6 +4001,10 @@
           "slaRisk": {
             "description": "Notifique os técnicos quando os limites de risco do SLA forem atingidos.",
             "label": "Risco de SLA"
+          },
+          "newTicket": {
+            "label": "Novos chamados",
+            "description": "Notificar técnicos quando novos chamados forem criados."
           }
         },
         "package": {
@@ -3608,9 +4105,53 @@
             "package": "Gere o pacote do aplicativo Teams antes de executar a validação ponta a ponta.",
             "baseUrl": "Gere novamente o pacote Teams com uma URL base acessível.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID e TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Selecione um perfil da Microsoft com ID do cliente, ID do diretório (locatário) e segredo do cliente para o Teams em Configurações -> Integrações -> Microsoft.",
+            "botProfileManifest": "Gere novamente o pacote do aplicativo Teams para que o ID do bot corresponda ao perfil da Microsoft selecionado para o Teams.",
             "userLinkage": "Vincule sua conta da Microsoft nas configurações do seu perfil.",
             "conversationReference": "Abra o bot AlgaPSA no Teams e envie qualquer mensagem primeiro e depois tente novamente.",
             "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa."
+          },
+          "channelReadiness": {
+            "title": "Prontidão de canais e cartão de chamado de teste",
+            "description": "Verifique a configuração do bot de canal e as permissões do Graph de descoberta de canais e envie um cartão interativo de chamado de teste para um canal do Teams.",
+            "check": "Verificar prontidão de canais",
+            "checking": "Verificando...",
+            "error": "Falha ao verificar a prontidão de canais do Teams",
+            "channelBotEnabled": "Bot de canal ativado",
+            "channelBotDisabled": "Bot de canal desativado",
+            "installedChannels": "{{count}} canais instalados",
+            "noInstalledChannels": "Nenhum canal instalado ainda",
+            "permissionsTitle": "Permissões de descoberta de canais do Graph",
+            "remediationTitle": "Próximas etapas"
+          },
+          "channelTest": {
+            "loadChannels": "Carregar canais",
+            "refreshChannels": "Atualizar canais",
+            "loadingChannels": "Carregando canais...",
+            "channelLabel": "Canal do Teams de destino",
+            "channelPlaceholder": "Selecione um canal do Teams",
+            "unnamedChannel": "Canal do Teams",
+            "sendButton": "Enviar cartão de chamado de teste",
+            "sending": "Enviando...",
+            "botInstalledBadge": "Bot instalado",
+            "notInstalledBadge": "Aplicativo não instalado",
+            "notInstalledHint": "Instale o aplicativo AlgaPSA para Teams nesta equipe antes de publicar cartões proativos de chamados neste canal.",
+            "empty": "Nenhum canal do Teams encontrado ainda. Instale o aplicativo AlgaPSA em uma equipe ou conceda Team.ReadBasic.All e Channel.ReadBasic.All e atualize os canais.",
+            "errors": {
+              "loadChannels": "Falha ao carregar os canais do Microsoft Teams",
+              "sendCard": "Falha ao enviar o cartão de chamado de teste do Teams"
+            },
+            "result": {
+              "sent": "Cartão de chamado de teste do Teams enviado.",
+              "sentToChannel": "Cartão de chamado de teste do Teams enviado para {{channel}}.",
+              "failed": "Falha ao enviar o cartão de chamado de teste do Teams.",
+              "integrationInactive": "Ative a integração do Teams antes de enviar um cartão de chamado de teste.",
+              "capabilityDisabled": "Ative o recurso Bot de canal antes de enviar um cartão de chamado de teste.",
+              "missingChannelId": "Selecione um canal do Teams antes de enviar um cartão de chamado de teste.",
+              "duplicateDelivery": "O cartão de chamado de teste foi ignorado como entrega duplicada.",
+              "eeUnavailable": "A integração com o Microsoft Teams está disponível apenas na Enterprise Edition.",
+              "skipped": "O cartão de chamado de teste do Teams foi ignorado."
+            }
           }
         },
         "meetings": {
@@ -3637,7 +4178,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Execute o diagnóstico abaixo para obter detalhes.",
-          "message": "O bot do Teams não consegue responder: as credenciais do conector do bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) não estão configuradas no servidor."
+          "message": "O bot do Teams não consegue responder: as credenciais do conector do bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) não estão configuradas no servidor.",
+          "profileMessage": "O bot do Teams não consegue responder: o perfil da Microsoft selecionado para o Teams não fornece credenciais do bot. Selecione um perfil com ID do cliente, ID do diretório (locatário) e segredo do cliente."
         },
         "wizard": {
           "title": "Configuração guiada do Teams",
@@ -3657,7 +4199,8 @@
             "permissionGranted": "Concedida",
             "permissionMissing": "Ausente",
             "bot": "Validar conector do Bot Framework",
-            "botOk": "As credenciais do Bot Framework são válidas ({{appId}})."
+            "botOk": "As credenciais do Bot Framework são válidas ({{appId}}).",
+            "channelDiscoveryTitle": "Permissões de descoberta de canais (para notificações em canais do Teams)"
           },
           "activationBlocked": "Valide o perfil da Microsoft acima antes de ativar o Teams.",
           "step": {
@@ -3731,7 +4274,8 @@
             "customer_reply": "Resposta do cliente",
             "approval_request": "Solicitação de aprovação",
             "escalation": "Escalonamento",
-            "sla_risk": "Risco de SLA"
+            "sla_risk": "Risco de SLA",
+            "new_ticket": "Novo chamado"
           }
         },
         "auditLog": {
@@ -3985,6 +4529,7 @@
         "actions": {
           "connect": "Conecte o Xero",
           "disconnect": "Desconectar o Xero",
+          "disconnectAll": "Desconectar todas as organizações Xero",
           "disconnecting": "Desconectando…",
           "reconnect": "Reconectar o Xero",
           "refresh": "Atualizar",
@@ -3992,7 +4537,6 @@
           "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força",
-          "disconnectAll": "Desconectar todas as organizações Xero",
           "replaceCredentials": "Substituir credenciais"
         },
         "badges": {
@@ -4023,21 +4567,22 @@
         "clientSecretLabel": "Segredo do cliente Xero",
         "clientSecretPlaceholder": "Cole o segredo do cliente Xero de propriedade do locatário",
         "connectSuccess": "Xero conectado. {{count}} organizações associadas; {{organisation}} é a padrão para sincronização.",
+        "connectNeedsAttention": "A autorização do Xero foi concluída, mas a conexão ainda precisa de atenção. A sincronização permanece em pausa.",
         "connection": {
           "connectionId": "ID de conexão: {{id}}",
+          "defaultBadge": "Padrão para sincronização",
           "defaultOrganisation": "Organização padrão",
           "description": "Inicie o OAuth somente depois que o aplicativo Xero de propriedade do locatário estiver configurado. A desconexão remove os tokens de acesso Xero armazenados, mas mantém as credenciais do aplicativo de propriedade do locatário.",
-          "notConnected": "Nenhuma organização Xero ativa está conectada ainda. Salve as credenciais e clique em Conectar Xero.",
-          "title": "Conexão Xero ao vivo",
-          "unknown": "desconhecido",
-          "defaultBadge": "Padrão para sincronização",
           "linkedOrganisations": "Organizações associadas ({{count}})",
           "multipleOrganisationScope": "Esta autorização inclui {{count}} organizações Xero. Reconectar e desconectar se aplica a todas.",
+          "notConnected": "Nenhuma organização Xero ativa está conectada ainda. Salve as credenciais e clique em Conectar Xero.",
           "reconnectRequiredBadge": "É necessário reconectar",
           "organisationScope": "Reconectar e desconectar se aplica a todas as organizações desta lista.",
           "reconnectRequiredDescription": "A sincronização e as exportações estão em pausa. Reconecte uma vez para retomá-las nas {{count}} organizações associadas.",
           "reconnectRequiredTitle": "Conexão expirada",
-          "singleOrganisationScope": "Reconectar e desconectar se aplica a esta organização Xero."
+          "singleOrganisationScope": "Reconectar e desconectar se aplica a esta organização Xero.",
+          "title": "Conexão Xero ao vivo",
+          "unknown": "desconhecido"
         },
         "credentialsSaved": "Credenciais Xero salvas. Agora você pode iniciar o fluxo Xero OAuth ao vivo.",
         "csvAvailableMiddle": "nesta mesma seção de Contabilidade e gerenciar as exportações de",
@@ -4079,6 +4624,10 @@
         "disconnectPending": "O Xero está sendo desconectado. A sincronização e as exportações ficam pausadas até que a limpeza do provedor seja concluída; a desconexão continua tentando novamente automaticamente.",
         "disconnectForceFinalized": "A desconexão do Xero foi finalizada à força. Não foi possível confirmar a limpeza do provedor, portanto as credenciais foram removidas localmente com um registro de auditoria.",
         "disconnect": {
+          "confirmDescription": "Esta ação desconecta {{organisations}} e pausa a sincronização e as exportações. As credenciais da aplicação Xero permanecerão salvas.",
+          "confirmTitle": "Desconectar o Xero do Alga PSA?",
+          "dangerDescription": "Interrompe a sincronização e as exportações e remove todas as {{count}} organizações associadas. As credenciais da aplicação permanecem salvas.",
+          "dangerTitle": "Desconectar Xero",
           "forceFinalizePrompt": "Motivo para finalizar à força a desconexão do Xero (gravado no registro de auditoria):",
           "inProgressTitle": "Desconexão do Xero em andamento",
           "inProgressDescription": "As conexões do provedor estão sendo revogadas. A sincronização e as exportações permanecem pausadas até que a remoção de todas as conexões seja confirmada.",
@@ -4086,13 +4635,8 @@
           "targetRevoked": "Revogado",
           "targetFailed": "Precisa de atenção",
           "targetPending": "Pendente",
-          "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria.",
-          "confirmDescription": "Esta ação desconecta {{organisations}} e pausa a sincronização e as exportações. As credenciais da aplicação Xero permanecerão salvas.",
-          "confirmTitle": "Desconectar o Xero do Alga PSA?",
-          "dangerDescription": "Interrompe a sincronização e as exportações e remove todas as {{count}} organizações associadas. As credenciais da aplicação permanecem salvas.",
-          "dangerTitle": "Desconectar Xero"
+          "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria."
         },
-        "connectNeedsAttention": "A autorização do Xero foi concluída, mas a conexão ainda precisa de atenção. A sincronização permanece em pausa.",
         "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura."
       }
     },
@@ -4154,29 +4698,6 @@
         "secretKeyFormat": "A chave secreta deve começar com sk_",
         "publishableKeyFormat": "A chave publicável deve começar com pk_"
       }
-    },
-    "providersWorkbench": {
-      "badges": {
-        "loading": "Carregando",
-        "needsAttention": "Requer atenção",
-        "needsSetup": "Requer configuração",
-        "notConfigured": "Não configurado",
-        "ready": "Pronto"
-      },
-      "descriptionCe": "Set up the provider path your tenant uses. Configure both only when email or SSO workflows require both ecosystems.",
-      "descriptionEe": "Set up the provider path your tenant uses. Configure both only when email, calendar, SSO, or Teams workflows require both ecosystems.",
-      "eyebrow": "Configuração de provedores",
-      "google": {
-        "description": "Gmail inbound email and Google Calendar.",
-        "label": "Google"
-      },
-      "microsoft": {
-        "descriptionCe": "E-mail de entrada do Outlook para o registro de aplicativo Microsoft da sua empresa.",
-        "descriptionEe": "MSP SSO, Outlook email, calendar sync, and Teams.",
-        "label": "Microsoft"
-      },
-      "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
     },
     "telephony": {
       "status": {
@@ -4503,6 +5024,7 @@
       "contentRequired": "O conteúdo CSV é obrigatório"
     },
     "clientLookup": {
+      "permissionDenied": "Você não tem permissão para criar contatos para este cliente",
       "contactWithoutClient": "Já existe no sistema um contato com este endereço de email sem atribuição de cliente",
       "emailOnAnotherClient": "Este email já está associado a outro cliente",
       "emailOnAnotherClientNamed": "Este email já está associado a {{clientName}}"
@@ -4510,23 +5032,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "O usuário não tem permissão para visualizar as configurações de integração",
       "manageIntegrationsPermission": "O usuário não tem permissão para gerenciar as configurações de integração"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Chamada recebida",
-      "unknownCaller": "Chamador desconhecido",
-      "noNumber": "Sem identificação de chamada",
-      "extension": "Tocando no ramal {{dn}}",
-      "openTickets": "Tickets abertos",
-      "recentInteractions": "Interações recentes",
-      "openContact": "Abrir contato",
-      "openClient": "Abrir cliente",
-      "newTicket": "Novo ticket",
-      "createContact": "Criar contato",
-      "dismiss": "Dispensar",
-      "answer": "Atender",
-      "answerFailed": "O PBX não conseguiu atender a chamada"
     }
   }
 }

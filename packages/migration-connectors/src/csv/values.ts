@@ -9,9 +9,9 @@ import { decimalTextToMinorUnits, isSupportedCurrency, MoneyInputError } from '@
 
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME_NO_OFFSET = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?$/;
+const DATE_TIME_NO_OFFSET = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(\.\d+)?$/;
 const DATE_TIME_WITH_OFFSET =
-  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)(Z|[+-]\d{2}:?\d{2})$/;
+  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/;
 
 /** RFC 3339 UTC at seconds precision, e.g. `2026-08-25T12:00:00Z`. */
 export function toRfc3339Seconds(date: Date): string {
@@ -38,15 +38,17 @@ export function normalizeTimestamp(raw: string): string | undefined {
   const noOffset = value.match(DATE_TIME_NO_OFFSET);
   if (noOffset) {
     const seconds = noOffset[3] ?? '00';
-    return `${noOffset[1]}T${noOffset[2]}:${seconds}Z`;
+    return `${noOffset[1]}T${noOffset[2]}:${seconds}${noOffset[4] ?? ''}Z`;
   }
   const withOffset = value.match(DATE_TIME_WITH_OFFSET);
   if (withOffset) {
-    const parsed = new Date(`${withOffset[1]}T${withOffset[2]}${withOffset[3]}`);
+    // Shift whole seconds only; Date would truncate source sub-millisecond
+    // precision. An offset never changes the fractional part of a second.
+    const parsed = new Date(`${withOffset[1]}T${withOffset[2]}:${withOffset[3] ?? '00'}${withOffset[5]}`);
     if (Number.isNaN(parsed.getTime())) {
       return undefined;
     }
-    return toRfc3339Seconds(parsed);
+    return toRfc3339Seconds(parsed).replace(/Z$/, `${withOffset[4] ?? ''}Z`);
   }
   if (DATE_ONLY.test(value)) {
     return `${value}T00:00:00Z`;

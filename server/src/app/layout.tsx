@@ -10,7 +10,7 @@ import {
   getTenantPortalConfigBySlug,
   getTenantThemeByDomain,
 } from '@alga-psa/tenancy/actions/tenant-actions/getTenantBrandingByDomain';
-import { getTenantThemeByTenantId } from '@alga-psa/tenancy/actions/tenant-actions/tenantThemeActions';
+import { getRenderTenantTheme } from '@/lib/getRenderTenantTheme';
 import { DEFAULT_TENANT_THEME } from '@alga-psa/tenancy/lib/tenantTheme';
 import { generateCustomThemeStyles } from '@alga-psa/tenancy/lib/customTheme';
 import { isEnterprise } from '@alga-psa/core/features';
@@ -18,11 +18,15 @@ import { TenantProvider } from '@alga-psa/ui/components/providers/TenantProvider
 import { DynamicExtensionProvider } from '@alga-psa/ui/components/providers/DynamicExtensionProvider';
 import { PostHogProvider } from '@/components/providers/PostHogProvider';
 import { resolveCapabilityBootstrap } from '@/lib/capability/bootstrap';
+// Side effect: the render-wide billing catalog scope (one catalog context load per server render).
+import '@/lib/co-managed/billingCatalogRenderScope';
 import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
 import { ThemeBridge } from '@/components/providers/ThemeBridge';
 import { ClientUIStateProvider } from '@alga-psa/ui/ui-reflection/ClientUIStateProvider';
 import { getServerLocale, getServerTranslation, registerServerLocaleResolver } from "@alga-psa/ui/lib/i18n/serverOnly";
-import { getHierarchicalLocaleAction } from '@alga-psa/tenancy/actions/locale-actions/getHierarchicalLocale';
+import { getRenderHierarchicalLocale } from '@/lib/i18n/getRenderHierarchicalLocale';
+import { registerPublicQuoteRouteLocale } from '@/lib/quote/publicQuoteRouteLocale';
+import { registerSurveyRespondRouteLocale } from '@/lib/surveys/surveyRespondRouteLocale';
 import { cookies, headers } from 'next/headers.js';
 import { generateBrandingStyles } from "@alga-psa/tenancy";
 import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
@@ -36,6 +40,9 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 import '@radix-ui/themes/styles.css';
 // Loaded last so the Inter font-token overrides win over Mantine/Radix defaults.
 import './font-overrides.css';
+// Plain-named Inter / JetBrains Mono faces, so the document-template preview
+// resolves the same families the generated PDF embeds.
+import './pdf-template-fonts.css';
 
 // Self-hosted Inter (variable) — no build-time network fetch (font files live
 // in ./fonts and are read locally by next/font/local).
@@ -65,7 +72,10 @@ export const dynamic = 'force-dynamic';
 // it `getServerLocale()` reaches no caller-supplied options either, so the DB
 // hierarchy is skipped entirely and every server-rendered string falls back to
 // the browser's Accept-Language.
-registerServerLocaleResolver(() => getHierarchicalLocaleAction());
+registerServerLocaleResolver(() => getRenderHierarchicalLocale());
+// Token-addressed routes speak their recipient's language, not the session's.
+registerPublicQuoteRouteLocale();
+registerSurveyRespondRouteLocale();
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();
@@ -147,6 +157,10 @@ export default async function RootLayout({
     || pathname.includes('/auth/client-portal')
     || headersList.get('x-client-portal-theme-context') === '1';
 
+  // The locale needs only the request, so it starts with the tenant lookup instead of after the portal
+  // branding and theme reads.
+  const localeRequest = getServerLocale();
+  localeRequest.catch(() => undefined); // surfaced where it is awaited below
   const tenant = await getCurrentTenant();
 
   let brandingStyles = '';
@@ -167,13 +181,21 @@ export default async function RootLayout({
   // The theme pair is tenant-wide, so it has to resolve on every surface: from
   // the session when someone is signed in, from the request host otherwise
   // (same vanity-domain lookup portal branding already uses).
-  const theme = isEnterprise
+  const themeRequest = isEnterprise
     ? tenant
-      ? await getTenantThemeByTenantId(tenant)
-      : isClientPortal
-        ? anonymousPortalTheme
-        : DEFAULT_TENANT_THEME
-    : DEFAULT_TENANT_THEME;
+      ? getRenderTenantTheme(tenant)
+      : Promise.resolve(isClientPortal ? anonymousPortalTheme : DEFAULT_TENANT_THEME)
+    : Promise.resolve(DEFAULT_TENANT_THEME);
+  // Drives screen-reader pronunciation, browser translation prompts and CSS
+  // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
+  // Server-evaluated capability decisions, so gated UI renders on first paint and
+  // follows the server even when posthog-js is blocked.
+  // The three reads are independent once the tenant is known, so they overlap.
+  const [theme, locale, initialFeatureFlags] = await Promise.all([
+    themeRequest,
+    localeRequest,
+    resolveCapabilityBootstrap(tenant ?? null),
+  ]);
 
   // Always derived from the stored tokens, never from the CSS cached beside them:
   // a tenant who saved a custom pair before a generator fix would otherwise keep
@@ -181,14 +203,6 @@ export default async function RootLayout({
   const customThemeStyles = theme.pairId === 'custom' && theme.customTheme
     ? generateCustomThemeStyles(theme.customTheme)
     : '';
-
-  // Drives screen-reader pronunciation, browser translation prompts and CSS
-  // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
-  const locale = await getServerLocale();
-
-  // Server-evaluated release flag + capability decisions, so gated UI renders on
-  // first paint and follows the server even when posthog-js is blocked.
-  const initialFeatureFlags = await resolveCapabilityBootstrap(tenant ?? null);
 
   return (
     <html

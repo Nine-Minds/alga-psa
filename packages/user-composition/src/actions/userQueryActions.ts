@@ -1,17 +1,29 @@
 'use server';
 
+
 import User from '@alga-psa/db/models/user';
-import { isInteractiveUserType, IUser, IRole, IUserWithRoles, IRoleWithPermissions, IUserRole } from '@alga-psa/types';
+import {
+  isInteractiveUserType, USER_RESPONSE_FIELD_NAMES, USER_RESPONSE_COLUMNS,
+  sanitizeUserFields, sanitizeUserForResponse,
+  type IUser, type IRole, type PublicUser, type PublicUserWithRoles, type IRoleWithPermissions,
+} from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import UserPreferences from '@alga-psa/db/models/userPreferences';
 import { getUserAvatarUrl } from '../lib/avatarUtils';
 import { hasPermission } from '../lib/permissions';
+import { projectedPeopleAsUsers, projectedPeopleForCaller } from '../lib/seatPeople';
 import logger from '@alga-psa/core/logger';
-import { getCurrentUser, withAuth, withOptionalAuth } from '@alga-psa/auth';
+import { getCurrentUser as getAuthenticatedUser, withAuth, withOptionalAuth } from '@alga-psa/auth';
+import { projectCurrentUserForClient } from '../lib/currentUserProjection';
+import { loadAllUserPreferences } from '../lib/renderUserPreferences';
 
-export { getCurrentUser };
+/** Return only public session fields, after explicitly dropping credential material. */
+export async function getCurrentUser(): Promise<PublicUserWithRoles | null> {
+  const user = await getAuthenticatedUser();
+  return user ? sanitizeUserForResponse(projectCurrentUserForClient(user)) : null;
+}
 
 function isPermissionDeniedError(error: unknown): boolean {
   return error instanceof Error && error.message.includes('Permission denied:');
@@ -27,12 +39,8 @@ function isExpectedUserQueryError(error: unknown): boolean {
 }
 
 /**
- * These query actions return full `users` rows (select '*', including
- * hashed_password/two_factor_secret). Client-portal roles hold a
- * client-flagged `user:read` permission, so the RBAC check alone does not
- * keep portal callers out. No client-portal surface legitimately calls these
- * actions (the portal uses dedicated actions like getClientUserById /
- * getClientUsersForClient), so they are restricted to non-client callers.
+ * Portal user management uses dedicated, company-scoped actions. Keep the
+ * existing non-client restriction in addition to projecting public fields.
  */
 function assertNotClientPortalCaller(currentUser: { user_type?: string }, action: string): void {
   if (currentUser.user_type === 'client') {
@@ -44,7 +52,7 @@ export const findUserById = withAuth(async (
   currentUser,
   _ctx,
   id: string
-): Promise<IUserWithRoles | null> => {
+): Promise<PublicUserWithRoles | null> => {
   try {
     const {knex} = await createTenantKnex();
 
@@ -56,7 +64,7 @@ export const findUserById = withAuth(async (
 
       const user = await User.getUserWithRoles(trx, id);
       // Non-interactive principals are not managed through user management.
-      return user && isInteractiveUserType(user.user_type) ? user : null;
+      return user && isInteractiveUserType(user.user_type) ? sanitizeUserForResponse(user) : null;
     });
   } catch (error) {
     logger.error(`Failed to find user with id ${id}:`, error);
@@ -77,11 +85,15 @@ export const getAllUsersBasic = withAuth(async (
   includeInactive: boolean = true,
   userType?: string,
   includeNonInteractive: boolean = false
-): Promise<IUser[]> => {
+): Promise<PublicUser[]> => {
   try {
     const {knex} = await createTenantKnex();
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // A seat technician sees the people projection (their grant for it), whatever `user:read` says.
+      const projected = await projectedPeopleForCaller(trx, tenant, currentUser);
+      if (projected) return projectedPeopleAsUsers(projected, tenant, { userType });
+
       if (!await hasPermission(currentUser, 'user', 'read', trx)) {
         throw new Error('Permission denied: Cannot read users');
       }
@@ -93,7 +105,7 @@ export const getAllUsersBasic = withAuth(async (
       return users.filter(user =>
         user.tenant === tenant &&
         (userType ? user.user_type === userType : true)
-      );
+      ).map(sanitizeUserFields);
     });
   } catch (error) {
     logger.error('Failed to fetch users:', error);
@@ -110,11 +122,15 @@ export const getAllUsers = withAuth(async (
   includeInactive: boolean = true,
   userType?: string,
   includeNonInteractive: boolean = false
-): Promise<IUserWithRoles[]> => {
+): Promise<PublicUserWithRoles[]> => {
   try {
     const {knex} = await createTenantKnex();
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // A seat technician sees the people projection (their grant for it), whatever `user:read` says.
+      const projected = await projectedPeopleForCaller(trx, tenant, currentUser);
+      if (projected) return projectedPeopleAsUsers(projected, tenant, { userType });
+
       if (!await hasPermission(currentUser, 'user', 'read', trx)) {
         throw new Error('Permission denied: Cannot read users');
       }
@@ -132,7 +148,7 @@ export const getAllUsers = withAuth(async (
       const userIds = filteredUsers.map(u => u.user_id);
       const rolesByUser = await User.getUserRolesBulk(trx, userIds);
 
-      return filteredUsers.map((user): IUserWithRoles => ({
+      return filteredUsers.map((user): PublicUserWithRoles => sanitizeUserForResponse({
         ...user,
         roles: rolesByUser.get(user.user_id) || []
       }));
@@ -150,7 +166,7 @@ export const getReportsToSubordinates = withAuth(async (
   currentUser,
   { tenant },
   managerUserId?: string
-): Promise<IUser[]> => {
+): Promise<PublicUser[]> => {
   try {
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx) => {
@@ -164,15 +180,15 @@ export const getReportsToSubordinates = withAuth(async (
 
       const subordinateIds = await User.getReportsToSubordinateIds(trx, targetManagerId);
       if (subordinateIds.length === 0) {
-        return [] as IUser[];
+        return [] as PublicUser[];
       }
 
       const rows = await tenantDb(trx, tenant)
         .table('users')
         .whereIn('user_id', subordinateIds)
-        .select('*');
+        .select(...USER_RESPONSE_FIELD_NAMES);
 
-      return rows as IUser[];
+      return rows.map(sanitizeUserFields);
     });
   } catch (error) {
     logger.error('Failed to fetch reports_to subordinates:', error);
@@ -206,6 +222,8 @@ export const getAllRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> 
     return await withTransaction(db, async (trx: Knex.Transaction) => {
       const roles = await tenantDb(trx, tenant)
         .table<IRole>('roles')
+        // A capability-owned role is never a manual choice.
+        .whereNull('managed_by')
         .select('*');
       return roles;
     });
@@ -277,7 +295,7 @@ export const getUserRolesWithPermissions = withAuth(async (
     if (knexConnection) {
       knex = knexConnection;
       // If we have a connection passed in, check permissions directly
-      if (!await hasPermission(currentUser, 'user', 'read', knex)) {
+      if (currentUser.user_id !== userId && !await hasPermission(currentUser, 'user', 'read', knex)) {
         throw new Error('Permission denied: Cannot read user roles with permissions');
       }
       const rolesWithPermissions = await User.getUserRolesWithPermissions(knex, userId);
@@ -287,7 +305,7 @@ export const getUserRolesWithPermissions = withAuth(async (
       knex = result.knex;
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        if (!await hasPermission(currentUser, 'user', 'read', trx)) {
+        if (currentUser.user_id !== userId && !await hasPermission(currentUser, 'user', 'read', trx)) {
           throw new Error('Permission denied: Cannot read user roles with permissions');
         }
 
@@ -318,7 +336,19 @@ export const getCurrentUserPermissions = withOptionalAuth(async (
       return [];
     }
 
-    const rolesWithPermissions = await getUserRolesWithPermissions(currentUser.user_id);
+    // The caller's own roles: the outer wrapper already authenticated them, so read directly instead of
+    // authenticating a second time through getUserRolesWithPermissions (whose same-user path has no
+    // further permission check either). A read failure is expected-or-rethrown exactly as there.
+    let rolesWithPermissions: IRoleWithPermissions[];
+    try {
+      const { knex } = await createTenantKnex();
+      // One SELECT: no transaction needed around it.
+      rolesWithPermissions = await User.getUserRolesWithPermissions(knex, currentUser.user_id);
+    } catch (error) {
+      logger.error(`Failed to fetch roles with permissions for user with id ${currentUser.user_id}:`, error);
+      if (!isExpectedUserQueryError(error)) throw error;
+      rolesWithPermissions = [];
+    }
 
     // Flatten permissions from all roles and make them unique
     const allPermissions = rolesWithPermissions.reduce((acc, role) => {
@@ -345,7 +375,7 @@ export const getUserWithRoles = withAuth(async (
   currentUser,
   _ctx,
   userId: string
-): Promise<IUserWithRoles | null> => {
+): Promise<PublicUserWithRoles | null> => {
   try {
     const {knex} = await createTenantKnex();
 
@@ -357,7 +387,7 @@ export const getUserWithRoles = withAuth(async (
 
       const user = await User.getUserWithRoles(trx, userId);
       // Non-interactive principals are not managed through user management.
-      return user && isInteractiveUserType(user.user_type) ? user : null;
+      return user && isInteractiveUserType(user.user_type) ? sanitizeUserForResponse(user) : null;
     });
   } catch (error) {
     logger.error(`Failed to fetch user with roles for id ${userId}:`, error);
@@ -370,20 +400,27 @@ export const getUserWithRoles = withAuth(async (
 
 export const getMultipleUsersWithRoles = withAuth(async (
   currentUser,
-  _ctx,
+  { tenant },
   userIds: string[]
-): Promise<IUserWithRoles[]> => {
+): Promise<PublicUserWithRoles[]> => {
   try {
     const {knex} = await createTenantKnex();
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // A seat technician is answered from the people projection: only requested ids they may see, no roles.
+      const projected = await projectedPeopleForCaller(trx, tenant, currentUser);
+      if (projected) {
+        const requested = new Set(userIds);
+        return projectedPeopleAsUsers(projected.filter((person) => person.userId !== null && requested.has(person.userId)), tenant);
+      }
+
       if (!await hasPermission(currentUser, 'user', 'read', trx)) {
         throw new Error('Permission denied: Cannot read multiple users with roles');
       }
       assertNotClientPortalCaller(currentUser, 'read multiple users with roles');
 
-      const users = await Promise.all(userIds.map((id: string): Promise<IUserWithRoles | undefined> => User.getUserWithRoles(trx, id)));
-      return users.filter((user): user is IUserWithRoles => user !== undefined && isInteractiveUserType(user.user_type));
+      const users = await Promise.all(userIds.map((id: string): Promise<PublicUserWithRoles | undefined> => User.getUserWithRoles(trx, id)));
+      return users.filter((user): user is PublicUserWithRoles => user !== undefined && isInteractiveUserType(user.user_type)).map(sanitizeUserForResponse);
     });
   } catch (error) {
     logger.error('Failed to fetch multiple users with roles:', error);
@@ -395,15 +432,10 @@ export const getMultipleUsersWithRoles = withAuth(async (
 });
 
 // User Preferences Actions
-export const getUserPreference = withAuth(async (
-  _user,
-  _ctx,
-  userId: string,
-  settingName: string
-): Promise<any> => {
+async function readUserPreference(userId: string, settingName: string): Promise<any> {
   try {
-    const {knex} = await createTenantKnex();
-    const preference = await UserPreferences.get(knex, userId, settingName);
+    const {tenant} = await createTenantKnex();
+    const preference = (await loadAllUserPreferences(tenant, userId)).find((pref) => pref.setting_name === settingName);
     if (!preference?.setting_value) return null;
 
     try {
@@ -420,17 +452,12 @@ export const getUserPreference = withAuth(async (
     }
     throw error;
   }
-});
+}
 
-export const getUserPreferencesBatch = withAuth(async (
-  _user,
-  _ctx,
-  userId: string,
-  settingNames: string[]
-): Promise<Record<string, any>> => {
+async function readUserPreferencesBatch(userId: string, settingNames: string[]): Promise<Record<string, any>> {
   try {
-    const {knex} = await createTenantKnex();
-    const allPrefs = await UserPreferences.getAllForUser(knex, userId);
+    const {tenant} = await createTenantKnex();
+    const allPrefs = await loadAllUserPreferences(tenant, userId);
     const result: Record<string, any> = {};
     const nameSet = new Set(settingNames);
     for (const pref of allPrefs) {
@@ -452,7 +479,36 @@ export const getUserPreferencesBatch = withAuth(async (
     }
     throw error;
   }
-});
+}
+
+export const getUserPreference = withAuth(async (
+  _user,
+  _ctx,
+  userId: string,
+  settingName: string
+): Promise<any> => readUserPreference(userId, settingName));
+
+export const getUserPreferencesBatch = withAuth(async (
+  _user,
+  _ctx,
+  userId: string,
+  settingNames: string[]
+): Promise<Record<string, any>> => readUserPreferencesBatch(userId, settingNames));
+
+// The caller's own preferences. The user comes from the authenticated action itself, so a page
+// bootstrap can start this read alongside its own user lookup instead of after it.
+// LEVERAGE: friction current-user-preference — getUserPreference* take a userId that every page caller resolves first, and it is always their own
+export const getCurrentUserPreference = withAuth(async (
+  user,
+  _ctx,
+  settingName: string
+): Promise<any> => readUserPreference(user.user_id, settingName));
+
+export const getCurrentUserPreferencesBatch = withAuth(async (
+  user,
+  _ctx,
+  settingNames: string[]
+): Promise<Record<string, any>> => readUserPreferencesBatch(user.user_id, settingNames));
 
 export const setUserPreference = withAuth(async (
   _user,
@@ -564,12 +620,18 @@ export const getClientUsersForClient = withAuth(async (
   currentUser,
   { tenant },
   clientId: string
-): Promise<IUser[]> => {
+): Promise<PublicUser[]> => {
   try {
     const { knex } = await createTenantKnex();
 
     // Get all users associated with the client
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // A seat technician sees the portal users of their own client's contacts, and no other client's.
+      const projected = await projectedPeopleForCaller(trx, tenant, currentUser, { kinds: ['contact'] });
+      if (projected) {
+        return projectedPeopleAsUsers(projected.filter((person) => person.clientId === clientId), tenant, { userType: 'client' });
+      }
+
       if (!await hasPermission(currentUser, 'user', 'read', trx)) {
         throw new Error('Permission denied: Cannot read client users for client');
       }
@@ -613,10 +675,10 @@ export const getClientUsersForClient = withAuth(async (
           'users.updated_at'
         );
       } else {
-        query = query.select<IUser[]>('users.*');
+        query = query.select<IUser[]>(...USER_RESPONSE_COLUMNS);
       }
 
-      return await query;
+      return (await query).map(sanitizeUserFields);
     });
   } catch (error) {
     logger.error('Error getting client users:', error);

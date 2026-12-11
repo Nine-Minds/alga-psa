@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { decodeImapOAuthState, encodeImapOAuthState, type ImapOAuthState } from '@/utils/email/oauthHelpers';
+import { createImapOAuthState } from '@/utils/email/imapOAuthState';
 
 const mocks = vi.hoisted(() => ({
   user: null as any,
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   provider: null as any,
   config: null as any,
   grant: null as any,
+  oauthStates: [] as any[],
   userRow: null as any,
   grantsInserted: [] as any[],
   tokenExchange: vi.fn(async () => ({ data: { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 } })),
@@ -19,6 +20,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => mocks.user }));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: (...args: any[]) => (mocks.hasPermission as any)(...args) }));
+vi.mock('@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess', () => ({
+  requireOutboundEmailAdmin: async () => ({ allowed: mocks.permissionCheck, message: 'Forbidden' }),
+}));
 vi.mock('@/lib/productAccess', () => ({
   assertTenantProductAccess: async () => undefined,
   isProductAccessError: () => false,
@@ -26,12 +30,20 @@ vi.mock('@/lib/productAccess', () => ({
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({
-    getAppSecret: async (name: string) => name === 'OAUTH_STATE_SIGNING_KEY' ? mocks.secret : 'https://psa.example.test',
+    getAppSecret: async (name: string) => ['OAUTH_STATE_SIGNING_KEY', 'NEXTAUTH_SECRET', 'nextauth_secret'].includes(name) ? mocks.secret : 'https://psa.example.test',
     getTenantSecret: async () => 'client-secret',
     setTenantSecret: mocks.setTenantSecret,
   }),
 }));
 vi.mock('axios', () => ({ default: { post: (...args: any[]) => (mocks.tokenExchange as any)(...args) } }));
+vi.mock('@alga-psa/core/net/safeFetch', () => ({
+  assertPublicHttpsUrl: async () => undefined,
+  postSafeOutboundForm: (...args: any[]) => (mocks.tokenExchange as any)(...args),
+}));
+vi.mock('@alga-psa/shared/services/email/imapOutboundTarget', async (importOriginal) => ({
+  ...await importOriginal<any>(),
+  assertSafeImapOauthTokenEndpoint: async () => undefined,
+}));
 vi.mock('@/lib/db', () => ({ createTenantKnex: async (tenant?: string) => ({ knex: { fn: { now: () => new Date() } }, tenant: tenant || 'tenant-a' }) }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_knex: unknown, tenant = 'tenant-a') => ({
@@ -40,7 +52,10 @@ vi.mock('@alga-psa/db', () => ({
       const query: any = {
         where: (...args: any[]) => {
           if (typeof args[0] === 'object') predicates.push((row) => Object.entries(args[0]).every(([key, value]) => row[key] === value));
-          else if (args.length === 3) predicates.push((row) => args[1] === '>' ? new Date(row[args[0]]).getTime() > new Date(args[2]).getTime() : row[args[0]] === args[2]);
+          else if (args.length === 3) predicates.push((row) => {
+            const actual = new Date(row[args[0]]).getTime(), expected = new Date(args[2]).getTime();
+            return args[1] === '>' ? actual > expected : args[1] === '<=' ? actual <= expected : row[args[0]] === args[2];
+          });
           else predicates.push((row) => row[args[0]] === args[1]);
           return query;
         },
@@ -50,7 +65,19 @@ vi.mock('@alga-psa/db', () => ({
             : table === 'users' ? [mocks.userRow] : [];
           return rows.find((row) => row && row.tenant === tenant && predicates.every((predicate) => predicate(row))) || null;
         },
-        insert: async (row: any) => { mocks.grantsInserted.push(row); mocks.grant = { ...row }; },
+        insert: async (row: any) => {
+          if (table === 'imap_oauth_states') mocks.oauthStates.push({ ...row });
+          else { mocks.grantsInserted.push(row); mocks.grant = { ...row }; }
+        },
+        delete: () => {
+          const rows = table === 'imap_oauth_states' ? mocks.oauthStates : [];
+          const removed = rows.filter((row: any) => predicates.every((predicate) => predicate(row)));
+          if (table === 'imap_oauth_states') mocks.oauthStates = rows.filter((row: any) => !removed.includes(row));
+          return {
+            returning: async () => removed,
+            then: (resolve: any, reject: any) => Promise.resolve(removed.length).then(resolve, reject),
+          };
+        },
         update: (values: any) => {
           const row = table === 'email_oauth_grants' ? mocks.grant : table === 'imap_email_provider_config' ? mocks.config : mocks.provider;
           const matched = Boolean(row && row.tenant === tenant && predicates.every((predicate) => predicate(row)));
@@ -68,11 +95,19 @@ import { GET as callback } from '../../../app/api/email/oauth/imap/callback/rout
 import { POST as reconnect } from '../../../app/api/email/imap/reconnect/route';
 import { POST as googleInitiate } from '../../../app/api/email/oauth/initiate/route';
 
-const baseState = (): ImapOAuthState => ({
-  tenant: 'tenant-a', userId: 'user-a', providerId: 'provider-a',
-  redirectUri: 'https://psa.example.test/api/email/oauth/imap/callback',
-  timestamp: Date.now(), nonce: 'grant-a', purpose: 'reconnect',
-});
+async function createState(options: { tenant?: string; now?: number } = {}) {
+  const { state, token } = await createImapOAuthState({
+    tenant: options.tenant || 'tenant-a', userId: 'user-a', providerId: 'provider-a',
+    redirectUri: 'https://psa.example.test/api/email/oauth/imap/callback', now: options.now,
+  });
+  mocks.oauthStates.push({ tenant: state.tenant, nonce: state.nonce, state, expires_at: new Date(state.expiresAt).toISOString() });
+  mocks.grant = {
+    tenant: state.tenant, id: state.nonce, provider_id: state.providerId, initiated_by_user_id: state.userId,
+    purpose: state.purpose, redirect_uri: state.redirectUri,
+    expires_at: new Date(state.expiresAt), consumed_at: null,
+  };
+  return { state, token };
+}
 
 function callbackRequest(stateToken: string) {
   return new NextRequest(`https://psa.example.test/api/email/oauth/imap/callback?code=auth-code&state=${encodeURIComponent(stateToken)}`);
@@ -88,6 +123,7 @@ describe('IMAP OAuth authorization routes', () => {
     mocks.provider = { tenant: 'tenant-a', id: 'provider-a', provider_type: 'imap', status: 'disconnected' };
     mocks.config = { tenant: 'tenant-a', email_provider_id: 'provider-a', oauth_authorize_url: 'https://oauth.example.test/authorize', oauth_token_url: 'https://oauth.example.test/token', oauth_client_id: 'client-id', oauth_scopes: 'mail.read' };
     mocks.grant = null;
+    mocks.oauthStates.length = 0;
     mocks.grantsInserted.length = 0;
     mocks.userRow = { tenant: 'tenant-a', user_id: 'user-a', user_type: 'internal', is_inactive: false };
     mocks.tokenExchange.mockClear();
@@ -113,9 +149,13 @@ describe('IMAP OAuth authorization routes', () => {
 
   it('fails closed without issuing OAuth state or a grant when the signing key is missing', async () => {
     mocks.secret = null;
+    const originalNextAuthSecret = process.env.NEXTAUTH_SECRET;
+    delete process.env.NEXTAUTH_SECRET;
     const response = await initiate(new NextRequest('https://psa.example.test/api/email/oauth/imap/initiate', {
       method: 'POST', body: JSON.stringify({ providerId: 'provider-a' }), headers: { 'content-type': 'application/json' },
     }));
+    if (originalNextAuthSecret === undefined) delete process.env.NEXTAUTH_SECRET;
+    else process.env.NEXTAUTH_SECRET = originalNextAuthSecret;
 
     expect(response.status).toBe(500);
     expect(await response.json()).not.toHaveProperty('state');
@@ -144,12 +184,8 @@ describe('IMAP OAuth authorization routes', () => {
     mocks.config.access_token = 'existing-access';
     mocks.config.refresh_token = 'existing-refresh';
     mocks.config.token_expires_at = 'existing-expiry';
-    mocks.grant = {
-      tenant: 'tenant-a', id: 'grant-a', provider_id: 'provider-a', initiated_by_user_id: 'user-a',
-      purpose: 'reconnect', redirect_uri: baseState().redirectUri,
-      expires_at: new Date(Date.now() + 60_000), consumed_at: null,
-    };
-    const response = await callback(callbackRequest(encodeImapOAuthState(baseState(), mocks.secret!)));
+    const { token } = await createState();
+    const response = await callback(callbackRequest(token));
     expect(response.status).toBe(404);
     expect(mocks.tokenExchange).not.toHaveBeenCalled();
     expect(mocks.provider).toMatchObject({ tenant: 'tenant-b', id: 'provider-a', status: 'connected' });
@@ -159,24 +195,19 @@ describe('IMAP OAuth authorization routes', () => {
   });
 
   it('does not treat a same-id user in another tenant as the grant initiator', async () => {
-    const token = encodeImapOAuthState(baseState(), mocks.secret!);
+    const { token } = await createState();
     mocks.userRow = { tenant: 'tenant-b', user_id: 'user-a', user_type: 'internal', is_inactive: false };
-    mocks.grant = {
-      tenant: 'tenant-a', id: 'grant-a', provider_id: 'provider-a', initiated_by_user_id: 'user-a',
-      purpose: 'reconnect', redirect_uri: baseState().redirectUri,
-      expires_at: new Date(Date.now() + 60_000), consumed_at: null,
-    };
     const response = await callback(callbackRequest(token));
     expect(response.status).toBe(403);
     expect(mocks.tokenExchange).not.toHaveBeenCalled();
   });
 
   it('returns 400 for forged, unsigned, tampered, and expired callback state', async () => {
-    const valid = encodeImapOAuthState(baseState(), mocks.secret!);
+    const { token: valid } = await createState();
     const [payload, signature] = valid.split('.');
-    const tampered = `${Buffer.from(JSON.stringify({ ...baseState(), tenant: 'tenant-b' })).toString('base64url')}.${signature}`;
-    const expired = encodeImapOAuthState({ ...baseState(), timestamp: Date.now() - 11 * 60 * 1000 }, mocks.secret!);
-    const unsigned = Buffer.from(JSON.stringify(baseState())).toString('base64');
+    const tampered = `${Buffer.from(JSON.stringify({ ...mocks.oauthStates[0].state, tenant: 'tenant-b' })).toString('base64url')}.${signature}`;
+    const { token: expired } = await createState({ now: Date.now() - 11 * 60 * 1000 });
+    const unsigned = Buffer.from(JSON.stringify(mocks.oauthStates[0].state)).toString('base64');
     for (const token of [tampered, `${payload}.AAAA`, unsigned, expired]) {
       const response = await callback(callbackRequest(token));
       expect(response.status).toBe(400);
@@ -194,7 +225,7 @@ describe('IMAP OAuth authorization routes', () => {
     expect([first.status, second.status].filter((status) => status === 307 || status === 308)).toHaveLength(1);
     expect([first.status, second.status].filter((status) => status === 400)).toHaveLength(1);
     expect(mocks.tokenExchange).toHaveBeenCalledTimes(1);
-    expect(mocks.grant).toMatchObject({ tenant: 'tenant-a', provider_id: 'provider-a', initiated_by_user_id: 'user-a', purpose: 'reconnect' });
+    expect(mocks.grant).toMatchObject({ tenant: 'tenant-a', provider_id: 'provider-a', initiated_by_user_id: 'user-a', purpose: 'imap-oauth' });
     const replay = await callback(callbackRequest(grantToken));
     expect(replay.status).toBe(400);
   });

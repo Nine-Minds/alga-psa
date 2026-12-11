@@ -49,7 +49,6 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.title.edit',
       'contractDialog.form.clientLabel',
       'contractDialog.form.contractNameLabel',
-      'contractDialog.form.billingFrequencyLabel',
       'contractDialog.form.currencyHint',
       'contractDialog.form.startDateLabel',
       'contractDialog.form.endDateLabel',
@@ -81,6 +80,21 @@ describe('ContractDialog i18n wiring contract', () => {
       expect(source).toContain(`t('${key}'`);
       expect(getLeaf(en, key)).toBeDefined();
     }
+
+    // Quick-add lines invoice on the client's billing schedule, where the
+    // engine bills one client period at a time and never reads the line
+    // frequency. The Billing Frequency select is therefore gone, replaced by
+    // read-only copy naming the client's cycle.
+    expect(source).toContain('<ClientCadenceFrequencyNotice');
+    const notice = read('../../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice.tsx');
+    for (const key of [
+      'clientCadenceFrequency.followsClientSchedule',
+      'clientCadenceFrequency.pointer',
+      'clientCadenceFrequency.unknownCycle',
+    ]) {
+      expect(notice).toContain(`t('${key}'`);
+      expect(getLeaf(en, key)).toBeDefined();
+    }
   });
 
   it('T011: PO fields and preset-picker sections use msp/contracts translation keys', () => {
@@ -92,8 +106,6 @@ describe('ContractDialog i18n wiring contract', () => {
     const keyChecks = [
       'contractDialog.po.requirePurchaseOrder',
       'contractDialog.po.requirePurchaseOrderTooltip',
-      'contractDialog.po.noteLabel',
-      'contractDialog.po.comingSoon',
       'contractDialog.po.numberLabel',
       'contractDialog.po.numberPlaceholder',
       'contractDialog.po.amountLabel',

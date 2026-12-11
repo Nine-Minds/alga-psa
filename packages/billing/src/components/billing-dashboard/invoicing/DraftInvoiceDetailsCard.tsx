@@ -181,10 +181,14 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
     setFormError(null);
 
     try {
+      const profileChanged = Boolean(invoice.client_has_multiple_billing_profiles)
+        && formState.billingProfileId !== savedState.billingProfileId;
+      const shouldReResolveDueDate = profileChanged && formState.dueDate === savedState.dueDate;
+
       const updated = await updateDraftInvoiceProperties(invoice.invoice_id, {
         invoiceNumber: trimmedInvoiceNumber,
         invoiceDate: formState.invoiceDate,
-        dueDate: formState.dueDate || null,
+        ...(shouldReResolveDueDate ? {} : { dueDate: formState.dueDate || null }),
         // Only a segmented client may re-point; leaving the key out keeps an
         // unsegmented draft's attribution untouched (D6).
         ...(invoice.client_has_multiple_billing_profiles

@@ -23,6 +23,8 @@ curl -X POST \
 
 `200 OK` signals success.
 
+Only MSP users with the `ticket_settings:update` permission can call this endpoint. Client-portal users and MSP users without that permission get `403` and nothing is reconfigured. See the [API reference](../reference/api.md) for the full list of responses.
+
 ## When to Use
 
 * “Not receiving emails” but OAuth tokens are valid.

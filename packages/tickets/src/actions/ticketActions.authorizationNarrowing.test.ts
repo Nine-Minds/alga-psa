@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import knex from 'knex';
 
 // Static import keeps the (expensive) ticketActions module evaluation in the
 // collection phase instead of counting against the 5s timeout of whichever
 // test happens to run first. vi.mock factories below are hoisted above this
 // import by vitest.
 import { getTicketById, getTicketsForList, updateTicket, bulkUpdateTicketStatus } from './ticketActions';
+import { summarizeTicketActivityHistory, countAuthorizedTicketChanges } from '../lib/ticketChangeCounts';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_ENTITY, TICKET_ACTIVITY_EVENT, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 
 let currentUser: any;
 let currentBundleRules: Array<Record<string, unknown>> = [];
@@ -13,6 +16,15 @@ const hasPermissionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
 const getClientContactVisibilityContextMock = vi.fn();
+vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
+  publishTicketTransitionsAfterCommit: vi.fn(async () => []),
+}));
+
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
+  resolveSeatAssigneeAudience: vi.fn(async () => null),
+  restrictToSeatAudience: vi.fn((query: unknown) => query),
+  assertActorMayAssign: vi.fn(async () => undefined),
+}));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
@@ -30,7 +42,9 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
-  tenantDb: (conn: any) => ({
+  // Seat work state settles only when a write moves the ticket's client/board; these tests never do.
+  releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
+  tenantDb:(conn: any) => ({
     table: (table: string) => conn(table),
     subquery: (table: string) => conn(table),
     tenantJoin: (query: any) => query.join?.() ?? query,
@@ -152,21 +166,28 @@ function makeTicket(overrides: Record<string, unknown> = {}) {
 function buildTrx(params: {
   listTickets: Record<string, unknown>[];
   detailTicketsById: Record<string, Record<string, unknown>>;
+  originQuery?: any;
+  searchQueries?: any[];
 }) {
   const trx = ((table: string) => {
+    if (table === 'external_entity_links as origin') return params.originQuery;
     if (table === 'tickets as t') {
       const whereClauses: Array<Record<string, unknown>> = [];
       const queryBuilder: any = {
         select: vi.fn().mockReturnThis(),
         leftJoin: vi.fn().mockReturnThis(),
         where: vi.fn((...args: any[]) => {
-          if (args.length > 0 && args[0] && typeof args[0] === 'object') {
+          if (typeof args[0] === 'function') {
+            args[0].call(queryBuilder);
+          } else if (args.length > 0 && args[0] && typeof args[0] === 'object') {
             whereClauses.push(args[0]);
           } else if (args.length >= 2 && typeof args[0] === 'string') {
             whereClauses.push({ [args[0]]: args[1] });
           }
           return queryBuilder;
         }),
+        orWhere: vi.fn().mockReturnThis(),
+        orWhereExists: vi.fn((query: any) => { params.searchQueries?.push(query); return queryBuilder; }),
         andWhere: vi.fn().mockReturnThis(),
         whereIn: vi.fn().mockReturnThis(),
         whereNull: vi.fn().mockReturnThis(),
@@ -197,6 +218,10 @@ function buildTrx(params: {
       return queryBuilder;
     }
 
+    if (table === 'user_client_portfolios') {
+      return { where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockReturnValue({ select: vi.fn().mockResolvedValue([]) }) }) };
+    }
+
     if (table === 'user_roles' || table === 'team_members') {
       return {
         where: vi.fn().mockReturnValue({
@@ -216,13 +241,15 @@ function buildTrx(params: {
     }
 
     if (table === 'users') {
-      return {
+      // Agent directory: `.select(...).where(...).orderBy(...)`; authorization subject lookup:
+      // `.where({ reports_to }).select('user_id')`.
+      const builder: any = {
+        select: vi.fn(() => builder),
+        where: vi.fn(() => builder),
         orderBy: vi.fn().mockResolvedValue([]),
-        where: vi.fn().mockReturnValue({
-          select: vi.fn().mockResolvedValue([]),
-          orderBy: vi.fn().mockResolvedValue([]),
-        }),
+        then: (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject),
       };
+      return builder;
     }
 
     if (table === 'statuses') {
@@ -280,6 +307,36 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
       visibleBoardIds: ['board-allow'],
     });
   });
+
+  it('searches public source numbers through a correlated tenant-scoped origin subquery', async () => {
+    const sqlDb = knex({ client: 'pg' });
+    const searchQueries: any[] = [];
+    const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries,
+      originQuery: sqlDb('external_entity_links as origin').where('origin.tenant', 'tenant-1'),
+    });
+    withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+    try {
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toHaveLength(1);
+      const { sql, bindings } = searchQueries[0].toSQL();
+      expect(sql).toContain('origin.tenant = t.tenant');
+      expect(sql).toContain('origin.entity_id = t.ticket_id');
+      expect(sql).toContain('"origin"."portal_visible" = ?');
+      expect(sql).toContain('"origin"."external_id" ilike ?');
+      expect(bindings).toEqual(['tenant-1', 'ticket', 'origin', true, '%OLD-10421%']);
+    } finally { await sqlDb.destroy(); }
+  });
+
+  it.each(['external_links.external_id', 'external_entity_links', 'ticket_number'])(
+    'never searches origin IDs hidden by %s', async (field) => {
+      currentBundleRules = [{ resource: 'ticket', action: 'read', constraintKey: 'hide_sensitive_fields', redactedFields: [field] }];
+      const searchQueries: any[] = [];
+      const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toEqual([]);
+    },
+  );
 
   it('preserves client board narrowing semantics on list/detail ticket reads', async () => {
     currentUser = {
@@ -450,6 +507,48 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
     ).rejects.toThrow('suppressInternalNotifications requires suppressContactNotifications');
 
     expect(createTenantKnexMock).not.toHaveBeenCalled();
+  });
+
+  it('persists mutation actors so a later viewer edit cannot erase another user’s recovery activity', async () => {
+    const ticket = makeTicket({ title: 'Before' });
+    const auditRows: any[] = [];
+    const trx: any = (table: string) => {
+      if (table === 'tickets') return {
+        where: () => ({
+          forUpdate() { return this; },
+          first: async () => ticket,
+          update: (data: any) => ({ returning: async () => [{ ...ticket, ...data }] }),
+        }),
+      };
+      if (table === 'statuses') return { where: () => ({ first: async () => ({ status_id: 'status-1', is_closed: false }) }) };
+      // The update guard resolves the editor as an authorization subject: an ordinary internal user with no
+      // roles, teams, reports or client portfolio, so no built-in rule resolver governs the write.
+      if (table === 'users') return { where: () => ({ first: async () => undefined, select: async () => [] }) };
+      if (table === 'user_roles' || table === 'team_members') return { where: () => ({ select: async () => [] }) };
+      if (table === 'user_client_portfolios') return { where: () => ({ orderBy: () => ({ select: async () => [] }) }) };
+      if (table === 'ticket_audit_logs') return { insert: async (row: any) => { auditRows.push(row); } };
+      throw new Error(`Unexpected table ${table}`);
+    };
+    trx.fn = { now: () => new Date().toISOString() };
+    trx.raw = (value: string) => value;
+    trx.isTransaction = true;
+    createTenantKnexMock.mockResolvedValue({ knex: {} });
+    withTransactionMock.mockImplementation(async (_db, callback) => callback(trx));
+
+    currentUser = { user_id: 'editor-other', user_type: 'internal', tenant: 'tenant-1', roles: [] };
+    await updateTicket('ticket-1', { title: 'Other user edit' } as any);
+    currentUser = { user_id: 'viewer', user_type: 'internal', tenant: 'tenant-1', roles: [] };
+    await updateTicket('ticket-1', { title: 'Viewer edit' } as any);
+
+    const recovered = auditRows.map(({ actor_user_id, occurred_at }) => ({ actorUserId: actor_user_id, occurredAt: occurred_at }));
+    const summary = summarizeTicketActivityHistory({ entries: recovered, currentUserId: 'viewer', listSince: 0 });
+    const counts = countAuthorizedTicketChanges({
+      candidates: [{ ticket_id: 'ticket-1', board_id: 'board-1', ...summary }],
+      matchingTicketIds: new Set(['ticket-1']), loadedTicketIds: new Set(), currentUserId: 'viewer', since: 0,
+    });
+    expect(auditRows.map((entry) => entry.actor_user_id)).toEqual(['editor-other', 'viewer']);
+    expect(auditRows.every((entry) => entry.tenant === 'tenant-1' && entry.event_type === TICKET_ACTIVITY_EVENT.UPDATED && entry.entity_type === TICKET_ACTIVITY_ENTITY.TICKET && entry.source === TICKET_ACTIVITY_SOURCE.UI && entry.actor_type === TICKET_ACTIVITY_ACTOR.USER)).toBe(true);
+    expect(counts.newCount).toBe(1);
   });
   it.each([false, true])('uses the real kernel for contact narrowing on list/detail (admin=%s)', async (admin) => {
     currentUser = { user_id: 'client-user-1', user_type: 'client', tenant: 'tenant-1', clientId: 'client-1', contact_id: 'contact-1', roles: [] };

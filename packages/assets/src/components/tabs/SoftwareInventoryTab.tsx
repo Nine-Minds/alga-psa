@@ -4,10 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTileData } from '@alga-psa/ui/components/bento';
-import { Search } from 'lucide-react';
 import type {
   Asset,
   AssetSoftwareDisplayItem,
@@ -107,8 +106,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       <CardContent>
         <div className="flex items-center gap-4 mb-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
-            <Input
+            <SearchInput
               id="asset-software-search"
               placeholder={t('softwareInventoryTab.searchPlaceholder', {
                 defaultValue: 'Search software...'
@@ -116,7 +114,8 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
               aria-label={t('softwareInventoryTab.searchPlaceholder', { defaultValue: 'Search software...' })}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9"
+              onClear={() => setSearchInput('')}
+              className="w-full h-9 text-sm"
             />
           </div>
           <CustomSelect

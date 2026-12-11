@@ -79,6 +79,36 @@ export function unwrapAssetActionResult<T>(value: T | AssetActionError): T {
 
 export function assetActionErrorFrom(error: unknown): AssetActionError | null {
   if (error && typeof error === 'object') {
+    const assignment = error as { name?: string; kind?: string; code?: string; reason?: string };
+    if (assignment.code === 'HUMAN_WORK_ASSIGNEE_INVALID') {
+      return assignment.reason === 'seat_out_of_scope'
+        ? actionError(
+            "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
+            'msp/assets:errors.asset.assigneeOutOfScope',
+          )
+        : actionError(
+            'One or more selected agents cannot be assigned. Choose active internal agents and try again.',
+            'msp/assets:errors.asset.assigneeInvalid',
+          );
+    }
+    if (assignment.name === 'TeamAssignmentError') {
+      if (assignment.kind === 'team_lead_missing') {
+        return actionError(
+          'The selected team does not have a team lead. Choose another team or assign a lead first.',
+          'msp/assets:errors.asset.teamLeadNotFound',
+        );
+      }
+      if (assignment.kind === 'team_not_found') {
+        return actionError('Team not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.teamNotFound');
+      }
+    }
+    if ((error as { code?: unknown }).code === 'ASSET_TAG_CONFLICT') {
+      return assetValidationError([{
+        code: 'custom', path: ['asset_tag'],
+        message: 'This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.',
+        params: { messageKey: 'msp/assets:errors.asset.tagAlreadyExists' },
+      }]);
+    }
     const candidate = error as { permissionError?: unknown; actionError?: unknown };
     if (typeof candidate.permissionError === 'string') {
       return permissionError(candidate.permissionError);
@@ -93,8 +123,21 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     if (isAuthorizationThrow(error)) {
       return permissionError(message);
     }
+    if (error.name === 'AssetCheckoutError' && typeof (error as { code?: unknown }).code === 'string') {
+      const code = (error as { code?: unknown }).code as string;
+      if (code === 'asset_not_found') {
+        return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
+      }
+      return actionError(message);
+    }
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
+    }
+    if (message === 'Ticket not found') {
+      return actionError('Ticket not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.ticketNotFound');
+    }
+    if (message === 'Asset is already linked to this ticket') {
+      return actionError('This asset is already linked to the ticket.', 'msp/assets:errors.asset.alreadyLinkedToTicket');
     }
     if (message === 'Client not found') {
       return actionError('Client not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.clientNotFound');

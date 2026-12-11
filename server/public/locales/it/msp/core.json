@@ -108,10 +108,17 @@
     "ticketsTemplates": "Modelli di ticket",
     "assetsCustody": "Apparecchiature in custodia",
     "ticketsCannedResponses": "Risposte predefinite",
+    "ticketsCustomer": "Ticket dei clienti",
     "profile": "Profilo",
     "signOut": "Esci",
     "coManaged": "IT in co-gestione",
-    "coManagedAdministration": "Accesso e amministrazione"
+    "coManagedArchive": "Archivio IT in co-gestione",
+    "coManagedSla": "Mappature delle priorità SLA",
+    "coManagedExport": "Esporta area di lavoro",
+    "coManagedAdministration": "Accesso e amministrazione",
+    "assetsAudits": "Audit delle sedi",
+    "serviceRequestsManage": "Gestisci richieste",
+    "serviceRequestsSubmit": "Invia per conto di…"
   },
   "sidebar": {
     "backToMain": "Torna al principale",
@@ -209,6 +216,10 @@
         "product": {
           "label": "Prodotto",
           "description": "Aggiungi un nuovo prodotto al catalogo"
+        },
+        "serviceRequest": {
+          "label": "Richiesta di servizio",
+          "description": "Invia una richiesta di servizio per un contatto del cliente"
         }
       }
     },
@@ -234,6 +245,7 @@
       "descriptionPlaceholder": "Indica cosa ti aspettavi, cosa è successo e quale cliente o fattura è coinvolto.",
       "replyTo": "Le risposte arrivano a {{email}}",
       "success": "Inviato al supporto Nine Minds. Le risposte arrivano a {{email}}.",
+      "successWithTicket": "Inviato al supporto Nine Minds come ticket {{ticketNumber}}. Le risposte arrivano a {{email}}.",
       "submit": "Invia a Nine Minds",
       "sending": "Invio in corso…",
       "cancel": "Annulla",
@@ -866,5 +878,22 @@
     "loading": "Caricamento dell’area di lavoro…",
     "navigation": "Area di lavoro cliente",
     "passwordError": "Impossibile verificare lo stato della password. Ricarica questa pagina."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Chiamata in arrivo",
+      "unknownCaller": "Chiamante sconosciuto",
+      "noNumber": "Nessun ID chiamante",
+      "extension": "Squilla l'interno {{dn}}",
+      "openTickets": "Ticket aperti",
+      "recentInteractions": "Interazioni recenti",
+      "openContact": "Apri contatto",
+      "openClient": "Apri cliente",
+      "newTicket": "Nuovo ticket",
+      "createContact": "Crea contatto",
+      "dismiss": "Ignora",
+      "answer": "Rispondi",
+      "answerFailed": "Il centralino non è riuscito a rispondere alla chiamata"
+    }
   }
 }

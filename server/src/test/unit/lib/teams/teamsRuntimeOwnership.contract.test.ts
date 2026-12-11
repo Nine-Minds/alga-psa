@@ -265,4 +265,25 @@ describe('teams runtime EE ownership', () => {
     // persistence path (it no longer lives only in EE).
     expect(sharedTeamsActionsSource).toContain('validateSelectedProfile');
   });
+
+  it('keeps EE Teams settings persistence decoupled from notification delivery and ticket data loaders', () => {
+    const eeTeamsActionsSource = fs.readFileSync(
+      repoPath('ee/packages/microsoft-teams/src/lib/actions/integrations/teamsActions.ts'),
+      'utf8'
+    );
+    const eeTeamsSharedSource = fs.readFileSync(
+      repoPath('ee/packages/microsoft-teams/src/lib/teams/teamsShared.ts'),
+      'utf8'
+    );
+    const eeTeamsDeliverySource = fs.readFileSync(
+      repoPath('ee/packages/microsoft-teams/src/lib/notifications/teamsNotificationDelivery.ts'),
+      'utf8'
+    );
+
+    expect(eeTeamsSharedSource).toContain('TEAMS_NOTIFICATION_CHANNEL_MODES');
+    expect(eeTeamsActionsSource).toContain("from '../../teams/teamsShared'");
+    expect(eeTeamsActionsSource).not.toContain('notifications/teamsNotificationDelivery');
+    expect(eeTeamsActionsSource).not.toContain('teamsPsaData');
+    expect(eeTeamsDeliverySource).toContain('TEAMS_NOTIFICATION_CHANNEL_MODES');
+  });
 });

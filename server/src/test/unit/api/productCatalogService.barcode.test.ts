@@ -18,6 +18,11 @@ vi.mock('../../../lib/api/services/ServiceCatalogService', () => ({
   publishServiceCatalogSearchEvent: mocks.publishServiceCatalogSearchEvent,
 }));
 
+vi.mock('@alga-psa/billing/lib/catalog/priceBooks', () => ({
+  activateDuePriceBookItems: vi.fn(async () => 0),
+  onlyPublishedPriceBookRows: (query: unknown) => query,
+}));
+
 // This suite mocks the query layer, so keep the tax resolver out of the way;
 // the real inheritance/override behavior is covered by the DB-backed
 // defaultTaxRateCatalogEntrypoints integration suite.

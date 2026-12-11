@@ -38,7 +38,75 @@ const joinTagDefinitions = (
   tenant: string
 ) => tenantDb(knexOrTrx, tenant).tenantJoin(query, 'tag_definitions as td', 'tm.tag_id', 'td.tag_id');
 
+/** Shared REST projection: assignment identity plus fields required to display the tag. */
+const selectRestMappingWithDefinition = (query: Knex.QueryBuilder) => query.select(
+    'tm.mapping_id',
+    'td.tag_id',
+    'td.tag_text',
+    'tm.tagged_id',
+    'tm.tagged_type',
+    'td.background_color',
+    'td.text_color',
+    'tm.created_at',
+  );
+
+const mappingWithDefinitionByIdQuery = (
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  mappingId: string,
+) => selectRestMappingWithDefinition(aliasedTagMappingsQuery(knexOrTrx, tenant)
+  .modify((query) => joinTagDefinitions(query, knexOrTrx, tenant))
+  .where('tm.mapping_id', mappingId));
+
+/** REST tag assignments expose only the fields needed to identify and display an assignment. */
+const mappingsWithDefinitionsForRestQuery = (
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  taggedId: string,
+  taggedType: TaggedEntityType,
+) => selectRestMappingWithDefinition(aliasedTagMappingsQuery(knexOrTrx, tenant)
+  .modify((query) => joinTagDefinitions(query, knexOrTrx, tenant))
+  .where('tm.tagged_id', taggedId)
+  .where('tm.tagged_type', taggedType));
+
+const mappingsWithDefinitionsForRestBatchQuery = (
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  taggedIds: string[],
+  taggedType: TaggedEntityType,
+) => selectRestMappingWithDefinition(aliasedTagMappingsQuery(knexOrTrx, tenant)
+  .modify((query) => joinTagDefinitions(query, knexOrTrx, tenant))
+  .whereIn('tm.tagged_id', taggedIds)
+  .where('tm.tagged_type', taggedType));
+
 const TagMapping = {
+  getByMappingId: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    mappingId: string,
+  ): Promise<ITagWithDefinition | undefined> =>
+    await mappingWithDefinitionByIdQuery(knexOrTrx, tenant, mappingId).first() as ITagWithDefinition | undefined,
+
+  getByEntityForRest: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    taggedId: string,
+    taggedType: TaggedEntityType,
+  ): Promise<ITagWithDefinition[]> =>
+    await mappingsWithDefinitionsForRestQuery(knexOrTrx, tenant, taggedId, taggedType)
+      .orderBy('td.tag_text', 'asc') as ITagWithDefinition[],
+
+  getByEntitiesForRest: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    taggedIds: string[],
+    taggedType: TaggedEntityType,
+  ): Promise<ITagWithDefinition[]> => {
+    if (taggedIds.length === 0) return [];
+    return await mappingsWithDefinitionsForRestBatchQuery(knexOrTrx, tenant, taggedIds, taggedType)
+      .orderBy('td.tag_text', 'asc') as ITagWithDefinition[];
+  },
+
   getByEntity: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
@@ -102,11 +170,13 @@ const TagMapping = {
     mapping: Omit<ITagMapping, 'mapping_id' | 'tenant' | 'created_at'>,
     userId?: string
   ): Promise<ITagMapping> => {
+    const supportsCreatedBy = await knexOrTrx.schema.hasColumn('tag_mappings', 'created_by');
+    const { created_by: mappingCreatedBy, ...mappingFields } = mapping;
     const fullMapping = {
-      ...mapping,
+      ...mappingFields,
       mapping_id: uuidv4(),
       tenant,
-      created_by: userId || mapping.created_by || null
+      ...(supportsCreatedBy ? { created_by: userId || mappingCreatedBy || null } : {})
     };
 
     const [inserted] = await tenantDb(knexOrTrx, tenant).table<ITagMapping>('tag_mappings')
