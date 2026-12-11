@@ -152,6 +152,12 @@ This plan makes no change to `packages/telephony` beyond the provider tuple.
 - Whether refreshing a token invalidates the old refresh token, and the
   webhook retry interval, are undocumented; the emulator should not assume.
 - `msg` arriving as a string or an object: accept both.
+- **`time_start` zone.** The call-end event's `time_start` has no offset
+  ("2026-12-05 14:03:21") and is read as UTC. If a real P-Series pushes
+  PBX-local time instead, every call interaction is off by the PBX offset and,
+  past about two hours of it, a dialled call misses the ±5-minute window that
+  attaches it to its ticket. The emulator emits UTC, so no test can settle
+  this — check it during the real-PBX verification below.
 - Release flag: none planned. Say so if the card should be hidden behind one.
 
 ## Acceptance

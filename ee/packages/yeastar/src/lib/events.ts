@@ -86,9 +86,15 @@ function normalizedType(msg: Record<string, unknown>): string {
 
 /**
  * `time_start` carries no offset ("2026-12-05 14:03:21"), so a naive value is
- * read as UTC: the PBX pushes UTC in the call-end event and nothing in the
- * payload names a zone we could apply instead. Epoch seconds and full ISO
- * strings are also accepted.
+ * read as UTC: nothing in the payload names a zone we could apply instead.
+ *
+ * That the PBX pushes UTC rather than its own local time is from the vendor
+ * docs and is NOT yet confirmed against hardware (see the PRD's open
+ * questions). If a real P-Series pushes PBX-local time, call interactions are
+ * off by the PBX offset and, past roughly two hours of it, a dialled call
+ * falls outside the ±5-minute window resolvePendingCallIntent uses to attach
+ * the call to its ticket. Epoch seconds and full ISO strings are also
+ * accepted, and both carry their own zone.
  */
 export function parseYeastarTimestamp(value: unknown): string | null {
   if (value === null || value === undefined) return null;
