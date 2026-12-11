@@ -18,6 +18,7 @@ import { TelephonyUnavailableCard } from './TelephonyUnavailableCard';
 import { TeamsPhoneIntegrationSettings } from './TeamsPhoneIntegrationSettings';
 import { ThreecxIntegrationSettings } from './ThreecxIntegrationSettings';
 import { YeastarIntegrationSettings } from './YeastarIntegrationSettings';
+import { SoftphoneLinkCard } from './SoftphoneLinkCard';
 
 const PROVIDER_LABEL_DEFAULTS: Record<string, string> = {
   'teams-phone': 'Teams Phone',
@@ -276,6 +277,9 @@ export function TelephonyIntegrationSettings() {
           </div>
         </>
       )}
+
+      {/* Needs no provider: any softphone that can open a URL can use it. */}
+      <SoftphoneLinkCard />
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-error-message">
