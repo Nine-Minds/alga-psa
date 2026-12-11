@@ -266,6 +266,66 @@ reach Teams Phone, so scope 7's "separate options per provider" holds for all th
 
 ---
 
+## 0c. Second code-review round (S–Z)
+
+Found by the review of the M–R implementation; these win over anything above.
+
+**S. The hangup-first order was still writing two tickets.** The claim was the only place the save
+path looked for an existing ticket, and a claim opened *after* the automatic ticket exists carries
+none — so "New ticket" on the wrap-up card created a second ticket, and `attachClaimTicketToCall`
+then quietly filed the notes on the automatic one. The claim now adopts the ticket already on its
+journaled call (`findCallTicketForClaim`), both when the screen opens — which is what makes it open
+as "this call already has a ticket" — and again immediately before the ticket is written, because
+the hangup may land while the technician types. The read takes the call record `FOR UPDATE`, so a
+tail that is mid-creation is waited out rather than read as "no ticket yet". Exactly one ticket per
+call in both orders, locked in against a real database.
+
+**T. "Link to this ticket" was dead for any ticket with call history.** A claim was treated as
+consumed as soon as *any* call record carried its ticket — and a ticket worth linking a call to
+usually has calls on it already, so ingestion skipped the claim, the automatic ticket added a
+second one and the call never reached the ticket the agent chose. Consumption is now decided by the
+shared match rule (`claimAlreadyFiled`): only a call the claim itself matches (same caller, inside
+the window) counts, which still stops the next call from that number from being filed on this
+one's ticket.
+
+**U. The agent's pick has to reach the journal.** `setCallTicketClaimParty` had no caller, so
+correcting who is on the phone after a claim was opened left the call filed on the old party.
+Picking a party now writes it to the agent's own pending claim, which is what ingestion reads to
+attribute the call and its interaction. A pick never *opens* a claim: choosing a caller is not a
+promise to write a ticket, and opening one would defer that call's automatic ticket for half an
+hour.
+
+**V. Priorities belong to a board as much as statuses do.** The quick screen offered the tenant's
+whole priority list and defaulted to the first one, so a tenant whose default board is ITIL (or
+whose first priority is of the other family) could not complete the form at all: the ticket path
+refuses the mismatch. It now filters through `filterPrioritiesForBoard` and defaults through
+`getBoardDefaultPriorityId`, the same helpers every other board-aware picker uses, and re-picks
+when the board changes.
+
+**W. A deferred Teams Phone call was re-checked against the 3CX row.** `telephonyAutoTicketDeps`
+fell through to 3CX for any provider but Yeastar, so the Teams Phone policy — and the toggle itself
+— came from a provider the tenant may not have connected. It now reads the Teams row for
+`teams-phone`.
+
+**X. A hand-made link settles the deferral.** `linkTelephonyCallToTicket` (the calls panel) stamped
+`ticket_id` without touching `auto_ticket_state`, leaving the call 'deferred' for ever. It now
+settles to 'skipped' unless the automatic ticket really did run ('done'). `auto_ticket_state` is
+also on `TelephonyCallRecordRow` now, so every reader is typed.
+
+**Y. `/msp/call` is ruled on per product.** A page on disk with no `RouteRule` rides the product
+fallback, which decides reachability silently. The quick call screen belongs to telephony, so it
+follows the telephony settings: allowed for `psa`, `not_found` for `algadesk` and `co_managed`. It
+is reached by a phone system's link and the card, never the sidebar, so it is documented as
+intentionally unlinked.
+
+**Z. The pinned contact-phone contract follows the rule into the resolver.** T026 pinned the phone
+expression inside `TicketProperties.tsx`; the rule moved into `resolveTicketCallPhoneWithSource`,
+shared with the bento layout. The contract now pins the resolver's contact-then-client order and
+that *both* surfaces ask it, which is what it was protecting. The unexpected-throw path on the
+quick screen also shows a translated sentence instead of `error.message`.
+
+---
+
 ## Out of scope
 
 New phone providers; answering calls from AlgaPSA where the PBX has no API for it (Yeastar); call
