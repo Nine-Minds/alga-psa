@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "2.0.1",
+  "version": "2.0.4",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -61,6 +61,10 @@
     "./timeZones": {
       "import": "./dist/lib/timeZones.js",
       "types": "./src/lib/timeZones.ts"
+    },
+    "./calendarDate": {
+      "import": "./dist/lib/calendarDate.js",
+      "types": "./src/lib/calendarDate.ts"
     },
     "./unitOfMeasure": {
       "import": "./dist/lib/unitOfMeasure.js",

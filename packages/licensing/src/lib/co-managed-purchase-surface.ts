@@ -1,5 +1,4 @@
-import { capabilityFeatureFlag, forcedValue } from '@alga-psa/core/capability';
-import { isFeatureFlagEnabled } from '@alga-psa/core/features';
+import { forcedValue } from '@alga-psa/core/capability';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type CoManagedPurchaseBlockedReason =
@@ -201,26 +200,27 @@ async function offerConfigured(): Promise<boolean> {
   return Boolean(process.env.STRIPE_CO_MANAGED_USER_PRICE_ID);
 }
 
-/** Release and kill-switch gate shared by purchase actions; it does not classify offer availability. */
+/**
+ * Kill-switch gate shared by purchase actions; it does not classify offer availability.
+ * Co-managed shipped with 2.0, so there is no rollout term left: only
+ * `FORCE_CAPABILITIES=co-managed:off` (or a malformed value) closes it. The tenant stays in the
+ * signature because the gate is asked per tenant and the kill switch is the only reason it can
+ * answer no for one.
+ */
 export async function isCoManagedPurchaseFeatureEnabled(tenantId: string): Promise<boolean> {
+  void tenantId;
   const forced = forcedValue(process.env.FORCE_CAPABILITIES, 'co-managed');
-  if (forced === 'off' || forced === 'malformed') return false;
-  if (forced === 'on') return true;
-  try {
-    return await isFeatureFlagEnabled(capabilityFeatureFlag('co-managed'), { tenantId });
-  } catch {
-    return false;
-  }
+  return forced !== 'off' && forced !== 'malformed';
 }
 
 /**
  * Is the co-managed *purchase* surface open for this tenant?
  *
  * The capability's `admits` cannot answer this: eligibility there is an entitlement row, and a
- * purchase is how the first row comes to exist. The surface is therefore the kill switch, the
- * release flag, and a configured price. Absent configuration, a closed flag, or
- * `FORCE_CAPABILITIES=co-managed:off` leave it inert and nothing is read or written. It grants
- * nothing: capacity is only ever raised by verified reconciliation.
+ * purchase is how the first row comes to exist. The surface is therefore the kill switch and a
+ * configured price. Absent configuration or `FORCE_CAPABILITIES=co-managed:off` leave it inert and
+ * nothing is read or written. It grants nothing: capacity is only ever raised by verified
+ * reconciliation.
  */
 export async function isCoManagedPurchaseSurfaceOpen(tenantId: string): Promise<boolean> {
   if (!await offerConfigured()) return false;

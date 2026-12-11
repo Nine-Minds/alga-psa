@@ -46,7 +46,11 @@
     "goToDashboard": "Gå till översikten",
     "logoAlt": "Kundportalens logotyp",
     "expandSidebar": "Expandera sidofältet",
-    "collapseSidebar": "Fäll ihop sidofältet"
+    "collapseSidebar": "Fäll ihop sidofältet",
+    "needHelp": {
+      "title": "Behöver du hjälp?",
+      "trigger": "Visa supportkontakt"
+    }
   },
   "devices": {
     "pageTitle": "Mina enheter",
@@ -155,7 +159,8 @@
           "_default": "Tjänsteförfrågan: {{name}}",
           "pending": "Tjänsteförfrågan inskickad: {{name}}",
           "succeeded": "Tjänsteförfrågan uppfylld: {{name}}",
-          "failed": "Tjänsteförfrågan misslyckades: {{name}}"
+          "failed": "Tjänsteförfrågan misslyckades: {{name}}",
+          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}"
         },
         "appointment": {
           "_default": "Bokning: {{name}}",
@@ -986,6 +991,13 @@
       "endDate": "Slutdatum",
       "apply": "Tillämpa filter"
     },
+    "export": {
+      "csv": "Exportera CSV",
+      "client": "Kund",
+      "dateRange": "Datumintervall",
+      "period": "Period",
+      "rangeValue": "{{start}} till {{end}}"
+    },
     "usageMetrics": {
       "title": "Förbrukningsmått",
       "bucketHistoryTitle": "Förbrukningshistorik för timpott",
@@ -996,9 +1008,19 @@
       "empty": {
         "title": "Inga förbrukningsmått tillgängliga",
         "description": "Inga förbrukningsmått har registrerats för det valda datumintervallet."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Periodstart",
+          "periodEnd": "Periodslut",
+          "hoursUsed": "Förbrukade timmar",
+          "hoursTotal": "Totalt antal timmar",
+          "percentUsed": "% förbrukat"
+        }
       }
     },
     "hoursByService": {
+      "title": "Timmar per tjänst",
       "columns": {
         "serviceType": "Tjänstetyp",
         "hours": "Timmar"
@@ -1081,13 +1103,24 @@
       }
     },
     "segments": {
+      "title": "Fakturering per segment",
       "allSegments": "Hela organisationen",
       "organizationTotalLabel": "Totalt för din organisation",
       "periodLabel": "{{start}} till {{end}}",
       "selectorLabel": "Visa",
       "empty": "Inga fakturerade avgifter under den här perioden.",
       "chargesTitle": "Avgifter i det här segmentet",
-      "noCharges": "Inga avgifter under den här perioden."
+      "noCharges": "Inga avgifter under den här perioden.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Totalt",
+        "share": "Andel %",
+        "currency": "Valuta",
+        "description": "Beskrivning",
+        "invoiceNumber": "Fakturanummer",
+        "invoiceDate": "Fakturadatum",
+        "amount": "Belopp"
+      }
     }
   },
   "assets": {

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './DropdownMenu';
 import { Button } from './Button';
-import { useAppTheme } from '../hooks/useAppTheme';
+import { useAppTheme, type ThemePreferenceSeed } from '../hooks/useAppTheme';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type ThemeOption = 'light' | 'dark' | 'system';
@@ -19,11 +19,13 @@ interface ThemeToggleLabels {
 
 interface ThemeToggleProps {
   labels?: ThemeToggleLabels;
+  /** The server's read of the saved preference, used for the first load. */
+  initialPreference?: PromiseLike<ThemePreferenceSeed>;
 }
 
-export function ThemeToggle({ labels }: ThemeToggleProps) {
+export function ThemeToggle({ labels, initialPreference }: ThemeToggleProps) {
   const { t } = useTranslation('common');
-  const { theme, resolvedTheme, setTheme } = useAppTheme();
+  const { theme, resolvedTheme, setTheme } = useAppTheme(initialPreference);
   const [mounted, setMounted] = useState(false);
   const themeOptions: Array<{ value: ThemeOption; label: string; icon: typeof Sun }> = [
     { value: 'light', label: labels?.light ?? t('enums.theme.light'), icon: Sun },

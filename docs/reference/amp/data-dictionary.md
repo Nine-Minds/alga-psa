@@ -51,7 +51,7 @@ accounts, companies, or organizations.
 | `organization_package_record_id` | no | Owning organization; orphans are placed at preflight |
 | `location_package_record_id` | no | Contact's location |
 | `first_name` / `last_name` | no | Name parts; at least one should be present for a useful record |
-| `email` | no | Email address as text; never used for matching |
+| `email` | no | Email address as text; matches an existing contact of the same client at preflight (trimmed, case-insensitive). See [source-keys.md](source-keys.md) |
 | `phone` | no | Phone number as text |
 | `title` | no | Job title |
 
@@ -68,6 +68,7 @@ accounts, companies, or organizations.
 | `priority_name` | no | Source priority *name*; mapped at preflight |
 | `category_name` | no | Source category name |
 | `closed_at` | no | Source closure time, RFC 3339 UTC |
+| `source_ticket_number` | no | The source system's own human ticket number (added in 2.1). Never Alga's `ticket_number`: a consumer records it as the imported ticket's origin identity, so the old number stays visible and searchable |
 
 ## ticket_comments
 
@@ -77,6 +78,12 @@ accounts, companies, or organizations.
 | `author_package_record_id` | no | Authoring contact; absent means a source user or system note |
 | `body` | yes | Comment text |
 | `is_internal` | no | `1` for internal notes, `0` for client-visible comments |
+| `author_name` | no | The writer's name when they match no contact; shown as text. A consumer never creates or guesses a user from it |
+| `author_organization` | no | The writer's organization, shown beside the name. Carry it only where the source states it: with no organization, the import shows the name beside the system the history came from rather than claiming an employer |
+
+The shared `created_at` is the comment's own time in the source system. A
+consumer stores the comment with it, so an imported conversation keeps its
+original order and dates.
 
 ## assets
 
@@ -90,7 +97,7 @@ accounts, companies, or organizations.
 | `manufacturer` / `model` | no | Hardware identity as text |
 | `purchase_date` | no | `YYYY-MM-DD` |
 
-Assets also carry an optional human tag, warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
+Assets also carry an optional human tag (`asset_tag`, preferred, or the legacy `tag`; kept verbatim on apply and used as a match key), warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
 
 ## products
 

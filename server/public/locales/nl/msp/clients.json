@@ -1043,6 +1043,7 @@
   "clientQuickView": {
     "notFound": "Klant niet gevonden",
     "loadError": "Kan klantgegevens niet laden",
+    "contactsLoadError": "Klantcontacten konden niet worden geladen",
     "unknownError": "Er is iets misgegaan"
   },
   "clientServiceOverlapMatrix": {

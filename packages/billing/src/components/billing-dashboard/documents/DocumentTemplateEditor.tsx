@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
@@ -591,27 +592,25 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                         !WORKSHEET_ONLY_LABEL_FIELDS.includes(field) ||
                         (labelClass === 'ticket-work-tag' && isWorksheetPage),
                     ).map((field) => (
-                      <label key={field} className="flex items-center gap-2">
-                        <input
-                          id={`document-template-label-field-${LABEL_FIELD_DOM_IDS[field] ?? field}`}
-                          type="checkbox"
-                          checked={
-                            !hiddenFields.includes(field) &&
-                            !(field === 'assetSerialNumber' && hiddenFields.includes('serialSuffix')) &&
-                            !(field === 'ticketDescription' && hiddenFields.includes('detail'))
-                          }
-                          disabled={
-                            (field === 'assetSerialNumber' && hiddenFields.includes('serialSuffix')) ||
-                            (field === 'ticketDescription' && hiddenFields.includes('detail'))
-                          }
-                          onChange={(event) =>
-                            setHiddenFields((current) =>
-                              event.target.checked ? current.filter((f) => f !== field) : [...current, field],
-                            )
-                          }
-                        />
-                        {t(`documentTemplates.labelFields.${field}`, { defaultValue: LABEL_FIELD_DEFAULT_LABELS[field] })}
-                      </label>
+                      <Checkbox
+                        key={field}
+                        id={`document-template-label-field-${LABEL_FIELD_DOM_IDS[field] ?? field}`}
+                        label={t(`documentTemplates.labelFields.${field}`, { defaultValue: LABEL_FIELD_DEFAULT_LABELS[field] })}
+                        checked={
+                          !hiddenFields.includes(field) &&
+                          !(field === 'assetSerialNumber' && hiddenFields.includes('serialSuffix')) &&
+                          !(field === 'ticketDescription' && hiddenFields.includes('detail'))
+                        }
+                        disabled={
+                          (field === 'assetSerialNumber' && hiddenFields.includes('serialSuffix')) ||
+                          (field === 'ticketDescription' && hiddenFields.includes('detail'))
+                        }
+                        onChange={(event) =>
+                          setHiddenFields((current) =>
+                            event.target.checked ? current.filter((f) => f !== field) : [...current, field],
+                          )
+                        }
+                      />
                     ))}
                   </div>
                 </fieldset>

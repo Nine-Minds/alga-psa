@@ -443,7 +443,8 @@ const manualInvoiceRequestSchema = z.object({
   billingProfileId: uuidSchema.optional(),
   items: z.array(manualInvoiceItemSchema).min(1),
   expirationDate: z.string().optional(),
-  isPrepayment: z.boolean().default(false)
+  isPrepayment: z.boolean().default(false),
+  currency_code: z.string().trim().min(3).max(3).transform((value) => value.toUpperCase()).optional(),
 });
 
 // Update manual invoice schema

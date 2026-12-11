@@ -209,6 +209,98 @@ describe('mappingValidator', () => {
       const result = validateInputMappingSchema({ foo: { bar: { $expr: 'payload.bar' } } }, schema, baseOptions);
       expect(result).toHaveLength(0);
     });
+
+    /**
+     * The designer's "+ Set" fills a newly set input with a placeholder — an
+     * empty text box, or the 0 a cleared number box writes — for the author to
+     * type over. Left in place it used to publish fine and then fail the run
+     * with Zod's own wording and no field name ("Too small: expected string to
+     * have >=1 characters"), which is how a condition set-and-left-empty on
+     * assets.find killed a scheduled run.
+     */
+    describe('placeholder literals left in a published mapping', () => {
+      const conditionsSchema = {
+        type: 'object',
+        properties: {
+          conditions: {
+            type: 'object',
+            properties: {
+              antivirus_status: { type: 'string', minLength: 1, maxLength: 50 },
+              pending_patches_at_least: { type: 'integer', minimum: 1, maximum: 100000 },
+              agent_status: { type: 'string', enum: ['online', 'offline', 'overdue', 'unknown'] },
+              has_failed_patches: { type: 'boolean' }
+            }
+          },
+          asset_type: { type: 'string', minLength: 1 },
+          note: { type: 'string' }
+        }
+      };
+
+      it('reports a nested text condition that is set but empty', () => {
+        const result = validateInputMappingSchema({ conditions: { antivirus_status: '' } }, conditionsSchema, baseOptions);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].code).toBe('EMPTY_LITERAL_VALUE');
+        expect(result[0].message).toContain('inputMapping.conditions.antivirus_status');
+        expect(result[0].message).toContain('set but empty');
+      });
+
+      it('reports a top-level text input that is set but empty', () => {
+        const result = validateInputMappingSchema({ asset_type: '   ' }, conditionsSchema, baseOptions);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].message).toContain('inputMapping.asset_type');
+      });
+
+      it('reports a choice left unchosen', () => {
+        const result = validateInputMappingSchema({ conditions: { agent_status: '' } }, conditionsSchema, baseOptions);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].code).toBe('EMPTY_LITERAL_VALUE');
+      });
+
+      it('reports a number cleared below its allowed range, naming the range', () => {
+        const result = validateInputMappingSchema(
+          { conditions: { pending_patches_at_least: 0 } },
+          conditionsSchema,
+          baseOptions
+        );
+
+        expect(result).toHaveLength(1);
+        expect(result[0].code).toBe('LITERAL_OUT_OF_RANGE');
+        expect(result[0].message).toContain('at least 1');
+      });
+
+      it('accepts everything the field schema itself accepts', () => {
+        const result = validateInputMappingSchema(
+          {
+            conditions: {
+              antivirus_status: 'at_risk',
+              pending_patches_at_least: 10,
+              agent_status: 'online',
+              has_failed_patches: true
+            },
+            asset_type: 'workstation',
+            // No minLength on this one, so a deliberate blank stays legal.
+            note: ''
+          },
+          conditionsSchema,
+          baseOptions
+        );
+
+        expect(result).toEqual([]);
+      });
+
+      it('leaves expressions and secrets to run time', () => {
+        const result = validateInputMappingSchema(
+          { conditions: { antivirus_status: { $expr: 'payload.status' } }, asset_type: { $secret: 'TYPE' } },
+          conditionsSchema,
+          baseOptions
+        );
+
+        expect(result).toEqual([]);
+      });
+    });
   });
 
   describe('collectSecretRefs', () => {

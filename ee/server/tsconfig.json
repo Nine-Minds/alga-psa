@@ -105,6 +105,8 @@
       "@alga-psa/validation/*": ["packages/validation/src/*"],
       "@alga-psa/ui": ["packages/ui/src"],
       "@alga-psa/ui/*": ["packages/ui/src/*"],
+      "@alga-psa/forms": ["packages/forms/src"],
+      "@alga-psa/forms/*": ["packages/forms/src/*"],
       "@alga-psa/auth": ["packages/auth/src"],
       "@alga-psa/auth/sso/entry": ["packages/auth/src/components/SsoProviderButtons.tsx"],
       "@alga-psa/auth/*": ["packages/auth/src/*", "packages/auth/src/lib/*"],

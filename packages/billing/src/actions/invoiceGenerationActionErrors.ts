@@ -168,7 +168,6 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
     }
     if (
       error.message === 'No recurring execution windows selected' ||
-      error.message === 'No billing settings found' ||
       error.message === 'Project billing configuration not found' ||
       error.message === 'Project is configured for recurring invoice generation' ||
       error.message === 'Recurring selector input execution window kind is not supported.' ||

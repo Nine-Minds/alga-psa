@@ -13,7 +13,7 @@ const h = vi.hoisted(() => {
     // alga-2026-0002672: the service now validates the status slug against the
     // registry and routes the assignee through setAssetAssignee, which writes
     // asset_assignments and asset_history and checks group membership.
-    asset_statuses: [], asset_assignments: [], asset_history: [],
+    asset_statuses: [], asset_assignments: [], asset_history: [], checkouts: [],
     asset_group_members: [], asset_groups: [], client_billing_profiles: [],
   };
   const updates: Array<{ table: string; patch: Row }> = [];
@@ -23,6 +23,7 @@ const h = vi.hoisted(() => {
     private wheres: Array<Record<string, any>> = [];
     private notWheres: Array<Record<string, any>> = [];
     private nullWheres: string[] = [];
+    private inWheres: Array<{ col: string; values: any[] }> = [];
     constructor(private readonly table: string) {}
 
     where(arg: any, op?: any, value?: any) {
@@ -41,6 +42,13 @@ const h = vi.hoisted(() => {
     }
     whereNull(col: string) {
       this.nullWheres.push(col.split('.').pop()!);
+      return this;
+    }
+    whereIn(col: string, values: any[]) {
+      this.inWheres.push({ col: col.split('.').pop()!, values });
+      return this;
+    }
+    forUpdate() {
       return this;
     }
     join(_table: string, _on: unknown) {
@@ -75,7 +83,8 @@ const h = vi.hoisted(() => {
         (row) =>
           this.wheres.every((w) => Object.entries(w).every(([k, v]) => row[k] === v)) &&
           !this.notWheres.some((w) => Object.entries(w).every(([k, v]) => row[k] === v)) &&
-          this.nullWheres.every((col) => row[col] === null || row[col] === undefined)
+          this.nullWheres.every((col) => row[col] === null || row[col] === undefined) &&
+          this.inWheres.every(({ col, values }) => values.includes(row[col]))
       );
     }
     async first(..._cols: string[]) {
@@ -96,6 +105,10 @@ const h = vi.hoisted(() => {
         inserts.push({ table: this.table, row: entry });
         const copy: Row = this.table === 'assets' ? { asset_id: 'new-asset', ...entry } : { ...entry };
         if (this.table === 'asset_assignments' && copy.unassigned_at === undefined) copy.unassigned_at = null;
+        if (this.table === 'checkouts') {
+          if (copy.checkout_id === undefined) copy.checkout_id = `co-${(state.checkouts?.length ?? 0) + 1}`;
+          if (copy.checked_in_at === undefined) copy.checked_in_at = null;
+        }
         (state[this.table] ??= []).push(copy);
         return copy;
       });
@@ -168,8 +181,9 @@ let service: AssetService;
 
 beforeEach(() => {
   h.state.assets = [
-    { tenant: TENANT, asset_id: ASSET_ID, client_id: CLIENT_A, asset_type: 'workstation', location_id: null, contact_name_id: CONTACT_A },
+    { tenant: TENANT, asset_id: ASSET_ID, client_id: CLIENT_A, asset_type: 'workstation', ownership: 'client', status: 'active', location_id: null, contact_name_id: CONTACT_A },
   ];
+  h.state.checkouts = [];
   h.state.contacts = [
     { tenant: TENANT, contact_name_id: CONTACT_A, client_id: CLIENT_A, contact_kind: 'person' },
     { tenant: TENANT, contact_name_id: CONTACT_B, client_id: CLIENT_B, contact_kind: 'person' },

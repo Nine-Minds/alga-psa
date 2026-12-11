@@ -172,6 +172,15 @@ export const createTicketFieldsSchema = z.object({
   // also lends its billing profile (the from-asset rule, which the web create
   // applies the same way).
   asset_ids: z.array(uuidSchema).max(50).optional(),
+  // The project task this ticket is work on. Linked in the ticket's own
+  // transaction, so an unknown or unauthorized task leaves no orphan ticket —
+  // the same rule the asset links above follow. A new ticket has no time
+  // entries yet, so the link re-attributes nothing; it decides where the time
+  // logged from here on bills (alga-2026-0002622).
+  project_task: z.object({
+    task_id: uuidSchema,
+    bill_under_project: z.boolean().optional().default(true),
+  }).optional(),
   // Create silently: no customer-facing ticket-created email (which otherwise
   // falls back to the client email when the ticket has no contact) and no
   // portal/in-app notifications. Audit, workflows and webhooks are unaffected.
@@ -222,6 +231,8 @@ export const updateTicketSchema = createUpdateSchema(
     closed_by: true,
     // Create-only: later links go through POST /tickets/{id}/assets.
     asset_ids: true,
+    // Create-only: later links go through POST /tickets/{id}/project-links.
+    project_task: true,
   })
 ).extend({
   contact_name_id: uuidSchema.nullable().optional(),
@@ -649,6 +660,8 @@ export const ticketCommentResponseSchema = z.object({
 
   // Joined fields
   created_by_name: z.string().nullable().optional(),
+  actor_display_name: z.string().nullable().optional(),
+  actor_organization_name: z.string().nullable().optional(),
   author_contact_id: uuidSchema.nullable().optional(),
   author_contact_name: z.string().nullable().optional(),
   author_contact_email: z.string().nullable().optional(),

@@ -33,7 +33,8 @@ export type FieldInputTypeKey =
   | 'checkbox'
   | 'date'
   | 'date-time'
-  | 'file-upload';
+  | 'file-upload'
+  | 'rating';
 
 export type FieldDisplayTypeKey = 'section' | 'text' | 'callout' | 'divider';
 
@@ -57,6 +58,7 @@ export type FieldControlKey =
   | 'date'
   | 'date-time'
   | 'file'
+  | 'rating'
   | 'none';
 
 export type FieldValidationRuleKey =
@@ -135,3 +137,16 @@ export interface FieldTypeDefinition {
 }
 
 export type FieldTypeGroup = 'text' | 'choice' | 'datetime' | 'file' | 'layout';
+
+/**
+ * A rating element's own settings. The scale and the marks are the element's,
+ * not the surrounding feature's: a survey reads them off its published form,
+ * and the email that invites a response draws the same marks from the same
+ * place.
+ */
+export interface FieldRatingConfig {
+  type?: string;
+  scale?: number;
+  /** Per-score wording, keyed by the score as a string. */
+  labels?: Record<string, string>;
+}

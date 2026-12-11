@@ -99,6 +99,13 @@
         "validationFailed": "Failed to validate deletion. Please try again.",
         "error": "Unable to delete template",
         "entityFallback": "this survey template"
+      },
+      "form": {
+        "title": "Response form",
+        "description": "The rating question, any follow-up questions and the page's colours live in the form designer.",
+        "design": "Design form",
+        "designDenied": "Only an administrator can change this form. Ask one to open the form designer.",
+        "afterCreate": "Save the template first, then design its form."
       }
     },
     "triggerList": {
@@ -174,8 +181,20 @@
       },
       "noTemplates": "Create a survey template before adding triggers.",
       "prioritiesMixed": "Selected boards use different priority types. Showing all priorities.",
+      "statusesScoped": "Only statuses from the selected boards are listed.",
       "errors": {
         "reference": "Unable to load trigger options. Please try again."
+      }
+    },
+    "form": {
+      "loading": "Loading the response form…",
+      "loadFailedTitle": "Could not open this form",
+      "notFound": "This survey template no longer exists.",
+      "publishBlocked": "Fix the questions below, then publish.",
+      "defaults": {
+        "promptText": "How would you rate your support experience?",
+        "commentPrompt": "Additional comments (optional)",
+        "thankYouText": "Thank you for your feedback!"
       }
     }
   },
@@ -194,7 +213,14 @@
     "retryButton": "Try again",
     "selectRatingError": "Select a rating before submitting.",
     "errorMessage": "We could not record your feedback. Please try again.",
-    "supportMessage": "If you have questions, please contact your technician."
+    "supportMessage": "If you have questions, please contact your technician.",
+    "prefillNotice": "You picked {{mark}} {{label}}. It is not sent yet: press {{submit}} to send it.",
+    "validation": {
+      "required": "This question needs an answer.",
+      "invalid": "Please review this answer."
+    },
+    "selectPlaceholder": "Select an option",
+    "datePlaceholder": "Pick a date"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -266,7 +292,8 @@
         "ticket": "Ticket",
         "rating": "Rating",
         "comment": "Comment",
-        "project": "Project"
+        "project": "Project",
+        "answers": "Answers"
       },
       "fallbacks": {
         "unknown": "Unknown",
@@ -286,7 +313,7 @@
         "responseRate": "Response Rate",
         "averageRating": "Average Rating",
         "outstanding": "Outstanding Invitations",
-        "negative": "Negative Responses (<= 2 stars)"
+        "negative": "Negative Responses (bottom 40% of scale)"
       },
       "badges": {
         "awaitingResponses": "Awaiting responses",
@@ -347,7 +374,16 @@
         "assignedTo": "Assigned to: {{name}}",
         "project": "Project {{project}}"
       }
-    }
+    },
+    "questionDistributions": {
+      "title": "Answers by question",
+      "empty": "No answers yet to a question with a list of choices. Add one in the form designer and they will be counted here.",
+      "answerCount_one": "{{count}} answer",
+      "answerCount_other": "{{count}} answers",
+      "answerCount_few": "{{count}} answers",
+      "answerCount_many": "{{count}} answers"
+    },
+    "loadFailed": "Failed to load survey data."
   },
   "analytics": {
     "filters": {
@@ -443,7 +479,8 @@
       "technician": "Technician",
       "submitted": "Submitted",
       "comment": "Comment",
-      "subject": "Ticket / Project"
+      "subject": "Ticket / Project",
+      "answers": "Answers"
     },
     "metrics": {
       "invitations": "Invitations",
@@ -497,7 +534,18 @@
       "alreadyCompleted": "This survey has already been completed.",
       "missingField": "Missing required feedback field.",
       "missingFieldNamed": "Missing required feedback field: {{field}}.",
-      "invalidData": "Survey response data is invalid. Please review your feedback and try again."
+      "invalidData": "Survey response data is invalid. Please review your feedback and try again.",
+      "answerInvalid": "Please review your answer to \"{{field}}\" and try again."
+    },
+    "form": {
+      "ratingMissing": "A survey form must contain a rating question.",
+      "ratingDuplicated": "A survey form can only contain one rating question.",
+      "ratingOptional": "The rating question is always asked and cannot be optional.",
+      "ratingConditional": "The rating question cannot be shown conditionally.",
+      "unsupportedType": "A survey form cannot use a \"{{type}}\" question: the response page is public.",
+      "unsupportedOptionSource": "A survey form cannot take its options from your organization's data: the response page is public.",
+      "permission": "You do not have permission to manage survey forms.",
+      "invalid": "This survey form is not valid. Review the questions and try again."
     }
   }
 }

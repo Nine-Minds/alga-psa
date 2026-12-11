@@ -878,5 +878,22 @@
     "loading": "Carregando espaço de trabalho…",
     "navigation": "Espaço de trabalho do cliente",
     "passwordError": "Não foi possível verificar o status da senha. Recarregue esta página."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Chamada recebida",
+      "unknownCaller": "Chamador desconhecido",
+      "noNumber": "Sem identificação de chamada",
+      "extension": "Tocando no ramal {{dn}}",
+      "openTickets": "Tickets abertos",
+      "recentInteractions": "Interações recentes",
+      "openContact": "Abrir contato",
+      "openClient": "Abrir cliente",
+      "newTicket": "Novo ticket",
+      "createContact": "Criar contato",
+      "dismiss": "Dispensar",
+      "answer": "Atender",
+      "answerFailed": "O PBX não conseguiu atender a chamada"
+    }
   }
 }

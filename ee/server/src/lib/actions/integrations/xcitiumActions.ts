@@ -36,7 +36,8 @@ export const getXcitiumSettings = action('read', async (_user, tenant) => {
   }> = row ? await db.table('rmm_organization_mappings').where({ integration_id: row.integration_id })
     .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'contact_assignment_mode', 'last_synced_at')
     .orderBy('external_organization_name') : [];
-  return { isActive: Boolean(row?.is_active), instanceUrl: row?.instance_url ?? '', hasToken, mappings };
+  return { integrationId: (row?.integration_id as string | undefined) ?? null, isActive: Boolean(row?.is_active),
+    instanceUrl: row?.instance_url ?? '', hasToken, mappings };
 });
 
 export const saveXcitiumConfiguration = action('update', async (_user, tenant, input: { instanceUrl: string; token?: string }) => {

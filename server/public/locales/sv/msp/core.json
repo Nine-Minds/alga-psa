@@ -878,5 +878,22 @@
     "loading": "Läser in arbetsytan…",
     "navigation": "Kundens arbetsyta",
     "passwordError": "Det gick inte att kontrollera lösenordsstatus. Läs in sidan igen."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Inkommande samtal",
+      "unknownCaller": "Okänd uppringare",
+      "noNumber": "Dolt nummer",
+      "extension": "Ringer anknytning {{dn}}",
+      "openTickets": "Öppna ärenden",
+      "recentInteractions": "Senaste interaktioner",
+      "openContact": "Öppna kontakt",
+      "openClient": "Öppna kund",
+      "newTicket": "Nytt ärende",
+      "createContact": "Skapa kontakt",
+      "dismiss": "Avfärda",
+      "answer": "Svara",
+      "answerFailed": "PBX kunde inte besvara samtalet"
+    }
   }
 }

@@ -1,8 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
+import {
+  clearChatChannelProvidersForTest,
+  registerChatChannelProvider,
+  type ChatChannelProvider,
+} from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 
 const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 const userRef = vi.hoisted(() => ({ user: null as any }));
@@ -458,6 +463,616 @@ describe('board notification settings actions (integration)', () => {
     it('a failed save writes no audit row', async () => {
       await save([{ notify_on_create: true, email_addresses: ['x-dl@msp.test', 'cara@contact-co.example'] }]);
       expect(await auditRows()).toHaveLength(0);
+    });
+  });
+
+  describe('extended rule settings, filters, delivery toggles, escalations, and chat channels (T010)', () => {
+    let ticketPriority1: string;
+    let ticketPriority2: string;
+    let itilTicketPriority: string;
+    let nonTicketPriority: string;
+    let boardCategory: string;
+    let boardCategory2: string;
+    let globalCategory: string;
+    let otherBoardCategory: string;
+
+    const makeMockProvider = (id: string): ChatChannelProvider => ({
+      id,
+      displayName: `Provider ${id}`,
+      listChannels: async () => ({
+        provider: id,
+        displayName: `Provider ${id}`,
+        configured: true,
+        available: true,
+        channels: [],
+      }),
+      sendTicketCard: async () => ({
+        status: 'delivered',
+        providerMessageId: 'msg-1',
+      }),
+    });
+
+    const auditRowsByOp = async (operation: string) =>
+      db.transaction(async (trx) => {
+        await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
+        return trx('audit_logs')
+          .where({ tenant, record_id: boardId, operation })
+          .orderBy('timestamp', 'asc');
+      });
+
+    const clearAudit = async () =>
+      db.transaction(async (trx) => {
+        await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
+        await trx('audit_logs').where({ tenant, record_id: boardId }).delete();
+      });
+
+    beforeAll(async () => {
+      ticketPriority1 = uuidv4();
+      ticketPriority2 = uuidv4();
+      itilTicketPriority = uuidv4();
+      nonTicketPriority = uuidv4();
+      await scoped.table('priorities').insert([
+        {
+          tenant,
+          priority_id: ticketPriority1,
+          priority_name: 'Critical T010',
+          item_type: 'ticket',
+          order_number: 91,
+          color: '#ff0000',
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          priority_id: ticketPriority2,
+          priority_name: 'High T010',
+          item_type: 'ticket',
+          order_number: 92,
+          color: '#ff8800',
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          priority_id: itilTicketPriority,
+          priority_name: 'ITIL P1 T010',
+          item_type: 'ticket',
+          is_from_itil_standard: true,
+          itil_priority_level: 1,
+          order_number: 93,
+          color: '#cc0000',
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          priority_id: nonTicketPriority,
+          priority_name: 'Task Prio T010',
+          item_type: 'project_task',
+          order_number: 94,
+          color: '#0088ff',
+          created_by: adminUser,
+        },
+      ]);
+
+      boardCategory = uuidv4();
+      boardCategory2 = uuidv4();
+      globalCategory = uuidv4();
+      otherBoardCategory = uuidv4();
+      await scoped.table('categories').insert([
+        {
+          tenant,
+          category_id: boardCategory,
+          category_name: 'Board Cat T010',
+          board_id: boardId,
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          category_id: boardCategory2,
+          category_name: 'Board Cat 2 T010',
+          board_id: boardId,
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          category_id: globalCategory,
+          category_name: 'Global Cat T010',
+          board_id: null,
+          created_by: adminUser,
+        },
+        {
+          tenant,
+          category_id: otherBoardCategory,
+          category_name: 'Other Board Cat T010',
+          board_id: otherBoardId,
+          created_by: adminUser,
+        },
+      ]);
+    }, HOOK_TIMEOUT);
+
+    beforeEach(async () => {
+      clearChatChannelProvidersForTest();
+      await clearAudit();
+    });
+
+    afterEach(() => {
+      clearChatChannelProvidersForTest();
+    });
+
+    it('defaults omitted extended fields backward-compatibly when saving a legacy rule payload', async () => {
+      const saved: any = await saveBoardNotificationSettings(boardId, {
+        rules: [{ notify_on_create: true, user_ids: [tech1] }],
+      });
+      expect(isActionMessageError(saved), JSON.stringify(saved)).toBe(false);
+      expect(saved.rules).toHaveLength(1);
+      expect(saved.rules[0]).toMatchObject({
+        notify_on_create: true,
+        notify_on_unassigned_client_reply: false,
+        notify_on_customer_reply: false,
+        only_when_unassigned: false,
+        exclude_automated_alerts: false,
+        filter_priority_ids: [],
+        filter_category_ids: [],
+        filter_ticket_origins: [],
+        deliver_email: true,
+        deliver_in_app: true,
+        unassigned_escalation_minutes: null,
+        escalation_repeat_minutes: null,
+        escalation_max_reminders: 3,
+        chat_channels: [],
+        is_enabled: true,
+      });
+    });
+
+    it('round-trips extended triggers, filters, delivery toggles, escalation settings, and deduped chat channels', async () => {
+      registerChatChannelProvider(makeMockProvider('teams'));
+      registerChatChannelProvider(makeMockProvider('slack'));
+
+      const saved: any = await saveBoardNotificationSettings(boardId, {
+        rules: [
+          {
+            notify_on_create: false,
+            notify_on_customer_reply: true,
+            only_when_unassigned: true,
+            exclude_automated_alerts: true,
+            filter_priority_ids: [ticketPriority1, ticketPriority1, ticketPriority2],
+            filter_category_ids: [boardCategory, boardCategory2, boardCategory],
+            filter_ticket_origins: ['  INBOUND_EMAIL ', 'client_portal', 'inbound_email'],
+            deliver_email: false,
+            deliver_in_app: true,
+            unassigned_escalation_minutes: 15,
+            escalation_repeat_minutes: 30,
+            escalation_max_reminders: 5,
+            user_ids: [tech1],
+            chat_channels: [
+              {
+                provider: ' teams ',
+                channelId: ' ch-triage ',
+                containerId: ' team-ops ',
+                displayName: ' Ops / Triage ',
+              },
+              // Duplicate (provider, channelId) keeps first entry's metadata.
+              {
+                provider: 'teams',
+                channelId: 'ch-triage',
+                containerId: 'team-other',
+                displayName: 'Duplicate Ignored',
+              },
+              {
+                provider: 'slack',
+                channelId: 'C-999',
+                containerId: '   ',
+                displayName: '',
+              },
+            ],
+          },
+          // Chat-channel-only rule with both deliver_email and deliver_in_app false must succeed,
+          // and unassigned_escalation_minutes alone counts as a valid trigger.
+          {
+            notify_on_create: false,
+            unassigned_escalation_minutes: 60,
+            deliver_email: false,
+            deliver_in_app: false,
+            chat_channels: [
+              {
+                provider: 'teams',
+                channelId: 'ch-esc',
+                containerId: 'team-ops',
+                displayName: 'Ops / Escalations',
+              },
+            ],
+          },
+        ],
+      });
+      expect(isActionMessageError(saved), JSON.stringify(saved)).toBe(false);
+      expect(saved.rules).toHaveLength(2);
+
+      const loaded: any = await getBoardNotificationSettings(boardId);
+      expect(loaded.rules[0]).toMatchObject({
+        notify_on_create: false,
+        notify_on_customer_reply: true,
+        only_when_unassigned: true,
+        exclude_automated_alerts: true,
+        filter_priority_ids: [ticketPriority1, ticketPriority2],
+        filter_category_ids: [boardCategory, boardCategory2],
+        filter_ticket_origins: ['inbound_email', 'client_portal'],
+        deliver_email: false,
+        deliver_in_app: true,
+        unassigned_escalation_minutes: 15,
+        escalation_repeat_minutes: 30,
+        escalation_max_reminders: 5,
+        chat_channels: [
+          {
+            provider: 'teams',
+            channelId: 'ch-triage',
+            containerId: 'team-ops',
+            displayName: 'Ops / Triage',
+          },
+          {
+            provider: 'slack',
+            channelId: 'C-999',
+            containerId: null,
+            displayName: null,
+          },
+        ],
+      });
+      expect(loaded.rules[1]).toMatchObject({
+        notify_on_create: false,
+        notify_on_customer_reply: false,
+        deliver_email: false,
+        deliver_in_app: false,
+        unassigned_escalation_minutes: 60,
+        escalation_repeat_minutes: null,
+        escalation_max_reminders: 3,
+        chat_channels: [
+          {
+            provider: 'teams',
+            channelId: 'ch-esc',
+            containerId: 'team-ops',
+            displayName: 'Ops / Escalations',
+          },
+        ],
+      });
+    });
+
+    it('rejects rules with no effective delivery path and rolls back cleanly', async () => {
+      // Users with both toggles disabled
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], deliver_email: false, deliver_in_app: false }],
+        }),
+        'no active delivery path'
+      );
+      // Teams with both toggles disabled
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, team_ids: [teamId], deliver_email: false, deliver_in_app: false }],
+        }),
+        'no active delivery path'
+      );
+      // Plain email addresses only with deliver_email disabled (even if deliver_in_app is true)
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [
+            {
+              notify_on_create: true,
+              email_addresses: ['dl-only@msp.test'],
+              deliver_email: false,
+              deliver_in_app: true,
+            },
+          ],
+        }),
+        'no active delivery path'
+      );
+
+      expect(await countRows('board_notification_rules', { board_id: boardId })).toBe(0);
+      expect(await auditRowsByOp('board_notification_rules_changed')).toHaveLength(0);
+    });
+
+    it('rejects invalid escalation bounds, repeat without threshold, and invalid max reminders', async () => {
+      const invalidCases: Array<[Record<string, unknown>, string]> = [
+        [{ unassigned_escalation_minutes: 4 }, 'unassigned escalation minutes'],
+        [{ unassigned_escalation_minutes: 10081 }, 'unassigned escalation minutes'],
+        [{ unassigned_escalation_minutes: 15.5 }, 'unassigned escalation minutes'],
+        [{ unassigned_escalation_minutes: 15, escalation_repeat_minutes: 4 }, 'escalation repeat minutes'],
+        [{ unassigned_escalation_minutes: 15, escalation_repeat_minutes: 10081 }, 'escalation repeat minutes'],
+        [{ unassigned_escalation_minutes: 15, escalation_repeat_minutes: 12.5 }, 'escalation repeat minutes'],
+        [{ escalation_repeat_minutes: 15 }, 'without an unassigned escalation threshold'],
+        [{ unassigned_escalation_minutes: 15, escalation_max_reminders: 0 }, 'escalation max reminders'],
+        [{ unassigned_escalation_minutes: 15, escalation_max_reminders: 21 }, 'escalation max reminders'],
+        [{ unassigned_escalation_minutes: 15, escalation_max_reminders: 2.5 }, 'escalation max reminders'],
+      ];
+
+      for (const [override, fragment] of invalidCases) {
+        expectError(
+          await saveBoardNotificationSettings(boardId, {
+            rules: [{ notify_on_create: true, user_ids: [tech1], ...override }],
+          }),
+          fragment
+        );
+      }
+
+      expect(await countRows('board_notification_rules', { board_id: boardId })).toBe(0);
+      expect(await auditRowsByOp('board_notification_rules_changed')).toHaveLength(0);
+    });
+
+    it('rejects invalid priority, category, and ticket origin filters without persisting', async () => {
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_priority_ids: ['not-a-uuid'] }],
+        }),
+        'invalid priority filter'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_priority_ids: [uuidv4()] }],
+        }),
+        'valid ticket priority'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_priority_ids: [nonTicketPriority] }],
+        }),
+        'valid ticket priority'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_priority_ids: [itilTicketPriority] }],
+        }),
+        'valid ticket priority'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: ['bad-uuid'] }],
+        }),
+        'invalid category filter'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: [uuidv4()] }],
+        }),
+        'category on this board'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: [globalCategory] }],
+        }),
+        'category on this board'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_category_ids: [otherBoardCategory] }],
+        }),
+        'category on this board'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, user_ids: [tech1], filter_ticket_origins: ['unknown_origin'] }],
+        }),
+        'invalid ticket origin filter'
+      );
+
+      expect(await countRows('board_notification_rules', { board_id: boardId })).toBe(0);
+      expect(await auditRowsByOp('board_notification_rules_changed')).toHaveLength(0);
+    });
+
+    it('rejects unregistered chat providers, invalid channel fields, and > 10 channels (while allowing 10)', async () => {
+      // With zero registered providers (default in CE / unconfigured env), any chat channel is rejected.
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [
+            {
+              notify_on_create: true,
+              chat_channels: [{ provider: 'teams', channelId: 'ch-1' }],
+            },
+          ],
+        }),
+        'unavailable or unknown chat channel provider'
+      );
+
+      registerChatChannelProvider(makeMockProvider('teams'));
+
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [
+            {
+              notify_on_create: true,
+              chat_channels: [{ provider: '  ', channelId: 'ch-1' }],
+            },
+          ],
+        }),
+        'invalid chat channel recipient'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [
+            {
+              notify_on_create: true,
+              chat_channels: [{ provider: 'teams', channelId: '' }],
+            },
+          ],
+        }),
+        'invalid chat channel recipient'
+      );
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [
+            {
+              notify_on_create: true,
+              chat_channels: [{ provider: 'unregistered_provider', channelId: 'ch-1' }],
+            },
+          ],
+        }),
+        'unavailable or unknown chat channel provider'
+      );
+
+      const elevenChannels = Array.from({ length: 11 }, (_, i) => ({
+        provider: 'teams',
+        channelId: `ch-${i}`,
+      }));
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [{ notify_on_create: true, chat_channels: elevenChannels }],
+        }),
+        'at most 10 chat channels'
+      );
+      expect(await countRows('board_notification_rules', { board_id: boardId })).toBe(0);
+
+      const tenChannels = Array.from({ length: 10 }, (_, i) => ({
+        provider: 'teams',
+        channelId: `ch-${i}`,
+        displayName: `Channel ${i}`,
+      }));
+      const ok: any = await saveBoardNotificationSettings(boardId, {
+        rules: [{ notify_on_create: true, chat_channels: tenChannels }],
+      });
+      expect(isActionMessageError(ok), JSON.stringify(ok)).toBe(false);
+      expect(ok.rules[0].chat_channels).toHaveLength(10);
+    });
+
+    it('writes audit rows for chat channel and extended rule changes, none on unchanged re-save, none on rollback', async () => {
+      registerChatChannelProvider(makeMockProvider('teams'));
+
+      const first: any = await saveBoardNotificationSettings(boardId, {
+        rules: [
+          {
+            notify_on_create: true,
+            notify_on_customer_reply: true,
+            only_when_unassigned: true,
+            filter_priority_ids: [ticketPriority1, ticketPriority2],
+            deliver_email: false,
+            deliver_in_app: true,
+            user_ids: [tech1],
+            chat_channels: [
+              { provider: 'teams', channelId: 'ch-a', containerId: 't-1', displayName: 'Ops / A' },
+              { provider: 'teams', channelId: 'ch-b', containerId: 't-1', displayName: 'Ops / B' },
+            ],
+          },
+        ],
+      });
+      expect(isActionMessageError(first), JSON.stringify(first)).toBe(false);
+      const ruleId = first.rules[0].rule_id;
+
+      let chatAudit = await auditRowsByOp('board_notification_chat_channels_changed');
+      let ruleAudit = await auditRowsByOp('board_notification_rules_changed');
+      expect(chatAudit).toHaveLength(1);
+      expect(chatAudit[0].table_name).toBe('board_notification_rule_recipients');
+      expect(chatAudit[0].changed_data.rules).toEqual([
+        {
+          rule_id: ruleId,
+          added: [
+            { provider: 'teams', channelId: 'ch-a', containerId: 't-1', displayName: 'Ops / A' },
+            { provider: 'teams', channelId: 'ch-b', containerId: 't-1', displayName: 'Ops / B' },
+          ],
+          removed: [],
+        },
+      ]);
+      expect(ruleAudit).toHaveLength(1);
+      expect(ruleAudit[0].table_name).toBe('board_notification_rules');
+      expect(ruleAudit[0].changed_data.rules[0]).toMatchObject({
+        rule_id: ruleId,
+        action: 'created',
+      });
+
+      // Unchanged re-save (with reordered filter_priority_ids and chat_channels): emits zero new audit rows.
+      const unchanged: any = await saveBoardNotificationSettings(boardId, {
+        rules: [
+          {
+            rule_id: ruleId,
+            notify_on_create: true,
+            notify_on_customer_reply: true,
+            only_when_unassigned: true,
+            filter_priority_ids: [ticketPriority2, ticketPriority1],
+            deliver_email: false,
+            deliver_in_app: true,
+            user_ids: [tech1],
+            chat_channels: [
+              { provider: 'teams', channelId: 'ch-b', containerId: 't-1', displayName: 'Ops / B' },
+              { provider: 'teams', channelId: 'ch-a', containerId: 't-1', displayName: 'Ops / A' },
+            ],
+          },
+        ],
+      });
+      expect(isActionMessageError(unchanged), JSON.stringify(unchanged)).toBe(false);
+      expect(await auditRowsByOp('board_notification_chat_channels_changed')).toHaveLength(1);
+      expect(await auditRowsByOp('board_notification_rules_changed')).toHaveLength(1);
+
+      // Modify chat channels and escalation config: emits one row for each.
+      const updated: any = await saveBoardNotificationSettings(boardId, {
+        rules: [
+          {
+            rule_id: ruleId,
+            notify_on_create: true,
+            notify_on_customer_reply: true,
+            only_when_unassigned: true,
+            filter_priority_ids: [ticketPriority1, ticketPriority2],
+            deliver_email: false,
+            deliver_in_app: true,
+            unassigned_escalation_minutes: 20,
+            user_ids: [tech1],
+            chat_channels: [
+              { provider: 'teams', channelId: 'ch-b', containerId: 't-1', displayName: 'Ops / B' },
+              { provider: 'teams', channelId: 'ch-c', containerId: 't-1', displayName: 'Ops / C' },
+            ],
+          },
+        ],
+      });
+      expect(isActionMessageError(updated), JSON.stringify(updated)).toBe(false);
+      chatAudit = await auditRowsByOp('board_notification_chat_channels_changed');
+      ruleAudit = await auditRowsByOp('board_notification_rules_changed');
+      expect(chatAudit).toHaveLength(2);
+      expect(chatAudit[1].changed_data.rules).toEqual([
+        {
+          rule_id: ruleId,
+          added: [{ provider: 'teams', channelId: 'ch-c', containerId: 't-1', displayName: 'Ops / C' }],
+          removed: [{ provider: 'teams', channelId: 'ch-a', containerId: 't-1', displayName: 'Ops / A' }],
+        },
+      ]);
+      expect(ruleAudit).toHaveLength(2);
+      expect(ruleAudit[1].changed_data.rules[0]).toMatchObject({
+        rule_id: ruleId,
+        action: 'updated',
+      });
+      expect(ruleAudit[1].changed_data.rules[0].before.unassigned_escalation_minutes).toBeNull();
+      expect(ruleAudit[1].changed_data.rules[0].after.unassigned_escalation_minutes).toBe(20);
+
+      // Failed save (rolled back inside transaction via invalid category filter) emits no new audit rows.
+      expectError(
+        await saveBoardNotificationSettings(boardId, {
+          rules: [
+            {
+              rule_id: ruleId,
+              notify_on_create: true,
+              filter_category_ids: [otherBoardCategory],
+              user_ids: [tech1],
+              chat_channels: [{ provider: 'teams', channelId: 'ch-d' }],
+            },
+          ],
+        }),
+        'category on this board'
+      );
+      expect(await auditRowsByOp('board_notification_chat_channels_changed')).toHaveLength(2);
+      expect(await auditRowsByOp('board_notification_rules_changed')).toHaveLength(2);
+
+      // Deleting the rule logs its removed chat channels and deleted rule config.
+      const deleted: any = await saveBoardNotificationSettings(boardId, { rules: [] });
+      expect(isActionMessageError(deleted), JSON.stringify(deleted)).toBe(false);
+      chatAudit = await auditRowsByOp('board_notification_chat_channels_changed');
+      ruleAudit = await auditRowsByOp('board_notification_rules_changed');
+      expect(chatAudit).toHaveLength(3);
+      expect(chatAudit[2].changed_data.rules).toEqual([
+        {
+          rule_id: ruleId,
+          added: [],
+          removed: [
+            { provider: 'teams', channelId: 'ch-b', containerId: 't-1', displayName: 'Ops / B' },
+            { provider: 'teams', channelId: 'ch-c', containerId: 't-1', displayName: 'Ops / C' },
+          ],
+        },
+      ]);
+      expect(ruleAudit).toHaveLength(3);
+      expect(ruleAudit[2].changed_data.rules[0]).toMatchObject({
+        rule_id: ruleId,
+        action: 'deleted',
+      });
     });
   });
 });

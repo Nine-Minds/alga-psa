@@ -1853,6 +1853,7 @@
       "boardInactive": "The destination board is inactive. Choose an active board."
     },
     "bundle": {
+      "ambiguousNumber": "More than one ticket matches this number. Select a ticket from the suggestions.",
       "masterAlreadyBundleMaster": "Ticket {{tickets}} is already a bundle master and cannot be added as children. Unbundle them first, or use one of them as the master.",
       "masterAlreadyBundleMasters": "Tickets {{tickets}} are already bundle masters and cannot be added as children. Unbundle them first, or use one of them as the master.",
       "selectChild": "Select at least one child ticket different from the master.",
@@ -2583,6 +2584,7 @@
       "externalId": "External ID",
       "externalIdPlaceholder": "e.g. 42 or 1234567890",
       "realm": "Realm",
+      "sourceSystem": "Source system",
       "url": "URL",
       "urlOptional": "Optional override",
       "urlRequired": "https://...",
@@ -2624,7 +2626,8 @@
       "internal": "Internal only",
       "shared": "Visible in client portal",
       "help": "Customers with access to this ticket can see this link. Sharing the link does not grant access to the external system."
-    }
+    },
+    "previousPsa": "Previous PSA"
   },
   "smartSearch": {
     "run": "Smart search",

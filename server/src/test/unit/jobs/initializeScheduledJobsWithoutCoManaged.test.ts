@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { resetJobDescriptors } from '@alga-psa/jobs/lib/jobDescriptors';
+import { resolveCeMaintenanceSchedules } from '@alga-psa/types';
+import { convergeCeMaintenanceSchedules } from '../../../lib/jobs/convergeCeMaintenanceSchedules';
 
 // A worker image that cannot resolve @alga-psa/co-managed must still boot its scheduler: the
 // portable-restore hook that used to import it lazily is gone, and nothing replaced it.
@@ -22,7 +25,9 @@ vi.mock('../../../lib/jobs/index', () => ({
 }));
 vi.mock('../../../lib/jobs/marketingScheduleCutover', () => ({ scheduleMarketingJobsForTenant: vi.fn(async () => undefined) }));
 vi.mock('../../../lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn(async () => ({})) }));
-vi.mock('../../../lib/jobs/convergeCeMaintenanceSchedules', () => ({ convergeCeMaintenanceSchedules: vi.fn(async () => undefined) }));
+vi.mock('../../../lib/jobs/convergeCeMaintenanceSchedules', () => ({
+  convergeCeMaintenanceSchedules: vi.fn(async () => resolveCeMaintenanceSchedules({})),
+}));
 vi.mock('server/src/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: vi.fn(() => ({ unscoped: vi.fn(() => ({ whereNull: vi.fn().mockReturnThis(), select: vi.fn(async () => [{ tenant: 't-1' }]) })) })),
@@ -31,13 +36,23 @@ vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(
 
 describe('scheduled-job boot without @alga-psa/co-managed', () => {
   it.each(['community', 'enterprise'])('%s edition initializes without importing co-managed', async (edition) => {
-    const before = process.env.EDITION;
-    process.env.EDITION = edition;
+    vi.stubEnv('EDITION', edition);
+    vi.stubEnv('NEXT_PUBLIC_EDITION', edition);
+    resetJobDescriptors();
+    vi.mocked(convergeCeMaintenanceSchedules).mockClear();
     try {
       const { initializeScheduledJobs } = await import('../../../lib/jobs/initializeScheduledJobs');
       await expect(initializeScheduledJobs()).resolves.toBeUndefined();
+      if (edition === 'community') {
+        expect(convergeCeMaintenanceSchedules).toHaveBeenCalledOnce();
+        const [convergence] = vi.mocked(convergeCeMaintenanceSchedules).mock.results;
+        await expect(convergence.value).resolves.toContainEqual({ jobName: 'schedule-reminder-scan', cron: '* * * * *' });
+      } else {
+        expect(convergeCeMaintenanceSchedules).not.toHaveBeenCalled();
+      }
     } finally {
-      if (before === undefined) delete process.env.EDITION; else process.env.EDITION = before;
+      resetJobDescriptors();
+      vi.unstubAllEnvs();
     }
   });
 });

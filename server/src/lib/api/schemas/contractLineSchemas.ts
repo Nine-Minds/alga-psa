@@ -374,6 +374,12 @@ export const addServiceToPlanSchema = z.object({
   ]).optional()
 });
 
+// Calendar date, YYYY-MM-DD, that actually exists
+const dateOnlyStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format').refine((value) => {
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}, 'Not a valid calendar date');
+
 // Update service in plan
 export const updatePlanServiceSchema = z.object({
   quantity: z.number().min(0).optional(),
@@ -391,7 +397,32 @@ export const updatePlanServiceSchema = z.object({
     z.object({ base_rate_basis: fixedBaseRateBasisSchema.optional() })
   ).optional(),
   rate_tiers: z.array(createRateTierSchema).optional(),
-  user_type_rates: z.array(createUserTypeRateSchema).optional()
+  user_type_rates: z.array(createUserTypeRateSchema).optional(),
+  // Dated mid-period quantity true-up (quantity only; see docs/api/contract-line-mid-period-true-ups.md)
+  allow_mid_period: z.boolean().optional(),
+  mid_period_effective_date: dateOnlyStringSchema.optional(),
+  effective_period_start: dateOnlyStringSchema.optional(),
+  expected_version: z.number().int().min(1).optional(),
+  idempotency_key: z.string().min(1).max(255).optional()
+}).superRefine((value, ctx) => {
+  if (!value.allow_mid_period) return;
+  if (value.quantity === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'quantity is required when allow_mid_period is true' });
+  }
+  if (value.mid_period_effective_date === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['mid_period_effective_date'], message: 'mid_period_effective_date is required when allow_mid_period is true' });
+  }
+  const priceFields: Array<[string, boolean]> = [
+    ['custom_rate', value.custom_rate !== undefined],
+    ['type_config', value.type_config !== undefined && Object.values(value.type_config as Record<string, unknown>).some((v) => v !== undefined)],
+    ['rate_tiers', value.rate_tiers !== undefined],
+    ['user_type_rates', value.user_type_rates !== undefined],
+  ];
+  for (const [field, present] of priceFields) {
+    if (present) {
+      ctx.addIssue({ code: 'custom', path: [field], message: `Mid-period changes accept quantity only; remove ${field}` });
+    }
+  }
 });
 
 // Service with configuration response

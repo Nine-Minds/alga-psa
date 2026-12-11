@@ -46,7 +46,11 @@
     "goToDashboard": "Go to dashboard",
     "logoAlt": "Client Portal Logo",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "needHelp": {
+      "title": "Need help?",
+      "trigger": "Show support contact"
+    }
   },
   "devices": {
     "pageTitle": "My devices",
@@ -155,7 +159,8 @@
           "_default": "Service request: {{name}}",
           "pending": "Service request submitted: {{name}}",
           "succeeded": "Service request fulfilled: {{name}}",
-          "failed": "Service request failed: {{name}}"
+          "failed": "Service request failed: {{name}}",
+          "cancelled": "Service request cancelled: {{name}}"
         },
         "appointment": {
           "_default": "Appointment: {{name}}",
@@ -986,6 +991,13 @@
       "endDate": "End Date",
       "apply": "Apply Filter"
     },
+    "export": {
+      "csv": "Export CSV",
+      "client": "Client",
+      "dateRange": "Date Range",
+      "period": "Period",
+      "rangeValue": "{{start}} to {{end}}"
+    },
     "usageMetrics": {
       "title": "Usage Metrics",
       "bucketHistoryTitle": "Bucket Hours Usage History",
@@ -996,9 +1008,19 @@
       "empty": {
         "title": "No usage metrics available",
         "description": "There are no usage metrics recorded for the selected date range."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Period start",
+          "periodEnd": "Period end",
+          "hoursUsed": "Hours used",
+          "hoursTotal": "Hours total",
+          "percentUsed": "% used"
+        }
       }
     },
     "hoursByService": {
+      "title": "Hours by Service",
       "columns": {
         "serviceType": "Service Type",
         "hours": "Hours"
@@ -1081,13 +1103,24 @@
       }
     },
     "segments": {
+      "title": "Billing by segment",
       "allSegments": "Whole organisation",
       "organizationTotalLabel": "Total across your organisation",
       "periodLabel": "{{start}} to {{end}}",
       "selectorLabel": "Show",
       "empty": "No billed charges in this period.",
       "chargesTitle": "Charges in this segment",
-      "noCharges": "No charges in this period."
+      "noCharges": "No charges in this period.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Total",
+        "share": "Share %",
+        "currency": "Currency",
+        "description": "Description",
+        "invoiceNumber": "Invoice number",
+        "invoiceDate": "Invoice date",
+        "amount": "Amount"
+      }
     }
   },
   "assets": {

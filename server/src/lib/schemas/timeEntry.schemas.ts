@@ -19,7 +19,7 @@ export const fetchTimeEntriesParamsSchema = z.object({
   timeSheetId: z.string(),
 });
 
-export const saveTimeEntryParamsSchema = timeEntrySchema.omit({ tenant: true });
+export const saveTimeEntryParamsSchema = timeEntrySchema.omit({ tenant: true, approval_status: true });
 
 export const addWorkItemParamsSchema = workItemSchema.omit({ tenant: true });
 

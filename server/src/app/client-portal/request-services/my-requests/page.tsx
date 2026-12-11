@@ -63,6 +63,7 @@ export default async function MyServiceRequestsPage() {
               pending: t('myRequests.statuses.pending'),
               succeeded: t('myRequests.statuses.succeeded'),
               failed: t('myRequests.statuses.failed'),
+              cancelled: t('myRequests.statuses.cancelled'),
             },
           }}
         />

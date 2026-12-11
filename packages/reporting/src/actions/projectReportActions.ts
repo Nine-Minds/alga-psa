@@ -1,9 +1,9 @@
 'use server';
 
-import { hasPermission, withAuth } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
-import type { IUserWithRoles } from '@alga-psa/types';
+import { assertReportAccess } from '../catalog/assertReportAccess';
 import type { Knex } from 'knex';
 import {
   reportingActionErrorFrom,
@@ -82,20 +82,11 @@ function percentOf(numerator: number, denominator: number): number | null {
   return Math.round((numerator / denominator) * 100);
 }
 
-async function assertCanReadReports(
-  user: IUserWithRoles,
-  knex: Knex,
-): Promise<void> {
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-}
-
 export const getProjectHoursReport = withAuth(
   async (user, { tenant }): Promise<ProjectHoursReport | ReportingActionError> => {
     try {
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'project-hours', knex);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'project.hours', passthrough: [] });
 
       // A task is closed when the status it maps to says so. Tenant mappings

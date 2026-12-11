@@ -341,7 +341,19 @@ Standard quote templates carry `{ i18nKey, defaultValue }` labels, so their chro
 |----------|---------|
 | Quote Sent | When MSP sends quote to client |
 | Quote Reminder | For quotes approaching `valid_until` |
-| Quote Accepted | Sent to MSP when client accepts |
+| Quote Accepted (`quote-accepted-msp-email`) | Sent to MSP recipients when a quote is accepted (see below) |
+| Quote Rejected (`quote-rejected-msp-email`) | Sent to MSP recipients when a quote is rejected (see below) |
+
+### MSP Decision Notifications
+
+Every quote decision (client portal, public email link, or MSP **Mark as accepted**; accept and reject) notifies the quote's MSP recipients in-app and by email. It is wired at the single decision seam, so no decision channel can skip it.
+
+- **Enqueue, don't send.** `quoteDecisionService.decideInTransaction` registers `enqueueQuoteDecisionMspNotification` with `registerAfterCommit`, only on the path that actually decides the quote. A rolled-back decision notifies no one, and a retry that finds the quote already decided registers nothing. The email-link finalization (`quoteAcceptanceFinalizationService.ts`) enqueues the same job again before PDF generation as a durable retry. Enqueue failures are logged and never thrown, so the client's request never waits on SMTP or fails because of notification.
+- **Worker.** The `quote-decision-msp-notification` job (`server/src/lib/jobs/handlers/quoteDecisionMspNotificationHandler.ts`, `maxAttempts: 3`, forwarded by the EE Temporal worker) runs `notifyMspOfQuoteDecision` in `packages/billing/src/services/quoteDecisionNotificationService.ts`.
+- **Recipients.** The quote creator (`quotes.created_by`) and the performer of the latest `sent`/`resent` activity. For `accepted` decisions on a quote linked to an opportunity, the opportunity owner (`opportunities.owner_id`) is added too. The owner lookup is non-fatal. Recipients are de-duplicated, the acting user is removed for `msp_marked` decisions, and only active `internal` users are kept.
+- **Channels.** In-app via `createNotificationFromTemplateInternal` (internal category `quotes`, subtypes/templates `quote-accepted` / `quote-rejected`, linking to `/msp/billing?tab=quotes&quoteId=<id>&mode=detail`), and email via the notification service with `mailClass: 'sales'` and an absolute MSP link. Per-user email preferences gate only the email channel.
+- **Idempotency.** Each `(decision_id, user_id, channel)` is claimed in the `quote_decision_notification_deliveries` ledger (shared `deliveryLedger`), so retries never duplicate delivery. Failed email rows are reclaimable. Rows left in `sending` after a crash need reconciliation, and no sweeper exists yet. Each recipient and channel is isolated, so one failure does not suppress the others.
+- **Catalog.** Migration `20261205120100_add_quote_decision_notification_catalog.cjs` adds the internal and email subtypes and templates in all locales. `20261205120200_create_quote_decision_notification_deliveries.cjs` creates the ledger.
 
 ### Email Logging
 

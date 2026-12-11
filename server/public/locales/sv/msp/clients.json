@@ -1043,6 +1043,7 @@
   "clientQuickView": {
     "notFound": "Kunden hittades inte",
     "loadError": "Det gick inte att läsa in kunduppgifterna",
+    "contactsLoadError": "Det gick inte att läsa in kundens kontakter",
     "unknownError": "Något gick fel"
   },
   "clientServiceOverlapMatrix": {

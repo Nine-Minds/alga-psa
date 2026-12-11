@@ -7,7 +7,7 @@ import Handlebars from 'handlebars';
 import { replaceTemplateVariables } from './EmailTemplatePreview';
 import { getTemplateVariableToken } from './TemplateVariableReference';
 import { annotateHtmlSource } from './emailTemplateSourceMap';
-import { expandEachBlocksForPreview, expandIfBlocksForPreview, getSampleDataForPreview, replaceTemplateSampleVariables } from '../../lib/templateSampleData';
+import { expandEachBlocksForPreview, expandIfBlocksForPreview, getSampleDataForPreview, previewConditionPredicate, replaceTemplateSampleVariables } from '../../lib/templateSampleData';
 import { getNestedTemplateExampleData, templateVariableRegistry } from '../../lib/templateVariables';
 
 const require = createRequire(import.meta.url);
@@ -162,6 +162,52 @@ describe('replaceTemplateVariables #each handling', () => {
     expect(expandIfBlocksForPreview(expanded, () => true))
       .toBe('<ul><li>{{ticket.materials[].name}} {{ticket.materials[].name}} {{ticket.title}} Yes</li></ul>');
     expect(expandIfBlocksForPreview('{{#if missing}}Yes{{else}}No{{/if}}', () => false)).toBe('No');
+  });
+
+  it('previews the whole five-point rating row, one tile per score', () => {
+    for (const [templateName, file] of [
+      ['SURVEY_TICKET_CLOSED', 'surveys/surveyTicketClosed.cjs'],
+      ['SURVEY_PROJECT_CLOSED', 'surveys/surveyProjectClosed.cjs'],
+    ] as const) {
+      const { subject, html } = loadTemplate(file);
+      const data = getSampleDataForPreview(templateName, html, subject);
+      expect(data.rating_compact, templateName).toBe('false');
+      const scale = JSON.parse(data.rating_options) as Array<{ rating: number; label: string; display: string; url: string }>;
+      expect(scale, templateName).toHaveLength(5);
+
+      // The editor shows every optional block; the test send only fillable ones.
+      for (const show of [
+        previewConditionPredicate(templateName),
+        previewConditionPredicate(templateName, data),
+      ]) {
+        const rendered = replaceTemplateVariables(html, data, show);
+        expect(rendered, templateName).not.toContain('{{#if');
+        // A rating row is its scale: one tile per score, each linking to its
+        // own pre-selection, in order. A single tile is an email nobody gets.
+        expect([...rendered.matchAll(/rating=(\d+)/g)].map((match) => match[1]), templateName)
+          .toEqual(scale.map((option) => String(option.rating)));
+        for (const option of scale) {
+          expect(rendered, `${templateName}/${option.rating}`).toContain(option.display);
+          // The roomy tile carries the score's wording; the compact one a bare
+          // number under a legend, which must not appear against a 5-point row.
+          expect(rendered, `${templateName}/${option.rating}`).toContain(option.label);
+        }
+        expect(rendered, templateName).not.toContain(`1 = ${data.rating_low_label}`);
+      }
+    }
+  });
+
+  it('draws one pass per row when the sample spells out several', () => {
+    const data = {
+      'ticket.changeItems': '[{"label":"Status","newValue":"Closed"},{"label":"Priority","newValue":"High"}]',
+      'ticket.changeItems[].label': 'Status',
+      'ticket.changeItems[].newValue': 'Closed',
+    };
+    const rendered = replaceTemplateVariables(
+      '{{#each ticket.changeItems}}{{#unless @first}}, {{/unless}}{{this.label}}={{newValue}}{{/each}}',
+      data,
+    );
+    expect(rendered).toBe('Status=Closed, Priority=High');
   });
 
   it('renders the same array values and conditional branches for HTML and text test mail', () => {

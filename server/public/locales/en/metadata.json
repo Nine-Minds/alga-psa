@@ -513,7 +513,10 @@
       "settings": {
         "title": "Survey Settings"
       },
-      "title": "Surveys"
+      "title": "Surveys",
+      "formBuilder": {
+        "title": "Survey response form"
+      }
     },
     "technicianDispatch": {
       "title": "Technician Dispatch"

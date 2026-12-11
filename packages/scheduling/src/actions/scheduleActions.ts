@@ -75,6 +75,7 @@ type ScheduleActionError = ActionMessageError | ActionPermissionError;
 function scheduleActionErrorMessage(error: unknown, fallback: string): string {
   // Provider-side errors are matched by discriminator; native code never imports the provider package.
   if (error instanceof Error && (error.name === 'NativeScheduleError' || error.name === 'NativeScheduleRelationError')) return error.message;
+  if (error instanceof Error && error.name === 'ScheduleOccurrenceChangedError') return error.message;
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
 
   if (message.startsWith('Permission denied')) {
@@ -98,6 +99,7 @@ function scheduleActionErrorMessage(error: unknown, fallback: string): string {
 
 function scheduleActionErrorFrom(error: unknown): ScheduleActionError | null {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  if (error instanceof Error && error.name === 'ScheduleOccurrenceChangedError') return actionError(message, 'msp/schedule:errors.entry.invalid');
 
   if (message.startsWith('Permission denied')) {
     return permissionError(message);
@@ -1165,9 +1167,10 @@ export const deleteScheduleEntry = withAuth(async (
     }
 
     try {
-      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: entry_id, changes: {
+      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: masterEntryId, changes: {
             before: sanitizeScheduleEntryForEvent(existingEntry),
             deleteType,
+            ...(isVirtualId ? { occurrenceId: entry_id } : {}),
           } }), ctx: { tenantId: tenant, actor: { actorType: 'USER', actorUserId: user.user_id } } });
     } catch (eventError) {
       console.error('[ScheduleActions] Failed to publish SCHEDULE_ENTRY_DELETED event', eventError);
