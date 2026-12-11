@@ -2555,5 +2555,104 @@
     "createPrint": "Create and print pair",
     "modePrint": "Print new labels",
     "modeResume": "Resume from label"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contact",
+      "user": "User",
+      "location": "Location",
+      "asset": "Asset",
+      "client": "Client"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "notRequired": "Not required"
+    },
+    "sources": {
+      "manual": "Manual",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Bundle",
+      "import": "Import",
+      "merge": "Merge",
+      "system": "System",
+      "request": "Request",
+      "receiving": "Receiving",
+      "delivery": "Delivery",
+      "staging": "Staging"
+    },
+    "actions": {
+      "checkOut": "Check out",
+      "checkIn": "Check in"
+    },
+    "badges": {
+      "overdue": "Overdue"
+    },
+    "states": {
+      "open": "Open"
+    },
+    "holderRow": {
+      "heldBy": "Held by",
+      "available": "Available",
+      "dueDate": "Due {{date}}"
+    },
+    "checkOut": {
+      "title": "Check out asset",
+      "holderKindLabel": "Check out to",
+      "expectedCheckinLabel": "Expected check-in date",
+      "noteLabel": "Note",
+      "submit": "Check out",
+      "submitting": "Checking out...",
+      "success": "Asset checked out",
+      "emptyAssets": "No other assets available for this client",
+      "placeholders": {
+        "selectUser": "Select a user",
+        "selectLocation": "Select a location",
+        "selectAsset": "Select an asset",
+        "searchAssets": "Search client assets...",
+        "expectedCheckin": "Optional return date",
+        "note": "Optional checkout note"
+      },
+      "errors": {
+        "holderRequired": "Select a holder before checking out.",
+        "failed": "Failed to check out asset."
+      }
+    },
+    "checkIn": {
+      "title": "Check in asset",
+      "checkingInFrom": "Checking in from:",
+      "statusLabel": "Status after check-in",
+      "locationLabel": "Return location (optional)",
+      "keepCurrentLocation": "Keep current location",
+      "noteLabel": "Condition note",
+      "submit": "Check in",
+      "submitting": "Checking in...",
+      "success": "Asset checked in",
+      "placeholders": {
+        "note": "Optional condition or return note"
+      },
+      "errors": {
+        "failed": "Failed to check in asset."
+      }
+    },
+    "panel": {
+      "title": "Checkouts",
+      "empty": "No checkouts recorded for this asset yet.",
+      "loadError": "Unable to load checkout history.",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show less",
+      "byActor": "by {{name}}",
+      "outNotePrefix": "Out:",
+      "inNotePrefix": "In:",
+      "columns": {
+        "holder": "Holder",
+        "checkedOut": "Checked out",
+        "due": "Expected check-in",
+        "checkedIn": "Checked in",
+        "details": "Details"
+      }
+    }
   }
 }

@@ -2555,5 +2555,104 @@
     "createPrint": "Skapa och skriv ut paret",
     "modePrint": "Skriv ut nya etiketter",
     "modeResume": "Återuppta från etikett"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Kontakt",
+      "user": "Användare",
+      "location": "Plats",
+      "asset": "Tillgång",
+      "client": "Kund"
+    },
+    "acceptance": {
+      "pending": "Väntar på godkännande",
+      "accepted": "Godkänd",
+      "declined": "Avvisad",
+      "notRequired": "Krävs ej"
+    },
+    "sources": {
+      "manual": "Manuell",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Paket",
+      "import": "Importering",
+      "merge": "Sammanslagning",
+      "system": "System",
+      "request": "Förfrågan",
+      "receiving": "Mottagning",
+      "delivery": "Leverans",
+      "staging": "Förberedelse"
+    },
+    "actions": {
+      "checkOut": "Lämna ut",
+      "checkIn": "Lämna tillbaka"
+    },
+    "badges": {
+      "overdue": "Förfallen"
+    },
+    "states": {
+      "open": "Öppen"
+    },
+    "holderRow": {
+      "heldBy": "Innehas av",
+      "available": "Tillgänglig",
+      "dueDate": "Förfaller {{date}}"
+    },
+    "checkOut": {
+      "title": "Lämna ut tillgång",
+      "holderKindLabel": "Lämna ut till",
+      "expectedCheckinLabel": "Förväntat återlämningsdatum",
+      "noteLabel": "Anteckning",
+      "submit": "Lämna ut",
+      "submitting": "Lämnar ut...",
+      "success": "Tillgång utlämnad",
+      "emptyAssets": "Inga andra tillgångar tillgängliga för den här kunden",
+      "placeholders": {
+        "selectUser": "Välj en användare",
+        "selectLocation": "Välj en plats",
+        "selectAsset": "Välj en tillgång",
+        "searchAssets": "Sök kundtillgångar...",
+        "expectedCheckin": "Valfritt återlämningsdatum",
+        "note": "Valfri utlämningsanteckning"
+      },
+      "errors": {
+        "holderRequired": "Välj en mottagare innan utlämning.",
+        "failed": "Det gick inte att lämna ut tillgången."
+      }
+    },
+    "checkIn": {
+      "title": "Lämna tillbaka tillgång",
+      "checkingInFrom": "Återlämning från:",
+      "statusLabel": "Status efter återlämning",
+      "locationLabel": "Återlämningsplats (valfritt)",
+      "keepCurrentLocation": "Behåll nuvarande plats",
+      "noteLabel": "Skickanteckning",
+      "submit": "Lämna tillbaka",
+      "submitting": "Lämnar tillbaka...",
+      "success": "Tillgång återlämnad",
+      "placeholders": {
+        "note": "Valfri skick- eller återlämningsanteckning"
+      },
+      "errors": {
+        "failed": "Det gick inte att återlämna tillgången."
+      }
+    },
+    "panel": {
+      "title": "Utlämningar",
+      "empty": "Inga utlämningar registrerade för den här tillgången ännu.",
+      "loadError": "Det gick inte att läsa in utlämningshistoriken.",
+      "showAll": "Visa alla ({{count}})",
+      "showLess": "Visa färre",
+      "byActor": "av {{name}}",
+      "outNotePrefix": "Ut:",
+      "inNotePrefix": "Retur:",
+      "columns": {
+        "holder": "Innehavare",
+        "checkedOut": "Utlämnad",
+        "due": "Förväntad retur",
+        "checkedIn": "Återlämnad",
+        "details": "Detaljer"
+      }
+    }
   }
 }
