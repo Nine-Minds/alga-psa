@@ -207,6 +207,55 @@ export function createIncomingCallLookups(params: CreateIncomingCallLookupsParam
   };
 }
 
+/** Who the quick call screen is about: resolved, or nobody it may name. */
+export interface QuickCallParty {
+  contact: (IncomingCallContact & { clientId: string | null }) | null;
+  client: IncomingCallClient | null;
+}
+
+/**
+ * The party the quick call screen prefills, for the card's handover and for the
+ * softphone link alike.
+ *
+ * An explicitly named party beats the number match. "Not this person?" exists
+ * for exactly the number that resolves to the wrong caller, and the card hands
+ * the correction over in the link — so letting the match win there would file
+ * the ticket, the interaction and the time on the party the agent just rejected.
+ * A handover that names somebody unreadable (or nobody) resolves to nothing
+ * rather than silently falling back to the match: the screen then asks who is
+ * calling. Both ids go through the same scoped lookups as the match, so this
+ * can still only name a party the agent could open for themselves.
+ */
+export async function resolveQuickCallParty(input: {
+  lookups: Pick<IncomingCallLookups, 'loadContact' | 'loadClient'>;
+  match: Pick<CallMatchResult, 'status' | 'contactId' | 'clientId'>;
+  explicitContactId?: string | null;
+  explicitClientId?: string | null;
+}): Promise<QuickCallParty> {
+  const { lookups, match } = input;
+  const named = Boolean(input.explicitContactId || input.explicitClientId);
+
+  let contact: (IncomingCallContact & { clientId: string | null }) | null = null;
+  let clientId: string | null = null;
+  if (input.explicitContactId) {
+    contact = await lookups.loadContact(input.explicitContactId);
+    clientId = contact?.clientId ?? null;
+  }
+  if (!contact && input.explicitClientId) {
+    clientId = input.explicitClientId;
+  }
+  if (!named && match.status === 'matched') {
+    if (match.contactId) {
+      contact = await lookups.loadContact(match.contactId);
+    }
+    clientId = contact?.clientId ?? match.clientId ?? null;
+  }
+
+  const client = clientId ? await lookups.loadClient(clientId) : null;
+  // A caller whose client this agent may not see is not named at all.
+  return client ? { contact, client } : { contact: null, client: null };
+}
+
 /**
  * Shapes the realtime message for one PBX event. Only `ringing` looks anything
  * up: the card needs the caller's context before the agent answers, while

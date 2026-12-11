@@ -19,7 +19,10 @@ import {
   parseQuickCallNumber,
   quickCallClaimsOnOpen,
 } from '@alga-psa/telephony/lib/quickCallRoute';
-import { createIncomingCallLookups } from '@alga-psa/telephony/services/incomingCallPayload';
+import {
+  createIncomingCallLookups,
+  resolveQuickCallParty,
+} from '@alga-psa/telephony/services/incomingCallPayload';
 import type { IncomingCallCandidate } from '@alga-psa/telephony/types';
 import { QuickCallTicketForm } from '@/components/telephony/QuickCallTicketForm';
 import { QuickCallPartyPicker } from '@/components/telephony/QuickCallPartyPicker';
@@ -111,32 +114,21 @@ export default async function QuickCallPage({
     ? await matchCallParty({ knex, tenantId: tenant, phoneNumber: numberE164 ?? parsed.number, defaultCountryCode })
     : { status: 'unmatched' as const, contactId: null, clientId: null, candidates: [] };
 
-  let contact = match.status === 'matched' && match.contactId ? await lookups.loadContact(match.contactId) : null;
-  let clientId = contact?.clientId ?? (match.status === 'matched' ? match.clientId : null);
-  let client = clientId ? await lookups.loadClient(clientId) : null;
-  if (clientId && !client) {
-    // The caller matches a client this technician may not see: do not name it.
-    contact = null;
-    clientId = null;
-    client = null;
-  }
   const candidates: IncomingCallCandidate[] =
     match.status === 'ambiguous' ? await lookups.loadCandidates(match.candidates) : [];
 
+  // The ids the card hands over are the technician's own answer to "who is
+  // calling", so they beat the number match — see resolveQuickCallParty. Both
+  // are loaded through the scoped lookups, so a crafted link names nothing
+  // this technician could not open.
   const explicitContactId = first(params.contactId);
   const explicitClientId = first(params.clientId);
-  if (!contact && explicitContactId) {
-    const loaded = await lookups.loadContact(explicitContactId);
-    if (loaded) {
-      contact = loaded;
-      clientId = loaded.clientId;
-      client = clientId ? await lookups.loadClient(clientId) : null;
-    }
-  }
-  if (!client && !contact && explicitClientId) {
-    client = await lookups.loadClient(explicitClientId);
-    clientId = client?.id ?? null;
-  }
+  const { contact, client } = await resolveQuickCallParty({
+    lookups,
+    match,
+    explicitContactId,
+    explicitClientId,
+  });
 
   // Not resolved to one party: the technician picks before anything is written.
   if (!client) {
@@ -149,7 +141,13 @@ export default async function QuickCallPage({
         direction={direction}
         candidates={candidates}
         ambiguous={match.status === 'ambiguous'}
-        restricted={match.status === 'matched' || (match.status === 'ambiguous' && candidates.length === 0)}
+        restricted={
+          match.status === 'matched'
+          // A named party that did not resolve is one this technician may not
+          // open, which is the same thing to say and the same thing to do.
+          || Boolean(explicitContactId || explicitClientId)
+          || (match.status === 'ambiguous' && candidates.length === 0)
+        }
       />
     );
   }

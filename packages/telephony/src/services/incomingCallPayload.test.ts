@@ -48,7 +48,12 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: mocks.tenantDb,
 }));
 
-import { buildIncomingCallPayload, createIncomingCallLookups, type IncomingCallLookups } from './incomingCallPayload';
+import {
+  buildIncomingCallPayload,
+  createIncomingCallLookups,
+  resolveQuickCallParty,
+  type IncomingCallLookups,
+} from './incomingCallPayload';
 
 const ringing = {
   kind: 'ringing' as const,
@@ -349,5 +354,111 @@ describe('createIncomingCallLookups', () => {
       expect(await lookups.canSeeClient(null)).toBe(true);
       expect(await lookups.canSeeClient('cl-2')).toBe(false);
     });
+  });
+});
+
+/**
+ * The quick call screen's party. The number is a guess; the ids the card hands
+ * over are the agent's answer, so they have to win — "Not this person?" is the
+ * only reason the handover carries them at all.
+ */
+describe('resolveQuickCallParty', () => {
+  const ada = { id: 'c-1', name: 'Ada Lovelace', email: null, phone: null, clientId: 'cl-1' };
+  const grace = { id: 'c-2', name: 'Grace Hopper', email: null, phone: null, clientId: 'cl-2' };
+  const clients: Record<string, { id: string; name: string }> = {
+    'cl-1': { id: 'cl-1', name: 'Analytical Engines' },
+    'cl-2': { id: 'cl-2', name: 'Harvard Mark I' },
+  };
+
+  function partyLookups(contacts: Record<string, typeof ada>, readable = Object.keys(clients)) {
+    return {
+      loadContact: vi.fn(async (id: string) => {
+        const contact = contacts[id];
+        return contact && readable.includes(contact.clientId!) ? contact : null;
+      }),
+      loadClient: vi.fn(async (id: string) => (readable.includes(id) ? clients[id] ?? null : null)),
+    } as unknown as IncomingCallLookups;
+  }
+
+  const matchedAda = { status: 'matched' as const, contactId: 'c-1', clientId: 'cl-1' };
+
+  it('keeps the agent\'s correction when the number matched somebody else', async () => {
+    const lookups = partyLookups({ 'c-1': ada, 'c-2': grace });
+
+    const party = await resolveQuickCallParty({
+      lookups,
+      match: matchedAda,
+      explicitContactId: 'c-2',
+      explicitClientId: 'cl-2',
+    });
+
+    expect(party.contact?.id).toBe('c-2');
+    expect(party.client).toEqual(clients['cl-2']);
+    expect(lookups.loadContact).not.toHaveBeenCalledWith('c-1');
+  });
+
+  it('takes the named client when the handover names no contact', async () => {
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-1': ada }),
+      match: matchedAda,
+      explicitClientId: 'cl-2',
+    });
+
+    expect(party.contact).toBeNull();
+    expect(party.client).toEqual(clients['cl-2']);
+  });
+
+  it('falls back to the number match only when nobody was named', async () => {
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-1': ada }),
+      match: matchedAda,
+    });
+
+    expect(party.contact?.id).toBe('c-1');
+    expect(party.client).toEqual(clients['cl-1']);
+  });
+
+  it('names nobody when the handover points at a party out of the agent\'s scope', async () => {
+    // The match would have resolved: falling back to it here would show the
+    // agent the very person they just said it was not.
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-1': ada, 'c-2': grace }, ['cl-1']),
+      match: matchedAda,
+      explicitContactId: 'c-2',
+      explicitClientId: 'cl-2',
+    });
+
+    expect(party).toEqual({ contact: null, client: null });
+  });
+
+  it('names nobody for an unmatched number with no handover', async () => {
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-1': ada }),
+      match: { status: 'unmatched', contactId: null, clientId: null },
+    });
+
+    expect(party).toEqual({ contact: null, client: null });
+  });
+
+  it('names nobody when the matched caller belongs to a client the agent cannot see', async () => {
+    const party = await resolveQuickCallParty({
+      lookups: partyLookups({ 'c-1': ada }, ['cl-2']),
+      match: matchedAda,
+    });
+
+    expect(party).toEqual({ contact: null, client: null });
+  });
+
+  it('resolves an ambiguous number only once the agent picks one of the candidates', async () => {
+    const lookups = partyLookups({ 'c-1': ada, 'c-2': grace });
+    const ambiguous = { status: 'ambiguous' as const, contactId: null, clientId: null };
+
+    expect(await resolveQuickCallParty({ lookups, match: ambiguous })).toEqual({
+      contact: null,
+      client: null,
+    });
+    const picked = await resolveQuickCallParty({ lookups, match: ambiguous, explicitContactId: 'c-2' });
+    expect(picked.contact?.id).toBe('c-2');
+    expect(picked.client).toEqual(clients['cl-2']);
   });
 });

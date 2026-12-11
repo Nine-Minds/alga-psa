@@ -75,8 +75,14 @@ describe('/msp/call', () => {
   });
 
   it('refuses to name a caller the technician may not see', () => {
-    // A client out of the read scope clears the prefill rather than leaking it.
-    expect(routeSource).toContain('contact = null;');
+    // Who the screen is about — and the rule that a party out of the read
+    // scope is not named at all — lives in resolveQuickCallParty, which has
+    // its own tests in packages/telephony. The route must ask it, and hand it
+    // the ids the card corrected the caller with, or the screen would prefill
+    // the number match the technician just rejected.
+    expect(routeSource).toContain('resolveQuickCallParty({');
+    expect(routeSource).toContain('explicitContactId,');
+    expect(routeSource).toContain('explicitClientId,');
     expect(routeSource).toContain('restricted=');
   });
 
