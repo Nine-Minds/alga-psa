@@ -1,0 +1,159 @@
+{
+  "page": {
+    "title": "Tegnikusbeplanning",
+    "filteredWorkItems": "Die lys werkitems is gefiltreer."
+  },
+  "workItems": {
+    "title": "Werkitems",
+    "searchPlaceholder": "Soek werkitems...",
+    "filterPlaceholder": "Filtreer volgens status...",
+    "status": {
+      "unscheduled": "Nie geskeduleer nie",
+      "scheduled": "Geskeduleer"
+    },
+    "pagination": {
+      "previous": "Vorige",
+      "next": "Volgende",
+      "pageInfo": "Bladsy {{current}} van {{total}}",
+      "showing": "{{count}} van {{total}} word gewys"
+    }
+  },
+  "schedule": {
+    "showInactive": "Wys onaktiewe gebruikers",
+    "prev": "< Vorige",
+    "next": "Volgende >",
+    "today": "Vandag",
+    "viewDay": "Dag",
+    "viewWeek": "Week",
+    "prevAria": "Vorige {{mode}}",
+    "nextAria": "Volgende {{mode}}",
+    "viewWeekTooltip": "Bekyk weekskedule",
+    "viewWeekAria": "Bekyk {{name}} se weekskedule",
+    "viewWeekAriaInactive": "Bekyk die weekskedule van {{name}} (onaktief)",
+    "compareAll": "Vergelyk almal",
+    "clearAll": "Ontkies alles",
+    "compare": "Vergelyk",
+    "stopComparing": "Staak vergelyking",
+    "compareAria": "Vergelyk {{name}} se skedule",
+    "compareAriaInactive": "Vergelyk die skedule van {{name}} (onaktief)"
+  },
+  "details": {
+    "appointmentRequest": {
+      "title": "Besonderhede van die afspraakversoek"
+    },
+    "sections": {
+      "approvalInformation": "Goedkeuringsinligting"
+    },
+    "fields": {
+      "service": "Diens",
+      "status": "Status",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "company": "Maatskappy",
+      "requester": "Versoeker",
+      "email": "E-pos",
+      "phone": "Telefoon",
+      "requestedDate": "Versoekte datum",
+      "requestedTime": "Versoekte tyd",
+      "duration": "Tydsduur",
+      "preferredTechnician": "Voorkeurtegnikus",
+      "description": "Beskrywing",
+      "declineReason": "Rede vir afwysing",
+      "approvedBy": "Goedgekeur deur:",
+      "approvedAt": "Goedgekeur op:",
+      "opportunity": "Verkoopsgeleentheid",
+      "assignedTo": "Toegewys aan",
+      "dueDate": "Sperdatum"
+    },
+    "messages": {
+      "notAvailable": "Nie beskikbaar nie",
+      "unsupportedWorkItemType": "Hierdie tipe werkitem word nie ondersteun nie."
+    },
+    "toasts": {
+      "noUsersAvailable": "Daar is geen gebruikers in die stelsel beskikbaar nie.",
+      "noUserSession": "Geen gebruikersessie is gevind nie.",
+      "failedToLoadTicketData": "Die data vir die ondersteuningskaartjie kon nie gelaai word nie.",
+      "failedToLoadProjectTaskData": "Die data vir die projektaak kon nie gelaai word nie.",
+      "failedToLoadAdHocEntryData": "Die data vir die ad hoc-inskrywing kon nie gelaai word nie.",
+      "failedToLoadInteractionData": "Die data vir die interaksie kon nie gelaai word nie.",
+      "failedToLoadAppointmentRequestData": "Die data vir die afspraakversoek kon nie gelaai word nie.",
+      "failedToLoadOpportunityStepData": "Die data vir die stap in die verkoopsgeleentheid kon nie gelaai word nie."
+    },
+    "errors": {
+      "loadUsers": "Die gebruikers kon nie gelaai word nie. Probeer om die bladsy te verfris.",
+      "loadingContent": "Die inhoud kon nie gelaai word nie.",
+      "tryAgain": "Probeer weer."
+    },
+    "units": {
+      "minutes": "minute"
+    },
+    "actions": {
+      "openOpportunity": "Maak verkoopsgeleentheid oop"
+    }
+  },
+  "dashboard": {
+    "filters": {
+      "allOpen": "Alle oop werkitems",
+      "allClosed": "Alle geslote werkitems"
+    },
+    "messages": {
+      "accessDenied": "Toegang geweier. U het nie toestemming om die kontrolepaneel vir tegnikusbeplanning te bekyk nie.",
+      "unknownError": "’n Onbekende fout het voorgekom.",
+      "permissionDeniedSchedule": "U het nie toestemming om werk vir hierdie tegnikus te skeduleer nie.",
+      "couldNotLoadWorkItemDetails": "Die besonderhede van die werkitem kon nie gelaai word nie."
+    },
+    "errors": {
+      "searchWorkItems": "Die soektog na werkitems het misluk.",
+      "loadStatusFilterOptions": "Die opsies vir die statusfilter kon nie gelaai word nie.",
+      "refreshScheduleEntries": "Die skedule-inskrywings kon nie verfris word nie.",
+      "refreshData": "Die data kon nie verfris word nie.",
+      "loadPermissions": "Die toegangsregte kon nie gelaai word nie.",
+      "fetchScheduleEntries": "Die skedule-inskrywings kon nie verkry word nie.",
+      "fetchData": "Die data kon nie verkry word nie.",
+      "updateSchedule": "Die skedule kon nie bygewerk word nie.",
+      "createScheduleEntry": "Die skedule-inskrywing kon nie geskep word nie.",
+      "deleteScheduleEntry": "Die skedule-inskrywing kon nie geskrap word nie.",
+      "updateTask": "Die taak kon nie bygewerk word nie.",
+      "updateScheduleEntry": "Die skedule-inskrywing kon nie bygewerk word nie.",
+      "saveScheduleEntry": "Die skedule-inskrywing kon nie gestoor word nie.",
+      "openWorkItemDetails": "Die besonderhede van die werkitem kon nie oopgemaak word nie."
+    },
+    "success": {
+      "taskUpdated": "Die taak is suksesvol bygewerk.",
+      "scheduleEntryUpdated": "Die skedule-inskrywing is suksesvol bygewerk.",
+      "scheduleEntryCreated": "Die skedule-inskrywing is suksesvol geskep."
+    }
+  },
+  "events": {
+    "actions": {
+      "viewDetails": "Bekyk besonderhede",
+      "delete": "Skrap",
+      "deleteScheduleEntry": "Skrap skedule-inskrywing"
+    },
+    "fallbacks": {
+      "busy": "Besig",
+      "unknown": "Onbekend",
+      "unassigned": "Nie toegewys nie",
+      "unknownAgent": "Onbekende agent",
+      "untitled": "Sonder titel",
+      "thisScheduleEntry": "hierdie skedule-inskrywing"
+    },
+    "tooltip": {
+      "privateEvent": "Besig\nBegin: {{start}}\nEinde: {{end}}",
+      "eventDetails": "{{title}}\nToegewys aan: {{assigned}}\nBegin: {{start}}\nEinde: {{end}}"
+    },
+    "errors": {
+      "validateDeletion": "Die stelsel kon nie bepaal of die inskrywing geskrap kan word nie. Probeer weer."
+    }
+  },
+  "badges": {
+    "needsDispatch": "Tegnikusbeplanning nodig",
+    "needsDispatchFor": "Tegnikusbeplanning is nodig vir {{agents}}."
+  },
+  "time": {
+    "suffixes": {
+      "am": " vm.",
+      "pm": " nm."
+    }
+  }
+}

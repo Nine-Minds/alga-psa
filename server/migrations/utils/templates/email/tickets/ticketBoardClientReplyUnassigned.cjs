@@ -63,6 +63,12 @@ const LOCALIZED = {
     intro: '<strong>{{comment.author}}</strong> respondeu por <strong>{{ticket.clientName}}</strong> no quadro <strong>{{ticket.board}}</strong> e este ticket não tem responsável. Você está recebendo esta mensagem por causa de uma regra de notificação deste quadro.',
     textHeader: 'Resposta do cliente em um ticket sem responsável ({{ticket.board}})',
   },
+  af: {
+    subject: 'Antwoord van kliënt op {{ticket.board}} – ondersteuningskaartjie nog nie toegewys nie • {{ticket.title}}',
+    headerLabel: 'Antwoord van kliënt – ondersteuningskaartjie nog nie toegewys nie',
+    intro: '<strong>{{comment.author}}</strong> het namens <strong>{{ticket.clientName}}</strong> op die bord <strong>{{ticket.board}}</strong> geantwoord. Hierdie ondersteuningskaartjie is nog aan niemand toegewys nie. U ontvang hierdie boodskap weens ’n kennisgewingreël vir hierdie bord.',
+    textHeader: 'Antwoord van kliënt op ’n ondersteuningskaartjie wat nog nie toegewys is nie ({{ticket.board}})',
+  },
   sv: {
     subject: 'Kundsvar, ärendet är otilldelat på {{ticket.board}} • {{ticket.title}}',
     headerLabel: 'Kundsvar, ärendet är otilldelat',

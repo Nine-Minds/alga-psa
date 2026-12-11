@@ -11,7 +11,7 @@
  * amber built in code could never be recoloured. `rating_buttons_html` is still
  * populated for tenant copies that were customised around it.
  *
- * Supports all 9 languages: en, fr, es, de, nl, it, pl, pt, sv.
+ * Supports 10 languages: en, fr, es, de, nl, it, pl, pt, af, sv.
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
@@ -138,6 +138,20 @@ const COPY = {
     fallbackPrefix: 'Os botões não funcionam?',
     fallbackLink: 'Abrir a pesquisa',
     footer: 'Powered by AlgaPSA &middot; Mantendo as equipes alinhadas',
+  },
+  af: {
+    headerLabel: 'Versoek om terugvoer',
+    askPrefix: 'Hoe het ons gevaar?',
+    intro: 'Goeiedag {{contact_name}}, ons het die probleem opgelos en u ondersteuningskaartjie gesluit.',
+    projectIntro: 'Goeiedag {{contact_name}}, u projek is voltooi en gesluit.',
+    badgePrefix: 'Ondersteuningskaartjie #',
+    projectBadgePrefix: 'Projek #',
+    help: 'Kies ’n gradering en bevestig dit op die volgende bladsy.',
+    closed: 'Gesluit',
+    assignedTo: 'Toegewys aan',
+    fallbackPrefix: 'Werk die knoppies nie?',
+    fallbackLink: 'Maak die opname oop',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op dieselfde bladsy',
   },
   sv: {
     headerLabel: 'Begäran om återkoppling',

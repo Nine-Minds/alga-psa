@@ -1,0 +1,998 @@
+{
+  "management": {
+    "title": "Diensversoeke",
+    "description": "Bestuur konsepdefinisies van diensversoeke en dié wat reeds gepubliseer of geargiveer is.",
+    "showArchived": "Wys geargiveerde definisies",
+    "showArchivedWithCount": "Wys geargiveerde definisies ({{count}})",
+    "createBlank": "Skep leë vorm",
+    "startFromExample": "Begin met ’n voorbeeld",
+    "loading": "Diensversoeke word gelaai…",
+    "columns": {
+      "name": "Naam",
+      "description": "Beskrywing",
+      "state": "Toestand",
+      "updated": "Bygewerk",
+      "actions": "Aksies"
+    },
+    "actionsFor": "Aksies vir {{name}}",
+    "actions": {
+      "duplicate": "Dupliseer",
+      "archive": "Argiveer",
+      "unarchive": "Haal uit argief",
+      "delete": "Skrap"
+    },
+    "lifecycleLabels": {
+      "published": "Gepubliseer",
+      "archived": "Geargiveer",
+      "draftChanges": "Konsepwysigings",
+      "draft": "Konsep"
+    },
+    "templateOption": "{{templateName}} ({{providerDisplayName}})"
+  },
+  "editor": {
+    "backNav": "Terug na diensversoeke",
+    "loading": "Definisieredigeerder word gelaai…",
+    "notFound": "Die definisie van die diensversoek is nie gevind nie.",
+    "currentState": "Huidige toestand: {{state}}",
+    "saveDraft": "Stoor konsep",
+    "createDraft": "Skep konsep",
+    "publish": "Publiseer",
+    "publishing": "Word gepubliseer…",
+    "basics": {
+      "title": "Basiese besonderhede",
+      "name": "Naam",
+      "icon": "Ikoon",
+      "iconSelected": "Gekies: {{label}}",
+      "noIconSelected": "Geen ikoon gekies nie",
+      "description": "Beskrywing",
+      "category": "Kategorie",
+      "sortOrder": "Sorteervolgorde",
+      "save": "Stoor basiese besonderhede",
+      "uncategorized": "Sonder kategorie"
+    },
+    "preview": {
+      "title": "Voorskou",
+      "badge": "Regstreekse voorskou",
+      "cardSubheading": "Kataloguskaart",
+      "formSubheading": "Versoekvorm"
+    },
+    "linkage": {
+      "title": "Koppeling",
+      "linkedService": "Gekoppelde diens",
+      "searchPlaceholder": "Deursoek dienskatalogus",
+      "search": "Soek",
+      "clear": "Ontkoppel diens",
+      "select": "Kies",
+      "noDescription": "Geen beskrywing",
+      "unset": "-"
+    },
+    "form": {
+      "title": "Vorm",
+      "authorFields": "Stel velde op",
+      "fieldType": "Veldtipe",
+      "addField": "Voeg veld by",
+      "noFields": "Geen velde is opgestel nie.",
+      "preview": "Voorskou van die vorm",
+      "label": "Etiket",
+      "helpText": "Hulpteks",
+      "required": "Verpligtend",
+      "defaultValue": "Verstekwaarde",
+      "options": "Opsies (een per reël: value:label)",
+      "moveUp": "Skuif op",
+      "moveDown": "Skuif af",
+      "remove": "Verwyder",
+      "selectOption": "Kies ’n opsie",
+      "checkboxDefaults": {
+        "none": "Geen verstekwaarde",
+        "checked": "Gemerk",
+        "unchecked": "Nie gemerk nie"
+      },
+      "types": {
+        "short-text": "Kort teks",
+        "long-text": "Lang teks",
+        "select": "Aftreklys",
+        "checkbox": "Merkblokkie",
+        "date": "Datum",
+        "file-upload": "Laai lêer op",
+        "number": "Getal",
+        "email": "E-posadres",
+        "phone": "Telefoonnommer",
+        "url": "Webadres",
+        "radio": "Kies een",
+        "multi-select": "Kies meer as een",
+        "date-time": "Datum en tyd",
+        "section": "Afdeling",
+        "text": "Instruksies",
+        "callout": "Uitgeligte nota",
+        "divider": "Skeidslyn",
+        "rating": "Gradering"
+      },
+      "visibility": {
+        "title": "Wys wanneer…",
+        "none": "Altyd sigbaar",
+        "addRule": "Voeg voorwaarde by",
+        "removeRule": "Verwyder voorwaarde",
+        "source": "Veld",
+        "selectSource": "Kies ’n veld",
+        "operator": "Voorwaarde",
+        "value": "Waarde",
+        "valueTrue": "Gemerk",
+        "valueFalse": "Nie gemerk nie",
+        "selectValue": "Kies ’n waarde",
+        "legacyBooleanWarning": "Hierdie reël vergelyk teks met ’n merkblokkie se waarde (true/false). Die waardes sal dus nooit ooreenstem nie. Kies die waarde weer om dit reg te stel.",
+        "saveFailed": "Die sigbaarheidsreëls kon nie gestoor word nie.",
+        "contextSources": {
+          "requesterUserId": "Gebruiker wat die versoek rig",
+          "clientId": "Kliënt wat die versoek rig",
+          "contactId": "Kontakpersoon wat die versoek rig"
+        },
+        "operators": {
+          "equals": "is gelyk aan",
+          "not-equals": "verskil van",
+          "is-true": "is gemerk / waar",
+          "is-false": "is nie gemerk nie / onwaar",
+          "has-value": "het ’n waarde",
+          "is-empty": "is leeg",
+          "at-most": "is hoogstens",
+          "at-least": "is minstens"
+        },
+        "advancedJson": "Wysig as JSON",
+        "advancedJsonHelp": "Die volledige gestoorde opstelling, insluitend verstekwaardes vir die konteks. Dit is makliker om sigbaarheidsreëls met “Wys wanneer…” by elke veld te wysig. As u ’n reël daar wysig, gaan enige wysigings wat u hier nog nie gestoor het nie, verlore."
+      },
+      "openBuilder": "Maak vormbouer oop",
+      "summary": "Vrae: {{questions}} · Verpligtend: {{required}}",
+      "requiredChip": "Verpligtend",
+      "datePlaceholder": "Kies ’n datum",
+      "showFields": "Wys die vrae",
+      "hideFields": "Versteek die vrae"
+    },
+    "execution": {
+      "title": "Uitvoering",
+      "executionProvider": "Uitvoeringsverskaffer",
+      "formBehaviorProvider": "Verskaffer vir vormgedrag",
+      "visibilityProvider": "Sigbaarheidsverskaffer",
+      "providerDisplay": "{{displayName}} ({{executionMode}})",
+      "ticketRouting": {
+        "title": "Roete-instellings vir ondersteuningskaartjies",
+        "board": "Bord",
+        "boardPlaceholder": "Kies bord",
+        "status": "Status",
+        "statusPlaceholder": "Kies status",
+        "assignedUser": "Toegewysde gebruiker",
+        "assignedUserPlaceholder": "Nie toegewys nie",
+        "category": "Kategorie",
+        "categoryPlaceholder": "Kies kategorie",
+        "priority": "Prioriteit",
+        "priorityPlaceholder": "Kies prioriteit",
+        "impact": "Impak",
+        "impactPlaceholder": "Kies impak",
+        "urgency": "Dringendheid",
+        "urgencyPlaceholder": "Kies dringendheid",
+        "priorityCalculated": "Prioriteit (bereken)",
+        "selectImpactAndUrgency": "Kies impak en dringendheid",
+        "priorityFormula": "{{label}} (impak {{impact}} x dringendheid {{urgency}})",
+        "ticketSubject": "Onderwerp van ondersteuningskaartjie",
+        "ticketSubjectHelp": "Die antwoorde word ingevul wanneer die versoek ingedien word. Laat die veld leeg om die eerste antwoord te gebruik.",
+        "insertField": "Voeg veld in",
+        "noInsertableFields": "Hierdie vorm het nog geen velde om in te voeg nie.",
+        "unknownFields": "Nie op die vorm gevind nie: {{fields}}",
+        "unknownFieldsBlocked": "Gaan die onderwerp van die ondersteuningskaartjie en die teks voor die beskrywing na. Stel onbekende veldverwysings reg voordat u stoor.",
+        "descriptionPrefix": "Teks voor die beskrywing",
+        "save": "Stoor roete-instellings"
+      },
+      "storeOnly": {
+        "title": "Slegs stoor",
+        "description": "Voltooide indienings word saam met die antwoorde en aanhegsels in die versoekgeskiedenis bewaar. Geen ondersteuningskaartjie word geskep nie."
+      },
+      "workflow": {
+        "title": "Werkvloeiopstelling",
+        "workflowId": "Werkvloei-ID",
+        "workflowIdPlaceholder": "workflow-id",
+        "inputMapping": "Kartering van werkvloei-invoer (JSON-objek)",
+        "inputMappingExample": "Voorbeeld: {\"requestedBy\":\"payload.request_title\",\"ticketReference\":\"ticketId\"}",
+        "save": "Stoor werkvloei-instellings"
+      },
+      "advanced": {
+        "title": "Wys of versteek velde (gevorderd)",
+        "config": "Opstelling vir vormgedrag (JSON-objek)",
+        "save": "Stoor opstelling vir vormgedrag",
+        "help": {
+          "whatItIs": "Hierdie paneel stoor veldsigbaarheid en vooraf ingevulde waardes as JSON. Gebruik gewoonlik “Wys wanneer…” by elke veld om sigbaarheid in te stel. Gebruik hierdie paneel vir grootmaatwysigings en vir contextDefaults, wat u slegs hier kan wysig.",
+          "ruleShapeTitle": "Sigbaarheidsreëls",
+          "ruleShape": "Elke inskrywing in visibilityRules het die volgende eienskappe. Slegs die operateurs equals en not-equals vereis value.",
+          "ruleAll": "Daar moet aan elke voorwaarde vir ’n veld voldoen word. Voorwaardes word slegs met AND gekombineer.",
+          "ruleNone": "’n Veld sonder ’n voorwaarde is altyd sigbaar.",
+          "ruleSource": "Die waarde van source is ’n veldsleutel of een van die volgende: context.requesterUserId, context.clientId en context.contactId.",
+          "ruleEarlier": "Die veld wat as source dien, behoort voor die veld te verskyn wat dit beheer. Die stelsel aanvaar ’n latere veld, maar ondersteun dit nie. Omdat die stelsel velde van bo na onder evalueer, kan so ’n veld anders werk as wat u verwag.",
+          "ruleHidden": "’n Versteekte veld tel as ’n leë veld. As u ’n veld versteek wat ander velde beheer, gebruik die stelsel ook ’n leë waarde om die afhanklike velde te evalueer. Die resultaat bepaal of dié velde sigbaar is.",
+          "ruleHiddenAnswers": "Antwoorde in versteekte velde, insluitend vooraf ingevulde waardes, word nie saam met die versoek ingedien nie.",
+          "operatorsTitle": "Operateurs",
+          "operatorsIntro": "Die waarde van operator moet een van die volgende wees:",
+          "contextTitle": "Vooraf ingevulde waardes (contextDefaults)",
+          "contextIntro": "contextDefaults karteer ’n veldsleutel na die veld se beginwaarde. Die stelsel vervang die volgende plekhouers met besonderhede van die kliëntgebruiker wat die vorm oopmaak:",
+          "placeholders": {
+            "clientId": "die kliënt van die gebruiker wat die versoek rig",
+            "contactId": "die kontakpersoon van die gebruiker wat die versoek rig (leeg as daar geen kontakpersoon is nie)",
+            "requesterUserId": "die gebruiker wat die versoek rig"
+          },
+          "timingTitle": "Wanneer dit geld",
+          "timing": "Die stelsel vul die voorafbepaalde waardes in wanneer die kliënt die vorm oopmaak. Die blaaier kontroleer die voorwaardes terwyl die kliënt die vorm invul. Die voorwaardes word weer gekontroleer wanneer die kliënt die vorm indien.",
+          "editionTitle": "Beskikbaarheid",
+          "edition": "Hierdie paneel vereis die Enterprise-verskaffer vir gevorderde vormgedrag.",
+          "examplesTitle": "Voorbeelde",
+          "examples": {
+            "showWhen": {
+              "title": "Wys “Vertel ons meer” slegs as die waarde van “Rede” gelyk is aan “Ander”"
+            },
+            "hideWhen": {
+              "title": "Versteek “Maatskappy” as “Ek is die eindgebruiker” gemerk is"
+            },
+            "clientScoped": {
+              "title": "Wys “Vestigingskode” vir slegs een kliënt en vul “Kliëntverwysing” vooraf met die kliënt se ID in",
+              "note": "Vervang die kliënt-ID in die voorbeeld met u kliënt se ID. Maak die kliënt in die MSP-portaal oop en kopieer die ID uit die adres /msp/clients/<client ID>. Die vooraf ingevulde waarde is ’n ID wat die kliënt op die vorm kan sien en wysig."
+            }
+          },
+          "copy": "Kopieer",
+          "copied": "Voorbeeld gekopieer",
+          "copyFailed": "Die voorbeeld kon nie gekopieer word nie."
+        }
+      },
+      "visibility": {
+        "title": "Wie hierdie vorm kan sien",
+        "description": "Bepaal watter kliëntgebruikers hierdie versoek kan oopmaak. Hierdie instelling wys of versteek nie antwoorde op die vorm nie.",
+        "audience": {
+          "removedReferences": "Keuses wat nie meer beskikbaar is nie, is uit die teikengroep verwyder. Gaan die teikengroep na en stoor dit.",
+          "reference_client_id": "Kliënt",
+          "reference_client_tags": "Kliëntetiket",
+          "reference_contact_id": "Kontakpersoon",
+          "reference_contact_tags": "Etiket vir kontakpersoon",
+          "reference_contact_group_id": "Kliëntgroep",
+          "chooseTags": "Kies etikette",
+          "loadError": "Die opsies vir die teikengroep kon nie gelaai word nie.",
+          "saveError": "Die teikengroep kon nie gestoor word nie.",
+          "saved": "Teikengroep gestoor",
+          "convertedReadOnly": "Hierdie gemigreerde teikengroep word bewaar as ’n beleid wat u slegs kan lees.",
+          "replace": "Vervang met ’n nuwe teikengroep",
+          "clientTags": "Kliëntetikette",
+          "contactTags": "Etikette vir kontakpersone",
+          "allUsers": "Alle gebruikers van hierdie kliënt",
+          "missingClient": "Kliënt nie beskikbaar nie",
+          "missingContact": "Kontakpersoon nie beskikbaar nie",
+          "narrowTags": "Slegs kontakpersone met die volgende etikette",
+          "remove": "Verwyder",
+          "allPortalUsers": "Alle gebruikers van die kliënteportaal",
+          "reach": "Wie die vorm kan sien · Kontakpersone: {{count}} · Kliënte: {{clients}}",
+          "reachUnavailable": "Bereik nie beskikbaar nie",
+          "title": "Wie hierdie vorm kan sien",
+          "everyone": "Almal",
+          "everyoneHelp": "Alle kliëntgebruikers wat aangemeld is, kan hierdie vorm sien en indien.",
+          "scoped": "Geselekteerde kliënte en kliëntgebruikers",
+          "scopedHelp": "Gebruikers kan hierdie vorm sien as hulle aan die vereistes van ’n inskrywing in die teikengroep voldoen.",
+          "addClient": "Voeg ’n kliënt by",
+          "clientPlaceholder": "Soek kliënte…",
+          "noClients": "Nog geen kliënte gekies nie.",
+          "selectedClients": "Geselekteerde kliënte",
+          "removeClient": "Verwyder {{name}}",
+          "groupsOf": "Gebruikersgroepe van {{name}}",
+          "groupLabel": "{{group}} ({{client}})",
+          "loadingGroups": "Groepe word gelaai…",
+          "noGroups": "Hierdie kliënt het geen gebruikersgroepe nie.",
+          "groupsHelp": "Kies vir elke kliënt óf al die gebruikers óf net die lede van geselekteerde groepe. ’n Groep verleen slegs toegang aan lede van die kliënt aan wie die groep behoort. U kan nie alle gebruikers én spesifieke groepe vir dieselfde kliënt kies nie.",
+          "emptyWarning": "Niemand kan hierdie vorm sien voordat u ’n teikengroep bygevoeg het nie.",
+          "save": "Stoor teikengroep",
+          "allUsersOf": "Alle gebruikers van {{name}}",
+          "onlyGroups": "Slegs lede van geselekteerde groepe"
+        }
+      },
+      "fields": {
+        "executionProvider": "Uitvoeringsverskaffer",
+        "executionConfig": "Uitvoeringsopstelling",
+        "formBehaviorProvider": "Verskaffer vir vormgedrag",
+        "visibilityProvider": "Sigbaarheidsverskaffer"
+      },
+      "itilImpact": {
+        "1": "1 - Hoog (kritieke sakefunksie word geraak)",
+        "2": "2 - Gemiddeld tot hoog (belangrike funksie word geraak)",
+        "3": "3 - Gemiddeld (minder belangrike funksie word geraak)",
+        "4": "4 - Gemiddeld tot laag (minimale impak)",
+        "5": "5 - Laag (geen impak op die onderneming nie)"
+      },
+      "itilUrgency": {
+        "1": "1 - Hoog (werk kan nie voortgaan nie)",
+        "2": "2 - Gemiddeld tot hoog (werk word ernstig belemmer)",
+        "3": "3 - Gemiddeld (werk gaan met beperkings voort)",
+        "4": "4 - Gemiddeld tot laag (geringe ongerief)",
+        "5": "5 - Laag (werk gaan soos gewoonlik voort)"
+      }
+    },
+    "publishSection": {
+      "title": "Publiseer",
+      "currentDraftState": "Huidige toestand van die konsep",
+      "lastPublishedVersion": "Laaste gepubliseerde weergawe",
+      "versionPrefix": "v{{number}}",
+      "neverPublished": "Nog nooit gepubliseer nie",
+      "publishedAt": "Gepubliseer op",
+      "draftUpdatedAt": "Konsep bygewerk op",
+      "validationTitle": "Validering vir publikasie",
+      "validationPassed": "Validering vir publikasie was suksesvol.",
+      "errors": {
+        "nameRequired": "’n Naam word vereis.",
+        "linkedServiceMissing": "Die gekoppelde diens bestaan nie meer nie.",
+        "executionBoardRequired": "Uitvoering: ’n Bord word vereis om ondersteuningskaartjies te roeteer.",
+        "executionStatusRequired": "Uitvoering: ’n Status word vereis om ondersteuningskaartjies te roeteer.",
+        "executionPriorityRequired": "Uitvoering: ’n Prioriteit word vereis om ondersteuningskaartjies te roeteer.",
+        "executionItilImpactUrgencyMismatch": "Uitvoering: As die prioriteit nie ingestel is nie, word sowel ITIL-impak as ITIL-dringendheid vereis om ondersteuningskaartjies te roeteer.",
+        "unknownExecutionProvider": "Onbekende uitvoeringsverskaffer: {{key}}",
+        "unknownFormBehaviorProvider": "Onbekende verskaffer vir vormgedrag: {{key}}",
+        "unknownVisibilityProvider": "Onbekende sigbaarheidsverskaffer: {{key}}"
+      }
+    },
+    "submissions": {
+      "title": "Indienings",
+      "empty": "Nog geen indienings vir hierdie definisie nie.",
+      "viewDetail": "Bekyk besonderhede",
+      "cancel": "Kanselleer versoek",
+      "delete": "Skrap",
+      "detailTitle": "Besonderhede van indiening",
+      "submissionId": "Indienings-ID",
+      "status": "Status",
+      "statuses": {
+        "pending": "Hangende",
+        "succeeded": "Suksesvol",
+        "failed": "Misluk",
+        "cancelled": "Gekanselleer"
+      },
+      "requesterUser": "Gebruiker wat die versoek rig",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "ticketReference": "Verwysing na ondersteuningskaartjie",
+      "workflowReference": "Werkvloeiverwysing",
+      "executionError": "Uitvoeringsfout",
+      "submittedAtStatus": "{{date}} · {{status}}",
+      "loadingTicket": "Word gelaai…",
+      "ticketLoadError": "Die besonderhede van die ondersteuningskaartjie kon nie gelaai word nie.",
+      "formVersion": "Vormweergawe",
+      "formVersionValue": "Weergawe {{version}}",
+      "historyTitle": "Geskiedenis",
+      "historyEmpty": "Geen geskiedenis is vir hierdie indiening aangeteken nie.",
+      "historyActor": "deur {{actor}}",
+      "deleteDialog": {
+        "title": "Skrap indiening",
+        "message": "“{{name}}” word permanent saam met die aanhegsels en karteringsuitvoerings verwyder. Die versoeker sal dit nie meer sien nie. Hierdie handeling kan nie ongedaan gemaak word nie.",
+        "confirm": "Skrap indiening"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Die Stripe-betaalproses vir hierdie versoek is nog aan die gang. Die versoek moet behou word sodat die betaling daaraan gekoppel kan word. Kanselleer eerder die versoek.",
+        "licenseOrderLicenseIssued": "Hierdie versoek bevat die besonderhede van die uitgereikte lisensie en moet behou word. Kanselleer eerder die versoek."
+      },
+      "historyOperations": {
+        "service_request_submission_created": "Indiening geskep",
+        "service_request_submission_execution_succeeded": "Uitvoering suksesvol",
+        "service_request_submission_execution_failed": "Uitvoering het misluk",
+        "service_request_submission_cancelled": "Indiening gekanselleer",
+        "service_request_submission_mapping_applied": "Antwoordkartering toegepas",
+        "service_request_submission_mapping_field_applied": "Gekarteerde veld bygewerk",
+        "service_request_submission_mapping_field_failed": "Bywerking van gekarteerde veld het misluk"
+      },
+      "mapping": {
+        "title": "Antwoordkartering",
+        "description": "Pas die gepubliseerde antwoordkartering toe om die rekening en die bates daarvan met hierdie indiening se besonderhede by te werk. Die oorspronklike antwoord word nooit gewysig nie.",
+        "noPublishedMapping": "Daar is geen gepubliseerde antwoordkartering vir hierdie definisie nie. Publiseer een in die afdeling “Antwoordkartering” hier bo.",
+        "preview": "Proeflopie",
+        "previewing": "Proeflopie is aan die gang…",
+        "apply": "Pas kartering toe",
+        "applying": "Word toegepas…",
+        "previewTitle": "Proeflopie (geen wysigings word gestoor nie) · kartering v{{version}}",
+        "resultsTitle": "Toegepaste uitvoerings",
+        "noRuns": "Geen kartering is nog op hierdie indiening toegepas nie.",
+        "runLabel": "Uitvoering op {{date}} · {{status}}",
+        "runActor": "deur {{actor}}",
+        "replayed": "Die kartering is reeds toegepas. U sien die resultate wat tydens daardie uitvoering aangeteken is.",
+        "summary": "{{applied}} toegepas · {{skipped}} oorgeslaan · {{failed}} misluk",
+        "columns": {
+          "question": "Vraag",
+          "destination": "Bestemming",
+          "target": "Teiken",
+          "before": "Voor",
+          "after": "Ná",
+          "status": "Resultaat",
+          "detail": "Besonderhede"
+        },
+        "emptyValue": "—",
+        "unresolvedTarget": "Nie geïdentifiseer nie",
+        "status": {
+          "applied": "Toegepas",
+          "skipped_answer_absent": "Oorgeslaan — geen antwoord",
+          "skipped_no_change": "Oorgeslaan — reeds op datum",
+          "failed_validation": "Misluk — ongeldige waarde",
+          "failed_type_conversion": "Misluk — verkeerde tipe",
+          "failed_permission": "Misluk — toestemming geweier",
+          "failed_asset_unresolved": "Misluk — bate nie gevind nie",
+          "failed_asset_ambiguous": "Misluk — meer as een bate stem ooreen"
+        },
+        "runStatus": {
+          "pending": "Aan die gang",
+          "applied": "Toegepas",
+          "partially_applied": "Gedeeltelik toegepas",
+          "failed": "Misluk",
+          "no_op": "Geen wysigings"
+        }
+      }
+    },
+    "answerMapping": {
+      "title": "Antwoordkartering",
+      "description": "Karteer vrae na rekening- en batevelde. Wanneer u ’n indiening toepas, word slegs die gekarteerde velde bygewerk. Die gestoorde antwoorde word nooit gewysig nie.",
+      "loading": "Kartering word gelaai…",
+      "noQuestions": "Voeg vormvelde by voordat u antwoorde karteer.",
+      "noRules": "Nog geen karteringsreëls nie.",
+      "addRule": "Voeg reël by",
+      "editRule": "Wysig",
+      "removeRule": "Verwyder",
+      "actionsFor": "Aksies vir {{question}}",
+      "selection": {
+        "selectPage": "Kies reëls op hierdie bladsy",
+        "selectRule": "Kies {{question}}",
+        "selectedCount": "{{count}} gekies",
+        "removeSelected": "Verwyder geselekteerde reëls",
+        "clear": "Maak seleksie skoon",
+        "confirmTitle": "Verwyder geselekteerde reëls?",
+        "confirmMessage": "Wil u die huidige seleksie ({{count}}) uit die konsepkartering verwyder? Gepubliseerde weergawes bly onveranderd totdat u weer publiseer."
+      },
+      "save": "Stoor reël",
+      "cancel": "Kanselleer",
+      "publish": "Publiseer kartering",
+      "publishing": "Word gepubliseer…",
+      "state": {
+        "neverPublished": "Nog nooit gepubliseer nie",
+        "published": "Gepubliseer v{{version}}",
+        "unpublishedChanges": "Ongepubliseerde wysigings",
+        "upToDate": "Gepubliseerde weergawe is op datum"
+      },
+      "fields": {
+        "question": "Vraag",
+        "destinationKind": "Bestemming",
+        "targetField": "Veld",
+        "assetStrategy": "Hoe om die bate te vind",
+        "assetRefQuestion": "Vraag waarvan die antwoord die bate identifiseer",
+        "matchAttribute": "Vergelyk op grond van",
+        "matchQuestion": "Vraag waarvan die antwoord vergelyk word",
+        "attributeKey": "Sleutel vir pasgemaakte kenmerk"
+      },
+      "placeholders": {
+        "question": "Kies ’n vraag",
+        "destinationKind": "Kies ’n bestemming",
+        "targetField": "Kies ’n veld",
+        "attributeKey": "bv. rack_position"
+      },
+      "targetFieldGroups": {
+        "attribute": "Pasgemaakte kenmerk…"
+      },
+      "strategies": {
+        "answer-asset-ref": "Die antwoord is die bate",
+        "match-attribute": "Soek ’n bate waarvan ’n kenmerk met die antwoord ooreenstem"
+      },
+      "matchAttributes": {
+        "asset_tag": "Bate-etiket",
+        "serial_number": "Reeksnommer",
+        "name": "Batenaam"
+      },
+      "columns": {
+        "question": "Vraag",
+        "destination": "Bestemming",
+        "field": "Veld",
+        "selector": "Batekeuse",
+        "actions": "Aksies"
+      },
+      "selectorSummary": {
+        "account": "Rekening vir die indiening",
+        "answerAssetRef": "Bate uit “{{question}}”",
+        "matchAttribute": "{{attribute}} = “{{question}}”"
+      },
+      "unknownQuestion": "Ontbrekende vraag ({{key}})",
+      "messages": {
+        "ruleSaved": "Karteringsreël gestoor",
+        "ruleRemoved": "Karteringsreël verwyder",
+        "rulesRemoved_one": "Karteringsreël verwyder",
+        "rulesRemoved_other": "{{count}} karteringsreëls verwyder",
+        "published": "Antwoordkartering gepubliseer",
+        "saveFailed": "Die karteringsreël kon nie gestoor word nie.",
+        "removeFailed": "Die karteringsreël kon nie verwyder word nie.",
+        "publishFailed": "Die antwoordkartering kon nie gepubliseer word nie.",
+        "previewFailed": "Die proeflopie van die antwoordkartering het misluk.",
+        "applyFailed": "Die antwoordkartering kon nie toegepas word nie.",
+        "applied": "Antwoordkartering toegepas"
+      }
+    },
+    "delete": "Skrap"
+  },
+  "icons": {
+    "file-text": "Algemene versoek",
+    "user-plus": "Nuwe gebruiker",
+    "user-minus": "Uitdienstreding",
+    "shield-check": "Sekuriteit",
+    "key-round": "Toegang",
+    "laptop": "Skootrekenaar",
+    "monitor": "Werkstasie",
+    "printer": "Drukker",
+    "hard-drive": "Berging",
+    "server": "Bediener",
+    "network": "Netwerk",
+    "wifi": "Wi-Fi",
+    "app-window": "Sagteware",
+    "mail": "E-pos",
+    "phone": "Telefoon",
+    "folder-open": "Gedeelde lêers",
+    "badge-help": "Hulp",
+    "clear": "Verwyder ikoon"
+  },
+  "messages": {
+    "success": {
+      "definitionDuplicated": "Definisie gedupliseer",
+      "definitionArchived": "Definisie geargiveer",
+      "definitionUnarchived": "Definisie uit argief gehaal",
+      "draftCreated": "Konsep geskep",
+      "draftCreatedFromExample": "Konsep uit voorbeeld geskep: {{name}}",
+      "draftSaved": "Konsep gestoor",
+      "definitionPublished": "Definisie gepubliseer",
+      "basicsUpdated": "Basiese besonderhede bygewerk",
+      "linkedServiceCleared": "Dienskoppeling verwyder",
+      "linkedService": "{{name}} gekoppel",
+      "fieldAdded": "Veld bygevoeg",
+      "fieldRemoved": "Veld verwyder",
+      "executionProviderUpdated": "Uitvoeringsverskaffer bygewerk",
+      "formBehaviorProviderUpdated": "Verskaffer vir vormgedrag bygewerk",
+      "visibilityProviderUpdated": "Sigbaarheidsverskaffer bygewerk",
+      "ticketRoutingUpdated": "Roete-instellings vir ondersteuningskaartjies bygewerk",
+      "workflowConfigurationUpdated": "Werkvloeiopstelling bygewerk",
+      "formBehaviorConfigUpdated": "Opstelling vir vormgedrag bygewerk",
+      "visibilityConfigUpdated": "Sigbaarheidsinstellings bygewerk",
+      "audienceUpdated": "Teikengroep bygewerk",
+      "definitionDeleted": "Diensversoekvorm geskrap",
+      "submissionCancelled": "Indiening gekanselleer",
+      "submissionDeleted": "Indiening geskrap"
+    },
+    "error": {
+      "loadFailed": "Die diensversoeke kon nie gelaai word nie.",
+      "duplicateFailed": "Die definisie kon nie gedupliseer word nie.",
+      "archiveFailed": "Die definisie kon nie geargiveer word nie.",
+      "unarchiveFailed": "Die definisie kon nie uit die argief gehaal word nie.",
+      "createDraftFailed": "Die konsep kon nie geskep word nie.",
+      "createFromExampleFailed": "Die konsep kon nie uit die voorbeeld geskep word nie.",
+      "saveDraftFailed": "Die konsep kon nie gestoor word nie.",
+      "publishFailed": "Die definisie kon nie gepubliseer word nie.",
+      "publishBlockedByValidation": "U kan nog nie publiseer nie. Stel eers alles reg wat hieronder by “Validering vir publikasie” aangedui word. Aantal foute: {{count}}.",
+      "basicsUpdateFailed": "Die basiese besonderhede kon nie bygewerk word nie.",
+      "addFieldFailed": "Die vormveld kon nie bygevoeg word nie.",
+      "executionProviderUpdateFailed": "Die uitvoeringsverskaffer kon nie bygewerk word nie.",
+      "formBehaviorProviderUpdateFailed": "Die verskaffer vir vormgedrag kon nie bygewerk word nie.",
+      "visibilityProviderUpdateFailed": "Die sigbaarheidsverskaffer kon nie bygewerk word nie.",
+      "workflowMappingNotObject": "Die kartering van werkvloei-invoer moet ’n JSON-objek wees.",
+      "workflowConfigurationInvalid": "Die JSON vir die werkvloeiopstelling is ongeldig.",
+      "formBehaviorNotObject": "Die opstelling vir vormgedrag moet ’n JSON-objek wees.",
+      "formBehaviorInvalid": "Die JSON vir vormgedrag is ongeldig.",
+      "saveAllPartial": "Die volgende kon nie gestoor word nie: {{sections}}.",
+      "audienceSaveFailed": "Die teikengroep kon nie bygewerk word nie.",
+      "deleteFailed": "Die diensversoekvorm kon nie geskrap word nie.",
+      "submissionCancelFailed": "Die indiening kon nie gekanselleer word nie.",
+      "submissionDeleteFailed": "Die indiening kon nie geskrap word nie."
+    }
+  },
+  "designer": {
+    "palette": {
+      "searchPlaceholder": "Soek",
+      "showPalette": "Wys palet",
+      "hidePalette": "Versteek palet",
+      "dragHint": "Laat die element op die vorm los om dit by te voeg",
+      "noMatches": {
+        "title": "Geen resultate vir “{{query}}” nie",
+        "tipWords": "Probeer ’n korter of ander woord soos “datum”, “keuse” of “lêer”.",
+        "tipVerb": "Soek volgens die inligting wat gevra word, soos naam, datum, bedrag of lêer.",
+        "tipBrowse": "Vee die soektog uit om deur al die groepe te blaai.",
+        "clear": "Vee soektog uit"
+      },
+      "categories": {
+        "text": "Teks",
+        "choices": "Keuses",
+        "datesAndNumbers": "Datums en getalle",
+        "files": "Lêers",
+        "layout": "Uitleg"
+      }
+    },
+    "saveStatus": {
+      "justNow": "nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "atTime": "om {{time}}",
+      "notSavedYet": "Nog nie gestoor nie",
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "savedAgo": "Gestoor · {{ago}}",
+      "saved": "Gestoor"
+    }
+  },
+  "formBuilder": {
+    "leftPane": {
+      "label": "Voeg elemente by of blaai deur die oorsig",
+      "add": "Voeg by",
+      "outline": "Oorsig",
+      "insertionHint": "Die volgende element word op die gemerkte plek ingevoeg."
+    },
+    "toolbar": {
+      "undo": "Maak ongedaan",
+      "redo": "Herhaal",
+      "mode": "Redigeermodus",
+      "edit": "Wysig",
+      "tryIt": "Probeer dit",
+      "desktopWidth": "Breedte van ’n rekenaarskerm",
+      "phoneWidth": "Breedte van ’n selfoonskerm",
+      "formSettings": "Vorminstellings",
+      "duplicate": "Dupliseer",
+      "delete": "Skrap"
+    },
+    "canvas": {
+      "renameHint": "Klik om die naam te verander",
+      "insertHere": "Voeg ’n element hier by",
+      "insertAtEnd": "Voeg ’n element aan die einde by",
+      "dragHandle": "Sleep om die volgorde te verander",
+      "ruleChip": "Sigbaarheidsreëls: {{count}}",
+      "validationChip": "Die antwoord word gekontroleer",
+      "datePlaceholder": "Kies ’n datum",
+      "emptyHint": "Hier is nog niks nie. Gebruik die oortjie “Voeg by” aan die linkerkant om u eerste vraag by te voeg.",
+      "showTemplates": "Wys sjablone"
+    },
+    "outline": {
+      "empty": "Daar is nog niks op die vorm nie.",
+      "halfWidthPair": "Deel ’n ry",
+      "requiredChip": "Hierdie vraag moet beantwoord word",
+      "ruleChip": "Slegs soms sigbaar"
+    },
+    "gallery": {
+      "title": "Begin met ’n sjabloon",
+      "subtitle": "Kies ’n beginpunt en pas dit dan na wens aan."
+    },
+    "messages": {
+      "saveFailed": "Die vorm kon nie gestoor word nie.",
+      "notFound": "Hierdie diensversoek bestaan nie meer nie.",
+      "loadFailedTitle": "Die vormbouer kon nie oopgemaak word nie",
+      "loading": "Die vormbouer word oopgemaak…",
+      "published": "Gepubliseer. Kliënte sien die nuwe weergawe.",
+      "publishBlocked": "Stel die probleme op die definisiebladsy reg en publiseer dan.",
+      "publishFailed": "Hierdie diensversoek kon nie gepubliseer word nie.",
+      "restoreBackup": "Hierdie blaaier het die wysigings bewaar wat u tydens u vorige besoek nie gestoor het nie.",
+      "restoreBackupApply": "Herstel wysigings",
+      "restoreBackupDismiss": "Verwerp"
+    },
+    "types": {
+      "short-text": {
+        "description": "Een reël teks"
+      },
+      "long-text": {
+        "description": "Een of meer paragrawe"
+      },
+      "email": {
+        "description": "Word as ’n e-posadres gekontroleer"
+      },
+      "phone": {
+        "description": "Word as ’n telefoonnommer gekontroleer"
+      },
+      "url": {
+        "description": "Word as ’n skakel gekontroleer"
+      },
+      "select": {
+        "description": "Een antwoord uit ’n lys"
+      },
+      "radio": {
+        "description": "Een antwoord met alle keuses sigbaar"
+      },
+      "multi-select": {
+        "description": "Enige aantal antwoorde"
+      },
+      "checkbox": {
+        "description": "’n Ja- of nee-antwoord"
+      },
+      "number": {
+        "description": "’n Getal met grenswaardes"
+      },
+      "date": {
+        "description": "’n Enkele dag"
+      },
+      "date-time": {
+        "description": "’n Dag en ’n tyd"
+      },
+      "file-upload": {
+        "description": "’n Aanhegsel"
+      },
+      "section": {
+        "description": "Groepeer die vrae daaronder"
+      },
+      "text": {
+        "description": "’n Paragraaf met riglyne"
+      },
+      "callout": {
+        "description": "’n Nota wat uitstaan"
+      },
+      "divider": {
+        "description": "’n Lyn tussen elemente"
+      },
+      "rating": {
+        "description": "’n Telling op ’n skaal met emoji’s, sterre of getalle"
+      }
+    },
+    "inspector": {
+      "resize": "Verander die paneel se grootte",
+      "nothingSelected": "Kies ’n element op die vorm om dit te wysig.",
+      "basics": "Basiese besonderhede",
+      "label": "Vraag",
+      "sectionTitle": "Afdelingsopskrif",
+      "calloutTitle": "Opskrif van die nota",
+      "helpText": "Wenk onder die vraag",
+      "bodyText": "Teks",
+      "calloutTone": "Voorkoms",
+      "calloutTones": {
+        "info": "Goed om te weet",
+        "warning": "Waarskuwing",
+        "success": "Goeie nuus"
+      },
+      "sectionCollapsible": "Gebruikers kan hierdie afdeling invou",
+      "answerKey": "Antwoordsleutel (vir verslae en reëls)",
+      "asking": "Vraaginstellings",
+      "required": "Hierdie vraag moet beantwoord word",
+      "placeholder": "Ligte voorbeeldteks",
+      "width": "Breedte",
+      "widthFull": "Volle breedte",
+      "widthHalf": "Halwe breedte",
+      "choices": "Keuses",
+      "choicesHelp": "Gebruik een ry vir elke antwoord wat gebruikers kan kies.",
+      "choiceLabel": "Keuse {{index}}",
+      "newChoice": "Keuse {{index}}",
+      "removeChoice": "Verwyder hierdie keuse",
+      "addChoice": "Voeg ’n keuse by",
+      "checkTheAnswer": "Kontroleer die antwoord",
+      "checkHelp": {
+        "default": "Laat ’n veld leeg om daardie kontrole oor te slaan.",
+        "number": "Getalle buite hierdie reeks word nie aanvaar nie.",
+        "date": "Datums buite hierdie reeks word nie aanvaar nie."
+      },
+      "rules": {
+        "default": {
+          "minLength": "Kortste antwoord (karakters)",
+          "maxLength": "Langste antwoord (karakters)",
+          "pattern": "Moet met hierdie patroon ooreenstem",
+          "min": "Kleinste getal",
+          "max": "Grootste getal",
+          "minDate": "Vroegste datum",
+          "maxDate": "Laaste datum",
+          "minSelected": "Minimum aantal keuses",
+          "maxSelected": "Maksimum aantal keuses"
+        }
+      },
+      "customMessage": "Boodskap as die antwoord ongeldig is",
+      "customMessagePlaceholder": "Laat leeg vir die standaardbewoording",
+      "onlyShowWhen": "Wys dit slegs wanneer…",
+      "onlyShowWhenHelp": "Sonder ’n reël is dit altyd sigbaar.",
+      "onlyShowWhenSectionHelp": "As u ’n afdeling versteek, word die vrae daarin ook versteek.",
+      "visibilityNeedsEarlierField": "Voeg ’n vraag bo hierdie een by om ’n reël daarop te baseer.",
+      "visibilityAlways": "Altyd sigbaar.",
+      "visibilityWhen": "Veld",
+      "visibilityIs": "Voorwaarde",
+      "visibilityValue": "Waarde",
+      "visibilityOperators": {
+        "equals": "presies",
+        "not-equals": "enigiets behalwe",
+        "is-true": "gemerk",
+        "is-false": "nie gemerk nie",
+        "has-value": "beantwoord",
+        "is-empty": "leeg gelaat",
+        "at-most": "hoogstens",
+        "at-least": "minstens"
+      },
+      "addVisibilityRule": "Voeg ’n voorwaarde by",
+      "formSettings": {
+        "title": "Die hele vorm",
+        "description": "Hoe die vorm lyk en wat gebeur nadat dit gestuur is.",
+        "width": "Vormbreedte",
+        "widthNarrow": "Smal",
+        "widthBoxed": "Gemaklike leesbreedte",
+        "widthWide": "Breed",
+        "widthFull": "Volle bladsy",
+        "submitLabel": "Teks op die stuurknoppie",
+        "submitLabelPlaceholder": "Dien versoek in",
+        "successMessage": "Boodskap nadat die vorm gestuur is",
+        "successMessagePlaceholder": "Dankie. Ons het u versoek ontvang en sal met u in verbinding tree.",
+        "appearance": "Kleure",
+        "appearanceHelp": "As u ’n kleur nie instel nie, gebruik die vorm die bladsy se kleur vir daardie element.",
+        "appearanceClear": "Vee uit",
+        "appearanceContrastWarning": "Die kontrasverhouding van {{first}} op {{second}} is {{ratio}}:1. Dit maak die teks moeilik leesbaar.",
+        "appearanceColors": {
+          "accent": "Knoppies",
+          "pageBackground": "Bladsyagtergrond",
+          "cardBackground": "Vormagtergrond",
+          "text": "Teks"
+        }
+      },
+      "startWithThisAnswer": "Begin met hierdie antwoord",
+      "startWithThisAnswerHelp": "Hierdie antwoord is reeds ingevul wanneer die vorm oopmaak. Gebruikers kan dit wysig.",
+      "noDefaultAnswer": "Geen vooraf ingevulde antwoord nie",
+      "clearDefaultAnswer": "Begin met ’n leë veld",
+      "defaultNotAnOption": "Hierdie antwoord is nie een van die keuses hier bo nie.",
+      "defaultFailsRules": "Hierdie antwoord voldoen nie aan die vereistes hier onder nie.",
+      "legacyRuleOutsideBuilder": "’n Reël wat buite die vormbouer opgestel is, geld ook steeds vir hierdie element.",
+      "renameBreaksTemplates": "Die onderwerp of beskrywing van die ondersteuningskaartjie verwys steeds na “{{key}}”. Werk die verwysing op die versoekbladsy by.",
+      "renameKeyEmpty": "’n Antwoordsleutel kan nie leeg wees nie. Die vorige sleutel is steeds in gebruik.",
+      "renameKeyTaken": "’n Ander vraag gebruik reeds die antwoordsleutel “{{key}}”. Die vorige sleutel is steeds in gebruik.",
+      "rating": {
+        "title": "Gradering",
+        "description": "Die skaal waarop gebruikers hierdie vraag beantwoord. Dieselfde simbole en bewoording verskyn ook in die uitnodiging per e-pos.",
+        "marks": "Simbole",
+        "marksOptions": {
+          "stars": "Sterre",
+          "numbers": "Getalle",
+          "emojis": "Emoji’s"
+        },
+        "scale": "Skaal",
+        "scaleOption": "1 tot {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Swak",
+            "2": "Goed",
+            "3": "Uitstekend"
+          },
+          "5": {
+            "1": "Baie swak",
+            "2": "Swak",
+            "3": "Gemiddeld",
+            "4": "Goed",
+            "5": "Uitstekend"
+          },
+          "10": {
+            "1": "Verskriklik",
+            "2": "Baie swak",
+            "3": "Swak",
+            "4": "Ondergemiddeld",
+            "5": "Gemiddeld",
+            "6": "Bogemiddeld",
+            "7": "Goed",
+            "8": "Baie goed",
+            "9": "Uitstekend",
+            "10": "Volmaak"
+          }
+        }
+      }
+    },
+    "tryIt": {
+      "banner": "Antwoorde op hierdie skerm word nie gestuur nie. Reëls en kontroles werk presies soos wanneer ’n kliënt die vorm invul.",
+      "check": "Kontroleer die antwoorde",
+      "reset": "Begin oor",
+      "allGood": "Alle antwoorde is geldig.",
+      "required": "Hierdie vraag moet beantwoord word.",
+      "invalid": "Hierdie antwoord is nie in die verwagte formaat nie.",
+      "validation": {
+        "type": "Hierdie antwoord is nie in die verwagte formaat nie.",
+        "pattern": "Hierdie antwoord is nie in die verwagte formaat nie.",
+        "minLength": "Minimum aantal karakters: {{minLength}}.",
+        "maxLength": "Maksimum aantal karakters: {{maxLength}}.",
+        "min": "Voer {{min}} of meer in.",
+        "max": "Voer {{max}} of minder in.",
+        "minDate": "Kies {{minDate}} of later.",
+        "maxDate": "Kies {{maxDate}} of vroeër.",
+        "minSelected": "Kies minstens {{minSelected}}.",
+        "maxSelected": "Kies hoogstens {{maxSelected}}."
+      }
+    },
+    "templates": {
+      "newEmployee": {
+        "name": "Aanboordneming van ’n nuwe werknemer",
+        "description": "Wie sluit by die span aan, wanneer begin die persoon en wat is op die eerste dag nodig?",
+        "callout": {
+          "label": "Gee ons vyf werksdae",
+          "help": "Dit neem ’n paar dae om rekeninge en hardeware te reël. Laat weet ons dus so vroeg moontlik."
+        },
+        "section": {
+          "employee": "Werknemer",
+          "employeeHelp": "Wie sluit by die span aan en wanneer begin die persoon?",
+          "hardware": "Hardeware"
+        },
+        "fullName": "Volle naam",
+        "startDate": "Begindatum",
+        "department": "Departement",
+        "departments": {
+          "engineering": "Ingenieurswese",
+          "sales": "Verkope",
+          "operations": "Bedrywighede",
+          "finance": "Finansies",
+          "customerSuccess": "Kliëntesukses"
+        },
+        "needsLaptop": "Het die werknemer ’n skootrekenaar nodig?",
+        "needsLaptopHelp": "Ons sal dit voor die begindatum opstel.",
+        "laptopModel": "Skootrekenaarmodel",
+        "peripherals": "Randtoestelle",
+        "peripheralOptions": {
+          "monitor": "Eksterne skerm",
+          "dock": "Koppelstasie",
+          "headset": "Oorfone met mikrofoon",
+          "keyboard": "Sleutelbord en muis"
+        },
+        "policy": "Ondertekende toerustingbeleid (PDF)",
+        "laptops": {
+          "macbookAir": "MacBook Air 13\"",
+          "latitude": "Dell Latitude 5450",
+          "thinkpad": "Lenovo ThinkPad T14"
+        }
+      },
+      "access": {
+        "name": "Toegangsversoek",
+        "description": "Verlening, wysiging of verwydering van toegang tot ’n stelsel.",
+        "callout": {
+          "label": "Ons sal u bestuurder om goedkeuring vra",
+          "help": "Wysigings aan toegang moet goedgekeur word voordat ons dit aanbring."
+        },
+        "section": "Watter toegang is nodig?",
+        "requestedFor": "Versoek vir",
+        "system": "Toepassing of stelsel",
+        "requestType": "Versoektipe",
+        "requestTypes": {
+          "new": "Nuwe toegang",
+          "change": "Verander bestaande toegang",
+          "remove": "Verwyder toegang"
+        },
+        "neededBy": "Teen wanneer is toegang nodig?",
+        "justification": "Besigheidsrede vir die versoek"
+      },
+      "repair": {
+        "name": "Herstel van hardeware",
+        "description": "’n Toestel wat herstel of vervang moet word.",
+        "section": {
+          "device": "Die toestel",
+          "problem": "Wat is fout?"
+        },
+        "assetTag": "Bate-etiket of reeksnommer",
+        "deviceType": "Toesteltipe",
+        "deviceTypes": {
+          "laptop": "Skootrekenaar",
+          "desktop": "Tafelrekenaar",
+          "monitor": "Skerm",
+          "phone": "Telefoon",
+          "other": "Ander"
+        },
+        "symptoms": "Beskryf die probleem",
+        "stillUsable": "Die toestel werk nog goed genoeg om te gebruik",
+        "photo": "Foto van die probleem"
+      },
+      "blank": {
+        "name": "Begin met ’n leë vorm",
+        "description": "’n Leë vorm wat u vraag vir vraag opbou."
+      }
+    }
+  },
+  "deleteDialog": {
+    "confirmation": "“{{name}}” en al die weergawes daarvan word permanent verwyder. Hierdie handeling kan nie ongedaan gemaak word nie."
+  },
+  "submit": {
+    "title": "Dien diensversoek in",
+    "description": "Dien ’n gepubliseerde diensversoek namens ’n kliënt se kontakpersoon in. Die kontakpersoon word as die versoeker aangeteken en u as die indiener.",
+    "client": "Kliënt",
+    "clientPlaceholder": "Kies kliënt",
+    "contact": "Versoeker (kontakpersoon)",
+    "contactPlaceholder": "Kies kontakpersoon",
+    "definition": "Diensversoek",
+    "definitionPlaceholder": "Kies ’n diensversoek",
+    "loadError": "Die diensversoeke vir hierdie kontakpersoon kon nie gelaai word nie.",
+    "emptyCatalog": "Hierdie kontakpersoon kan geen gepubliseerde diensversoeke sien nie.",
+    "notAvailable": "Hierdie diensversoek is nie vir hierdie kontakpersoon beskikbaar nie.",
+    "unableToSubmit": "Kan nie indien nie",
+    "noFields": "Hierdie versoek het geen velde nie.",
+    "optionLabel": "Opsie {{index}}",
+    "selectOption": "Kies ’n opsie",
+    "datePlaceholder": "Kies ’n datum",
+    "submit": "Dien versoek in",
+    "requiredField": "Hierdie veld is verpligtend.",
+    "submitted": "Diensversoek ingedien",
+    "alreadySubmitted": "Hierdie versoek is reeds ingedien.",
+    "viewTicket": "Bekyk die ondersteuningskaartjie",
+    "noTicket": "Geen ondersteuningskaartjie is vir hierdie versoek geskep nie.",
+    "action": "Dien namens ’n kliënt in…",
+    "actionShort": "Dien namens ’n kliënt in",
+    "noAccess": {
+      "title": "U kan nie diensversoeke indien nie",
+      "description": "Om ’n versoek namens ’n kliënt se kontakpersoon in te dien, moet u toestemming hê om ondersteuningskaartjies te skep en kliënte en kontakpersone te bekyk. Vra ’n administrateur om toegang te verleen."
+    }
+  }
+}

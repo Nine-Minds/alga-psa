@@ -64,6 +64,12 @@ const LOCALIZED = {
     intro: '<strong>{{comment.author}}</strong> respondeu por <strong>{{ticket.clientName}}</strong> no quadro <strong>{{ticket.board}}</strong>. Você está recebendo esta mensagem por causa de uma regra de notificação deste quadro.',
     textHeader: 'Resposta do cliente em {{ticket.board}} para {{ticket.clientName}}',
   },
+  af: {
+    subject: 'Antwoord van kliënt op {{ticket.board}} • {{ticket.title}}',
+    headerLabel: 'Antwoord van kliënt op die bord',
+    intro: '<strong>{{comment.author}}</strong> het namens <strong>{{ticket.clientName}}</strong> op die bord <strong>{{ticket.board}}</strong> geantwoord. U ontvang hierdie boodskap weens ’n kennisgewingreël vir hierdie bord.',
+    textHeader: 'Antwoord van kliënt op {{ticket.board}} namens {{ticket.clientName}}',
+  },
   sv: {
     subject: 'Kundsvar på {{ticket.board}} • {{ticket.title}}',
     headerLabel: 'Kundsvar på tavlan',
