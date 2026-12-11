@@ -79,6 +79,7 @@ const crossFeature = {
 vi.mock('@alga-psa/ui/context', () => ({ useActivityCrossFeature: () => crossFeature }));
 
 import { ActivityDetailViewerDrawer } from './ActivityDetailViewerDrawer';
+import { scheduleEntryToActivity } from '@alga-psa/types';
 import { ActivitiesCacheProvider, useActivitiesInvalidationSignal } from '../hooks/ActivitiesCacheProvider';
 import { useActivitiesCache } from '../hooks/useActivitiesCache';
 
@@ -155,8 +156,23 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
   it('resolves a recurring activity by stored UUID and validated occurrence start, then disables mutations', async () => {
     const storedEntryId = '1b1aa72b-c97a-5071-8a68-c0caf4e1f601';
     const occurrenceStart = '2026-12-11T15:00:00.000Z';
-    mocks.getScheduleEntryById.mockResolvedValue({
+    const activity = scheduleEntryToActivity({
       entry_id: `${storedEntryId}_${Date.parse(occurrenceStart)}`,
+      original_entry_id: storedEntryId,
+      tenant: 'tenant-1',
+      work_item_id: null,
+      work_item_type: 'ad_hoc',
+      title: 'Daily service check',
+      status: 'scheduled',
+      scheduled_start: new Date(occurrenceStart),
+      scheduled_end: new Date('2026-12-11T15:30:00.000Z'),
+      assigned_user_ids: ['u1'],
+      created_at: new Date('2026-12-01T00:00:00.000Z'),
+      updated_at: new Date('2026-12-01T00:00:00.000Z'),
+      is_recurring: true,
+    } as any);
+    mocks.getScheduleEntryById.mockResolvedValue({
+      entry_id: activity.id,
       original_entry_id: storedEntryId,
       work_item_id: null,
       work_item_type: 'ad_hoc',
@@ -168,15 +184,16 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
       assigned_user_ids: ['u1'],
     });
 
-    renderDrawer('schedule', vi.fn(), 'ticket', {
-      id: `${storedEntryId}_${Date.parse(occurrenceStart)}`,
-      scheduleEntryId: storedEntryId,
-      occurrenceStart,
+    renderDrawer('schedule', vi.fn(), activity.workItemType, {
+      id: activity.id,
+      scheduleEntryId: activity.originalEntryId,
+      occurrenceStart: activity.occurrenceStart,
     });
 
     await waitFor(() => expect(mocks.popupProps).toHaveLength(1));
     expect(mocks.getScheduleEntryById).toHaveBeenCalledWith(storedEntryId, occurrenceStart);
     expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
+    expect(mocks.adHocProps).toHaveLength(0);
     expect(mocks.popupProps[0]).toMatchObject({
       canModifySchedule: false,
       viewOnly: true,
@@ -210,7 +227,7 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
   });
 
   it('rejects malformed occurrence identity without trying a master-series lookup', async () => {
-    renderDrawer('schedule', vi.fn(), 'ticket', {
+    renderDrawer('schedule', vi.fn(), 'ad_hoc', {
       id: '1b1aa72b-c97a-5071-8a68-c0caf4e1f601_1797001200000',
       scheduleEntryId: '1b1aa72b-c97a-5071-8a68-c0caf4e1f601',
       occurrenceStart: 'not-an-instant',
@@ -218,6 +235,7 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
     await waitFor(() => expect(document.body.textContent).toContain('Error loading activity details'));
     expect(mocks.getScheduleEntryById).not.toHaveBeenCalled();
     expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
+    expect(mocks.adHocProps).toHaveLength(0);
     expect(mocks.popupProps).toHaveLength(0);
   });
 

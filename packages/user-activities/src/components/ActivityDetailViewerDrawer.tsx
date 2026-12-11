@@ -289,10 +289,22 @@ export function ActivityDetailViewerDrawer({
         }
 
         case ActivityType.SCHEDULE: {
+          // Validate occurrence identity before dispatching by work item type.
+          // Recurring ad-hoc schedule occurrences still have a schedulable
+          // occurrence detail; only standalone ad-hoc items use the dateless panel.
+          const hasOccurrenceIdentity = scheduleEntryId !== undefined || occurrenceStart !== undefined;
+          const occurrenceTimestamp = occurrenceStart === undefined ? NaN : Date.parse(occurrenceStart);
+          const isOccurrence = scheduleEntryId !== undefined && occurrenceStart !== undefined;
+          if ((hasOccurrenceIdentity && !isOccurrence) || (activityId.includes('_') && !isOccurrence) ||
+            (isOccurrence && (!Number.isFinite(occurrenceTimestamp) || new Date(occurrenceTimestamp).toISOString() !== occurrenceStart ||
+              activityId !== `${scheduleEntryId}_${occurrenceTimestamp}`))) {
+            throw new Error(t('drawer.scheduleEntryNotFound', { defaultValue: 'Schedule entry not found' }));
+          }
+
           // Ad-hoc items are dateless personal to-dos. They can't be located through
           // the date-ranged schedule fetch below (and have no schedulable time), so
           // they use a dedicated lightweight panel instead of the schedule EntryPopup.
-          if (workItemType === 'ad_hoc') {
+          if (workItemType === 'ad_hoc' && !isOccurrence) {
             setContent(
               <AdHocDetailPanel
                 activityId={activityId}
@@ -337,14 +349,6 @@ export function ActivityDetailViewerDrawer({
           const oneMonthAhead = new Date(now);
           oneMonthAhead.setMonth(now.getMonth() + 1);
 
-          const hasOccurrenceIdentity = scheduleEntryId !== undefined || occurrenceStart !== undefined;
-          const occurrenceTimestamp = occurrenceStart === undefined ? NaN : Date.parse(occurrenceStart);
-          const isOccurrence = scheduleEntryId !== undefined && occurrenceStart !== undefined;
-          if ((hasOccurrenceIdentity && !isOccurrence) || (activityId.includes('_') && !isOccurrence) ||
-            (isOccurrence && (!Number.isFinite(occurrenceTimestamp) || new Date(occurrenceTimestamp).toISOString() !== occurrenceStart ||
-              activityId !== `${scheduleEntryId}_${occurrenceTimestamp}`))) {
-            throw new Error(t('drawer.scheduleEntryNotFound', { defaultValue: 'Schedule entry not found' }));
-          }
           let scheduleResult: any;
           let resolvedScheduleEntry: any;
           if (isOccurrence) {

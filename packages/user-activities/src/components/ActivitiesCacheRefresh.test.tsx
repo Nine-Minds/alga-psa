@@ -128,7 +128,7 @@ describe('drawer completion refreshes the activities list', () => {
       original_entry_id: entryId,
       tenant: 'tenant-1',
       work_item_id: null,
-      work_item_type: 'ticket',
+      work_item_type: 'ad_hoc',
       title: 'Daily service check',
       status: 'scheduled',
       scheduled_start: occurrenceStart,
