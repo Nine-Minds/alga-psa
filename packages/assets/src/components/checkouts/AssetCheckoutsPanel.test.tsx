@@ -86,6 +86,20 @@ describe('AssetCheckoutsPanel (F021)', () => {
     expect(document.getElementById('asset-bento-checkouts-empty')).not.toBeNull();
   });
 
+  it('renders error state when getAssetCheckouts resolves to an AssetActionError', async () => {
+    mockGetAssetCheckouts.mockResolvedValue({ permissionError: 'Permission denied: Cannot read assets' });
+
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, shouldRetryOnError: false }}>
+        <AssetCheckoutsPanel assetId={ASSET_ID} />
+      </SWRConfig>
+    );
+
+    expect(await screen.findByText('Unable to load checkout history.')).toBeInTheDocument();
+    expect(document.getElementById('asset-bento-checkouts-error')).not.toBeNull();
+    expect(document.getElementById('asset-bento-checkouts-empty')).toBeNull();
+  });
+
   it('renders open and closed stays with badges, notes, actors, source, and no raw UUIDs', () => {
     const openStay = makeRecord({
       checkout_id: 'co-open',

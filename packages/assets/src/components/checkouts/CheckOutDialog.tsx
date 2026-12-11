@@ -459,6 +459,11 @@ export function CheckOutDialog({
           </div>
 
           <div className="space-y-1.5">
+            <Label htmlFor={`${id}-expected-checkin`}>
+              {t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                defaultValue: 'Expected check-in date',
+              })}
+            </Label>
             <DatePicker
               id={`${id}-expected-checkin`}
               label={t('assetCheckouts.checkOut.expectedCheckinLabel', {

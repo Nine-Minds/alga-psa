@@ -46,7 +46,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
   const shouldFetch = Boolean(assetId) && checkoutsOverride === undefined;
   const { data, isLoading, error } = useSWR(
     shouldFetch ? assetCheckoutsCacheKey(assetId) : null,
-    ([, aid]) => unwrapAssetActionResult(getAssetCheckouts(aid))
+    async ([, aid]) => unwrapAssetActionResult(await getAssetCheckouts(aid))
   );
 
   const checkouts = checkoutsOverride !== undefined ? checkoutsOverride : (data?.checkouts ?? []);

@@ -208,6 +208,11 @@ describe('CheckOutDialog (F019)', () => {
     expect(document.getElementById('asset-checkout-dialog-kind-user')).not.toBeNull();
     expect(document.getElementById('asset-checkout-dialog-kind-location')).not.toBeNull();
     expect(document.getElementById('asset-checkout-dialog-kind-asset')).not.toBeNull();
+    // Visible label for Expected check-in date (DatePicker does not render a visible <label>)
+    expect(screen.getByLabelText('Expected check-in date')).toHaveAttribute(
+      'id',
+      'asset-checkout-dialog-expected-checkin'
+    );
     // Out-of-scope controls must not exist in S13
     expect(document.getElementById('asset-checkout-dialog-kind-client')).toBeNull();
     expect(screen.queryByText(/requires acceptance/i)).not.toBeInTheDocument();

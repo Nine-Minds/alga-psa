@@ -55,7 +55,7 @@ export function AssetHolderRow({
   const shouldFetch = Boolean(assetId) && !sharedWorkspace && openCheckoutOverride === undefined;
   const { data } = useSWR(
     shouldFetch ? assetCheckoutsCacheKey(assetId) : null,
-    ([, aid]) => unwrapAssetActionResult(getAssetCheckouts(aid))
+    async ([, aid]) => unwrapAssetActionResult(await getAssetCheckouts(aid))
   );
 
   if (sharedWorkspace) {

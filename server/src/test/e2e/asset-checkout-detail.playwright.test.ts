@@ -81,7 +81,7 @@ test.describe('Asset detail checkout & check-in flow (T011)', () => {
       await page.getByText(userName, { exact: false }).first().click();
 
       // Fill expected check-in date and note, then submit
-      const dueDateInput = page.locator('#asset-checkout-dialog-expected-checkin input').first();
+      const dueDateInput = page.locator('#asset-checkout-dialog-expected-checkin');
       await dueDateInput.fill('2026-12-31');
       await dueDateInput.press('Tab');
       await page.locator('#asset-checkout-dialog-note').fill('Loaned for client onboarding');
