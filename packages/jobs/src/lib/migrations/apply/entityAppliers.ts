@@ -13,8 +13,12 @@ import {
   type AmpEntityType,
   type AmpLocationRecord,
   type AmpOrganizationRecord,
+  type AmpCatalogPriceRecord,
   type AmpProductRecord,
+  type AmpServiceRecord,
   type AmpVendorProductRecord,
+  AMP_PRICE_ERROR_EXTENSION_KEY,
+  AMP_PRICE_TEXT_EXTENSION_KEY,
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   type AmpTicketCommentRecord,
   type AmpTicketRecord,
@@ -55,6 +59,18 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
+import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
+import {
+  describeCatalogCandidate,
+  resolveCatalogItemKey,
+  type CatalogItemKeyRow,
+} from '@alga-psa/billing/lib/catalog/catalogItemKey';
+import { loadCatalogIndex } from '@alga-psa/billing/lib/catalog/catalogItemIndex';
+import {
+  todayCalendarDate,
+} from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -73,6 +89,8 @@ import {
   type ExistingLocationEnrichmentRow,
 } from '../reconciliationEnrichment';
 import {
+  CATALOG_PRICE_ALREADY_EFFECTIVE,
+  CATALOG_PRICE_OUTCOME_PREFIX,
   skuMatchWarning,
   type MigrationConflictResolution,
   type MigrationMatchKey,
@@ -1442,10 +1460,16 @@ export class ProductMigrationApplier implements EntityApplier {
           targetEntityType: this.targetEntityType,
           targetEntityId: existing.service_id,
           matchedExisting: true,
-          warnings: [skuMatchWarning(existing.service_name, sku)],
+          warnings: [
+            skuMatchWarning(existing.service_name, sku),
+            ...inactiveMatchWarning(record.is_active),
+          ],
         };
       }
     }
+
+    // A price book import creates items on behalf of the operator: re-check the permission here.
+    if (context.configuration.priceBook) await context.requirePermission(trx, 'service', 'create');
 
     const serviceTypeId = context.configuration.products?.serviceTypeId;
     if (!serviceTypeId) {
@@ -1488,16 +1512,337 @@ export class ProductMigrationApplier implements EntityApplier {
       // free-text product_category column instead of a category row.
       product_category: record.category_name?.trim() || null,
       unit_of_measure: record.unit_of_measure?.trim() || undefined,
-      is_active: record.is_active === 0 ? false : true,
+      is_active: context.configuration.priceBook ? false : record.is_active === 0 ? false : true,
       cost: hasCost ? record.cost_minor : null,
       cost_currency: costCurrency,
-      ...(hasPrice ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
+      ...(hasPrice && !context.configuration.priceBook ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
     });
 
     return {
       targetEntityType: this.targetEntityType,
       targetEntityId: created.serviceId,
       ...(warnings.length > 0 ? { warnings } : {}),
+    };
+  }
+}
+
+/** A matched item keeps its fields (#3778's rule); a CSV that marks it inactive is only reported. */
+function inactiveMatchWarning(isActive: number | null | undefined): string[] {
+  return isActive === 0
+    ? ['The file marks this item inactive, but matched items are left unchanged; only the price was imported.']
+    : [];
+}
+
+/**
+ * Services go through the transaction-scoped service catalog core, the same
+ * create path the services REST API uses. Services have no unique key, so the
+ * row is matched with `resolveCatalogItemKey`, the function the planner used:
+ * one match is mapped and left unchanged, two or more is a failure naming every
+ * candidate (never a guess), none creates a service under the job's configured
+ * service type and billing method.
+ */
+export class ServiceMigrationApplier implements EntityApplier {
+  readonly entityType = 'services' as const;
+  readonly targetEntityType = 'service';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpServiceRecord;
+    const name = record.name?.trim();
+    if (!name) throw new Error('Service has no name.');
+
+    const key: CatalogItemKeyRow = {
+      itemKind: 'service',
+      sku: record.sku,
+      name,
+      serviceTypeName: record.service_type_name,
+    };
+    const index = await loadCatalogIndex(trx, context.tenant, [key]);
+    const resolution = resolveCatalogItemKey(key, index, { allowCreate: true });
+
+    if (resolution.outcome === 'matched') {
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: resolution.item.serviceId,
+        matchedExisting: true,
+        warnings: [
+          `Matched existing service "${resolution.item.name}" by ${resolution.by === 'service_sku' ? 'SKU' : 'name'}; it was left unchanged.`,
+          ...inactiveMatchWarning(record.is_active),
+        ],
+      };
+    }
+    if (resolution.outcome === 'ambiguous') {
+      throw new Error(
+        `More than one service matches "${name}": ${resolution.candidates.map(describeCatalogCandidate).join('; ')}. Add an Item ref to the file to pick one.`,
+      );
+    }
+    if (resolution.outcome !== 'create') {
+      throw new Error(resolution.outcome === 'unmatched' ? resolution.reason : resolution.reason);
+    }
+
+    // Re-check at the write point because an asynchronous worker may have been
+    // queued before this actor lost permission, including standalone service
+    // jobs that carry pricebook rows but no book identity.
+    await context.requirePermission(trx, 'service', 'create');
+    const serviceTypeId = context.configuration.services?.serviceTypeId;
+    const billingMethod = context.configuration.services?.billingMethod;
+    if (!serviceTypeId || !billingMethod) {
+      throw new Error('Service type and billing method are not configured; preflight must pass before applying.');
+    }
+
+    const created = await createServiceCore(trx, context.tenant, {
+      service_name: name,
+      custom_service_type_id: serviceTypeId,
+      billing_method: billingMethod,
+      item_kind: 'service',
+      sku: normalizeProductSku(record.sku),
+      description: record.description ?? null,
+      unit_of_measure: record.unit_of_measure?.trim() || undefined,
+      is_active: context.configuration.priceBook ? false : record.is_active === 0 ? false : true,
+      // The price arrives as a catalog_prices record in the same file.
+      default_rate: 0,
+    });
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.serviceId,
+      warnings: record.category_name ? [`Category "${record.category_name}" was not applied; services keep the configured type.`] : undefined,
+    };
+  }
+}
+
+export interface CatalogPriceOutcomeWarning {
+  outcome: 'created' | 'updated' | 'unchanged';
+  currency: string | null;
+  oldRateMinor: number | null;
+  newRateMinor: number | null;
+  itemName: string | null;
+  itemKind: 'product' | 'service' | null;
+  message: string | null;
+}
+
+const priceOutcomeWarning = (details: CatalogPriceOutcomeWarning): string =>
+  `${CATALOG_PRICE_OUTCOME_PREFIX}${JSON.stringify(details)}`;
+
+function readPriceError(extensionJson: string | null | undefined): { text: string | null; error: string | null } {
+  if (!extensionJson) return { text: null, error: null };
+  try {
+    const parsed = JSON.parse(extensionJson) as Record<string, unknown>;
+    const text = parsed?.[AMP_PRICE_TEXT_EXTENSION_KEY];
+    const error = parsed?.[AMP_PRICE_ERROR_EXTENSION_KEY];
+    return { text: typeof text === 'string' ? text : null, error: typeof error === 'string' ? error : null };
+  } catch {
+    return { text: null, error: null };
+  }
+}
+
+/**
+ * One price for one (item, currency), written into the job's price book through
+ * the single catalog price writer (`appendAt`, insert-only). The item is found
+ * with `resolveCatalogItemKey`, the function the planner used, so preview and
+ * apply cannot disagree; an ambiguous or conflicting row fails instead of guessing.
+ */
+export class CatalogPriceMigrationApplier implements EntityApplier {
+  readonly entityType = 'catalog_prices' as const;
+  readonly targetEntityType = 'service_price';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpCatalogPriceRecord;
+    await context.requirePermission(trx, 'service', 'update');
+
+    const config = context.configuration.priceBook;
+    if (!config) throw new Error('No price book is configured for this job.');
+    const book = await getPriceBook(trx, context.tenant, config.priceBookId);
+    if (!book || (book.status !== 'draft' && book.status !== 'scheduled')) {
+      throw new Error('The price book for this job is no longer open for changes.');
+    }
+
+    const priceError = readPriceError(record.extension_json);
+    if (priceError.error === 'price_missing' && record.rate_minor == null) {
+      const db = tenantDb(trx, context.tenant);
+      const linkedEntityType = record.service_package_record_id
+        ? 'services'
+        : record.product_package_record_id
+          ? 'products'
+          : null;
+      const linkedPackageRecordId = record.service_package_record_id ?? record.product_package_record_id ?? null;
+
+      let itemId: string | null = null;
+      let itemName: string | null = record.name ?? null;
+      let itemKind: 'product' | 'service' | null = record.item_kind
+        ?? (linkedEntityType === 'services' ? 'service' : linkedEntityType === 'products' ? 'product' : null);
+      let createdInThisJob = false;
+
+      if (linkedEntityType && linkedPackageRecordId) {
+        itemId = await context.resolveReference(trx, linkedEntityType, linkedPackageRecordId);
+        if (itemId) {
+          const itemRow = await db.table('service_catalog')
+            .where({ service_id: itemId })
+            .first('service_name', 'item_kind');
+          if (itemRow) {
+            itemName = itemRow.service_name ?? itemName;
+            itemKind = itemRow.item_kind === 'product' || itemRow.item_kind === 'service'
+              ? itemRow.item_kind
+              : itemKind;
+          }
+          const createdOutcome = await db.table('migration_record_outcomes as outcome')
+            .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+            .where({
+              'outcome.migration_job_id': context.migrationJobId,
+              'outcome.tenant': context.tenant,
+              'staged.tenant': context.tenant,
+              'staged.entity_type': linkedEntityType,
+              'staged.package_record_id': linkedPackageRecordId,
+              'outcome.action': 'created',
+              'outcome.target_entity_id': itemId,
+            })
+            .first('outcome.target_entity_id');
+          createdInThisJob = Boolean(createdOutcome);
+        }
+      }
+
+      if (!itemId) {
+        const key: CatalogItemKeyRow = {
+          itemRef: record.item_ref, itemKind: record.item_kind, sku: record.sku,
+          name: record.name, serviceTypeName: record.service_type_name,
+        };
+        const resolution = resolveCatalogItemKey(key, await loadCatalogIndex(trx, context.tenant, [key]), { allowCreate: true });
+        if (resolution.outcome === 'matched') {
+          itemId = resolution.item.serviceId;
+          itemName = resolution.item.name;
+          itemKind = resolution.item.itemKind;
+        } else if (resolution.outcome === 'ambiguous') {
+          throw new Error(`More than one item matches: ${resolution.candidates.map(describeCatalogCandidate).join('; ')}. Add an Item ref to the file to pick one.`);
+        } else if (resolution.outcome === 'conflict' || resolution.outcome === 'unmatched') {
+          throw new Error(resolution.reason);
+        }
+      }
+
+      if (!itemId) throw new Error('The item-only row could not be matched or created.');
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: itemId,
+        matchedExisting: !createdInThisJob,
+        warnings: [priceOutcomeWarning({
+          outcome: 'unchanged',
+          currency: null,
+          oldRateMinor: null,
+          newRateMinor: null,
+          itemName,
+          itemKind,
+          message: createdInThisJob ? 'Item created; no price written.' : 'Item matched; no price written.',
+        })],
+      };
+    }
+    if (priceError.error || record.rate_minor === null || record.rate_minor === undefined) {
+      throw new Error(`The price "${priceError.text ?? ''}" could not be read (${priceError.error ?? 'missing'}).`);
+    }
+    const jobCurrency = config.currency || (await resolveConfiguredTenantCurrency(trx, context.tenant));
+    const currency = record.currency || jobCurrency;
+    if (!currency || !isSupportedCurrency(currency)) throw new Error('The price has no usable currency.');
+    const rate = record.rate_minor;
+
+    const key: CatalogItemKeyRow = {
+      itemRef: record.item_ref,
+      itemKind: record.item_kind,
+      sku: record.sku,
+      name: record.name,
+      serviceTypeName: record.service_type_name,
+    };
+    const index = await loadCatalogIndex(trx, context.tenant, [key]);
+    const resolution = resolveCatalogItemKey(key, index, { allowCreate: true });
+
+    let serviceId: string;
+    let itemName: string | null = record.name ?? null;
+    let itemKind: 'product' | 'service' | null = record.item_kind ?? null;
+    if (resolution.outcome === 'matched') {
+      serviceId = resolution.item.serviceId;
+      itemName = resolution.item.name;
+      itemKind = resolution.item.itemKind;
+    } else if (resolution.outcome === 'create') {
+      // The item was created earlier in this run; its identity mapping names it.
+      const linked = record.service_package_record_id
+        ? await context.resolveReference(trx, 'services', record.service_package_record_id)
+        : record.product_package_record_id
+          ? await context.resolveReference(trx, 'products', record.product_package_record_id)
+          : null;
+      if (!linked) throw new Error('The item this price belongs to has not been created.');
+      serviceId = linked;
+      itemKind = resolution.kind;
+    } else if (resolution.outcome === 'ambiguous') {
+      throw new Error(
+        `More than one item matches: ${resolution.candidates.map(describeCatalogCandidate).join('; ')}. Add an Item ref to the file to pick one.`,
+      );
+    } else {
+      throw new Error(resolution.outcome === 'unmatched' ? resolution.reason : resolution.reason);
+    }
+
+    const db = tenantDb(trx, context.tenant);
+    const effective = book.effective_date;
+    const inEffect = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
+      .where({ service_id: serviceId, currency_code: currency })
+      .where('effective_date', '<=', effective)
+      .orderBy('effective_date', 'desc')
+      .first();
+    const atDate = inEffect && (toCalendarDate(inEffect.effective_date) ?? String(inEffect.effective_date).slice(0, 10)) === effective
+      ? inEffect
+      : null;
+    const oldRate = inEffect && !inEffect.is_retired ? Number(inEffect.rate) : null;
+    const today = todayCalendarDate();
+
+    // A different file for the same date may revise a row nobody has been billed at;
+    // once the row is in effect it is history and the planner's code is repeated here.
+    if (atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) !== rate && effective <= today) {
+      throw new Error(`${CATALOG_PRICE_ALREADY_EFFECTIVE}: This price book row is already in effect; use a new price book with a later date.`);
+    }
+    if (atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) !== rate) {
+      await db.table('catalog_price_book_staged_prices').insert({
+        tenant: context.tenant,
+        migration_job_id: context.migrationJobId,
+        price_book_id: book.price_book_id,
+        price_id: atDate.price_id,
+        service_id: serviceId,
+        currency_code: currency,
+        rate,
+        effective_date: effective,
+        primary_currency_code: jobCurrency,
+        created_by: context.actorUserId,
+      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
+        price_id: atDate.price_id, rate, effective_date: effective, primary_currency_code: jobCurrency,
+        created_by: context.actorUserId, created_at: trx.fn.now(),
+      });
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: atDate.price_id,
+        warnings: [priceOutcomeWarning({ outcome: 'updated', currency, oldRateMinor: Number(atDate.rate), newRateMinor: rate, itemName, itemKind, message: 'Revised before the price book takes effect.' })],
+      };
+    }
+    const already = Boolean(atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) === rate);
+    const priceId = atDate?.price_id ?? randomUUID();
+    if (!already) {
+      await db.table('catalog_price_book_staged_prices').insert({
+        tenant: context.tenant,
+        migration_job_id: context.migrationJobId,
+        price_book_id: book.price_book_id,
+        price_id: priceId,
+        service_id: serviceId,
+        currency_code: currency,
+        rate,
+        effective_date: effective,
+        primary_currency_code: jobCurrency,
+        created_by: context.actorUserId,
+      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
+        price_id: priceId, rate, effective_date: effective, primary_currency_code: jobCurrency,
+        created_by: context.actorUserId, created_at: trx.fn.now(),
+      });
+    }
+    const outcome = already || oldRate === rate ? 'unchanged' : oldRate === null ? 'created' : 'updated';
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: priceId,
+      matchedExisting: already,
+      warnings: [priceOutcomeWarning({
+        outcome, currency, oldRateMinor: oldRate, newRateMinor: rate, itemName, itemKind,
+        message: already ? 'Already applied.' : null,
+      })],
     };
   }
 }
@@ -1563,5 +1908,7 @@ export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   ticket_comments: new TicketCommentMigrationApplier(),
   assets: new AssetMigrationApplier(),
   products: new ProductMigrationApplier(),
+  services: new ServiceMigrationApplier(),
+  catalog_prices: new CatalogPriceMigrationApplier(),
   vendor_products: new VendorProductMigrationApplier(),
 };

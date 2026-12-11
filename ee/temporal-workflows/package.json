@@ -5,7 +5,7 @@
   "main": "dist/ee/temporal-workflows/src/worker.js",
   "type": "module",
   "scripts": {
-    "build": "npm run build:ts && node scripts/copy-co-managed-package-runtime.mjs && npm run verify:email-build",
+    "build": "npm run build:ts && node scripts/copy-co-managed-package-runtime.mjs && npm run verify:email-build && npm run verify:migration-build",
     "build:ts": "NODE_OPTIONS=--max-old-space-size=8192 tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json -f && node scripts/verify-alias-rewrites.mjs",
     "verify:email-build": "node --import ./scripts/worker-email-build-loader.mjs ./scripts/verify-email-build.mjs && node ./scripts/verify-email-build-placeholder.mjs",
     "dev": "tsx watch src/worker.ts",
@@ -23,7 +23,8 @@
     "test:all": "npm run test:unit && npm run test:e2e",
     "docker:test:up": "docker-compose -f docker-compose.test.yml up -d",
     "docker:test:down": "docker-compose -f docker-compose.test.yml down --volumes",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "verify:migration-build": "node scripts/verify-migration-build.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

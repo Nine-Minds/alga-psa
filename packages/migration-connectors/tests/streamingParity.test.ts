@@ -30,7 +30,7 @@ describe('T013 streaming parity', () => {
       // exactly the same connector inputs to catch batching/identity drift.
       const spy = vi.spyOn(engine, 'appendEntityRows').mockImplementation(async (builder, inputs, namespace, diagnostics) => {
         const collected = [];
-        for (const input of inputs) {
+        for await (const input of inputs) {
           const rows = [];
           for await (const row of input.rows) rows.push(row);
           collected.push({ ...input, rows });

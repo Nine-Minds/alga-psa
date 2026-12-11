@@ -17,8 +17,9 @@
  * imports — is server/src/test/unit/packaging/eePackagesRelocationAudit.contract.test.ts.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { resolve, relative } from 'node:path';
+import { resolve, relative, dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
 
 const packageRoot = resolve(__dirname, '../../..');
 
@@ -63,6 +64,49 @@ describe('migration_prepare portability', () => {
         expect(specifier, `${file} imports ${specifier}`).not.toContain('server/src');
       }
     }
+  });
+
+  it('keeps the transitive price-book runtime free of Next and server actions', () => {
+    const repoRoot = resolve(packageRoot, '../..');
+    const configPath = resolve(repoRoot, 'ee/temporal-workflows/tsconfig.json');
+    const config = ts.readConfigFile(configPath, ts.sys.readFile);
+    const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, dirname(configPath));
+    const seen = new Set<string>();
+    const visit = (file: string) => {
+      if (seen.has(file) || file.endsWith('.d.ts') || file.includes('/node_modules/')) return;
+      seen.add(file);
+      const source = readFileSync(file, 'utf8');
+      expect(source, file).not.toMatch(/^\s*['"]use server['"]/m);
+      expect(relative(repoRoot, file), file).not.toMatch(/(?:^|\/)server\/src\//);
+      const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+      const check = (specifier: string) => {
+        expect(specifier, `${file} imports ${specifier}`).not.toMatch(/^(?:next(?:\/|$)|server-only$)/);
+        const dependency = ts.resolveModuleName(specifier, file, options, ts.sys).resolvedModule;
+        if (dependency) visit(dependency.resolvedFileName);
+      };
+      const walk = (node: ts.Node) => {
+        if (ts.isImportDeclaration(node)) {
+          const clause = node.importClause;
+          const bindings = clause?.namedBindings;
+          const onlyTypes = clause?.isTypeOnly || (!clause?.name && bindings && ts.isNamedImports(bindings)
+            && bindings.elements.every(element => element.isTypeOnly));
+          if (!onlyTypes && ts.isStringLiteral(node.moduleSpecifier)) check(node.moduleSpecifier.text);
+        } else if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+          const onlyTypes = node.exportClause && ts.isNamedExports(node.exportClause)
+            && node.exportClause.elements.every(element => element.isTypeOnly);
+          if (!onlyTypes) check(node.moduleSpecifier.text);
+        } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+          && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) check(node.arguments[0].text);
+        ts.forEachChild(node, walk);
+      };
+      walk(ast);
+    };
+    for (const entry of ['catalogPricePlan', 'priceBookJobIdentity', 'MigrationReportService', 'apply/MigrationDomainApplier', 'apply/entityAppliers']) {
+      visit(resolve(packageRoot, `src/lib/migrations/${entry}.ts`));
+    }
+    expect([...seen].some(file => file.endsWith('/billing/src/lib/catalog/priceBooks.ts'))).toBe(true);
+    expect([...seen].some(file => file.endsWith('/billing/src/lib/catalog/serviceCatalogCore.ts'))).toBe(true);
+    expect([...seen].some(file => file.endsWith('/db/src/lib/getUserWithRolesCore.ts'))).toBe(true);
   });
 
   it('reaches outside the package only for workspace packages and Node builtins', () => {

@@ -96,7 +96,7 @@ export class MigrationStager {
           throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
         }
 
-        const workspace = AMP_WORKSPACE_TABLES.some(entity => (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
+        const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {
           throw new Error('Full workspace AMP import requires a fresh installation target with all safety policies');
         }
@@ -122,7 +122,7 @@ export class MigrationStager {
         }
         const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
-          if (!presentTables.includes(entityType) || (!validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType))) {
+          if (!presentTables.includes(entityType) || (entityType !== 'services' && !validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType))) {
             continue;
           }
           let staged = 0;

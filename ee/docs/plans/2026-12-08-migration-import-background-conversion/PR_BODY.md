@@ -11,13 +11,15 @@ application login and password secret.
 
 ## Deploy notes
 
-- **Before release**, configure `DB_HOST_ADMIN` and `DB_PORT_ADMIN` in the hosted
-  temporal-worker values in **`nm-kube-config/temporal-worker`**, outside this
-  repository (Helm: `db.adminHost` and `db.adminPort`). Otherwise **every hosted
-  import fails at Apply** with `MIGRATION_DIRECT_DATABASE_REQUIRED`. Use a direct
-  PostgreSQL endpoint accessible with the worker's application credentials,
-  never a transaction-pooling endpoint. The hosted values must also retain
-  `STORAGE_DEFAULT_PROVIDER=s3`, `EDITION=enterprise` and the server's S3 settings.
+- **Before release**, set `DB_HOST_ADMIN` and `DB_PORT_ADMIN` as environment
+  entries under `extraEnv` in **`nm-kube-config/temporal-worker/hosted.values.yaml`**.
+  One hosted deploy workflow uses the chart in `nm-kube-config`, which ignores
+  `db.adminHost` and `db.adminPort`. Hosted StackGres port **5432 is PgBouncer in
+  transaction mode**; **5433 is direct PostgreSQL**. Use the direct service host
+  and port 5433 with the worker's application credentials. Otherwise every
+  hosted import fails at Apply with `MIGRATION_DIRECT_DATABASE_REQUIRED`.
+  Retain `STORAGE_DEFAULT_PROVIDER=s3`, `EDITION=enterprise` and server S3 settings.
+- **Deploy the worker before the web app.**
 - **Drain in-flight phase 1 preparations before upgrading.** The removed
   `migration_stage` handler cannot consume old queued staging deliveries. An
   inspecting job without a prepare retry will eventually fail as
@@ -29,10 +31,18 @@ application login and password secret.
 
 ## Validation
 
-The direct-database and shared-tenant-secrets Helm suites pass: 17 tests across
-two files. `git diff --check` passes. See SCRATCHPAD.md for the commands and
-retained phase 2 evidence.
-UI cancellation remains **NOT VERIFIED - missing browser-stage execution**;
-the pipeline owns the remaining Applying → Cancelled scenario and the check
-that applied counts stop. Large upload, conversion, findings total and preflight
-browser scenarios already passed per the operator ledger and were not repeated.
+Merge verification: SDK 70 tests, connectors 111 tests, CLI 25 tests, server
+migration unit/relocation suites 613 tests, portability 5 tests, native worker
+registration/direct-database contracts 18 tests, and all 70 incoming price-book
+DB scenarios pass. The DB scenarios include native Temporal publication,
+stale-review failure, cancellation and interrupted-apply recovery. Migration
+package/jobs typechecks and the full worker build pass; 669 emitted modules
+pass the Next/server-action boundary check and six migration entry points load
+in plain Node. The private mc3 database was removed. See SCRATCHPAD.md for
+commands, skipped opt-in checks and retained phase 2 evidence.
+
+The operator verified UI cancellation on c55fdb4ae0: a 100,000-comment import
+cancelled within 0.5 seconds at 14,650 comments; counts stayed fixed for 25 seconds,
+and 14,668 identity mappings equalled 14,668 applied records. Large upload,
+conversion, findings total, preflight and apply also passed in prior browser
+checks. These scenarios were not repeated for the merge.

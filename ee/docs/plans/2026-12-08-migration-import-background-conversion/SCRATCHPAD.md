@@ -1626,3 +1626,156 @@ pipeline.log: T018 stores/stages beyond former size and row caps passed
 pipeline-corrected.log: interrupted ledger resume and native apply passed
 native namespace=amp-native-mc3-7e47cb6b; taskQueue=alga-jobs
 ```
+
+## 2026-12-10 — merge origin/main (112 commits)
+
+Merged `origin/main` at `0a9702352e` into the plan branch. This is the requested
+merge follow-up, not a reimplementation of the four completed clusters.
+Reviewed main's delta since `755920694c` for every relocated migration module,
+including non-conflicting files. The merge commit lists every old path and its
+ported change or absence of a main delta; the full audit is retained locally in
+`.verification-mc3/main-merge/relocation-audit.txt`.
+
+- Ported catalog planning, service-match counts, reservation/version checks and
+  blocked-product filtering into the paged package planner. Ported service
+  staging, configuration/report types, actor permissions, service/catalog-price
+  appliers, immutable book identity, reviewed-publication checks and atomic
+  publication into the native jobs graph. Server files remain barrels.
+- Relocated the merged MigrationReportService and main's new catalogPricePlan
+  and priceBookJobIdentity into jobs. Reconciliation/enrichment, history,
+  ledger, apply lock, workspace mappings and the other moved modules have no
+  main delta; their existing native implementations remain.
+- CSV price books discover their bounded synthetic header union in one pass,
+  then replay one source row at a time for products/services/prices. The shared
+  engine appends <=500 rows, uses SQLite identities/reference rewrites, and
+  counts all diagnostics while sampling 500. This preserves the collecting
+  expansion's record/identity/hash/order semantics. Inspection and inferred
+  mappings also stream CSV. XLSX/JSON remain whole-file under FR17.
+- Main's two price-book interruption tests exposed a missing between-row
+  cancellation checkpoint in the initial merge. Ported it for price-book jobs;
+  ordinary AMP jobs keep the verified batch checkpoints and interruption logic.
+  Main's price-book test cases are unchanged; their historical event-bus helper
+  now delegates to the native Temporal helper and asserts no server execution.
+- Extracted unchanged getUserWithRoles functions into a database core, keeping
+  the original action wrapper. The new transitive portability test and emitted
+  worker check reject use-server directives, Next/server-only dependencies and
+  server-tree code. Build and both Docker runtime stages import the actual
+  price-book planner/appliers/reports/identity resolver and migration handlers.
+- Corrected architecture/PR deploy notes: DB_HOST_ADMIN and DB_PORT_ADMIN belong
+  under extraEnv in nm-kube-config/temporal-worker/hosted.values.yaml. One hosted
+  workflow uses the external chart, which ignores db.adminHost/db.adminPort.
+  StackGres 5432 is transaction-mode PgBouncer; 5433 is direct. Deploy the worker
+  before the web app. These are instructions for the operator, not deployments.
+
+Fresh validation logs are under `.verification-mc3/main-merge/`:
+
+```text
+migration SDK: 10 files / 70 tests passed (includes spec/conformance/limits)
+migration connectors: 13 files / 111 tests passed; 1 opt-in memory test skipped
+migration CLI: 2 files / 25 tests passed
+migration-spec, SDK, connectors, CLI and jobs typechecks: passed
+server migration unit suites + relocation audit: 105 files / 613 tests passed
+native apply/recovery/product/relocation focused rerun: 5 files / 75 passed
+migration portability contract: 5 passed (including transitive price-book graph)
+worker native registration + direct-database chart contracts: 18 passed
+worker full build: passed, including alias rewrites and email binding checks
+plain Node migration imports: 6 entries passed
+emitted runtime scan: 669 modules, no Next/server actions/server source
+```
+
+The migration-spec workspace has no standalone test script or tests directory;
+its typecheck and SDK conformance tests were run. The initial new streaming-test
+assertion mistakenly treated lexically sorted diagnostic IDs as numeric order;
+it now finds the truncation record by code. The initial connector typecheck
+needed `for await` in the retained parity harness after inputs became async
+iterable. Both fixes passed. Earlier failing runs remain in the logs, not
+counted as passes. The broad unit run preceded the price-book-only cancellation
+port; the focused native checks and worker build were rerun afterward.
+
+### Original approved-plan accounting (preserved through the merge)
+
+- C08.1 incremental builder and streaming hashes: already satisfied in SDK.
+- C08.2 streaming validation/SQL uniqueness/reference checks: already satisfied;
+  main's service/catalog-price checks were merged into that implementation.
+- C08.3 streamed CSV/batched rows/disk IDs/per-row transforms: preserved and
+  extended to price books in csv/priceBook.ts, convert.ts and engine.ts.
+- C08.4 stopgap removal: preserved; removed body-carrying routes stay removed.
+- C08.5 convert-stream benchmark: preserved, no new benchmark needed for merge.
+- C08.6 T013/T014: existing suites preserved; T013 passes, price-book parity and
+  batch/diagnostic/duplicate tests added. T014 opt-in large memory rerun skipped.
+- C08.7 slot memory evidence: retained, not rerun per this round's instructions.
+- C09.1 5M/entity, 20M/package and unchanged format size: preserved in limits.ts.
+- C09.2 500K export bound: preserved in workspaceExport.ts.
+- C09.3 AMP limit reference: already satisfied; merge keeps those documents.
+- C09.4 T017-T019: validator limit tests and export-bound unit checks pass;
+  existing storage DB test remains, large package rerun skipped this round.
+- C09.5 slot limits evidence: retained, not rerun per operator instructions.
+- C10.1 asset creation library: preserved; main has no change to extract.
+- C10.2 worker dependencies/paths: preserved; portability and build guards
+  extended to the price-book graph and database role-lookup core.
+- C10.3 stager/types relocation: ported main changes into jobs, retaining barrels.
+- C10.4 native prepare/staging/reclaim: unchanged; stage job remains removed.
+- C10.5 T021/prepare tests: existing coverage retained; server unit suite passes.
+- C10.6 native staging slot evidence: retained, fresh slot rerun skipped.
+- C11.1 native apply graph/CE caller paths: preserved and extended for main's
+  price-book appliers/report/planning/identity code.
+- C11.2 native activities/heartbeats/interruption retry: unchanged; contracts pass.
+- C11.3 workflow budget/reconciliation: unchanged; recovery unit checks pass.
+- C11.4 Docker guards/forwarding/relocation: expanded guards; checks pass.
+- C11.5 T015/lock/cancel: original implementation/tests retained; focused lock and
+  recovery checks pass; main's price-book cancellation semantics ported.
+- C11.6 SIGKILL/browser evidence: retained; no new kill or browser walkthrough.
+- Per-group docs/flags/commits: previous cluster commits remain; implemented
+  flags stay true, verification notes and PR_BODY/SCRATCHPAD updated in this merge.
+- Operator proposals: skipped, explicitly outside this worktree and unapproved.
+  No hosted/appliance changes, disk review, Mission Control fix or push.
+
+Retained evidence (not fresh execution), from a870fc4b06 and the operator ledger:
+
+```text
+C08 sourceBytes=198833519; peakHeapBytes=42232952; RSS=297246720
+legacy ERR_WORKER_OUT_OF_MEMORY at 768 MiB; fixture byte parity passed
+C09 >250 MiB / 500001 organizations stored and staged
+storage maximum=524288000; oversized artifact rejected; upload session HTTP 413
+C10/C11 handler -> executeJobHandler -> Activity.execute
+namespace=amp-verify-mc3; taskQueue=alga-jobs; no migration forwarding
+SIGKILL after one identity; heartbeat timeout; attempt 2, six identities, no duplicates
+c55fdb4ae0 operator browser: 100000-comment import cancelled within 0.5 seconds
+at 14650 comments; counts fixed for 25 seconds; 14668 mappings = applied records
+```
+
+Fresh large-upload/memory/SIGKILL/browser scenarios are **NOT VERIFIED - missing
+current-merge execution**, deliberately not repeated under the operator's
+instructions. The operator's completed cancellation scenario supersedes earlier
+"missing browser" notes. No browser was driven, no CI was watched, and no full
+repository suite was run.
+
+Final price-book DB verification:
+
+```text
+TEST_DB_PORT=5493 TEST_DB_NAME=amp_merge_mc3 TEST_DB_TEMPLATE_CLONE=0
+DB_HOST_ADMIN=127.0.0.1 DB_PORT_ADMIN=5493
+vitest run src/test/integration/ampMigrationPipeline.integration.test.ts
+  -t 'price book import' --coverage.enabled=false --maxWorkers=1
+Test Files 1 passed; Tests 70 passed / 43 deselected; duration 76.04 seconds
+pricebook-integration-verified.log:
+  interrupts same-day apply after one row, then discards safely: passed
+  re-preflights interrupted two-price Apply, publishes both exactly once: passed
+  preflights/publishes through Temporal worker: passed (1579 ms)
+  saves actionable stale-review error after worker dispatch: passed (2855 ms)
+```
+
+The first retry was accidentally launched before the checkpoint edit was
+applied (an edit used server/ as cwd); it therefore repeated the two failures.
+The final clean run above loaded the finished code and all 70 scenarios pass.
+The price-book tests from main are unchanged; only the shared execution helper
+was adapted to the already-native worker architecture. The 43 other pipeline
+scenarios were excluded by the test-name filter, not claimed as passes.
+
+The private container `amp-merge-pg-mc3` (pgvector/pgvector:pg16) and its
+`amp_merge_mc3` database were stopped/removed after testing. Its test-created
+Redis containers and Temporal environments were cleaned by their helper.
+TMPDIR pointed inside this worktree. No shared database, app origin, production
+service or operator environment was accessed. No external resources remain.
+`git diff --check` passes. Merge resolution is complete and ready for the
+requested merge commit; no push is performed.

@@ -363,7 +363,7 @@
       "FR17"
     ],
     "implemented": true,
-    "verificationNote": "Review F3: chunk-relative Papa quote errors now include all preceding raw records, including skipped blanks; delimiter detection still uses the original greedy-empty heuristic."
+    "verificationNote": "Review F3: chunk-relative Papa quote errors now include all preceding raw records, including skipped blanks; delimiter detection still uses the original greedy-empty heuristic. Main merge: price-book CSV expansion uses replayable streams, one-row expansion and a bounded header union; no whole-file CSV parse."
   },
   {
     "id": "F037",
@@ -373,7 +373,8 @@
     "prdRefs": [
       "FR18"
     ],
-    "implemented": true
+    "implemented": true,
+    "verificationNote": "Main merge: price-book rows use appendEntityRows with <=500-row SQLite batches and disk-backed duplicate/reference identities."
   },
   {
     "id": "F038",
@@ -384,7 +385,7 @@
       "FR18"
     ],
     "implemented": true,
-    "verificationNote": "Review F4: attachment owner counts use a primary-keyed temporary index; cycle detection uses a batched disk queue with indexed parent probes. Loader regression follow-up: SqliteRecordOrder uses an explicit field assignment compatible with Node strip-only loading; plain-Node source-loader ordering regression passes."
+    "verificationNote": "Review F4: attachment owner counts use a primary-keyed temporary index; cycle detection uses a batched disk queue with indexed parent probes. Loader regression follow-up: SqliteRecordOrder uses an explicit field assignment compatible with Node strip-only loading; plain-Node source-loader ordering regression passes. Main merge: catalog-price references use the existing indexed row-origin/reference rewrite; main price-book records retain original source IDs."
   },
   {
     "id": "F039",
@@ -405,7 +406,7 @@
       "FR19"
     ],
     "implemented": true,
-    "verificationNote": "Review F3/F5: three fixture parity cases pass; four multi-chunk quote-error cases match whole-parser positions; missing ZIP digest again emits the exact-index finding. Diagnostics reporting follow-up: CLI package check and benchmark use the true diagnosticCount; CLI reference documents the 500-item sample. Real CLI and benchmark regression packages with 600 findings pass."
+    "verificationNote": "Review F3/F5: three fixture parity cases pass; four multi-chunk quote-error cases match whole-parser positions; missing ZIP digest again emits the exact-index finding. Diagnostics reporting follow-up: CLI package check and benchmark use the true diagnosticCount; CLI reference documents the 500-item sample. Real CLI and benchmark regression packages with 600 findings pass. Main merge: existing connector fixtures and main priceBook.test.ts pass; priceBookStreaming.test.ts adds hash/record/diagnostic parity, batch/sample bounds and duplicate detection."
   },
   {
     "id": "F041",
@@ -427,7 +428,7 @@
       "FR20"
     ],
     "implemented": true,
-    "verificationNote": "Merge repair: reconciliation and reconciliationEnrichment relocated into jobs; jobs typecheck, Temporal build/alias validation and emitted prepare/apply/entity-applier imports passed. Server callers use re-export barrels."
+    "verificationNote": "Merge repair: reconciliation and reconciliationEnrichment relocated into jobs; jobs typecheck, Temporal build/alias validation and emitted prepare/apply/entity-applier imports passed. Server callers use re-export barrels. Main merge: price-book planning/report/identity modules live in jobs; transitive portability test and verify-migration-build.mjs reject Next/server actions. getUserWithRolesCore preserves the database helper independently of its action wrapper."
   },
   {
     "id": "F043",
@@ -438,7 +439,7 @@
       "FR21"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: self-reference ordering is disk-backed; apply and finalization payloads use 25-row pages, graph construction uses 500-row pages, and reference caching is capped at 1000 entries. Native registration and heartbeat policy unchanged. Merge repair preserves the batched dispatch/interruption path while passing planned reconciliation and enrichment metadata to native domain appliers."
+    "verificationNote": "Review F2: self-reference ordering is disk-backed; apply and finalization payloads use 25-row pages, graph construction uses 500-row pages, and reference caching is capped at 1000 entries. Native registration and heartbeat policy unchanged. Merge repair preserves the batched dispatch/interruption path while passing planned reconciliation and enrichment metadata to native domain appliers. Main merge: service/catalog-price appliers and atomic publication are ported into the native apply graph. Existing AMP interruption, ledger and batch checkpoints remain; price-book jobs retain main between-row cancellation."
   },
   {
     "id": "F044",
@@ -470,7 +471,7 @@
       "FR22"
     ],
     "implemented": true,
-    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing browser-stage execution. The merge-repair self-check could not launch Chromium: macOS sandbox denied MachPort registration before any page loaded. Deployment blocker follow-up: optional db.adminHost/db.adminPort render direct worker endpoints with no pooled fallback; appliance matches alga-core and its bootstrap application login/password secret. Standalone compose/Kubernetes and chart example/test values updated. Focused Helm/deployment suites: 17 passed. No appliance/hosted runtime or UI cancellation run in this configuration-only round."
+    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing browser-stage execution. The merge-repair self-check could not launch Chromium: macOS sandbox denied MachPort registration before any page loaded. Deployment blocker follow-up: optional db.adminHost/db.adminPort render direct worker endpoints with no pooled fallback; appliance matches alga-core and its bootstrap application login/password secret. Standalone compose/Kubernetes and chart example/test values updated. Focused Helm/deployment suites: 17 passed. No appliance/hosted runtime or UI cancellation run in this configuration-only round. Main merge: build and both Docker runtime stages check emitted price-book imports. Hosted instructions require DB_HOST_ADMIN/DB_PORT_ADMIN under extraEnv in nm-kube-config/temporal-worker/hosted.values.yaml (StackGres direct 5433, transaction pool 5432), worker before web app."
   },
   {
     "id": "F047",

@@ -10,6 +10,8 @@
  * billing lock and refuses any row that drifted since preview.
  */
 
+import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -98,6 +100,18 @@ function resolvePeriod(period?: RateReviewPeriod): RateReviewPeriod {
   return nextBillingPeriodBoundary(new Date());
 }
 
+function createPermitsClientChecker(clientScope: ClientScopeContext) {
+  const cached = new Map<string, boolean>();
+  return async (clientId: string | null): Promise<boolean> => {
+    if (!clientId) return true;
+    const existing = cached.get(clientId);
+    if (existing !== undefined) return existing;
+    const allowed = await clientScope.permits('client', clientId);
+    cached.set(clientId, allowed);
+    return allowed;
+  };
+}
+
 function classifyBundle(
   bundle: FixedLineRateInputBundle,
   period: RateReviewPeriod,
@@ -144,8 +158,16 @@ export const previewRateReclassification = withAuth(
 
     try {
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        const permitsClient = createPermitsClientChecker(clientScope);
         const lineIds = await loadUnreviewedLineIds(trx, tenant);
-        const bundles = await loadFixedLineRateInputs(trx, tenant, lineIds);
+        const loadedBundles = await loadFixedLineRateInputs(trx, tenant, lineIds);
+        const bundles = new Map<string, FixedLineRateInputBundle>();
+        for (const [id, bundle] of loadedBundles) {
+          if (await permitsClient(bundle.clientId)) {
+            bundles.set(id, bundle);
+          }
+        }
 
         const allServiceIds = [
           ...new Set([...bundles.values()].flatMap((bundle) => bundle.serviceIds)),
@@ -231,6 +253,8 @@ export const applyRateReclassification = withAuth(
         // Serialize against other billing mutations for this tenant, then
         // re-run the comparison so a row that changed since preview is refused.
         await lockTenantBilling(trx, tenant);
+        const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        const permitsClient = createPermitsClientChecker(clientScope);
 
         const lineIds = [...new Set(decisions.map((d) => d.contractLineId))];
         const bundles = await loadFixedLineRateInputs(trx, tenant, lineIds);
@@ -244,6 +268,14 @@ export const applyRateReclassification = withAuth(
             refused.push({
               ...decision,
               reason: 'Contract line not found or is a template.',
+              skipReason: null,
+            });
+            continue;
+          }
+          if (!(await permitsClient(bundle.clientId))) {
+            refused.push({
+              ...decision,
+              reason: 'Permission denied for this client.',
               skipReason: null,
             });
             continue;
@@ -320,12 +352,20 @@ export const previewContractLineRateReset = withAuth(
 
     try {
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        const permitsClient = createPermitsClientChecker(clientScope);
         const bundles = await loadFixedLineRateInputs(trx, tenant, [contractLineId]);
         const bundle = bundles.get(contractLineId);
         if (!bundle) {
           return actionError(
             'Contract line not found or is a template.',
             'msp/billing:errors.rateReview.previewFailed',
+          );
+        }
+        if (!(await permitsClient(bundle.clientId))) {
+          return permissionError(
+            'Permission denied: Cannot inspect contract rates',
+            'msp/billing:errors.permissions.billingRead',
           );
         }
 
@@ -388,6 +428,8 @@ export const resetContractLineRateToStandard = withAuth(
     try {
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
         await lockTenantBilling(trx, tenant);
+        const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        const permitsClient = createPermitsClientChecker(clientScope);
 
         const bundles = await loadFixedLineRateInputs(trx, tenant, [contractLineId]);
         const bundle = bundles.get(contractLineId);
@@ -399,6 +441,19 @@ export const resetContractLineRateToStandard = withAuth(
                 contractLineId,
                 target: 'inherited' as const,
                 reason: 'Contract line not found or is a template.',
+                skipReason: null,
+              },
+            ],
+          };
+        }
+        if (!(await permitsClient(bundle.clientId))) {
+          return {
+            applied: [],
+            refused: [
+              {
+                contractLineId,
+                target: 'inherited' as const,
+                reason: 'Permission denied for this client.',
                 skipReason: null,
               },
             ],

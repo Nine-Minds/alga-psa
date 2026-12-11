@@ -4,6 +4,8 @@ import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   AMP_ENTITY_REFERENCES,
   AMP_LIMITS,
+  AMP_PRICE_ERROR_EXTENSION_KEY,
+  AMP_PRICE_TEXT_EXTENSION_KEY,
   AMP_TABLE_COLUMNS,
   type AmpEntityType,
   type AmpRecord,
@@ -84,12 +86,15 @@ const DERIVED_COLUMNS = ['package_record_id', 'external_identifier_namespace', '
 export const FULL_NAME_COLUMN = 'full_name';
 export const CLIENT_NAME_COLUMN = 'client_name';
 const SPECIAL_MAPPING_TARGETS: ReadonlySet<string> = new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]);
+/** Price book producers carry an unreadable price's text and reason into `extension_json` (catalog_prices only). */
+const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY]);
 
 /** Money column -> the currency column that supplies its minor-unit exponent. */
 export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {
   price_minor: 'price_currency',
   cost_minor: 'cost_currency',
   unit_cost_minor: 'cost_currency',
+  rate_minor: 'currency',
 };
 /**
  * A sheet with one generic `Currency` column maps it to `price_currency`; cost
@@ -97,7 +102,7 @@ export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {
  * never read or stored under the tenant currency when the sheet declared one.
  */
 const CURRENCY_FALLBACK: Readonly<Record<string, string>> = { cost_currency: 'price_currency' };
-const CURRENCY_COLUMNS: ReadonlySet<string> = new Set(['price_currency', 'cost_currency']);
+const CURRENCY_COLUMNS: ReadonlySet<string> = new Set(['price_currency', 'cost_currency', 'currency']);
 const FLAG_COLUMNS: ReadonlySet<string> = new Set(['is_internal', 'is_active', 'is_preferred']);
 const MAX_LEAD_TIME_DAYS = 3650;
 
@@ -126,6 +131,8 @@ const REQUIRED_TEXT_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> =
   ticket_comments: ['body'],
   assets: ['name'],
   products: ['name'],
+  services: ['name'],
+  catalog_prices: [],
   vendor_products: ['vendor_name'],
 };
 
@@ -135,6 +142,8 @@ const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>>
   // A price-list row must say which product it prices: either a product
   // record from the same package or a SKU matched against the tenant catalog.
   vendor_products: ['product_package_record_id', 'product_sku'],
+  // Catalog price rows without an item key are retained so the price-book
+  // planner can report their original source row alongside actionable rows.
 };
 
 interface BuiltRecord {
@@ -144,10 +153,23 @@ interface BuiltRecord {
 }
 
 function requiredColumns(entityType: AmpEntityType): string[] {
+  // Catalog price rows may reach the price-book planner without an item key;
+  // it reports the source-row error there instead of dropping it in conversion.
+  if (entityType === 'catalog_prices') return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? [])];
   const references = AMP_ENTITY_REFERENCES[entityType]
     .filter((reference) => reference.required)
     .map((reference) => reference.column);
   return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? []), ...references];
+}
+
+/** Cut a string to at most `maxBytes` of UTF-8 without splitting a character. */
+function truncateUtf8(value: string, maxBytes: number): string {
+  const bytes = Buffer.from(value, 'utf8');
+  if (bytes.length <= maxBytes) return value;
+  let end = maxBytes;
+  // Step back off continuation bytes so the cut lands on a character boundary.
+  while (end > 0 && (bytes[end] & 0xc0) === 0x80) end -= 1;
+  return bytes.subarray(0, end).toString('utf8');
 }
 
 function isEmptyValue(value: unknown): boolean {
@@ -246,6 +268,12 @@ function validateMapping(input: Omit<EntityRowsInput, 'rows'>): void {
       throw new Error(
         `${label}: mapping target "${target}" is derived by the converter and cannot be mapped from source column "${header}".`
       );
+    }
+    if (PRICE_EXTENSION_TARGETS.has(target)) {
+      if (entityType !== 'catalog_prices') {
+        throw new Error(`${label}: mapping target "${target}" is only valid for catalog_prices.`);
+      }
+      continue;
     }
     if (SPECIAL_MAPPING_TARGETS.has(target)) {
       if (entityType !== 'contacts') {
@@ -465,6 +493,10 @@ function createRowConsumer(
           carriedClientName = value;
           continue;
         }
+        if (PRICE_EXTENSION_TARGETS.has(target)) {
+          leftover.set(target, value);
+          continue;
+        }
         const transformed = input.transformValue
           ? input.transformValue(target, value, warn)
           : value;
@@ -571,6 +603,21 @@ function createRowConsumer(
         leftover.set(AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, carriedClientName);
       }
 
+      // The validator refuses the whole package over one oversized text; shorten it and say so.
+      for (const [column, value] of Object.entries(record)) {
+        if (typeof value !== 'string' || column.endsWith('_id')) continue;
+        const shortened = truncateUtf8(value, AMP_LIMITS.textBytes);
+        if (shortened !== value) {
+          record[column] = shortened;
+          diagnosticColumn = column;
+          warn(
+            'CSV_TEXT_TRUNCATED',
+            `"${column}" is ${Buffer.byteLength(value, 'utf8')} bytes, over the ${AMP_LIMITS.textBytes}-byte text limit; it was shortened.`,
+            { bytes: Buffer.byteLength(value, 'utf8'), limit: AMP_LIMITS.textBytes }
+          );
+        }
+      }
+
       let sourceRecordId = record.source_record_id;
       if (typeof sourceRecordId !== 'string' || sourceRecordId.length === 0) {
         sourceRecordId = `row-${sourceRow}`;
@@ -605,7 +652,7 @@ function createRowConsumer(
       record.external_identifier_namespace = namespace;
 
       for (const [header, value] of leftover) {
-        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || input.extensionColumns?.includes(header)) continue;
+        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(header) || input.extensionColumns?.includes(header)) continue;
         const valueJson = JSON.stringify(value);
         if (Buffer.byteLength(valueJson, 'utf8') > AMP_LIMITS.extensionJsonBytes) {
           warn('CSV_CUSTOM_FIELD_TOO_LARGE', `unmapped column "${header}" exceeds the ${AMP_LIMITS.extensionJsonBytes}-byte custom field value limit and was dropped.`);
@@ -619,7 +666,7 @@ function createRowConsumer(
           value_json: valueJson,
         });
       }
-      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || input.extensionColumns?.includes(key)));
+      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(key) || input.extensionColumns?.includes(key)));
       if (assumedCurrency !== undefined) {
         extensionValues.set(AMP_ASSUMED_CURRENCY_EXTENSION_KEY, assumedCurrency);
       }
@@ -658,7 +705,7 @@ export type StreamingEntityRowsInput = Omit<EntityRowsInput, 'rows'> & {
 
 /** Only the current batch lives in JS; identity/origin lookups live on disk. */
 export async function appendEntityRows(
-  builder: AmpPackageBuilder, inputs: StreamingEntityRowsInput[], namespace: string,
+  builder: AmpPackageBuilder, inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>, namespace: string,
   diagnostics: CsvConversionDiagnostic[],
 ): Promise<Record<string, number>> {
   const db = builder.stagingDatabase;
@@ -670,7 +717,7 @@ export async function appendEntityRows(
   const skipInsert = db.prepare('INSERT OR IGNORE INTO skipped_ids (entity, id) VALUES (?, ?)');
   let customFieldId = 0;
   const rowCounts: Record<string, number> = {};
-  for (const input of inputs) {
+  for await (const input of inputs) {
     const table = input.entityType;
     rowCounts[table] ??= 0;
     let batch: Record<string, unknown>[] = [], custom: Record<string, unknown>[] = [];

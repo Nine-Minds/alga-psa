@@ -43,6 +43,7 @@ export async function createTestTenant(
   const testId = uuidv4().slice(0, 8);
   
   const tenantInput: TenantCreationInput = {
+    tenantId: options.tenantId,
     tenantName: options.tenantName || `Test Tenant ${testId}`,
     adminUser: {
       firstName: options.adminUser?.firstName || 'Test',

@@ -5,7 +5,8 @@
     "quoting": "Devis",
     "tax": "Impôt",
     "payments": "Paiements",
-    "costRates": "Taux de coût"
+    "costRates": "Taux de coût",
+    "priceBooks": "Listes de prix"
   },
   "general": {
     "currency": {
@@ -937,7 +938,12 @@
       "deactivate": "Échec de la désactivation du service"
     },
     "emptySearch": "Aucun service ne correspond à votre recherche.",
-    "clearFilters": "Effacer les filtres"
+    "clearFilters": "Effacer les filtres",
+    "removePrices": {
+      "title": "Retirer les prix actuels",
+      "message": "Cette opération retire {{retired}} ligne(s) de prix actuelle(s), conserve {{history}} ancienne(s) ligne(s) historique(s), supprime {{cleared}} ligne(s) de prix future(s) ordinaire(s) et préserve {{bookRows}} ligne(s) future(s) de livre de prix publié{{books}}.",
+      "confirm": "Supprimer les prix"
+    }
   },
   "products": {
     "title": "Produits",
@@ -1849,6 +1855,235 @@
       "exact": "Correspondance exacte",
       "differs": "Diffère du catalogue",
       "needsDecision": "Décision requise"
+    }
+  },
+  "priceBooks": {
+    "actions": {
+      "discard": "Abandonner",
+      "download": "Télécharger",
+      "makeActiveAgain": "Réactiver",
+      "menu": "Actions de la liste de prix",
+      "newFromCsv": "Nouvelle liste de prix depuis un CSV",
+      "withdraw": "Retirer",
+      "importReport": "Afficher le rapport d’importation",
+      "importRevisionReport": "Afficher le rapport d’importation (révision {{revision}})"
+    },
+    "columns": {
+      "appliedAt": "Appliquée",
+      "appliedBy": "Appliquée par",
+      "currencies": "Devises",
+      "effectiveDate": "Date d'effet",
+      "items": "Articles",
+      "name": "Nom",
+      "status": "Statut"
+    },
+    "confirm": {
+      "discardMessage": "Abandonner le brouillon « {{name}} » ?",
+      "discardTitle": "Abandonner le brouillon",
+      "withdrawMessage": "Retirer « {{name}} » ? Ses prix ne sont pas encore entrés en vigueur et seront supprimés.",
+      "withdrawTitle": "Retirer la liste de prix"
+    },
+    "description": "Une liste de prix est un ensemble de prix du catalogue, nommé et daté. La liste active est la plus récente dont la date est arrivée.",
+    "errors": {
+      "discardFailed": "Impossible d'abandonner la liste de prix.",
+      "makeActiveFailed": "Impossible de créer la liste de prix.",
+      "notApplied": "Seule une liste de prix appliquée peut être réactivée.",
+      "notEnabled": "Les listes de prix ne sont pas activées pour ce compte.",
+      "notFound": "Liste de prix introuvable.",
+      "permissionDenied": "Vous n'avez pas l'autorisation d'effectuer cette action.",
+      "withdrawFailed": "Impossible de retirer la liste de prix."
+    },
+    "import": {
+      "apply": "Appliquer la liste de prix",
+      "applying": "Application de la liste de prix…",
+      "back": "Retour",
+      "cancel": "Annuler",
+      "config": {
+        "billingMethod": "Mode de facturation des nouveaux services",
+        "method": {
+          "fixed": "Forfaitaire",
+          "hourly": "Horaire",
+          "usage": "À l'usage"
+        },
+        "save": "Actualiser l'aperçu",
+        "serviceType": "Type de service pour les nouveaux articles",
+        "serviceTypePlaceholder": "Sélectionnez un type de service",
+        "required": "Certaines lignes créent de nouveaux articles. Choisissez ci-dessous un type de service (et un mode de facturation pour les nouveaux services), puis sélectionnez Actualiser l'aperçu."
+      },
+      "errors": {
+        "slow": "L'importation est toujours en cours. Consultez la liste de prix dans un instant.",
+        "unreadable": "Impossible de lire ce fichier. Vérifiez qu'il s'agit d'un fichier CSV ou XLSX avec une ligne d'en-tête.",
+        "applyFailed": "La demande n’a pas renvoyé de statut final. L’importation a peut-être été enregistrée. Utilisez « Vérifier le statut de l’importation enregistrée » pour rouvrir cette tâche et consulter son résultat persisté.",
+        "recoveryState": "Statut de la tâche enregistrée : {{jobState}} ; statut du tarif : {{bookStatus}}. Reprenez l’importation enregistrée lorsque vous êtes prêt.",
+        "recoveryPending": "L’importation enregistrée est toujours en attente ou en cours. Vérifiez à nouveau son statut dans un instant.",
+        "recoveryUnavailable": "Impossible de joindre le statut de l’importation enregistrée. Réessayez bientôt ; ne téléversez pas le même fichier comme nouveau tarif."
+      },
+      "impact": {
+        "columns": {
+          "client": "Client",
+          "contract": "Contrat",
+          "line": "Ligne",
+          "rate": "Tarif",
+          "basis": "Base tarifaire",
+          "period": "Période de service"
+        },
+        "custom": "Conserver le prix personnalisé",
+        "excluded": "Exclu",
+        "monthly": "Variation du revenu mensuel ({{currency}}) : {{amount}}",
+        "title": "Impact sur les contrats",
+        "unreviewed": "Pas encore vérifié",
+        "willChange": "Sera modifié"
+      },
+      "kind": {
+        "product": "Produit",
+        "service": "Service"
+      },
+      "map": {
+        "help": "Vérifiez ce que contient chaque colonne. Les colonnes réglées sur « Ignorer » ne sont pas importées.",
+        "ignore": "Ignorer",
+        "mapsTo": "Correspond à",
+        "preview": "Aperçu",
+        "required": "Associez une colonne de prix et au moins l'une des colonnes SKU, nom ou référence d'article.",
+        "sampleValues": "Exemples de valeurs",
+        "sourceColumn": "Colonne du fichier"
+      },
+      "next": "Suivant",
+      "outcome": {
+        "ambiguous": "Ambigu",
+        "conflict": "Conflit",
+        "create": "Créer",
+        "invalid": "Non valide",
+        "unchanged": "Inchangé",
+        "unmatched": "Sans correspondance",
+        "update": "Mettre à jour"
+      },
+      "preview": {
+        "allOutcomes": "Tous les résultats",
+        "blocked": "{{count}} lignes ne seront pas importées. Corrigez le fichier et téléversez-le à nouveau, ou appliquez le reste.",
+        "columns": {
+          "change": "Variation",
+          "currency": "Devise",
+          "current": "Prix actuel",
+          "item": "Article",
+          "kind": "Type",
+          "new": "Nouveau prix",
+          "outcome": "Résultat",
+          "row": "Ligne",
+          "itemAction": "Action sur l’article"
+        },
+        "noWrites": "Ceci est un aperçu. Rien n'a encore été écrit dans le catalogue."
+      },
+      "result": {
+        "blocked": "Non importé",
+        "created": "Créé",
+        "done": "Terminé",
+        "download": "Télécharger le rapport",
+        "failed": "Échec",
+        "pending": "En attente",
+        "unchanged": "Inchangé",
+        "updated": "Mis à jour",
+        "notPublished": "Statut de l’importation : {{jobState}} ; statut du tarif : {{bookStatus}}. Rouvrez cette tâche ou réessayez après avoir résolu le problème signalé."
+      },
+      "targets": {
+        "category": "Catégorie",
+        "cost": "Coût",
+        "cost_currency": "Devise du coût",
+        "currency": "Devise",
+        "description": "Description",
+        "is_active": "Actif",
+        "item_kind": "Type (produit ou service)",
+        "item_ref": "Référence d'article",
+        "name": "Nom",
+        "price": "Prix",
+        "priceIn": "Prix en {{currency}}",
+        "service_type": "Type de service",
+        "sku": "SKU",
+        "unit_of_measure": "Unité de mesure"
+      },
+      "title": "Nouvelle liste de prix depuis un CSV",
+      "upload": {
+        "currency": "Devise pour les cellules de devise vides",
+        "effectiveDate": "Date d'effet",
+        "file": "Fichier CSV ou XLSX",
+        "name": "Nom de la liste de prix",
+        "namePlaceholder": "p. ex. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Vérifier le statut de l’importation enregistrée"
+      },
+      "basis": {
+        "catalog": "Catalogue",
+        "custom": "Personnalisé",
+        "override": "Tarif du contrat",
+        "schedule": "Grille tarifaire",
+        "unreviewed": "Non vérifié",
+        "excluded": "Exclu"
+      },
+      "itemAction": {
+        "create": "Créer l’article",
+        "match": "Associer l’existant"
+      },
+      "resume": "Vérifier et reprendre l’importation enregistrée"
+    },
+    "reactivate": {
+      "confirm": "Créer la liste de prix",
+      "date": "Date d'effet",
+      "help": "Cela crée une nouvelle liste de prix avec les tarifs de « {{name}} ». L'originale n'est pas modifiée.",
+      "impact": "{{willChange}} lignes de contrat vont changer, {{custom}} conservent un prix personnalisé et {{unreviewed}} ne sont pas encore vérifiées.",
+      "name": "Nom de la nouvelle liste de prix",
+      "title": "Réactiver la liste de prix",
+      "columns": {
+        "client": "Client",
+        "contract": "Contrat",
+        "line": "Ligne de contrat",
+        "period": "Période de service",
+        "currency": "Devise",
+        "rate": "Actuel → restauré",
+        "rateDetails": "Tarifs horaires et à l’usage",
+        "basis": "Base tarifaire"
+      },
+      "monthlyImpact": "Impact mensuel ({{currency}}) : {{amount}}",
+      "previewPending": "Mise à jour de l’aperçu de l’impact…",
+      "previewFailed": "L’aperçu de l’impact n’est pas disponible. Modifiez la date pour réessayer.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}} : {{rate}} / heure",
+      "tierRate": "{{min}}–{{max}} : {{rate}} / unité",
+      "rateUnit": {
+        "hour": "heure",
+        "unit": "unité"
+      },
+      "rateSource": {
+        "catalog": "tarif du catalogue",
+        "contractOverride": "tarif fixé par le contrat",
+        "usageTiers": "paliers d’usage configurés"
+      },
+      "dateConflict": "Une autre grille tarifaire ou un prix du catalogue occupe déjà cette date d’effet. Choisissez une autre date.",
+      "items": {
+        "title": "Tarifs restaurés par article et par devise",
+        "item": "Article",
+        "kind": "Type",
+        "currency": "Devise",
+        "current": "Actuel",
+        "restored": "Restauré",
+        "empty": "Cette grille tarifaire ne restaure aucun tarif."
+      },
+      "sections": {
+        "willChange": "Sera modifié",
+        "custom": "Conserver le prix personnalisé",
+        "unreviewed": "Pas encore vérifié",
+        "excluded": "Exclu"
+      }
+    },
+    "status": {
+      "active": "Active",
+      "draft": "Brouillon",
+      "scheduled": "Planifiée",
+      "superseded": "Remplacée"
+    },
+    "toast": {
+      "discarded": "Brouillon abandonné.",
+      "reactivated": "Liste de prix créée.",
+      "withdrawn": "Liste de prix retirée."
     }
   }
 }

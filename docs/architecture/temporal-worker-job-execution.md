@@ -271,11 +271,17 @@ Its `app_user_pgbouncer` role is a PostgreSQL login created by
 `server/setup/create_database.js` using `DB_PASSWORD_PGBOUNCER`; the worker uses
 that same secret for its application and lock connections.
 
-**Before releasing native apply**, update the hosted worker values in
-`nm-kube-config/temporal-worker` with both direct endpoint variables (or the
-chart's `db.adminHost`/`db.adminPort`). Without them every hosted import fails at
-Apply. These external values, the existing hosted storage/edition settings,
-and worker ephemeral disk headroom remain operator deployment actions.
+**Before releasing native apply**, set `DB_HOST_ADMIN` and `DB_PORT_ADMIN`
+as environment entries under `extraEnv` in
+`nm-kube-config/temporal-worker/hosted.values.yaml`. One hosted deploy workflow
+uses the chart in `nm-kube-config`, which ignores `db.adminHost` and
+`db.adminPort`; those keys alone do not configure every hosted deployment.
+For hosted StackGres, port **5432 is PgBouncer in transaction mode** and
+**5433 is direct PostgreSQL**. Use the direct service host with port 5433 and
+the worker's application credentials. **Deploy the worker before the web app.**
+Without both direct endpoint variables every hosted import fails at Apply.
+These external values, hosted storage/edition settings and worker ephemeral
+disk headroom remain operator deployment actions.
 Drain in-flight phase 1 preparations before upgrading, as described above.
 Native migration activity logs include handler, stack, task queue, namespace
 and attempt so a provisioned slot can establish where execution happened.
