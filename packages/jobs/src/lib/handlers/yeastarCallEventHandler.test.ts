@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => {
     resolveCountry: vi.fn(async () => 'US'),
     providerConfig: vi.fn(),
     syncExtensions: vi.fn(async () => undefined),
-    broadcast: vi.fn(async () => undefined),
+    broadcast: vi.fn(async (_tenantId: string, _userId: string, _message: any) => undefined),
   };
 });
 
