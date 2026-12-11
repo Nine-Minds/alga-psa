@@ -1510,7 +1510,14 @@ export const linkTelephonyCallToTicket = withAuth(async (
 
     await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .update({ ticket_id: input.ticketId, updated_at: trx.fn.now() });
+      .update({
+        ticket_id: input.ticketId,
+        // A hand-made link settles whatever the automatic ticket was waiting
+        // for: without this the call stays 'deferred' for ever and the sweep
+        // keeps re-examining a call that already has its ticket.
+        auto_ticket_state: record.auto_ticket_state === 'done' ? 'done' : 'skipped',
+        updated_at: trx.fn.now(),
+      });
 
     return { success: true };
   });

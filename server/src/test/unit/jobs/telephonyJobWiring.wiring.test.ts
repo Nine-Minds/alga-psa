@@ -142,6 +142,10 @@ describe('Telephony job wiring', () => {
     expect(autoTicketPolicySource).toContain("provider === 'yeastar'");
     expect(autoTicketPolicySource).toContain('getYeastarProviderState(tenantId)');
     expect(autoTicketPolicySource).toContain('getThreecxProviderState(tenantId)');
+    // Each provider's policy lives on its own row: a deferred Teams Phone call
+    // must not be re-checked against the 3CX row, which may not even exist.
+    expect(autoTicketPolicySource).toContain('provider === TEAMS_PHONE_PROVIDER');
+    expect(autoTicketPolicySource).toContain('getTeamsPhoneProviderState(tenantId)');
   });
 
   it('the per-call-kind policy reaches every provider, Teams Phone included', () => {

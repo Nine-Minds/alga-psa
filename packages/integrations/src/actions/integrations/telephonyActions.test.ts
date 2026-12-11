@@ -575,13 +575,17 @@ describe('telephony link-to-ticket', () => {
   }
 
   it('T041: linking a call sets interactions.ticket_id and stamps the call record', async () => {
-    addCall();
+    // Deferred because a technician was writing a ticket for this call by hand
+    // (#alga-2026-0003510): linking it is the answer the deferral was waiting
+    // for, so the sweep must stop examining this call.
+    addCall({ auto_ticket_state: 'deferred' } as any);
 
     const result = await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-1' });
 
     expect(result).toEqual({ success: true });
     expect(interactions[0].ticket_id).toBe('ticket-1');
     expect(calls[0].ticket_id).toBe('ticket-1');
+    expect((calls[0] as { auto_ticket_state?: string }).auto_ticket_state).toBe('skipped');
   });
 
   it('T041: refuses to link a call that has not been attributed yet', async () => {
