@@ -92,7 +92,10 @@ export function wire(router: Router, core: YeastarEmulatorCore): void {
       errcode(res, ERR_AUTH_FAILED, 'The access token is invalid');
       return;
     }
-    (req as Request & { pbxApp?: PbxApp }).pbxApp = app;
+    // Own property name: the 3CX emulator augments express's Request with a
+    // `pbxApp` of its own shape, and the two collide wherever both emulators
+    // are compiled together (the suite).
+    (req as Request & { yeastarApp?: PbxApp }).yeastarApp = app;
     next();
   });
 
