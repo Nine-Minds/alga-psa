@@ -538,6 +538,36 @@ package, not from memory —
   than assumed: the pulled `configurations.csv` is converted by the unmodified
   connector with no `CW_INVALID_*` diagnostic at all.
 
+- **The retry that was meant to resume could not claim the job.** The handler
+  recorded the failure — state `failed` — and *then* rethrew it so the runner
+  would retry; the retry arrived seconds later, found `failed` outside the
+  claimable states, and returned having done nothing. Four declared attempts,
+  a `ACTIVITY_RETRYING_JOBS` entry and three comments all described a resume
+  that could not happen; only a killed worker (which never reaches the failure
+  write) actually resumed. `failPull` now records whether the failure is one
+  another attempt could survive, and a job failed that way is claimable, as
+  `migration_prepare`'s has always been. A refused credential stays put: only
+  the operator's Try again moves that one. The claim also rewrites the progress
+  it took over, so the address and finish time the failure left do not come
+  back on the next write.
+- **Cancelling a resumed pull left a checkpoint pointing at deleted parts.**
+  The cancel branch rebuilt the row from the progress the *attempt* had started
+  with, so the checkpoint survived while every part was removed — and Try again
+  then resumed into feeds whose objects were gone, skipping them as completed
+  and leaving `migration_prepare` an incomplete set. It now writes over the row
+  as it stands, clears the checkpoint with the parts, and keeps the counts the
+  operator was watching.
+- **Nothing reclaimed an abandoned pull.** `reclaimAbandonedPreparations`
+  covered `converting` and `inspecting` only, and the pull deliberately has no
+  stale takeover, so a dead runner left the row `pulling` and the job page
+  polling "Copying records…" forever — the very spinner that sweep exists to
+  prevent. `connecting` and `pulling` are swept now on their own window
+  (`PULL_ABANDONED_MS`, thirty heartbeats) with `source_pull_failed`, whose copy
+  already says "try again: it continues from where it left off" — and the
+  checkpoint and parts are left alone so it does. A deferred pull now stamps
+  the row as each delivery passes through, so one waiting hours for another
+  tenant job is never mistaken for an abandoned one.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new

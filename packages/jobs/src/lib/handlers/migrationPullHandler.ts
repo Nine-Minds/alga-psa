@@ -43,6 +43,7 @@ import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '../migrations/migrati
 import { isMigrationFailureCode, type MigrationFailureCode } from '../migrations/migrationFailure';
 import { resolvePullConnection } from '../migrations/pullConnections';
 import { loadPullOutboundPolicy } from '../migrations/pullDeployment';
+import { PULL_HEARTBEAT_MS } from '../migrations/pullClaim';
 import { livePullRunnerAddresses } from '../migrations/pullRunners';
 import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
 import { pullReviewProgress } from '../migrations/pullReview';
@@ -59,8 +60,12 @@ export interface MigrationPullJobData extends Record<string, unknown> {
   phase?: 'check' | 'pull';
 }
 
-/** How often a live attempt stamps the row, so an abandoned one is visible. */
-export const PULL_HEARTBEAT_MS = 30 * 1000;
+/**
+ * How often a live attempt stamps the row, so an abandoned one is visible.
+ * Re-exported from `pullClaim`, which the maintenance sweep reads without
+ * loading this handler.
+ */
+export { PULL_HEARTBEAT_MS };
 
 /**
  * Nothing heard from the source for this long and the pull is given up on
@@ -114,7 +119,19 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       return;
     }
 
-    const claimable = phase === 'check' ? ['connecting'] : ['pulling'];
+    const working = phase === 'check' ? 'connecting' : 'pulling';
+    // A failure the attempt that recorded it asked the runner to retry stays
+    // claimable, like `migration_prepare`'s: the retry is what resumes a pull
+    // from its checkpoint (FR24), it starts seconds later, and it finds the row
+    // already failed. A refused credential is not retried by the runner and not
+    // claimable here — only the operator's Try again moves that one.
+    const resuming = job.state === 'failed' && parsePullProgress(job.pull_progress)?.retryable === true;
+    // The progress this attempt works from: the row's, with a resumed
+    // attempt's failure marks already cleared, so no later write puts them back.
+    const claimedProgress = resuming
+      ? resumedProgress(job.pull_progress, working)
+      : parsePullProgress(job.pull_progress);
+    const claimable = resuming ? [working, 'failed'] : [working];
     if (!claimable.includes(job.state)) {
       // The operator cancelled, or this delivery is a duplicate of one that
       // already moved the job on. Either way there is nothing to do, and
@@ -126,7 +143,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
     // One pull per tenant (NFR5): a second waits rather than competing for the
     // source's rate limit and the host's sockets.
     if (phase === 'pull' && await anotherPullIsRunning(knex, tenantId, migrationJobId)) {
-      await deferPull(tenantId, userId, migrationJobId);
+      await deferPull(knex, tenantId, userId, migrationJobId);
       return;
     }
 
@@ -136,13 +153,27 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
      * `migration_prepare`: the job runner already runs one attempt of a job at
      * a time, and a window long enough to outlive a worker restart would make
      * a legitimate Temporal retry — which starts seconds later and is how a
-     * pull resumes — a silent no-op.
+     * pull resumes — a silent no-op. What a dead runner leaves behind is swept
+     * up by `reclaimAbandonedPreparations` instead (FR13's sibling for pulls).
      */
-    await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-      failure_code: null,
-      error: null,
-      updated_at: knex.fn.now(),
-    });
+    const claimed = await db().table('migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .whereIn('state', claimable)
+      .update({
+        state: working,
+        failure_code: null,
+        error: null,
+        completed_at: null,
+        // A resumed attempt owns the row again: the marks the failure left —
+        // its phase, the address it came from, the time it stopped — go, and
+        // the checkpoint and stored parts stay, because they are the resume.
+        ...(resuming && claimedProgress ? { pull_progress: JSON.stringify(claimedProgress) } : {}),
+        updated_at: knex.fn.now(),
+      });
+    if (!claimed) {
+      logger.info('[migration_pull] nothing to claim', { tenant: tenantId, migrationJobId, phase, state: job.state });
+      return;
+    }
 
     const heartbeat = setInterval(() => {
       void db().table('migration_jobs')
@@ -176,7 +207,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       // since removed fails as exactly that (FR15/FR17).
       ({ connection } = await resolvePullConnection(knex, tenantId, job.source_connection_id, puller.fields));
       const secrets = pullSecretValues(connection);
-      const progress = parsePullProgress(job.pull_progress);
+      const progress = claimedProgress;
       // The installation's outbound policy is read per attempt, so an
       // administrator's change (a proxy, private addresses) reaches this pull
       // without a redeployment (FR33/FR34e).
@@ -236,10 +267,23 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         // Nothing the operator cancelled is kept: the parts go, and the job
         // stays `cancelled` rather than becoming a failure they did not cause.
         await sink?.discard();
+        // Written over the row as it is *now*, not as this attempt found it, so
+        // what the operator watched is what is kept — and with the checkpoint
+        // cleared, because it points past parts that have just been removed.
+        // A Try again on a cancelled pull therefore starts from the check
+        // rather than resuming into feeds whose objects are gone (FR28).
+        const current = await db().table('migration_jobs')
+          .where({ migration_job_id: migrationJobId })
+          .first('pull_progress');
+        const latest = parsePullProgress(current?.pull_progress)
+          ?? parsePullProgress(job.pull_progress)
+          ?? { phase: 'failed' as const, feeds: [] };
         await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
           pull_progress: JSON.stringify({
-            ...(parsePullProgress(job.pull_progress) ?? { phase: 'failed', feeds: [] }),
+            ...latest,
             phase: 'failed',
+            retryable: false,
+            checkpoint: null,
             storedParts: [],
             finishedAt: new Date().toISOString(),
           }),
@@ -266,7 +310,23 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
 }
 
 /** Hand the job back for later, unclaimed, when the tenant is already pulling. */
-async function deferPull(tenantId: string, userId: string, migrationJobId: string): Promise<void> {
+async function deferPull(
+  knex: Knex,
+  tenantId: string,
+  userId: string,
+  migrationJobId: string,
+): Promise<void> {
+  // The row keeps its state, but it is stamped: the job is being handled, and
+  // the sweep that gives up on a pull nothing is coming back for reads that
+  // stamp. A tenant's first pull can run for hours with this one waiting.
+  await tenantDb(knex, tenantId)
+    .table('migration_jobs')
+    .where({ migration_job_id: migrationJobId })
+    .whereIn('state', ['connecting', 'pulling'])
+    .update({ updated_at: knex.fn.now() })
+    .catch((error: unknown) => {
+      logger.warn('[migration_pull] could not stamp a deferred pull', { tenant: tenantId, migrationJobId, error });
+    });
   const runner = await getJobRunner();
   await runner.scheduleJobAt(MIGRATION_PULL_JOB, {
     tenantId,
@@ -485,6 +545,9 @@ async function failPull(
       pull_progress: JSON.stringify({
         ...progress,
         phase: 'failed',
+        // Recorded because the next attempt reads it: a failure this one asked
+        // the runner to retry leaves the job claimable, a terminal one does not.
+        retryable: error instanceof PullError && error.retryable,
         storedParts: [...parts],
         ...(address ? { failedFromAddress: address } : {}),
         finishedAt: new Date().toISOString(),
@@ -510,6 +573,16 @@ function parsePullOptions(raw: unknown): PullOptions {
     since: typeof options.since === 'string' ? options.since : null,
     excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
   };
+}
+
+/**
+ * The pull progress of an attempt that took a failed job back: working again,
+ * with everything the failure wrote cleared. The checkpoint and the stored
+ * parts are untouched — they are what makes it a resume rather than a restart.
+ */
+function resumedProgress(raw: unknown, phase: 'connecting' | 'pulling'): MigrationPullProgress {
+  const progress = parsePullProgress(raw) ?? { phase, feeds: [] };
+  return { ...progress, phase, retryable: false, failedFromAddress: null, finishedAt: null };
 }
 
 export function parsePullProgress(raw: unknown): MigrationPullProgress | null {

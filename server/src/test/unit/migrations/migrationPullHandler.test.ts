@@ -458,6 +458,97 @@ describe('migration_pull: the pulling phase', () => {
     expect(hoisted.scheduled).toEqual([]);
   });
 
+  it('takes a retryable failure back and resumes it, as the runner\'s retry does', async () => {
+    // What a Temporal retry finds: the attempt before it recorded the failure
+    // and then asked the runner for another go.
+    hoisted.job.state = 'failed';
+    hoisted.job.failure_code = 'source_unreachable';
+    hoisted.job.error = 'The source did not answer in time';
+    hoisted.job.completed_at = 'then()';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'failed',
+      retryable: true,
+      failedFromAddress: '203.0.113.9',
+      finishedAt: '2026-12-11T10:00:00.000Z',
+      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
+      storedParts: [
+        { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },
+      ],
+    });
+    const state = fakePuller({
+      pull: async (_options, sink, context) => {
+        const checkpoint = await context.checkpoints.load();
+        expect(checkpoint).toMatchObject({ completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2 });
+        const writer = await sink.openFeed(FEEDS[1], checkpoint!.nextPart!);
+        await writer.write([{ Id: 'TicketsView-3' }]);
+        await writer.close();
+      },
+    });
+    await run('pull');
+
+    expect(state.pulls).toBe(1);
+    expect(hoisted.job.state).toBe('uploaded');
+    expect(hoisted.job.failure_code).toBeNull();
+    expect(hoisted.job.completed_at).toBeNull();
+    // The marks the failure left are gone, and what it left to resume from was
+    // used rather than downloaded again.
+    expect(progress().failedFromAddress).toBeNull();
+    expect(progress().retryable).toBe(false);
+    expect(JSON.parse(String(hoisted.job.source_file_ids))).toEqual(['file-earlier', 'file-1']);
+  });
+
+  it('leaves a failure another attempt cannot survive alone', async () => {
+    hoisted.job.state = 'failed';
+    hoisted.job.failure_code = 'source_auth_failed';
+    hoisted.job.pull_progress = JSON.stringify({ phase: 'failed', retryable: false, feeds: [] });
+    const state = fakePuller();
+    await run('pull');
+
+    // Only the operator's Try again moves a refused credential; a stray
+    // delivery must not open a connection with it again.
+    expect(state.pulls).toBe(0);
+    expect(hoisted.job.state).toBe('failed');
+    expect(hoisted.job.failure_code).toBe('source_auth_failed');
+  });
+
+  it('clears the checkpoint when a resumed pull is cancelled', async () => {
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'pulling',
+      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
+      storedParts: [
+        { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },
+      ],
+    });
+    fakePuller({
+      pull: async (_options, sink, context) => {
+        const writer = await sink.openFeed(FEEDS[1], 2);
+        await writer.write([{ Id: 'TicketsView-3' }]);
+        await writer.close();
+        await context.onProgress({
+          feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 10, selected: 10,
+          received: 3, parts: 2, state: 'pulling',
+        });
+        hoisted.job.state = 'cancelled';
+        throw new PullError('source_pull_failed', 'The pull was cancelled');
+      },
+    });
+    await run('pull');
+
+    expect(hoisted.job.state).toBe('cancelled');
+    // Everything stored for this job goes, this attempt's part and the earlier
+    // attempt's, so the checkpoint that points past them must go as well: a Try
+    // again starts from the check rather than resuming into missing objects.
+    expect([...hoisted.deletedFiles].sort()).toEqual(['file-1', 'file-earlier']);
+    expect(progress().storedParts).toEqual([]);
+    expect(progress().checkpoint).toBeNull();
+    // What the operator watched is kept, not the counts this attempt began with.
+    expect(progress().feeds).toEqual(expect.arrayContaining([
+      expect.objectContaining({ feed: 'TicketsView', received: 3 }),
+    ]));
+  });
+
   it('scrubs a source error that echoes the credential before storing it', async () => {
     fakePuller({
       pull: async () => {

@@ -367,8 +367,10 @@ const OptionsRecord = ({ details }: { details: MigrationJobDetails }): React.JSX
 
 /**
  * The files this job's conversion reads, downloadable (F051). For a pull they
- * are the evidence of what the source actually returned, which is why they are
- * kept rather than deleted once the package exists.
+ * are the evidence of what the source actually returned — on the same retention
+ * as an uploaded export, so they are listed while they exist and the list is
+ * empty once `cleanupMigrationSources` has taken them (the package is what
+ * every later step reads).
  */
 const SourceFiles = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');

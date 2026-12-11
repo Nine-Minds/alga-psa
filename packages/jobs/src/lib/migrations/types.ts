@@ -163,6 +163,12 @@ export interface MigrationPullProgress {
     rowsPerPackage: number;
     breaches: MigrationPullLimitBreach[];
   };
+  /**
+   * The failure recorded here is one another attempt could get further with,
+   * so the job stays claimable by the retry the runner was asked for (FR24).
+   * Never set on a refused credential or an option the source will not take.
+   */
+  retryable?: boolean;
   checkpoint?: MigrationPullCheckpoint | null;
   /** The part objects stored so far, so a retry never stores one twice. */
   storedParts?: MigrationPullStoredPart[];
