@@ -10,6 +10,8 @@ import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import { listAudienceCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { providerAttachmentBudget } from './providerAttachmentBudget';
 import { resolveCommentEmailAudience, type CommentEmailAudienceDecision } from './ticketCommentEmailAudience';
+import { attachmentEmailProse } from './ticketCommentAttachmentProse';
+import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 import type { EmailAttachment } from '../../types/email.types';
 
 export async function attachmentSigningSecret(): Promise<string> {
@@ -105,6 +107,8 @@ export async function prepareCommentAttachmentEmail(input: {
   maxAttachmentBytes: number; supportsAttachments: boolean; baseUrl: string; blockedAttachmentExtensions?: string[];
   download?: (fileId: string) => Promise<{ buffer: Buffer }>;
   signingSecret?: string;
+  /** The locale the carrying template renders in, so this prose is in the same language. */
+  locale?: SupportedLocale;
 }) {
   const { db, tenant, ticketId, commentId } = input;
   // One audience decision for this message, reused by every document below.
@@ -129,7 +133,9 @@ export async function prepareCommentAttachmentEmail(input: {
     } catch { note = ''; } // Legacy content that cannot be safely filtered is not emailed.
   }
   const formatted = formatBlockNoteContent(note);
-  let html = formatted.html;
+  // `resolveCloseEmailResolutions` prints the text of a note that renders no HTML, so a body this
+  // path rebuilds keeps that rendering instead of blanking it.
+  let html = formatted.html || (formatted.text ? `<p>${escape(formatted.text)}</p>` : '');
   const attachments: EmailAttachment[] = [];
   const links: string[] = [];
   const attachedNames: string[] = [];
@@ -170,8 +176,9 @@ export async function prepareCommentAttachmentEmail(input: {
       html = html.replace(new RegExp(`<img\\b[^>]*${document.file_id}[^>]*>`, 'gi'), `<a href="${escape(url)}">${escape(name)}</a>`);
     }
   }
-  const explanation = 'Some files could not be attached because of email provider limits. Download them within one hour by verifying the email address that received this message. A portal account is not required.';
-  if (attachedNames.length) html += `<p>Attached files:</p><ul>${attachedNames.map(name => `<li>${escape(name)}</li>`).join('')}</ul>`;
+  const prose = attachmentEmailProse(input.locale);
+  const explanation = prose.providerLimit;
+  if (attachedNames.length) html += `<p>${escape(prose.attachedFiles)}</p><ul>${attachedNames.map(name => `<li>${escape(name)}</li>`).join('')}</ul>`;
   if (links.length) html += `<p>${explanation}</p><ul>${links.join('')}</ul>`;
   return { html, text: formatted.text + (links.length ? `\n${explanation}\n${plainLinks.join('\n')}` : ''), attachments, managed: true, downloadLinks: plainLinks };
 }
