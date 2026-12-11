@@ -55,6 +55,7 @@ COPY packages/licensing/package.json ./packages/licensing/
 COPY packages/list-views/package.json ./packages/list-views/
 COPY packages/migration-connectors/package.json ./packages/migration-connectors/
 COPY packages/migration-sdk/package.json ./packages/migration-sdk/
+COPY packages/migration-sources/package.json ./packages/migration-sources/
 COPY packages/migration-spec/package.json ./packages/migration-spec/
 COPY packages/notifications/package.json ./packages/notifications/
 COPY packages/opportunities/package.json ./packages/opportunities/
