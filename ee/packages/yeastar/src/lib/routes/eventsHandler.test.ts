@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => {
-  const state = { rows: [] as any[], secrets: new Map<string, string>() };
+  const state = { rows: [] as any[], secrets: new Map<string, string>(), country: 'US' as string | null };
   const createQuery = (rows: any[]) => {
     const filters: Record<string, unknown>[] = [];
     const filtered = () =>
@@ -44,14 +44,31 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 vi.mock('@alga-psa/event-bus', () => ({ getRedisConfig: () => ({ url: 'redis://x', prefix: 'alga-psa:' }) }));
 vi.mock('@alga-psa/telephony', () => ({
-  resolveTenantPhoneCountryCode: async () => 'US',
-  normalizeToE164: (value: string) => (value.startsWith('+') ? value : null),
+  resolveTenantPhoneCountryCode: async () => hoisted.state.country,
 }));
 
 import { parseYeastarConfig, YEASTAR_WEBHOOK_SECRET_NAME } from '../providerState';
 import { yeastarSignature } from '../events';
+import { rememberYeastarDial } from '../dialMemory';
+import { setYeastarTokenStore, type YeastarTokenStore } from '../pbx/token';
 import { handleYeastarEvents } from './eventsHandler';
 import type { YeastarRouteDeps } from './deps';
+
+/** The shared key/value store, in memory for the dial-memory cases. */
+function memoryStore(): YeastarTokenStore {
+  const values = new Map<string, string>();
+  return {
+    get: async (key) => values.get(key) ?? null,
+    setWithTtl: async (key, value) => {
+      values.set(key, value);
+    },
+    del: async (key) => {
+      values.delete(key);
+    },
+    acquireLock: async () => true,
+    releaseLock: async () => undefined,
+  };
+}
 
 const TENANT = 'tenant-1';
 const SLUG = 'abcdef012345';
@@ -114,6 +131,24 @@ const callEnd = {
   }),
 };
 
+/** A call placed from the mapped extension 1000 to `callTo`. */
+function outboundCallEnd(callTo: string) {
+  return {
+    type: 30012,
+    sn: '3633xxxxxx',
+    msg: JSON.stringify({
+      call_id: 'call-1800',
+      time_start: '2026-12-05 15:00:00',
+      call_from: '1000',
+      call_to: callTo,
+      call_duration: 95,
+      talk_duration: 80,
+      status: 'ANSWERED',
+      type: 'outbound',
+    }),
+  };
+}
+
 const callState = {
   type: 30011,
   sn: '3633xxxxxx',
@@ -130,7 +165,13 @@ describe('handleYeastarEvents', () => {
   beforeEach(() => {
     hoisted.state.secrets.clear();
     hoisted.state.secrets.set(`${TENANT}:${YEASTAR_WEBHOOK_SECRET_NAME}`, SECRET);
+    hoisted.state.country = 'US';
+    setYeastarTokenStore(memoryStore());
     seedRow();
+  });
+
+  afterEach(() => {
+    setYeastarTokenStore(null);
   });
 
   it('T005: an unknown tenant slug is 404 and nothing is enqueued', async () => {
@@ -208,6 +249,36 @@ describe('handleYeastarEvents', () => {
         providerCallId: 'call-1700',
         direction: 'inbound',
       }),
+    });
+  });
+
+  it('T009: a German tenant s call to +15552468135 is enqueued with the number dialled', async () => {
+    // AlgaPSA dials the full international digits without the plus, so the PBX
+    // reports them back; read against the tenant's own plan they are a
+    // possible German mobile, and the call would be filed on the wrong party.
+    hoisted.state.country = 'DE';
+    await rememberYeastarDial(TENANT, { userId: 'user-ada', e164: '+15552468135' });
+
+    const deps = makeDeps();
+    expect((await handleYeastarEvents(request(outboundCallEnd('15552468135')), SLUG, deps)).status).toBe(200);
+    expect(deps.enqueueCanonicalCall).toHaveBeenCalledWith({
+      tenantId: TENANT,
+      record: expect.objectContaining({
+        direction: 'outbound',
+        organizerUserId: 'user-ada',
+        calleeNumber: { raw: '15552468135', e164: '+15552468135' },
+      }),
+    });
+  });
+
+  it('T009: a number dialled on the phone itself keeps the tenant-country reading', async () => {
+    hoisted.state.country = 'DE';
+    const deps = makeDeps();
+
+    expect((await handleYeastarEvents(request(outboundCallEnd('03012345678')), SLUG, deps)).status).toBe(200);
+    expect(deps.enqueueCanonicalCall).toHaveBeenCalledWith({
+      tenantId: TENANT,
+      record: expect.objectContaining({ calleeNumber: { raw: '03012345678', e164: '+493012345678' } }),
     });
   });
 

@@ -194,6 +194,7 @@ const hoisted = vi.hoisted(() => {
     deactivateYeastarMock: vi.fn(async () => ({ provider: 'yeastar', status: 'disabled' }) as any),
     setYeastarAutoMock: vi.fn(async () => ({ provider: 'yeastar', status: 'active' }) as any),
     dialYeastarMock: vi.fn(async () => undefined),
+    rememberYeastarDialMock: vi.fn(async () => undefined),
     // No PBX configured by default: the Yeastar call affordance stays off.
     yeastarConfigMock: vi.fn(async (): Promise<any> => null),
     yeastarExtensionMock: vi.fn((): string | null => null),
@@ -238,6 +239,7 @@ const {
   deactivateYeastarMock,
   setYeastarAutoMock,
   dialYeastarMock,
+  rememberYeastarDialMock,
   yeastarConfigMock,
   yeastarExtensionMock,
   renderTemplateMock,
@@ -311,6 +313,7 @@ vi.mock('@alga-psa/ee-yeastar/lib', () => ({
   deactivateYeastarProvider: hoisted.deactivateYeastarMock,
   setYeastarAutoCreateTickets: hoisted.setYeastarAutoMock,
   dialYeastarCall: hoisted.dialYeastarMock,
+  rememberYeastarDial: hoisted.rememberYeastarDialMock,
   YEASTAR_ROUTE_SEGMENTS: { events: 'events' },
   yeastarRouteUrl: (baseUrl: string, slug: string, segment: string) => `${baseUrl}/api/telephony/yeastar/${slug}/${segment}`,
 }));
@@ -389,6 +392,8 @@ describe('telephony link-to-ticket', () => {
     priorityMock.mockResolvedValue('priority-normal');
     dialYeastarMock.mockClear();
     dialYeastarMock.mockResolvedValue(undefined);
+    rememberYeastarDialMock.mockClear();
+    rememberYeastarDialMock.mockResolvedValue(undefined);
     yeastarConfigMock.mockClear();
     yeastarConfigMock.mockResolvedValue(null);
     yeastarExtensionMock.mockClear();
@@ -1040,6 +1045,12 @@ describe('telephony link-to-ticket', () => {
       // Bare digits, like the 3CX path: a PBX outbound route matches digit
       // patterns, not a leading `+`.
       expect(dialYeastarMock).toHaveBeenCalledWith('tenant-1', { caller: '1000', callee: '15551234567' });
+      // Those bare digits come back on the call-end event with no country
+      // context, so the number dialled is remembered for the attribution.
+      expect(rememberYeastarDialMock).toHaveBeenCalledWith('tenant-1', {
+        userId: 'user-1',
+        e164: '+15551234567',
+      });
       expect(callIntents).toHaveLength(1);
       // provider_user_id is the Alga user id for a PBX provider: that is what
       // the 30012 mapper resolves from the dialing extension, so the call-end
@@ -1057,6 +1068,18 @@ describe('telephony link-to-ticket', () => {
       });
     });
 
+    it('T009: a dial from a contact page is remembered even though it mints no intent', async () => {
+      connectedPbx('1000');
+
+      await expect(placeYeastarCall({ phoneNumber: '(555) 123-4567' })).resolves.toEqual({ success: true });
+
+      expect(callIntents).toHaveLength(0);
+      expect(rememberYeastarDialMock).toHaveBeenCalledWith('tenant-1', {
+        userId: 'user-1',
+        e164: '+15551234567',
+      });
+    });
+
     it('T009: a user without the interaction permission is refused before the PBX is touched', async () => {
       connectedPbx('1000');
       hasPermissionMock.mockResolvedValue(false);
@@ -1065,6 +1088,7 @@ describe('telephony link-to-ticket', () => {
         .resolves.toEqual({ success: false, message: 'Permission denied: Cannot create interactions' });
 
       expect(dialYeastarMock).not.toHaveBeenCalled();
+      expect(rememberYeastarDialMock).not.toHaveBeenCalled();
       expect(callIntents).toHaveLength(0);
     });
 

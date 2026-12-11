@@ -123,6 +123,14 @@ PBX outbound route matches digit patterns. If your outbound routes expect a
 prefix (a leading `9`, say), add it to the route's dial pattern rather than to
 the numbers stored in AlgaPSA.
 
+The call-end event reports those same bare digits, with no country attached, so
+AlgaPSA keeps the number it dialled for two hours and files the call against
+that. A number dialled on the handset instead is read against your own country —
+the one on your default company location — and only falls back to reading the
+digits as an international number when your country's numbering plan cannot read
+them at all. Setting that country matters for national numbers dialled on the
+phone: without it, those calls go to manual attribution.
+
 ## Disconnecting
 
 **Remove** in the PBX API section deletes both stored secrets (client secret and

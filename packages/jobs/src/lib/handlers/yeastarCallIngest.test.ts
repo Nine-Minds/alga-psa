@@ -226,6 +226,8 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
 }));
 
 import { mapYeastarCallEnd, parseYeastarEnvelope } from '@alga-psa/ee-yeastar/lib/events';
+import { applyYeastarDialedNumber, rememberYeastarDial } from '@alga-psa/ee-yeastar/lib/dialMemory';
+import type { YeastarTokenStore } from '@alga-psa/ee-yeastar/lib/pbx/token';
 
 let canonical: typeof import('./telephonyCanonicalCallHandler');
 let artifacts: typeof import('./telephonyCallArtifactHandler');
@@ -244,12 +246,28 @@ function delivery(msg: Record<string, unknown>): string {
   return JSON.stringify({ type: 30012, sn: '3631A2F21234', msg: JSON.stringify(msg) });
 }
 
-function mapDelivery(msg: Record<string, unknown>) {
+function mapDelivery(msg: Record<string, unknown>, defaultCountryCode = 'US') {
   const envelope = parseYeastarEnvelope(delivery(msg));
   expect(envelope).not.toBeNull();
-  const record = mapYeastarCallEnd(envelope!.msg, { config: EXTENSION_MAP, defaultCountryCode: 'US' });
+  const record = mapYeastarCallEnd(envelope!.msg, { config: EXTENSION_MAP, defaultCountryCode });
   expect(record).not.toBeNull();
   return record!;
+}
+
+/** The shared key/value store the dial memory writes to, in memory. */
+function dialStore(): YeastarTokenStore {
+  const values = new Map<string, string>();
+  return {
+    get: async (key) => values.get(key) ?? null,
+    setWithTtl: async (key, value) => {
+      values.set(key, value);
+    },
+    del: async (key) => {
+      values.delete(key);
+    },
+    acquireLock: async () => true,
+    releaseLock: async () => undefined,
+  };
 }
 
 const inboundMsg = {
@@ -262,6 +280,18 @@ const inboundMsg = {
   talk_duration: 180,
   status: 'ANSWERED',
   recording: '20261205140321-1000-call.wav',
+};
+
+/** The same call placed from a German tenant: bare international digits. */
+const germanOutboundMsg = {
+  call_id: 'call-1900',
+  type: 'Outbound',
+  call_from: '1000',
+  call_to: '15552468135',
+  time_start: '2026-12-05 15:00:00',
+  call_duration: 95,
+  talk_duration: 80,
+  status: 'ANSWERED',
 };
 
 const outboundMsg = {
@@ -308,6 +338,45 @@ function seedPendingIntent(): void {
     contact_id: 'contact-dorothy',
     phone_number_raw: '(555) 123-4567',
     phone_number_e164: '+15551234567',
+    status: 'pending',
+    created_at: '2026-12-05T14:59:00.000Z',
+    expires_at: '2026-12-05T16:59:00.000Z',
+  });
+}
+
+/**
+ * A German tenant calling the US: the contact that was dialled, the German
+ * contact whose own number is what the tenant's numbering plan reads those
+ * digits as, and the intent from the ticket the call was placed from.
+ */
+function seedGermanTenantDial(): void {
+  table('contact_phone_numbers').push({
+    tenant: TENANT,
+    contact_name_id: 'contact-sam',
+    full_name: 'Sam Kansas',
+    client_id: 'client-kansas',
+    normalized_phone_number: '15552468135',
+    phone_number: '+1 (555) 246-8135',
+  });
+  table('contact_phone_numbers').push({
+    tenant: TENANT,
+    contact_name_id: 'contact-heidi',
+    full_name: 'Heidi Munich',
+    client_id: 'client-munich',
+    normalized_phone_number: '4915552468135',
+    phone_number: '+49 155 5246 8135',
+  });
+  table('telephony_call_intents').push({
+    tenant: TENANT,
+    intent_id: 'intent-9',
+    provider: 'yeastar',
+    user_id: 'user-ada',
+    provider_user_id: 'user-ada',
+    ticket_id: 'ticket-9',
+    client_id: 'client-kansas',
+    contact_id: 'contact-sam',
+    phone_number_raw: '+1 (555) 246-8135',
+    phone_number_e164: '+15552468135',
     status: 'pending',
     created_at: '2026-12-05T14:59:00.000Z',
     expires_at: '2026-12-05T16:59:00.000Z',
@@ -412,6 +481,76 @@ describe('yeastar call journaling', () => {
     expect(table('telephony_call_intents')[0]).toMatchObject({
       status: 'matched',
       call_record_id: table('telephony_call_records')[0].call_record_id,
+    });
+  });
+
+  it('T009: a German tenant s call to +15552468135 is filed on the number dialled', async () => {
+    seedGermanTenantDial();
+
+    // The dial AlgaPSA placed: the full international digits, minus the plus.
+    const store = dialStore();
+    await rememberYeastarDial(TENANT, { userId: 'user-ada', e164: '+15552468135' }, store);
+    const record = await applyYeastarDialedNumber(TENANT, mapDelivery(germanOutboundMsg, 'DE'), store);
+    expect(record.calleeNumber?.e164).toBe('+15552468135');
+
+    await canonical.processTelephonyCanonicalCall({ tenantId: TENANT, record });
+
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      direction: 'outbound',
+      callee_number_raw: '15552468135',
+      callee_number_e164: '+15552468135',
+      ticket_id: 'ticket-9',
+      match_status: 'matched',
+      matched_contact_id: 'contact-sam',
+      matched_client_id: 'client-kansas',
+    });
+    expect(table('interactions')[0]).toMatchObject({ ticket_id: 'ticket-9', user_id: 'user-ada' });
+  });
+
+  it('T009: without that dial the same digits read as a German number and nothing is filed', async () => {
+    seedGermanTenantDial();
+
+    // The trap: libphonenumber reads the digits as a possible German mobile,
+    // which is a real contact here, so the call would be filed on the wrong
+    // person — or, with both contacts in reach, on nobody at all.
+    const record = mapDelivery(germanOutboundMsg, 'DE');
+    expect(record.calleeNumber?.e164).toBe('+4915552468135');
+
+    await canonical.processTelephonyCanonicalCall({ tenantId: TENANT, record });
+
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      callee_number_e164: '+4915552468135',
+      ticket_id: null,
+      match_status: 'ambiguous',
+    });
+    expect(table('interactions')).toHaveLength(0);
+  });
+
+  it('T009: a number dialled on the phone itself keeps the tenant-country reading', async () => {
+    seedGermanTenantDial();
+    table('contact_phone_numbers').push({
+      tenant: TENANT,
+      contact_name_id: 'contact-gretel',
+      full_name: 'Gretel Berlin',
+      client_id: 'client-berlin',
+      normalized_phone_number: '493012345678',
+      phone_number: '+49 30 1234 5678',
+    });
+
+    const store = dialStore();
+    const record = await applyYeastarDialedNumber(
+      TENANT,
+      mapDelivery({ ...germanOutboundMsg, call_to: '03012345678' }, 'DE'),
+      store,
+    );
+
+    await canonical.processTelephonyCanonicalCall({ tenantId: TENANT, record });
+
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      callee_number_raw: '03012345678',
+      callee_number_e164: '+493012345678',
+      match_status: 'matched',
+      matched_contact_id: 'contact-gretel',
     });
   });
 

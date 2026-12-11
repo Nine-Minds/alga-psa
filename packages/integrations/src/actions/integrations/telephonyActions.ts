@@ -1222,6 +1222,11 @@ export const placeYeastarCall = withAuth(async (
 
   try {
     const ee = await import('@alga-psa/ee-yeastar/lib');
+    // Remembered before the dial so the record exists however fast the PBX
+    // comes back: the call-end event reports these bare digits, and the
+    // tenant's numbering plan may read them as another country's number. Every
+    // dial is recorded, including this one from a contact page with no ticket.
+    await ee.rememberYeastarDial(tenant, { userId: (user as any).user_id, e164: destination });
     // `call/dial` places the call as if the extension dialled it, so the callee
     // goes through the PBX outbound route, which matches digit patterns. Send
     // bare digits, like the 3CX path above: a leading `+` is not something a

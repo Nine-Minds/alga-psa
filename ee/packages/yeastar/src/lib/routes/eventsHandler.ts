@@ -1,6 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from '@alga-psa/db';
 import { resolveTenantPhoneCountryCode } from '@alga-psa/telephony';
+import { applyYeastarDialedNumber } from '../dialMemory';
 import { resolveYeastarWebhookSecret } from '../pbx/connection';
 import {
   getYeastarProviderConfig,
@@ -100,7 +101,13 @@ export async function handleYeastarEvents(
     const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenantId);
     const record = mapYeastarCallEnd(envelope.msg, { config: loaded.config, defaultCountryCode });
     if (record) {
-      await deps.enqueueCanonicalCall({ tenantId, record });
+      // The PBX echoes the bare digits we dialled, which the tenant's numbering
+      // plan can read as a different country's number; when this user dialled
+      // them from AlgaPSA, the number we dialled is the answer.
+      await deps.enqueueCanonicalCall({
+        tenantId,
+        record: await applyYeastarDialedNumber(tenantId, record),
+      });
     }
   } else if (envelope.type === YEASTAR_EVENT_CALL_STATUS) {
     const events = mapYeastarCallState(envelope.msg, loaded.config);

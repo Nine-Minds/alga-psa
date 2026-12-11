@@ -113,6 +113,19 @@ export function setYeastarTokenStore(store: YeastarTokenStore | null): void {
   storeOverride = store;
 }
 
+/**
+ * The shared key/value store. The dial memory rides on the same connection
+ * (and the same test override) rather than opening a second one.
+ */
+export async function getYeastarSharedStore(): Promise<YeastarTokenStore> {
+  return defaultStore();
+}
+
+/** Redis key prefix, shared so every Yeastar key lands under one namespace. */
+export function yeastarKeyPrefix(): string {
+  return safePrefix();
+}
+
 async function defaultStore(): Promise<YeastarTokenStore> {
   if (storeOverride) return storeOverride;
   if (!storePromise) {
