@@ -10,6 +10,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { DataTable } from '@alga-psa/ui/components/DataTable';
 
 const mocks = vi.hoisted(() => ({
   fetchActivities: vi.fn(),
@@ -93,7 +94,28 @@ vi.mock('@alga-psa/ui/components/ViewSwitcher', () => ({ default: () => <div dat
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (p: any) => <input {...p} /> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: ({ children }: any) => <label>{children}</label> }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
-vi.mock('./ActivitiesDataTable', () => ({ ActivitiesDataTable: (props:any) => {mocks.flatProps=props; return <div data-testid="flat-table"><span data-testid="row-count">{props.activities.length}</span><button onClick={()=>props.onPageChange(2)}>Next table page</button><button onClick={()=>props.onPageChange(201)}>Last table page</button></div>} }));
+vi.mock('./ActivitiesDataTable', () => ({
+  ActivitiesDataTable: (props: any) => {
+    mocks.flatProps = props;
+    return (
+      <div data-testid="flat-table">
+        <DataTable
+          id="activities-paging-test"
+          data={props.activities}
+          columns={[{ title: 'Activity', dataIndex: 'title' }]}
+          currentPage={props.currentPage}
+          pageSize={props.pageSize}
+          totalItems={props.totalItems}
+          onPageChange={props.onPageChange}
+          onItemsPerPageChange={props.onItemsPerPageChange}
+          persistPageSize={false}
+        />
+        <button onClick={() => props.onPageChange(2)}>Next table page</button>
+        <button onClick={() => props.onPageChange(201)}>Last table page</button>
+      </div>
+    );
+  },
+}));
 vi.mock('./GroupedActivitiesView', () => ({
   GroupedActivitiesView: (props: any) => {
     mocks.groupedProps = props;
@@ -199,5 +221,68 @@ describe('round two independent Activities consumer checks',()=>{
     await waitFor(()=>expect(mocks.fetchActivities).toHaveBeenCalledTimes(2));
     await act(async()=>{await Promise.resolve();});
     expect(mocks.flatProps.totalItems).toBe(2001);
+  });
+});
+
+describe('ordinary Activities table pagination', () => {
+  const item = (index: number) => activity('ticket', `ticket-${index}`);
+
+  function setup() {
+    mocks.fetchActivities.mockReset();
+    mocks.getActivities.mockImplementation(async (_filters: any, page: number, size: number) => ({
+      activities: Array.from({ length: Math.min(size, 35 - (page - 1) * size) }, (_, index) =>
+        item((page - 1) * size + index)),
+      totalCount: 35,
+      scheduleHasMore: false,
+      adHocHasMore: false,
+    }));
+    return {
+      filters: { types: ['ticket'] },
+      targetUserId: '',
+      isReady: true,
+      setFilters: vi.fn(),
+      setTargetUserId: vi.fn(),
+      setOverrideFilters: vi.fn(),
+    } as any;
+  }
+
+  function renderedTitles() {
+    return Array.from(document.querySelectorAll('[data-testid="flat-table"] tbody tr'), row => row.textContent);
+  }
+
+  it.each([2, 3, 4])('renders the server-returned rows on page %i', async (page) => {
+    render(<ActivitiesDataTableSection filterState={setup()} filterOptions={{} as any} />);
+    await screen.findByTestId('flat-table');
+    await waitFor(() => expect(renderedTitles()).toHaveLength(10));
+
+    await act(async () => mocks.flatProps.onPageChange(page));
+
+    const count = Math.min(10, 35 - (page - 1) * 10);
+    await waitFor(() => expect(renderedTitles()).toEqual(
+      Array.from({ length: count }, (_, index) => `ticket-${(page - 1) * 10 + index}`)
+    ));
+  });
+
+  it('keeps page two visible after refresh, mutation completion, and a page-size change', async () => {
+    render(<ActivitiesDataTableSection filterState={setup()} filterOptions={{} as any} />);
+    await screen.findByTestId('flat-table');
+    await act(async () => mocks.flatProps.onPageChange(2));
+    await waitFor(() => expect(renderedTitles()[0]).toBe('ticket-10'));
+
+    const updated = { ...item(10), title: 'Updated ticket' };
+    mocks.getActivities.mockResolvedValueOnce({ activities: [updated], totalCount: 35 });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(renderedTitles()).toEqual(['Updated ticket']));
+
+    mocks.getActivities.mockResolvedValueOnce({ activities: [item(11)], totalCount: 34 });
+    await act(async () => mocks.flatProps.onActionComplete());
+    await waitFor(() => expect(renderedTitles()).toEqual(['ticket-11']));
+
+    await act(async () => mocks.flatProps.onItemsPerPageChange(20));
+    await waitFor(() => expect(renderedTitles()).toHaveLength(20));
+    await act(async () => mocks.flatProps.onPageChange(2));
+    await waitFor(() => expect(renderedTitles()).toEqual(
+      Array.from({ length: 15 }, (_, index) => `ticket-${20 + index}`)
+    ));
   });
 });

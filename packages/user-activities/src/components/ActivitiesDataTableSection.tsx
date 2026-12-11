@@ -560,9 +560,12 @@ function formatActivityPrintDate(dateString?: string): string {
     collapseRecurringSeries(activities)
   ), [activities]);
   const visibleActivitiesForTable = useMemo(() => {
+    // Server reads already return the requested page. Only the accumulated
+    // continuation buffer needs an offset for the visible table page.
+    if (!scheduleBaseLoaded) return filteredActivitiesForTable;
     const start = (currentPage - 1) * pageSize;
     return filteredActivitiesForTable.slice(start, start + pageSize);
-  }, [filteredActivitiesForTable, currentPage, pageSize]);
+  }, [filteredActivitiesForTable, currentPage, pageSize, scheduleBaseLoaded]);
 
   // ---- Deep-link focus ------------------------------------------------------------------
   // Resolve only once everything the answer depends on is current: the activities for the
