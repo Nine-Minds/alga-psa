@@ -117,17 +117,31 @@ Wired into:
   client, and nothing else. `builtinClientResolvers.ts` keeps
   `knowledge_base_article` out of the `tagged_entity` resolver — the article's
   clients are a join table, not a single column — and says why;
-- `packages/tags/src/lib/tagReadScope.ts`: a `knowledge_base_article` mapping
-  resolves to the restricted article's clients instead of to no client.
+- `packages/tags/src/lib/tagReadScope.ts`: unchanged on purpose, and now says
+  why. A `tagged_entity` resolver is a single client COLUMN and an article's
+  clients are a join table, so `knowledge_base_article` stays unlisted there —
+  which is STRICTER than the restriction asks (a narrowed subject reads no
+  article tag at all through those lists, as before). The KB surfaces' own tag
+  lists narrow through the article read scope, which carries the restriction,
+  and the portal's tag list carries it directly.
 
 The reader's client ids always come from the server: the portal's authenticated
 client, or the seat's arrangement. Never from the browser.
 
-**UI.** The article editor and the create dialog offer "Visible to: All clients
-/ Selected clients" with a multi-client picker, shown when the audience is
-`client`; the list shows the restriction and can filter by client. Same write
-permission as editing the article, and client ids are validated to belong to
-the tenant.
+**UI.** The article editor offers "Visible to: All clients / Selected clients"
+with a multi-client picker, shown when the audience is `client`; the list shows
+the restriction (naming the clients, and calling out a restricted article with
+none) and can filter by client. "New Article" creates the article and opens
+that editor straight away, so there is no separate create dialog to put the
+control in; the file IMPORT dialog keeps creating unrestricted internal drafts,
+which an editor pass restricts. Same write permission as editing the article,
+and client ids are validated to belong to the tenant.
+
+One adjacent fix the by-slug case needed: the portal's single-article lookup
+compared the key to `article_id` (a uuid column) and to `slug` in one `OR`, so
+Postgres refused the whole statement for any slug ("invalid input syntax for
+type uuid"). The id branch is now asked only when the key could be an id, which
+is what makes the documented by-slug read — and its restriction — real.
 
 ## 11. A pulled Hudu article IS a KB article
 
