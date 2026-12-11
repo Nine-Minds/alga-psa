@@ -132,7 +132,7 @@
   {
     "id": "T013",
     "commitGroup": "C03",
-    "description": "DB integration: an idle pull fails as stalled, a cancelled pull removes its parts, and a removed connection fails with its own code; a source error echoing a credential is stored scrubbed",
+    "description": "DB integration: an idle pull fails as stalled, a cancelled pull removes its parts — including a cancel that lands before the attempt has a sink, where an earlier attempt's parts are removed by their file-store metadata — and a removed connection fails with its own code; a source error echoing a credential is stored scrubbed. The retention sweep's own suite covers the rows that stop naming objects",
     "featureIds": [
       "F034",
       "F035",
@@ -229,7 +229,7 @@
   {
     "id": "T022",
     "commitGroup": "C05",
-    "description": "Unit on the driver configuration the settings produce: strict is TDS 8.0 and mandatory negotiates encryption, an unverified certificate is refused unless the connection opts in, and a teardown never waits for an event an ended connection cannot send. A live handshake needs the operator's acceptance pull",
+    "description": "Unit on the driver configuration the settings produce: strict is TDS 8.0 and mandatory negotiates encryption, an unverified certificate is refused unless the connection opts in, and a teardown never waits for an event an ended connection cannot send. On strict the opt-in is the handshake this package makes — verification off, ALPN tds/8.0 over the pinned socket, no server name for an address, a failed or cancelled handshake destroying the socket, a driver with nothing to replace refused rather than connected — with a tripwire case on the installed driver. A live handshake needs the operator's acceptance pull",
     "featureIds": [
       "F053",
       "F058"

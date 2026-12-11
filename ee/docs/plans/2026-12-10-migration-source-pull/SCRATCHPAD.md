@@ -786,6 +786,47 @@ acceptance pull.
   coverage they are, with the TDS handshake and ConnectWise's physical column
   names left to the operator's acceptance pull where they already were.
 
+## What the sixth review found (2026-12-11)
+
+- **The certificate opt-in did nothing in the mode the form offers first.**
+  `tedious` reads `trustServerCertificate` only where it negotiates encryption
+  after the prelogin; a `strict` connection is TLS *before* it, established by
+  the driver's own `wrapWithTls`, whose `tls.connect` call passes no
+  `rejectUnauthorized` — so Node verified and the toggle was inert. Read in the
+  installed 19.2.2 and in 20.4.4: both the same, so there was no version to
+  upgrade to, and `cryptoCredentialsDetails` is handed to
+  `tls.createSecureContext`, which has no verification flag to set. A
+  `patches/` entry was no good either: production images install with
+  `--omit=dev`, so `postinstall-patches.cjs` skips, and the worker would have
+  run the unpatched driver. The consequence was the worst kind: an on-prem SQL
+  Server's self-signed certificate — the default, and the whole reason the
+  toggle exists — failed with `source_tls_failed`, whose copy advises the very
+  thing the operator had already done, while the job printed "this connection
+  accepts a certificate the source cannot prove is its own". So the handshake is
+  ours now: `installStrictTrustOverride` gives the connection instance its own
+  `wrapWithTls` with the driver's options (ALPN `tds/8.0`, the empty-fragment
+  workaround, the server name rules) plus `rejectUnauthorized: false`, over the
+  socket the address policy pinned. A driver with no method to replace is
+  *refused* rather than connected, so strict plus the opt-in either waives
+  verification or says it could not — the job's warning cannot be a false
+  statement again. A case pins that the method still exists in the installed
+  driver, which is where an upgrade will be caught.
+- **Part objects a row stopped naming outlived both sweeps.** Two paths empty
+  the row's lists while the bytes survive: a cancel that lands before the
+  attempt has a sink to discard (a credential removed under it, an address
+  refused) wrote `storedParts: []` over an earlier attempt's parts, and a Try
+  again that could not trust its resume drops the parts and schedules a
+  *check* — which returned before the attempt's own metadata sweep ran. The
+  retention sweep selected on the two lists, so neither was reachable: tens to
+  hundreds of megabytes per abandoned pull, kept past retention. Three closes,
+  in the order they act: the cancel branch removes the job's part objects by
+  their file-store metadata when it has no sink; the orphan sweep now runs in
+  both phases, so a Try again reclaims the bytes immediately rather than in
+  thirty days; and the retention sweep considers any row that pulled
+  (`pull_progress is not null`) and adds a pull abandoned at `pull_review` to
+  the window a failure already gets — never `connecting` or `pulling`, where an
+  attempt is live.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new
