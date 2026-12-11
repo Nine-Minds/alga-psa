@@ -227,6 +227,20 @@ export function incomingCallTimedOut(
   return !card.endedAt && incomingCallElapsedMs(card, now) >= MAX_CALL_DURATION_MS;
 }
 
+/**
+ * Whole minutes of talk time a quick-call form may offer as a billable time
+ * entry — 0 whenever there is nothing trustworthy to offer: a call that never
+ * connected, and a call whose `ended` never arrived, whose timer is at its
+ * ceiling rather than at what was actually said (plan D).
+ */
+export function incomingCallTimePrefillMinutes(
+  card: Pick<IncomingCallCardEntry, 'connectedAt' | 'endedAt'>,
+  now: number = Date.now(),
+): number {
+  if (incomingCallTimedOut(card, now)) return 0;
+  return Math.round(incomingCallElapsedMs(card, now) / 60_000);
+}
+
 export function patchIncomingCall(
   current: readonly IncomingCallCardEntry[],
   key: string,

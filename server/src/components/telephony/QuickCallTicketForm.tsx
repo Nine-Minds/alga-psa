@@ -22,8 +22,8 @@ import type { TicketFormData } from '@alga-psa/tickets/actions/ticketFormActions
 import { filterPrioritiesForBoard, getBoardDefaultPriorityId } from '@alga-psa/tickets/lib/boardDefaultPriority';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import {
-  incomingCallElapsedMs,
   incomingCallStorageKey,
+  incomingCallTimePrefillMinutes,
   parseStoredIncomingCalls,
 } from '@alga-psa/telephony/lib/incomingCallCard';
 import type { QuickCallStep } from '@/lib/actions/quickCallTicketActions';
@@ -165,7 +165,9 @@ export function QuickCallTicketForm({
     if (card.notes.trim()) {
       setDescription((current) => (current.trim() ? current : card.notes));
     }
-    const minutes = Math.round(incomingCallElapsedMs(card) / 60_000);
+    // Nothing from a card whose `ended` never arrived: its timer sits at the 4 h
+    // ceiling, which is not talk time, and this prefills a billable entry (plan D).
+    const minutes = incomingCallTimePrefillMinutes(card);
     if (minutes > 0) {
       setTimeMinutes((current) => (Number(current) > 0 ? current : String(minutes)));
     }

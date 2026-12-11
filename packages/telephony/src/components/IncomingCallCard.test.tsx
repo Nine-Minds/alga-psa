@@ -264,6 +264,17 @@ describe('IncomingCallCard', () => {
       expect(onNotesChange).toHaveBeenCalledWith(cardFor(matched).key, 'printer offline again');
     });
 
+    it('reads as finished, not still talking, when the hangup never arrived', () => {
+      // Dropped socket or crashed adapter: the card is still `connected` hours
+      // later and the timer sits at its ceiling (plan D).
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-09-15T15:00:05.000Z'));
+      renderCard(matched, { entry: cardFor(matched, 'connected') });
+      expect(screen.getByText('Call ended')).toBeTruthy();
+      expect(screen.queryByText('On call')).toBeNull();
+      expect(document.getElementById('incoming-call-timer')?.textContent).toBe('240:00+');
+    });
+
     it('stays up after hangup, as Call ended with a stopped timer', () => {
       renderCard(matched, { entry: cardFor(matched, 'wrapUp') });
       expect(screen.getByText('Call ended')).toBeTruthy();

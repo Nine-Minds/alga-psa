@@ -130,13 +130,17 @@ export function IncomingCallCard({
   const restricted = call.matchStatus === 'restricted';
   const live = entry.state !== 'ringing';
   const hasNotes = entry.notes.trim().length > 0;
+  // A call whose `ended` never arrived sits at the timer's ceiling. Nobody is on
+  // that line four hours later, so the card reads as finished rather than
+  // claiming the agent is still talking (plan D).
+  const finished = entry.state === 'wrapUp' || timedOut;
 
   const stateLabel =
     entry.state === 'ringing'
       ? t('telephony.incomingCall.title', { defaultValue: 'Incoming call' })
-      : entry.state === 'connected'
-        ? t('telephony.incomingCall.onCall', { defaultValue: 'On call' })
-        : t('telephony.incomingCall.callEnded', { defaultValue: 'Call ended' });
+      : finished
+        ? t('telephony.incomingCall.callEnded', { defaultValue: 'Call ended' })
+        : t('telephony.incomingCall.onCall', { defaultValue: 'On call' });
 
   const digitsOf = (value: string | null | undefined) => (value ?? '').replace(/\D+/g, '');
   const callDigits = digitsOf(call.numberE164 ?? call.number);
@@ -205,12 +209,12 @@ export function IncomingCallCard({
       <div className="flex items-start gap-3">
         <span
           className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white ${
-            entry.state === 'wrapUp'
+            finished
               ? 'bg-[rgb(var(--color-text-400))]'
               : 'bg-[rgb(var(--color-primary-500))]'
           }`}
         >
-          {entry.state === 'wrapUp' ? (
+          {finished ? (
             <PhoneOff className="h-4 w-4" aria-hidden="true" />
           ) : (
             <Phone className="h-4 w-4" aria-hidden="true" />

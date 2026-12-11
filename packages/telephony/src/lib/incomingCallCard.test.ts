@@ -5,6 +5,7 @@ import {
   incomingCallStorageKey,
   INCOMING_CALL_STORAGE_PREFIX,
   incomingCallTimedOut,
+  incomingCallTimePrefillMinutes,
   INCOMING_CALL_MAX_AGE_MS,
   MAX_CALL_DURATION_MS,
   mergeIncomingCalls,
@@ -206,6 +207,29 @@ describe('the in-call timer', () => {
     expect(incomingCallElapsedMs(connected, late)).toBe(MAX_CALL_DURATION_MS);
     expect(incomingCallTimedOut(connected, late)).toBe(true);
     expect(incomingCallTimedOut(connected, now)).toBe(false);
+  });
+
+  describe('what the quick form may prefill as time', () => {
+    const ringOnly = reduceIncomingCalls([], ringing, now)[0];
+
+    it('offers the talk time of a call that ended', () => {
+      const ended = { ...connected, endedAt: '2026-09-15T10:07:20.000Z' };
+      expect(incomingCallTimePrefillMinutes(ended, now + 60 * 60_000)).toBe(7);
+    });
+
+    it('offers the running talk time of a live call', () => {
+      expect(incomingCallTimePrefillMinutes(connected, Date.parse(connected.connectedAt!) + 7 * 60_000)).toBe(7);
+    });
+
+    it('offers nothing from a card whose hangup never arrived', () => {
+      const late = Date.parse(connected.connectedAt!) + MAX_CALL_DURATION_MS + 60_000;
+      expect(incomingCallElapsedMs(connected, late)).toBe(MAX_CALL_DURATION_MS);
+      expect(incomingCallTimePrefillMinutes(connected, late)).toBe(0);
+    });
+
+    it('offers nothing from a call that never connected', () => {
+      expect(incomingCallTimePrefillMinutes(ringOnly, now + 60 * 60_000)).toBe(0);
+    });
   });
 });
 

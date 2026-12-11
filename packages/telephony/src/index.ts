@@ -79,6 +79,7 @@ export {
   incomingCallElapsedMs,
   incomingCallKey,
   incomingCallTimedOut,
+  incomingCallTimePrefillMinutes,
   reduceIncomingCalls,
 } from './lib/incomingCallCard';
 export type { IncomingCallCardEntry, IncomingCallCardState } from './lib/incomingCallCard';
