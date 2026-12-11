@@ -6,7 +6,8 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { StorageService } from '@alga-psa/storage/StorageService';
 
 /**
- * Serves a stored phone-call recording (Teams Phone or 3CX) to MSP users.
+ * Serves a stored phone-call recording (Teams Phone, 3CX or Yeastar) to MSP
+ * users.
  * Call recordings are uploaded as bare files, not documents, so the generic
  * document download routes cannot reach them.
  */

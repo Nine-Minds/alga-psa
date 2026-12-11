@@ -1764,7 +1764,8 @@
       "name": "Nazwa",
       "version": "Wersja",
       "publisher": "Wydawca",
-      "installDate": "Data instalacji"
+      "installDate": "Data instalacji",
+      "actions": "Akcje"
     },
     "empty": "Nie znaleziono oprogramowania odpowiadającego Twojemu wyszukiwaniu.",
     "noInventory": "Dla tego urządzenia nie zebrano jeszcze inwentarza oprogramowania.",
@@ -1772,6 +1773,50 @@
     "totalItems": "Łączna liczba elementów: {{count}}",
     "values": {
       "unknown": "Nieznany"
+    },
+    "actions": {
+      "add": "Dodaj oprogramowanie",
+      "edit": "Edytuj",
+      "remove": "Usuń"
+    },
+    "rmmNotice": "Lista oprogramowania tego urządzenia jest synchronizowana z jego systemem RMM. Zmiany wprowadzone ręcznie mogą zostać zastąpione przy następnej synchronizacji.",
+    "dialog": {
+      "addTitle": "Dodaj oprogramowanie",
+      "editTitle": "Edytuj oprogramowanie",
+      "cancel": "Anuluj",
+      "save": "Zapisz",
+      "clear": "Wyczyść",
+      "clearHint": "Puste pole usuwa zapisaną wartość dla tego urządzenia.",
+      "installDatePlaceholder": "Wybierz datę",
+      "identityLocked": "Nazwa i wydawca identyfikują samo oprogramowanie. Aby je zmienić, usuń ten wpis i dodaj właściwy tytuł.",
+      "categoryLabel": "Kategoria",
+      "categoryTenantWide": "Kategoria należy do samego oprogramowania: jej zmiana dotyczy każdego urządzenia z tym oprogramowaniem.",
+      "categories": {
+        "none": "Bez kategorii",
+        "communication": "Komunikacja",
+        "creative": "Twórczość",
+        "runtime": "Środowisko uruchomieniowe",
+        "driver": "Sterownik"
+      },
+      "errors": {
+        "nameRequired": "Nazwa oprogramowania jest wymagana.",
+        "nameUnsupported": "Nazwa oprogramowania musi zawierać litery A-Z, cyfry, '.', '+' lub '-'.",
+        "saveFailed": "Nie udało się zapisać tego wpisu oprogramowania."
+      }
+    },
+    "remove": {
+      "title": "Usuń oprogramowanie",
+      "message": "{{name}} zostanie oznaczone jako odinstalowane na tym urządzeniu. Historia instalacji zostanie zachowana."
+    },
+    "success": {
+      "added": "Oprogramowanie dodane",
+      "updated": "Oprogramowanie zaktualizowane",
+      "removed": "Oprogramowanie oznaczone jako odinstalowane"
+    },
+    "errors": {
+      "removeFailed": "Nie udało się oznaczyć tego oprogramowania jako odinstalowanego.",
+      "softwareNotFound": "Ten wpis oprogramowania już nie istnieje. Odśwież stronę i spróbuj ponownie.",
+      "updateDenied": "Nie masz uprawnień do zmiany oprogramowania tego urządzenia."
     }
   },
   "alerts": {
@@ -2518,5 +2563,104 @@
     "createPrint": "Utwórz i wydrukuj parę",
     "modePrint": "Wydrukuj nowe etykiety",
     "modeResume": "Wznów z etykiety"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Kontakt",
+      "user": "Użytkownik",
+      "location": "Lokalizacja",
+      "asset": "Zasób",
+      "client": "Klient"
+    },
+    "acceptance": {
+      "pending": "Oczekuje na akceptację",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono",
+      "notRequired": "Niewymagana"
+    },
+    "sources": {
+      "manual": "Ręcznie",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Pakiet",
+      "import": "Importowanie",
+      "merge": "Scalenie",
+      "system": "System",
+      "request": "Zgłoszenie",
+      "receiving": "Przyjęcie",
+      "delivery": "Dostawa",
+      "staging": "Przygotowanie"
+    },
+    "actions": {
+      "checkOut": "Wydaj",
+      "checkIn": "Przyjmij zwrot"
+    },
+    "badges": {
+      "overdue": "Po terminie"
+    },
+    "states": {
+      "open": "Otwarte"
+    },
+    "holderRow": {
+      "heldBy": "U posiadacza",
+      "available": "Dostępny",
+      "dueDate": "Termin {{date}}"
+    },
+    "checkOut": {
+      "title": "Wydaj zasób",
+      "holderKindLabel": "Wydaj do",
+      "expectedCheckinLabel": "Planowana data zwrotu",
+      "noteLabel": "Notatka",
+      "submit": "Wydaj",
+      "submitting": "Wydawanie...",
+      "success": "Zasób został wydany",
+      "emptyAssets": "Brak innych zasobów dostępnych dla tego klienta",
+      "placeholders": {
+        "selectUser": "Wybierz użytkownika",
+        "selectLocation": "Wybierz lokalizację",
+        "selectAsset": "Wybierz zasób",
+        "searchAssets": "Szukaj zasobów klienta...",
+        "expectedCheckin": "Opcjonalna data zwrotu",
+        "note": "Opcjonalna notatka wydania"
+      },
+      "errors": {
+        "holderRequired": "Wybierz odbiorcę przed wydaniem zasobu.",
+        "failed": "Nie udało się wydać zasobu."
+      }
+    },
+    "checkIn": {
+      "title": "Przyjmij zwrot zasobu",
+      "checkingInFrom": "Zwrot od:",
+      "statusLabel": "Status po zwrocie",
+      "locationLabel": "Lokalizacja zwrotu (opcjonalna)",
+      "keepCurrentLocation": "Zachowaj bieżącą lokalizację",
+      "noteLabel": "Notatka o stanie",
+      "submit": "Przyjmij zwrot",
+      "submitting": "Przyjmowanie zwrotu...",
+      "success": "Zasób został zwrócony",
+      "placeholders": {
+        "note": "Opcjonalna notatka o stanie lub zwrocie"
+      },
+      "errors": {
+        "failed": "Nie udało się przyjąć zwrotu zasobu."
+      }
+    },
+    "panel": {
+      "title": "Wydania",
+      "empty": "Brak zarejestrowanych wydań dla tego zasobu.",
+      "loadError": "Nie udało się załadować historii wydań.",
+      "showAll": "Pokaż wszystkie ({{count}})",
+      "showLess": "Pokaż mniej",
+      "byActor": "przez {{name}}",
+      "outNotePrefix": "Wydanie:",
+      "inNotePrefix": "Zwrot:",
+      "columns": {
+        "holder": "Posiadacz",
+        "checkedOut": "Wydano",
+        "due": "Planowany zwrot",
+        "checkedIn": "Zwrócono",
+        "details": "Szczegóły"
+      }
+    }
   }
 }

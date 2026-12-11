@@ -4939,6 +4939,53 @@
             "cancel": "Abbrechen",
             "save": "Kontakt erstellen"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Protokolliert Yeastar-P-Series-Anrufe als Interaktionen, zeigt den Anrufer der Technikerin oder dem Techniker mit der klingelnden Nebenstelle und wählt aus AlgaPSA heraus.",
+          "permission": "Sie benötigen die Berechtigung „Systemeinstellungen“, um die Yeastar-Integration zu verwalten.",
+          "copy": "Kopieren",
+          "tierRequired": "Yeastar-Telefonie erfordert den Pro-Tarif.",
+          "pbx": {
+            "title": "PBX-API",
+            "help": "Erstellen Sie in der PBX unter „Integrations → API“ eine API-Anwendung und fügen Sie hier deren Client-ID und Client-Geheimnis ein. Aufzeichnungen, die Nebenstellenzuordnung und Click-to-Call setzen voraus, dass AlgaPSA die PBX-Adresse erreicht.",
+            "baseUrl": "PBX-Adresse",
+            "clientId": "Client-ID",
+            "clientSecret": "Client-Geheimnis",
+            "replaceSecret": "Ersetzen",
+            "save": "Zugangsdaten speichern",
+            "test": "Verbindung testen",
+            "clear": "Entfernen",
+            "connected": "Verbunden",
+            "lastChecked": "Zuletzt geprüft",
+            "notConnectedHint": "Verbinden Sie oben die PBX-API, um diese Funktion zu nutzen.",
+            "unreachable": "AlgaPSA konnte die PBX-Adresse nicht erreichen. Anrufe werden weiterhin über den Webhook protokolliert, aber Aufzeichnungen, die Nebenstellenzuordnung und Click-to-Call setzen voraus, dass unsere Server die PBX erreichen.",
+            "refused": "Die PBX hat diese Zugangsdaten abgelehnt. Prüfen Sie Client-ID und Client-Geheimnis der API-Anwendung."
+          },
+          "webhook": {
+            "title": "Ereignis-Push per Webhook",
+            "help": "Legen Sie in der PBX unter „Integrations → API“ einen Webhook Event Push mit dieser URL und der Methode POST an, wählen Sie die Ereignisse „Call Status Changed“ und „Call End Details“ aus, fügen Sie das von der PBX erzeugte Signaturgeheimnis unten ein und drücken Sie in der PBX auf „Test“.",
+            "url": "Webhook-URL",
+            "secret": "Signaturgeheimnis aus der PBX",
+            "save": "Signaturgeheimnis speichern",
+            "verified": "Bestätigt",
+            "notVerified": "Noch nicht bestätigt",
+            "verifiedAt": "Bestätigt",
+            "awaiting": "Warten auf das erste signierte Ereignis der PBX.",
+            "callStatusMonitor": "Karten in Echtzeit brauchen „Call Status Monitor“ auf den PBX-Trunks. Ohne diese Option werden Anrufe nach ihrem Ende weiterhin protokolliert, aber niemand sieht die Karte zum eingehenden Anruf."
+          },
+          "extensions": {
+            "title": "Nebenstellen",
+            "sync": "Von PBX abgleichen",
+            "lastSync": "Letzter Abgleich",
+            "empty": "Noch keine Nebenstellen abgeglichen.",
+            "emptyAfterSync": "Die PBX hat keine Nebenstellen zurückgegeben; prüfen Sie die Berechtigungen der API-Anwendung.",
+            "extension": "Nebenstelle",
+            "pbxUser": "PBX-Benutzer",
+            "algaUser": "AlgaPSA-Benutzer",
+            "unmapped": "Nicht zugeordnet",
+            "auto": "per E-Mail zugeordnet"
+          }
         }
       },
       "subscriptionExpires": "Abonnement wird erneuert vor",

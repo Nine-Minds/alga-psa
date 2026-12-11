@@ -888,7 +888,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   PRODUCT_SKU_MATCHES_EXISTING: 'Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.',
   VENDOR_PRODUCT_UNRESOLVED: 'Vendor price-list rows with no existing or staged product matching their SKU: {{count}}.',
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
-  LOCATION_REQUIRED_ADDRESS_MISSING: 'Location records missing required address fields: {{count}}.',
+  LOCATION_REQUIRED_ADDRESS_MISSING: 'Locations left out because they have no address line, city or two-letter country: {{count}}. Their clients, contacts, tickets and assets are still imported.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',

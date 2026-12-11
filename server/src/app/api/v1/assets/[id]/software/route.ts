@@ -3,8 +3,9 @@
  * Path: /api/v1/assets/[id]/software
  *
  * GET - Returns paginated software inventory for an asset
+ * PUT - Replaces the whole software list of an asset
  *
- * Query parameters:
+ * Query parameters (GET):
  * - page: number (default 1)
  * - limit: number (default 50)
  * - category: SoftwareCategory filter
@@ -14,8 +15,9 @@
  */
 
 import { NextResponse } from 'next/server';
-import { getAssetSoftwareForApi } from '@alga-psa/assets/actions/softwareActions';
+import { getAssetSoftwareForApi, replaceAssetSoftware } from '@alga-psa/assets/actions/softwareActions';
 import { assetActionErrorFrom, assetActionErrorMessage } from '@alga-psa/assets/actions/assetActionErrors';
+import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { readAssetGateForRequest } from 'server/src/lib/api/controllers/assetReadGuard';
 import {
   isAuthorizedProjectionFieldReadable,
@@ -26,9 +28,11 @@ import {
   ASSET_SOFTWARE_SUMMARY_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { runWithApiKeyOrSession } from 'server/src/lib/api/middleware/runWithApiKeyOrSession';
+import { parseReplaceAssetSoftwareBody } from '@alga-psa/assets/lib/softwareWriteValidation';
 import type {
   AssetSoftwareDisplayItem,
   AssetSoftwareSummary,
+  ReplaceAssetSoftwareResult,
   SoftwareCategory,
   SoftwareType,
 } from '@alga-psa/types';
@@ -81,6 +85,9 @@ function parseBooleanParam(value: string | null, name: string, defaultValue: boo
   return { error: `${name} must be true or false` };
 }
 
+/** The asset-missing error, whatever language the boundary rewrote its sentence into. */
+const ASSET_NOT_FOUND_KEY = 'msp/assets:errors.asset.notFoundRefresh';
+
 function assetActionErrorResponse(value: unknown): NextResponse | null {
   const expectedError = assetActionErrorFrom(value);
   if (!expectedError) {
@@ -88,9 +95,12 @@ function assetActionErrorResponse(value: unknown): NextResponse | null {
   }
 
   const message = assetActionErrorMessage(expectedError);
+  // The key is what identifies a missing asset: withAuth localizes a keyed
+  // message, so a non-English tenant's 'Asset not found' no longer reads as one.
+  const notFound = getActionErrorMessageKey(value) === ASSET_NOT_FOUND_KEY || message.startsWith('Asset not found');
   const status = 'permissionError' in expectedError
     ? 403
-    : message.startsWith('Asset not found')
+    : notFound
       ? 404
       : 400;
 
@@ -256,6 +266,85 @@ export async function GET(
     console.error('Failed to get asset software:', error);
     return NextResponse.json(
       { error: 'Failed to get software inventory' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Full replacement of an asset's software list. Titles absent from the body are
+ * marked uninstalled (their history is kept), an empty array uninstalls
+ * everything, and two items that resolve to the same catalog identity (same
+ * normalized name + publisher) collapse with the LAST one winning.
+ *
+ * On an asset linked to an RMM (rmm_provider set) the provider's next sync runs
+ * this same replacement from the device's own list, so manual changes may be
+ * overwritten at that point.
+ */
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    if (!id) {
+      return NextResponse.json({ error: 'Missing asset ID' }, { status: 400 });
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 });
+    }
+
+    // The same rules the server action enforces, so the API's 400 and the
+    // action's returned error can never drift apart.
+    const parsed = parseReplaceAssetSoftwareBody(body);
+    if ('error' in parsed) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
+    const { projection: assetGate, denied } = await readAssetGateForRequest(request, id);
+    if (denied) return denied;
+
+    const result = await runWithApiKeyOrSession(request, () => replaceAssetSoftware(id, parsed.items));
+    const writeError = assetActionErrorResponse(result);
+    if (writeError) return writeError;
+
+    // The counts describe is_current rows, so a reader who may not see that
+    // field is not told how many there are — the same rule the GET summary uses.
+    const stats = result as ReplaceAssetSoftwareResult;
+    const countsReadable = isAuthorizedProjectionFieldReadable(assetGate, 'is_current', ASSET_SOFTWARE_SOURCE);
+    const data = reprojectUnderDecision(
+      assetGate,
+      {
+        installed: countsReadable ? stats.installed : null,
+        uninstalled: countsReadable ? stats.uninstalled : null,
+        total_current: countsReadable ? stats.total_current : null,
+      },
+      ASSET_SOFTWARE_SUMMARY_SOURCE,
+    );
+    if (!data) {
+      return NextResponse.json({ error: 'Asset not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      data,
+      message: 'Software inventory replaced',
+      _links: {
+        self: { href: `/api/v1/assets/${id}/software` },
+        asset: { href: `/api/v1/assets/${id}` },
+        fleetSearch: { href: `/api/v1/software/search` },
+      },
+    });
+  } catch (error) {
+    console.error('Failed to replace asset software:', error);
+    if (error instanceof Error && error.message === 'Asset not found') {
+      return NextResponse.json({ error: 'Asset not found' }, { status: 404 });
+    }
+    return NextResponse.json(
+      { error: 'Failed to replace software inventory' },
       { status: 500 }
     );
   }

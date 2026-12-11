@@ -17,7 +17,7 @@ import { isEnterprise } from '@alga-psa/core/features';
 import { TenantProvider } from '@alga-psa/ui/components/providers/TenantProvider';
 import { DynamicExtensionProvider } from '@alga-psa/ui/components/providers/DynamicExtensionProvider';
 import { PostHogProvider } from '@/components/providers/PostHogProvider';
-import { resolveCapabilityBootstrap } from '@/lib/capability/bootstrap';
+import { resolveRootFeatureFlagBootstrap } from '@/lib/feature-flags/rootFeatureFlagBootstrap';
 // Side effect: the render-wide billing catalog scope (one catalog context load per server render).
 import '@/lib/co-managed/billingCatalogRenderScope';
 import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
@@ -194,7 +194,7 @@ export default async function RootLayout({
   const [theme, locale, initialFeatureFlags] = await Promise.all([
     themeRequest,
     localeRequest,
-    resolveCapabilityBootstrap(tenant ?? null),
+    resolveRootFeatureFlagBootstrap(tenant ?? null),
   ]);
 
   // Always derived from the stored tokens, never from the CSS cached beside them:

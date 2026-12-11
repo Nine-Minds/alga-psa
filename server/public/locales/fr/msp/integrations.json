@@ -4939,6 +4939,53 @@
             "cancel": "Annuler",
             "save": "Créer le contact"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Journalise les appels Yeastar P-Series comme interactions, présente l’appelant au technicien dont l’extension sonne et permet d’appeler depuis AlgaPSA.",
+          "permission": "Vous avez besoin de l’autorisation « paramètres système » pour gérer l’intégration Yeastar.",
+          "copy": "Copier",
+          "tierRequired": "La téléphonie Yeastar nécessite le forfait Pro.",
+          "pbx": {
+            "title": "API du PBX",
+            "help": "Créez une application API dans le PBX sous « Integrations → API », puis collez ici son Client ID et son Client Secret. Les enregistrements, l’association des extensions et l’appel en un clic exigent qu’AlgaPSA puisse joindre l’adresse du PBX.",
+            "baseUrl": "Adresse du PBX",
+            "clientId": "Identifiant client",
+            "clientSecret": "Secret client",
+            "replaceSecret": "Remplacer",
+            "save": "Enregistrer les identifiants",
+            "test": "Tester la connexion",
+            "clear": "Supprimer",
+            "connected": "Connecté",
+            "lastChecked": "Dernière vérification",
+            "notConnectedHint": "Connectez l'API du PBX ci-dessus pour utiliser cette fonction.",
+            "unreachable": "AlgaPSA n’a pas pu joindre l’adresse du PBX. Les appels continuent d’être journalisés via le webhook, mais les enregistrements, l’association des extensions et l’appel en un clic exigent que nos serveurs joignent le PBX.",
+            "refused": "Le PBX a refusé ces identifiants. Vérifiez le Client ID et le Client Secret de l’application API."
+          },
+          "webhook": {
+            "title": "Envoi d’événements par webhook",
+            "help": "Dans le PBX, ajoutez un envoi d’événements par webhook sous « Integrations → API » avec cette URL et la méthode POST, sélectionnez les événements de changement d’état d’appel et de détails de fin d’appel, collez ci-dessous le secret de signature généré par le PBX, puis appuyez sur « Test » dans le PBX.",
+            "url": "URL du webhook",
+            "secret": "Secret de signature du PBX",
+            "save": "Enregistrer le secret de signature",
+            "verified": "Vérifié",
+            "notVerified": "Pas encore vérifié",
+            "verifiedAt": "Vérifié",
+            "awaiting": "En attente du premier événement signé du PBX.",
+            "callStatusMonitor": "Les fiches en temps réel nécessitent la supervision de l’état des appels sur les trunks du PBX. Sans elle, les appels sont toujours journalisés à leur fin, mais personne ne voit la fiche d’appel entrant."
+          },
+          "extensions": {
+            "title": "Extensions",
+            "sync": "Synchroniser depuis le PBX",
+            "lastSync": "Dernière synchronisation",
+            "empty": "Aucune extension synchronisée pour le moment.",
+            "emptyAfterSync": "Le PBX n’a renvoyé aucune extension ; vérifiez les autorisations de l’application API.",
+            "extension": "Extension",
+            "pbxUser": "Utilisateur PBX",
+            "algaUser": "Utilisateur AlgaPSA",
+            "unmapped": "Non associé",
+            "auto": "associé par e-mail"
+          }
         }
       },
       "subscriptionExpires": "L'abonnement se renouvelle avant le",

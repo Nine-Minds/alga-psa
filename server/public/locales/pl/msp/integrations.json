@@ -4961,6 +4961,53 @@
             "cancel": "Anuluj",
             "save": "Utwórz kontakt"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Zapisuje połączenia Yeastar P-Series jako interakcje, pokazuje dzwoniącego technikowi, którego numer wewnętrzny dzwoni, i pozwala dzwonić z AlgaPSA.",
+          "permission": "Do zarządzania integracją Yeastar potrzebujesz uprawnienia ustawień systemowych.",
+          "copy": "Kopiuj",
+          "tierRequired": "Telefonia Yeastar wymaga planu Pro.",
+          "pbx": {
+            "title": "API centrali",
+            "help": "Utwórz w centrali aplikację API w sekcji „Integrations → API”, a następnie wklej tutaj jej Client ID i Client Secret. Nagrania, mapowanie numerów wewnętrznych i dzwonienie jednym kliknięciem wymagają, aby AlgaPSA mogła połączyć się z adresem centrali.",
+            "baseUrl": "Adres centrali",
+            "clientId": "Identyfikator klienta",
+            "clientSecret": "Sekret klienta",
+            "replaceSecret": "Zastąp",
+            "save": "Zapisz dane dostępowe",
+            "test": "Testuj połączenie",
+            "clear": "Usuń",
+            "connected": "Połączono",
+            "lastChecked": "Ostatnie sprawdzenie",
+            "notConnectedHint": "Połącz API centrali powyżej, aby użyć tej funkcji.",
+            "unreachable": "AlgaPSA nie mogła połączyć się z adresem centrali. Połączenia są nadal zapisywane z webhooka, ale nagrania, mapowanie numerów wewnętrznych i dzwonienie jednym kliknięciem wymagają, aby nasze serwery miały dostęp do centrali.",
+            "refused": "Centrala odrzuciła te dane dostępowe. Sprawdź Client ID i Client Secret aplikacji API."
+          },
+          "webhook": {
+            "title": "Wysyłanie zdarzeń przez webhook",
+            "help": "W centrali dodaj „Webhook Event Push” w sekcji „Integrations → API” z tym adresem URL i metodą POST, wybierz zdarzenia „Call Status Changed” i „Call End Details”, wklej poniżej sekret podpisu wygenerowany przez centralę, a następnie naciśnij „Test” w centrali.",
+            "url": "Adres URL webhooka",
+            "secret": "Sekret podpisu z centrali",
+            "save": "Zapisz sekret podpisu",
+            "verified": "Zweryfikowano",
+            "notVerified": "Jeszcze nie zweryfikowano",
+            "verifiedAt": "Zweryfikowano",
+            "awaiting": "Oczekiwanie na pierwsze podpisane zdarzenie z centrali.",
+            "callStatusMonitor": "Karty w czasie dzwonienia wymagają włączonej opcji „Call Status Monitor” na trunkach centrali. Bez niej połączenia są nadal zapisywane po zakończeniu, ale nikt nie zobaczy karty połączenia przychodzącego."
+          },
+          "extensions": {
+            "title": "Numery wewnętrzne",
+            "sync": "Synchronizuj z centrali",
+            "lastSync": "Ostatnia synchronizacja",
+            "empty": "Nie zsynchronizowano jeszcze numerów wewnętrznych.",
+            "emptyAfterSync": "Centrala nie zwróciła numerów wewnętrznych; sprawdź uprawnienia aplikacji API.",
+            "extension": "Numer wewnętrzny",
+            "pbxUser": "Użytkownik centrali",
+            "algaUser": "Użytkownik AlgaPSA",
+            "unmapped": "Nieprzypisany",
+            "auto": "dopasowano po e-mailu"
+          }
         }
       },
       "subscriptionExpires": "Subskrypcja odnowi się przed",

@@ -1,0 +1,479 @@
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+import { createWorkspaceTestDbConnection } from '../../../db/test-utils/workspaceConnection';
+
+/**
+ * The software write path against a real database: full replacement, the
+ * single-entry upsert, and mark-uninstalled. What is pinned here is what only
+ * the database can show — that history survives (`first_seen_at` kept,
+ * `uninstalled_at` set and cleared, rows never deleted), that explicit nulls
+ * clear while omitted fields keep, and that two concurrent replacements of one
+ * asset serialize on the asset row instead of colliding on the
+ * (tenant, asset_id, software_id) primary key.
+ */
+
+const holder: {
+  knex: Knex;
+  tenant: string;
+  userId: string;
+  permissions: Set<string>;
+  readableClientIds: Set<string>;
+  updateAllowed: boolean;
+  redactedFields: string[];
+} = {
+  knex: undefined as never,
+  tenant: '',
+  userId: '',
+  permissions: new Set(['read', 'update']),
+  readableClientIds: new Set(),
+  updateAllowed: true,
+  redactedFields: [],
+};
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) =>
+    fn({ user_id: holder.userId, tenant: holder.tenant, user_type: 'internal' }, { tenant: holder.tenant }, ...args),
+  hasPermission: async (_user: unknown, _resource: string, action: string) => holder.permissions.has(action),
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: async () => ({ knex: holder.knex, tenant: holder.tenant }),
+  };
+});
+
+// Keep the real record resolution and the real action-vs-read distinction;
+// supply only the policy decisions a kernel would make for these fixtures.
+vi.mock('../lib/assetReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/assetReadAuthorization')>();
+  const readable = (record?: { clientId?: string | null }) =>
+    Boolean(record?.clientId && holder.readableClientIds.has(record.clientId));
+  return {
+    ...actual,
+    createAssetReadContext: async () => ({
+      subject: {},
+      authorizationKernel: {
+        authorizeResource: async ({ record }: { record?: { clientId?: string | null } }) => ({
+          allowed: readable(record),
+          redactedFields: holder.redactedFields,
+        }),
+        authorizeMutation: async ({ record }: { record?: { clientId?: string | null } }) => ({
+          allowed: readable(record) && holder.updateAllowed,
+          redactedFields: holder.redactedFields,
+        }),
+      },
+      requestCache: {},
+    }),
+  };
+});
+
+import {
+  getAssetSoftware,
+  markAssetSoftwareUninstalled,
+  replaceAssetSoftware,
+  upsertAssetSoftwareEntry,
+} from './softwareActions';
+
+let db: Knex;
+
+beforeAll(async () => {
+  db = createWorkspaceTestDbConnection();
+});
+
+afterAll(async () => {
+  await db?.destroy();
+});
+
+/**
+ * The calendar day an `asset_software` row records. The driver parses a DATE
+ * column into a Date at *local* midnight, so reading its local calendar fields
+ * — never its ISO string — gives back the day that was written.
+ */
+function installedDay(row: { install_date?: unknown } | undefined): string | null {
+  const value = row?.install_date;
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+async function seedTenant(conn: Knex, tenant: string, clientId: string): Promise<void> {
+  await conn('tenants').insert({
+    tenant,
+    client_name: `Software write ${tenant}`,
+    email: `software-write-${tenant}@example.invalid`,
+    product_code: 'psa',
+  });
+  await conn('clients').insert({
+    tenant,
+    client_id: clientId,
+    client_name: 'Write client',
+    billing_cycle: 'monthly',
+    billing_email: `write-${tenant}@example.invalid`,
+  });
+}
+
+async function seedAsset(conn: Knex, tenant: string, clientId: string): Promise<string> {
+  const assetId = randomUUID();
+  await insertTestAssets(conn, {
+    tenant,
+    asset_id: assetId,
+    asset_type: 'workstation',
+    client_id: clientId,
+    asset_tag: `SW-${assetId.slice(0, 8)}`,
+    name: 'Write workstation',
+    serial_number: `SER-${assetId.slice(0, 8)}`,
+    status: 'active',
+    location: '',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+  return assetId;
+}
+
+describe('asset software writes against the database', () => {
+  let trx: Knex.Transaction;
+  let tenant: string;
+  let clientId: string;
+  let assetId: string;
+
+  const installs = () => trx('asset_software').where({ tenant, asset_id: assetId }).orderBy('software_id');
+  const rowFor = async (name: string) => {
+    const catalog = await trx('software_catalog').where({ tenant, name }).first('software_id');
+    return trx('asset_software').where({ tenant, asset_id: assetId, software_id: catalog!.software_id }).first();
+  };
+
+  beforeEach(async () => {
+    trx = await db.transaction();
+    holder.knex = trx;
+    tenant = randomUUID();
+    clientId = randomUUID();
+    holder.tenant = tenant;
+    holder.userId = randomUUID();
+    holder.permissions = new Set(['read', 'update']);
+    holder.readableClientIds = new Set([clientId]);
+    holder.updateAllowed = true;
+    holder.redactedFields = [];
+
+    await seedTenant(trx, tenant, clientId);
+    assetId = await seedAsset(trx, tenant, clientId);
+  });
+
+  afterEach(async () => {
+    await trx?.rollback().catch(() => undefined);
+  });
+
+  it('installs a list, then marks the titles missing from the next list uninstalled', async () => {
+    const firstSync = new Date('2026-11-01T08:00:00.000Z');
+    const first = await replaceAssetSoftware(assetId, [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },
+      { name: 'Slack', publisher: 'Slack Technologies', version: '4.1', install_date: '2026-10-15', size_bytes: 4938 },
+    ], firstSync);
+    expect(first).toEqual({ installed: 2, uninstalled: 0, total_current: 2 });
+
+    const slack = await rowFor('Slack');
+    expect(slack).toMatchObject({ version: '4.1', is_current: true, uninstalled_at: null });
+    // BIGINT comes back from the driver as a string, so compare the number it holds.
+    expect(Number(slack!.size_bytes)).toBe(4938);
+    expect(installedDay(slack)).toBe('2026-10-15');
+
+    const secondSync = new Date('2026-11-02T08:00:00.000Z');
+    const second = await replaceAssetSoftware(assetId, [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: '126.0' },
+    ], secondSync);
+    expect(second).toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+
+    // The uninstalled row is kept, not deleted: the history and the version stay.
+    expect(await installs()).toHaveLength(2);
+    const uninstalledSlack = await rowFor('Slack');
+    expect(uninstalledSlack).toMatchObject({ is_current: false, version: '4.1' });
+    expect(uninstalledSlack!.uninstalled_at).toEqual(secondSync);
+    expect(await rowFor('Google Chrome')).toMatchObject({ version: '126.0', is_current: true });
+  });
+
+  it('reinstalls a title without losing its original first_seen_at', async () => {
+    const firstSync = new Date('2026-11-01T08:00:00.000Z');
+    await replaceAssetSoftware(assetId, [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.1' }], firstSync);
+    await replaceAssetSoftware(assetId, [], new Date('2026-11-02T08:00:00.000Z'));
+
+    const reinstall = await replaceAssetSoftware(
+      assetId,
+      [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.3' }],
+      new Date('2026-11-03T08:00:00.000Z'),
+    );
+
+    expect(reinstall).toEqual({ installed: 1, uninstalled: 0, total_current: 1 });
+    const slack = await rowFor('Slack');
+    expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.3' });
+    expect(slack!.first_seen_at).toEqual(firstSync);
+    expect(await installs()).toHaveLength(1);
+  });
+
+  it('clears a field for an explicit null and keeps it for an omitted key', async () => {
+    await replaceAssetSoftware(assetId, [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0', install_date: '2026-10-15' },
+      { name: 'Slack', publisher: 'Slack Technologies', version: '4.1', install_date: '2026-09-01' },
+    ]);
+
+    await replaceAssetSoftware(assetId, [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: null, install_date: null },
+      { name: 'Slack', publisher: 'Slack Technologies' },
+    ]);
+
+    expect(await rowFor('Google Chrome')).toMatchObject({ version: null, install_date: null });
+    const slack = await rowFor('Slack');
+    expect(slack).toMatchObject({ version: '4.1' });
+    expect(installedDay(slack)).toBe('2026-09-01');
+  });
+
+  it('reuses one catalog row for the same title on a second asset', async () => {
+    await replaceAssetSoftware(assetId, [{ name: 'Google Chrome', publisher: 'Google LLC' }]);
+    const otherAsset = await seedAsset(trx, tenant, clientId);
+    await replaceAssetSoftware(otherAsset, [{ name: 'Google Chrome', publisher: 'Google LLC' }]);
+
+    const catalogRows = await trx('software_catalog').where({ tenant, name: 'Google Chrome' });
+    expect(catalogRows).toHaveLength(1);
+    const shared = await trx('asset_software').where({ tenant, software_id: catalogRows[0].software_id });
+    expect(shared.map((row) => row.asset_id).sort()).toEqual([assetId, otherAsset].sort());
+  });
+
+  it('adds and edits one title through the upsert without touching the rest of the list', async () => {
+    await replaceAssetSoftware(assetId, [{ name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' }]);
+
+    const added: any = await upsertAssetSoftwareEntry(assetId, {
+      name: 'Slack', publisher: 'Slack Technologies', version: '4.1', install_date: '2026-10-15',
+    });
+    expect(added).toMatchObject({ installed: true, software_id: expect.any(String) });
+    expect(await installs()).toHaveLength(2);
+
+    const edited: any = await upsertAssetSoftwareEntry(assetId, {
+      name: 'Slack', publisher: 'Slack Technologies', version: null,
+    });
+    expect(edited).toMatchObject({ software_id: added.software_id, installed: false });
+    const slack = await rowFor('Slack');
+    expect(slack).toMatchObject({ version: null, is_current: true });
+    // An omitted install_date keeps the stored day.
+    expect(installedDay(slack)).toBe('2026-10-15');
+    expect(await rowFor('Google Chrome')).toMatchObject({ version: '125.0', is_current: true });
+  });
+
+  /**
+   * An existing install is edited by catalog id, so a row stored under another
+   * writer's `normalized_name` is still the row on screen. The NinjaOne sync
+   * lower-cases the title and keeps its punctuation, while the shared sync
+   * strips it, so an edit that re-derived the identity from the title would
+   * miss these rows and install a duplicate beside the one being edited.
+   */
+  it.each([
+    ['a NinjaOne-written punctuated title', 'Microsoft Visual C++ 2015-2022 Redistributable (x64)', 'microsoft visual c++ 2015-2022 redistributable (x64)', 'Microsoft Corporation'],
+    ['a title no normalizer can key', 'ソフトウェア', '', null],
+  ])('edits %s by its catalog id', async (_label, name, normalizedName, publisher) => {
+    const softwareId = randomUUID();
+    const firstSeen = new Date('2026-10-01T08:00:00.000Z');
+    await trx('software_catalog').insert({
+      tenant,
+      software_id: softwareId,
+      name,
+      normalized_name: normalizedName,
+      publisher,
+      category: 'application',
+      software_type: 'application',
+    });
+    await trx('asset_software').insert({
+      tenant,
+      asset_id: assetId,
+      software_id: softwareId,
+      version: '14.0.1',
+      first_seen_at: firstSeen,
+      last_seen_at: firstSeen,
+      is_current: true,
+    });
+
+    const edited: any = await upsertAssetSoftwareEntry(assetId, {
+      software_id: softwareId,
+      version: '14.40.3',
+      install_date: '2026-11-20',
+    });
+
+    expect(edited).toEqual({ software_id: softwareId, installed: false });
+    // No second catalog row and no second install: the row itself changed.
+    expect(await trx('software_catalog').where({ tenant })).toHaveLength(1);
+    const rows = await installs();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ software_id: softwareId, version: '14.40.3', is_current: true });
+    expect(installedDay(rows[0])).toBe('2026-11-20');
+    expect(rows[0].first_seen_at).toEqual(firstSeen);
+  });
+
+  it('refuses an edit naming a catalog row that is gone, or a malformed id', async () => {
+    const missing: any = await upsertAssetSoftwareEntry(assetId, { software_id: randomUUID(), version: '1.0' });
+    const malformed: any = await upsertAssetSoftwareEntry(assetId, { software_id: 'not-a-uuid', version: '1.0' });
+
+    expect(missing.actionError).toContain('no longer exists');
+    expect(malformed.actionError).toContain('software_id');
+    expect(await installs()).toEqual([]);
+  });
+
+  it('marks one title uninstalled, keeps its history, and reinstalls it on the next upsert', async () => {
+    await replaceAssetSoftware(assetId, [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },
+      { name: 'Slack', publisher: 'Slack Technologies', version: '4.1' },
+    ], new Date('2026-11-01T08:00:00.000Z'));
+    const slackId = (await trx('software_catalog').where({ tenant, name: 'Slack' }).first('software_id'))!.software_id;
+
+    expect(await markAssetSoftwareUninstalled(assetId, slackId)).toEqual({ uninstalled: true });
+    const uninstalled = await rowFor('Slack');
+    expect(uninstalled).toMatchObject({ is_current: false, version: '4.1' });
+    expect(uninstalled!.uninstalled_at).not.toBeNull();
+    // Idempotent: a second removal changes nothing.
+    expect(await markAssetSoftwareUninstalled(assetId, slackId)).toEqual({ uninstalled: false });
+    expect(await installs()).toHaveLength(2);
+
+    const reinstalled: any = await upsertAssetSoftwareEntry(assetId, { name: 'Slack', publisher: 'Slack Technologies', version: '4.4' });
+    expect(reinstalled).toMatchObject({ software_id: slackId, installed: true });
+    const slack = await rowFor('Slack');
+    expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.4' });
+    expect(slack!.first_seen_at).toEqual(new Date('2026-11-01T08:00:00.000Z'));
+  });
+
+  it('shows the written list through the read action', async () => {
+    await replaceAssetSoftware(assetId, [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },
+      { name: 'Slack', publisher: 'Slack Technologies', version: '4.1' },
+    ]);
+    await replaceAssetSoftware(assetId, [{ name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' }]);
+
+    const current: any = await getAssetSoftware({ asset_id: assetId });
+    expect(current.total).toBe(1);
+    expect(current.software.map((row: any) => row.name)).toEqual(['Google Chrome']);
+
+    const withHistory: any = await getAssetSoftware({ asset_id: assetId, include_uninstalled: true });
+    expect(withHistory.total).toBe(2);
+  });
+
+  it('refuses every writer on an unreadable asset with the same error as a missing one', async () => {
+    holder.readableClientIds = new Set();
+    const unreadable = await Promise.all([
+      replaceAssetSoftware(assetId, [{ name: 'Slack' }]),
+      upsertAssetSoftwareEntry(assetId, { name: 'Slack' }),
+      markAssetSoftwareUninstalled(assetId, randomUUID()),
+    ]);
+    const missing = await replaceAssetSoftware(randomUUID(), [{ name: 'Slack' }]);
+
+    expect(unreadable.every((result: any) => /Asset not found/.test(result.actionError ?? ''))).toBe(true);
+    expect(unreadable[0]).toEqual(missing);
+    expect(await installs()).toEqual([]);
+  });
+
+  it('refuses every writer on a readable asset the caller may not update', async () => {
+    holder.updateAllowed = false;
+    const denied = await Promise.all([
+      replaceAssetSoftware(assetId, [{ name: 'Slack' }]),
+      upsertAssetSoftwareEntry(assetId, { name: 'Slack' }),
+      markAssetSoftwareUninstalled(assetId, randomUUID()),
+    ]);
+    expect(denied.every((result: any) => /Cannot update assets/.test(result.permissionError ?? ''))).toBe(true);
+    expect(await installs()).toEqual([]);
+  });
+
+  it('refuses every writer without the coarse asset:update permission', async () => {
+    holder.permissions = new Set(['read']);
+    const denied = await Promise.all([
+      replaceAssetSoftware(assetId, [{ name: 'Slack' }]),
+      upsertAssetSoftwareEntry(assetId, { name: 'Slack' }),
+      markAssetSoftwareUninstalled(assetId, randomUUID()),
+    ]);
+    expect(denied.every((result: any) => /Cannot update assets/.test(result.permissionError ?? ''))).toBe(true);
+    expect(await installs()).toEqual([]);
+  });
+
+  it('returns counts only, so a redacted reader has no software field to leak', async () => {
+    holder.redactedFields = ['software_catalog.name', 'asset_software.version'];
+    const result: any = await replaceAssetSoftware(assetId, [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.1' }]);
+    // Field-level redaction of the response is the REST layer's job; the action
+    // echoes no row data at all, so there is nothing here to project.
+    expect(Object.keys(result).sort()).toEqual(['installed', 'total_current', 'uninstalled']);
+  });
+
+  it('writes a payload at the documented cap of 5000 titles', async () => {
+    const items = Array.from({ length: 5000 }, (_, index) => ({
+      name: `Capped App ${index}`,
+      publisher: 'Cap Vendor',
+      version: '1.0',
+    }));
+
+    const startedAt = Date.now();
+    const result: any = await replaceAssetSoftware(assetId, items);
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(result).toEqual({ installed: 5000, uninstalled: 0, total_current: 5000 });
+    expect(await installs()).toHaveLength(5000);
+    // Recorded so the cap in the REST route stays grounded in a real measurement.
+    console.log(`replaceAssetSoftware: 5000 titles in ${elapsedMs}ms`);
+  }, 120_000);
+});
+
+describe('concurrent asset software replacements', () => {
+  let tenant: string;
+  let clientId: string;
+  let assetId: string;
+
+  beforeEach(async () => {
+    // Real concurrency needs two committed connections, so this suite writes
+    // outside a wrapping transaction and cleans up after itself.
+    holder.knex = db;
+    tenant = randomUUID();
+    clientId = randomUUID();
+    holder.tenant = tenant;
+    holder.userId = randomUUID();
+    holder.permissions = new Set(['read', 'update']);
+    holder.readableClientIds = new Set([clientId]);
+    holder.updateAllowed = true;
+    holder.redactedFields = [];
+
+    await seedTenant(db, tenant, clientId);
+    assetId = await seedAsset(db, tenant, clientId);
+  });
+
+  // Deleted in dependency order and deliberately not swallowed: a leftover row
+  // would outlive the run in the shared workspace database.
+  afterEach(async () => {
+    await db('asset_software').where({ tenant }).del();
+    await db('software_catalog').where({ tenant }).del();
+    await db('asset_history').where({ tenant }).del();
+    await db('asset_tag_claims').where({ tenant }).del();
+    await db('assets').where({ tenant }).del();
+    await db('clients').where({ tenant }).del();
+    await db('tenants').where({ tenant }).del();
+  });
+
+  it('serializes two replacements of the same asset on the asset row', async () => {
+    const list = [
+      { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },
+      { name: 'Slack', publisher: 'Slack Technologies', version: '4.1' },
+    ];
+
+    const [first, second] = await Promise.all([
+      replaceAssetSoftware(assetId, list),
+      replaceAssetSoftware(assetId, list),
+    ]);
+
+    // Whichever lands first installs; the other finds the rows already there.
+    expect((first as any).total_current).toBe(2);
+    expect((second as any).total_current).toBe(2);
+    expect([(first as any).installed, (second as any).installed].sort()).toEqual([0, 2]);
+
+    const rows = await db('asset_software').where({ tenant, asset_id: assetId });
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.is_current)).toBe(true);
+    expect(await db('software_catalog').where({ tenant })).toHaveLength(2);
+  });
+});

@@ -9,6 +9,7 @@ export const SERVER_MAINTENANCE_JOBS = {
   projectDateReadiness: 'project-date-readiness',
   accountingSyncCycle: 'accounting-sync-cycle',
   huduAutoSync: 'hudu-auto-sync',
+  cleanupAiSessionKeys: 'cleanup-ai-session-keys',
   recoverFileUploads: 'recover-file-uploads',
   // Expires resumable document uploads past their expiry and aborts their provider write sessions.
   expireDocumentUploadSessions: 'expire-document-upload-sessions',

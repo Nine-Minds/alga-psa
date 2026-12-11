@@ -24,6 +24,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       String(o?.defaultValue ?? k).replace('{{count}}', String(o?.count ?? '')),
   }),
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => null }));
 vi.mock('@alga-psa/ui/components', () => ({
   ContentCardVariantProvider: ({ children }: any) => <>{children}</>,
@@ -33,6 +36,8 @@ vi.mock('./shared/useAssetStatusOptions', () => ({
   useAssetStatusRegistry: () => ({ statuses: [] }),
 }));
 vi.mock('./AssetAssigneeRow', () => ({ AssetAssigneeRow: () => null }));
+vi.mock('./checkouts/AssetHolderRow', () => ({ AssetHolderRow: () => null }));
+vi.mock('./checkouts/AssetCheckoutsPanel', () => ({ AssetCheckoutsPanel: () => null }));
 vi.mock('./AssetSignedInUserRow', () => ({ AssetSignedInUserRow: () => null }));
 vi.mock('./groups/AssetGroupDrawer', () => ({ AssetGroupDrawer: () => null }));
 vi.mock('./AssetTimeline', () => ({ AssetTimeline: () => null }));

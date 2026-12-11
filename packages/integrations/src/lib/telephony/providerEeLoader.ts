@@ -75,6 +75,28 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
         mod.setThreecxAutoCreateTickets(tenantId, autoCreateTickets),
     };
   },
+  yeastar: async () => {
+    const mod: any = await import('@alga-psa/ee-yeastar/lib');
+    return {
+      getProviderState: async (tenantId: string) => {
+        const state = await mod.getYeastarProviderState(tenantId);
+        return {
+          provider: 'yeastar',
+          status: state.status,
+          autoCreateTickets: Boolean(state.autoCreateTickets),
+          subscriptionId: null,
+          subscriptionExpiresAt: null,
+          lastError: state.pbx?.lastError ?? null,
+          lastNotificationAt: null,
+          prerequisiteMet: true,
+        };
+      },
+      activateProvider: (tenantId: string) => mod.activateYeastarProvider(tenantId),
+      deactivateProvider: (tenantId: string) => mod.deactivateYeastarProvider(tenantId),
+      setAutoCreateTickets: (tenantId: string, autoCreateTickets: boolean) =>
+        mod.setYeastarAutoCreateTickets(tenantId, autoCreateTickets),
+    };
+  },
 };
 
 /** Loads the provider's EE module, normalized to the adapter interface. */
