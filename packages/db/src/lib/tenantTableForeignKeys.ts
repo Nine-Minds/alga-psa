@@ -715,6 +715,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'project_template_status_mappings', parent: 'project_template_phases', column: 'template_phase_id', deleteRule: 'CASCADE', name: 'project_template_status_mappings_tenant_template_phase_id_forei' },
   { child: 'project_template_status_mappings', parent: 'project_templates', column: 'template_id', deleteRule: 'CASCADE', name: 'project_template_status_mappings_tenant_template_id_foreign' },
   { child: 'project_template_status_mappings', parent: 'statuses', column: 'status_id', deleteRule: 'RESTRICT', name: 'project_template_status_mappings_tenant_status_id_foreign' },
+  { child: 'project_template_task_images', parent: 'documents', column: 'document_id', deleteRule: 'RESTRICT', name: 'project_template_task_images_tenant_document_id_foreign' },
+  { child: 'project_template_task_images', parent: 'project_template_tasks', column: 'template_task_id', deleteRule: 'CASCADE', name: 'project_template_task_images_tenant_template_task_id_foreign' },
   { child: 'project_template_task_resources', parent: 'project_template_tasks', column: 'template_task_id', deleteRule: 'CASCADE', name: 'project_template_task_resources_tenant_template_task_id_foreign' },
   { child: 'project_template_task_resources', parent: 'users', column: 'user_id', deleteRule: 'NO ACTION', name: 'project_template_task_resources_tenant_user_id_foreign' },
   { child: 'project_template_tasks', parent: 'project_template_phases', column: 'template_phase_id', deleteRule: 'CASCADE', name: 'project_template_tasks_tenant_template_phase_id_foreign' },

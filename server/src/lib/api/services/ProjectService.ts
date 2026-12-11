@@ -1,3 +1,4 @@
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 /**
  * Project API Service
  * Handles all project-related database operations for the REST API
@@ -25,7 +26,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import type { IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
+import type { IUser, IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -937,6 +938,9 @@ export class ProjectService extends BaseService<IProject> {
 
         const statusInfo = await resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id);
 
+        const actor = await db.table('users').where({ user_id: context.userId }).first<IUser>();
+        await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, task.task_id, task);
+
         const workflowEvents: DeferredWorkflowEvent[] = [
           {
             eventType: 'PROJECT_TASK_CREATED',
@@ -1018,6 +1022,11 @@ export class ProjectService extends BaseService<IProject> {
   
         if (!task) {
           throw new NotFoundError('Project task not found');
+        }
+
+        if (writableData.description !== undefined || writableData.description_rich_text !== undefined) {
+          const actor = await db.table('users').where({ user_id: context.userId }).first<IUser>();
+          await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, taskId, task, 'task', beforeTask);
         }
 
         const phase = await db.table('project_phases')

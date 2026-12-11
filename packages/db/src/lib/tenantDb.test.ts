@@ -33,15 +33,15 @@ describe('tenantDb facade', () => {
     );
   });
 
-  it('scopes task description upload session locks to the current tenant', () => {
+  it.each(['project_task_description_upload_sessions', 'project_template_task_images'])('scopes image lifecycle table %s to the current tenant', table => {
     const query = tenantDb(knex, 'tenant-1')
-      .table('project_task_description_upload_sessions')
-      .where({ session_id: 'session-1' })
+      .table(table)
+      .where({ tenant: 'tenant-1' })
       .forUpdate()
       .first();
 
-    expect(query.toSQL().bindings).toEqual(['tenant-1', 'session-1', 1]);
-    expect(query.toSQL().sql).toContain('"project_task_description_upload_sessions"."tenant" = ?');
+    expect(query.toSQL().bindings).toEqual(['tenant-1', 'tenant-1', 1]);
+    expect(query.toSQL().sql).toContain(`"${table}"."tenant" = ?`);
     expect(query.toSQL().sql).toContain('for update');
   });
 

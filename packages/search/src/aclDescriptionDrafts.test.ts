@@ -16,7 +16,7 @@ vi.mock('@alga-psa/db', () => ({ tenantDb: (_db: unknown, tenant: string) => ({
       select: () => table === 'project_task_description_upload_sessions'
         ? Promise.resolve(state.sessions.filter(session => session.tenant === tenant && session.document_ids.some(id => ids.includes(id))))
         : query,
-      first: async () => tenant === 'tenant' ? { document_id: 'image', created_by: 'owner', is_client_visible: false } : undefined,
+      first: async () => table === 'users' ? { user_id: 'owner', tenant, user_type: 'internal' } : tenant === 'tenant' ? { document_id: 'image', created_by: 'owner', is_client_visible: false } : undefined,
     };
     return query;
   },
@@ -48,6 +48,11 @@ describe('description upload metadata in document search', () => {
   it('allows saved images once commit removes their IDs from the session', async () => {
     state.sessions[0].state = 'saved'; state.sessions[0].document_ids = [];
     expect(await verifyResultVisibility(db, principal(), [row])).toEqual([row]);
+  });
+  it('hides committed image metadata when the parent task/document policy denies ordinary staff', async () => {
+    state.sessions[0].document_ids = [];
+    state.documentAllowed = false;
+    expect(await verifyResultVisibility(db, principal(), [row])).toEqual([]);
   });
   it('still hides unused uploads in a committed session', async () => {
     state.sessions[0].state = 'saved';

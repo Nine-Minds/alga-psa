@@ -1318,6 +1318,10 @@ export function registerProjectActions(): void {
       if (taskColumns.has('priority_id')) taskPayload.priority_id = input.priority_id ?? null;
 
       await tenantScopedTable(tx, 'project_tasks').insert(taskPayload);
+      const descriptionActor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+      await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, descriptionActor, taskId, {
+        description: input.description,
+      });
 
       if (input.link_ticket_id) {
         await tenantScopedTable(tx, 'project_ticket_links').insert({
@@ -2086,6 +2090,14 @@ export function registerProjectActions(): void {
           if (taskColumns.has('description_rich_text') && input.patch.description !== task.description) {
             patch.description_rich_text = null;
           }
+        }
+
+        if (input.patch.description !== undefined) {
+          const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+          await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, input.task_id, {
+            description: input.patch.description,
+            description_rich_text: patch.description_rich_text === null ? null : task.description_rich_text as string | null | undefined,
+          }, 'task', task as { description?: string | null; description_rich_text?: string | null });
         }
 
         const changedFields = Object.keys(patch).filter((key) => String(task[key] ?? null) !== String(patch[key] ?? null));

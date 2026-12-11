@@ -49,13 +49,16 @@ export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, sc
       }).first();
       const referenced = associated ||
         await references('project_tasks', ['description', 'description_rich_text']) ||
+        await references('project_template_tasks', ['description', 'description_rich_text']) ||
+        await db.table('project_template_task_images').where({ document_id: documentId }).first() ||
         await references('project_task_comments', ['note']) ||
         await references('comments', ['note']) ||
         await db.table('comment_attachment_drafts').where({ document_id: documentId }).first();
       if (referenced) {
-        // Protected means reconciled, not physically deleted. Saved images are never
-        // removed merely because this editor no longer contains their blocks.
-        deletedDocumentIds.push(documentId);
+        // A textual reference or unrelated association is not an authorized
+        // description commit. Keep draft privacy and retry ownership intact.
+        // Only commitTaskDescriptionImages may release pending ownership.
+        failures.push({ documentId, reason: 'Image is still referenced' });
         continue;
       }
       if (!await hasPermission(user, 'document', 'delete', trx) || doc.created_by !== user.user_id || !await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'delete', () => resolveMeetingDocumentBrowserActor(user, tenant))) {

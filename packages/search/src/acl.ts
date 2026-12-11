@@ -559,17 +559,17 @@ for (const objectType of ['client', 'contact', 'interaction', 'time_entry'] as c
 registerSearchVisibilityVerifier('document', async (knex, user, row) => {
   if (!user.tenant) return false;
   const document = await tenantScopedRoot<{ document_id: string; created_by: string | null; is_client_visible: boolean | null }>(knex, user, 'documents')
-    .select('document_id', 'created_by', 'is_client_visible')
+    .select('*')
     .where('document_id', row.id)
     .first();
   if (!document) return false;
   if ((await deniedTaskDescriptionDrafts(knex, user.tenant, user.userId, [row.id])).has(row.id)) return false;
   if (!(await clientOwnedRecordVisible(knex, user, 'document', row.id))) return false;
-  // A principal the kernel narrows beyond its clients (a seat technician: client-visible documents, and only
-  // those attached to tickets in scope) gets the document read decision itself. Everyone else is done above.
-  if (restrictedAudienceReader(user) === undefined || !user.tenant) return true;
+  // Parent task restrictions also apply to ordinary staff. Load the real actor
+  // so portal identity and project field rules match document serving.
   const tenant = user.tenant;
-  const principal = { user_id: user.userId, user_type: 'internal', tenant } as unknown as IUser;
+  const principal = await tenantDb(knex, tenant).table('users').where({ user_id: user.userId }).first<IUser>();
+  if (!principal) return false;
   return knex.transaction(async (trx) =>
     (await authorizeAndRedactDocuments(trx, tenant, principal, [document as unknown as IDocument])).length === 1);
 });

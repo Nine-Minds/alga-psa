@@ -202,6 +202,9 @@ export function extractTaskDescriptionText(description: string | null | undefine
     }
   }
 
+  if (!includeImages && /!\[.*?\]\(.*?\)/.test(description)) {
+    return description.replace(/!\[(?:\\.|[^\]])*\]\([^)]*\)/g, '').trim();
+  }
   return description;
 }
 

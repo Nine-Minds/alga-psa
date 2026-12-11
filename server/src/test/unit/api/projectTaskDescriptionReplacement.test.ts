@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ task: {} as any }));
+const state = vi.hoisted(() => ({ task: {} as any, share: vi.fn() }));
 vi.mock('@alga-psa/db', async original => ({
   ...await original<any>(),
   withTransaction: async (_db: unknown, fn: any) => fn({}),
@@ -15,6 +15,7 @@ vi.mock('@alga-psa/db', async original => ({
     return query;
   } }),
 }));
+vi.mock('@shared/lib/taskDescriptionUploadSession', () => ({ associateCopiedTaskDescriptionImages: (...args: any[]) => state.share(...args) }));
 vi.mock('@alga-psa/inventory/lib', () => ({}));
 vi.mock('@alga-psa/projects/models', () => ({}));
 vi.mock('server/src/lib/eventBus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
@@ -27,9 +28,17 @@ const blocks: any[] = [
   { type: 'image', props: { url: '/api/documents/view/screenshot', name: 'Screenshot', previewWidth: 320 } },
   { type: 'paragraph', content: [{ type: 'text', text: 'After', styles: {} }] },
 ];
-beforeEach(() => { state.task = { task_id: 'task', ...serializeTaskDescriptions(blocks) }; });
+beforeEach(() => { state.share.mockReset().mockResolvedValue(undefined); state.task = { task_id: 'task', ...serializeTaskDescriptions(blocks) }; });
 
 describe('REST task description replacement', () => {
+  it('propagates pending-image authorization failure from a Markdown-only replacement', async () => {
+    const service = new ProjectService();
+    vi.spyOn(service as any, 'getDbForContext').mockResolvedValue({});
+    state.share.mockRejectedValue(new Error('Permission denied: Cannot share description images'));
+    const description = '![Pending](/api/documents/view/346fa4f7-46c1-4473-9994-4b715a8b9308)';
+    await expect(service.updateTask('task', { description, description_rich_text: null }, { tenant: 'tenant', userId: 'user' } as any)).rejects.toThrow('Cannot share');
+    expect(state.share).toHaveBeenCalledWith(expect.anything(), 'tenant', undefined, 'task', expect.objectContaining({ description, description_rich_text: null }), 'task', expect.any(Object));
+  });
   it.each([false, true])('preserves image placement on an equivalent projection (replacement=%s)', async replacement => {
     const service = new ProjectService();
     vi.spyOn(service as any, 'getDbForContext').mockResolvedValue({});

@@ -19,11 +19,15 @@ export async function deniedTaskDocuments(
     ? documents.flatMap(doc => associationOverrides.get(doc.document_id) ?? []).filter(link => link.entity_type === 'project_task')
     : await db.table('document_associations').where({ entity_type: 'project_task' })
       .whereIn('document_id', documents.map(doc => doc.document_id)).select('document_id', 'entity_id', 'entity_type');
-  const denied = new Set(links.map(link => link.document_id));
-  if (!links.length || !await hasPermission({ ...user, tenant }, 'project', 'read', trx)) return denied;
+  const templateImages = await db.table('project_template_task_images')
+    .whereIn('document_id', documents.map(doc => doc.document_id)).select('document_id');
+  const denied = new Set([...links, ...templateImages].map(link => link.document_id));
+  if (!denied.size || !await hasPermission({ ...user, tenant }, 'project', 'read', trx)) return denied;
   const client = isClientUserType(user.user_type);
-  if (!client && !await hasPermission({ ...user, tenant }, 'project_task', 'read', trx)) return denied;
-  if (client && !user.contact_id) return denied;
+  // Template ownership survives deletion of its source task. Template readers
+  // use the established project:read contract; portal users cannot read templates.
+  if (!client) for (const image of templateImages) denied.delete(image.document_id);
+  if (!links.length || (client && !user.contact_id)) return denied;
   const visibility = client ? await getClientContactVisibilityContext(trx, tenant, user.contact_id!) : null;
   const decide = client ? null : await createProjectReadDecider(trx, tenant, user as IUserWithRoles);
   const tasks = await db.table('project_tasks as pt')

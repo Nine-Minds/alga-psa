@@ -652,9 +652,6 @@ export const updateTaskWithChecklist = withAuth(async (
             const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
             if (descriptionSession && (descriptionSession.committed_task_id ?? descriptionSession.task_id) !== taskId) throw new Error('Description session task mismatch');
             if (descriptionSession?.state === 'discarded' && !descriptionSession.committed_task_id) throw new Error('Description session was discarded');
-            if (descriptionSession?.committed_task_id && !await hasPermission(user, 'project_task', 'update', trx)) {
-                throw new Error('Permission denied: Cannot update task description images');
-            }
 
             const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
             if (!existingTask) {
@@ -677,9 +674,14 @@ export const updateTaskWithChecklist = withAuth(async (
             const { checklist_items, tenant: _, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
 
-            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData.description_rich_text, descriptionUpload?.sessionId, existingTask.description_rich_text);
+            if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+                await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask);
+            }
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
-            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask.description_rich_text);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask);
+            else if (taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+                await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask);
+            }
             const webhookChanges = buildProjectTaskWebhookChanges(
                 existingTask,
                 updatedTask,
@@ -814,10 +816,11 @@ export const addTaskToPhase = withAuth(async (
             }
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
-            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData.description_rich_text, descriptionUpload?.sessionId);
+            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData, descriptionUpload?.sessionId);
             const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
 
-            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask.description_rich_text);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask);
+            else await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask);
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {

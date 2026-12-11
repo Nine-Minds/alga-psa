@@ -47,6 +47,14 @@ async function update(patch: Record<string, unknown>) {
 }
 
 describe('workflow task description replacement', () => {
+  it('rejects unauthorized Markdown-only image writes before updating or auditing', async () => {
+    state.share.mockRejectedValue(new Error('Permission denied: Cannot share description images'));
+    const description = '![Pending](/api/documents/view/346fa4f7-46c1-4473-9994-4b715a8b9308)';
+    await expect(update({ description })).rejects.toThrow('Cannot share');
+    expect(state.share).toHaveBeenCalledWith(query, 'tenant', expect.objectContaining({ user_id: 'actor' }), state.task.task_id, { description, description_rich_text: null }, 'task', state.task);
+    expect(state.updates).not.toHaveBeenCalled();
+    expect(state.audit).not.toHaveBeenCalled();
+  });
   it.each(['Replacement text', null])('clears stale editor images when description is %s', async description => {
     const result = await update({ description }) as any;
     expect(state.task.description).toBe(description);

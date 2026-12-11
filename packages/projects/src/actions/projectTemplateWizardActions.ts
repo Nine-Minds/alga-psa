@@ -1,5 +1,7 @@
 'use server';
 
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
+
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -221,6 +223,7 @@ export const createTemplateFromWizard = withAuth(async (user, { tenant }, data: 
             })
             .returning('*');
 
+          await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
           taskMap.set(task.temp_id, newTask.template_task_id);
         }
       }
@@ -293,7 +296,7 @@ export const updateTemplateFromEditor = withAuth(async (user, { tenant }, templa
     // Verify template exists
     const template = await tenantScopedTable(trx, 'project_templates', tenant)
       .where({ template_id: templateId })
-      .first();
+      .forUpdate().first();
 
     if (!template) {
       throw new Error('Template not found');
@@ -310,16 +313,12 @@ export const updateTemplateFromEditor = withAuth(async (user, { tenant }, templa
         updated_at: trx.fn.now(),
       });
 
-    // 2. Delete existing status mappings, phases, tasks, dependencies, and checklists
-    await tenantScopedTable(trx, 'project_template_status_mappings', tenant)
-      .where({ template_id: templateId })
-      .delete();
-
-    // 3. Delete existing phases, tasks, dependencies, and checklists
-    // (CASCADE should handle related records)
-    await tenantScopedTable(trx, 'project_template_phases', tenant)
-      .where({ template_id: templateId })
-      .delete();
+    // Keep old image ownership readable until replacement tasks have acquired
+    // their own references, including when the original project no longer exists.
+    const oldMappings = await tenantScopedTable(trx, 'project_template_status_mappings', tenant)
+      .where({ template_id: templateId }).pluck('template_status_mapping_id');
+    const oldPhases = await tenantScopedTable(trx, 'project_template_phases', tenant)
+      .where({ template_id: templateId }).pluck('template_phase_id');
 
     // 4. Recreate phases with proper ordering
     const phaseMap = new Map<string, string>();
@@ -422,6 +421,7 @@ export const updateTemplateFromEditor = withAuth(async (user, { tenant }, templa
             })
             .returning('*');
 
+          await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
           taskMap.set(task.temp_id, newTask.template_task_id);
         }
       }
@@ -465,6 +465,10 @@ export const updateTemplateFromEditor = withAuth(async (user, { tenant }, templa
       }
     }
 
+    await tenantScopedTable(trx, 'project_template_status_mappings', tenant)
+      .whereIn('template_status_mapping_id', oldMappings).delete();
+    await tenantScopedTable(trx, 'project_template_phases', tenant)
+      .whereIn('template_phase_id', oldPhases).delete();
   });
   } catch (error) {
     const expected = projectTemplateWizardActionErrorFrom(error);
@@ -587,6 +591,7 @@ export const saveTemplateAsNew = withAuth(async (user, { tenant }, sourceTemplat
         })
         .returning('*');
 
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
       taskMap.set(task.template_task_id, newTask.template_task_id);
     }
 

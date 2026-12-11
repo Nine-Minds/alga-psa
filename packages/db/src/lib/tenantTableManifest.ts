@@ -528,6 +528,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'project_template_dependencies', deletion: 'ordered' },
   { table: 'project_template_task_resources', deletion: 'ordered' },
   { table: 'project_template_status_mappings', deletion: 'ordered' },
+  { table: 'project_template_task_images', deletion: 'ordered' },
   { table: 'project_template_tasks', deletion: 'ordered' },
   { table: 'project_template_phases', deletion: 'ordered' },
   { table: 'project_templates', deletion: 'ordered' },

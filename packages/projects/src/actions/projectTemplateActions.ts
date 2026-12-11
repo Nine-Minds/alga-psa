@@ -1,5 +1,7 @@
 'use server';
 
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
+
 import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -381,6 +383,7 @@ export const createTemplateFromProject = withAuth(async (
         })
         .returning('*');
 
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, templateTask.template_task_id, task, 'template');
       taskMap.set(task.task_id, templateTask.template_task_id);
 
       // Copy additional agents from task_resources if enabled
@@ -785,6 +788,7 @@ export const duplicateTemplate = withAuth(async (
           })
           .returning('*');
 
+        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, task, 'template');
         taskMap.set(task.template_task_id, newTask.template_task_id);
       }
 
@@ -1403,6 +1407,8 @@ export const addTemplateTask = withAuth(async (
       })
       .returning('*');
 
+    await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
+
     // Update template timestamp
     await tenantScopedTable(trx, 'project_templates', tenant)
       .where({ template_id: phase.template_id })
@@ -1452,6 +1458,10 @@ export const updateTemplateTask = withAuth(async (
 
     if (!updated) {
       throw new Error('Task not found');
+    }
+
+    if (data.description !== undefined || data.description_rich_text !== undefined) {
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updated, 'template');
     }
 
     // Get phase to update template timestamp

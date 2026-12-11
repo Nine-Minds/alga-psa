@@ -141,6 +141,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'project_template_dependencies',
   'project_template_task_resources',
   'project_template_status_mappings',
+  'project_template_task_images',
   'project_template_tasks',
   'project_template_phases',
   'project_templates',

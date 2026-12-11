@@ -503,6 +503,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   project_template_status_mappings: { scope: 'tenant' },
   project_template_task_resources: { scope: 'tenant' },
   project_template_tasks: { scope: 'tenant' },
+  project_template_task_images: { scope: 'tenant' },
   project_task_comment_reactions: { scope: 'tenant' },
   project_task_comments: { scope: 'tenant' },
   project_task_dependencies: { scope: 'tenant' },

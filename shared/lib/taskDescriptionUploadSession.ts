@@ -8,7 +8,6 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { loadAuthorizedDocumentById } from './documentAccess';
-import { convertMarkdownToBlocks } from './utils/markdownToBlocks';
 
 export interface TaskDescriptionUploadScope {
   sessionId: string;
@@ -27,7 +26,6 @@ export async function authorizeTaskDescriptionUpload(
   // Governed viewers cannot edit descriptions, even if they can update task status.
   if (await isResolverGovernedUser(trx, { tenant, user }) ||
       !await hasPermission(user, 'project', 'update', trx) ||
-      !await hasPermission(user, 'project_task', scope.taskId ? 'update' : 'create', trx) ||
       !await hasPermission(user, 'document', 'create', trx)) {
     throw new Error('Permission denied: Cannot upload task description images');
   }
@@ -69,7 +67,12 @@ export async function lockTaskDescriptionSession(
   return session;
 }
 
-export function descriptionImageIds(content: string | null | undefined): Set<string> {
+export type TaskDescriptionContent = string | null | undefined | {
+  description?: string | null;
+  description_rich_text?: string | null;
+};
+
+export function descriptionImageIds(content: TaskDescriptionContent): Set<string> {
   const ids = new Set<string>();
   if (!content) return ids;
   const visit = (blocks: any[]) => {
@@ -81,16 +84,29 @@ export function descriptionImageIds(content: string | null | undefined): Set<str
       if (Array.isArray(block?.children)) visit(block.children);
     }
   };
-  const blocks = JSON.parse(content);
-  if (!Array.isArray(blocks)) throw new Error('Invalid task description blocks');
-  visit(blocks);
+  // Validate both persisted projections: readers can choose either one. A client
+  // cannot hide a pending URL in Markdown by supplying empty or unrelated JSON.
+  const values = typeof content === 'string' ? [content] : [content.description, content.description_rich_text];
+  for (const value of values) {
+    if (!value) continue;
+    if (/^\s*\[\s*\{/.test(value)) {
+      try { visit(JSON.parse(value)); } catch {
+        // Legacy plain text can resemble JSON; its URLs are still checked below.
+      }
+    }
+    // Include inline/nested Markdown images as well as standalone blocks.
+    // Ordinary document links in legacy text are not image associations.
+    for (const match of value.matchAll(/!\[(?:\\.|[^\]])*\]\(\s*<?\/api\/documents\/(?:view|download)\/([0-9a-f-]{36})/gi)) {
+      if (uuid.test(match[1])) ids.add(match[1].toLowerCase());
+    }
+  }
   return ids;
 }
 
 /** Called inside the task mutation transaction, before it can commit. Never unlinks saved images. */
 export async function commitTaskDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, session: any, taskId: string,
-  content: string | null | undefined,
+  content: TaskDescriptionContent,
 ) {
   if (session.state !== 'open' && !(['saved', 'discarded'].includes(session.state) && session.committed_task_id === taskId)) {
     throw new Error('Description upload session is no longer open');
@@ -126,8 +142,8 @@ export async function commitTaskDescriptionImages(
 
 /** Applies to every description write, even when a client omits its session argument. */
 export async function validateTaskDescriptionImageReferences(
-  trx: Knex.Transaction, tenant: string, user: IUser, content: string | null | undefined,
-  sessionId?: string, previousContent?: string | null,
+  trx: Knex.Transaction, tenant: string, user: IUser, content: TaskDescriptionContent,
+  sessionId?: string, previousContent?: TaskDescriptionContent,
 ) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
@@ -190,33 +206,54 @@ async function associateDescriptionImage(
 export async function associateCopiedTaskDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser | undefined, taskId: string,
   description: { description?: string | null; description_rich_text?: string | null },
+  destination: 'task' | 'template' = 'task',
+  previousContent?: TaskDescriptionContent,
 ) {
-  const legacy = description.description ?? '';
-  const content = description.description_rich_text ?? (/^\s*\[\s*\{/.test(legacy) ? legacy : JSON.stringify(convertMarkdownToBlocks(legacy)));
-  const ids = [...descriptionImageIds(content)];
+  const ids = [...descriptionImageIds(description)];
   if (!ids.length) return;
   if (!user || user.tenant !== tenant ||
-      !await hasPermission(user, 'document', 'read', trx) ||
-      !await hasPermission(user, 'document', 'update', trx) ||
-      !await isDocumentAssociationCreateAllowed(trx, {
-        tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
-      })) throw new Error('Permission denied: Cannot share description images');
+      !await hasPermission(user, 'document', 'read', trx)) throw new Error('Permission denied: Cannot share description images');
   // A pending session's image must never be shared through a copy, even by its uploader.
   const db = tenantDb(trx, tenant);
   const documents = await db.table('documents')
     .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids))
     .orderBy('document_id').forUpdate().select('*');
-  if (ids.some(id => !documents.some(doc => doc.document_id === id || doc.file_id === id))) {
+  const previousIds = descriptionImageIds(previousContent);
+  if (ids.some(id => !previousIds.has(id) && !documents.some(doc => doc.document_id === id || doc.file_id === id))) {
     throw new Error('A description image is no longer available');
   }
   for (const doc of documents) {
     const pending = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
     if (pending || !doc.mime_type?.startsWith('image/') ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
       throw new Error('Permission denied: Cannot share this description image');
     }
-    await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
+    const existing = destination === 'template'
+      ? await db.table('project_template_task_images').where({ template_task_id: taskId, document_id: doc.document_id }).first()
+      : await db.table('document_associations').where({ entity_type: 'project_task', entity_id: taskId, document_id: doc.document_id }).first();
+    if (existing) continue;
+    if (!await hasPermission(user, 'document', 'update', trx) ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
+        (destination === 'task' && !await isDocumentAssociationCreateAllowed(trx, {
+          tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
+        }))) throw new Error('Permission denied: Cannot share description images');
+    if (destination === 'template') {
+      // Templates are tenant-wide project resources. Sharing into one must not
+      // let a restricted project viewer broaden an image's audience.
+      if (await isResolverGovernedUser(trx, { tenant, user }) ||
+          !await hasPermission(user, 'project', 'read', trx) ||
+          (!await hasPermission(user, 'project', 'create', trx) && !await hasPermission(user, 'project', 'update', trx))) {
+        throw new Error('Permission denied: Cannot share description images with templates');
+      }
+      await db.table('project_template_task_images').insert({ tenant, template_task_id: taskId, document_id: doc.document_id }).onConflict().ignore();
+      const occurredAt = new Date().toISOString();
+      registerAfterCommit(trx, () => publishEvent({ eventType: 'DOCUMENT_UPDATED', payload: {
+        tenantId: tenant, occurredAt, documentId: doc.document_id, updatedByUserId: user.user_id,
+        updatedAt: occurredAt, changedFields: ['document_associations'],
+      } }), 'templateDescriptionImages: DOCUMENT_UPDATED');
+    } else {
+      await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
+    }
   }
 }
