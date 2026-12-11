@@ -202,7 +202,11 @@ describe('HuduKbSyncManager', () => {
     await waitFor(() => {
       expect(resolveHuduKbConflictMock).toHaveBeenCalledWith({ mappingId: 'kbmap-1', winner: 'alga' });
     });
-    expect((await screen.findByRole('alert')).textContent).toContain('Keeping the AlgaPSA document');
+    await waitFor(() => {
+      expect(document.getElementById('hudu-kb-sync-success')?.textContent).toContain(
+        'Keeping the AlgaPSA article'
+      );
+    });
     await waitFor(() => {
       expect(document.getElementById('hudu-kb-conflict-kbmap-1')).toBeNull();
     });
@@ -267,7 +271,9 @@ describe('HuduKbSyncManager', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sync knowledge base now' }));
 
-    await screen.findByText('4 documents created · 1 updated · 2 sent to Hudu · 1 conflicts · 0 failed');
+    await screen.findByText(
+      '4 articles created · 1 updated · 0 earlier imports turned into articles · 2 sent to Hudu · 1 conflicts · 0 failed'
+    );
   });
 
   /** A count is not a diagnosis — the contact card lists reasons, so does this one. */
@@ -382,7 +388,7 @@ describe('HuduKbSyncManager', () => {
     render(<HuduKbSyncManager />);
 
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain('boom');
+      expect(document.getElementById('hudu-kb-sync-error')?.textContent).toContain('boom');
     });
   });
 });

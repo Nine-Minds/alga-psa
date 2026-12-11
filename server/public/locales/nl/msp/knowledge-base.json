@@ -127,6 +127,10 @@
       "clientCount": "{{count}} klanten",
       "tooltip": "Alleen deze klanten kunnen dit artikel zien: {{clients}}",
       "noneTooltip": "Beperkt tot geselecteerde klanten, maar er is geen geselecteerd, dus geen enkele klant kan het zien."
+    },
+    "externalSource": {
+      "stale": "Bron verdwenen",
+      "staleTooltip": "Het {{integration}}-artikel waaruit dit is geïmporteerd is gearchiveerd of verdwenen. Hier is niets verwijderd; de inhoud wordt niet meer bijgewerkt."
     }
   },
   "editor": {

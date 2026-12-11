@@ -1852,15 +1852,15 @@
       },
       "kbSync": {
         "title": "Sincronização da base de conhecimento",
-        "description": "Sincronize os artigos do Hudu com os documentos do aplicativo. As imagens hospedadas no Hudu permanecem como links e os blocos que o Hudu não consegue representar são reduzidos a texto no envio.",
+        "description": "Sincronize os artigos do Hudu com os artigos da base de conhecimento do AlgaPSA. As imagens hospedadas no Hudu permanecem como links e os blocos que o Hudu não consegue representar são achatados em texto ao enviar.",
         "loading": "Carregando as configurações da base de conhecimento...",
         "directionLabel": "Direção",
         "includeCentralLabel": "Incluir a base de conhecimento central",
-        "includeCentralHint": "Também sincroniza os artigos do Hudu que não pertencem a nenhuma empresa, como documentos de todo o tenant.",
+        "includeCentralHint": "Sincronize também os artigos do Hudu que não pertencem a nenhuma empresa. Eles chegam sem restrição de cliente.",
         "includeDraftsLabel": "Incluir rascunhos",
-        "includeDraftsHint": "Também traz os rascunhos de artigos do Hudu. Eles chegam como documentos comuns.",
-        "pushUnmappedLabel": "Enviar novos documentos",
-        "pushUnmappedHint": "Cria artigos no Hudu para os documentos da pasta Hudu KB que ainda não estão vinculados.",
+        "includeDraftsHint": "Importe também os rascunhos de artigos do Hudu (eles sempre chegam como rascunho) e permita enviar os rascunhos do AlgaPSA.",
+        "pushUnmappedLabel": "Enviar novos artigos",
+        "pushUnmappedHint": "Crie artigos do Hudu para os artigos da base de conhecimento restritos exatamente a este cliente — ou, para a base central, para os artigos sem restrição que não pertencem a nenhum cliente. Um artigo compartilhado por vários clientes nunca é enviado para a base de uma única empresa.",
         "conflictBadge": "Conflito",
         "staleBadge": "Desatualizado",
         "syncedBadge": "Sincronizado",
@@ -1880,16 +1880,16 @@
           "showMore": "Mostrar mais"
         },
         "table": {
-          "document": "Documento",
+          "document": "Artigo",
           "article": "Artigo do Hudu",
           "status": "Status"
         },
         "success": {
           "saved": "Configurações da base de conhecimento salvas.",
-          "ran": "{{created}} documentos criados · {{updated}} atualizados · {{pushed}} enviados ao Hudu · {{conflicts}} conflitos · {{failed}} com falha",
+          "ran": "{{created}} artigos criados · {{updated}} atualizados · {{converted}} importações anteriores convertidas em artigos · {{pushed}} enviados ao Hudu · {{conflicts}} conflitos · {{failed}} com falha",
           "ranDisabled": "Nada a sincronizar: ative primeiro a sincronização da base de conhecimento.",
-          "resolvedAlga": "O documento do AlgaPSA será mantido. Ele é gravado no Hudu na próxima sincronização — use “Sincronizar a base de conhecimento agora” para aplicá-lo imediatamente.",
-          "resolvedHudu": "O artigo do Hudu será mantido. Ele é aplicado ao documento na próxima sincronização — use “Sincronizar a base de conhecimento agora” para aplicá-lo imediatamente."
+          "resolvedAlga": "O artigo do AlgaPSA será mantido. Ele será gravado no Hudu na próxima sincronização — use \"Sincronizar a base de conhecimento agora\" para aplicá-lo imediatamente.",
+          "resolvedHudu": "O artigo do Hudu será mantido. Ele será aplicado ao artigo do AlgaPSA na próxima sincronização — use \"Sincronizar a base de conhecimento agora\" para aplicá-lo imediatamente."
         },
         "errors": {
           "load": "Não foi possível carregar as configurações da base de conhecimento do Hudu.",
@@ -1901,7 +1901,15 @@
         "conflictHint": "Quando os dois lados alteram o mesmo artigo, nada é gravado. O vínculo é sinalizado abaixo e aguarda que você escolha qual lado manter.",
         "issuesTitle": "Não foi possível sincronizar alguns artigos:",
         "mappingCount": "Mostrando {{shown}} de {{total}} vínculos",
-        "mappingCapNote": "Mais {{hidden}} vínculos não são mostrados aqui."
+        "mappingCapNote": "Mais {{hidden}} vínculos não são mostrados aqui.",
+        "newStatusLabel": "Os novos artigos chegam como",
+        "newStatusDraft": "Rascunho",
+        "newStatusPublished": "Publicado",
+        "newAudienceLabel": "Público dos novos artigos",
+        "newAudienceInternal": "Interno",
+        "newAudienceClient": "Cliente",
+        "newArticleHint": "Um artigo importado fica restrito ao cliente do AlgaPSA ao qual a empresa do Hudu está mapeada, portanto, se depois você mudar para o público de clientes, apenas esse cliente o verá. Estas configurações se aplicam a NOVAS importações; uma sincronização posterior atualiza o título e o conteúdo e nunca altera o status, o público, a restrição, a categoria nem o slug de um artigo.",
+        "newArticlePublishedClientHint": "Os artigos importados entram no ar imediatamente no portal do cliente, para o único cliente de cuja empresa do Hudu eles vieram — ninguém os revisa antes. Os artigos da base central não têm restrição de cliente, portanto qualquer usuário do portal os veria."
       }
     },
     "microsoft": {

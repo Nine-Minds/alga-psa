@@ -127,6 +127,10 @@
       "clientCount": "{{count}} Kunden",
       "tooltip": "Nur diese Kunden können diesen Artikel sehen: {{clients}}",
       "noneTooltip": "Auf ausgewählte Kunden beschränkt, es ist aber keiner ausgewählt, daher kann kein Kunde ihn sehen."
+    },
+    "externalSource": {
+      "stale": "Quelle fehlt",
+      "staleTooltip": "Der {{integration}}-Artikel, aus dem dies importiert wurde, ist archiviert oder nicht mehr vorhanden. Hier wurde nichts gelöscht; der Inhalt wird nicht mehr aktualisiert."
     }
   },
   "editor": {

@@ -980,6 +980,8 @@ export const getArticlesWithTags = withAuth(
     availableTags: ITag[];
     /** Per article: the clients a restricted article is visible to, named for the list. */
     articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
+    /** Per article: the external system it was imported from, and whether that source has gone. */
+    articleSources: Record<string, { integration: string; url: string | null; stale: boolean }>;
   } | ActionPermissionError> => {
     const effectivePageSize = Math.min(Math.max(pageSize, 1), 100);
     const { knex } = await createTenantKnex();
@@ -1118,9 +1120,51 @@ export const getArticlesWithTags = withAuth(
       articleTags,
       availableTags,
       articleClients: await loadRestrictedClientNames(knex, tenant, articles),
+      articleSources: await loadArticleExternalSources(knex, tenant, articles),
     };
   }
 );
+
+/**
+ * Where each article on this page came from, for the articles that were
+ * imported. An imported article whose source has been archived or deleted must
+ * not go on looking freshly synced, so the integration flags its link `stale`
+ * and the list says so. Nothing is deleted on either side.
+ *
+ * Read from the SHARED mapping table (`tenant_external_entity_mappings`), which
+ * CE code may name; the Hudu integration itself is EE.
+ */
+async function loadArticleExternalSources(
+  knex: Knex,
+  tenant: string,
+  articles: Array<{ article_id: string; document_id: string }>,
+): Promise<Record<string, { integration: string; url: string | null; stale: boolean }>> {
+  const sources: Record<string, { integration: string; url: string | null; stale: boolean }> = {};
+  const documentIds = articles.map((article) => article.document_id).filter(Boolean);
+  if (documentIds.length === 0) return sources;
+
+  const rows = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
+    .where({ alga_entity_type: 'document' })
+    .whereIn('alga_entity_id', documentIds)
+    .select<Array<{ alga_entity_id: string; integration_type: string; metadata: Record<string, unknown> | null }>>(
+      'alga_entity_id',
+      'integration_type',
+      'metadata',
+    );
+  const byDocument = new Map(rows.map((row) => [String(row.alga_entity_id), row]));
+
+  for (const article of articles) {
+    const row = byDocument.get(String(article.document_id));
+    if (!row) continue;
+    const metadata = (row.metadata ?? {}) as Record<string, unknown>;
+    sources[article.article_id] = {
+      integration: String(row.integration_type),
+      url: typeof metadata.url === 'string' ? metadata.url : null,
+      stale: metadata.stale === true,
+    };
+  }
+  return sources;
+}
 
 /**
  * The clients each RESTRICTED article on this page is visible to, named. Only

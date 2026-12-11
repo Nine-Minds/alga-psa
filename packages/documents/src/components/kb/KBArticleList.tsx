@@ -74,6 +74,8 @@ interface KBArticleListProps {
   articleTags: Record<string, ITag[]>;
   /** Per article: the clients a RESTRICTED article is visible to, named. Absent for an unrestricted one. */
   articleClients?: Record<string, Array<{ client_id: string; client_name: string }>>;
+  /** Per article: the external system it was imported from, and whether that source has gone. */
+  articleSources?: Record<string, { integration: string; url: string | null; stale: boolean }>;
   currentPage: number;
   pageSize: number;
   isLoading: boolean;
@@ -93,6 +95,7 @@ export default function KBArticleList({
   totalPages,
   articleTags: initialArticleTags,
   articleClients,
+  articleSources,
   currentPage,
   pageSize,
   isLoading,
@@ -417,6 +420,18 @@ export default function KBArticleList({
                         <span title={t('list.stale.reviewOverdue', { defaultValue: 'Review overdue' })}>
                           <AlertCircle className="w-4 h-4 text-orange-500" />
                         </span>
+                      )}
+                      {articleSources?.[article.article_id]?.stale && (
+                        <Badge
+                          className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          title={t('list.externalSource.staleTooltip', {
+                            defaultValue:
+                              'The {{integration}} article this was imported from is archived or gone. Nothing was deleted here; the content is no longer being updated.',
+                            integration: articleSources[article.article_id].integration,
+                          })}
+                        >
+                          {t('list.externalSource.stale', { defaultValue: 'Source gone' })}
+                        </Badge>
                       )}
                     </div>
                   </TableCell>

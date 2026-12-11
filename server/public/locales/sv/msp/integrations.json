@@ -1852,15 +1852,15 @@
       },
       "kbSync": {
         "title": "Synkronisering av kunskapsbasen",
-        "description": "Synkronisera Hudu-artiklar med dokument i appen. Bilder som ligger hos Hudu förblir länkar, och block som Hudu inte kan återge plattas till text när de skickas.",
+        "description": "Synkronisera Hudu-artiklar med AlgaPSA:s kunskapsbasartiklar. Bilder som ligger i Hudu förblir länkar, och block som Hudu inte kan visa plattas ut till text vid sändning.",
         "loading": "Läser in inställningarna för kunskapsbasen...",
         "directionLabel": "Riktning",
         "includeCentralLabel": "Ta med den centrala kunskapsbasen",
-        "includeCentralHint": "Synkroniserar även Hudu-artiklar som inte hör till något företag, som dokument för hela organisationen.",
+        "includeCentralHint": "Synkronisera även Hudu-artiklar som inte hör till något företag. De kommer in utan kundbegränsning.",
         "includeDraftsLabel": "Ta med utkast",
-        "includeDraftsHint": "Hämtar även artikelutkast från Hudu. De kommer in som vanliga dokument.",
-        "pushUnmappedLabel": "Skicka nya dokument",
-        "pushUnmappedHint": "Skapar Hudu-artiklar för dokument i mappen Hudu KB som ännu inte är kopplade.",
+        "includeDraftsHint": "Hämta även Hudu-artikelutkast (de kommer alltid in som utkast) och tillåt att AlgaPSA-utkast skickas.",
+        "pushUnmappedLabel": "Skicka nya artiklar",
+        "pushUnmappedHint": "Skapa Hudu-artiklar för kunskapsbasartiklar som är begränsade till exakt denna kund – eller, för den centrala kunskapsbasen, för obegränsade artiklar som inte hör till någon kund. En artikel som flera kunder delar skickas aldrig in i ett enskilt företags kunskapsbas.",
         "conflictBadge": "Konflikt",
         "staleBadge": "Föråldrad",
         "syncedBadge": "Synkroniserad",
@@ -1880,16 +1880,16 @@
           "showMore": "Visa fler"
         },
         "table": {
-          "document": "Dokument",
+          "document": "Artikel",
           "article": "Hudu-artikel",
           "status": "Status"
         },
         "success": {
           "saved": "Inställningarna för kunskapsbasen har sparats.",
-          "ran": "{{created}} dokument skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{failed}} misslyckade",
+          "ran": "{{created}} artiklar skapade · {{updated}} uppdaterade · {{converted}} tidigare importer omvandlade till artiklar · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{failed}} misslyckade",
           "ranDisabled": "Inget att synkronisera: aktivera synkroniseringen av kunskapsbasen först.",
-          "resolvedAlga": "AlgaPSA-dokumentet behålls. Det skrivs till Hudu vid nästa synkronisering – använd ”Synkronisera kunskapsbasen nu” för att tillämpa det direkt.",
-          "resolvedHudu": "Hudu-artikeln behålls. Den tillämpas på dokumentet vid nästa synkronisering – använd ”Synkronisera kunskapsbasen nu” för att tillämpa den direkt."
+          "resolvedAlga": "AlgaPSA-artikeln behålls. Den skrivs till Hudu vid nästa synkronisering – använd ”Synkronisera kunskapsbasen nu” för att tillämpa den direkt.",
+          "resolvedHudu": "Hudu-artikeln behålls. Den tillämpas på AlgaPSA-artikeln vid nästa synkronisering – använd ”Synkronisera kunskapsbasen nu” för att tillämpa den direkt."
         },
         "errors": {
           "load": "Inställningarna för Hudus kunskapsbas kunde inte läsas in.",
@@ -1901,7 +1901,15 @@
         "conflictHint": "När båda sidor ändrar samma artikel skrivs ingenting. Länken flaggas nedan och väntar på att du väljer vilken sida som ska behållas.",
         "issuesTitle": "Vissa artiklar kunde inte synkroniseras:",
         "mappingCount": "Visar {{shown}} av {{total}} länkar",
-        "mappingCapNote": "{{hidden}} fler länkar visas inte här."
+        "mappingCapNote": "{{hidden}} fler länkar visas inte här.",
+        "newStatusLabel": "Nya artiklar kommer in som",
+        "newStatusDraft": "Utkast",
+        "newStatusPublished": "Publicerad",
+        "newAudienceLabel": "Målgrupp för nya artiklar",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Kund",
+        "newArticleHint": "En importerad artikel är begränsad till den AlgaPSA-kund som dess Hudu-företag är kopplat till, så om du senare byter till kundmålgruppen är det bara den kunden som ser den. Dessa inställningar gäller NYA importer; en senare synkronisering uppdaterar titel och innehåll och ändrar aldrig en artikels status, målgrupp, begränsning, kategori eller slug.",
+        "newArticlePublishedClientHint": "Importerade artiklar publiceras direkt i kundportalen, för den enda kund vars Hudu-företag de kommer från – ingen granskar dem först. Artiklar från den centrala kunskapsbasen har ingen kundbegränsning, så alla portalanvändare skulle se dem."
       }
     },
     "microsoft": {

@@ -29,6 +29,9 @@ export interface PaginatedClientKBArticles {
   totalPages: number;
 }
 
+/** A key that could be an `article_id`; anything else is a slug. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface ClientKBCategory {
   id: string;
   name: string;
@@ -221,8 +224,15 @@ export const getClientKBArticle = withAuth(
         .andWhere('ka.status', 'published')
         .whereIn('ka.audience', ['client', 'public'])
         .andWhere(function () {
-          this.where('ka.article_id', articleIdOrSlug)
-            .orWhere('ka.slug', articleIdOrSlug);
+          // `article_id` is a uuid column, so comparing it to a slug makes
+          // Postgres refuse the whole statement ("invalid input syntax for type
+          // uuid") — the by-slug lookup this action documents could never work.
+          // Only ask the id branch when the key could be one.
+          if (UUID_PATTERN.test(articleIdOrSlug)) {
+            this.where('ka.article_id', articleIdOrSlug).orWhere('ka.slug', articleIdOrSlug);
+          } else {
+            this.where('ka.slug', articleIdOrSlug);
+          }
         })
         .first();
       // Both lookups — by id and by slug — go through the same restriction.

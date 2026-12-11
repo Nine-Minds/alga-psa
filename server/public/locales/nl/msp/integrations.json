@@ -1852,15 +1852,15 @@
       },
       "kbSync": {
         "title": "Kennisbanksynchronisatie",
-        "description": "Synchroniseer Hudu-artikelen met documenten in de app. Afbeeldingen die bij Hudu staan blijven koppelingen en blokken die Hudu niet kan weergeven worden bij het versturen platgeslagen naar tekst.",
+        "description": "Synchroniseer Hudu-artikelen met AlgaPSA-kennisbankartikelen. Door Hudu gehoste afbeeldingen blijven links en blokken die Hudu niet kan weergeven worden bij het verzenden tot tekst platgeslagen.",
         "loading": "Instellingen voor de kennisbank worden geladen...",
         "directionLabel": "Richting",
         "includeCentralLabel": "Centrale kennisbank meenemen",
-        "includeCentralHint": "Synchroniseert ook Hudu-artikelen zonder bedrijf, als documenten op tenantniveau.",
+        "includeCentralHint": "Synchroniseer ook Hudu-artikelen die bij geen enkel bedrijf horen. Die komen binnen zonder klantbeperking.",
         "includeDraftsLabel": "Concepten meenemen",
-        "includeDraftsHint": "Haalt ook conceptartikelen uit Hudu op. Ze komen binnen als gewone documenten.",
-        "pushUnmappedLabel": "Nieuwe documenten versturen",
-        "pushUnmappedHint": "Maakt Hudu-artikelen voor documenten in de map Hudu KB die nog niet gekoppeld zijn.",
+        "includeDraftsHint": "Haal ook concepten van Hudu-artikelen op (ze komen altijd als concept binnen) en sta het verzenden van AlgaPSA-concepten toe.",
+        "pushUnmappedLabel": "Nieuwe artikelen verzenden",
+        "pushUnmappedHint": "Maak Hudu-artikelen voor kennisbankartikelen die exact tot deze klant beperkt zijn — of, voor de centrale kennisbank, voor onbeperkte artikelen die bij geen klant horen. Een artikel dat meerdere klanten delen wordt nooit naar de kennisbank van één bedrijf verzonden.",
         "conflictBadge": "Conflict",
         "staleBadge": "Verouderd",
         "syncedBadge": "Gesynchroniseerd",
@@ -1880,16 +1880,16 @@
           "showMore": "Meer weergeven"
         },
         "table": {
-          "document": "Document",
+          "document": "Artikel",
           "article": "Hudu-artikel",
           "status": "Status"
         },
         "success": {
           "saved": "Instellingen voor de kennisbank opgeslagen.",
-          "ran": "{{created}} documenten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{failed}} mislukt",
+          "ran": "{{created}} artikelen aangemaakt · {{updated}} bijgewerkt · {{converted}} eerdere imports omgezet naar artikelen · {{pushed}} naar Hudu verzonden · {{conflicts}} conflicten · {{failed}} mislukt",
           "ranDisabled": "Niets om te synchroniseren: schakel eerst de kennisbanksynchronisatie in.",
-          "resolvedAlga": "Het AlgaPSA-document blijft behouden. Het wordt bij de volgende synchronisatie naar Hudu geschreven — gebruik \"Kennisbank nu synchroniseren\" om het direct toe te passen.",
-          "resolvedHudu": "Het Hudu-artikel blijft behouden. Het wordt bij de volgende synchronisatie op het document toegepast — gebruik \"Kennisbank nu synchroniseren\" om het direct toe te passen."
+          "resolvedAlga": "Het AlgaPSA-artikel blijft behouden. Het wordt bij de volgende synchronisatie naar Hudu geschreven — gebruik 'Kennisbank nu synchroniseren' om het direct toe te passen.",
+          "resolvedHudu": "Het Hudu-artikel blijft behouden. Het wordt bij de volgende synchronisatie op het AlgaPSA-artikel toegepast — gebruik 'Kennisbank nu synchroniseren' om het direct toe te passen."
         },
         "errors": {
           "load": "De instellingen voor de Hudu-kennisbank konden niet worden geladen.",
@@ -1901,7 +1901,15 @@
         "conflictHint": "Als beide kanten hetzelfde artikel wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
         "issuesTitle": "Sommige artikelen konden niet worden gesynchroniseerd:",
         "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven",
-        "mappingCapNote": "{{hidden}} andere koppelingen worden hier niet weergegeven."
+        "mappingCapNote": "{{hidden}} andere koppelingen worden hier niet weergegeven.",
+        "newStatusLabel": "Nieuwe artikelen komen binnen als",
+        "newStatusDraft": "Concept",
+        "newStatusPublished": "Gepubliceerd",
+        "newAudienceLabel": "Doelgroep van nieuwe artikelen",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Klant",
+        "newArticleHint": "Een geïmporteerd artikel is beperkt tot de AlgaPSA-klant waaraan het Hudu-bedrijf is gekoppeld, dus als u het later op de klantdoelgroep zet, ziet alleen die klant het. Deze instellingen gelden voor NIEUWE imports; een latere synchronisatie werkt titel en inhoud bij en wijzigt nooit de status, doelgroep, beperking, categorie of slug van een artikel.",
+        "newArticlePublishedClientHint": "Geïmporteerde artikelen gaan direct live in het klantportaal, voor de ene klant van wiens Hudu-bedrijf ze komen — niemand controleert ze eerst. Artikelen uit de centrale kennisbank hebben geen klantbeperking, dus die zou elke portaalgebruiker zien."
       }
     },
     "microsoft": {

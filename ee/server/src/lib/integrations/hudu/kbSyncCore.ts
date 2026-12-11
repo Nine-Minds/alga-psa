@@ -32,9 +32,12 @@ import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
-import Document from '@alga-psa/documents/models/document';
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
-import type { IDocument } from '@alga-psa/types';
+import {
+  createKbArticle,
+  createKbArticleForDocument,
+  publishKbArticleCreated,
+} from '@alga-psa/shared/models/kbArticleModel';
 import { createHuduClient, HuduRequestError } from './huduClient';
 import type { HuduClient, HuduErrorKind } from './huduClient';
 import { getHuduIntegration } from './huduIntegrationRepository';
@@ -70,10 +73,16 @@ import type { HuduArticle } from './contracts';
 import { directionPulls, directionPushes } from './contactFieldMap';
 
 export interface HuduKbSyncCounts {
-  /** Documents created in AlgaPSA from Hudu articles. */
+  /** KB articles created in AlgaPSA from Hudu articles. */
   created: number;
-  /** Documents updated in AlgaPSA from Hudu. */
+  /** KB articles updated in AlgaPSA from Hudu (title and body only). */
   updated: number;
+  /**
+   * Documents imported under `/Hudu KB` before this sync created KB articles,
+   * given the article row they should have had. Content is untouched, so a
+   * conversion is not an AlgaPSA edit.
+   */
+  converted: number;
   /** Hudu articles created from AlgaPSA documents. */
   pushedCreated: number;
   /** Hudu articles updated from AlgaPSA documents. */
@@ -105,6 +114,7 @@ export function emptyKbSyncCounts(): HuduKbSyncCounts {
   return {
     created: 0,
     updated: 0,
+    converted: 0,
     pushedCreated: 0,
     pushedUpdated: 0,
     skipped: 0,
@@ -286,6 +296,37 @@ export async function syncHuduKbRealmCore(
       return merged;
     };
 
+    // ---- Convert the documents imported before articles existed ----
+    // Every one of them carries a mapping row, so the links ARE the list. Runs
+    // whatever the direction: it repairs a record, it does not sync one.
+    for (const row of mappingRows) {
+      const mapping = mappingByArticleId.get(row.external_entity_id) ?? row;
+      if (mapping.metadata?.alga_missing === true) continue;
+      try {
+        const document = await readDocument(knex, tenant, mapping.alga_entity_id);
+        if (!document) continue;
+        const converted = await convertDocumentToKbArticle(
+          knex,
+          tenant,
+          actorUserId,
+          document,
+          newArticleDefaults(config.settings, clientId, mapping.metadata?.draft === true)
+        );
+        if (converted) counts.converted += 1;
+      } catch (error) {
+        counts.failed += 1;
+        noteIssue(
+          `Hudu article "${String(mapping.metadata?.hudu_article_name ?? '').trim() || `#${mapping.external_entity_id}`}": ${issueReason(error)}`
+        );
+        logger.warn('[HuduKbSyncCore] converting an imported document into a KB article failed', {
+          tenant,
+          realm,
+          documentId: mapping.alga_entity_id,
+          error: toErrorMessage(error),
+        });
+      }
+    }
+
     // ---- Pull: Hudu article → in-app document ----
     if (directionPulls(config.settings.direction)) {
       for (const article of articles) {
@@ -321,13 +362,14 @@ export async function syncHuduKbRealmCore(
 
           if (!mapping) {
             const blocks = await huduHtmlToBlocks(body);
-            const { documentId, associationId } = await createDocumentFromArticle(
+            const { documentId, associationId } = await createArticleFromHuduArticle(
               knex,
               tenant,
               actorUserId,
               clientId,
               article.name,
-              blocks
+              blocks,
+              newArticleDefaults(config.settings, clientId, article.draft === true)
             );
             const written = await readDocument(knex, tenant, documentId);
             const write = await setHuduKbMappingRow(knex, tenant, {
@@ -428,6 +470,7 @@ export async function syncHuduKbRealmCore(
             'document_name',
             'content',
           ]);
+          await publishKbArticleUpdated(knex, tenant, document.document_id, actorUserId);
           counts.updated += 1;
           const written = await readDocument(knex, tenant, document.document_id);
           await stamp(mapping, {
@@ -459,6 +502,7 @@ export async function syncHuduKbRealmCore(
       const pushable = await listPushableDocuments(knex, tenant, clientId, realm, {
         mappedDocumentIds: [...mappingByDocumentId.keys()],
         includeUnmapped: config.settings.push_unmapped,
+        includeDrafts: config.settings.include_drafts,
       });
       // Both refusals are reported, not silent: a document linked to another
       // Hudu KB, and a client-owned document the central KB must not take.
@@ -777,29 +821,32 @@ async function loadDocumentClientOwners(
 
 /**
  * Documents the push considers: everything already mapped IN THIS REALM, plus
- * (opt-in) the unmapped block documents filed under the Hudu KB folder that
- * belong to this realm.
+ * (opt-in) the KB ARTICLES that belong to this realm and have no Hudu mapping.
  *
- * "Belong to this realm" is the part that matters. A client realm takes only
- * documents associated with that client; the CENTRAL realm takes only
- * documents that belong to no client AT ALL — a client's documentation must
- * never be copied into Hudu's shared central KB. A document owned by a client
- * through something other than a direct `client` association (a ticket, an
- * asset, a contract…) is therefore withheld from the central KB and counted,
- * not guessed at: its destination is ambiguous and the wrong guess is
- * irreversible. The central realm applies that test to documents it has
- * ALREADY linked as well, so a link made before the rule existed stops
- * re-publishing a client's document on every run. And a document already
- * mapped in another realm is skipped outright, because creating a second
- * article for it is exactly how one document turns into a new copy on every
- * run.
+ * "Belong to this realm" is the part that matters, and it is now stated in KB
+ * terms (DECISIONS §11):
+ *   - a company realm takes an article restricted to EXACTLY that one client.
+ *     An article restricted to several clients, or an unrestricted one, is a
+ *     different animal and is never planted in one company's KB — the wrong
+ *     destination cannot be taken back from AlgaPSA;
+ *   - the CENTRAL realm takes an unrestricted article whose document belongs to
+ *     no client AT ALL. A client's documentation must never be copied into
+ *     Hudu's shared central KB, and a document owned by a client through
+ *     something other than a direct `client` association (a ticket, an asset, a
+ *     contract…) is withheld and counted, not guessed at. That test also covers
+ *     documents the central realm has ALREADY linked, so a link made before the
+ *     rule existed stops re-publishing a client's document on every run;
+ *   - a draft article is pushed only when the admin asked for drafts;
+ *   - a document already mapped in another realm is skipped outright, because
+ *     creating a second article for it is exactly how one document turns into a
+ *     new copy on every run.
  */
 async function listPushableDocuments(
   knex: Knex,
   tenant: string,
   clientId: string | null,
   realm: string,
-  options: { mappedDocumentIds: string[]; includeUnmapped: boolean }
+  options: { mappedDocumentIds: string[]; includeUnmapped: boolean; includeDrafts: boolean }
 ): Promise<{ documents: AlgaDocumentRow[]; ownedElsewhere: number; clientOwned: number }> {
   const db = tenantDb(knex, tenant);
   const ids = new Set(options.mappedDocumentIds);
@@ -808,6 +855,10 @@ async function listPushableDocuments(
 
   const candidates: string[] = [];
   if (options.includeUnmapped) {
+    candidates.push(...(await listRealmArticleDocumentIds(knex, tenant, clientId, options.includeDrafts)));
+    // Documents filed under the legacy `/Hudu KB` folder that never became KB
+    // articles (an import from before §11 whose conversion failed). Held to the
+    // same realm test below, so nothing new slips in through the folder.
     const folderRows = await db.table('documents')
       .where('folder_path', HUDU_KB_FOLDER_PATH)
       .select('document_id');
@@ -822,7 +873,7 @@ async function listPushableDocuments(
 
   for (const documentId of candidates) {
     // A client realm takes only the documents associated with that client. The
-    // central realm takes the folder as it stands and then applies the
+    // central realm takes the candidates as they stand and then applies the
     // ownership sweep below, which covers the documents it already linked too.
     const belongs = clientId
       ? owners.directClients.get(documentId)?.has(clientId) === true
@@ -883,41 +934,109 @@ async function listPushableDocuments(
   };
 }
 
-async function createDocumentFromArticle(
+/**
+ * How a NEW import arrives: the configured status and audience, and — for a
+ * company realm — RESTRICTED to the one AlgaPSA client that company is mapped
+ * to, so switching it to the client audience later exposes it to that client
+ * and nobody else. A central-KB article belongs to no client and is
+ * unrestricted. A Hudu DRAFT always arrives as a draft whatever the setting
+ * says: Hudu's own authors have not finished it.
+ */
+function newArticleDefaults(
+  settings: HuduKbSyncSettings,
+  clientId: string | null,
+  huduDraft: boolean
+): { status: 'draft' | 'published'; audience: 'internal' | 'client'; clientScope: 'all' | 'restricted'; clientIds: string[] } {
+  return {
+    status: huduDraft ? 'draft' : settings.new_article_status,
+    audience: settings.new_article_audience,
+    clientScope: clientId ? 'restricted' : 'all',
+    clientIds: clientId ? [clientId] : [],
+  };
+}
+
+/**
+ * Create the KB ARTICLE — document, body and `kb_articles` row — in ONE
+ * transaction, through the shared model.
+ *
+ * One transaction is the point. `reconcileOrphanedKBDocuments` inserts a
+ * default (unrestricted, internal, draft) article for any `/Knowledge Base`
+ * document that has none, and it runs on every KB list load: a two-step import
+ * would race it and lose the client restriction to whichever ran first.
+ */
+/**
+ * The documents of the KB articles that belong to this realm, by the §11 rule.
+ *
+ * A company realm asks for an article restricted to EXACTLY that one client: a
+ * restriction naming several clients is not that company's article, and an
+ * unrestricted one is everybody's. The central realm asks for an unrestricted
+ * article; its document still has to belong to no client, which the caller's
+ * ownership sweep decides.
+ */
+async function listRealmArticleDocumentIds(
+  knex: Knex,
+  tenant: string,
+  clientId: string | null,
+  includeDrafts: boolean
+): Promise<string[]> {
+  const db = tenantDb(knex, tenant);
+  const query = db.table('kb_articles as ka').select('ka.document_id', 'ka.article_id');
+  if (!includeDrafts) query.whereNot('ka.status', 'draft');
+  // An archived article is not documentation anybody is maintaining.
+  query.whereNot('ka.status', 'archived');
+
+  if (clientId) {
+    query.where('ka.client_scope', 'restricted');
+  } else {
+    query.whereRaw('?? is distinct from ?', ['ka.client_scope', 'restricted']);
+  }
+
+  const rows = (await query) as Array<{ document_id: string; article_id: string }>;
+  if (rows.length === 0 || !clientId) {
+    return rows.map((row) => String(row.document_id));
+  }
+
+  // Exactly one client, and it is this realm's.
+  const restrictions = await db.table('kb_article_clients')
+    .whereIn('article_id', rows.map((row) => row.article_id))
+    .select<Array<{ article_id: string; client_id: string }>>('article_id', 'client_id');
+  const clientsByArticle = new Map<string, Set<string>>();
+  for (const row of restrictions) {
+    const set = clientsByArticle.get(String(row.article_id)) ?? new Set<string>();
+    set.add(String(row.client_id));
+    clientsByArticle.set(String(row.article_id), set);
+  }
+  return rows
+    .filter((row) => {
+      const clients = clientsByArticle.get(String(row.article_id));
+      return clients?.size === 1 && clients.has(clientId);
+    })
+    .map((row) => String(row.document_id));
+}
+
+async function createArticleFromHuduArticle(
   knex: Knex,
   tenant: string,
   actorUserId: string,
   clientId: string | null,
   name: string,
-  blocks: unknown
-): Promise<{ documentId: string; associationId: string | null }> {
-  return withTransaction(knex, async (trx) => {
-    const documentId = uuidv4();
-    const documentData: IDocument = {
-      document_id: documentId,
-      document_name: name,
-      user_id: actorUserId,
-      created_by: actorUserId,
-      tenant,
-      type_id: null,
-      folder_path: HUDU_KB_FOLDER_PATH,
-      order_number: 0,
-    } as IDocument;
-    await Document.insert(trx, documentData);
-
-    await tenantDb(trx, tenant).table('document_block_content').insert({
-      content_id: uuidv4(),
-      document_id: documentId,
-      block_data: JSON.stringify(blocks),
-      tenant,
-      created_at: trx.fn.now(),
-      updated_at: trx.fn.now(),
+  blocks: unknown,
+  defaults: ReturnType<typeof newArticleDefaults>
+): Promise<{ documentId: string; articleId: string; associationId: string | null }> {
+  const created = await withTransaction(knex, async (trx) => {
+    const article = await createKbArticle(trx, { tenant, userId: actorUserId }, {
+      title: name,
+      content: blocks,
+      status: defaults.status,
+      audience: defaults.audience,
+      clientScope: defaults.clientScope,
+      clientIds: defaults.clientIds,
     });
 
     let associationId: string | null = null;
     if (clientId) {
       const association = await DocumentAssociation.create(trx, {
-        document_id: documentId,
+        document_id: article.document_id,
         entity_id: clientId,
         entity_type: 'client',
         tenant,
@@ -925,8 +1044,56 @@ async function createDocumentFromArticle(
       associationId = association.association_id;
     }
 
-    return { documentId, associationId };
+    return { article, associationId };
   });
+
+  // Announced after the transaction commits, never from inside it.
+  await publishKbArticleCreated(tenant, created.article, actorUserId);
+
+  return {
+    documentId: created.article.document_id,
+    articleId: created.article.article_id,
+    associationId: created.associationId,
+  };
+}
+
+/**
+ * Give an ALREADY imported document the KB article row it should have had.
+ *
+ * Idempotent (a document that already has an article is left alone) and
+ * content-free: the body, the mapping row, the fingerprints and any user edits
+ * stay exactly as they are, so a conversion is not an AlgaPSA edit and neither
+ * pushes to Hudu nor parks a conflict. The folder path is left alone too —
+ * moving a document a tenant may have filed somewhere is not ours to do.
+ */
+async function convertDocumentToKbArticle(
+  knex: Knex,
+  tenant: string,
+  actorUserId: string,
+  document: { document_id: string; document_name: string },
+  defaults: ReturnType<typeof newArticleDefaults>
+): Promise<boolean> {
+  const existing = await tenantDb(knex, tenant).table('kb_articles')
+    .where({ document_id: document.document_id })
+    .first('article_id');
+  if (existing) return false;
+
+  const article = await withTransaction(knex, (trx) =>
+    createKbArticleForDocument(trx, { tenant, userId: actorUserId }, document.document_id, {
+      title: String(document.document_name ?? '').trim() || 'Untitled',
+      status: defaults.status,
+      audience: defaults.audience,
+      clientScope: defaults.clientScope,
+      clientIds: defaults.clientIds,
+    })
+  );
+
+  await publishKbArticleCreated(
+    tenant,
+    { ...article, document_id: document.document_id } as never,
+    actorUserId
+  );
+  return true;
 }
 
 /**
@@ -1014,6 +1181,45 @@ async function publishDocumentUpdated(
     });
   } catch (error) {
     logger.warn('[HuduKbSyncCore] DOCUMENT_UPDATED search event failed', {
+      tenant,
+      documentId,
+      error: toErrorMessage(error),
+    });
+  }
+}
+
+/**
+ * Keep the ARTICLE's search row in step too. The pull rewrites the title and
+ * body of a real KB article now, and the kb_article index row keys on the
+ * article, not the document, so DOCUMENT_UPDATED alone leaves the article's
+ * title stale in search until the nightly reconcile. Best-effort: a failed
+ * publish must never fail the sync.
+ */
+async function publishKbArticleUpdated(
+  knex: Knex,
+  tenant: string,
+  documentId: string,
+  actorUserId: string
+): Promise<void> {
+  try {
+    const article = await tenantDb(knex, tenant).table('kb_articles')
+      .where({ document_id: documentId })
+      .first('article_id', 'status');
+    if (!article) return;
+    await publishEvent({
+      eventType: 'KB_ARTICLE_UPDATED',
+      payload: {
+        tenantId: tenant,
+        occurredAt: new Date().toISOString(),
+        articleId: article.article_id,
+        documentId,
+        userId: actorUserId,
+        changedFields: ['document_name', 'content'],
+        status: article.status,
+      },
+    });
+  } catch (error) {
+    logger.warn('[HuduKbSyncCore] KB_ARTICLE_UPDATED search event failed', {
       tenant,
       documentId,
       error: toErrorMessage(error),

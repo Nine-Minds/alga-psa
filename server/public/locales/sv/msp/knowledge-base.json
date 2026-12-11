@@ -127,6 +127,10 @@
       "clientCount": "{{count}} kunder",
       "tooltip": "Endast dessa kunder kan se den här artikeln: {{clients}}",
       "noneTooltip": "Begränsad till valda kunder, men ingen är vald, så ingen kund kan se den."
+    },
+    "externalSource": {
+      "stale": "Källan borta",
+      "staleTooltip": "Den {{integration}}-artikel detta importerades från är arkiverad eller borta. Inget har tagits bort här; innehållet uppdateras inte längre."
     }
   },
   "editor": {

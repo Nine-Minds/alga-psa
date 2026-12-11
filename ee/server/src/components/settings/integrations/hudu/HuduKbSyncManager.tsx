@@ -164,9 +164,10 @@ export default function HuduKbSyncManager() {
         counts
           ? t('integrations.hudu.kbSync.success.ran', {
               defaultValue:
-                '{{created}} documents created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed',
+                '{{created}} articles created · {{updated}} updated · {{converted}} earlier imports turned into articles · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed',
               created: counts.created,
               updated: counts.updated,
+              converted: counts.converted ?? 0,
               pushed: counts.pushedCreated + counts.pushedUpdated,
               conflicts: counts.conflicts,
               failed: counts.failed,
@@ -210,11 +211,11 @@ export default function HuduKbSyncManager() {
         winner === 'alga'
           ? t('integrations.hudu.kbSync.success.resolvedAlga', {
               defaultValue:
-                'Keeping the AlgaPSA document. It is written to Hudu on the next sync — use "Sync knowledge base now" to apply it immediately.',
+                'Keeping the AlgaPSA article. It is written to Hudu on the next sync — use "Sync knowledge base now" to apply it immediately.',
             })
           : t('integrations.hudu.kbSync.success.resolvedHudu', {
               defaultValue:
-                'Keeping the Hudu article. It is applied to the document on the next sync — use "Sync knowledge base now" to apply it immediately.',
+                'Keeping the Hudu article. It is applied to the AlgaPSA article on the next sync — use "Sync knowledge base now" to apply it immediately.',
             })
       );
     });
@@ -255,13 +256,23 @@ export default function HuduKbSyncManager() {
     );
   }
 
+  const newStatusOptions = [
+    { value: 'draft', label: t('integrations.hudu.kbSync.newStatusDraft', { defaultValue: 'Draft' }) },
+    { value: 'published', label: t('integrations.hudu.kbSync.newStatusPublished', { defaultValue: 'Published' }) },
+  ];
+  const newAudienceOptions = [
+    { value: 'internal', label: t('integrations.hudu.kbSync.newAudienceInternal', { defaultValue: 'Internal' }) },
+    { value: 'client', label: t('integrations.hudu.kbSync.newAudienceClient', { defaultValue: 'Client' }) },
+  ];
+
   const toggleRows: Array<{ id: string; key: keyof HuduKbSyncSettings; label: string; hint: string }> = [
     {
       id: 'hudu-kb-include-central',
       key: 'include_central',
       label: t('integrations.hudu.kbSync.includeCentralLabel', { defaultValue: 'Include the central KB' }),
       hint: t('integrations.hudu.kbSync.includeCentralHint', {
-        defaultValue: 'Also sync Hudu articles that belong to no company, as tenant-level documents.',
+        defaultValue:
+          'Also sync Hudu articles that belong to no company. They arrive with no client restriction.',
       }),
     },
     {
@@ -269,15 +280,17 @@ export default function HuduKbSyncManager() {
       key: 'include_drafts',
       label: t('integrations.hudu.kbSync.includeDraftsLabel', { defaultValue: 'Include drafts' }),
       hint: t('integrations.hudu.kbSync.includeDraftsHint', {
-        defaultValue: 'Pull Hudu draft articles too. They arrive as ordinary documents.',
+        defaultValue:
+          'Pull Hudu draft articles too (they always arrive as drafts), and allow AlgaPSA drafts to be pushed.',
       }),
     },
     {
       id: 'hudu-kb-push-unmapped',
       key: 'push_unmapped',
-      label: t('integrations.hudu.kbSync.pushUnmappedLabel', { defaultValue: 'Push new documents' }),
+      label: t('integrations.hudu.kbSync.pushUnmappedLabel', { defaultValue: 'Push new articles' }),
       hint: t('integrations.hudu.kbSync.pushUnmappedHint', {
-        defaultValue: 'Create Hudu articles for documents in the Hudu KB folder that are not linked yet.',
+        defaultValue:
+          "Create Hudu articles for knowledge base articles restricted to exactly this client — or, for the central KB, unrestricted articles that belong to no client. An article shared by several clients is never pushed into one company's KB.",
       }),
     },
   ];
@@ -294,7 +307,7 @@ export default function HuduKbSyncManager() {
             <CardDescription>
               {t('integrations.hudu.kbSync.description', {
                 defaultValue:
-                  'Sync Hudu articles with in-app documents. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.',
+                  'Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.',
               })}
             </CardDescription>
           </div>
@@ -352,7 +365,57 @@ export default function HuduKbSyncManager() {
               className="w-full"
             />
           </div>
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {t('integrations.hudu.kbSync.newStatusLabel', { defaultValue: 'New articles arrive as' })}
+            </p>
+            <CustomSelect
+              id="hudu-kb-sync-new-status"
+              options={newStatusOptions}
+              value={settings.new_article_status}
+              onValueChange={(value) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  new_article_status: value as HuduKbSyncSettings['new_article_status'],
+                }))
+              }
+              disabled={busy}
+              className="w-full"
+            />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {t('integrations.hudu.kbSync.newAudienceLabel', { defaultValue: 'New article audience' })}
+            </p>
+            <CustomSelect
+              id="hudu-kb-sync-new-audience"
+              options={newAudienceOptions}
+              value={settings.new_article_audience}
+              onValueChange={(value) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  new_article_audience: value as HuduKbSyncSettings['new_article_audience'],
+                }))
+              }
+              disabled={busy}
+              className="w-full"
+            />
+          </div>
         </div>
+
+        <Alert id="hudu-kb-sync-new-article-hint" variant="info">
+          <AlertDescription>
+            {settings.new_article_status === 'published' && settings.new_article_audience === 'client'
+              ? t('integrations.hudu.kbSync.newArticlePublishedClientHint', {
+                  defaultValue:
+                    'Imported articles go live in the client portal straight away, for the one client whose Hudu company they came from — nobody reviews them first. Central-KB articles carry no client restriction, so every portal user would see those.',
+                })
+              : t('integrations.hudu.kbSync.newArticleHint', {
+                  defaultValue:
+                    "An imported article is restricted to the AlgaPSA client its Hudu company is mapped to, so switching it to the client audience later shows it to that client only. These settings apply to NEW imports; a later sync updates the title and body and never changes an article's status, audience, restriction, category or slug.",
+                })}
+          </AlertDescription>
+        </Alert>
 
         {settings.direction === 'two_way' && (
           <Alert id="hudu-kb-sync-conflict-hint" variant="info">
@@ -401,7 +464,7 @@ export default function HuduKbSyncManager() {
               <thead>
                 <tr className="border-b bg-muted/50 text-left">
                   <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.kbSync.table.document', { defaultValue: 'Document' })}
+                    {t('integrations.hudu.kbSync.table.document', { defaultValue: 'Article' })}
                   </th>
                   <th className="px-4 py-2 font-medium">
                     {t('integrations.hudu.kbSync.table.article', { defaultValue: 'Hudu article' })}

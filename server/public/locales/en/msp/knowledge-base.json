@@ -127,6 +127,10 @@
       "clientCount": "{{count}} clients",
       "tooltip": "Only these clients can see this article: {{clients}}",
       "noneTooltip": "Limited to selected clients, but none is selected, so no client can see it."
+    },
+    "externalSource": {
+      "stale": "Source gone",
+      "staleTooltip": "The {{integration}} article this was imported from is archived or gone. Nothing was deleted here; the content is no longer being updated."
     }
   },
   "editor": {

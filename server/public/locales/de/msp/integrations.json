@@ -1852,15 +1852,15 @@
       },
       "kbSync": {
         "title": "Wissensdatenbank-Synchronisierung",
-        "description": "Synchronisieren Sie Hudu-Artikel mit In-App-Dokumenten. In Hudu gehostete Bilder bleiben Links, und Blöcke, die Hudu nicht darstellen kann, werden beim Senden zu Text vereinfacht.",
+        "description": "Hudu-Artikel mit AlgaPSA-Wissensdatenbankartikeln synchronisieren. In Hudu gehostete Bilder bleiben Links, und Blöcke, die Hudu nicht darstellen kann, werden beim Übertragen zu Text abgeflacht.",
         "loading": "Einstellungen der Wissensdatenbank werden geladen...",
         "directionLabel": "Richtung",
         "includeCentralLabel": "Zentrale Wissensdatenbank einbeziehen",
-        "includeCentralHint": "Synchronisiert auch Hudu-Artikel ohne Firmenzuordnung als mandantenweite Dokumente.",
+        "includeCentralHint": "Auch Hudu-Artikel synchronisieren, die zu keinem Unternehmen gehören. Sie kommen ohne Kundeneinschränkung an.",
         "includeDraftsLabel": "Entwürfe einbeziehen",
-        "includeDraftsHint": "Holt auch Hudu-Artikelentwürfe. Sie kommen als gewöhnliche Dokumente an.",
-        "pushUnmappedLabel": "Neue Dokumente senden",
-        "pushUnmappedHint": "Erstellt Hudu-Artikel für Dokumente im Hudu-KB-Ordner, die noch nicht verknüpft sind.",
+        "includeDraftsHint": "Auch Hudu-Artikelentwürfe abrufen (sie kommen immer als Entwurf an) und das Übertragen von AlgaPSA-Entwürfen erlauben.",
+        "pushUnmappedLabel": "Neue Artikel übertragen",
+        "pushUnmappedHint": "Hudu-Artikel für Wissensdatenbankartikel erstellen, die genau auf diesen Kunden beschränkt sind – oder, für die zentrale Wissensdatenbank, für uneingeschränkte Artikel ohne Kunden. Ein von mehreren Kunden geteilter Artikel wird nie in die Wissensdatenbank eines einzelnen Unternehmens übertragen.",
         "conflictBadge": "Konflikt",
         "staleBadge": "Veraltet",
         "syncedBadge": "Synchronisiert",
@@ -1880,16 +1880,16 @@
           "showMore": "Mehr anzeigen"
         },
         "table": {
-          "document": "Dokument",
+          "document": "Artikel",
           "article": "Hudu-Artikel",
           "status": "Status"
         },
         "success": {
           "saved": "Einstellungen der Wissensdatenbank gespeichert.",
-          "ran": "{{created}} Dokumente erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen",
+          "ran": "{{created}} Artikel erstellt · {{updated}} aktualisiert · {{converted}} frühere Importe in Artikel umgewandelt · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen",
           "ranDisabled": "Nichts zu synchronisieren: Aktivieren Sie zuerst die Wissensdatenbank-Synchronisierung.",
-          "resolvedAlga": "Das AlgaPSA-Dokument wird behalten. Es wird bei der nächsten Synchronisierung nach Hudu geschrieben – verwenden Sie „Wissensdatenbank jetzt synchronisieren“, um es sofort anzuwenden.",
-          "resolvedHudu": "Der Hudu-Artikel wird behalten. Er wird bei der nächsten Synchronisierung auf das Dokument angewendet – verwenden Sie „Wissensdatenbank jetzt synchronisieren“, um ihn sofort anzuwenden."
+          "resolvedAlga": "Der AlgaPSA-Artikel wird behalten. Er wird bei der nächsten Synchronisierung nach Hudu geschrieben – verwenden Sie „Wissensdatenbank jetzt synchronisieren“, um ihn sofort anzuwenden.",
+          "resolvedHudu": "Der Hudu-Artikel wird behalten. Er wird bei der nächsten Synchronisierung auf den AlgaPSA-Artikel angewendet – verwenden Sie „Wissensdatenbank jetzt synchronisieren“, um ihn sofort anzuwenden."
         },
         "errors": {
           "load": "Die Hudu-Wissensdatenbank-Einstellungen konnten nicht geladen werden.",
@@ -1901,7 +1901,15 @@
         "conflictHint": "Wenn beide Seiten denselben Artikel ändern, wird nichts geschrieben. Die Verknüpfung wird unten markiert und wartet darauf, dass Sie die zu behaltende Seite auswählen.",
         "issuesTitle": "Einige Artikel konnten nicht synchronisiert werden:",
         "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt",
-        "mappingCapNote": "{{hidden}} weitere Verknüpfungen werden hier nicht angezeigt."
+        "mappingCapNote": "{{hidden}} weitere Verknüpfungen werden hier nicht angezeigt.",
+        "newStatusLabel": "Neue Artikel kommen an als",
+        "newStatusDraft": "Entwurf",
+        "newStatusPublished": "Veröffentlicht",
+        "newAudienceLabel": "Zielgruppe neuer Artikel",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Kunde",
+        "newArticleHint": "Ein importierter Artikel ist auf den AlgaPSA-Kunden beschränkt, dem sein Hudu-Unternehmen zugeordnet ist. Wird er später auf die Kundenzielgruppe umgestellt, sieht ihn nur dieser Kunde. Diese Einstellungen gelten für NEUE Importe; eine späte Synchronisierung aktualisiert Titel und Inhalt und ändert nie Status, Zielgruppe, Einschränkung, Kategorie oder URL-Kürzel eines Artikels.",
+        "newArticlePublishedClientHint": "Importierte Artikel gehen im Kundenportal sofort live, für den einen Kunden, aus dessen Hudu-Unternehmen sie stammen – niemand prüft sie vorher. Artikel aus der zentralen Wissensdatenbank haben keine Kundeneinschränkung, sie wären also für jeden Portalnutzer sichtbar."
       }
     },
     "microsoft": {

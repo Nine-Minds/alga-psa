@@ -23,7 +23,9 @@ const updateArticleMock = vi.fn();
 const getHuduKbMappingRowsMock = vi.fn();
 const setHuduKbMappingRowMock = vi.fn();
 const updateMetadataMock = vi.fn();
-const documentInsertMock = vi.fn();
+const createKbArticleMock = vi.fn();
+const createKbArticleForDocumentMock = vi.fn();
+const publishKbArticleCreatedMock = vi.fn();
 const associationCreateMock = vi.fn();
 const publishEventMock = vi.fn();
 const publishWorkflowEventMock = vi.fn();
@@ -32,6 +34,8 @@ const mappingRealmsMock = vi.fn();
 const realignRealmMock = vi.fn();
 
 let documentRows: Array<Record<string, unknown>> = [];
+let kbArticleRows: Array<Record<string, unknown>> = [];
+let kbArticleClientRows: Array<Record<string, unknown>> = [];
 let blockRows: Array<Record<string, unknown>> = [];
 let associationRows: Array<Record<string, unknown>> = [];
 let insertedBlocks: Array<Record<string, unknown>> = [];
@@ -39,7 +43,11 @@ let updatedBlocks: Array<Record<string, unknown>> = [];
 let updatedDocuments: Array<Record<string, unknown>> = [];
 
 function queryBuilder(table: string) {
-  const state: { ids?: string[]; filter: Record<string, unknown> } = { filter: {} };
+  const state: {
+    ids?: string[];
+    filter: Record<string, unknown>;
+    exclude: Array<[string, unknown]>;
+  } = { filter: {}, exclude: [] };
   const qb: Record<string, any> = {};
   const rowsFor = () => {
     const source =
@@ -49,14 +57,20 @@ function queryBuilder(table: string) {
           ? blockRows
           : table === 'document_associations'
             ? associationRows
-            : [];
+            : table === 'kb_articles' || table === 'kb_articles as ka'
+              ? kbArticleRows
+              : table === 'kb_article_clients' || table === 'kb_article_clients as kac'
+                ? kbArticleClientRows
+                : [];
+    // kb_article_clients is keyed by article, every other faked table by document.
+    const keyOf = (row: Record<string, unknown>) =>
+      table.startsWith('kb_article_clients') ? String(row.article_id) : String(row.document_id);
+    const bare = (key: string) => (key.includes('.') ? (key.split('.').pop() as string) : key);
     return source.filter(
       (row) =>
-        (!state.ids || state.ids.includes(String(row.document_id))) &&
-        Object.entries(state.filter).every(([key, value]) => {
-          const column = key.includes('.') ? key.split('.').pop() as string : key;
-          return row[column] === value;
-        })
+        (!state.ids || state.ids.includes(keyOf(row))) &&
+        Object.entries(state.filter).every(([key, value]) => row[bare(key)] === value) &&
+        state.exclude.every(([key, value]) => row[bare(key)] !== value)
     );
   };
   qb.where = vi.fn((arg: Record<string, unknown> | string, value?: unknown) => {
@@ -70,6 +84,20 @@ function queryBuilder(table: string) {
   qb.andWhere = qb.where;
   qb.whereIn = vi.fn((_column: string, ids: string[]) => {
     state.ids = ids.map(String);
+    return qb;
+  });
+  // `whereNot` and the one `?? is distinct from ?` shape the KB push uses are
+  // real exclusions, not no-ops: a fake that ignored them would report every
+  // article as pushable and hide the scope rule this suite exists to pin.
+  qb.whereNot = vi.fn((column: string, value: unknown) => {
+    state.exclude.push([column, value]);
+    return qb;
+  });
+  qb.whereRaw = vi.fn((sql: string, bindings?: unknown[]) => {
+    // `a is distinct from b` is a null-safe NOT EQUAL, so it excludes.
+    if (/is distinct from/i.test(sql) && Array.isArray(bindings) && bindings.length === 2) {
+      state.exclude.push([String(bindings[0]), bindings[1]]);
+    }
     return qb;
   });
   qb.orderBy = vi.fn(() => qb);
@@ -117,8 +145,10 @@ vi.mock('server/src/lib/cache/CacheFactory', () => ({
   CacheFactory: { getPreviewCache: () => ({ delete: previewCacheDeleteMock }) },
 }));
 
-vi.mock('@alga-psa/documents/models/document', () => ({
-  default: { insert: documentInsertMock },
+vi.mock('@alga-psa/shared/models/kbArticleModel', () => ({
+  createKbArticle: createKbArticleMock,
+  createKbArticleForDocument: createKbArticleForDocumentMock,
+  publishKbArticleCreated: publishKbArticleCreatedMock,
 }));
 vi.mock('@alga-psa/documents/models/documentAssociation', () => ({
   default: { create: associationCreateMock },
@@ -166,6 +196,8 @@ function config(direction: 'pull' | 'push' | 'two_way', overrides: Record<string
       include_central: false,
       include_drafts: false,
       push_unmapped: false,
+      new_article_status: 'draft',
+      new_article_audience: 'internal',
       ...overrides,
     },
     baseUrl: 'https://hudu.example.com',
@@ -207,6 +239,8 @@ function mappingRow(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   documentRows = [];
+  kbArticleRows = [];
+  kbArticleClientRows = [];
   blockRows = [];
   associationRows = [];
   insertedBlocks = [];
@@ -223,7 +257,43 @@ beforeEach(() => {
   publishEventMock.mockResolvedValue('event-1');
   publishWorkflowEventMock.mockResolvedValue(undefined);
   previewCacheDeleteMock.mockResolvedValue(undefined);
-  documentInsertMock.mockImplementation(async (_trx, doc) => ({ document_id: doc.document_id }));
+  // The shared model writes the document, its block content and the kb_articles
+  // row in one transaction; the fake records all three so readDocument and the
+  // conversion probe see what the real one would.
+  createKbArticleMock.mockImplementation(async (_trx, context, input) => {
+    const documentId = `doc-new-${documentRows.length + 1}`;
+    const articleId = `article-new-${kbArticleRows.length + 1}`;
+    documentRows.push({
+      document_id: documentId,
+      document_name: input.title,
+      updated_at: '2026-12-02T11:00:00.000Z',
+      folder_path: '/Knowledge Base',
+      created_by: context.userId,
+      tenant: context.tenant,
+    });
+    blockRows.push({ document_id: documentId, block_data: JSON.stringify(input.content ?? []) });
+    insertedBlocks.push({ document_id: documentId, block_data: JSON.stringify(input.content ?? []) });
+    kbArticleRows.push({
+      article_id: articleId,
+      document_id: documentId,
+      status: input.status ?? 'draft',
+      audience: input.audience ?? 'internal',
+      client_scope: input.clientScope ?? 'all',
+    });
+    return { article_id: articleId, document_id: documentId, status: input.status ?? 'draft' };
+  });
+  createKbArticleForDocumentMock.mockImplementation(async (_trx, _context, documentId, input) => {
+    const articleId = `article-converted-${kbArticleRows.length + 1}`;
+    kbArticleRows.push({
+      article_id: articleId,
+      document_id: documentId,
+      status: input.status ?? 'draft',
+      audience: input.audience ?? 'internal',
+      client_scope: input.clientScope ?? 'all',
+    });
+    return { article_id: articleId, document_id: documentId, status: input.status ?? 'draft' };
+  });
+  publishKbArticleCreatedMock.mockResolvedValue(undefined);
   associationCreateMock.mockResolvedValue({ association_id: 'assoc-1' });
   setHuduKbMappingRowMock.mockImplementation(async (_knex, _tenant, input) => ({
     ok: true,
@@ -279,20 +349,23 @@ describe('gates and realm resolution', () => {
 });
 
 describe('pull', () => {
-  it('creates a document with block content under the Hudu KB folder and associates the client', async () => {
+  it('creates a KB article restricted to the mapped client, with block content, and associates the client', async () => {
     getArticlesMock.mockResolvedValue([article()]);
 
     const { syncHuduKbRealmCore } = await loadCore();
     const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
 
     expect(result).toMatchObject({ state: 'ok', created: 1 });
-    expect(documentInsertMock).toHaveBeenCalledWith(
+    // A real KB article, restricted to the one client this Hudu company is mapped to.
+    expect(createKbArticleMock).toHaveBeenCalledWith(
       expect.anything(),
+      { tenant: TENANT, userId: ACTOR },
       expect.objectContaining({
-        document_name: 'VPN Setup Guide',
-        folder_path: '/Hudu KB',
-        created_by: ACTOR,
-        tenant: TENANT,
+        title: 'VPN Setup Guide',
+        status: 'draft',
+        audience: 'internal',
+        clientScope: 'restricted',
+        clientIds: [CLIENT],
       })
     );
     expect(associationCreateMock).toHaveBeenCalledWith(
@@ -304,11 +377,46 @@ describe('pull', () => {
     expect(blocks[0].type).toBe('heading');
   });
 
-  it('creates a tenant-level document (no association) for the central KB', async () => {
+  it('creates an UNRESTRICTED tenant-level article (no association) for the central KB', async () => {
     listAllArticlesMock.mockResolvedValue([article({ id: 90, company_id: null })]);
     const { syncHuduKbRealmCore } = await loadCore();
     await syncHuduKbRealmCore(TENANT, ACTOR, null, { config: config('pull') });
     expect(associationCreateMock).not.toHaveBeenCalled();
+    expect(createKbArticleMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ clientScope: 'all', clientIds: [] })
+    );
+  });
+
+  it('a Hudu DRAFT arrives as a draft even when new imports are configured published', async () => {
+    getArticlesMock.mockResolvedValue([article({ draft: true })]);
+    const { syncHuduKbRealmCore } = await loadCore();
+
+    await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('pull', { include_drafts: true, new_article_status: 'published' }),
+    });
+
+    expect(createKbArticleMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ status: 'draft' })
+    );
+  });
+
+  it('the configured status and audience are used for a NON-draft import', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
+    const { syncHuduKbRealmCore } = await loadCore();
+
+    await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('pull', { new_article_status: 'published', new_article_audience: 'client' }),
+    });
+
+    expect(createKbArticleMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ status: 'published', audience: 'client' })
+    );
   });
 
   it('skips drafts unless include_drafts is on', async () => {
@@ -466,7 +574,7 @@ describe('pull', () => {
     // Treating it as unmapped created a SECOND document, then failed the link —
     // one orphan document per run, for ever.
     expect(result).toMatchObject({ state: 'ok', created: 0, updated: 1, failed: 0 });
-    expect(documentInsertMock).not.toHaveBeenCalled();
+    expect(createKbArticleMock).not.toHaveBeenCalled();
     expect(realignRealmMock).toHaveBeenCalledWith(expect.anything(), TENANT, 'kbmap-1', HUDU_COMPANY);
     // The realm-scoped query alone could not see that row, which is why the
     // fetched article ids are part of the lookup.
@@ -486,7 +594,7 @@ describe('pull', () => {
     const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
 
     expect(result).toMatchObject({ state: 'ok', failed: 0, created: 0, stale: 1 });
-    expect(documentInsertMock).not.toHaveBeenCalled();
+    expect(createKbArticleMock).not.toHaveBeenCalled();
     expect(updateMetadataMock).toHaveBeenCalledWith(
       expect.anything(),
       TENANT,
@@ -526,6 +634,64 @@ describe('pull', () => {
     // The preview is rendered from the block content; without this the old
     // thumbnail outlives the body it was rendered from.
     expect(previewCacheDeleteMock).toHaveBeenCalledWith('doc-1');
+  });
+});
+
+describe('converting the documents imported before articles existed', () => {
+  it('gives a linked /Hudu KB document the article it should have had, once', async () => {
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      {
+        document_id: 'doc-1',
+        document_name: 'VPN Setup Guide',
+        folder_path: '/Hudu KB',
+        updated_at: '2026-12-02T10:00:00.000Z',
+      },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: JSON.stringify([{ type: 'paragraph' }]) }];
+    // No article for it yet: that is what the conversion repairs.
+    kbArticleRows = [];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const first = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(first).toMatchObject({ state: 'ok', converted: 1 });
+    expect(createKbArticleForDocumentMock).toHaveBeenCalledWith(
+      expect.anything(),
+      { tenant: TENANT, userId: ACTOR },
+      'doc-1',
+      expect.objectContaining({
+        title: 'VPN Setup Guide',
+        status: 'draft',
+        audience: 'internal',
+        clientScope: 'restricted',
+        clientIds: [CLIENT],
+      })
+    );
+    // Content-free: a conversion is not an AlgaPSA edit, so nothing is written
+    // to the body and nothing is sent to Hudu.
+    expect(updatedBlocks).toEqual([]);
+    expect(updateArticleMock).not.toHaveBeenCalled();
+    expect(createArticleMock).not.toHaveBeenCalled();
+
+    // Idempotent: the second run finds the article and converts nothing.
+    createKbArticleForDocumentMock.mockClear();
+    const second = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+    expect(second).toMatchObject({ state: 'ok', converted: 0 });
+    expect(createKbArticleForDocumentMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves a dangling link alone (the document was deleted by hand)', async () => {
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({ metadata: { alga_missing: true } }),
+    ]);
+    documentRows = [];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', converted: 0, failed: 0 });
+    expect(createKbArticleForDocumentMock).not.toHaveBeenCalled();
   });
 });
 
@@ -742,6 +908,94 @@ describe('push', () => {
 
     expect(result).toMatchObject({ state: 'ok', pushedCreated: 0 });
     expect(createArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('pushes a KB article restricted to EXACTLY this client', async () => {
+    documentRows = [
+      { document_id: 'doc-7', document_name: 'Client runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-7', block_data: blockData }];
+    kbArticleRows = [
+      { article_id: 'article-7', document_id: 'doc-7', status: 'published', client_scope: 'restricted' },
+    ];
+    kbArticleClientRows = [{ article_id: 'article-7', client_id: CLIENT }];
+    associationRows = [{ document_id: 'doc-7', entity_type: 'client', entity_id: CLIENT }];
+    createArticleMock.mockResolvedValue({ id: 310, name: 'Client runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 1 });
+  });
+
+  it('never pushes an article restricted to SEVERAL clients into one company KB', async () => {
+    const otherClient = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+    documentRows = [
+      { document_id: 'doc-8', document_name: 'Shared runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-8', block_data: blockData }];
+    kbArticleRows = [
+      { article_id: 'article-8', document_id: 'doc-8', status: 'published', client_scope: 'restricted' },
+    ];
+    kbArticleClientRows = [
+      { article_id: 'article-8', client_id: CLIENT },
+      { article_id: 'article-8', client_id: otherClient },
+    ];
+    associationRows = [{ document_id: 'doc-8', entity_type: 'client', entity_id: CLIENT }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 0 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('never pushes an UNRESTRICTED article into one company KB', async () => {
+    documentRows = [
+      { document_id: 'doc-9', document_name: 'Everybody runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-9', block_data: blockData }];
+    kbArticleRows = [
+      { article_id: 'article-9', document_id: 'doc-9', status: 'published', client_scope: 'all' },
+    ];
+    associationRows = [{ document_id: 'doc-9', entity_type: 'client', entity_id: CLIENT }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 0 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('does not push a DRAFT article unless drafts were asked for', async () => {
+    documentRows = [
+      { document_id: 'doc-10', document_name: 'Half-written runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-10', block_data: blockData }];
+    kbArticleRows = [
+      { article_id: 'article-10', document_id: 'doc-10', status: 'draft', client_scope: 'restricted' },
+    ];
+    kbArticleClientRows = [{ article_id: 'article-10', client_id: CLIENT }];
+    associationRows = [{ document_id: 'doc-10', entity_type: 'client', entity_id: CLIENT }];
+    createArticleMock.mockResolvedValue({ id: 311, name: 'Half-written runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const withoutDrafts = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+    expect(withoutDrafts).toMatchObject({ state: 'ok', pushedCreated: 0 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+
+    const withDrafts = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true, include_drafts: true }),
+    });
+    expect(withDrafts).toMatchObject({ state: 'ok', pushedCreated: 1 });
   });
 
   it('ECHO SUPPRESSION: skips a document whose body equals our last push', async () => {

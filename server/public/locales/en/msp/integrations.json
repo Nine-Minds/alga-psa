@@ -1852,15 +1852,15 @@
       },
       "kbSync": {
         "title": "Knowledge base sync",
-        "description": "Sync Hudu articles with in-app documents. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.",
+        "description": "Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.",
         "loading": "Loading knowledge base settings...",
         "directionLabel": "Direction",
         "includeCentralLabel": "Include the central KB",
-        "includeCentralHint": "Also sync Hudu articles that belong to no company, as tenant-level documents.",
+        "includeCentralHint": "Also sync Hudu articles that belong to no company. They arrive with no client restriction.",
         "includeDraftsLabel": "Include drafts",
-        "includeDraftsHint": "Pull Hudu draft articles too. They arrive as ordinary documents.",
-        "pushUnmappedLabel": "Push new documents",
-        "pushUnmappedHint": "Create Hudu articles for documents in the Hudu KB folder that are not linked yet.",
+        "includeDraftsHint": "Pull Hudu draft articles too (they always arrive as drafts), and allow AlgaPSA drafts to be pushed.",
+        "pushUnmappedLabel": "Push new articles",
+        "pushUnmappedHint": "Create Hudu articles for knowledge base articles restricted to exactly this client — or, for the central KB, unrestricted articles that belong to no client. An article shared by several clients is never pushed into one company's KB.",
         "conflictBadge": "Conflict",
         "staleBadge": "Stale",
         "syncedBadge": "Synced",
@@ -1880,16 +1880,16 @@
           "showMore": "Show more"
         },
         "table": {
-          "document": "Document",
+          "document": "Article",
           "article": "Hudu article",
           "status": "Status"
         },
         "success": {
           "saved": "Knowledge base settings saved.",
-          "ran": "{{created}} documents created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed",
+          "ran": "{{created}} articles created · {{updated}} updated · {{converted}} earlier imports turned into articles · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed",
           "ranDisabled": "Nothing to sync: enable the knowledge base sync first.",
-          "resolvedAlga": "Keeping the AlgaPSA document. It is written to Hudu on the next sync — use \"Sync knowledge base now\" to apply it immediately.",
-          "resolvedHudu": "Keeping the Hudu article. It is applied to the document on the next sync — use \"Sync knowledge base now\" to apply it immediately."
+          "resolvedAlga": "Keeping the AlgaPSA article. It is written to Hudu on the next sync — use \"Sync knowledge base now\" to apply it immediately.",
+          "resolvedHudu": "Keeping the Hudu article. It is applied to the AlgaPSA article on the next sync — use \"Sync knowledge base now\" to apply it immediately."
         },
         "errors": {
           "load": "Failed to load the Hudu knowledge base settings.",
@@ -1901,7 +1901,15 @@
         "conflictHint": "When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
         "issuesTitle": "Some articles could not be synced:",
         "mappingCount": "Showing {{shown}} of {{total}} links",
-        "mappingCapNote": "{{hidden}} more links are not shown here."
+        "mappingCapNote": "{{hidden}} more links are not shown here.",
+        "newStatusLabel": "New articles arrive as",
+        "newStatusDraft": "Draft",
+        "newStatusPublished": "Published",
+        "newAudienceLabel": "New article audience",
+        "newAudienceInternal": "Internal",
+        "newAudienceClient": "Client",
+        "newArticleHint": "An imported article is restricted to the AlgaPSA client its Hudu company is mapped to, so switching it to the client audience later shows it to that client only. These settings apply to NEW imports; a later sync updates the title and body and never changes an article's status, audience, restriction, category or slug.",
+        "newArticlePublishedClientHint": "Imported articles go live in the client portal straight away, for the one client whose Hudu company they came from — nobody reviews them first. Central-KB articles carry no client restriction, so every portal user would see those."
       }
     },
     "microsoft": {
