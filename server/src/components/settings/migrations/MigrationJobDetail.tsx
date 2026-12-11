@@ -158,7 +158,11 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
                 : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
               {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
-              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
+              {/* Nothing was uploaded to a job that pulls: it began when the
+                  operator connected to the source. */}
+              {` · ${details.sourceOrigin === 'pull'
+                ? t('importExport.migration.detail.started', { defaultValue: 'Started {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })
+                : t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
           <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">
@@ -279,7 +283,9 @@ const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.
       <Spinner size="sm" />
       <p className="text-sm text-muted-foreground">
         {converting
-          ? t('importExport.migration.detail.converting', { defaultValue: 'The uploaded files are being converted and validated in the background' })
+          ? details.sourceOrigin === 'pull'
+            ? t('importExport.migration.detail.convertingPulled', { defaultValue: 'The copied records are being converted and validated in the background' })
+            : t('importExport.migration.detail.converting', { defaultValue: 'The uploaded files are being converted and validated in the background' })
           : t('importExport.migration.detail.inspecting', { defaultValue: 'The package is being inspected and staged' })}
         {details.packageId ? ` ${t('importExport.migration.detail.packageSuffix', { defaultValue: '(package {{packageId}})', packageId: details.packageId })}` : ''}
         {t('importExport.migration.detail.inspectingRefresh', { defaultValue: '. This view refreshes automatically.' })}

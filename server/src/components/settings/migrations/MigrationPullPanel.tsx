@@ -15,8 +15,10 @@ import type {
   MigrationPullFeedStatus,
   MigrationPullProgress,
 } from '@/lib/migrations/types';
+import { storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import {
   formatMigrationTimestamp,
+  isMigrationPullStage,
   migrationFailureMessage,
   migrationUploadErrorCopy,
   type MigrationDisplayError,
@@ -59,6 +61,24 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
     setExcluded(details.pullOptions?.excludeBoards ?? []);
   }, [details.pullOptions?.since, details.pullOptions?.excludeBoards]);
 
+  /**
+   * Whether this panel is the pull in progress or the record of one that
+   * finished (FR12). A job whose pull is over and whose *conversion* then
+   * failed is the record: the failure belongs to the conversion, which has its
+   * own panel and its own retry above, so restating it here printed the same
+   * sentence twice and offered a Try again the API refuses — copying every
+   * record again is not the answer to a package that would not convert.
+   */
+  const pullStage = isMigrationPullStage(details);
+  const terminal = details.state === 'failed' || details.state === 'cancelled';
+  /**
+   * The one exception: a finished copy the row can no longer name every part
+   * of. There is nothing left to convert, so copying it again is the only way
+   * forward, and `retryPull` allows exactly this case.
+   */
+  const copyIncomplete = !pullStage && terminal && storedFeedPartGaps(progress).length > 0;
+  const pullFailed = pullStage && details.state === 'failed';
+  const canRetry = (pullStage && terminal) || copyIncomplete;
   const breaches = progress?.limits?.breaches ?? [];
   const overLimit = breaches.length > 0;
   const optionsChanged = useMemo(() => {
@@ -122,7 +142,15 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
         </Alert>
       )}
 
-      {details.state === 'failed' && details.failureCode && (
+      {copyIncomplete && (
+        <Alert variant="destructive" data-testid="amp-pull-incomplete">
+          <AlertDescription>
+            {migrationFailureMessage('source_pull_incomplete', t)}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {pullFailed && details.failureCode && (
         <Alert variant="destructive" data-testid="amp-pull-failure">
           <AlertDescription className="space-y-2">
             <p>{migrationFailureMessage(details.failureCode, t) ?? details.failureCode}</p>
@@ -287,7 +315,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
         </Button>
       )}
 
-      {(details.state === 'failed' || details.state === 'cancelled') && (
+      {canRetry && (
         <Button id="amp-pull-retry-button" onClick={() => void act('retry')} disabled={busy !== null}>
           {busy === 'retry'
             ? t('importExport.migration.pull.actions.retrying', { defaultValue: 'Starting…' })

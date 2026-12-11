@@ -428,6 +428,46 @@ describe('the review step and the job page', () => {
     // Nothing to start: the pull is over.
     expect(screen.queryByText('Start copying')).toBeNull();
   });
+
+  it('leaves a conversion failure to the conversion, with no second copy of it', async () => {
+    // The pull finished; what failed afterwards is the conversion, which has
+    // its own panel and its own retry. Copying every record again is not the
+    // answer to a package that would not convert.
+    await renderPanel(jobDetails({
+      state: 'failed',
+      failureCode: 'package_invalid',
+      pullProgress: {
+        phase: 'stored',
+        feeds: [{ feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 400, selected: 120, received: 120, parts: 1, state: 'stored' }],
+        storedParts: [{ feed: 'TicketsView', fileName: 'TicketsView.json', part: 1, fileId: 'file-1', records: 120, bytes: 2048 }],
+        finishedAt: '2026-12-11T10:00:00.000Z',
+      },
+    }));
+
+    expect(screen.queryByTestId('amp-pull-failure')).toBeNull();
+    expect(screen.queryByText('Try again')).toBeNull();
+    // The record of what was copied stays, which is what this section is for.
+    expect(screen.getByTestId('amp-pull-feeds').textContent).toContain('TicketsView');
+  });
+
+  it('offers Try again when a finished copy can no longer name all its parts', async () => {
+    await renderPanel(jobDetails({
+      state: 'failed',
+      failureCode: 'package_invalid',
+      pullProgress: {
+        phase: 'stored',
+        feeds: [{ feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 400, selected: 120, received: 120, parts: 2, state: 'stored' }],
+        // Part two is gone: the retention sweep reclaimed it, so there is
+        // nothing left to convert and only the source has the records.
+        storedParts: [{ feed: 'TicketsView', fileName: 'TicketsView.json', part: 1, fileId: 'file-1', records: 60, bytes: 2048 }],
+        finishedAt: '2026-12-11T10:00:00.000Z',
+      },
+    }));
+
+    expect(screen.getByTestId('amp-pull-incomplete').textContent).toMatch(/could no longer be found/i);
+    await act(async () => { fireEvent.click(screen.getByText('Try again')); });
+    expect(JSON.parse(String((mocks.fetch.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({ action: 'retry' });
+  });
 });
 
 describe('saved connections', () => {
