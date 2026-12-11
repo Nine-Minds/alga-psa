@@ -49,6 +49,7 @@ type EeYeastarRecordingModule = {
   downloadYeastarRecording: (tenantId: string, recordingName: string) => Promise<Uint8Array>;
   yeastarRecordingMimeType: (name: string | null | undefined) => string;
   yeastarRecordingFileExtension: (name: string | null | undefined) => string;
+  yeastarRecordingStem: (name: string | null | undefined) => string;
 };
 
 const THREECX_PROVIDER = '3cx';
@@ -267,10 +268,12 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
         // URL is minted per download and only valid for 30 minutes.
         const bytes = await yeastar.downloadYeastarRecording(tenantId, artifact.contentUrl);
         const extension = yeastar.yeastarRecordingFileExtension(artifact.contentUrl);
+        // The Yeastar artifact id is itself a file name (sometimes a PBX path),
+        // so reduce it to a stem before naming the download.
         const file = await StorageService.uploadFile(
           tenantId,
           Buffer.from(bytes),
-          `call-${call.provider_call_id}-${artifact.providerArtifactId}.${extension}`,
+          `call-${call.provider_call_id}-${yeastar.yeastarRecordingStem(artifact.providerArtifactId)}.${extension}`,
           {
             // Stated in code from the file name's extension; the PBX response
             // content-type is untrusted under the system-artifact bypass.

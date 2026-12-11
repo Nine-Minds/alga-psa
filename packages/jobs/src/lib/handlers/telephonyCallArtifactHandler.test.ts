@@ -50,6 +50,7 @@ vi.mock('@alga-psa/ee-yeastar/lib', async () => {
     downloadYeastarRecording: mocks.downloadYeastarRecording,
     yeastarRecordingMimeType: actual.yeastarRecordingMimeType,
     yeastarRecordingFileExtension: actual.yeastarRecordingFileExtension,
+    yeastarRecordingStem: actual.yeastarRecordingStem,
   };
 });
 
@@ -243,7 +244,7 @@ describe('buildTelephonyCallArtifactDeps (yeastar)', () => {
     expect(mocks.uploadFile).toHaveBeenCalledWith(
       'tenant-1',
       Buffer.from([4, 5, 6]),
-      'call-call-1700-20261205140321-1000-call.wav.wav',
+      'call-call-1700-20261205140321-1000-call.wav',
       expect.objectContaining({
         mime_type: 'audio/wav',
         origin: 'system-artifact',

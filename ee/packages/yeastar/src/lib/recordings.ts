@@ -32,8 +32,40 @@ export function yeastarRecordingFileExtension(name: string | null | undefined): 
   return yeastarRecordingMimeType(name) === 'audio/mpeg' ? 'mp3' : 'wav';
 }
 
-function resolveResourceUrl(baseUrl: string, resourceUrl: string): string {
-  return /^https?:\/\//i.test(resourceUrl) ? resourceUrl : `${baseUrl}${resourceUrl.startsWith('/') ? '' : '/'}${resourceUrl}`;
+/**
+ * The name the PBX gave the recording, reduced to something a download name can
+ * embed: Yeastar hands back a file name and sometimes a full filesystem path,
+ * and this name is what `Content-Disposition` hands the browser. Keep the leaf
+ * and drop the extension, which the caller states in code from the mime type.
+ */
+export function yeastarRecordingStem(name: string | null | undefined): string {
+  const leaf = (name ?? '').split(/[\\/]/).pop() ?? '';
+  return leaf.replace(/\.(?:wav|mp3)$/i, '').trim() || 'recording';
+}
+
+/**
+ * The PBX may answer with either a path or a fully qualified URL. The download
+ * carries the shared access token, so a URL pointing anywhere other than the
+ * configured PBX origin is refused rather than followed: otherwise a
+ * compromised or misconfigured PBX could hand the token to another host and
+ * make the artifact sweep fetch arbitrary URLs on its behalf.
+ */
+export function resolveResourceUrl(baseUrl: string, resourceUrl: string): string {
+  if (!/^https?:\/\//i.test(resourceUrl)) {
+    return `${baseUrl}${resourceUrl.startsWith('/') ? '' : '/'}${resourceUrl}`;
+  }
+  let resolved: URL;
+  let base: URL;
+  try {
+    resolved = new URL(resourceUrl);
+    base = new URL(baseUrl);
+  } catch {
+    throw new Error('The PBX returned a download URL that could not be parsed.');
+  }
+  if (resolved.origin !== base.origin) {
+    throw new Error(`The PBX returned a download URL outside ${base.origin}; refusing to follow it.`);
+  }
+  return resolved.toString();
 }
 
 /**

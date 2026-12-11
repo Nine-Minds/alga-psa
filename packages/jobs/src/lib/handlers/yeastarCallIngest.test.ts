@@ -461,7 +461,7 @@ describe('yeastar recording capture', () => {
     expect(hoisted.uploadFile).toHaveBeenCalledWith(
       TENANT,
       Buffer.from([7, 8, 9]),
-      'call-call-1700-20261205140321-1000-call.wav.wav',
+      'call-call-1700-20261205140321-1000-call.wav',
       expect.objectContaining({ mime_type: 'audio/wav', origin: 'system-artifact' }),
     );
     expect(table('telephony_call_artifacts')).toHaveLength(1);
