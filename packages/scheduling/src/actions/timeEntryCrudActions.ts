@@ -338,8 +338,14 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
 export const saveTimeEntry = withAuth(async (
   user,
   { tenant },
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null }
+  timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { stopwatch_session_id?: string | null }
 ): Promise<ITimeEntryWithWorkItem | TimeSheetActionError> => {
+  if (Object.prototype.hasOwnProperty.call(timeEntry, 'approval_status')) {
+    const error = new Error('Validation failed: approval_status is managed by the time-sheet lifecycle');
+    const expected = timeSheetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id, workItemType: timeEntry.work_item_type, workItemId: timeEntry.work_item_id }, (source, ctx) => source.entries.admit(ctx, timeEntry));
   if (delegated.handled) return delegated.value;
@@ -402,7 +408,7 @@ export const saveTimeEntry = withAuth(async (
 
     const entry = persisted.entry;
     const entry_id = validatedTimeEntry.entry_id;
-    const { notes, service_id, tax_region, contract_line_id, approval_status } = validatedTimeEntry;
+    const { notes, service_id, tax_region, contract_line_id } = validatedTimeEntry;
     const finalBillableDuration = persisted.finalBillableDuration;
 
     // Fetch work item details based on the saved entry
@@ -516,7 +522,7 @@ export const saveTimeEntry = withAuth(async (
       has_service: !!service_id,
       has_tax_region: !!tax_region,
       has_contract_line: !!contract_line_id,
-      approval_status: approval_status || 'pending',
+      approval_status: entry.approval_status || 'pending',
       // Track if this was a duration adjustment
       duration_changed: isUpdate ? (entry.billable_duration !== finalBillableDuration) : false,
       duration_delta: isUpdate ? (finalBillableDuration - entry.billable_duration) : finalBillableDuration,

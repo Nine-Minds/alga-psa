@@ -417,7 +417,6 @@ export async function logSession(
     notes: input.notes ?? session.notes ?? '',
     user_id: entryUserId,
     time_sheet_id: timeSheetId,
-    approval_status: 'DRAFT',
     service_id: serviceId,
     contract_line_id: input.contract_line_id ?? undefined,
     tax_region: input.tax_region,

@@ -1565,7 +1565,6 @@ describe('Ticket bundling integration', () => {
             billable_duration: 30,
             notes: 'test',
             user_id: internalUser.user_id,
-            approval_status: 'DRAFT',
             service_id: serviceId,
           } as any);
         })

@@ -82,7 +82,7 @@ export default function TimeSheetClient({
     void loadSubjectUser();
   }, [allowDelegatedEditing, currentUser, isDelegated, timeSheet.user_id]);
 
-  const handleSaveTimeEntry = async (timeEntry: ITimeEntry) => {
+  const handleSaveTimeEntry = async (timeEntry: Omit<ITimeEntry, 'approval_status'>) => {
     if (isDelegated && !allowDelegatedEditing) {
       throw new Error(t('timeSheetClient.errors.delegationDisabled', {
         defaultValue: 'Delegated time entry is disabled'

@@ -238,6 +238,9 @@ export async function persistTimeEntry(
   trx: Knex.Transaction,
   input: PersistTimeEntryInput,
 ): Promise<PersistedTimeEntry> {
+  if (Object.prototype.hasOwnProperty.call(input.entry, 'approval_status')) {
+    throw new Error('Validation failed: approval_status is managed by the time-sheet lifecycle');
+  }
   const { tenant, actor } = input;
   // Time-source seam: a registered non-native source may own this write; native falls through (0 statements).
   const delegated = await delegateToTimeSource(
@@ -295,7 +298,6 @@ export async function persistTimeEntry(
     billable_duration,
     notes,
     time_sheet_id,
-    approval_status,
     service_id,
     tax_region,
     contract_line_id,
@@ -362,7 +364,7 @@ export async function persistTimeEntry(
     billableDurationType: typeof billable_duration
   });
 
-  const cleanedEntry = {
+  const cleanedEntry: Record<string, any> = {
     work_item_id,
     work_item_type,
     start_time: formatISO(startDate), // minute-truncated; keep stored instant in sync with duration
@@ -372,7 +374,6 @@ export async function persistTimeEntry(
     billable_duration: finalBillableDuration,
     notes,
     time_sheet_id,
-    approval_status,
     service_id,
     tax_region,
     contract_line_id,
@@ -429,6 +430,7 @@ export async function persistTimeEntry(
       sheetIdsToLock.add(originalSheet.time_sheet_id);
     }
   }
+  const lockedSheetStatuses = new Map<string, string>();
   for (const sheetId of Array.from(sheetIdsToLock).sort()) {
     const lockedSheet = await tenantScopedDb.table('time_sheets')
       .where({ id: sheetId })
@@ -444,7 +446,21 @@ export async function persistTimeEntry(
           : 'Original time sheet is not editable',
       );
     }
+    lockedSheetStatuses.set(sheetId, lockedSheet.approval_status);
   }
+
+  // Lock an existing row only after its parent sheets, matching the lifecycle engine's
+  // sheet-then-entries order. Its lifecycle status is retained on edits; new entries
+  // inherit the locked parent sheet's trusted state (or DRAFT without a sheet).
+  const originalEntry = entry_id
+    ? await tenantScopedDb.table('time_entries').where({ entry_id }).forUpdate().first('approval_status')
+    : undefined;
+  if (entry_id && !originalEntry) {
+    throw new Error(`Original time entry with ID ${entry_id} not found for update.`);
+  }
+  cleanedEntry.approval_status = originalEntry?.approval_status
+    ?? (cleanedEntry.time_sheet_id ? lockedSheetStatuses.get(cleanedEntry.time_sheet_id) : undefined)
+    ?? 'DRAFT';
 
   let oldDuration = 0; // Initialize oldDuration
   let oldEntrySpan: {

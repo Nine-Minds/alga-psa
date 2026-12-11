@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import * as bundleService from '@alga-psa/authorization/bundles/service';
-import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { TimeSheetService } from '@/lib/api/services/TimeSheetService';
 import { ConflictError, ForbiddenError } from '@/lib/api/middleware/apiMiddleware';
 import { publishUnregisteredEventType } from 'server/src/lib/eventBus/publishers';
@@ -258,6 +258,7 @@ async function postRawRoute(route: (request: Request, ...args: any[]) => Promise
 
 describe('TimeSheetService.create / update (real Postgres)', () => {
   beforeAll(async () => {
+    wireLocalTestDbEnv();
     db = await createTestDbConnection();
   });
 
@@ -1111,6 +1112,36 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       expect(await snapshot(f.tenantId, sheetId)).toEqual(before);
     });
 
+    it('an approver with generic entry permission still cannot inject status and must use authorized review', async () => {
+      const f = await seed();
+      const { sheetId, entryId } = await seedUiApprovalSheet(f, 'SUBMITTED');
+      actAsUiApprover(f);
+      grants.byUser.set(f.actor, new Set([
+        'time_entry:create', 'time_entry:update', 'time_entry:approve', 'time_sheet:approve', 'time_sheet:read_all',
+      ]));
+      const before = await snapshot(f.tenantId, sheetId);
+      const { saveTimeEntry } = await import('@alga-psa/scheduling/actions/timeEntryActions');
+
+      const denied = await saveTimeEntry({
+        entry_id: entryId,
+        work_item_id: 'review-injection',
+        work_item_type: 'ticket',
+        start_time: '2026-03-03T10:00:00Z',
+        end_time: '2026-03-03T11:00:00Z',
+        created_at: '2026-03-03T10:00:00Z',
+        updated_at: '2026-03-03T10:00:00Z',
+        billable_duration: 60,
+        notes: 'forged review',
+        user_id: f.subject,
+        service_id: uuidv4(),
+        time_sheet_id: sheetId,
+        approval_status: 'APPROVED',
+      } as any);
+
+      expect(denied).toMatchObject({ actionError: expect.stringContaining('approval_status is managed by the time-sheet lifecycle') });
+      expect(await snapshot(f.tenantId, sheetId)).toEqual(before);
+    });
+
     it('REST submission of an approved, invoiced sheet is a conflict without writes', async () => {
       const f = await seed();
       const { sheetId } = await seedUiApprovalSheet(f, 'SUBMITTED');
@@ -1160,6 +1191,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       const result = await runWithTenant(f.tenantId, () => entries.approveTimeEntries({ entry_ids: [submitted.entryId] } as any, contextFor(f.tenantId, f.actor)));
       expect(result).toMatchObject({ approved_count: 1 });
       expect((await tenantTable(f.tenantId, 'time_entries').where({ entry_id: submitted.entryId }).first()).approval_status).toBe('APPROVED');
+      expect((await tenantTable(f.tenantId, 'time_sheets').where({ id: submitted.sheetId }).first()).approval_status).toBe('SUBMITTED');
     });
 
     it.each([

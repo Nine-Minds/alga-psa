@@ -393,7 +393,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Updated notes',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         service_id: 'service-1',
       },
     );
@@ -456,7 +455,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Updated notes',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         service_id: 'service-1',
       },
     );
@@ -517,7 +515,6 @@ describe('time entry change-request action integration', () => {
           billable_duration: 60,
           notes: `${scenario.label} update`,
           user_id: 'user-1',
-          approval_status: 'DRAFT',
           service_id: 'service-1',
         },
       );
@@ -546,7 +543,6 @@ describe('time entry change-request action integration', () => {
       billable_duration: 0,
       notes: 'Updated notes',
       user_id: 'user-1',
-      approval_status: 'DRAFT',
       tenant: 'tenant-1',
     })).toThrowError(ZodError);
   });
@@ -604,7 +600,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 60,
         notes: 'Should not persist',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         created_at: '2026-03-10T09:00:00.000Z',
         updated_at: '2026-03-10T09:00:00.000Z',
         service_id: 'service-1',
@@ -643,7 +638,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Should not persist',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         created_at: '2026-03-10T09:00:00.000Z',
         updated_at: '2026-03-10T09:00:00.000Z',
         service_id: 'service-1',

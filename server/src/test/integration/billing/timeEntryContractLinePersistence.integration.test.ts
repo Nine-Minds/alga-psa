@@ -86,7 +86,6 @@ describe('time entry contract line persistence (picker -> persistTimeEntry -> DB
           end_time: '2025-05-12T11:00:00Z',
           billable_duration: 60,
           notes: '',
-          approval_status: 'DRAFT',
           user_id: userId,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),

@@ -8,7 +8,7 @@ export const fetchTimeEntriesParamsSchema = z.object({
 
 export type FetchTimeEntriesParams = z.infer<typeof fetchTimeEntriesParamsSchema>;
 
-export const saveTimeEntryParamsSchema = timeEntrySchema.extend({
+export const saveTimeEntryParamsSchema = timeEntrySchema.omit({ approval_status: true }).extend({
   // When present, the save also logs this stopwatch session in the same transaction (plan D4/D6).
   stopwatch_session_id: z.string().guid().nullable().optional(),
 }).superRefine((data, ctx) => {

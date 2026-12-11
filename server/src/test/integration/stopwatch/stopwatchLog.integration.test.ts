@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createTenant } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -172,6 +172,7 @@ async function freshUser(label: string) {
 
 describe('stopwatch log (real DB)', () => {
   beforeAll(async () => {
+    wireLocalTestDbEnv();
     db = await createTestDbConnection();
     tenantId = await createTenant(db, 'Stopwatch log tenant');
     periodId = await createPeriod(db, tenantId, '2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z');
@@ -317,7 +318,6 @@ describe('stopwatch log (real DB)', () => {
       notes: 'drawer wins',
       user_id: userId,
       time_sheet_id: sheetId,
-      approval_status: 'DRAFT',
       service_id: bucket.serviceId,
     });
     expect(saved.actionError).toBeUndefined();
@@ -354,7 +354,6 @@ describe('stopwatch log (real DB)', () => {
       notes: 'should not persist',
       user_id: userId,
       time_sheet_id: sheetId,
-      approval_status: 'DRAFT',
       service_id: bucket.serviceId,
     });
     expect(result.actionError).toBeTruthy();
@@ -383,7 +382,6 @@ describe('stopwatch log (real DB)', () => {
         notes: 'locked',
         user_id: user,
         time_sheet_id: locked,
-        approval_status: 'DRAFT',
         service_id: bucket.serviceId,
       });
       expect(result.actionError).toBeTruthy();

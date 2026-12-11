@@ -407,7 +407,6 @@ export class TimeEntryService extends BaseService<any> {
       notes: data.notes ?? '',
       user_id: context.userId, // Always use authenticated user
       time_sheet_id: timeSheetId,
-      approval_status: 'DRAFT',
       service_id: data.service_id,
       tax_region: data.tax_region,
       tax_rate_id: data.tax_rate_id ?? undefined,
@@ -532,7 +531,6 @@ export class TimeEntryService extends BaseService<any> {
       notes: merged.notes ?? '',
       user_id: existing.user_id,
       time_sheet_id: existing.time_sheet_id ?? undefined,
-      approval_status: existing.approval_status,
       service_id: merged.service_id,
       // undefined leaves the stored value untouched (the write core's update skips undefined).
       tax_region: data.tax_region ?? undefined,

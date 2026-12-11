@@ -20,7 +20,6 @@ import {
   ITimeEntry, 
   ITimeEntryWithWorkItem,
   ITimePeriodView,
-  TimeSheetStatus, 
   ITimeEntryWithWorkItemString 
 } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
@@ -40,7 +39,7 @@ interface TimeEntryDialogProps {
   id?: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (timeEntry: Omit<ITimeEntry, 'tenant'>) => Promise<void>;
+  onSave: (timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'>) => Promise<void>;
   workItem: Omit<IExtendedWorkItem, 'tenant'>;
   date: Date;
   existingEntries?: ITimeEntryWithWorkItem[];
@@ -212,7 +211,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
     try {
       setIsSaving(true);
-      const { isNew, isDirty, tempId, ...cleanedEntry } = entry;
+      const { isNew, isDirty, tempId, approval_status: _approvalStatus, ...cleanedEntry } = entry;
+      void _approvalStatus;
       const durationToSend = isAdHoc || isOperational ? 0 : entry.billable_duration;
 
       const timeEntry = {
@@ -226,7 +226,6 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
         created_at: entry.created_at || formatISO(new Date()),
         updated_at: formatISO(new Date()),
         notes: entry.notes || '',
-        approval_status: 'DRAFT' as TimeSheetStatus,
         service_id: entry.service_id || undefined,
         tax_region: entry.tax_region || undefined,
         // Never echo a server-resolved (auto_*) line back: see contractLineFieldsForWrite.

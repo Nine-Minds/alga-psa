@@ -16,7 +16,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { randomUUID } from 'node:crypto';
 
-import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
 
@@ -99,6 +99,7 @@ let otherTenantId: string;
 let otherTenantUserId: string;
 
 let saveTimeEntry: any;
+let persistTimeEntry: typeof import('@alga-psa/scheduling/lib/timeEntryWriteCore')['persistTimeEntry'];
 let fetchOrCreateTimeSheet: any;
 let fetchTimePeriods: any;
 
@@ -290,6 +291,15 @@ async function totalBucketMinutes(tenant: string, clientId: string, bucketId: st
   return Number(row?.total ?? 0);
 }
 
+async function sheetWriteSnapshot(tenant: string, sheetId: string) {
+  const scopedDb = tenantDb(db, tenant);
+  return {
+    sheet: await scopedDb.table('time_sheets').where({ id: sheetId }).first(),
+    entries: await scopedDb.table('time_entries').where({ time_sheet_id: sheetId }).orderBy('entry_id').select('*'),
+    comments: await scopedDb.table('time_sheet_comments').where({ time_sheet_id: sheetId }).orderBy('comment_id').select('*'),
+  };
+}
+
 function entryPayload(params: {
   tenant: string;
   client: ClientSeed;
@@ -312,7 +322,6 @@ function entryPayload(params: {
     billable_duration: params.billableDuration ?? 60,
     notes: 'period picker integration',
     user_id: params.owner ?? userId,
-    approval_status: 'DRAFT',
     service_id: params.client.pool.serviceId,
     contract_line_id: params.client.pool.contractLineId,
     ...(params.includeSheet === false ? {} : { time_sheet_id: params.sheetId }),
@@ -323,6 +332,7 @@ describe('time entry period selection against the real database', () => {
   let client: ClientSeed;
 
   beforeAll(async () => {
+    wireLocalTestDbEnv();
     db = await createTestDbConnection();
     tenantId = await createTenant(db, 'Period picker tenant');
     userId = await createUser(db, tenantId, {
@@ -354,6 +364,7 @@ describe('time entry period selection against the real database', () => {
     ({ saveTimeEntry, fetchOrCreateTimeSheet, fetchTimePeriods } = await import(
       '@alga-psa/scheduling/actions/timeEntryActions'
     ));
+    ({ persistTimeEntry } = await import('@alga-psa/scheduling/lib/timeEntryWriteCore'));
   }, 180_000);
 
   // Each test gets its own bucket contract so absolute bucket_usage assertions
@@ -415,6 +426,89 @@ describe('time entry period selection against the real database', () => {
     expect(historical.timeSheetId).toBe(sheet.id);
     expect(historical.timeSheetStatus).toBe('DRAFT');
   });
+
+  it.each(['APPROVED', 'CHANGES_REQUESTED'] as const)(
+    'denies owner create with injected %s and leaves the sheet, entries, comments and billing unchanged',
+    async (approval_status) => {
+      const periodId = await createPeriod(tenantId, HISTORICAL_PERIOD);
+      const sheetId = await createSheet(tenantId, periodId, userId, 'DRAFT');
+      const before = await sheetWriteSnapshot(tenantId, sheetId);
+      const bucketBefore = await totalBucketMinutes(tenantId, client.clientId, client.pool.bucketId);
+
+      const result = await saveTimeEntry({
+        ...entryPayload({ tenant: tenantId, client, sheetId, startIso: '2026-01-16T15:00:00Z', endIso: '2026-01-16T16:00:00Z' }),
+        approval_status,
+      } as any);
+
+      expect(result.actionError).toContain('approval_status is managed by the time-sheet lifecycle');
+      expect(await sheetWriteSnapshot(tenantId, sheetId)).toEqual(before);
+      expect(await totalBucketMinutes(tenantId, client.clientId, client.pool.bucketId)).toBe(bucketBefore);
+    },
+  );
+
+  it('rejects lifecycle injection when a caller bypasses the save schema and calls the shared persistence core', async () => {
+    const periodId = await createPeriod(tenantId, HISTORICAL_PERIOD);
+    const sheetId = await createSheet(tenantId, periodId, userId, 'DRAFT');
+    const before = await sheetWriteSnapshot(tenantId, sheetId);
+
+    await expect(db.transaction((trx) => persistTimeEntry(trx, {
+      tenant: tenantId,
+      actor: { user_id: userId, tenant: tenantId } as any,
+      entry: {
+        ...entryPayload({ tenant: tenantId, client, sheetId, startIso: '2026-01-16T15:00:00Z', endIso: '2026-01-16T16:00:00Z' }),
+        approval_status: 'APPROVED',
+      } as any,
+    }))).rejects.toThrow('approval_status is managed by the time-sheet lifecycle');
+    expect(await sheetWriteSnapshot(tenantId, sheetId)).toEqual(before);
+  });
+
+  it.each(['APPROVED', 'SUBMITTED'] as const)(
+    'denies owner update with injected %s and preserves the existing entry and parent state',
+    async (approval_status) => {
+      const periodId = await createPeriod(tenantId, HISTORICAL_PERIOD);
+      const sheetId = await createSheet(tenantId, periodId, userId, 'DRAFT');
+      const created = await saveTimeEntry(entryPayload({
+        tenant: tenantId, client, sheetId, startIso: '2026-01-17T15:00:00Z', endIso: '2026-01-17T16:00:00Z',
+      }));
+      const before = await sheetWriteSnapshot(tenantId, sheetId);
+      const bucketBefore = await totalBucketMinutes(tenantId, client.clientId, client.pool.bucketId);
+
+      const result = await saveTimeEntry({
+        ...entryPayload({
+          tenant: tenantId, client, sheetId, entryId: created.entry_id,
+          startIso: '2026-01-17T15:00:00Z', endIso: '2026-01-17T17:00:00Z', billableDuration: 120,
+        }),
+        notes: 'injected lifecycle edit',
+        approval_status,
+      } as any);
+
+      expect(result.actionError).toContain('approval_status is managed by the time-sheet lifecycle');
+      expect(await sheetWriteSnapshot(tenantId, sheetId)).toEqual(before);
+      expect(await totalBucketMinutes(tenantId, client.clientId, client.pool.bucketId)).toBe(bucketBefore);
+    },
+  );
+
+  it.each(['DRAFT', 'CHANGES_REQUESTED'] as const)(
+    'creates and edits ordinary entries on %s without lifecycle input, retaining server-controlled status',
+    async (sheetStatus) => {
+      const periodId = await createPeriod(tenantId, HISTORICAL_PERIOD);
+      const sheetId = await createSheet(tenantId, periodId, userId, sheetStatus);
+      const created = await saveTimeEntry(entryPayload({
+        tenant: tenantId, client, sheetId, startIso: '2026-01-18T15:00:00Z', endIso: '2026-01-18T16:00:00Z',
+      }));
+      expect(created.entry_id).toBeTruthy();
+      expect(created.approval_status).toBe(sheetStatus);
+
+      const edited = await saveTimeEntry({
+        ...entryPayload({
+          tenant: tenantId, client, sheetId, entryId: created.entry_id,
+          startIso: '2026-01-18T15:00:00Z', endIso: '2026-01-18T17:00:00Z', billableDuration: 120,
+        }),
+        notes: 'ordinary edit',
+      });
+      expect(edited).toMatchObject({ approval_status: sheetStatus, notes: 'ordinary edit', billable_duration: 120 });
+    },
+  );
 
   it('rejects a created entry on a submitted target sheet and leaves entries and buckets unchanged', async () => {
     const periodId = await createPeriod(tenantId, CURRENT_PERIOD);
@@ -531,7 +625,6 @@ describe('time entry period selection against the real database', () => {
       billable_duration: 60,
       notes: 'cross-owner attempt',
       user_id: otherUserId,
-      approval_status: 'DRAFT',
       service_id: client.pool.serviceId,
       contract_line_id: client.pool.contractLineId,
       time_sheet_id: sheetId,
@@ -559,7 +652,6 @@ describe('time entry period selection against the real database', () => {
       billable_duration: 60,
       notes: 'cross-tenant attempt',
       user_id: otherTenantUserId,
-      approval_status: 'DRAFT',
       service_id: foreignClient.pool.serviceId,
       contract_line_id: foreignClient.pool.contractLineId,
       time_sheet_id: sheetId,

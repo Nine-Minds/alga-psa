@@ -6,7 +6,6 @@ import {
     ITimeSheet,
     ITimeSheetView,
     ITimeSheetComment,
-    TimeSheetStatus,
     ITimeEntryWithWorkItemString,
     ITimeEntryWithWorkItem,
     ITimePeriodView
@@ -61,7 +60,7 @@ interface TimeSheetProps {
     initialEntries: ITimeEntryWithWorkItem[];
     initialWorkItems: IExtendedWorkItem[];
     initialComments: ITimeSheetComment[];
-    onSaveTimeEntry: (timeEntry: ITimeEntry) => Promise<void>;
+    onSaveTimeEntry: (timeEntry: Omit<ITimeEntry, 'approval_status'>) => Promise<void>;
     isManager?: boolean;
     subjectName?: string;
     actorName?: string;
@@ -555,7 +554,7 @@ export function TimeSheet({
         }
 
         // Create the time entry, copying settings from existing entry if available
-        const timeEntry: ITimeEntry = {
+        const timeEntry: Omit<ITimeEntry, 'approval_status'> = {
             entry_id: '',
             work_item_id: workItem.work_item_id,
             user_id: timeSheet.user_id,
@@ -566,7 +565,6 @@ export function TimeSheet({
                 durationInMinutes,
             work_item_type: workItem.type,
             notes: existingEntry?.notes || '',
-            approval_status: 'DRAFT' as TimeSheetStatus,
             created_at: formatISO(new Date()),
             updated_at: formatISO(new Date()),
             time_sheet_id: timeSheet.id,
@@ -729,14 +727,13 @@ export function TimeSheet({
         }
     }, [activeQuickAdd, groupedTimeEntries, handleQuickAddTimeEntry]);
 
-    const handleSaveTimeEntry = async (timeEntry: ITimeEntry) => {
+    const handleSaveTimeEntry = async (timeEntry: Omit<ITimeEntry, 'approval_status'>) => {
         try {
             // Ensure timeEntry has all required fields
             const completeTimeEntry = {
                 ...timeEntry,
                 time_sheet_id: timeSheet.id,
                 user_id: timeSheet.user_id,
-                approval_status: 'DRAFT' as TimeSheetStatus,
                 created_at: timeEntry.created_at || formatISO(new Date()),
                 updated_at: formatISO(new Date())
             };
