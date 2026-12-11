@@ -58,6 +58,7 @@ export const HUDU_RESOURCE_MAP = {
   companies: 'companies',
   assets: 'assets',
   articles: 'articles',
+  asset_layouts: 'asset_layouts',
   passwords: 'asset_passwords',
   processes: 'procedures',
 } as const;
@@ -300,10 +301,17 @@ export class HuduClient {
     return data.article;
   }
 
-  /** Asset layouts as minimal {id, name} reference entries (single request). */
+  /**
+   * EVERY asset layout, as minimal {id, name} reference entries.
+   *
+   * Paginated like any other Hudu collection: the single-request version
+   * returned the first 25 only, so on an instance with more layouts than that
+   * the ones past the 25th could not be designated as contacts, picked for the
+   * contact sync, or mapped to an asset type at all — they simply were not in
+   * the list.
+   */
   async listAssetLayouts(): Promise<HuduAssetLayout[]> {
-    const data = await this.request<{ asset_layouts: HuduAssetLayout[] }>('get', '/asset_layouts');
-    const layouts = Array.isArray(data?.asset_layouts) ? data.asset_layouts : [];
+    const layouts = await this.fetchAllPages<HuduAssetLayout>('asset_layouts', 'asset_layouts');
     return layouts.map((layout) => ({ id: layout.id, name: layout.name }));
   }
 

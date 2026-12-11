@@ -411,6 +411,35 @@ describe('T201/T202: listAssetLayouts', () => {
     expect(requestMock.mock.calls[0][0]).toMatchObject({ url: '/asset_layouts' });
   });
 
+  it('reads EVERY page, not just the first 25 layouts', async () => {
+    const { HuduClient } = await importClient();
+    // A full page is terminal only when the next one is short, so a 35-layout
+    // instance is two requests. Reading one page hid every layout past the
+    // 25th from the layout map and the contact-sync layout picker.
+    const page1 = Array.from({ length: 25 }, (_, index) => ({
+      id: index + 1,
+      name: `Layout ${index + 1}`,
+      active: true,
+    }));
+    const page2 = Array.from({ length: 10 }, (_, index) => ({
+      id: index + 26,
+      name: `Layout ${index + 26}`,
+      active: true,
+    }));
+    requestMock
+      .mockResolvedValueOnce({ data: { asset_layouts: page1 } })
+      .mockResolvedValueOnce({ data: { asset_layouts: page2 } });
+
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+    const layouts = await client.listAssetLayouts();
+
+    expect(layouts).toHaveLength(35);
+    expect(layouts[34]).toEqual({ id: 35, name: 'Layout 35' });
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ url: '/asset_layouts', params: { page: 1 } });
+    expect(requestMock.mock.calls[1][0]).toMatchObject({ url: '/asset_layouts', params: { page: 2 } });
+  });
+
   it('maps 401 to invalid_key (no retry)', async () => {
     const { HuduClient, HuduRequestError } = await importClient();
     requestMock.mockRejectedValue(axiosError(401));
