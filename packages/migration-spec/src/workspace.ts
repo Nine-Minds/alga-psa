@@ -424,6 +424,11 @@ export const AMP_WORKSPACE_FIELDS = {
     unit: { kind: 'text' },
     type_package_record_id: { kind: 'reference', target: 'service_types' },
     active: { kind: 'flag' },
+    sku: { kind: 'text' },
+    service_type_name: { kind: 'text' },
+    category_name: { kind: 'text' },
+    unit_of_measure: { kind: 'text' },
+    is_active: { kind: 'flag' },
   },
   team_memberships: {
     team_package_record_id: { kind: 'reference', target: 'teams', required: true },

@@ -46,6 +46,12 @@ spec:
           value: "pgvector.stackgres-pgvector.svc.cluster.local"
         - name: DB_PORT
           value: "5432"
+        # StackGres exposes PostgreSQL directly on 5433; 5432 is PgBouncer.
+        # Native migration apply needs a dedicated session, using app credentials.
+        - name: DB_HOST_ADMIN
+          value: "pgvector.stackgres-pgvector.svc.cluster.local"
+        - name: DB_PORT_ADMIN
+          value: "5433"
         - name: DB_NAME_SERVER
           value: "server"
         - name: DB_USER_SERVER

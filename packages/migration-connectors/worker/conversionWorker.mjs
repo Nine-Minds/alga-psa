@@ -37,10 +37,10 @@ const bounded = (diagnostics) => (Array.isArray(diagnostics) ? diagnostics.slice
  * The converter's own notes, bounded, with the count behind the bound: the job
  * persists this list and the detail view says how many were left out.
  */
-function notes(diagnostics) {
+function notes(diagnostics, diagnosticCount) {
   return {
     conversionDiagnostics: bounded(diagnostics),
-    conversionDiagnosticCount: Array.isArray(diagnostics) ? diagnostics.length : 0,
+    conversionDiagnosticCount: diagnosticCount ?? (Array.isArray(diagnostics) ? diagnostics.length : 0),
   };
 }
 
@@ -49,7 +49,7 @@ function reportValidation(validation) {
   return {
     valid: validation.valid,
     diagnostics: bounded(validation.diagnostics),
-    diagnosticCount: validation.diagnostics?.length ?? 0,
+    diagnosticCount: validation.diagnosticCount ?? validation.diagnostics?.length ?? 0,
     manifest: validation.manifest ?? null,
     rowCounts: validation.rowCounts ?? {},
   };
@@ -68,7 +68,7 @@ async function runConnector(task) {
     outputPath: task.outputPath,
     namespace: task.namespace,
   });
-  return notes(produced.diagnostics);
+  return notes(produced.diagnostics, produced.diagnosticCount);
 }
 
 async function runSpreadsheet(task) {
@@ -86,7 +86,7 @@ async function runSpreadsheet(task) {
     ...(task.defaultCurrency ? { defaultCurrency: task.defaultCurrency } : {}),
     files: [{ entityType: task.entityType, path: task.inputPath, mapping }],
   }, task.workDir);
-  return notes(conversion.diagnostics);
+  return notes(conversion.diagnostics, conversion.diagnosticCount);
 }
 
 async function run() {
@@ -115,6 +115,10 @@ async function run() {
     });
     return;
   }
+  let peakHeapBytes = 0;
+  const sampleMemory = () => { peakHeapBytes = Math.max(peakHeapBytes, process.memoryUsage().heapUsed); };
+  const memoryTimer = setInterval(sampleMemory, 10);
+  memoryTimer.unref();
   try {
     if (task.kind === 'probe') {
       // Loading the package is the whole point of the probe: it proves this
@@ -144,9 +148,10 @@ async function run() {
     // and is what staging trusts.
     const { validateAmpPackage } = await import('@alga-psa/migration-sdk');
     const validation = validateAmpPackage(packagePath);
+    sampleMemory();
     parentPort?.postMessage({
       ok: true,
-      result: { validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount },
+      result: { processMemory: { peakSampledHeapBytes: peakHeapBytes, heapLimitMb }, validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount },
     });
   } catch (error) {
     parentPort?.postMessage({
@@ -161,10 +166,10 @@ async function run() {
         diagnostics: bounded(error?.diagnostics),
         // The count behind the bound: a refusal is persisted as findings, and
         // a truncated list has to be able to say how many it left out.
-        diagnosticCount: Array.isArray(error?.diagnostics) ? error.diagnostics.length : 0,
+        diagnosticCount: error?.diagnosticCount ?? (Array.isArray(error?.diagnostics) ? error.diagnostics.length : 0),
       },
     });
-  }
+  } finally { clearInterval(memoryTimer); }
 }
 
 void run();

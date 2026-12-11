@@ -39318,11 +39318,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -39346,11 +39354,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -39534,11 +39550,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -39562,11 +39586,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -40007,11 +40039,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -40035,11 +40075,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -40327,11 +40375,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -40355,11 +40411,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -41011,9 +41075,95 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "next_version"
                 ]
               }
+            },
+            "asset": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "checkout_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
+            },
+            "checkout": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asset_id",
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -41134,7 +41284,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks/events",
     "displayName": "List available webhook events",
     "summary": "List available webhook events",
-    "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*).",
+    "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*).",
     "tags": [
       "Webhooks"
     ],
@@ -41867,9 +42017,95 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "next_version"
                 ]
               }
+            },
+            "asset": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "checkout_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
+            },
+            "checkout": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asset_id",
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",

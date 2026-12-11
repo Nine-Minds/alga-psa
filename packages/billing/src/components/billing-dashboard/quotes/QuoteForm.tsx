@@ -183,6 +183,7 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   description: item.description,
   quantity: item.quantity,
   unit_price: item.unit_price,
+  needs_price: item.needs_price,
   unit_of_measure: item.unit_of_measure ?? null,
   unit_code: item.unit_code ?? null,
   phase: item.phase ?? null,
@@ -748,6 +749,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   const handleSubmit = async () => {
     setError(null);
+
+    const unresolvedPrice = lineItems.find((item) => !item.is_discount && item.needs_price === true);
+    if (unresolvedPrice) {
+      setError(t('quoteForm.validation.priceRequired', {
+        defaultValue: 'Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional.',
+        item: unresolvedPrice.service_name ?? 'this item',
+      }));
+      return;
+    }
 
     if (!isTemplate && !form.client_id) {
       setError(t('quoteForm.validation.clientRequired', { defaultValue: 'Client is required' }));

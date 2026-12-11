@@ -60,7 +60,7 @@
   {
     "id": "T007",
     "description": "DB integration: legacy callers (form update, bulk update, REST PUT contact_name_id, RMM auto-assign, bundle owner change, import applier) produce ledger rows with the right source and keep asset_assignments in step",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F011",
       "F026"
@@ -69,7 +69,7 @@
   {
     "id": "T008",
     "description": "Unit: engine publishes ASSET_CHECKED_OUT/ASSET_CHECKED_IN and ASSET_ASSIGNED/ASSET_UNASSIGNED with holder kind as owner type after commit, and nothing on rollback",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F013",
       "F014",
@@ -79,7 +79,7 @@
   {
     "id": "T009",
     "description": "Integration: assignAssetContact (Identity tile) and bulk check out emit ASSET_ASSIGNED",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F014",
       "F023"
@@ -88,7 +88,7 @@
   {
     "id": "T010",
     "description": "Permissions: check out/in is refused without asset:update and for an asset outside the user's record-level update scope",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F072"
     ]
@@ -195,7 +195,7 @@
   {
     "id": "T021",
     "description": "DB integration: license seat checkout to contact, user and asset holders; refuses beyond seat count; non-reassignable refuses check-in",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F044",
       "F047"
@@ -470,7 +470,7 @@
   {
     "id": "T051",
     "description": "Integration: an asset.checked_out subscription receives deliveries from UI, bulk and REST checkouts with allowlisted payloads; a legacy asset.* row stays non-delivering",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F108",
       "F109",

@@ -63,10 +63,18 @@ describe('admin upsertWebhook: legacy event types', () => {
     expect(state.insert).not.toHaveBeenCalled();
   });
 
-  it('create accepts the new events', async () => {
-    const result: any = await (upsertWebhook as any)(input(['client.created', 'contact.deactivated', 'client_location.deleted']));
+  it('create accepts the new events including registered asset.* events', async () => {
+    const result: any = await (upsertWebhook as any)(
+      input(['client.created', 'contact.deactivated', 'client_location.deleted', 'asset.created', 'asset.checked_out']),
+    );
     expect(JSON.stringify(result)).not.toContain('unsupportedEventType');
     expect(state.insert).toHaveBeenCalled();
+  });
+
+  it('create rejects unregistered asset.* legacy names', async () => {
+    const result: any = await (upsertWebhook as any)(input(['asset.retired']));
+    expect(JSON.stringify(result)).toContain('unsupportedEventType');
+    expect(state.insert).not.toHaveBeenCalled();
   });
 
   it('update keeps a legacy name that is already stored', async () => {
@@ -90,14 +98,31 @@ describe('admin upsertWebhook: legacy event types', () => {
 
   it('update rejects a legacy name that was not already stored', async () => {
     state.getById.mockResolvedValue(row(['ticket.updated']));
-    const result: any = await (upsertWebhook as any)(input(['ticket.updated', 'asset.created'], { webhookId: WEBHOOK }));
+    const result: any = await (upsertWebhook as any)(input(['ticket.updated', 'asset.retired'], { webhookId: WEBHOOK }));
     expect(JSON.stringify(result)).toContain('unsupportedEventType');
     expect(state.update).not.toHaveBeenCalled();
   });
 
-  it('listWebhookEvents does not advertise legacy names', async () => {
+  it('update accepts newly registered asset.* names', async () => {
+    state.getById.mockResolvedValue(row(['ticket.updated']));
+    const result: any = await (upsertWebhook as any)(
+      input(['ticket.updated', 'asset.created', 'asset.checked_out'], { webhookId: WEBHOOK }),
+    );
+    expect(JSON.stringify(result)).not.toContain('unsupportedEventType');
+    expect(state.update).toHaveBeenCalledWith(
+      WEBHOOK,
+      't1',
+      expect.objectContaining({ eventTypes: ['ticket.updated', 'asset.created', 'asset.checked_out'] }),
+    );
+  });
+
+  it('listWebhookEvents advertises registered asset.* events and not retired legacy names', async () => {
     const events: string[] = await (listWebhookEvents as any)();
     expect(events).toContain('client_location.deactivated');
-    expect(events.filter((e) => /^(invoice|asset|system|workflow|time\.entry)\./.test(e) || e === 'custom.event')).toEqual([]);
+    expect(events).toContain('asset.created');
+    expect(events).toContain('asset.checked_out');
+    expect(events).toContain('asset.checked_in');
+    expect(events).not.toContain('asset.retired');
+    expect(events.filter((e) => /^(invoice|system|workflow|time\.entry)\./.test(e) || e === 'custom.event')).toEqual([]);
   });
 });

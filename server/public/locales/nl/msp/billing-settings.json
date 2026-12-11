@@ -5,7 +5,8 @@
     "quoting": "Citeren",
     "tax": "Belasting",
     "payments": "Betalingen",
-    "costRates": "Kostentarieven"
+    "costRates": "Kostentarieven",
+    "priceBooks": "Prijslijsten"
   },
   "general": {
     "currency": {
@@ -937,7 +938,12 @@
       "deactivate": "Kan de service niet deactiveren"
     },
     "emptySearch": "Geen services komen overeen met uw zoekopdracht.",
-    "clearFilters": "Filters wissen"
+    "clearFilters": "Filters wissen",
+    "removePrices": {
+      "title": "Huidige prijzen intrekken",
+      "message": "Hiermee worden {{retired}} huidige prijsregel(s) ingetrokken, blijven {{history}} eerdere historische prijsregel(s) behouden, worden {{cleared}} gewone toekomstige prijsregel(s) verwijderd en blijven {{bookRows}} toekomstige gepubliceerde prijslijstregel(s) behouden{{books}}.",
+      "confirm": "Prijzen verwijderen"
+    }
   },
   "products": {
     "title": "Producten",
@@ -1849,6 +1855,235 @@
       "exact": "Exacte overeenkomst",
       "differs": "Wijkt af van catalogus",
       "needsDecision": "Vereist een beslissing"
+    }
+  },
+  "priceBooks": {
+    "actions": {
+      "discard": "Verwerpen",
+      "download": "Downloaden",
+      "makeActiveAgain": "Opnieuw activeren",
+      "menu": "Acties voor prijslijst",
+      "newFromCsv": "Nieuwe prijslijst uit CSV",
+      "withdraw": "Intrekken",
+      "importReport": "Importrapport bekijken",
+      "importRevisionReport": "Importrapport bekijken (revisie {{revision}})"
+    },
+    "columns": {
+      "appliedAt": "Toegepast",
+      "appliedBy": "Toegepast door",
+      "currencies": "Valuta's",
+      "effectiveDate": "Ingangsdatum",
+      "items": "Items",
+      "name": "Naam",
+      "status": "Status"
+    },
+    "confirm": {
+      "discardMessage": "Het concept \"{{name}}\" verwerpen?",
+      "discardTitle": "Concept verwerpen",
+      "withdrawMessage": "\"{{name}}\" intrekken? De prijzen zijn nog niet ingegaan en worden verwijderd.",
+      "withdrawTitle": "Prijslijst intrekken"
+    },
+    "description": "Een prijslijst is een benoemde, gedateerde set catalogusprijzen. De actieve is de meest recente waarvan de datum is bereikt.",
+    "errors": {
+      "discardFailed": "De prijslijst kon niet worden verworpen.",
+      "makeActiveFailed": "De prijslijst kon niet worden aangemaakt.",
+      "notApplied": "Alleen een toegepaste prijslijst kan opnieuw worden geactiveerd.",
+      "notEnabled": "Prijslijsten zijn niet ingeschakeld voor dit account.",
+      "notFound": "Prijslijst niet gevonden.",
+      "permissionDenied": "U hebt hiervoor geen toestemming.",
+      "withdrawFailed": "De prijslijst kon niet worden ingetrokken."
+    },
+    "import": {
+      "apply": "Prijslijst toepassen",
+      "applying": "Prijslijst wordt toegepast…",
+      "back": "Terug",
+      "cancel": "Annuleren",
+      "config": {
+        "billingMethod": "Factureringsmethode voor nieuwe services",
+        "method": {
+          "fixed": "Vast",
+          "hourly": "Per uur",
+          "usage": "Gebruiksafhankelijk"
+        },
+        "save": "Voorbeeld bijwerken",
+        "serviceType": "Servicetype voor nieuwe items",
+        "serviceTypePlaceholder": "Selecteer een servicetype",
+        "required": "Sommige rijen maken nieuwe items aan. Kies hieronder een servicetype (en een factureringsmethode voor nieuwe services) en selecteer daarna Voorbeeld bijwerken."
+      },
+      "errors": {
+        "slow": "De import is nog bezig. Controleer de prijslijsten zo meteen opnieuw.",
+        "unreadable": "Dat bestand kon niet worden gelezen. Controleer of het een CSV- of XLSX-bestand met een koprij is.",
+        "applyFailed": "De aanvraag heeft geen definitieve status teruggegeven. De import is mogelijk opgeslagen. Kies ‘Opgeslagen importstatus controleren’ om deze taak opnieuw te openen en het opgeslagen resultaat te bekijken.",
+        "recoveryState": "Status opgeslagen taak: {{jobState}}; status prijslijst: {{bookStatus}}. Hervat de opgeslagen import wanneer u klaar bent.",
+        "recoveryPending": "De opgeslagen import staat nog in de wachtrij of wordt verwerkt. Controleer de status zo meteen opnieuw.",
+        "recoveryUnavailable": "De status van de opgeslagen import is niet bereikbaar. Probeer het straks opnieuw; upload hetzelfde bestand niet als een nieuwe prijslijst."
+      },
+      "impact": {
+        "columns": {
+          "client": "Klant",
+          "contract": "Contract",
+          "line": "Regel",
+          "rate": "Tarief",
+          "basis": "Prijsgrondslag",
+          "period": "Serviceperiode"
+        },
+        "custom": "Eigen prijs behouden",
+        "excluded": "Uitgesloten",
+        "monthly": "Maandelijkse omzetwijziging ({{currency}}): {{amount}}",
+        "title": "Gevolgen voor contracten",
+        "unreviewed": "Nog niet beoordeeld",
+        "willChange": "Wordt gewijzigd"
+      },
+      "kind": {
+        "product": "Product",
+        "service": "Service"
+      },
+      "map": {
+        "help": "Controleer welke kolom wat bevat. Kolommen die op \"Negeren\" staan, worden niet geïmporteerd.",
+        "ignore": "Negeren",
+        "mapsTo": "Wordt gekoppeld aan",
+        "preview": "Voorbeeld",
+        "required": "Koppel een prijskolom en minstens één van SKU, naam of itemverwijzing.",
+        "sampleValues": "Voorbeeldwaarden",
+        "sourceColumn": "Kolom in bestand"
+      },
+      "next": "Volgende",
+      "outcome": {
+        "ambiguous": "Dubbelzinnig",
+        "conflict": "Conflict",
+        "create": "Aanmaken",
+        "invalid": "Ongeldig",
+        "unchanged": "Ongewijzigd",
+        "unmatched": "Niet gekoppeld",
+        "update": "Bijwerken"
+      },
+      "preview": {
+        "allOutcomes": "Alle resultaten",
+        "blocked": "{{count}} rijen worden niet geïmporteerd. Corrigeer het bestand en upload het opnieuw, of pas de rest toe.",
+        "columns": {
+          "change": "Wijziging",
+          "currency": "Valuta",
+          "current": "Huidige prijs",
+          "item": "Artikel",
+          "kind": "Soort",
+          "new": "Nieuwe prijs",
+          "outcome": "Resultaat",
+          "row": "Rij",
+          "itemAction": "Artikelactie"
+        },
+        "noWrites": "Dit is een voorbeeld. Er is nog niets naar de catalogus geschreven."
+      },
+      "result": {
+        "blocked": "Niet geïmporteerd",
+        "created": "Aangemaakt",
+        "done": "Klaar",
+        "download": "Rapport downloaden",
+        "failed": "Mislukt",
+        "pending": "In behandeling",
+        "unchanged": "Ongewijzigd",
+        "updated": "Bijgewerkt",
+        "notPublished": "Importstatus: {{jobState}}; status prijslijst: {{bookStatus}}. Open deze taak opnieuw of probeer het opnieuw nadat het gemelde probleem is opgelost."
+      },
+      "targets": {
+        "category": "Categorie",
+        "cost": "Kosten",
+        "cost_currency": "Kostenvaluta",
+        "currency": "Valuta",
+        "description": "Beschrijving",
+        "is_active": "Actief",
+        "item_kind": "Type (product of service)",
+        "item_ref": "Itemverwijzing",
+        "name": "Naam",
+        "price": "Prijs",
+        "priceIn": "Prijs in {{currency}}",
+        "service_type": "Servicetype",
+        "sku": "SKU",
+        "unit_of_measure": "Maateenheid"
+      },
+      "title": "Nieuwe prijslijst uit CSV",
+      "upload": {
+        "currency": "Valuta voor lege valutacellen",
+        "effectiveDate": "Ingangsdatum",
+        "file": "CSV- of XLSX-bestand",
+        "name": "Naam van de prijslijst",
+        "namePlaceholder": "bijv. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Opgeslagen importstatus controleren"
+      },
+      "basis": {
+        "catalog": "Catalogus",
+        "custom": "Aangepast",
+        "override": "Contracttarief",
+        "schedule": "Prijsschema",
+        "unreviewed": "Niet beoordeeld",
+        "excluded": "Uitgesloten"
+      },
+      "itemAction": {
+        "create": "Artikel aanmaken",
+        "match": "Bestaand koppelen"
+      },
+      "resume": "Opgeslagen import controleren en hervatten"
+    },
+    "reactivate": {
+      "confirm": "Prijslijst aanmaken",
+      "date": "Ingangsdatum",
+      "help": "Hiermee maakt u een nieuwe prijslijst met de tarieven van \"{{name}}\". Het origineel wordt niet gewijzigd.",
+      "impact": "{{willChange}} contractregels worden gewijzigd, {{custom}} behouden een eigen prijs en {{unreviewed}} zijn nog niet beoordeeld.",
+      "name": "Naam van de nieuwe prijslijst",
+      "title": "Prijslijst opnieuw activeren",
+      "columns": {
+        "client": "Klant",
+        "contract": "Contract",
+        "line": "Contractregel",
+        "period": "Serviceperiode",
+        "currency": "Valuta",
+        "rate": "Huidig → hersteld",
+        "rateDetails": "Uur- en verbruikstarieven",
+        "basis": "Prijsgrondslag"
+      },
+      "monthlyImpact": "Maandelijkse impact ({{currency}}): {{amount}}",
+      "previewPending": "Impactvoorbeeld wordt bijgewerkt…",
+      "previewFailed": "Het impactvoorbeeld is niet beschikbaar. Wijzig de datum om het opnieuw te proberen.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / uur",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / eenheid",
+      "rateUnit": {
+        "hour": "uur",
+        "unit": "eenheid"
+      },
+      "rateSource": {
+        "catalog": "catalogustarief",
+        "contractOverride": "contractueel vastgelegd tarief",
+        "usageTiers": "geconfigureerde verbruiksschijven"
+      },
+      "dateConflict": "Een andere prijslijst of catalogusprijs gebruikt deze ingangsdatum al. Kies een andere datum.",
+      "items": {
+        "title": "Herstelde tarieven per artikel en valuta",
+        "item": "Artikel",
+        "kind": "Soort",
+        "currency": "Valuta",
+        "current": "Huidig",
+        "restored": "Hersteld",
+        "empty": "Deze prijslijst herstelt geen tarieven."
+      },
+      "sections": {
+        "willChange": "Wordt gewijzigd",
+        "custom": "Aangepaste prijs behouden",
+        "unreviewed": "Nog niet beoordeeld",
+        "excluded": "Uitgesloten"
+      }
+    },
+    "status": {
+      "active": "Actief",
+      "draft": "Concept",
+      "scheduled": "Gepland",
+      "superseded": "Vervangen"
+    },
+    "toast": {
+      "discarded": "Concept verworpen.",
+      "reactivated": "Prijslijst aangemaakt.",
+      "withdrawn": "Prijslijst ingetrokken."
     }
   }
 }

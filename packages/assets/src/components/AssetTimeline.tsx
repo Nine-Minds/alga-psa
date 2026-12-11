@@ -125,6 +125,43 @@ export function describeAssetHistoryEntry(
     return { title: custody.title, detail: custody.detail, icon: icon[custody.kind], tone: custody.tone };
   }
 
+  const describeAssigned = (holderLabel: string, provider: string | null) => {
+    if (source === 'rmm') {
+      return {
+        title: provider
+          ? t('assetTimeline.events.autoAssignedFrom', {
+              defaultValue: 'Auto-assigned to {{contact}} from {{provider}}',
+              contact: holderLabel,
+              provider,
+            })
+          : t('assetTimeline.events.autoAssigned', {
+              defaultValue: 'Auto-assigned to {{contact}} from the signed-in user',
+              contact: holderLabel,
+            }),
+        detail: note,
+        icon: UserPlus,
+        tone: 'info' as BentoTone,
+      };
+    }
+    if (source === 'bundle') {
+      return {
+        title: t('assetTimeline.events.assignedViaBundle', {
+          defaultValue: 'Assigned to {{contact}} via bundle {{group}}',
+          contact: holderLabel,
+          group: note ?? groupName ?? '',
+        }),
+        icon: UserPlus,
+        tone: 'info' as BentoTone,
+      };
+    }
+    return {
+      title: t('assetTimeline.events.assignedTo', { defaultValue: 'Assigned to {{contact}}', contact: holderLabel }),
+      detail: note,
+      icon: UserPlus,
+      tone: 'good' as BentoTone,
+    };
+  };
+
   if (entry.change_type === 'assignee_changed') {
     if (!changes.contact_name_id) {
       return {
@@ -135,40 +172,28 @@ export function describeAssetHistoryEntry(
       };
     }
     const person = contactName ?? t('assetTimeline.events.aContact', { defaultValue: 'a contact' });
-    if (source === 'rmm') {
-      const provider = typeof changes.provider === 'string' && changes.provider ? changes.provider : null;
-      return {
-        title: provider
-          ? t('assetTimeline.events.autoAssignedFrom', {
-              defaultValue: 'Auto-assigned to {{contact}} from {{provider}}',
-              contact: person,
-              provider,
-            })
-          : t('assetTimeline.events.autoAssigned', {
-              defaultValue: 'Auto-assigned to {{contact}} from the signed-in user',
-              contact: person,
-            }),
-        detail: note,
-        icon: UserPlus,
-        tone: 'info',
-      };
-    }
-    if (source === 'bundle') {
-      return {
-        title: t('assetTimeline.events.assignedViaBundle', {
-          defaultValue: 'Assigned to {{contact}} via bundle {{group}}',
-          contact: person,
-          group: note ?? groupName ?? '',
-        }),
-        icon: UserPlus,
-        tone: 'info',
-      };
-    }
+    const provider = typeof changes.provider === 'string' && changes.provider ? changes.provider : null;
+    return describeAssigned(person, provider);
+  }
+
+  if (entry.change_type === 'checked_out') {
+    const holderName = typeof changes.holder_name === 'string' && changes.holder_name
+      ? changes.holder_name
+      : undefined;
+    const holder = holderName ?? contactName ?? t('assetTimeline.events.aContact', { defaultValue: 'a contact' });
+    const provider = typeof changes.provider === 'string' && changes.provider ? changes.provider : null;
+    return describeAssigned(holder, provider);
+  }
+
+  if (entry.change_type === 'checked_in') {
+    const holderName = typeof changes.holder_name === 'string' && changes.holder_name
+      ? changes.holder_name
+      : undefined;
     return {
-      title: t('assetTimeline.events.assignedTo', { defaultValue: 'Assigned to {{contact}}', contact: person }),
-      detail: note,
-      icon: UserPlus,
-      tone: 'good',
+      title: t('assetTimeline.events.unassigned', { defaultValue: 'Unassigned' }),
+      detail: note ?? (changes.transfer === true ? holderName : undefined),
+      icon: UserMinus,
+      tone: 'neutral',
     };
   }
 

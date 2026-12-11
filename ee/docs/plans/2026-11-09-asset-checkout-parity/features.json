@@ -84,7 +84,7 @@
   {
     "id": "F011",
     "description": "setAssetAssignee and all existing callers (form, bulk, REST, RMM auto-assign and mappings, bundles, client move, merge, import applier) route through the checkout engine, still writing asset_assignments for compatibility",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A7",
       "FR-A A8"
@@ -101,7 +101,7 @@
   {
     "id": "F013",
     "description": "Engine publishes ASSET_CHECKED_OUT and ASSET_CHECKED_IN after commit with item kind, holder kind/id, expected check-in, source and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1"
     ]
@@ -109,7 +109,7 @@
   {
     "id": "F014",
     "description": "Asset checkouts and check-ins also publish ASSET_ASSIGNED / ASSET_UNASSIGNED with owner type set to the holder kind, including from the Identity tile and bulk paths",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1"
     ]
@@ -117,7 +117,7 @@
   {
     "id": "F015",
     "description": "New events are registered in the event bus schema, workflow event catalog, payload schemas and builders, with designer catalog rows",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E1",
       "FR-E E2"
@@ -209,7 +209,7 @@
   {
     "id": "F026",
     "description": "Accepting an RMM signed-in-user suggestion checks the asset out to the contact with source rmm",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B9"
     ]
@@ -355,7 +355,7 @@
   {
     "id": "F044",
     "description": "Migration creates software_licenses with seats, client, software catalog link, manufacturer, vendor, licensed-to, purchase and expiry fields, reassignable flag and acceptance default",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F1"
     ]
@@ -380,7 +380,7 @@
   {
     "id": "F047",
     "description": "Engine supports license items: seats check out to contact, user or asset holders, refusing beyond seat count; non-reassignable licenses refuse seat check-in",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F2",
       "FR-F F3"
@@ -585,7 +585,7 @@
   {
     "id": "F072",
     "description": "Asset check-out and check-in require asset:update plus record-level update authorization",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]
@@ -884,7 +884,7 @@
   {
     "id": "F108",
     "description": "Webhook registry gains asset and checkout entities with asset.created/updated/deleted/checked_out/checked_in and checkout.requested/approved/rejected/accepted/declined/overdue mapped to domain events",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-L L1"
     ]
@@ -892,7 +892,7 @@
   {
     "id": "F109",
     "description": "Asset and checkout webhook payload allowlists exclude license keys and commercial fields unless selected",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-L L2"
     ]
@@ -900,7 +900,7 @@
   {
     "id": "F110",
     "description": "Legacy asset.* webhook rows stay non-delivering until re-saved; the legacy rule narrows to names outside the registry",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-L L3"
     ]

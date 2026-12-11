@@ -19,6 +19,7 @@ export type AssetCreatedEventPayload = z.infer<typeof assetCreatedEventPayloadSc
 
 export const assetUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   assetId: assetIdSchema,
+  clientId: clientIdSchema.optional(),
   updatedByUserId: userIdSchema.optional(),
   updatedAt: z.string().datetime().optional(),
   updatedFields: updatedFieldsSchema,
@@ -80,6 +81,124 @@ export const assetCustodyChangedEventPayloadSchema = BaseDomainEventPayloadSchem
 }).describe('Payload for ASSET_CUSTODY_CHANGED');
 
 export type AssetCustodyChangedEventPayload = z.infer<typeof assetCustodyChangedEventPayloadSchema>;
+
+export const CHECKOUT_EVENT_ITEM_KINDS = ['asset', 'license', 'product'] as const;
+export const CHECKOUT_EVENT_HOLDER_KINDS = ['contact', 'user', 'location', 'asset', 'client'] as const;
+export const CHECKOUT_EVENT_SOURCES = [
+  'manual',
+  'api',
+  'rmm',
+  'bundle',
+  'import',
+  'merge',
+  'system',
+  'request',
+  'receiving',
+  'delivery',
+  'staging',
+] as const;
+export const CHECKOUT_EVENT_ACCEPTANCE_STATES = [
+  'not_required',
+  'pending',
+  'accepted',
+  'declined',
+] as const;
+export const CHECKOUT_ACCEPTANCE_METHODS = ['email_link', 'portal', 'msp_marked'] as const;
+
+const checkoutIdSchema = uuidSchema('Checkout ID');
+const checkoutItemKindSchema = z.enum(CHECKOUT_EVENT_ITEM_KINDS).describe('Holdable item kind');
+const checkoutItemIdSchema = uuidSchema('Item ID');
+const checkoutHolderKindSchema = z.enum(CHECKOUT_EVENT_HOLDER_KINDS).describe('Holder kind');
+const checkoutHolderIdSchema = uuidSchema('Holder ID');
+const checkoutSourceSchema = z.enum(CHECKOUT_EVENT_SOURCES).describe('Checkout source');
+const checkoutAcceptanceStateSchema = z.enum(CHECKOUT_EVENT_ACCEPTANCE_STATES).describe('Checkout acceptance state');
+const checkoutAcceptanceMethodSchema = z.enum(CHECKOUT_ACCEPTANCE_METHODS).describe('Checkout acceptance method');
+const clientLocationIdSchema = entityIdSchema('Location ID', 'client-location');
+
+export const assetCheckedOutEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  expectedCheckinAt: z.string().datetime().optional(),
+  source: checkoutSourceSchema,
+  acceptanceState: checkoutAcceptanceStateSchema,
+  checkedOutAt: z.string().datetime(),
+  checkedOutByUserId: userIdSchema.optional(),
+  note: z.string().optional(),
+  transfer: z.boolean().optional(),
+  previousCheckoutId: uuidSchema('Previous Checkout ID').optional(),
+}).describe('Payload for ASSET_CHECKED_OUT');
+
+export type AssetCheckedOutEventPayload = z.infer<typeof assetCheckedOutEventPayloadSchema>;
+
+export const assetCheckedInEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  expectedCheckinAt: z.string().datetime().optional(),
+  source: checkoutSourceSchema,
+  acceptanceState: checkoutAcceptanceStateSchema,
+  checkedInAt: z.string().datetime(),
+  checkedInByUserId: userIdSchema.optional(),
+  note: z.string().optional(),
+  status: z.string().min(1).optional(),
+  previousStatus: z.string().min(1).optional(),
+  locationId: clientLocationIdSchema.optional(),
+  transfer: z.boolean().optional(),
+}).describe('Payload for ASSET_CHECKED_IN');
+
+export type AssetCheckedInEventPayload = z.infer<typeof assetCheckedInEventPayloadSchema>;
+
+export const checkoutAcceptedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  acceptanceRequestId: uuidSchema('Acceptance Request ID'),
+  decisionId: uuidSchema('Acceptance Decision ID').optional(),
+  method: checkoutAcceptanceMethodSchema,
+  signerName: z.string().min(1),
+  signerEmail: z.string().min(1).optional(),
+  agreementVersion: z.string().min(1).optional(),
+  agreementHash: z.string().min(1).optional(),
+  acceptedAt: z.string().datetime(),
+}).describe('Payload for CHECKOUT_ACCEPTED');
+
+export type CheckoutAcceptedEventPayload = z.infer<typeof checkoutAcceptedEventPayloadSchema>;
+
+export const checkoutDeclinedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  acceptanceRequestId: uuidSchema('Acceptance Request ID'),
+  decisionId: uuidSchema('Acceptance Decision ID').optional(),
+  method: checkoutAcceptanceMethodSchema,
+  signerName: z.string().min(1).optional(),
+  signerEmail: z.string().min(1).optional(),
+  comment: z.string().optional(),
+  declinedAt: z.string().datetime(),
+}).describe('Payload for CHECKOUT_DECLINED');
+
+export type CheckoutDeclinedEventPayload = z.infer<typeof checkoutDeclinedEventPayloadSchema>;
 
 export const fileUploadedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   fileId: fileIdSchema,

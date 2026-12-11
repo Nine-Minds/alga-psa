@@ -17,7 +17,7 @@ export default defineConfig({
     'src/lib/jobDescriptors.ts',
     'src/lib/handlers/*.ts',
     'src/lib/handler-utils/*.ts',
-    'src/lib/migrations/*.ts',
+    'src/lib/migrations/**/*.ts',
     'src/lib/jobs/runners/*.ts',
     'src/lib/jobs/jobHandlerRegistry.ts',
     'src/lib/jobRunnerAccessor.ts',

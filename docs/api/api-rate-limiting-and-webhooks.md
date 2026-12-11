@@ -631,6 +631,7 @@ Twelve events cover the lifecycle of clients, contacts, and client locations. Th
 | Contact | `contact.created`, `contact.updated`, `contact.deactivated`, `contact.deleted` |
 | Client location | `client_location.created`, `client_location.updated`, `client_location.deactivated`, `client_location.deleted` |
 | Quote | `quote.sent`, `quote.viewed`, `quote.approved`, `quote.accepted`, `quote.rejected`, `quote.expired`, `quote.converted`, `quote.conversion_reverted`, `quote.superseded`, `quote.cancelled` |
+| Asset | `asset.created`, `asset.updated`, `asset.deleted`, `asset.checked_out`, `asset.checked_in` |
 
 ### What Triggers Each Event
 
@@ -768,9 +769,25 @@ Treat `quote.conversion_reverted` and `quote.superseded` as retractions of earli
 
 Event IDs are stable for the tenant and recorded transition. Successful outbound deliveries retain a database receipt, so replay after Redis cache expiry does not create another successful delivery. Network failures still require idempotent consumers: a receiver can process a request before its response is lost.
 
+## Asset Lifecycle and Checkout Webhooks
+
+Asset events publish after the transaction commits and deliver asset identity, client, lifecycle, and checkout holder details.
+
+| Event | Fires when | Sources |
+| --- | --- | --- |
+| `asset.created` | An asset is created. | Web UI, REST API |
+| `asset.updated` | An asset's fields, assignment, group membership, or custody status change. | Web UI, REST API, custody updates |
+| `asset.deleted` | An asset is deleted. | Web UI, REST API |
+| `asset.checked_out` | An asset is checked out or assigned to a holder (contact, MSP user, location, asset, or client). | Identity tile, asset form, bulk update, REST API, checkout engine |
+| `asset.checked_in` | An asset checkout is closed (returned or transferred). | Identity tile, asset form, REST API, checkout engine |
+
+Use `event_filter.entity_ids` to match either the `asset_id` or its owning `client_id`. `asset_id` is always included in delivered payloads. Commercial fields (`purchase_cost`, `purchase_cost_currency`, `purchase_date`, `order_number`, `vendor_id`) are **opt-in only**: they are excluded by default even when `payload_fields` is `null` or `payload_fields.asset` is omitted, and are delivered only when explicitly listed in `payload_fields.asset`. License keys are never included in webhook payloads.
+
+Pre-existing webhook rows created before `asset.*` events entered the registry remain non-delivering for those legacy `asset.*` names until an admin explicitly re-saves the webhook's `event_types`.
+
 ## Shared Webhook Mechanics
 
-Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location).
+Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset).
 
 ### Event Filters
 
@@ -1003,7 +1020,7 @@ When a delivery is blocked by SSRF protection, the delivery record is marked `fa
 
 ### Subscriptions with Retired Event Names
 
-The webhook API no longer offers `time.entry.*`, `invoice.*`, `asset.*`, `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events.
+The webhook API no longer offers `time.entry.*`, `invoice.*`, unregistered `asset.*` names (such as `asset.retired`), `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events. Pre-existing rows storing now-supported `asset.*` names stay inert until an admin explicitly re-saves the webhook's `event_types`.
 
 Webhooks that already store one of these names keep working:
 

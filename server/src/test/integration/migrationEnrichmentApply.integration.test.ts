@@ -64,6 +64,7 @@ function schemaTable(table: string) {
 async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'migration_identity_mappings').del();
   await tenantTable(tenantId, 'migration_jobs').del();
+  await tenantTable(tenantId, 'checkouts').del();
   await tenantTable(tenantId, 'asset_assignments').del();
   await tenantTable(tenantId, 'asset_history').del();
   await tenantTable(tenantId, 'asset_facts').del();
@@ -604,12 +605,23 @@ describe('Migration enrichment apply & AMP asset_tag (T047)', () => {
       .first();
     expect(claim).toMatchObject({ owner_kind: 'asset', owner_id: rmmAssetId });
 
+    const openCheckout = await tenantTable(fixture.tenantId, 'checkouts')
+      .where({ item_kind: 'asset', item_id: rmmAssetId })
+      .whereNull('checked_in_at')
+      .first();
+    expect(openCheckout).toMatchObject({
+      holder_kind: 'contact',
+      holder_id: existingContactId,
+      source: 'import',
+      state: 'open',
+    });
+
     // Audit trail written
     const history = await tenantTable(fixture.tenantId, 'asset_history')
       .where({ asset_id: rmmAssetId })
       .select('change_type', 'changed_by');
     expect(history.map((h: any) => h.change_type)).toEqual(
-      expect.arrayContaining(['updated', 'assignee_changed'])
+      expect.arrayContaining(['updated', 'checked_out'])
     );
 
     // Identity mapping written so re-runs skip cleanly without duplicating

@@ -197,11 +197,17 @@ components:
         - quote.conversion_reverted
         - quote.superseded
         - quote.cancelled
+        - asset.created
+        - asset.updated
+        - asset.deleted
+        - asset.checked_out
+        - asset.checked_in
       description: Public webhook event name from the single event registry (ticket.*,
-        project.*, client.*, contact.*, client_location.*, quote.*). Webhooks
-        created earlier may still store retired names (time.entry.*, invoice.*,
-        asset.*, system.*, workflow.*, custom.event); those are returned as
-        stored, never deliver, and are rejected when newly added.
+        project.*, client.*, contact.*, client_location.*, quote.*, asset.*).
+        Webhooks created earlier may still store retired names (time.entry.*,
+        invoice.*, unregistered asset.*, system.*, workflow.*, custom.event);
+        those are returned as stored, never deliver, and are rejected when newly
+        added.
     TicketCreatedDeliveryV1:
       type: object
       properties:
@@ -15077,18 +15083,20 @@ components:
               - contact
               - client_location
               - quote
+              - asset
+              - checkout
           description: Deliver only for these payload entities (ticket, project, client,
-            contact, client_location, quote). An entity that none of the
-            subscribed event_types produces is rejected with 400, since such a
-            filter could never match.
+            contact, client_location, quote, asset, checkout). An entity that
+            none of the subscribed event_types produces is rejected with 400,
+            since such a filter could never match.
         entity_ids:
           type: array
           items:
             type: string
             format: uuid
           description: "Deliver only when the event names one of these ids: the record
-            itself or, where the event declares one, its parent (a contact or
-            client location event also matches its client_id, a quote event its
+            itself or, where the event declares one, its parent (a contact,
+            client location, quote, asset or checkout event also matches its
             client_id)."
         conditions:
           type: array
@@ -15109,10 +15117,12 @@ components:
             correctly) and fail on mixed types, in/not_in test membership of the
             supplied array by strict equality. A value whose type the operator
             cannot use is rejected with 400. The opt-in payload sections
-            `comments`, `phases` and `task_counts` are hydrated after filtering
-            and cannot be used as condition fields. On a webhook subscribed to
-            several entities a condition therefore also blocks the entities
-            whose payload has no such field."
+            `comments`, `phases`, `task_counts`, and opt-in commercial fields
+            (`purchase_cost`, `purchase_cost_currency`, `purchase_date`,
+            `order_number`, `vendor_id`) are hydrated after filtering and cannot
+            be used as condition fields. On a webhook subscribed to several
+            entities a condition therefore also blocks the entities whose
+            payload has no such field."
         tags:
           type: array
           items:
@@ -15323,6 +15333,84 @@ components:
                   - released_invoice_id
                   - superseded_by_quote_id
                   - next_version
+            asset:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - checkout_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
+            checkout:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - asset_id
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
           description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
             ticket: null } = full ticket payload. { ticket: [] } =
             required-only. { ticket: [a,b] } = explicit allowlist plus required
@@ -15351,7 +15439,20 @@ components:
             superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf,
             selected_optional_item_ids, rejection_reason, conversion_targets,
             contract_id, invoice_id, sales_order_id, released_invoice_id,
-            superseded_by_quote_id, next_version."
+            superseded_by_quote_id, next_version; asset: name, asset_tag,
+            serial_number, asset_type, status, previous_status, location_id,
+            changed_fields, created_at, updated_at, deleted_at, client_id,
+            checkout_id, item_kind, item_id, quantity, holder_kind, holder_id,
+            holder_name, expected_checkin_at, checked_out_at, checked_in_at,
+            source, acceptance_state, note, transfer, previous_checkout_id,
+            purchase_cost, purchase_cost_currency, purchase_date, order_number,
+            vendor_id; checkout: asset_id, name, asset_tag, serial_number,
+            asset_type, status, previous_status, location_id, changed_fields,
+            created_at, updated_at, deleted_at, client_id, item_kind, item_id,
+            quantity, holder_kind, holder_id, holder_name, expected_checkin_at,
+            checked_out_at, checked_in_at, source, acceptance_state, note,
+            transfer, previous_checkout_id, purchase_cost,
+            purchase_cost_currency, purchase_date, order_number, vendor_id."
         payload_transformation:
           type: object
           additionalProperties: {}
@@ -15709,6 +15810,84 @@ components:
                   - released_invoice_id
                   - superseded_by_quote_id
                   - next_version
+            asset:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - checkout_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
+            checkout:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - asset_id
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
           description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
             ticket: null } = full ticket payload. { ticket: [] } =
             required-only. { ticket: [a,b] } = explicit allowlist plus required
@@ -15737,7 +15916,20 @@ components:
             superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf,
             selected_optional_item_ids, rejection_reason, conversion_targets,
             contract_id, invoice_id, sales_order_id, released_invoice_id,
-            superseded_by_quote_id, next_version."
+            superseded_by_quote_id, next_version; asset: name, asset_tag,
+            serial_number, asset_type, status, previous_status, location_id,
+            changed_fields, created_at, updated_at, deleted_at, client_id,
+            checkout_id, item_kind, item_id, quantity, holder_kind, holder_id,
+            holder_name, expected_checkin_at, checked_out_at, checked_in_at,
+            source, acceptance_state, note, transfer, previous_checkout_id,
+            purchase_cost, purchase_cost_currency, purchase_date, order_number,
+            vendor_id; checkout: asset_id, name, asset_tag, serial_number,
+            asset_type, status, previous_status, location_id, changed_fields,
+            created_at, updated_at, deleted_at, client_id, item_kind, item_id,
+            quantity, holder_kind, holder_id, holder_name, expected_checkin_at,
+            checked_out_at, checked_in_at, source, acceptance_state, note,
+            transfer, previous_checkout_id, purchase_cost,
+            purchase_cost_currency, purchase_date, order_number, vendor_id."
         payload_transformation:
           type:
             - object
@@ -83352,11 +83544,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -83379,11 +83577,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -83687,11 +83891,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -83714,11 +83924,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -84253,11 +84469,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -84280,11 +84502,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -84657,11 +84885,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -84684,11 +84918,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -85547,7 +85787,7 @@ paths:
       summary: List available webhook events
       description: Returns the supported webhook event types from
         webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*,
-        client_location.*, quote.*).
+        client_location.*, quote.*, asset.*).
       tags:
         - Webhooks
       security:
@@ -86893,6 +87133,84 @@ paths:
                           - released_invoice_id
                           - superseded_by_quote_id
                           - next_version
+                    asset:
+                      type:
+                        - array
+                        - "null"
+                      items:
+                        type: string
+                        enum:
+                          - name
+                          - asset_tag
+                          - serial_number
+                          - asset_type
+                          - status
+                          - previous_status
+                          - location_id
+                          - changed_fields
+                          - created_at
+                          - updated_at
+                          - deleted_at
+                          - client_id
+                          - checkout_id
+                          - item_kind
+                          - item_id
+                          - quantity
+                          - holder_kind
+                          - holder_id
+                          - holder_name
+                          - expected_checkin_at
+                          - checked_out_at
+                          - checked_in_at
+                          - source
+                          - acceptance_state
+                          - note
+                          - transfer
+                          - previous_checkout_id
+                          - purchase_cost
+                          - purchase_cost_currency
+                          - purchase_date
+                          - order_number
+                          - vendor_id
+                    checkout:
+                      type:
+                        - array
+                        - "null"
+                      items:
+                        type: string
+                        enum:
+                          - asset_id
+                          - name
+                          - asset_tag
+                          - serial_number
+                          - asset_type
+                          - status
+                          - previous_status
+                          - location_id
+                          - changed_fields
+                          - created_at
+                          - updated_at
+                          - deleted_at
+                          - client_id
+                          - item_kind
+                          - item_id
+                          - quantity
+                          - holder_kind
+                          - holder_id
+                          - holder_name
+                          - expected_checkin_at
+                          - checked_out_at
+                          - checked_in_at
+                          - source
+                          - acceptance_state
+                          - note
+                          - transfer
+                          - previous_checkout_id
+                          - purchase_cost
+                          - purchase_cost_currency
+                          - purchase_date
+                          - order_number
+                          - vendor_id
                   description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
                     ticket: null } = full ticket payload. { ticket: [] } =
                     required-only. { ticket: [a,b] } = explicit allowlist plus
@@ -86926,7 +87244,23 @@ paths:
                     accepted_on_behalf, selected_optional_item_ids,
                     rejection_reason, conversion_targets, contract_id,
                     invoice_id, sales_order_id, released_invoice_id,
-                    superseded_by_quote_id, next_version."
+                    superseded_by_quote_id, next_version; asset: name,
+                    asset_tag, serial_number, asset_type, status,
+                    previous_status, location_id, changed_fields, created_at,
+                    updated_at, deleted_at, client_id, checkout_id, item_kind,
+                    item_id, quantity, holder_kind, holder_id, holder_name,
+                    expected_checkin_at, checked_out_at, checked_in_at, source,
+                    acceptance_state, note, transfer, previous_checkout_id,
+                    purchase_cost, purchase_cost_currency, purchase_date,
+                    order_number, vendor_id; checkout: asset_id, name,
+                    asset_tag, serial_number, asset_type, status,
+                    previous_status, location_id, changed_fields, created_at,
+                    updated_at, deleted_at, client_id, item_kind, item_id,
+                    quantity, holder_kind, holder_id, holder_name,
+                    expected_checkin_at, checked_out_at, checked_in_at, source,
+                    acceptance_state, note, transfer, previous_checkout_id,
+                    purchase_cost, purchase_cost_currency, purchase_date,
+                    order_number, vendor_id."
                 payload_transformation:
                   type: object
                   additionalProperties: {}
@@ -148106,11 +148440,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -148181,11 +148515,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -148255,11 +148589,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -148329,11 +148663,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -148404,11 +148738,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -148480,11 +148814,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -148556,11 +148890,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*,
+            asset.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:

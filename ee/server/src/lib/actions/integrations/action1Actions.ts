@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
@@ -228,7 +228,7 @@ export const updateAction1Mapping = action('update', async (user, tenant, input:
   if (!parsed.success) throw new Action1Error('Invalid organization mapping.');
   const { mappingId, clientId, assignByUser } = parsed.data;
   const { knex } = await createTenantKnex();
-  await knex.transaction(async trx => {
+  await withTransaction(knex, async trx => {
     const db = tenantDb(trx, tenant);
     const integration = await db.table('rmm_integrations').where({ provider: ACTION1_PROVIDER }).first('integration_id');
     if (!integration) throw new Action1Error('Action1 is not configured.');

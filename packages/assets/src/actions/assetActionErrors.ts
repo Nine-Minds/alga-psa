@@ -1,3 +1,5 @@
+import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
+export { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
 import {
   actionError,
   actionErrorFromValidationIssue,
@@ -7,8 +9,8 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-export const ASSET_CONTACT_UNAVAILABLE_MESSAGE = 'Selected contact is not available for this client';
-export const ASSET_VENDOR_UNAVAILABLE_MESSAGE = 'Selected vendor is not available for this tenant';
+
+
 /** FR-E4: a shared-workspace member has users, not a single assignee. */
 export const ASSET_WORKSPACE_MEMBER_MESSAGE = 'This asset belongs to a shared workspace and cannot have a single assignee';
 
@@ -122,6 +124,13 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     const message = error.message;
     if (isAuthorizationThrow(error)) {
       return permissionError(message);
+    }
+    if (error.name === 'AssetCheckoutError' && typeof (error as { code?: unknown }).code === 'string') {
+      const code = (error as { code?: unknown }).code as string;
+      if (code === 'asset_not_found') {
+        return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
+      }
+      return actionError(message);
     }
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');

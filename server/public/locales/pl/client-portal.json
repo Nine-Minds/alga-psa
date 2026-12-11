@@ -995,6 +995,13 @@
       "endDate": "Data końcowa",
       "apply": "Zastosuj filtr"
     },
+    "export": {
+      "csv": "Eksportuj CSV",
+      "client": "Klient",
+      "dateRange": "Zakres dat",
+      "period": "Okres",
+      "rangeValue": "{{start}} – {{end}}"
+    },
     "usageMetrics": {
       "title": "Wskaźniki wykorzystania",
       "bucketHistoryTitle": "Historia wykorzystania pakietu godzin",
@@ -1005,9 +1012,19 @@
       "empty": {
         "title": "Brak dostępnych wskaźników wykorzystania",
         "description": "W wybranym zakresie dat nie zarejestrowano wskaźników wykorzystania."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Początek okresu",
+          "periodEnd": "Koniec okresu",
+          "hoursUsed": "Wykorzystane godziny",
+          "hoursTotal": "Łączna liczba godzin",
+          "percentUsed": "% wykorzystania"
+        }
       }
     },
     "hoursByService": {
+      "title": "Godziny według usług",
       "columns": {
         "serviceType": "Typ usługi",
         "hours": "Godziny"
@@ -1090,13 +1107,24 @@
       }
     },
     "segments": {
+      "title": "Rozliczenia według segmentów",
       "allSegments": "Cała organizacja",
       "organizationTotalLabel": "Suma dla Twojej organizacji",
       "periodLabel": "{{start}} – {{end}}",
       "selectorLabel": "Pokaż",
       "empty": "Brak rozliczonych opłat w tym okresie.",
       "chargesTitle": "Opłaty w tym segmencie",
-      "noCharges": "Brak opłat w tym okresie."
+      "noCharges": "Brak opłat w tym okresie.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Razem",
+        "share": "Udział %",
+        "currency": "Waluta",
+        "description": "Opis",
+        "invoiceNumber": "Numer faktury",
+        "invoiceDate": "Data faktury",
+        "amount": "Kwota"
+      }
     }
   },
   "assets": {

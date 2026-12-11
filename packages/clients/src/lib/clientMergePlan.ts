@@ -549,12 +549,11 @@ export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: str
     reason: "The tenant's own client record. SOURCE_IS_TENANT_DEFAULT refuses the merge instead.",
   },
   {
-    table: 'checkouts',
+    table: 'software_licenses',
     reason:
-      'Dark checkout ledger (asset checkout parity S1): nothing reads it yet, and moving it would add a '
-      + '"checkout" count to the merge preview. Asset checkouts take their owner from assets.client_id, '
-      + 'which the merge moves; the plan routes merge through the checkout engine (F011), which re-keys '
-      + 'the ledger and any rows left on a merged-away client.',
+      'Dark software licenses table (asset checkout parity S14): no UI, REST route, or server action '
+      + 'creates or reads rows yet, and moving it now would add a visible license count to the client '
+      + 'merge preview. Follow-up slices that surface licenses will wire client-merge moves.',
   },
   {
     table: 'client_plan_bundles',
@@ -636,6 +635,7 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY = [
   'client_billing_profiles',
   'client_contracts',
   'client_portal_visibility_groups',
+  'checkouts',
 ] as const;
 
 /**
