@@ -15,6 +15,54 @@ const mimeTypes = {
   '.webm': 'video/webm',
 };
 
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function sendError(response, error) {
+  const status = error instanceof HttpError ? error.status : 500;
+  if (status >= 500) process.stderr.write(`review-guide: request failed: ${error?.stack ?? error}\n`);
+  if (response.headersSent) {
+    response.destroy();
+    return;
+  }
+  response.writeHead(status).end(error instanceof HttpError ? error.message : 'Internal server error');
+}
+
+function parseRequestUrl(target) {
+  try {
+    return new URL(target ?? '/', 'http://localhost');
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new HttpError(400, 'Invalid request URL');
+  }
+}
+
+function evidenceFile(pathname) {
+  let name;
+  try {
+    name = decodeURIComponent(pathname.slice('/evidence/'.length));
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    throw new HttpError(400, 'Invalid evidence path');
+  }
+  if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+    throw new HttpError(400, 'Invalid evidence path');
+  }
+  const file = resolve(evidenceRoot, name);
+  if (!file.startsWith(`${evidenceRoot}${sep}`)) throw new HttpError(400, 'Invalid evidence path');
+  return file;
+}
+
+function pipeFile(response, file, options) {
+  createReadStream(file, options)
+    .on('error', (error) => sendError(response, error))
+    .pipe(response);
+}
+
 function sendFile(request, response, file) {
   let stat;
   try {
@@ -31,7 +79,7 @@ function sendFile(request, response, file) {
   response.setHeader('Content-Type', mimeTypes[extname(file)] ?? 'application/octet-stream');
   if (!range) {
     response.writeHead(200, { 'Content-Length': stat.size });
-    createReadStream(file).pipe(response);
+    pipeFile(response, file);
     return;
   }
 
@@ -45,40 +93,35 @@ function sendFile(request, response, file) {
     'Content-Length': end - start + 1,
     'Content-Range': `bytes ${start}-${end}/${stat.size}`,
   });
-  createReadStream(file, { start, end }).pipe(response);
+  pipeFile(response, file, { start, end });
 }
 
-createServer((request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
+function sendGuide(response) {
+  const guide = readFileSync(join(root, 'index.html'), 'utf8')
+    .replaceAll('@@HEAD@@', process.env.REVIEW_HEAD_SHA ?? 'unpublished');
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  response.end(guide);
+}
+
+function route(request, response) {
+  const url = parseRequestUrl(request.url);
   if (url.pathname === '/' || url.pathname === '/index.html') {
-    const guide = readFileSync(join(root, 'index.html'), 'utf8')
-      .replaceAll('@@HEAD@@', process.env.REVIEW_HEAD_SHA ?? 'unpublished');
-    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    response.end(guide);
+    sendGuide(response);
     return;
   }
   if (url.pathname.startsWith('/evidence/')) {
-    let name;
-    try {
-      name = decodeURIComponent(url.pathname.slice('/evidence/'.length));
-    } catch (error) {
-      if (!(error instanceof URIError)) throw error;
-      response.writeHead(400).end('Invalid evidence path');
-      return;
-    }
-    if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
-      response.writeHead(400).end('Invalid evidence path');
-      return;
-    }
-    const file = resolve(evidenceRoot, name);
-    if (!file.startsWith(`${evidenceRoot}${sep}`)) {
-      response.writeHead(400).end('Invalid evidence path');
-      return;
-    }
-    sendFile(request, response, file);
+    sendFile(request, response, evidenceFile(url.pathname));
     return;
   }
   response.writeHead(404).end('Not found');
+}
+
+createServer((request, response) => {
+  try {
+    route(request, response);
+  } catch (error) {
+    sendError(response, error);
+  }
 }).listen(port, '0.0.0.0', () => {
   process.stdout.write(`review-guide: serving ${root} and ${evidenceRoot} on :${port}\n`);
 });
