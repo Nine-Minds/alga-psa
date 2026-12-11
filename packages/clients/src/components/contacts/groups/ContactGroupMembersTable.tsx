@@ -7,6 +7,7 @@ import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useContactQuickViewDrawer } from '../bento/useContactQuickViewDrawer';
 import { ContactGroupMemberPhones } from './ContactGroupMemberPhones';
 
 /** The member single-address channels (e.g. Stripe receipts) use: the first active member in group order. */
@@ -47,6 +48,7 @@ interface ContactGroupMembersTableProps {
 /** Group members as a real table: who, email, every phone (stacked, labelled) and status. */
 export function ContactGroupMembersTable({ id, members, defaultCountry }: ContactGroupMembersTableProps) {
   const { t } = useTranslation('msp/contacts');
+  const openContactQuickView = useContactQuickViewDrawer();
   const primaryId = primaryContactGroupMemberId(members);
 
   if (members.length === 0) {
@@ -83,6 +85,16 @@ export function ContactGroupMembersTable({ id, members, defaultCountry }: Contac
                     href={`/msp/contacts/${member.contact_name_id}`}
                     prefetch={false}
                     className="block truncate text-[rgb(var(--color-primary-600))] hover:underline"
+                    onClick={(event) => {
+                      // Same behavior as the contact rows elsewhere: a plain click
+                      // opens the contact quick view over the current drawer (the
+                      // drawer history gains an entry with a back button) instead
+                      // of navigating the page underneath it. Modifier/middle
+                      // clicks still open the contact page.
+                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                      event.preventDefault();
+                      void openContactQuickView(member.contact_name_id);
+                    }}
                   >
                     {member.full_name}
                   </Link>
