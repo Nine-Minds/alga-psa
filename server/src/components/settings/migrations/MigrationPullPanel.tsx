@@ -18,6 +18,7 @@ import type {
 import { storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import { pullBlockingBreaches } from '@alga-psa/jobs/lib/migrations/pullReview';
 import {
+  formatMigrationSince,
   formatMigrationTimestamp,
   isMigrationPullStage,
   migrationFailureMessage,
@@ -458,7 +459,7 @@ const OptionsRecord = ({ details }: { details: MigrationJobDetails }): React.JSX
       {options.since
         ? t('importExport.migration.pull.options.since', {
           defaultValue: 'Records changed on or after {{date}}',
-          date: formatMigrationTimestamp(options.since, i18n.language),
+          date: formatMigrationSince(options.since, i18n.language),
         })
         : t('importExport.migration.pull.options.sinceNone', { defaultValue: 'Everything the source holds' })}
       {options.excludeBoards.length > 0 && ` · ${t('importExport.migration.pull.options.excluded', {

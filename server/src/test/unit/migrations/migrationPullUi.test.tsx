@@ -24,7 +24,11 @@ import nl from '../../../../public/locales/nl/msp/settings.json';
 import pl from '../../../../public/locales/pl/msp/settings.json';
 import pt from '../../../../public/locales/pt/msp/settings.json';
 import sv from '../../../../public/locales/sv/msp/settings.json';
-import { isMigrationPullStage } from '@/components/settings/migrations/migrationUi';
+import {
+  formatMigrationSince,
+  formatMigrationTimestamp,
+  isMigrationPullStage,
+} from '@/components/settings/migrations/migrationUi';
 
 const mocks = vi.hoisted(() => ({
   locale: 'en',
@@ -492,6 +496,9 @@ describe('the review step and the job page', () => {
 
     expect(screen.getByTestId('amp-pull-feeds').textContent).toContain('120');
     expect(screen.getByTestId('amp-pull-options-used').textContent).toMatch(/on or after/i);
+    // The date the review step was set to, with no time of day to shift it.
+    expect(screen.getByTestId('amp-pull-options-used').textContent).toContain('6/1/2026');
+    expect(screen.getByTestId('amp-pull-options-used').textContent).not.toMatch(/\d:\d\d/);
     expect(screen.getByTestId('amp-pull-options-used').textContent).toMatch(/Boards left out/i);
     // A stored part is downloadable through the job's own route.
     const link = screen.getByText('Download') as HTMLAnchorElement;
@@ -634,6 +641,52 @@ describe('whose stage a pulled job is on', () => {
 
   it('never claims an uploaded job', () => {
     expect(isMigrationPullStage({ sourceOrigin: 'upload', state: 'failed', pullProgress: null } as never)).toBe(false);
+  });
+});
+
+/**
+ * The summary has to repeat the date the operator picked. The review step's
+ * input is a date with no time, so `since` is stored as `YYYY-MM-DD`; reading
+ * that back with a timestamp formatter parses it as UTC midnight and names the
+ * day before in every zone behind UTC — a pull set to January 1 2025 reported
+ * itself as "12/31/2024, 7:00:00 PM" in New York.
+ */
+describe('the since date a pull summary repeats', () => {
+  const withTimeZone = (zone: string, assert: () => void) => {
+    // Node re-reads the zone when TZ changes, so this moves the browser.
+    vi.stubEnv('TZ', zone);
+    try {
+      assert();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+
+  it('names the calendar date that was picked, in a zone behind UTC', () => {
+    withTimeZone('America/New_York', () => {
+      expect(formatMigrationSince('2025-01-01', 'en')).toBe('1/1/2025');
+    });
+  });
+
+  it('names the same date ahead of UTC, and never a time', () => {
+    withTimeZone('Asia/Tokyo', () => {
+      expect(formatMigrationSince('2025-01-01', 'en')).toBe('1/1/2025');
+    });
+  });
+
+  it('still shows a timestamp option as a timestamp', () => {
+    withTimeZone('UTC', () => {
+      // The CLI accepts a full instant; that one does carry a time of day.
+      expect(formatMigrationSince('2026-06-01T10:30:00.000Z', 'en')).toBe(
+        formatMigrationTimestamp('2026-06-01T10:30:00.000Z', 'en'),
+      );
+    });
+  });
+
+  it('says nothing for no date, or one it cannot read', () => {
+    expect(formatMigrationSince(null, 'en')).toBe('—');
+    expect(formatMigrationSince('', 'en')).toBe('—');
+    expect(formatMigrationSince('2025-13-45', 'en')).toBe('—');
   });
 });
 

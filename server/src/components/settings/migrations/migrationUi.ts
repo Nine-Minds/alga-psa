@@ -413,13 +413,38 @@ export function downloadTextFile(fileName: string, contents: string, mimeType: s
   URL.revokeObjectURL(url);
 }
 
+function migrationIntlLocale(locale: string): string {
+  return ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
+}
+
 export function formatMigrationTimestamp(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';
   }
   const parsed = new Date(value);
-  const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(intlLocale);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(migrationIntlLocale(locale));
+}
+
+const DATE_ONLY_SINCE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A `since` option is either the calendar date the operator picked in the date
+ * input or a timestamp (the CLI accepts one). A calendar date is shown as that
+ * date and nothing else: `new Date('2025-01-01')` is UTC midnight, so handing
+ * it to `formatMigrationTimestamp` in a browser behind UTC names the day
+ * before — the review step's input said January 1 and the summary of the very
+ * same pull said December 31, 7:00 PM. The date is read back in UTC, which is
+ * the zone it was written in, so the summary repeats the operator's choice.
+ */
+export function formatMigrationSince(value: string | null | undefined, locale: string): string {
+  if (!value) {
+    return '—';
+  }
+  if (!DATE_ONLY_SINCE.test(value)) {
+    return formatMigrationTimestamp(value, locale);
+  }
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
 }
 
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {

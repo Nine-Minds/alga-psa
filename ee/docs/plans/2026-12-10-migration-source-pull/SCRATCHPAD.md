@@ -827,6 +827,24 @@ acceptance pull.
   the window a failure already gets — never `connecting` or `pulling`, where an
   attempt is live.
 
+## What the browser found (2026-12-11)
+
+- **A pull summary moved the operator's since date back a day.** The review
+  step's control is a date input, so `since` is stored as `YYYY-MM-DD` — the
+  rows in this card's database are `2025-01-01` and `2026-12-11`. The summary
+  read it back through `formatMigrationTimestamp`, and `new Date('2025-01-01')`
+  is UTC midnight: every browser behind UTC named the day before, so a pull the
+  review step had just set to January 1 2025 reported itself as "12/31/2024,
+  7:00:00 PM" in New York. The same page contradicted itself, and the date it
+  showed was the one thing an operator would check a scoped pull against.
+  `formatMigrationSince` now splits the two shapes the option can have: a
+  calendar date is read back in UTC — the zone it was written in — and shown as
+  a date with no time of day, while a timestamp (which only the CLI can supply)
+  keeps the localized timestamp it deserves. The tests move the zone with
+  `vi.stubEnv('TZ', …)` and pin the rendered string on both sides of UTC, so a
+  formatter that reintroduces the shift fails in New York *and* Tokyo rather
+  than passing on a UTC build machine.
+
 ## What is left for a person (unchanged from the plan)
 
 - Deploy the rebuilt worker image (it now carries `tedious`) and set the new
