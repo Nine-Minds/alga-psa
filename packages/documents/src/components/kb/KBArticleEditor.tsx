@@ -693,7 +693,7 @@ export default function KBArticleEditor({
                       })}
                     />
                     {restrictedClientIds.length === 0 && (
-                      <p className="mt-1 text-xs text-orange-600 dark:text-orange-400">
+                      <p className="mt-1 text-xs text-[rgb(var(--color-status-warning))]">
                         {t('editor.metadata.fields.clientScopeEmpty', {
                           defaultValue: 'With no client selected, no client can see this article.',
                         })}
@@ -704,7 +704,7 @@ export default function KBArticleEditor({
               </div>
             )}
             {audience === 'public' && (article.client_scope === 'restricted' || clientScope === 'restricted') && (
-              <p className="text-xs text-orange-600 dark:text-orange-400">
+              <p className="text-xs text-[rgb(var(--color-status-warning))]">
                 {t('editor.metadata.fields.clientScopePublicConflict', {
                   defaultValue: 'A public article cannot be limited to particular clients. Saving will remove the restriction.',
                 })}

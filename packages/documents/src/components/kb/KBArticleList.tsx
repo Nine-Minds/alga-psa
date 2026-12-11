@@ -423,7 +423,7 @@ export default function KBArticleList({
                       )}
                       {articleSources?.[article.article_id]?.stale && (
                         <Badge
-                          className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          variant="default-muted"
                           title={t('list.externalSource.staleTooltip', {
                             defaultValue:
                               'The {{integration}} article this was imported from is archived or gone. Nothing was deleted here; the content is no longer being updated.',
@@ -447,7 +447,7 @@ export default function KBArticleList({
                       </Badge>
                       {article.client_scope === 'restricted' && (
                         <Badge
-                          className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                          variant="warning"
                           title={restrictionTooltip(article.article_id)}
                         >
                           {restrictionLabel(article.article_id)}
