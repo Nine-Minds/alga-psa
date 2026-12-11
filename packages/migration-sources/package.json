@@ -20,7 +20,7 @@
   "dependencies": {
     "@alga-psa/core": "*",
     "@alga-psa/migration-connectors": "*",
-    "undici": "^6.21.1"
+    "undici": ">=7.30.1 <8"
   },
   "devDependencies": {
     "typescript": "^5.7.3",

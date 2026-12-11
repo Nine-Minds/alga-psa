@@ -10,7 +10,7 @@
  * file this one writes directly.
  */
 import { createWriteStream, type WriteStream } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type {
   PullFeedDescriptor,
@@ -23,6 +23,8 @@ import { serializePullPart } from '../framework';
 
 export class DirectoryPullSink implements PullSink {
   private readonly directory: string;
+  /** Feeds whose file is open: written to, not yet finished. */
+  private readonly open = new Map<string, DirectoryFeedWriter>();
 
   constructor(directory: string) {
     this.directory = directory;
@@ -33,20 +35,55 @@ export class DirectoryPullSink implements PullSink {
     // The file name comes from the feed descriptor, never from the source, so a
     // feed name can never become a path.
     const path = join(this.directory, basename(feed.fileName));
-    return new DirectoryFeedWriter(feed, createWriteStream(path, { mode: 0o600 }));
+    const writer = new DirectoryFeedWriter(feed, createWriteStream(path, { mode: 0o600 }), path, () => {
+      this.open.delete(path);
+    });
+    this.open.set(path, writer);
+    return writer;
+  }
+
+  /**
+   * Remove the file of a feed the pull never finished.
+   *
+   * A directory file is appended to as the feed arrives, so an interrupted pull
+   * leaves a half-written JSON envelope — unparseable, and reported by the
+   * connector as a broken feed rather than a missing one. The caller unwinds
+   * here so a failed pull leaves no file behind, which is what it promised
+   * before the pull could stream.
+   */
+  async discardIncomplete(): Promise<void> {
+    const writers = [...this.open.entries()];
+    this.open.clear();
+    for (const [path, writer] of writers) {
+      await writer.destroy();
+      await rm(path, { force: true });
+    }
   }
 }
 
 class DirectoryFeedWriter implements PullFeedWriter {
   private readonly feed: PullFeedDescriptor;
   private readonly stream: WriteStream;
+  readonly path: string;
+  private readonly onFinished: () => void;
   private records = 0;
   private bytes = 0;
   private opened = false;
 
-  constructor(feed: PullFeedDescriptor, stream: WriteStream) {
+  constructor(feed: PullFeedDescriptor, stream: WriteStream, path: string, onFinished: () => void) {
     this.feed = feed;
     this.stream = stream;
+    this.path = path;
+    this.onFinished = onFinished;
+  }
+
+  /** Stop writing without finishing the file; the sink then removes it. */
+  async destroy(): Promise<void> {
+    await new Promise<void>((resolve) => {
+      this.stream.destroy();
+      this.stream.once('close', () => resolve());
+      if (this.stream.destroyed && this.stream.closed) resolve();
+    });
   }
 
   async write(records: readonly Record<string, unknown>[]): Promise<PullFeedWriteResult> {
@@ -82,6 +119,7 @@ class DirectoryFeedWriter implements PullFeedWriter {
     await new Promise<void>((resolve, reject) => {
       this.stream.end((error?: Error | null) => (error ? reject(error) : resolve()));
     });
+    this.onFinished();
     return {
       feed: this.feed.feed,
       fileName: this.feed.fileName,

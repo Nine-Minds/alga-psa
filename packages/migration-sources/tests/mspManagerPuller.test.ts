@@ -157,6 +157,49 @@ describe('MSP Manager puller', () => {
     expect(byFeed.AssetsView).toBe(1);
   });
 
+  /**
+   * The failure this guards against is silent: a pull resumed inside the ticket
+   * feed sees only the tickets after its checkpoint, and filtering the comment
+   * feeds against that partial set drops every comment of every ticket stored
+   * before the interruption while keeping the tickets. No error anywhere — just
+   * an import whose older tickets have no conversation.
+   */
+  it('keeps the comments of tickets stored before an interruption', async () => {
+    const source = createFakeSource({ feeds: account(), pageSize: 2 });
+    const sink = new MemoryPullSink({ partBytes: 400 });
+    const options = normalizePullOptions({ since: true, excludeBoards: false }, { since: '2026-01-01' });
+    const resumed: PullContext = {
+      ...context(),
+      checkpoints: {
+        // Part one of the ticket feed is stored; the attempt continues at the
+        // second selected ticket and never sees the first.
+        load: async () => ({
+          completedFeeds: ['Customers', 'Locations', 'Contacts', 'AssetsView'],
+          feed: 'TicketsView',
+          nextPart: 2,
+          position: '1',
+          records: 1,
+        }),
+        save: async () => undefined,
+      },
+    };
+    const result = await puller(source.request).pull(connection(), options, sink, resumed);
+    const byFeed = Object.fromEntries(result.feeds.map((feed) => [feed.feed, feed.records]));
+
+    // tkt-new's note and tkt-touched's response are both kept, although only
+    // tkt-touched passed through this attempt's ticket pass.
+    expect(byFeed.TicketsNotes).toBe(1);
+    expect(byFeed.TicketsResponses).toBe(1);
+    const comments = sink.parts
+      .filter((part) => part.fileName === 'TicketsNotes.json' || part.fileName === 'TicketsResponses.json')
+      .flatMap((part) => (JSON.parse(part.body) as { value: Array<{ TicketId: string }> }).value);
+    expect(comments.map((comment) => comment.TicketId).sort()).toEqual(['tkt-new', 'tkt-touched']);
+    // The set was rebuilt from the source rather than guessed at.
+    expect(source.requests.some((request) => request.url.includes('$select=TicketId'))).toBe(true);
+    // Feeds already stored are not downloaded again (FR24).
+    expect(source.requests.every((request) => !request.url.includes('/Customers'))).toBe(true);
+  });
+
   it('refuses an option the source cannot apply', () => {
     expect(() => normalizePullOptions(createMspManagerPuller().options, { excludeBoards: ['board-1'] }))
       .toThrowError(/excluding boards/);

@@ -92,6 +92,8 @@ terminal's way into it.
 | --- | --- |
 | `--since <date>` | Only tickets created or updated on or after this date, with their comments. Organizations, locations, contacts and assets are always complete |
 | `--exclude-board <id>` | Leave out a board's tickets and their comments; repeatable. Refused for a source without boards |
+| `--base-url <url>` | Override the source's base-URL connection field, instead of `ALGA_PULL_BASE_URL` |
+| `--allow-private-addresses` | Permit a private, loopback, link-local or metadata destination — how to point the command at a local mock |
 
 A pull is the only part of the migration tooling that makes a network request,
 and it is deliberately not in the connector: a connector is pure and must
@@ -108,6 +110,14 @@ never hold a credential. Four properties it keeps:
   files.
 - **Credentials stay in memory.** They are sent as a request header only, and
   never written to the dump directory, to any file, or to any output line.
+
+The destination is held to the product's outbound policy: **HTTPS only, and a
+publicly routable address only**. A host that resolves to a loopback, private,
+link-local or cloud-metadata address is refused as `source_address_refused`
+before anything connects — pass `--allow-private-addresses` to reach a local
+mock of a source, which is the deployment setting's equivalent for the
+terminal. A pull that fails part-way removes the feed file it had started, so a
+dump directory never holds a half-written feed.
 
 The connection is read field by field from `ALGA_PULL_<FIELD>` environment
 variables — `ALGA_PULL_API_KEY`, `ALGA_PULL_USERNAME`, `ALGA_PULL_PASSWORD`,

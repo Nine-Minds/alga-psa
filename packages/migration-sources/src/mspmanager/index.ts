@@ -118,12 +118,14 @@ function records(page: ODataPage, feed: string): Record<string, unknown>[] {
 export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): MigrationPuller {
   const pageSize = deps.pageSize ?? MSPMANAGER_PAGE_SIZE;
 
-  const client = (connection: ValidatedPullConnection): PullHttpClient => new PullHttpClient({
+  const client = (connection: ValidatedPullConnection, context: PullContext): PullHttpClient => new PullHttpClient({
     baseUrl: String(connection.values.baseUrl ?? MSPMANAGER_DEFAULT_BASE_URL),
     auth: authOf(connection),
     request: deps.request,
     lookup: deps.lookup,
-    outbound: deps.outbound,
+    // The installation's policy arrives with the attempt (FR33/FR34e); the
+    // dependency is the test's and the CLI's way in.
+    outbound: context.outbound ?? deps.outbound,
     sleep: deps.sleep,
   });
 
@@ -199,7 +201,7 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
     options: { since: true, excludeBoards: false },
 
     async check(connection, options, context): Promise<PullCheckResult> {
-      const http = client(connection);
+      const http = client(connection, context);
       const feeds: PullCheckFeed[] = [];
       const unreadable: string[] = [];
       for (const feed of MSPMANAGER_PULL_FEEDS) {
@@ -235,7 +237,7 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
     },
 
     async pull(connection, options, sink, context): Promise<PullResult> {
-      const http = client(connection);
+      const http = client(connection, context);
       const checkpoint = (await context.checkpoints.load()) ?? { completedFeeds: [] };
       const completed = new Set(checkpoint.completedFeeds);
       const stored: PullFeedStored[] = [];
@@ -246,16 +248,28 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
        * which is the feed that is actually large.
        */
       let selectedTickets: Set<string> | null = null;
+      /**
+       * Whether that set holds *every* selected ticket. A pass over
+       * `TicketsView` that started at part one collects them all; one that
+       * resumed mid-feed collects only the tickets after the checkpoint, and
+       * filtering comments against that would silently drop the comments of
+       * every ticket stored before the interruption while keeping the tickets
+       * themselves. Incomplete means rebuild before a comment feed is filtered.
+       */
+      let selectedTicketsComplete = false;
 
       for (const feed of MSPMANAGER_PULL_FEEDS) {
         if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
         if (completed.has(feed.feed)) continue;
 
         const commentFeed = feed.feed === 'TicketsNotes' || feed.feed === 'TicketsResponses';
-        if (options.since && commentFeed && selectedTickets === null) {
-          // Resuming after the ticket feed was already stored: the set has to be
-          // rebuilt, and ids alone are a fraction of the ticket rows.
+        if (options.since && commentFeed && !selectedTicketsComplete) {
+          // Either the ticket feed was already stored by an earlier attempt, or
+          // this attempt resumed inside it and saw only its tail. Both leave an
+          // incomplete set, so it is rebuilt from the source; ids alone are a
+          // fraction of the ticket rows.
           selectedTickets = await selectedTicketIds(http, options.since, context);
+          selectedTicketsComplete = true;
         }
 
         const filter = options.since && feed.feed === 'TicketsView' ? ticketSinceFilter(options.since) : null;
@@ -321,6 +335,10 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
         const total = receivedBefore + feedStored.records;
         const storedParts = Math.max(feedStored.parts + (firstPart - 1), parts);
         stored.push({ ...feedStored, records: total, parts: storedParts });
+        // A ticket pass that began at the first page saw every selected ticket,
+        // so the comment feeds can be filtered against what it collected. A
+        // resumed one did not, and says so.
+        if (feed.feed === 'TicketsView' && options.since && !resuming) selectedTicketsComplete = true;
         completed.add(feed.feed);
         await context.checkpoints.save({ completedFeeds: [...completed] });
         await context.onProgress(progressOf(feed, total, storedParts, 'stored'));

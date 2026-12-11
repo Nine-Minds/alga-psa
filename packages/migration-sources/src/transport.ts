@@ -23,25 +23,9 @@ import {
   type SafeResponse,
 } from '@alga-psa/core/net/safeFetch';
 import { Agent, ProxyAgent, request as undiciRequest } from 'undici';
-import { PullError } from './framework';
+import { PullError, type PullOutboundPolicy, type PullProxySettings } from './framework';
 
-/** An HTTP `CONNECT` proxy every pull connection is opened through (FR34e). */
-export interface PullProxySettings {
-  /** `http://host:port`; the proxy is reached inside the deployment. */
-  url: string;
-  /** From the deployment's own secrets, never from the operator. */
-  username?: string | null;
-  password?: string | null;
-}
-
-export interface PullOutboundPolicy {
-  /**
-   * Off by default (FR33). Intended for a self-hosted install whose source
-   * system is on the same network, and never enabled on hosted production.
-   */
-  allowPrivateAddresses?: boolean;
-  proxy?: PullProxySettings | null;
-}
+export type { PullOutboundPolicy, PullProxySettings } from './framework';
 
 export interface PullTarget {
   url: URL;

@@ -20,6 +20,9 @@ Usage:
 pull options:
   --since <date>       Only records created or updated on or after this date.
   --exclude-board <id> Leave out a board's tickets; repeatable.
+  --base-url <url>     Override the source's base URL connection field.
+  --allow-private-addresses
+                       Permit a private, loopback or link-local destination.
 
   Sources: ${listPullSources().join(', ')}.
 
@@ -27,6 +30,11 @@ pull options:
   MSPMANAGER_<FIELD> names still work) and is prompted for field by field when
   they are unset. Credentials are never written to disk, to the dump directory,
   or to this output. Every request is a read-only GET.
+
+  A pull reaches HTTPS endpoints on publicly routable addresses only, and never
+  follows a redirect, because the request carries the credential. Point the CLI
+  at a local mock with --allow-private-addresses; without it a private
+  destination is refused before anything connects.
 
 Exit codes: 0 ok, 2 invalid package, 3 I/O or conversion failure, 64 usage error.
 
@@ -137,7 +145,9 @@ function runPackageSample(outFile: string): never {
  */
 async function runPull(source: string, outDir: string, flags: string[]): Promise<never> {
   let since: string | undefined;
+  let allowPrivateAddresses = false;
   const excludeBoards: string[] = [];
+  const overrides: Record<string, string> = {};
   for (let index = 0; index < flags.length; index += 1) {
     const flag = flags[index];
     const value = flags[index + 1];
@@ -149,13 +159,21 @@ async function runPull(source: string, outDir: string, flags: string[]): Promise
       if (!value) usageError('--exclude-board requires a board id.');
       excludeBoards.push(value);
       index += 1;
+    } else if (flag === '--base-url') {
+      // The flag the command had before it was generalized, kept because the
+      // documented invocation and a scripted one both use it.
+      if (!value) usageError('--base-url requires a URL.');
+      overrides.baseUrl = value;
+      index += 1;
+    } else if (flag === '--allow-private-addresses') {
+      allowPrivateAddresses = true;
     } else {
       usageError(`Unknown pull option "${flag}".`);
     }
   }
 
   try {
-    const result = await runCliPull({ source, outDir, since, excludeBoards });
+    const result = await runCliPull({ source, outDir, since, excludeBoards, overrides, allowPrivateAddresses });
     printJson(result);
     process.exit(AMP_CLI_EXIT_CODES.ok);
   } catch (error) {

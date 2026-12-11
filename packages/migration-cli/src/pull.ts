@@ -58,9 +58,13 @@ function envValue(field: PullFieldDescriptor, env: NodeJS.ProcessEnv): string | 
 export async function resolveCliConnection(
   puller: MigrationPuller,
   env: NodeJS.ProcessEnv = process.env,
+  overrides: Record<string, string> = {},
 ): Promise<Record<string, string>> {
   const values: Record<string, string> = {};
   for (const field of puller.fields) {
+    // A field given on the command line is neither read from the environment
+    // nor prompted for.
+    if (overrides[field.name] !== undefined) continue;
     const supplied = envValue(field, env)?.trim();
     if (supplied) {
       values[field.name] = supplied;
@@ -110,6 +114,18 @@ export interface RunCliPullOptions {
   excludeBoards?: string[];
   /** Resolved connection values; prompted for when absent. */
   connection?: Record<string, string>;
+  /**
+   * Overrides for declared connection fields, from flags like `--base-url`.
+   * They win over the environment and skip the prompt.
+   */
+  overrides?: Record<string, string>;
+  /**
+   * Let the pull reach a private or loopback address. Off by default, exactly
+   * as the deployment setting is (FR33); this is the developer's way to point
+   * the CLI at a local mock of a source, which it could do before the outbound
+   * policy applied to it.
+   */
+  allowPrivateAddresses?: boolean;
   log?: (message: string) => void;
 }
 
@@ -119,7 +135,14 @@ export async function runCliPull(input: RunCliPullOptions): Promise<CliPullResul
     throw new Error(`Unknown migration source "${input.source}". Known sources: ${listPullSources().join(', ')}.`);
   }
   const log = input.log ?? ((message: string) => process.stderr.write(`${message}\n`));
-  const values = input.connection ?? (await resolveCliConnection(puller));
+  const overrides = input.overrides ?? {};
+  const unknown = Object.keys(overrides).filter(
+    (name) => !puller.fields.some((field) => field.name === name),
+  );
+  if (unknown.length > 0) {
+    throw new Error(`Source "${puller.sourceType}" has no connection field ${unknown.join(', ')}.`);
+  }
+  const values = { ...(input.connection ?? (await resolveCliConnection(puller, process.env, overrides))), ...overrides };
   const connection = validatePullConnection(puller.fields, values);
   const options = normalizePullOptions(puller.options, {
     since: input.since ?? null,
@@ -142,10 +165,20 @@ export async function runCliPull(input: RunCliPullOptions): Promise<CliPullResul
       save: async (next) => { checkpoint = next; },
     },
     onProgress: () => undefined,
+    ...(input.allowPrivateAddresses ? { outbound: { allowPrivateAddresses: true } } : {}),
   };
 
   const sink = new DirectoryPullSink(input.outDir);
-  const result = await puller.pull(connection, options, sink, context);
+  let result;
+  try {
+    result = await puller.pull(connection, options, sink, context);
+  } catch (error) {
+    // A feed's file is appended to as it arrives, so a pull that stopped
+    // half-way would otherwise leave an unparseable file the connector reports
+    // as broken rather than missing.
+    await sink.discardIncomplete();
+    throw error;
+  }
   return {
     source: puller.sourceType,
     outDir: input.outDir,

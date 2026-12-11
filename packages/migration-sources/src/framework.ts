@@ -368,6 +368,41 @@ export interface PullContext {
   checkpoints: PullCheckpointStore;
   /** Throttled by the caller; a puller reports every batch. */
   onProgress(progress: PullFeedProgress): Promise<void> | void;
+  /**
+   * The installation's outbound policy (FR33/FR34e), read from deployment
+   * settings for this attempt. It travels on the context rather than being
+   * baked into the puller at import, because a setting changed by an
+   * administrator has to reach the next pull without a redeployment.
+   */
+  outbound?: PullOutboundPolicy;
+  /**
+   * Addresses this runner's traffic leaves from (FR34), so a refused
+   * connection can name the one to allow. Supplied by the host that knows:
+   * the job in EE and CE, the flag in the CLI.
+   */
+  outboundAddresses?: readonly string[];
+}
+
+/** An HTTP `CONNECT` proxy every pull connection is opened through (FR34e). */
+export interface PullProxySettings {
+  /** `http://host:port`; the proxy is reached inside the deployment. */
+  url: string;
+  /** From the deployment's own secrets, never from the operator. */
+  username?: string | null;
+  password?: string | null;
+}
+
+/**
+ * How a pull is allowed to leave the process. Declared here, beside the context
+ * that carries it, so `transport.ts` and every puller read one definition.
+ */
+export interface PullOutboundPolicy {
+  /**
+   * Off by default (FR33). Intended for a self-hosted install whose source
+   * system is on the same network, and never enabled on hosted production.
+   */
+  allowPrivateAddresses?: boolean;
+  proxy?: PullProxySettings | null;
 }
 
 /**

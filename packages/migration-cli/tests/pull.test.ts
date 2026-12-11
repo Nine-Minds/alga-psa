@@ -38,6 +38,39 @@ describe('alga-migrate pull', () => {
       .rejects.toThrowError(/Unknown migration source "halopsa"/);
   });
 
+  it('takes a field from a flag instead of the environment or a prompt', async () => {
+    const puller = getPuller('mspmanager-odata')!;
+    // The overridden field is neither read from the environment nor prompted
+    // for, which is what makes the flag usable in a script with no terminal.
+    expect(await resolveCliConnection(
+      puller,
+      { ALGA_PULL_BASE_URL: 'https://from-env.example/odata', ALGA_PULL_API_KEY: 'key-abcdef123456' },
+      { baseUrl: 'https://from-flag.example/odata' },
+    )).toEqual({ apiKey: 'key-abcdef123456' });
+
+    const directory = await mkdtemp(join(tmpdir(), 'cli-pull-'));
+    temporary.push(directory);
+    await expect(runCliPull({
+      source: 'mspmanager-odata',
+      outDir: directory,
+      connection: { apiKey: 'key-abcdef123456' },
+      overrides: { nonsense: 'x' },
+    })).rejects.toThrowError(/no connection field nonsense/);
+  });
+
+  it('leaves no half-written feed behind when a pull fails', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'cli-pull-'));
+    temporary.push(directory);
+    // A private destination is refused by the outbound policy, and the first
+    // feed's file has already been opened by then.
+    await expect(runCliPull({
+      source: 'mspmanager-odata',
+      outDir: directory,
+      connection: { apiKey: 'key-abcdef123456', baseUrl: 'https://127.0.0.1/odata' },
+    })).rejects.toThrowError();
+    await expect(readFile(join(directory, 'Customers.json'), 'utf8')).rejects.toThrowError(/ENOENT/);
+  });
+
   it('refuses a since date the source cannot apply before it connects', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'cli-pull-'));
     temporary.push(directory);

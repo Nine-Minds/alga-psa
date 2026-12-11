@@ -17,8 +17,6 @@ export {
   resolvePullTarget,
   safeProxyHost,
   translateProxyFailure,
-  type PullOutboundPolicy,
-  type PullProxySettings,
   type PullRequestFn,
   type PullTarget,
 } from './transport';
