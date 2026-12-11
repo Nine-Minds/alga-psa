@@ -48,7 +48,7 @@ describe('ticket list and hydration SQL projection', () => {
           sla_resolution_met boolean, sla_paused_at timestamptz, sla_total_pause_minutes integer
         ) ON COMMIT DROP;
         CREATE TEMP TABLE statuses (tenant uuid, status_id uuid, name text, is_closed boolean) ON COMMIT DROP;
-        CREATE TEMP TABLE priorities (tenant uuid, priority_id uuid, item_type text, priority_name text, color text) ON COMMIT DROP;
+        CREATE TEMP TABLE priorities (tenant uuid, priority_id uuid, item_type text, priority_name text, color text, itil_priority_level integer) ON COMMIT DROP;
         CREATE TEMP TABLE boards (tenant uuid, board_id uuid, board_name text) ON COMMIT DROP;
         CREATE TEMP TABLE categories (tenant uuid, category_id uuid, category_name text) ON COMMIT DROP;
         CREATE TEMP TABLE clients (tenant uuid, client_id uuid, client_name text) ON COMMIT DROP;
@@ -74,7 +74,7 @@ describe('ticket list and hydration SQL projection', () => {
         team: '72000000-0000-4000-8000-000000000029',
       };
       await trx('statuses').insert({ tenant: TENANT, status_id: ids.status, name: 'SECRET STATUS', is_closed: true });
-      await trx('priorities').insert({ tenant: TENANT, priority_id: ids.priority, item_type: 'ticket', priority_name: 'SECRET PRIORITY', color: 'SECRET PRIORITY COLOR' });
+      await trx('priorities').insert({ tenant: TENANT, priority_id: ids.priority, item_type: 'ticket', priority_name: 'SECRET PRIORITY', color: 'SECRET PRIORITY COLOR', itil_priority_level: 4 });
       await trx('boards').insert({ tenant: TENANT, board_id: ids.board, board_name: 'SECRET BOARD' });
       await trx('categories').insert({ tenant: TENANT, category_id: ids.category, category_name: 'SECRET CATEGORY' });
       await trx('client_locations').insert({ tenant: TENANT, location_id: ids.location, location_name: 'SECRET LOCATION' });
@@ -98,6 +98,8 @@ describe('ticket list and hydration SQL projection', () => {
         status_id: ids.status,
         category_id: ids.category,
         priority_id: ids.priority,
+        // Legacy ticket-row value intentionally disagrees with the authoritative priority row.
+        itil_priority_level: 1,
         entered_by: ids.enteredBy,
         assigned_to: ids.assignee,
         assigned_team_id: ids.team,
@@ -157,6 +159,7 @@ describe('ticket list and hydration SQL projection', () => {
         assigned_to_name: null,
         priority_name: null,
         priority_color: null,
+        itil_priority_level: null,
         bundle_child_count: null,
         bundle_open_child_count: null,
         bundle_distinct_client_count: null,
@@ -190,6 +193,7 @@ describe('ticket list and hydration SQL projection', () => {
       expect(byId.get(PRIORITY_COLOR_CANONICAL)).toMatchObject({
         priority_color: null,
         priority_name: 'SECRET PRIORITY',
+        itil_priority_level: 4,
       });
       expect(byId.get(PRIORITY_COLOR_ALIAS)).toMatchObject({
         priority_color: null,

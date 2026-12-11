@@ -120,7 +120,10 @@ export function buildTicketListItemsQuery(
       ticketColumn('entered_at', 'timestamptz'), ticketColumn('updated_at', 'timestamptz'), ticketColumn('closed_at', 'timestamptz'), ticketColumn('due_date', 'timestamptz'),
       ticketColumn('is_closed', 'boolean'), ticketColumn('attributes', 'jsonb'),
       ticketColumn('master_ticket_id', 'uuid'), ticketColumn('tenant', 'uuid'),
-      ticketColumn('itil_impact', 'integer'), ticketColumn('itil_urgency', 'integer'), ticketColumn('itil_priority_level', 'integer'),
+      ticketColumn('itil_impact', 'integer'), ticketColumn('itil_urgency', 'integer'),
+      // The priority level is owned by the joined priority row. A legacy value
+      // on tickets may be stale after a priority change, so never expose it.
+      joined('p.itil_priority_level', 'itil_priority_level', 'integer', 'priority_name'),
       ticketColumn('response_state'), ticketColumn('ticket_origin'),
       ticketColumn('sla_policy_id', 'uuid'), ticketColumn('sla_started_at', 'timestamptz'),
       ticketColumn('sla_response_due_at', 'timestamptz'), ticketColumn('sla_response_at', 'timestamptz'), ticketColumn('sla_response_met', 'boolean'),
