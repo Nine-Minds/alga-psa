@@ -9,8 +9,8 @@
  */
 
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import TicketingDashboard from './TicketingDashboard';
@@ -18,6 +18,9 @@ import { TicketsRouteProvider } from './TicketsRouteProvider';
 
 const h = vi.hoisted(() => {
   const NullComponent = () => null;
+  const searchState: { batches: any[][]; rows: any[]; callbacks: Map<number, (metadata: any) => void> } = {
+    batches: [], rows: [], callbacks: new Map(),
+  };
   const autoMock = (overrides: Record<string, unknown> = {}) => () =>
     new Proxy(overrides, {
       has: () => true,
@@ -30,7 +33,18 @@ const h = vi.hoisted(() => {
         return async () => undefined;
       },
     });
-  return { autoMock, NullComponent };
+  const SmartSearchResults = (props: any) => {
+    React.useEffect(() => {
+      searchState.callbacks.set(props.runToken, props.onRowMetadata);
+      for (const batch of searchState.batches[props.runToken - 1] ?? []) {
+        props.onRowMetadata?.(batch);
+      }
+    }, [props.runToken, props.onRowMetadata]);
+    const row = searchState.rows[props.runToken - 1] ?? { ticket_id: 't-0', title: 'Ticket 0' };
+    const title = props.columns.find((column: any) => column.dataIndex === 'title');
+    return React.createElement('div', { 'data-testid': 'smart-search-row' }, title?.render?.(row.title, row, 0) ?? row.title);
+  };
+  return { autoMock, NullComponent, searchState, SmartSearchResults };
 });
 
 vi.mock('@alga-psa/ui/components', () => ({
@@ -39,7 +53,7 @@ vi.mock('@alga-psa/ui/components', () => ({
   ),
 }));
 
-vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('next/dynamic', () => ({ default: () => (props: any) => React.createElement(h.SmartSearchResults, props) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -114,12 +128,14 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data = [], columns = [] }: any) => {
     const selection = columns.find((c: any) => c.dataIndex === 'selection');
+    const title = columns.find((c: any) => c.dataIndex === 'title');
     return (
       <table id={id}>
         <tbody>
           {data.map((record: any, i: number) => (
             <tr key={record.ticket_id ?? i}>
               <td>{selection?.render ? selection.render(undefined, record, i) : null}</td>
+              <td>{title?.render ? title.render(record.title, record, i) : record.title}</td>
             </tr>
           ))}
         </tbody>
@@ -138,6 +154,9 @@ vi.mock('@alga-psa/ui/components/BulkActionBar', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/SmartSearchResults', h.autoMock());
+vi.mock('@alga-psa/tags/components', () => ({
+  TagManager: ({ initialTags = [] }: any) => <div>{initialTags.map((tag: any) => <span key={tag.tag_id ?? tag.tag_text}>{tag.tag_text}</span>)}</div>,
+}));
 vi.mock('@alga-psa/ui/components/CustomSelect', h.autoMock());
 vi.mock('@alga-psa/ui/components/tickets/PrioritySelect', h.autoMock());
 vi.mock('@alga-psa/ui/components/Input', h.autoMock());
@@ -184,6 +203,25 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => {
   const action = { triggerPrint: () => undefined, isPreparing: false };
   return { PrintButton: () => null, usePrintAction: () => action };
 });
+vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
+  ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
+  ListToolbarRow: ({ children }: any) => <div>{children}</div>,
+  ListToolbarEnd: ({ children }: any) => <div>{children}</div>,
+  ListToolbarSearchInput: (props: any) => <input {...props} />,
+  ListToolbarFiltersToggle: ({ id, label, onToggle }: any) => <button id={id} onClick={onToggle}>{label}</button>,
+  ListToolbarResetButton: ({ id, label, onClick }: any) => <button id={id} onClick={onClick}>{label}</button>,
+  ListFilterPanel: ({ children }: any) => <div>{children}</div>,
+  ListFilterRow: ({ children }: any) => <div>{children}</div>,
+  ListFilterChips: () => null,
+  ListPageHeading: ({ children }: any) => <div>{children}</div>,
+  ListCard: ({ children }: any) => <div>{children}</div>,
+  useDebouncedValue: (value: any) => value,
+  LIST_FILTER_DENSITY_PRESETS: [],
+}));
+vi.mock('../actions/board-actions/boardActions', async () => {
+  const actual = await vi.importActual<any>('../actions/board-actions/boardActions');
+  return { ...actual, getBoardListStats: vi.fn(async () => ({})), getBoardIdentities: vi.fn(async () => []) };
+});
 vi.mock('./templates/useTicketTemplatePermissions', () => {
   const perms = { canCreate: false, canUse: false, canManage: false };
   return { useTicketTemplatePermissions: () => perms };
@@ -199,7 +237,7 @@ const AVATARS: Record<string, string | null> = {};
 const TICKET_TAGS: Record<string, never[]> = {};
 const USER = { user_id: 'u1' } as any;
 
-function renderDashboard(count: number) {
+function renderDashboard(count: number, options: { smartSearchAvailable?: boolean; initialTicketTags?: Record<string, any[]> } = {}) {
   const tickets = Array.from({ length: count }, (_, i) => ticket(i));
   const noop = vi.fn();
   render(
@@ -223,7 +261,8 @@ function renderDashboard(count: number) {
       user={USER}
       initialAgentAvatarUrls={AVATARS}
       initialTeamAvatarUrls={AVATARS}
-      initialTicketTags={TICKET_TAGS}
+      smartSearchAvailable={options.smartSearchAvailable}
+      initialTicketTags={options.initialTicketTags ?? TICKET_TAGS}
     />
     </TicketsRouteProvider>,
   );
@@ -250,5 +289,73 @@ describe('TicketingDashboard bulk print labels', () => {
     const dialog = screen.getByTestId('label-dialog');
     expect(dialog.getAttribute('data-label-class')).toBe('ticket-work-tag');
     expect(JSON.parse(dialog.getAttribute('data-ids')!).sort()).toEqual(['t-0', 't-2']);
+  });
+});
+
+describe('TicketingDashboard Smart Search metadata ownership', () => {
+  const permittedTag = { tag_id: 'tag-1', tag_text: 'REVIEW426 permitted tag' };
+
+  beforeEach(() => {
+    h.searchState.batches = [];
+    h.searchState.rows = [];
+    h.searchState.callbacks.clear();
+  });
+
+  async function startSearch(query = 'permitted ticket') {
+    fireEvent.change(screen.getByPlaceholderText(/search tickets/i), { target: { value: query } });
+    fireEvent.click(screen.getByRole('button', { name: /smart search/i }));
+    await screen.findByTestId('smart-search-row');
+  }
+
+  it('does not carry ordinary-list tags into a fresh search whose authorized metadata is empty', async () => {
+    h.searchState.batches = [[{ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} }]];
+    renderDashboard(1, { smartSearchAvailable: true, initialTicketTags: { 't-0': [permittedTag] } });
+
+    expect(screen.getByText('REVIEW426 permitted tag')).toBeInTheDocument();
+    await startSearch();
+
+    expect(screen.queryByText('REVIEW426 permitted tag')).not.toBeInTheDocument();
+  });
+
+  it('drops metadata permitted in a previous search when the next run omits it', async () => {
+    h.searchState.batches = [
+      [{ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: { 't-0': [permittedTag] } }],
+      [{ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} }],
+    ];
+    renderDashboard(1, { smartSearchAvailable: true });
+
+    await startSearch();
+    expect(screen.getByText('REVIEW426 permitted tag')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /smart search/i }));
+    await waitFor(() => expect(h.searchState.callbacks.has(2)).toBe(true));
+    expect(screen.queryByText('REVIEW426 permitted tag')).not.toBeInTheDocument();
+  });
+
+  it('retains permitted metadata from an earlier batch in the same run', async () => {
+    h.searchState.batches = [[
+      { agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: { 't-0': [permittedTag] } },
+      { agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} },
+    ]];
+    renderDashboard(1, { smartSearchAvailable: true });
+
+    await startSearch();
+
+    expect(screen.getByText('REVIEW426 permitted tag')).toBeInTheDocument();
+  });
+
+  it('ignores metadata delivered by an obsolete run callback', async () => {
+    h.searchState.batches = [
+      [],
+      [{ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} }],
+    ];
+    renderDashboard(1, { smartSearchAvailable: true });
+
+    await startSearch();
+    const obsoleteCallback = h.searchState.callbacks.get(1);
+    fireEvent.click(screen.getByRole('button', { name: /smart search/i }));
+    await waitFor(() => expect(h.searchState.callbacks.has(2)).toBe(true));
+
+    act(() => obsoleteCallback?.({ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: { 't-0': [permittedTag] } }));
+    expect(screen.queryByText('REVIEW426 permitted tag')).not.toBeInTheDocument();
   });
 });

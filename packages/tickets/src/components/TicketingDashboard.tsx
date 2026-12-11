@@ -407,6 +407,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     useState<TicketNotificationSuppressionValue>(() => defaultNotificationSuppression());
   const [additionalAgentAvatarUrls, setAdditionalAgentAvatarUrls] = useState<Record<string, string | null>>(initialAgentAvatarUrls);
   const [teamAvatarUrls, setTeamAvatarUrls] = useState<Record<string, string | null>>(initialTeamAvatarUrls);
+  // Smart Search metadata has a separate lifetime from ordinary-list metadata.
+  // The ordinary stores remain available when the user exits search, while each
+  // search run starts with an empty authorized projection and accumulates batches.
+  const [smartSearchMetadata, setSmartSearchMetadata] = useState<TicketSmartSearchRowMetadata>(() => ({
+    agentAvatarUrls: {},
+    teamAvatarUrls: {},
+    ticketTags: {},
+  }));
+  const smartSearchMetadataRef = useRef(smartSearchMetadata);
   const [printTickets, setPrintTickets] = useState<ITicketListItem[] | null>(null);
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
 
@@ -623,7 +632,16 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   }, [onSortChange, sortBy, sortDirection]);
   
   const handleTagsChange = (ticketId: string, tags: ITag[]) => {
+    // A tag edit is a user-authored update and remains visible when search ends.
     ticketTagsRef.current[ticketId] = tags;
+    if (smartSearch.active) {
+      const nextMetadata: TicketSmartSearchRowMetadata = {
+        ...smartSearchMetadataRef.current,
+        ticketTags: { ...smartSearchMetadataRef.current.ticketTags, [ticketId]: tags },
+      };
+      smartSearchMetadataRef.current = nextMetadata;
+      setSmartSearchMetadata(nextMetadata);
+    }
 
     // Update unique tags list if needed
     setAllUniqueTags(current => {
@@ -1285,6 +1303,13 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const beginSmartSearchRun = useCallback((runToken: number) => {
     const generation = smartSearchGenerationRef.current + 1;
     smartSearchGenerationRef.current = generation;
+    const emptyMetadata: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: {},
+      teamAvatarUrls: {},
+      ticketTags: {},
+    };
+    smartSearchMetadataRef.current = emptyMetadata;
+    setSmartSearchMetadata(emptyMetadata);
     setSmartSearchRunCache(createSmartSearchRunCache<ITicketListItem>(String(runToken), generation));
   }, []);
 
@@ -1325,19 +1350,43 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const exitSmartSearch = useCallback(() => {
     smartSearchGenerationRef.current += 1;
+    const emptyMetadata: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: {},
+      teamAvatarUrls: {},
+      ticketTags: {},
+    };
+    smartSearchMetadataRef.current = emptyMetadata;
+    setSmartSearchMetadata(emptyMetadata);
     setSmartSearchRunCache(createSmartSearchRunCache<ITicketListItem>('', smartSearchGenerationRef.current));
     clearSelection();
     setSmartSearch((prev) => (prev.active ? { ...prev, active: false } : prev));
   }, [clearSelection]);
 
-  // Rows streamed by smart search carry their own tags and avatar urls; fold
-  // them into the same stores the main table's columns read from.
+  // Rows streamed by smart search carry their own authorized tags and avatar
+  // urls. Merge batches only within this run; old panel callbacks are ignored
+  // after a rerun or exit, even if their request resolves late.
+  const smartSearchMetadataGeneration = smartSearchGenerationRef.current;
   const handleSmartSearchRowMetadata = useCallback((metadata: TicketSmartSearchRowMetadata) => {
-    ticketTagsRef.current = { ...ticketTagsRef.current, ...metadata.ticketTags };
+    if (smartSearchMetadataGeneration !== smartSearchGenerationRef.current) {
+      return;
+    }
+    const merged: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: { ...smartSearchMetadataRef.current.agentAvatarUrls, ...metadata.agentAvatarUrls },
+      teamAvatarUrls: { ...smartSearchMetadataRef.current.teamAvatarUrls, ...metadata.teamAvatarUrls },
+      ticketTags: { ...smartSearchMetadataRef.current.ticketTags, ...metadata.ticketTags },
+    };
+    smartSearchMetadataRef.current = merged;
+    setSmartSearchMetadata(merged);
     setTagsVersion((v) => v + 1);
-    setAdditionalAgentAvatarUrls((prev) => ({ ...prev, ...metadata.agentAvatarUrls }));
-    setTeamAvatarUrls((prev) => ({ ...prev, ...metadata.teamAvatarUrls }));
-  }, []);
+  }, [smartSearchMetadataGeneration]);
+
+  const smartSearchTicketTagsRef = useMemo(
+    () => ({ current: smartSearchMetadata.ticketTags }),
+    [smartSearchMetadata.ticketTags],
+  );
+  const displayedTicketTagsRef = smartSearch.active ? smartSearchTicketTagsRef : ticketTagsRef;
+  const displayedAgentAvatarUrls = smartSearch.active ? smartSearchMetadata.agentAvatarUrls : additionalAgentAvatarUrls;
+  const displayedTeamAvatarUrls = smartSearch.active ? smartSearchMetadata.teamAvatarUrls : teamAvatarUrls;
 
   // Every row the current run's panel holds, streamed or hydrated, so a
   // selection made from a bucket resolves against an authoritative row even
@@ -1597,7 +1646,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         : displaySettings || undefined,
       columnOrder: viewPresentation?.columnOrder,
       onTicketClick: handleTicketClick,
-      ticketTagsRef,
+      ticketTagsRef: displayedTicketTagsRef,
       onTagsChange: handleTagsChange,
       tagsReadOnly: !canUpdateTickets,
       tagSize: densityClasses.tagSize,
@@ -1605,8 +1654,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       onClientClick: onQuickViewClient,
       onContactClick: onQuickViewContact,
       statusIsClosedById,
-      additionalAgentAvatarUrls,
-      teamAvatarUrls,
+      additionalAgentAvatarUrls: displayedAgentAvatarUrls,
+      teamAvatarUrls: displayedTeamAvatarUrls,
       isBundleExpanded: bundleView === 'bundled' ? isBundleExpanded : undefined,
       onToggleBundleExpanded: bundleView === 'bundled' ? toggleBundleExpanded : undefined,
       t,
@@ -1728,7 +1777,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     handleTicketClick,
     handleTagsChange,
     canUpdateTickets,
-    ticketTagsRef,
+    displayedTicketTagsRef,
+    displayedAgentAvatarUrls,
+    displayedTeamAvatarUrls,
     onQuickViewClient,
     onQuickViewContact,
     id,
@@ -1954,7 +2005,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       entered_by_name: (ticket) => ticket.entered_by_name || t('dashboard.print.emptyValue', '—'),
       latest_activity_at: (ticket) => formatPrintDateTime(ticket.latest_activity_at, formatDate) || t('dashboard.print.emptyValue', '—'),
       tags: (ticket) => {
-        const tags = ticket.ticket_id ? ticketTagsRef.current[ticket.ticket_id] ?? [] : [];
+        const tags = ticket.ticket_id ? displayedTicketTagsRef.current[ticket.ticket_id] ?? [] : [];
         return tags.length > 0
           ? tags.map((tag) => tag.tag_text).join(', ')
           : t('dashboard.print.emptyValue', '—');
@@ -1987,7 +2038,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     categories,
     locale,
     t,
-    ticketTagsRef,
+    displayedTicketTagsRef,
   ]);
   const {
     selectedColumnKeys: selectedTicketPrintColumnKeys,
@@ -2026,10 +2077,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         return;
       }
       mergeSmartSearchRows(hydrated.tickets);
-      ticketTagsRef.current = {
-        ...ticketTagsRef.current,
-        ...hydrated.metadata.ticketTags,
-      };
+      handleSmartSearchRowMetadata(hydrated.metadata);
       const hydratedById = new Map(hydrated.tickets.map((ticket) => [ticket.ticket_id, ticket]));
       const complete = selectedTicketIdsArray
         .map((id) => hydratedById.get(id) ?? rows.find((row) => row.ticket_id === id))
@@ -2050,10 +2098,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       setPrintTickets([]);
       return;
     }
-    ticketTagsRef.current = {
-      ...ticketTagsRef.current,
-      ...result.metadata.ticketTags,
-    };
+    if (smartSearch.active) {
+      handleSmartSearchRowMetadata(result.metadata);
+    } else {
+      ticketTagsRef.current = { ...ticketTagsRef.current, ...result.metadata.ticketTags };
+    }
     const rows = hasSelection
       ? result.tickets.filter((ticket) => Boolean(ticket.ticket_id && selectedTicketIds.has(ticket.ticket_id)))
       : result.tickets;
@@ -2064,6 +2113,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     exportFilters,
     hasSelection,
     mergeSmartSearchRows,
+    handleSmartSearchRowMetadata,
     pageSize,
     selectedTicketIds,
     selectedTicketIdsArray,
