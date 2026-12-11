@@ -968,7 +968,9 @@
         "ticketUnavailable": "Det ärendet är inte längre tillgängligt för dig.",
         "ticketNotCreated": "Ärendet kunde inte skapas.",
         "noTimePermission": "Du har inte behörighet att registrera tid. Ärendet sparades utan tidspost.",
-        "noTimePeriod": "Ingen tidsperiod täcker {{date}}. Ärendet sparades utan tidspost."
+        "noTimePeriod": "Ingen tidsperiod täcker {{date}}. Ärendet sparades utan tidspost.",
+        "timeNotLogged": "Ärendet sparades, men tiden kunde inte registreras.",
+        "notClosed": "Ärendet sparades, men det kunde inte stängas."
       }
     }
   }

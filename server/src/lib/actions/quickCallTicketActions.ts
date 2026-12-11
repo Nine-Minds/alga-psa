@@ -18,7 +18,8 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, resolveUserTimeZone, tenantDb } from '@alga-psa/db';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { normalizeToE164 } from '@alga-psa/telephony/lib/phoneNumbers';
 import { resolveTenantPhoneCountryCode } from '@alga-psa/telephony';
@@ -28,6 +29,12 @@ import {
   updateTicketWithCache,
 } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { saveTimeEntry, fetchOrCreateTimeSheet } from '@alga-psa/scheduling/actions/timeEntryActions';
+import {
+  dateToPlainDate,
+  periodForWorkDate,
+  workDateInTimeZone,
+} from '@alga-psa/scheduling/lib/timeEntryPeriodSelection';
+import { resolveTimeEntryMode, serviceRequiredForTimeEntry } from '@alga-psa/scheduling/lib/timeEntryMode';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 export interface QuickCallClaimResult {
@@ -98,6 +105,9 @@ const failure = (
   messageParams?: Record<string, string | number>,
 ): QuickCallFailure => ({ error, ...(messageKey ? { messageKey } : {}), ...(messageParams ? { messageParams } : {}) });
 
+/** A surface this principal has no business on at all; keyed like every other refusal. */
+const accessDenied = (): QuickCallFailure => failure('Access denied', 'common:errors.auth.accessDenied');
+
 /**
  * A nested action's refusal, with its own translation key carried through: the
  * ticket, time-entry and close paths all key their messages, and this screen
@@ -136,7 +146,7 @@ export const openQuickCallClaim = withAuth(async (
   },
 ): Promise<QuickCallClaimResult> => {
   if (isClientPortalUser(user as any)) {
-    return { success: false, error: 'Forbidden' };
+    return { success: false, ...accessDenied() };
   }
   const { knex } = await createTenantKnex();
   if (!(await hasPermission(user as any, 'ticket', 'create', knex))) {
@@ -266,7 +276,7 @@ export const saveQuickCallTicket = withAuth(async (
   input: QuickCallSaveInput,
 ): Promise<QuickCallSaveResult> => {
   if (isClientPortalUser(user as any)) {
-    return { success: false, error: 'Forbidden' };
+    return { success: false, ...accessDenied() };
   }
   const { knex } = await createTenantKnex();
   const telephony = await import('@alga-psa/telephony');
@@ -415,22 +425,54 @@ export const saveQuickCallTicket = withAuth(async (
 
     // The service the time is booked to: the form resolves the client's (or
     // tenant's) configured default the same way the ticket's time dialog does,
-    // because a commercial time entry without one is refused on save.
-    const serviceId = input.timeServiceId
-      ?? (await resolveTimeEntryService(tenant, input.clientId, startedAt));
+    // because a commercial time entry without one is refused on save. A seat
+    // technician's time is operational and must carry no service at all — the
+    // write core rejects a commercial field on one rather than dropping it.
+    const serviceId = (await timeEntryNeedsService(knex, tenant, (user as any).user_id))
+      ? input.timeServiceId ?? (await resolveTimeEntryService(tenant, input.clientId, startedAt))
+      : null;
 
-    const saved = await saveTimeEntry({
-      work_item_id: ticketId,
-      work_item_type: 'ticket',
-      start_time: startedAt.toISOString(),
-      end_time: endedAt.toISOString(),
-      billable_duration: minutes,
-      notes: notes || input.title,
-      user_id: (user as any).user_id,
-      approval_status: 'DRAFT',
-      ...(serviceId ? { service_id: serviceId } : {}),
-      ...(sheet.sheetId ? { time_sheet_id: sheet.sheetId } : {}),
-    } as any);
+    // `created_at`/`updated_at` are part of the save contract every other
+    // caller passes (the entry dialog, the sheet, the stopwatch); the schema
+    // requires both, and the server — not the browser — owns their values.
+    const stamped = new Date().toISOString();
+    let saved: unknown;
+    try {
+      saved = await saveTimeEntry({
+        work_item_id: ticketId,
+        work_item_type: 'ticket',
+        start_time: startedAt.toISOString(),
+        end_time: endedAt.toISOString(),
+        created_at: stamped,
+        updated_at: stamped,
+        billable_duration: minutes,
+        notes: notes || input.title,
+        user_id: (user as any).user_id,
+        approval_status: 'DRAFT',
+        ...(serviceId ? { service_id: serviceId } : {}),
+        ...(sheet.sheetId ? { time_sheet_id: sheet.sheetId } : {}),
+      } as any);
+    } catch (error) {
+      // The ticket exists and the call is already filed on it. An unexpected
+      // throw must say so — escaping the action would cost the technician the
+      // ticket number and send them round the save again.
+      logger.error('[Telephony] The quick call screen could not log the time', {
+        tenant,
+        ticketId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return {
+        success: false,
+        ...failure(
+          'The ticket was saved, but the time could not be logged.',
+          'msp/core:telephony.quickCall.errors.timeNotLogged',
+        ),
+        ticketId,
+        ticketNumber,
+        completed,
+        failedStep: 'time',
+      };
+    }
     const timeError = actionError(saved);
     if (timeError) {
       return { success: false, ...timeError, ticketId, ticketNumber, completed, failedStep: 'time' };
@@ -441,7 +483,27 @@ export const saveQuickCallTicket = withAuth(async (
   // Step 4 — the close, through the same path (and the same close rules) the
   // ticket screen uses. A refusal leaves an open ticket and says why.
   if (input.closeStatusId) {
-    const closed = await updateTicketWithCache(ticketId, { status_id: input.closeStatusId } as any);
+    let closed: unknown;
+    try {
+      closed = await updateTicketWithCache(ticketId, { status_id: input.closeStatusId } as any);
+    } catch (error) {
+      logger.error('[Telephony] The quick call screen could not close the ticket', {
+        tenant,
+        ticketId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return {
+        success: false,
+        ...failure(
+          'The ticket was saved, but it could not be closed.',
+          'msp/core:telephony.quickCall.errors.notClosed',
+        ),
+        ticketId,
+        ticketNumber,
+        completed,
+        failedStep: 'close',
+      };
+    }
     const closeError = actionError(closed);
     if (closeError) {
       return { success: false, ...closeError, ticketId, ticketNumber, completed, failedStep: 'close' };
@@ -452,18 +514,42 @@ export const saveQuickCallTicket = withAuth(async (
   return { success: true, ticketId, ticketNumber, completed };
 });
 
-/** The technician's own sheet for the call's day, or why there cannot be one. */
+/** A period row's date column as a calendar date, whether pg gave a Date or a string. */
+function periodDate(value: string | Date): string {
+  return value instanceof Date ? dateToPlainDate(value) : String(value).slice(0, 10);
+}
+
+/**
+ * The technician's own sheet for the call's day, or why there cannot be one.
+ *
+ * Two rules decide which sheet, and both have to match the write core or the
+ * entry is refused after the ticket already exists. The day is the technician's
+ * own calendar day (their timezone, not the server's), and periods are
+ * half-open `[start_date, end_date)` — so the day a period ends belongs to the
+ * next one. The query deliberately admits both neighbours at a boundary and
+ * lets the shared rule pick, rather than depending on row order.
+ */
 async function resolveTimeSheet(
   tenant: string,
   user: { user_id: string },
   startedAt: Date,
 ): Promise<{ sheetId: string | null } | { failure: QuickCallFailure }> {
   const { knex } = await createTenantKnex();
-  const workDate = startedAt.toISOString().slice(0, 10);
-  const period = await tenantDb(knex, tenant).table('time_periods')
-    .where('start_date', '<=', workDate)
-    .andWhere('end_date', '>=', workDate)
-    .first('period_id');
+  const timeZone = await resolveUserTimeZone(knex, tenant, user.user_id);
+  const workDate = workDateInTimeZone(startedAt, timeZone);
+  const rows: Array<{ period_id: string; start_date: string | Date; end_date: string | Date }> =
+    await tenantDb(knex, tenant).table('time_periods')
+      .where('start_date', '<=', workDate)
+      .andWhere('end_date', '>=', workDate)
+      .select('period_id', 'start_date', 'end_date');
+  const period = periodForWorkDate(
+    rows.map((row) => ({
+      period_id: row.period_id,
+      start_date: periodDate(row.start_date),
+      end_date: periodDate(row.end_date),
+    })),
+    workDate,
+  );
   if (!period) {
     return {
       failure: failure(
@@ -477,6 +563,16 @@ async function resolveTimeSheet(
   const sheetError = actionError(sheet);
   if (sheetError) return { failure: sheetError };
   return { sheetId: (sheet as { id?: string } | null)?.id ?? null };
+}
+
+/**
+ * Whether this technician's time needs a service. Decided from the principal,
+ * exactly as the quick call screen decides whether to offer the picker: a seat
+ * technician writes operational time, which carries no commercial field.
+ */
+async function timeEntryNeedsService(knex: any, tenant: string, userId: string): Promise<boolean> {
+  const mode = await resolveTimeEntryMode(knex, tenant, userId, new RequestLocalAuthorizationCache());
+  return serviceRequiredForTimeEntry({ participates: mode === 'operational', mode });
 }
 
 /**

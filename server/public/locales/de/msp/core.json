@@ -968,7 +968,9 @@
         "ticketUnavailable": "Dieses Ticket steht Ihnen nicht mehr zur Verfügung.",
         "ticketNotCreated": "Das Ticket konnte nicht erstellt werden.",
         "noTimePermission": "Sie haben keine Berechtigung, Zeit zu erfassen. Das Ticket wurde ohne Zeiteintrag gespeichert.",
-        "noTimePeriod": "Kein Zeitraum umfasst {{date}}. Das Ticket wurde ohne Zeiteintrag gespeichert."
+        "noTimePeriod": "Kein Zeitraum umfasst {{date}}. Das Ticket wurde ohne Zeiteintrag gespeichert.",
+        "timeNotLogged": "Das Ticket wurde gespeichert, die Zeit konnte jedoch nicht erfasst werden.",
+        "notClosed": "Das Ticket wurde gespeichert, konnte aber nicht geschlossen werden."
       }
     }
   }

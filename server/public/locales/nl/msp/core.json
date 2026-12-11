@@ -968,7 +968,9 @@
         "ticketUnavailable": "Dat ticket is niet langer voor u beschikbaar.",
         "ticketNotCreated": "Het ticket kon niet worden gemaakt.",
         "noTimePermission": "U hebt geen rechten om tijd te registreren. Het ticket is zonder tijdregistratie opgeslagen.",
-        "noTimePeriod": "Geen enkele periode dekt {{date}}. Het ticket is zonder tijdregistratie opgeslagen."
+        "noTimePeriod": "Geen enkele periode dekt {{date}}. Het ticket is zonder tijdregistratie opgeslagen.",
+        "timeNotLogged": "Het ticket is opgeslagen, maar de tijd kon niet worden geregistreerd.",
+        "notClosed": "Het ticket is opgeslagen, maar kon niet worden gesloten."
       }
     }
   }

@@ -968,7 +968,9 @@
         "ticketUnavailable": "That ticket is no longer available to you.",
         "ticketNotCreated": "The ticket could not be created.",
         "noTimePermission": "You do not have permission to log time. The ticket was saved without a time entry.",
-        "noTimePeriod": "No time period covers {{date}}. The ticket was saved without a time entry."
+        "noTimePeriod": "No time period covers {{date}}. The ticket was saved without a time entry.",
+        "timeNotLogged": "The ticket was saved, but the time could not be logged.",
+        "notClosed": "The ticket was saved, but it could not be closed."
       }
     }
   }

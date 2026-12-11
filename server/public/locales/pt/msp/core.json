@@ -968,7 +968,9 @@
         "ticketUnavailable": "Esse ticket não está mais disponível para você.",
         "ticketNotCreated": "Não foi possível criar o ticket.",
         "noTimePermission": "Você não tem permissão para registrar tempo. O ticket foi salvo sem lançamento de tempo.",
-        "noTimePeriod": "Nenhum período abrange {{date}}. O ticket foi salvo sem lançamento de tempo."
+        "noTimePeriod": "Nenhum período abrange {{date}}. O ticket foi salvo sem lançamento de tempo.",
+        "timeNotLogged": "O ticket foi salvo, mas não foi possível registrar o tempo.",
+        "notClosed": "O ticket foi salvo, mas não foi possível fechá-lo."
       }
     }
   }

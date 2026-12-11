@@ -968,7 +968,9 @@
         "ticketUnavailable": "To zgłoszenie nie jest już dla Ciebie dostępne.",
         "ticketNotCreated": "Nie udało się utworzyć zgłoszenia.",
         "noTimePermission": "Nie masz uprawnień do rejestrowania czasu. Zgłoszenie zapisano bez wpisu czasu.",
-        "noTimePeriod": "Żaden okres rozliczeniowy nie obejmuje {{date}}. Zgłoszenie zapisano bez wpisu czasu."
+        "noTimePeriod": "Żaden okres rozliczeniowy nie obejmuje {{date}}. Zgłoszenie zapisano bez wpisu czasu.",
+        "timeNotLogged": "Zgłoszenie zapisano, ale nie udało się zarejestrować czasu.",
+        "notClosed": "Zgłoszenie zapisano, ale nie udało się go zamknąć."
       }
     }
   }
