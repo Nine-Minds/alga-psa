@@ -336,7 +336,8 @@
     },
     "address": {
       "title": "Adres firmy",
-      "description": "Wstępnie wypełniony na podstawie danych rozliczeniowych — sprawdź i popraw w razie potrzeby. Ten adres pojawia się na fakturach i wycenach.",
+      "description": "Ten adres pojawia się na fakturach i wycenach.",
+      "prefilledFromBilling": "Część tych wartości została wypełniona na podstawie danych rozliczeniowych. Sprawdź je.",
       "fields": {
         "addressLine1": {
           "label": "Adres wiersz 1",
@@ -556,7 +557,8 @@
         "success": {
           "one": "Pomyślnie zaimportowano 1 tablicę.",
           "other": "Pomyślnie zaimportowano {{count}} tablic."
-        }
+        },
+        "empty": "Wszystkie standardowe tablice zostały już zaimportowane."
       },
       "table": {
         "headers": {
@@ -586,9 +588,11 @@
           "placeholder": "Wybierz tablicę dla importowanych kategorii",
           "help": "Wszystkie importowane kategorie zostaną przypisane do tej tablicy"
         },
-        "parentAutoSelectTitle": "Kategoria nadrzędna zostanie wybrana automatycznie"
+        "parentAutoSelectTitle": "Kategoria nadrzędna zostanie wybrana automatycznie",
+        "empty": "Ta tablica ma już wszystkie standardowe kategorie."
       },
       "errors": {
+        "import": "Nie udało się zaimportować kategorii. Proszę spróbować ponownie.",
         "missingParents": "Nie można importować podkategorii bez ich kategorii nadrzędnych. Wybierz także: {{parents}}",
         "duplicate": "Kategoria już istnieje w tej tablicy",
         "create": "Nie udało się utworzyć kategorii. Spróbuj ponownie.",
@@ -704,7 +708,8 @@
         "success": {
           "one": "Pomyślnie zaimportowano 1 status.",
           "other": "Pomyślnie zaimportowano {{count}} statusów."
-        }
+        },
+        "empty": "Ta tablica ma już wszystkie standardowe statusy."
       },
       "table": {
         "headers": {
@@ -773,7 +778,8 @@
         "success": {
           "one": "Pomyślnie zaimportowano 1 priorytet.",
           "other": "Pomyślnie zaimportowano {{count}} priorytetów."
-        }
+        },
+        "empty": "Wszystkie standardowe priorytety zostały już zaimportowane."
       },
       "table": {
         "headers": {
@@ -799,6 +805,9 @@
       },
       "table": {
         "actions": "Akcje"
+      },
+      "import": {
+        "loading": "Ładowanie dostępnych elementów..."
       }
     },
     "header": {
@@ -914,7 +923,7 @@
     "supportEmail": {
       "label": "E-mail wsparcia",
       "placeholder": "support@twojafirma.pl",
-      "help": "Zapisany jako adres kontaktowy wsparcia — widoczny dla klientów w portalu i używany w e-mailach dotyczących spotkań. Aby automatycznie zamieniać przychodzące e-maile w zgłoszenia, podłącz później skrzynkę w Ustawienia > E-mail."
+      "help": "Zapisany jako adres kontaktowy wsparcia — używany w e-mailach dotyczących spotkań i wyświetlany w panelu „Potrzebujesz pomocy?” w portalu klienta, gdy zaznaczysz go w Ustawienia > Portal klienta > Branding. Aby automatycznie zamieniać przychodzące e-maile w zgłoszenia, podłącz później skrzynkę w Ustawienia > E-mail."
     },
     "finalRequirement": {
       "label": "Wymagane:",

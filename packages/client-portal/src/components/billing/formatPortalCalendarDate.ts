@@ -1,4 +1,7 @@
-export function formatPortalCalendarDate(date: string | { toString(): string } | undefined | null): string {
+export function formatPortalCalendarDate(
+  date: string | { toString(): string } | undefined | null,
+  format: 'display' | 'iso' = 'display',
+): string {
   if (!date) return 'N/A';
   try {
     const raw = date instanceof Date ? date.toISOString() : date.toString();
@@ -13,12 +16,18 @@ export function formatPortalCalendarDate(date: string | { toString(): string } |
       if (value.getUTCFullYear() !== year || value.getUTCMonth() !== month - 1 || value.getUTCDate() !== day) {
         return 'Invalid date';
       }
+      if (format === 'iso') return calendarDate;
       return new Intl.DateTimeFormat('en-US', {
         month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
       }).format(value);
     }
     const value = new Date(raw);
     if (Number.isNaN(value.getTime())) return 'Invalid date';
+    if (format === 'iso') {
+      return [value.getFullYear(), value.getMonth() + 1, value.getDate()]
+        .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
+        .join('-');
+    }
     return new Intl.DateTimeFormat('en-US', {
       month: 'long', day: 'numeric', year: 'numeric',
     }).format(value);

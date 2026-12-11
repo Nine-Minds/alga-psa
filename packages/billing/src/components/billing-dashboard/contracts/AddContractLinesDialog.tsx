@@ -11,7 +11,12 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ClientCadenceCycleUnavailableNotice,
+  useClientCadenceFrequencyIntentMessage,
+} from './ClientCadenceFrequencyNotice';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
+import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
 
 const isReturnedActionError = (value: unknown) =>
@@ -23,6 +28,12 @@ interface AddContractLinesDialogProps {
   contractId: string;
   onAdd: () => Promise<void>;
   currencyCode: string;
+  /** The contract's client, or null when none is assigned; tells a missing cycle apart from a missing client. */
+  clientId?: string | null;
+  /** `clients.billing_cycle` of the contract's client; drives the frequency choice. */
+  clientBillingCycle?: string | null;
+  /** True while the owning client's schedule fetch is still outstanding. */
+  isClientBillingCycleLoading?: boolean;
 }
 
 export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
@@ -31,12 +42,31 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   contractId,
   onAdd,
   currencyCode,
+  clientId = null,
+  clientBillingCycle,
+  isClientBillingCycleLoading = false,
 }) => {
   const { t } = useTranslation('msp/contracts');
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The frequency choice is settled before the first copy, so Add stays
+  // disabled while a client's cycle is still missing. Settled and still
+  // unreadable means the reason has to be on the screen, not just a greyed-out
+  // button.
+  //
+  // A contract with NO client assigned is not that case: there is no schedule
+  // for a preset frequency to diverge from, nothing to decide here, and the copy
+  // keeps the preset's own frequency (`resolveClientCadenceFrequencyIntent`
+  // returns `ok-client-cycle` for a null cycle). Gating on the cycle there would
+  // disable Add for good and blame a billing permission no administrator can
+  // grant, because no client exists to be permitted to.
+  const hasClient = !!clientId;
+  const isClientCycleUnreadable = hasClient && !clientBillingCycle && !isClientBillingCycleLoading;
+  const awaitsClientCycle = hasClient && !clientBillingCycle;
 
   const presetSelection = useContractLinePresetSelection({
+    frequencyApprovalContext: JSON.stringify([contractId, clientBillingCycle]),
     onActionError: setError,
     onLoadError: () => setError(t('addLines.errors.failedToLoadPresets', {
       defaultValue: 'Failed to load contract line presets.',
@@ -59,8 +89,25 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
     }
   }, [isOpen]);
 
+  /** Show what did get committed; a failed refresh must not replace the reported error. */
+  const refreshAfterPartialAdd = async () => {
+    try {
+      await onAdd();
+    } catch (refreshError) {
+      console.error('Error refreshing contract lines after a partial add:', refreshError);
+    }
+  };
+
   const handleAdd = async () => {
-    if (selectedPresetIds.size === 0) return;
+    if (selectedPresetIds.size === 0 || awaitsClientCycle) return;
+
+    // Presets are copied in parallel, each in its own transaction, so a refusal
+    // during the copy would add some and not others. Ask before the first write.
+    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
+    if (divergentBlocker) {
+      setError(`${divergentBlocker.presetName}: ${intentMessage(divergentBlocker.intent)}`);
+      return;
+    }
 
     setIsAdding(true);
     setError(null);
@@ -74,6 +121,10 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
       const expectedError = results.find(isReturnedActionError);
       if (expectedError) {
         setError(getErrorMessage(expectedError));
+        // Each copy is its own transaction, so the ones that succeeded are
+        // already committed. Refresh anyway, or the failure is reported over a
+        // stale list and a retry adds the committed lines a second time.
+        await refreshAfterPartialAdd();
         return;
       }
 
@@ -84,6 +135,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
       setError(t('addLines.errors.failedToAddPresets', {
         defaultValue: 'Failed to add selected presets.',
       }));
+      await refreshAfterPartialAdd();
     } finally {
       setIsAdding(false);
     }
@@ -108,7 +160,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
           <Button
             id="confirm-add-contract-lines"
             onClick={handleAdd}
-            disabled={selectedPresetIds.size === 0 || isAdding}
+            disabled={selectedPresetIds.size === 0 || isAdding || awaitsClientCycle}
           >
             {isAdding
               ? t('addLines.actions.adding', { defaultValue: 'Adding...' })
@@ -126,6 +178,9 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
+          {isClientCycleUnreadable ? (
+            <ClientCadenceCycleUnavailableNotice automationId="add-contract-lines-client-cycle-unavailable" />
+          ) : null}
           <ContractLinePresetPicker
             selection={presetSelection}
             currencyCode={currencyCode}
@@ -140,6 +195,12 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
               }),
               noMatches: t('addLines.empty.noMatches', { defaultValue: 'No presets match your search.' }),
             }}
+          />
+
+          <DivergentPresetFrequencyChoice
+            presetSelection={presetSelection}
+            clientBillingCycle={clientBillingCycle}
+            currencyCode={currencyCode}
           />
 
           {/* Selected count */}

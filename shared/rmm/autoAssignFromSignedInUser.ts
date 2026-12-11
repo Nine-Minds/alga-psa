@@ -5,6 +5,7 @@ import {
   isMissingAssetGroupTable,
   setAssetAssignee,
 } from '../models/assetAssignmentModel';
+import { getOpenAssetCheckout } from '../models/assetCheckoutModel';
 import {
   isRmmContactAssignmentMode,
   matchContactForRmmUser,
@@ -67,8 +68,16 @@ export async function applyRmmSignedInUserAssignment(
     if (!isMissingAssetGroupTable(error)) throw error;
   }
 
-  const open = await getOpenAssetAssignment(trx, args.tenant, args.assetId);
-  if (open && open.source !== 'rmm') {
+  const openCheckout = await getOpenAssetCheckout(trx, args.tenant, args.assetId);
+  const openLegacy = openCheckout
+    ? null
+    : await getOpenAssetAssignment(trx, args.tenant, args.assetId);
+
+  if (openCheckout) {
+    if (openCheckout.source !== 'rmm' || openCheckout.holder_kind !== 'contact') {
+      return { assigned: false, reason: 'manual_assignment' };
+    }
+  } else if (openLegacy && openLegacy.source !== 'rmm') {
     return { assigned: false, reason: 'manual_assignment' };
   }
 
@@ -81,7 +90,11 @@ export async function applyRmmSignedInUserAssignment(
     normalized
   );
   if (!match) return { assigned: false, reason: 'no_match' };
-  if (open && open.contact_name_id === match.contactId) {
+
+  const currentContactId = openCheckout
+    ? (openCheckout.holder_kind === 'contact' ? openCheckout.holder_id : null)
+    : (openLegacy?.contact_name_id ?? null);
+  if (currentContactId === match.contactId) {
     return { assigned: false, reason: 'unchanged', contactId: match.contactId };
   }
 

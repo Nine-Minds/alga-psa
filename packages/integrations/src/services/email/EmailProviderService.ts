@@ -9,6 +9,7 @@ import { EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.i
 import { MicrosoftGraphAdapter } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import { buildMicrosoftEmailProviderConfig } from '@alga-psa/shared/services/email/microsoftEmailProviderConfig';
 import { EmailWebhookMaintenanceService } from '@alga-psa/shared/services/email/EmailWebhookMaintenanceService';
+import { getNonPublicWebhookUrlReason } from '@alga-psa/shared/services/email/webhookBaseUrl';
 import {
   EmailProviderLifecycleService,
   type InboundPauseReason,
@@ -88,7 +89,7 @@ export class EmailProviderService {
    * Uses dynamic URL resolution that checks ngrok file in development mode
    */
   private generateWebhookUrl(path: string): string {
-    const baseUrl = getWebhookBaseUrl();
+    const baseUrl = getWebhookBaseUrl(undefined, 'https://algapsa.com');
     return `${baseUrl}${path}`;
   }
 
@@ -439,8 +440,23 @@ export class EmailProviderService {
       console.log(`🔗 Initializing webhook for provider: ${provider.name}`);
 
       if (provider.provider_type === 'microsoft') {
-        const adapter = new MicrosoftGraphAdapter(await buildMicrosoftEmailProviderConfig(provider));
         const webhookUrl = this.generateWebhookUrl('/api/email/webhooks/microsoft');
+        const nonPublicReason = getNonPublicWebhookUrlReason(webhookUrl);
+        if (nonPublicReason) {
+          await new EmailWebhookMaintenanceService().usePollingDelivery({
+            providerId,
+            tenant,
+            reason: nonPublicReason,
+          });
+          console.info('[EmailProviderService] Webhook URL is not publicly reachable; using polling delivery', {
+            tenant,
+            providerId,
+            reason: nonPublicReason,
+          });
+          return;
+        }
+
+        const adapter = new MicrosoftGraphAdapter(await buildMicrosoftEmailProviderConfig(provider));
         const result = await adapter.initializeWebhook(webhookUrl);
         
         if (!result.success) {

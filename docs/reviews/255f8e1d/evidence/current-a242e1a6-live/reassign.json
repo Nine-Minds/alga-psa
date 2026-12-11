@@ -1,0 +1,12 @@
+{
+  "before": {
+    "assigned_to": "340aa261-3f33-5eb2-8e56-36dfb1e4a02e",
+    "reference_id": "feafdce2-2138-5db6-853a-9129996f11c0"
+  },
+  "after": {
+    "assigned_to": "395c61f9-6cb1-52df-944d-5829636e2136",
+    "reference_id": "feafdce2-2138-5db6-853a-9129996f11c0"
+  },
+  "visible": "395c61f9-6cb1-52df-944d-5829636e2136",
+  "redacted": "340aa261-3f33-5eb2-8e56-36dfb1e4a02e"
+}

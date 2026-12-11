@@ -4,8 +4,13 @@ import { Star } from 'lucide-react';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
+import {
+  DEFAULT_RATING_LABELS,
+  ratingEmoji,
+  type RatingType,
+} from '@alga-psa/ui/form-fields/ratingMarks';
 
-export type RatingType = 'stars' | 'numbers' | 'emojis';
+export type { RatingType };
 
 interface RatingDisplayProps {
   rating: number;
@@ -14,19 +19,6 @@ interface RatingDisplayProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
-
-const EMOJI_MAP: Record<number, string> = {
-  1: '😞', // Very dissatisfied
-  2: '😕', // Dissatisfied
-  3: '😐', // Neutral
-  4: '🙂', // Satisfied
-  5: '😀', // Very satisfied
-  6: '😃', // Extra level for 10-scale
-  7: '😄',
-  8: '😁',
-  9: '😍',
-  10: '🤩',
-};
 
 const SIZE_CLASSES = {
   sm: 'text-base',
@@ -66,26 +58,9 @@ export function RatingDisplay({ rating, type, scale, size = 'md', className }: R
   }
 
   if (type === 'emojis') {
-    // Map rating relative to scale, not absolutely
-    // For scale 3: 1→😞, 2→😐, 3→😀
-    // For scale 5: 1→😞, 2→😕, 3→😐, 4→🙂, 5→😀
-    // For scale 10: direct 1:1 mapping
-    let emojiIndex: number;
-    if (scale === 10) {
-      emojiIndex = rating;
-    } else if (scale === 5) {
-      emojiIndex = rating;
-    } else if (scale === 3) {
-      // Map 1→1 (😞), 2→3 (😐), 3→5 (😀)
-      emojiIndex = rating === 1 ? 1 : rating === 2 ? 3 : 5;
-    } else {
-      // Fallback: linear interpolation for any other scale
-      // Map from [1, scale] to [1, 10]
-      emojiIndex = Math.round(1 + ((rating - 1) * 9) / (scale - 1));
-      emojiIndex = Math.max(1, Math.min(10, emojiIndex)); // Clamp to valid range
-    }
-    const emoji = EMOJI_MAP[emojiIndex] ?? '😐';
-    return <span className={cn(SIZE_CLASSES[size], className)}>{emoji}</span>;
+    return (
+      <span className={cn(SIZE_CLASSES[size], className)}>{ratingEmoji(rating, scale)}</span>
+    );
   }
 
   // numbers (default)
@@ -190,34 +165,7 @@ export function getDefaultRatingLabels(
 ): Record<string, string> {
   void type;
 
-  const defaults: Record<number, Record<string, string>> = {
-    3: {
-      '1': 'Poor',
-      '2': 'Good',
-      '3': 'Excellent',
-    },
-    5: {
-      '1': 'Very Poor',
-      '2': 'Poor',
-      '3': 'Average',
-      '4': 'Good',
-      '5': 'Excellent',
-    },
-    10: {
-      '1': 'Terrible',
-      '2': 'Very Poor',
-      '3': 'Poor',
-      '4': 'Below Average',
-      '5': 'Average',
-      '6': 'Above Average',
-      '7': 'Good',
-      '8': 'Very Good',
-      '9': 'Excellent',
-      '10': 'Perfect',
-    },
-  };
-
-  const labels = defaults[scale] ?? {};
+  const labels = DEFAULT_RATING_LABELS[scale] ?? {};
   if (!t) {
     return labels;
   }

@@ -1,0 +1,29 @@
+{
+  "@odata.context": "https://api.mspmanager.com/odata/$metadata#Locations",
+  "value": [
+    {
+      "LocationId": "a1111111-1111-4111-8111-111111111111",
+      "CustomerId": "11111111-1111-4111-8111-111111111111",
+      "LocationName": "Main Surgery",
+      "Address1": "100 Example Way",
+      "Address2": "Suite 4",
+      "City": "Springfield",
+      "State": "IL",
+      "Zip": "62701",
+      "Country": "US",
+      "PhoneMain": "+1-555-0101"
+    },
+    {
+      "LocationId": "a2222222-2222-4222-8222-222222222222",
+      "CustomerId": "22222222-2222-4222-8222-222222222222",
+      "LocationName": "Depot",
+      "Address1": "9 Example Dock Road",
+      "Address2": null,
+      "City": "Rivertown",
+      "State": "OH",
+      "Zip": "44101",
+      "Country": "US",
+      "PhoneMain": null
+    }
+  ]
+}

@@ -39,6 +39,9 @@ vi.mock('../lib/getCurrentUser', () => ({ getCurrentUser: async () => null }));
 // The action imports the package index (next-auth); only verifyToken is needed from it.
 vi.mock('@alga-psa/auth', () => ({ PasswordResetService: { verifyToken: (...a: unknown[]) => verifyMock(...a) } }));
 vi.mock('../actions/useRegister', () => ({ recoverPassword: vi.fn() }));
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => trx }));
+vi.mock('../lib/passwordLoginGate', () => ({ isPasswordResetPermitted: async () => true }));
+vi.mock('../lib/tokenizer', () => ({ getInfoFromToken: async () => ({ errorType: 'invalid', userInfo: null }) }));
 
 import { PasswordResetService } from './PasswordResetService';
 
@@ -75,17 +78,19 @@ describe('T013: PasswordResetService refuses non-interactive targets', () => {
     expect(result.user).toBeUndefined();
   });
 
-  it('completePasswordReset refuses a verified token whose user is a service user and never updates the password', async () => {
-    verifyMock.mockResolvedValue({
-      valid: true,
-      tenant: 't1',
-      user: { user_id: 'u1', username: 'svc', email: 'svc@example.test', first_name: 'S', last_name: 'P', user_type: 'service' },
-      token: { token_id: 'tok' },
-    } as never);
+  it('completePasswordReset refuses a live token whose user is a service user and never updates the password', async () => {
+    const token = 'a'.repeat(64);
+    state.tokenRow = {
+      tenant: 't1', token_id: 'tok', user_id: 'u1', token_hash: 'x', email: 'svc@example.test', user_type: 'internal',
+      expires_at: 'later', created_at: 'earlier', used_at: null,
+      metadata: { password_fingerprint: PasswordResetService.passwordFingerprint('h') },
+    };
+    state.userRow = { user_id: 'u1', email: 'svc@example.test', user_type: 'service', is_inactive: false, hashed_password: 'h' };
     const { completePasswordReset } = await import('../actions/auth-actions/passwordResetActions');
-    const result = await completePasswordReset('plain', 'New-Password-1!');
+    const result = await completePasswordReset(token, 'New-Password-1!');
     expect(result.success).toBe(false);
     expect(result.error).toBe('Invalid token');
     expect(state.writes.filter((w) => w.startsWith('users:'))).toEqual([]);
+    expect(state.writes.filter((w) => w === 'password_reset_tokens:update')).toEqual([]);
   });
 });

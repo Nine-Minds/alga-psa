@@ -4,14 +4,14 @@ import User from '@alga-psa/db/models/user';
 import {
   DeletionValidationResult,
   IUser,
-  IUserRole,
   isClientUserType,
   isInteractiveUserType,
   isLicensedUserType,
+  isManagedRoleOwnershipError,
   isMspPrincipalUserType,
 } from '@alga-psa/types';
 import { revalidatePath } from 'next/cache';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { assertClientPortalContactAvailable, lockClientPortalMutations, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorError, isUserRoleFloorRejected, recordTicketAssigneeChange, resolveInitialPortalRoleId, setUserRoles, tenantDb, UserRoleFloorError, type UserRoleFloorViolation } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { withAdminTransaction, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -26,12 +26,14 @@ import { hasPermission, throwPermissionError } from '@alga-psa/user-composition/
 import { getUserRoles } from '@alga-psa/user-composition/actions/userQueryActions';
 import logger from '@alga-psa/core/logger';
 import { validateStorableTimeZone } from '@alga-psa/core/timeZones';
-import { assertInternalUserSeatsWithinLimit, checkInternalUserLicenseLimit, isInternalUserLicenseLimitRejected } from '../../lib/internalUserLicenseGuard';
+import { assertCoManagedSeatCapacity, CoManagedAdmissionError } from '@alga-psa/licensing';
+import { admitInternalUserSeat, assertInternalUserSeatsWithinLimit, isInternalUserLicenseLimitRejected, lockInternalUserSeats, type InternalUserLicenseLimitResult, type InternalUserLicenseLimitCode } from '../../lib/internalUserLicenseGuard';
 import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { prepareTicketResourceReassignment } from "@alga-psa/db/reassignTicketResources";
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import {
   sanitizeUserForResponse,
   USER_RESPONSE_FIELD_NAMES,
@@ -44,6 +46,13 @@ interface ActionResult {
   success: boolean;
   message?: string;
   error?: string;
+}
+
+/** The i18n key each role-floor refusal reports; see assertUserRoleFloor. */
+function userRoleFloorMessageKey(violation: UserRoleFloorViolation): string {
+  return violation === 'last_msp_admin'
+    ? 'msp/settings:errors.roles.lastMspAdmin'
+    : 'msp/settings:errors.roles.lastRole';
 }
 
 /**
@@ -62,8 +71,8 @@ export type AddUserErrorCode =
   | 'ROLE_MSP_NOT_ALLOWED_FOR_CLIENT'
   | 'ROLE_CLIENT_NOT_ALLOWED_FOR_MSP'
   | 'EMAIL_ALREADY_EXISTS'
-  | 'LICENSE_LIMIT_REACHED'
-  | 'SOLO_PLAN_LIMIT'
+  | InternalUserLicenseLimitCode
+  | CoManagedAdmissionError['code']
   | 'PERMISSION_DENIED'
   | 'USER_CREATE_FAILED';
 
@@ -72,20 +81,21 @@ type AddUserResult =
   | { success: false; code: AddUserErrorCode; error: string };
 
 export type UpdateUserErrorCode =
+  | 'LAST_MSP_ADMIN'
   | 'EMAIL_ALREADY_EXISTS'
   | 'REPORTS_TO_SELF'
   | 'REPORTS_TO_CYCLE'
   | 'SCIM_MANAGED_INACTIVE'
   | 'INVALID_TIMEZONE'
   | 'INVALID_ACTIVE_STATE'
-  | 'LICENSE_LIMIT_REACHED'
-  | 'SOLO_PLAN_LIMIT'
+  | InternalUserLicenseLimitCode
+  | CoManagedAdmissionError['code']
   | 'PERMISSION_DENIED'
   | 'USER_UPDATE_FAILED';
 
 export type UpdateUserResult =
   | { success: true; user: SafeApiUser | null }
-  | { success: false; code: UpdateUserErrorCode; error: string };
+  | ({ success: false; code: UpdateUserErrorCode; error: string } & ActionResultMessageKey);
 
 export type OpenWorkDisposition =
   | { action: "reassign"; assigneeId: string }
@@ -104,11 +114,11 @@ export interface UserOpenWorkCounts {
 
 export type DeactivateUserWithDispositionResult =
   | { success: true; user: SafeApiUser | null }
-  | {
+  | ({
       success: false;
       code: "PERMISSION_DENIED" | "DEACTIVATION_FAILED";
       error: string;
-    };
+    } & ActionResultMessageKey);
 
 export type RegisterClientUserErrorCode =
   | 'CONTACT_NOT_FOUND'
@@ -549,6 +559,7 @@ export const addUser = withAuth(async (
         return { success: false, code: 'USER_CREATE_FAILED', error: 'Invalid user type' };
       }
       const newUserType: 'internal' | 'client' = requestedUserType;
+      await lockClientPortalMutations(trx, tenant);
 
       if (!userData.roleId) {
         return { success: false, code: 'ROLE_REQUIRED', error: 'Role is required' };
@@ -593,16 +604,17 @@ export const addUser = withAuth(async (
         };
       }
 
-      // Seat limits for MSP (internal) users: the shared guard takes the
-      // per-tenant seat lock, held until this transaction ends, so the check
-      // and the insert below are serialized against every other seat consumer.
+      // Admit the seat for MSP (internal) users: co-managed allocation gate or
+      // the ordinary/solo/appliance limit, in the same transaction as the insert.
+      let admission: InternalUserLicenseLimitResult | null = null;
       if (isLicensedUserType(newUserType)) {
-        const licenseCheck = await checkInternalUserLicenseLimit(trx, tenant);
-        if (isInternalUserLicenseLimitRejected(licenseCheck)) {
-          return { success: false, code: licenseCheck.code, error: licenseCheck.error };
+        admission = await admitInternalUserSeat(trx, tenant, { email: userData.email, kind: 'user' });
+        if (isInternalUserLicenseLimitRejected(admission)) {
+          return { success: false, code: admission.code, error: admission.error };
         }
       }
 
+      await assertClientPortalContactAvailable(trx, tenant, newUserType, userData.contactId);
       const [newUser] = await tenantDb(trx, tenant).table('users')
         .insert({
           first_name: userData.firstName,
@@ -618,14 +630,13 @@ export const addUser = withAuth(async (
         }).returning(USER_RESPONSE_FIELD_NAMES);
 
       if (isLicensedUserType(newUserType)) {
-        await assertInternalUserSeatsWithinLimit(trx, tenant);
+        await assertInternalUserSeatsWithinLimit(trx, tenant, admission);
       }
 
-      await tenantDb(trx, tenant).table('user_roles').insert({
-        user_id: newUser.user_id,
-        role_id: userData.roleId,
-        tenant: tenant || undefined
-      });
+      // For a client-portal user the role decides contacts.is_client_admin from
+      // here on; the flag the contact carried was only the invitation pre-seed.
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await addUserRoles(trx, tenant, newUser.user_id, [userData.roleId]);
 
       // Mark that the user hasn't reset their initial password
       await UserPreferences.upsert(trx, {
@@ -662,6 +673,9 @@ export const addUser = withAuth(async (
     return result;
   } catch (error: unknown) {
     logger.error('Error adding user:', error);
+    if (error instanceof CoManagedAdmissionError) {
+      return { success: false, code: error.code, error: error.message };
+    }
     const message = getErrorMessage(error);
     if (message.startsWith('Permission denied:')) {
       return { success: false, code: 'PERMISSION_DENIED', error: message };
@@ -748,6 +762,13 @@ export const deleteUser = withAuth(async (
       const actorId = user.user_id;
       const tenantScopedTable = (table: string) => tenantDb(trx, tenantId).table(table);
 
+      // Deleting the last active MSP admin would leave the tenant unrepairable.
+      // Runs in the deletion transaction, so the refusal rolls the delete back.
+      const floor = await assertUserRoleFloor(trx, tenantId, { kind: 'delete_user', userId });
+      if (isUserRoleFloorRejected(floor)) {
+        throw new UserRoleFloorError(floor.message, floor.violation);
+      }
+
       // Citus does not enforce ON DELETE SET NULL / CASCADE on distributed
       // tables, so every FK pointing at users(tenant, user_id) must be
       // cleared explicitly here regardless of what the migration declared.
@@ -778,6 +799,7 @@ export const deleteUser = withAuth(async (
         ['project_tasks', 'assigned_to'],
         ['projects', 'assigned_to'],
         ['quote_activities', 'performed_by'],
+        ['quote_decisions', 'actor_user_id'],
         ['quote_document_template_assignments', 'created_by'],
         ['quote_items', 'created_by'],
         ['quote_items', 'updated_by'],
@@ -964,6 +986,17 @@ export const deleteUser = withAuth(async (
   } catch (error) {
     logger.error('Error deleting user:', error);
     const message = getErrorMessage(error);
+    // Same shape (and un-localized `message`) as the other deleteUser refusals.
+    if (isUserRoleFloorError(error)) {
+      return {
+        success: false,
+        canDelete: false,
+        code: 'VALIDATION_FAILED',
+        message: error.message,
+        dependencies: [],
+        alternatives: []
+      };
+    }
     if (message.startsWith('Permission denied:')) {
       return {
         success: false,
@@ -1012,6 +1045,12 @@ export const updateUser = withAuth(async (
       } else if (!await hasPermission(currentUser, 'user', 'update', trx)) {
         throwPermissionError('update user');
       }
+
+      await lockClientPortalMutations(trx, tenant);
+      // Match API creation/update: role-floor lock before seat state, then rows.
+      // Identity changes can affect reservation association; serialize them
+      // with invitation send/accept and allocation admission.
+      if (userData.email !== undefined) await lockInternalUserSeats(trx, tenant);
 
       // Client-portal callers may only manage client users of their own
       // company (self-profile updates above are unaffected). Email changes by
@@ -1064,6 +1103,16 @@ export const updateUser = withAuth(async (
 
       // If user is being deactivated, clear default_assigned_to on boards
       if (userData.is_inactive === true) {
+        const floor = await assertUserRoleFloor(trx, tenant, { kind: 'deactivate_user', userId });
+        if (isUserRoleFloorRejected(floor)) {
+          return {
+            success: false,
+            code: 'LAST_MSP_ADMIN',
+            error: floor.message,
+            messageKey: userRoleFloorMessageKey(floor.violation),
+          };
+        }
+
         await tenantDb(trx, tenant).table('boards')
           .where({ default_assigned_to: userId })
           .update({ default_assigned_to: null });
@@ -1098,7 +1147,7 @@ export const updateUser = withAuth(async (
       const existing = (userData.email || timezoneProvided || 'is_inactive' in userData)
         ? await tenantDb(trx, tenant).table('users')
             .where({ user_id: userId })
-            .select('email', 'user_type', 'timezone', 'is_inactive')
+            .select('email', 'user_type', 'timezone', 'is_inactive', 'user_id')
             .first()
         : undefined;
 
@@ -1152,6 +1201,7 @@ export const updateUser = withAuth(async (
         };
       }
 
+      let licenseCheck: InternalUserLicenseLimitResult | null = null;
       // Moving an internal user from inactive to active occupies a seat, so it
       // is admitted like a new user. Only that transition is checked: an
       // unrelated edit by an already-active user must not be refused at the limit.
@@ -1160,19 +1210,27 @@ export const updateUser = withAuth(async (
         && existing.is_inactive === true
         && userData.is_inactive === false
       ) {
-        const licenseCheck = await checkInternalUserLicenseLimit(trx, tenant);
+        licenseCheck = await admitInternalUserSeat(trx, tenant, {
+          email: existing.email,
+          kind: 'user',
+          existingUserId: userId,
+        });
         if (isInternalUserLicenseLimitRejected(licenseCheck)) {
           return { success: false, code: licenseCheck.code, error: licenseCheck.error };
         }
       }
 
       await User.update(trx, userId, normalizedUserData);
+      if (existing?.user_type === 'internal' && existing.is_inactive === false &&
+          normalizedUserData.email !== undefined && normalizedUserData.email !== existing.email) {
+        await assertCoManagedSeatCapacity(trx, tenant);
+      }
       if (
         existing?.user_type === 'internal'
         && existing.is_inactive === true
         && userData.is_inactive === false
       ) {
-        await assertInternalUserSeatsWithinLimit(trx, tenant);
+        await assertInternalUserSeatsWithinLimit(trx, tenant, licenseCheck);
       }
       const updatedUser = await getSafeUserWithRoles(trx, userId, tenant);
       return { success: true, user: updatedUser };
@@ -1202,6 +1260,9 @@ export const updateUser = withAuth(async (
     return result;
   } catch (error) {
     logger.error(`Failed to update user with id ${userId}:`, error);
+    if (error instanceof CoManagedAdmissionError) {
+      return { success: false, code: error.code, error: error.message };
+    }
     const message = getErrorMessage(error);
     if (message.startsWith('Permission denied:')) {
       return { success: false, code: 'PERMISSION_DENIED', error: message };
@@ -1325,6 +1386,19 @@ export const deactivateUserWithDisposition = withAuth(
 
           await assertInteractiveUserTarget(tenant, trx, userId);
 
+          const floor = await assertUserRoleFloor(trx, tenant, {
+            kind: "deactivate_user",
+            userId,
+          });
+          if (isUserRoleFloorRejected(floor)) {
+            return {
+              success: false as const,
+              code: "DEACTIVATION_FAILED" as const,
+              error: floor.message,
+              messageKey: userRoleFloorMessageKey(floor.violation),
+            };
+          }
+
           for (const bucket of [
             disposition.tickets,
             disposition.projectTasks,
@@ -1438,6 +1512,9 @@ export const deactivateUserWithDisposition = withAuth(
               .where({ ticket_id: ticket.ticket_id })
               .update(update);
             await finalizeResources();
+            await dropTicketTeamOnUnassignment(trx, tenant, currentUser.user_id, ticket.ticket_id, userId, nextAssignee);
+            // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+            await recordTicketAssigneeChange(trx, tenant, ticket.ticket_id);
           }
 
           for (const task of openTasks) {
@@ -1494,6 +1571,10 @@ export const deactivateUserWithDisposition = withAuth(
         },
       );
 
+      if (result.success === false) {
+        return result;
+      }
+
       revalidatePath("/settings");
       const occurredAt = new Date().toISOString();
       try {
@@ -1546,31 +1627,41 @@ export const updateUserRoles = withAuth(async (
   { tenant },
   userId: string,
   roleIds: string[]
-): Promise<void | ActionResult> => {
+): Promise<void | (ActionResult & ActionResultMessageKey)> => {
   try {
     const {knex: db} = await createTenantKnex();
 
-    await withTransaction(db, async (trx: Knex.Transaction) => {
+    const floorRejection = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!await hasPermission(currentUser, 'user', 'update', trx)) {
         throwPermissionError('update user roles');
       }
       await assertInteractiveUserTarget(tenant, trx, userId);
 
-      // Delete existing roles
-      await tenantDb(trx, tenant).table('user_roles')
-        .where({ user_id: userId })
-        .del();
-
-      // Insert new roles
-      if (roleIds.length > 0) {
-        const userRoles = roleIds.map((roleId):IUserRole => ({
-          user_id: userId,
-          role_id: roleId,
-          tenant: tenant || undefined
-        }));
-        await tenantDb(trx, tenant).table('user_roles').insert(userRoles);
+      // The final role set decides: swapping Admin for another role on the last
+      // admin is refused, a swap that keeps Admin is not.
+      const floor = await assertUserRoleFloor(trx, tenant, { kind: 'set_roles', userId, roleIds });
+      if (isUserRoleFloorRejected(floor)) {
+        return {
+          success: false,
+          error: floor.message,
+          messageKey: userRoleFloorMessageKey(floor.violation),
+        } satisfies ActionResult & ActionResultMessageKey;
       }
+
+      // A live seat technician holds the seat role and no other.
+      await assertSeatTechnicianWrite(trx, tenant, [userId], { roleIds });
+
+      // Replace the role set. The shared write re-derives
+      // contacts.is_client_admin from it in this transaction (client users only).
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await setUserRoles(trx, tenant, userId, roleIds);
+
+      return null;
     });
+
+    if (floorRejection) {
+      return floorRejection;
+    }
 
     const occurredAt = new Date().toISOString();
     await publishNonCatalogWorkflowEvent({
@@ -1594,6 +1685,10 @@ export const updateUserRoles = withAuth(async (
     }
     if (message === 'User not found') {
       return { success: false, error: 'User not found' };
+    }
+    // LEVERAGE: pattern managed-role-error-mapping — same mapping as auth policyActions and users roleActions
+    if (isSeatTechnicianGuardError(error) || isManagedRoleOwnershipError(error)) {
+      return { success: false, error: error.message };
     }
     const dbError = error as { code?: string; column?: string };
     if (dbError?.code === '22P02' || dbError?.code === '23503') {
@@ -1716,6 +1811,7 @@ export const registerClientUser = withAuth(async (
       const hashedPassword = await hashPassword(password);
       logger.debug('Password hashed successfully');
 
+      await assertClientPortalContactAvailable(trx, contact.tenant, 'client', contact.contact_name_id);
       const [newUser] = await tenantDb(trx, contact.tenant).table('users')
         .insert({
           email: email.toLowerCase(),
@@ -1731,25 +1827,15 @@ export const registerClientUser = withAuth(async (
         })
         .returning(['user_id']);
 
-      // Get the default client portal user role (must exist via migrations)
-      const clientRole = await tenantDb(trx, contact.tenant).table('roles')
-        .where({
-          client: true,
-          msp: false
-        })
-        .whereRaw('LOWER(role_name) = ?', ['user'])
-        .first();
+      // Registration assigns User; the assigned role replaces the invitation pre-seed.
+      const roleId = await resolveInitialPortalRoleId(trx, contact.tenant, null);
 
-      if (!clientRole) {
+      if (!roleId) {
         throw new Error('Client portal User role not found for tenant');
       }
 
-      // Assign the role to the user
-      await tenantDb(trx, contact.tenant).table('user_roles').insert({
-        user_id: newUser.user_id,
-        role_id: clientRole.role_id,
-        tenant: contact.tenant
-      });
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await addUserRoles(trx, contact.tenant, newUser.user_id, [roleId]);
 
       return { success: true };
     });
@@ -1972,16 +2058,14 @@ export const uploadUserAvatar = withAuth(async (
 
     // Permission Check: User can update their own avatar OR have user update permission
     const isOwnAvatar = currentUser.user_id === userId;
-    const isAdmin = currentUser.roles.some(role => role.role_name.toLowerCase() === 'admin');
-
     // Always allow users to update their own avatar, regardless of permissions
     if (isOwnAvatar) {
         console.log(`[uploadUserAvatar] User ${currentUser.user_id} updating their own avatar`);
-    } else if (isAdmin) {
-        console.log(`[uploadUserAvatar] Admin user ${currentUser.user_id} updating avatar for user ${userId}`);
     } else {
-        // Check permission within tenant context
-        const hasUpdatePermission = await hasPermission(currentUser, 'user', 'update', knex);
+        // Portal and MSP roles may share display names such as "Admin". Only
+        // MSP principals may use the MSP user:update permission here.
+        const hasUpdatePermission = isMspPrincipalUserType(currentUser.user_type)
+          && await hasPermission(currentUser, 'user', 'update', knex);
         if (hasUpdatePermission) {
             console.log(`[uploadUserAvatar] User ${currentUser.user_id} with update permission updating avatar for user ${userId}`);
         } else {
@@ -2069,16 +2153,17 @@ export const deleteUserAvatar = withAuth(async (
 
     // Permission Check: User can delete their own avatar OR have user update permission
     const isOwnAvatar = currentUser.user_id === userId;
-    const isAdmin = currentUser.roles.some(role => role.role_name.toLowerCase() === 'admin');
-
     // Always allow users to delete their own avatar, regardless of permissions
     if (isOwnAvatar) {
         console.log(`[deleteUserAvatar] User ${currentUser.user_id} deleting their own avatar`);
-    } else if (isAdmin || await hasPermission(currentUser, 'user', 'update', knex)) {
-        console.log(`[deleteUserAvatar] User ${currentUser.user_id} with admin/update permission deleting avatar for user ${userId}`);
     } else {
-        console.log(`[deleteUserAvatar] Permission denied: User ${currentUser.user_id} trying to delete avatar for user ${userId}`);
-        return { success: false, error: 'Permission denied: You can only delete your own avatar.' };
+        const hasUpdatePermission = isMspPrincipalUserType(currentUser.user_type)
+          && await hasPermission(currentUser, 'user', 'update', knex);
+        if (!hasUpdatePermission) {
+          console.log(`[deleteUserAvatar] Permission denied: User ${currentUser.user_id} trying to delete avatar for user ${userId}`);
+          return { success: false, error: 'Permission denied: You can only delete your own avatar.' };
+        }
+        console.log(`[deleteUserAvatar] User ${currentUser.user_id} with update permission deleting avatar for user ${userId}`);
     }
 
     // Call the generic service function - tenant context already set by withAuth

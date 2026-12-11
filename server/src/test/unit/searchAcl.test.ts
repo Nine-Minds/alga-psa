@@ -1,78 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { aclPredicateSql, verifyResultVisibility } from '@alga-psa/search/acl';
+import { aclPredicateSql, STRICT_CLIENT_SCOPE_OBJECT_TYPES, verifyResultVisibility } from '@alga-psa/search/acl';
 
-const authzState = vi.hoisted(() => ({
-  bundleRules: [{
-    id: 'rule-selected-client',
-    resource: 'ticket',
-    action: 'read',
-    templateKey: 'selected_clients',
-    selectedClientIds: ['client-1'],
-  }],
-}));
-
-vi.mock('@alga-psa/db', () => ({
-  tenantDb: (conn: any, tenant: string) => ({
-    table: (table: string) => {
-      const query = conn(table);
-      const alias = table.match(/\bas\s+(\w+)$/)?.[1] ?? table;
-      query.where?.(`${alias}.tenant`, tenant);
-      return query;
-    },
-    tenantJoin: (query: unknown) => query,
-  }),
-}));
-
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => authzState.bundleRules,
-}));
-
-vi.mock('@alga-psa/tickets/lib/clientPortalVisibility.server', () => ({
-  getClientContactVisibilityContext: async (_trx: unknown, _tenant: string, contactId: string) => ({
-    effectiveTicketScope: 'client',
-    ticketScope: 'client',
-    contactId,
-    clientId: 'client-1',
-    visibleBoardIds: null,
-    isClientAdmin: false,
-    visibilityGroupId: null,
-  }),
-}));
-
-const authIdentity = (userType: 'internal' | 'client' = 'internal') => ({
-  user_id: 'user-1',
-  user_type: userType,
-  tenant: 'tenant-1',
-  clientId: userType === 'client' ? 'client-1' : undefined,
-  contact_id: userType === 'client' ? 'contact-1' : undefined,
-  roles: [{ role_id: 'role-1' }],
-} as any);
-
-const authorizedTicketRow = (clientId = 'client-1') => ({
-  ticket_id: 'ticket-1',
-  assigned_to: null,
-  entered_by: null,
-  client_id: clientId,
-  board_id: 'board-1',
-  assigned_team_id: null,
-  contact_name_id: 'contact-1',
-  billing_profile_id: null,
-  attributes: {},
-});
-
-function emptyQuery() {
-  const query: any = {
-    select: () => query,
-    where: () => query,
-    whereNull: () => query,
-    first: () => query,
-    andWhere: () => query,
-    then: (resolve: (value: unknown[]) => unknown, reject: (reason?: unknown) => unknown) =>
-      Promise.resolve([]).then(resolve, reject),
-  };
-  return query;
-}
+import { ownershipQuery, withClientPaths } from '../helpers/clientOwnershipKnex';
 
 describe('search ACL SQL predicate', () => {
   it('T105 filters required_permission through the user permission set', () => {
@@ -144,8 +74,28 @@ describe('search ACL SQL predicate', () => {
       clientAccess: { mode: 'scoped', clientIds },
     });
 
-    expect(fragment.sql).toContain('(client_scope_id IS NULL OR client_scope_id = ANY(?::uuid[]))');
-    expect(fragment.bindings[5]).toEqual(clientIds);
+    expect(fragment.sql).toContain('client_scope_id = ANY(?::uuid[])');
+    expect(fragment.bindings[6]).toEqual(clientIds);
+  });
+
+  it('T111c scoped principals do not get NULL-scope admission for strict-scope (client-owned) types', () => {
+    const clientIds = ['10000000-0000-0000-0000-000000000001'];
+    const fragment = aclPredicateSql({
+      userId: '00000000-0000-0000-0000-000000000001',
+      permissions: ['ticket:read'],
+      clientAccess: { mode: 'scoped', clientIds },
+    });
+
+    expect(fragment.sql).toContain(
+      '((client_scope_id IS NULL AND NOT (object_type = ANY(?::text[]))) OR client_scope_id = ANY(?::uuid[]))',
+    );
+    expect(fragment.bindings[5]).toEqual([...STRICT_CLIENT_SCOPE_OBJECT_TYPES]);
+    // Tickets and their comments, and every type indexed from the manifest's client declarations:
+    // a NULL scope on any of them is an unknown owner, not tenant-wide.
+    expect([...fragment.bindings[5] as string[]].sort()).toEqual(
+      ['client', 'contact', 'document', 'interaction', 'ticket', 'ticket_comment', 'time_entry'],
+    );
+    expect(fragment.bindings[6]).toEqual(clientIds);
   });
 
   it('T111b bypasses the client_scope_id predicate for unrestricted (mode: all) principals', () => {
@@ -165,7 +115,6 @@ describe('search ACL SQL predicate', () => {
     const query = {
       select: vi.fn(() => query),
       where: vi.fn(() => query),
-      whereIn: vi.fn(() => query),
       first: vi.fn(() => query),
       andWhere: vi.fn(() => query),
       then: (
@@ -173,7 +122,7 @@ describe('search ACL SQL predicate', () => {
         reject: (reason?: unknown) => unknown,
       ) => Promise.resolve(undefined).then(resolve, reject),
     };
-    const knex: any = vi.fn((table: string) => {
+    const knex = vi.fn((table: string) => {
       expect(table).toBe('tickets');
       return query;
     });
@@ -185,13 +134,12 @@ describe('search ACL SQL predicate', () => {
         tenant: 'tenant-1',
         permissions: ['ticket:read'],
         isInternal: true,
-        authorizationUser: authIdentity(),
       },
       [{ type: 'ticket', id: 'ticket-missing' }],
     );
 
     expect(query.where).toHaveBeenCalledWith('tickets.tenant', 'tenant-1');
-    expect(query.whereIn).toHaveBeenCalledWith('ticket_id', ['ticket-missing']);
+    expect(query.where).toHaveBeenCalledWith('ticket_id', 'ticket-missing');
     expect(visible).toEqual([]);
   });
 
@@ -202,7 +150,6 @@ describe('search ACL SQL predicate', () => {
     const query = {
       select: vi.fn(() => query),
       where: vi.fn(() => query),
-      whereIn: vi.fn(() => query),
       first: vi.fn(() => query),
       andWhere: vi.fn(() => query),
       then: (
@@ -220,7 +167,6 @@ describe('search ACL SQL predicate', () => {
           tenant: 'tenant-1',
           permissions: ['ticket:read'],
           isInternal: true,
-          authorizationUser: authIdentity(),
         },
         [{ type: 'ticket', id: 'ticket-missing' }],
       );
@@ -245,11 +191,10 @@ describe('search ACL SQL predicate', () => {
     const captureMessage = vi.fn();
     const previousSentry = (globalThis as { Sentry?: unknown }).Sentry;
     (globalThis as { Sentry?: unknown }).Sentry = { captureMessage };
-    const ticketRow = authorizedTicketRow();
+    const ticketRow = { ticket_id: 'ticket-1' };
     const query = {
       select: vi.fn(() => query),
       where: vi.fn(() => query),
-      whereIn: vi.fn(() => query),
       first: vi.fn(() => query),
       andWhere: vi.fn(() => query),
       then: (
@@ -257,12 +202,7 @@ describe('search ACL SQL predicate', () => {
         reject: (reason?: unknown) => unknown,
       ) => Promise.resolve(ticketRow).then(resolve, reject),
     };
-    const knex = vi.fn((table: string) => {
-      if (table === 'tickets') return query;
-      if (table === 'team_members' || table === 'users') return emptyQuery();
-      throw new Error(`Unexpected table ${table}`);
-    });
-    knex.raw = vi.fn((sql: string) => ({ sql }));
+    const knex = vi.fn(() => query);
     const rows = [{ type: 'ticket' as const, id: 'ticket-1' }];
 
     try {
@@ -273,7 +213,6 @@ describe('search ACL SQL predicate', () => {
           tenant: 'tenant-1',
           permissions: ['ticket:read'],
           isInternal: true,
-          authorizationUser: authIdentity(),
         },
         rows,
       )).resolves.toEqual(rows);
@@ -290,7 +229,6 @@ describe('search ACL SQL predicate', () => {
         select: vi.fn(() => query),
         where: vi.fn(() => query),
         whereNull: vi.fn(() => query),
-        whereIn: vi.fn(() => query),
         first: vi.fn(() => query),
         andWhere: vi.fn(() => query),
         then: (
@@ -300,15 +238,13 @@ describe('search ACL SQL predicate', () => {
       };
       return query;
     };
-    const commentQuery = makeQuery({ comment_id: 'comment-1', ticket_id: 'ticket-1', is_internal: true, audience: 'shared_it' });
-    const ticketQuery = makeQuery(authorizedTicketRow());
+    const commentQuery = makeQuery({ ticket_id: 'ticket-1', is_internal: true });
+    const ticketQuery = makeQuery({ ticket_id: 'ticket-1' });
     const knex = vi.fn((table: string) => {
-      if (table === 'comments' || table === 'comments as c') return commentQuery;
+      if (table === 'comments') return commentQuery;
       if (table === 'tickets') return ticketQuery;
-      if (table === 'team_members' || table === 'users') return emptyQuery();
       throw new Error(`Unexpected table ${table}`);
     });
-    (knex as any).raw = vi.fn((sql: string) => ({ sql }));
     const rows = [{ type: 'ticket_comment' as const, id: 'comment-1' }];
 
     await expect(verifyResultVisibility(
@@ -318,20 +254,18 @@ describe('search ACL SQL predicate', () => {
         tenant: 'tenant-1',
         permissions: ['ticket:read'],
         isInternal: true,
-        authorizationUser: authIdentity(),
       },
       rows,
     )).resolves.toEqual(rows);
 
-    expect(commentQuery.whereIn).toHaveBeenCalledWith('c.comment_id', ['comment-1']);
-    expect(ticketQuery.whereIn).toHaveBeenCalledWith('ticket_id', ['ticket-1']);
+    expect(commentQuery.where).toHaveBeenCalledWith('comment_id', 'comment-1');
+    expect(ticketQuery.where).toHaveBeenCalledWith('ticket_id', 'ticket-1');
   });
 
   it('T166 drops internal ticket-comment hits for non-internal users', async () => {
     const commentQuery = {
       select: vi.fn(() => commentQuery),
       where: vi.fn(() => commentQuery),
-      whereIn: vi.fn(() => commentQuery),
       whereNull: vi.fn(() => commentQuery),
       first: vi.fn(() => commentQuery),
       andWhere: vi.fn(() => commentQuery),
@@ -341,7 +275,7 @@ describe('search ACL SQL predicate', () => {
       ) => Promise.resolve({ ticket_id: 'ticket-1', is_internal: true }).then(resolve, reject),
     };
     const knex = vi.fn((table: string) => {
-      if (table === 'comments' || table === 'comments as c') return commentQuery;
+      if (table === 'comments') return commentQuery;
       throw new Error(`Unexpected table ${table}`);
     });
 
@@ -356,7 +290,7 @@ describe('search ACL SQL predicate', () => {
       [{ type: 'ticket_comment' as const, id: 'comment-1' }],
     )).resolves.toEqual([]);
 
-    expect(knex).not.toHaveBeenCalledWith('tickets');
+    expect(commentQuery.where).toHaveBeenCalledWith('comment_id', 'comment-1');
     expect(knex).not.toHaveBeenCalledWith('tickets');
   });
 
@@ -365,21 +299,21 @@ describe('search ACL SQL predicate', () => {
       const comment = { ticket_id: 'ticket-1', is_internal: false };
       const makeQuery = (row: unknown) => {
         const q: any = {
-          select: () => q, where: () => q, whereIn: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
+          select: () => q, where: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
           then: (res: any, rej: any) => Promise.resolve(row).then(res, rej),
         };
         return q;
       };
       let commentCalls = 0;
       const knex: any = vi.fn((table: string) => {
-        if (table === 'comments' || table === 'comments as c') { commentCalls++; return makeQuery({ ...comment, comment_id: 'comment-1', audience }); }
-        if (table === 'tickets') return makeQuery(authorizedTicketRow());
-        if (table === 'team_members' || table === 'users') return emptyQuery();
+        if (table === 'comments') return makeQuery(comment);
+        if (table === 'comments as c') { commentCalls++; return makeQuery({ audience }); }
+        if (table === 'tickets') return makeQuery({ ticket_id: 'ticket-1' });
         throw new Error(`Unexpected table ${table}`);
       });
       knex.raw = vi.fn((sql: string) => ({ sql }));
       const result = await verifyResultVisibility(
-        knex, { userId: '00000000-0000-0000-0000-000000000002', tenant: 'tenant-1', permissions: ['ticket:read'], isInternal: false, authorizationUser: authIdentity('client') },
+        knex, { userId: '00000000-0000-0000-0000-000000000002', tenant: 'tenant-1', permissions: ['ticket:read'], isInternal: false },
         [{ type: 'ticket_comment' as const, id: 'comment-1' }],
       );
       return { result, commentCalls };
@@ -409,10 +343,6 @@ describe('search ACL SQL predicate', () => {
         }
         return query;
       },
-      whereIn: (column: string, values: unknown[]) => {
-        conditions.push((r) => values.includes(r[strip(column)]));
-        return query;
-      },
       andWhere: (column: string, value: unknown) => query.where(column, value),
       whereNull: (column: string) => {
         conditions.push((r) => r[strip(column)] == null);
@@ -430,19 +360,16 @@ describe('search ACL SQL predicate', () => {
     tenant: 'tenant-1',
     permissions: ['ticket:read'],
     isInternal: true,
-    authorizationUser: authIdentity(),
   };
 
   it('C7 ticket_comment verifier denies soft-deleted and unpublished comments, allows published live ones', async () => {
-    const ticketQuery = fakeRowQuery(authorizedTicketRow());
+    const ticketQuery = fakeRowQuery({ ticket_id: 'ticket-1' });
     const run = (comment: Record<string, unknown>) => {
-      const knex: any = vi.fn((table: string) => {
-        if (table === 'comments' || table === 'comments as c') return fakeRowQuery({ comment_id: 'comment-1', ticket_id: 'ticket-1', is_internal: false, audience: 'requester', ...comment });
+      const knex = vi.fn((table: string) => {
+        if (table === 'comments') return fakeRowQuery({ comment_id: 'comment-1', ticket_id: 'ticket-1', is_internal: false, ...comment });
         if (table === 'tickets') return ticketQuery;
-        if (table === 'team_members' || table === 'users') return emptyQuery();
         throw new Error(`Unexpected table ${table}`);
       });
-      knex.raw = vi.fn((sql: string) => ({ sql }));
       return verifyResultVisibility(knex as never, internalUser, [{ type: 'ticket_comment' as const, id: 'comment-1' }]);
     };
 
@@ -509,7 +436,6 @@ describe('search ACL SQL predicate', () => {
       const query = {
         select: vi.fn(() => query),
         where: vi.fn(() => query),
-        whereIn: vi.fn(() => query),
         first: vi.fn(() => query),
         andWhere: vi.fn(() => query),
         then: (
@@ -519,30 +445,60 @@ describe('search ACL SQL predicate', () => {
       };
       return query;
     };
-    const documentQuery = makeQuery({ document_id: 'document-1' });
-    const associationQuery = makeQuery([{ entity_id: 'client-x' }]);
-    const knex = vi.fn((table: string) => {
-      if (table === 'documents') return documentQuery;
-      if (table === 'document_associations') return associationQuery;
-      throw new Error(`Unexpected table ${table}`);
-    });
+    // The document's associations, read through the manifest's document_entity resolver.
+    const visibility = async (
+      associations: Array<{ discriminator: string; id: string }>,
+      clientIds: string[],
+    ) => {
+      const documentQuery = makeQuery({ document_id: 'document-1' });
+      const associationQuery = ownershipQuery(associations.map((a) => ({ key: 'document-1', ...a })));
+      const associationLookup = vi.fn(() => associationQuery);
+      const associationRoot = { where: vi.fn(() => associationRoot), whereIn: associationLookup };
+      const knex = vi.fn((table: string) => {
+        if (table === 'documents') return documentQuery;
+        if (table.startsWith('document_associations')) return associationRoot;
+        throw new Error(`Unexpected table ${table}`);
+      });
+      withClientPaths(knex, {
+        clients: [{ id: 'client-x', client_id: 'client-x' }, { id: 'client-a', client_id: 'client-a' }],
+        tickets: [{ id: 'ticket-a', client_id: 'client-a' }],
+      });
+      const visible = await verifyResultVisibility(
+        knex as never,
+        {
+          userId: '00000000-0000-0000-0000-000000000001',
+          tenant: 'tenant-1',
+          permissions: ['document:read'],
+          isInternal: true,
+          clientAccess: { mode: 'scoped', clientIds },
+        },
+        [{ type: 'document' as const, id: 'document-1' }],
+      );
+      return { visible, documentQuery, associationRoot, associationLookup };
+    };
 
-    await expect(verifyResultVisibility(
-      knex as never,
-      {
-        userId: '00000000-0000-0000-0000-000000000001',
-        tenant: 'tenant-1',
-        permissions: ['document:read'],
-        isInternal: true,
-        clientAccess: { mode: 'scoped', clientIds: ['client-a'] },
-      },
-      [{ type: 'document' as const, id: 'document-1' }],
-    )).resolves.toEqual([]);
+    // Linked to another client: hidden.
+    const other = await visibility([{ discriminator: 'client', id: 'client-x' }], ['client-a']);
+    expect(other.visible).toEqual([]);
+    expect(other.documentQuery.where).toHaveBeenCalledWith('documents.tenant', 'tenant-1');
+    expect(other.documentQuery.where).toHaveBeenCalledWith('document_id', 'document-1');
+    expect(other.associationRoot.where).toHaveBeenCalledWith('document_associations.tenant', 'tenant-1');
+    expect(other.associationLookup).toHaveBeenCalledWith('document_id', ['document-1']);
 
-    expect(documentQuery.where).toHaveBeenCalledWith('documents.tenant', 'tenant-1');
-    expect(documentQuery.where).toHaveBeenCalledWith('document_id', 'document-1');
-    expect(associationQuery.where).toHaveBeenCalledWith('document_associations.tenant', 'tenant-1');
-    expect(associationQuery.andWhere).toHaveBeenCalledWith('entity_type', 'client');
+    // Linked to the user's client, directly or through its ticket: shown.
+    await expect(visibility([{ discriminator: 'client', id: 'client-a' }], ['client-a']))
+      .resolves.toMatchObject({ visible: [{ type: 'document', id: 'document-1' }] });
+    await expect(visibility([{ discriminator: 'ticket', id: 'ticket-a' }], ['client-a']))
+      .resolves.toMatchObject({ visible: [{ type: 'document', id: 'document-1' }] });
+
+    // Linked to the user's client and another client: ambiguous owner, hidden.
+    await expect(visibility(
+      [{ discriminator: 'client', id: 'client-a' }, { discriminator: 'client', id: 'client-x' }],
+      ['client-a'],
+    )).resolves.toMatchObject({ visible: [] });
+
+    // Linked to nothing that reaches a client: unknown owner, hidden from a narrowed user.
+    await expect(visibility([], ['client-a'])).resolves.toMatchObject({ visible: [] });
   });
 
   it('T194 emits zero acl_drift for rows whose SQL and record-level ACL agree', async () => {
@@ -553,7 +509,6 @@ describe('search ACL SQL predicate', () => {
       const query = {
         select: vi.fn(() => query),
         where: vi.fn(() => query),
-        whereIn: vi.fn(() => query),
         first: vi.fn(() => query),
         andWhere: vi.fn(() => query),
         then: (
@@ -563,16 +518,17 @@ describe('search ACL SQL predicate', () => {
       };
       return query;
     };
-    const ticketQuery = makeQuery(authorizedTicketRow());
+    const ticketQuery = makeQuery({ ticket_id: 'ticket-1', client_id: 'client-1' });
     const documentQuery = makeQuery({ document_id: 'document-1' });
-    const associationQuery = makeQuery([{ entity_id: 'client-1' }]);
+    const associationQuery = ownershipQuery([{ key: 'document-1', discriminator: 'client', id: 'client-1' }]);
+    const associationRoot = { where: vi.fn(() => associationRoot), whereIn: vi.fn(() => associationQuery) };
     const knex = vi.fn((table: string) => {
       if (table === 'tickets') return ticketQuery;
-      if (table === 'team_members' || table === 'users') return emptyQuery();
       if (table === 'documents') return documentQuery;
-      if (table === 'document_associations') return associationQuery;
+      if (table.startsWith('document_associations')) return associationRoot;
       throw new Error(`Unexpected table ${table}`);
     });
+    withClientPaths(knex, { clients: [{ id: 'client-1', client_id: 'client-1' }] });
     const rows = [
       { type: 'ticket' as const, id: 'ticket-1' },
       { type: 'document' as const, id: 'document-1' },
@@ -587,7 +543,6 @@ describe('search ACL SQL predicate', () => {
           permissions: ['ticket:read', 'document:read'],
           isInternal: true,
           clientAccess: { mode: 'scoped', clientIds: ['client-1'] },
-          authorizationUser: authIdentity(),
         },
         rows,
       )).resolves.toEqual(rows);
@@ -596,5 +551,61 @@ describe('search ACL SQL predicate', () => {
     } finally {
       (globalThis as { Sentry?: unknown }).Sentry = previousSentry;
     }
+  });
+
+  describe('ticket client-scope verifier (alga-2026-0002976)', () => {
+    const OWN = '10000000-0000-4000-8000-000000000001';
+    const OTHER = '20000000-0000-4000-8000-000000000002';
+    const portalUser = (clientIds: string[] = [OWN]) => ({
+      userId: '00000000-0000-0000-0000-000000000002',
+      tenant: 'tenant-1',
+      permissions: ['ticket:read'],
+      isInternal: false,
+      clientAccess: { mode: 'scoped' as const, clientIds },
+    });
+    const makeQuery = (row: unknown) => {
+      const q: any = {
+        select: () => q, where: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
+        then: (res: any, rej: any) => Promise.resolve(row).then(res, rej),
+      };
+      return q;
+    };
+    const ticketKnex = (ticketClientId: string | null) => {
+      const knex: any = vi.fn((table: string) => {
+        if (table === 'comments') return makeQuery({ ticket_id: 'ticket-1', is_internal: false });
+        if (table === 'comments as c') return makeQuery({ audience: 'requester' });
+        if (table === 'tickets') return makeQuery({ ticket_id: 'ticket-1', client_id: ticketClientId });
+        throw new Error(`Unexpected table ${table}`);
+      });
+      knex.raw = vi.fn((sql: string) => ({ sql }));
+      return knex;
+    };
+    const ticketRows = [{ type: 'ticket' as const, id: 'ticket-1' }];
+    const commentRows = [{ type: 'ticket_comment' as const, id: 'comment-1' }];
+
+    it('drops another client ticket even when the legacy index row has NULL client_scope_id', async () => {
+      expect(await verifyResultVisibility(ticketKnex(OTHER), portalUser(), ticketRows)).toEqual([]);
+    });
+
+    it('drops another client requester-audience comment', async () => {
+      expect(await verifyResultVisibility(ticketKnex(OTHER), portalUser(), commentRows)).toEqual([]);
+    });
+
+    it('denies a scoped principal a ticket / comment whose ticket has null client_id', async () => {
+      expect(await verifyResultVisibility(ticketKnex(null), portalUser(), ticketRows)).toEqual([]);
+      expect(await verifyResultVisibility(ticketKnex(null), portalUser(), commentRows)).toEqual([]);
+    });
+
+    it("keeps the principal's own client ticket and requester comment", async () => {
+      expect(await verifyResultVisibility(ticketKnex(OWN), portalUser(), ticketRows)).toHaveLength(1);
+      expect(await verifyResultVisibility(ticketKnex(OWN), portalUser(), commentRows)).toHaveLength(1);
+    });
+
+    it('lets an internal (mode: all) user see every ticket, including null-client ones', async () => {
+      const internal = { ...internalUser, clientAccess: { mode: 'all' as const } };
+      expect(await verifyResultVisibility(ticketKnex(OTHER), internal, ticketRows)).toHaveLength(1);
+      expect(await verifyResultVisibility(ticketKnex(null), internal, ticketRows)).toHaveLength(1);
+      expect(await verifyResultVisibility(ticketKnex(OTHER), internal, commentRows)).toHaveLength(1);
+    });
   });
 });

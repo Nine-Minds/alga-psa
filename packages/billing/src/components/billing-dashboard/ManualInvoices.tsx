@@ -33,6 +33,7 @@ import { calculateManualInvoiceEditorTotal } from './manualInvoiceTotals';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import { useBillingClient } from '../../hooks/useBillingClient';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import type { IClient } from '@alga-psa/types';
@@ -75,7 +76,11 @@ interface TaxRateChoice {
 }
 
 interface ManualInvoicesProps {
-  clients: IClient[];
+  /**
+   * The invoice's own client when the host already loaded it (draft adjustments). Otherwise
+   * the client is looked up by id once an invoice or a picker selection supplies one.
+   */
+  client?: IClient | null;
   services: IService[];
   onGenerateSuccess: () => void;
   invoice?: InvoiceViewModel;
@@ -88,6 +93,8 @@ interface ManualInvoicesProps {
    * read-only above the operator's manual additions.
    */
   variant?: 'standard' | 'draftAdjustments';
+  /** Incremented by the host after external draft updates so line profiles re-fetch in place. */
+  refreshKey?: number;
   /** Called after a successful save so the host can refresh authoritative data. */
   onSaved?: () => void | Promise<void>;
 }
@@ -283,13 +290,14 @@ function ErrorFallback({ error, resetErrorBoundary }: { error: Error; resetError
 }
 
 const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
-  clients,
+  client: providedClient = null,
   services,
   onGenerateSuccess,
   invoice, // This is the initial invoice prop
   invoiceableSalesOrders = [],
   sourceSalesOrderId,
   variant = 'standard',
+  refreshKey,
   onSaved,
 }) => {
   const defaultManualServiceId = services.find(service => service.tenant && service.service_id === uuidv5(`${service.tenant}:manual-charge-service`, uuidv5.DNS))?.service_id;
@@ -300,13 +308,20 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // the invoice line — is in the currency's own minor units.
   const { locale } = useFormatters();
   const { renderQuickAddClient } = useQuickAddClient();
-  const [clientOptions, setClientOptions] = useState<IClient[]>(clients);
   const [selectedClient, setSelectedClient] = useState<string | null>(
     invoice?.client_id || null
   );
   const [selectedSalesOrderId, setSelectedSalesOrderId] = useState<string>('');
   // State to hold the full invoice data, initialized from prop but updated locally after fetch/changes
   const [currentInvoiceData, setCurrentInvoiceData] = useState<InvoiceViewModel | undefined>(invoice);
+  // Currency, region and name of the client this invoice is for: the host-provided client when
+  // it matches, otherwise a by-id lookup (the picker no longer carries a tenant client list).
+  const activeClientId = currentInvoiceData?.client_id || invoice?.client_id || selectedClient;
+  const providedMatches = Boolean(providedClient && providedClient.client_id === activeClientId);
+  const { client: lookedUpClient, prime: primeLookedUpClient } = useBillingClient(
+    providedMatches ? null : activeClientId,
+  );
+  const activeClientData = providedMatches ? providedClient : lookedUpClient;
   // State specifically for the manual items being edited
   // Persisted rows become editable only after a coherent snapshot loads. A
   // list projection may be stale and must never become a write payload.
@@ -333,6 +348,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   const [attributionAuthenticationExpired, setAttributionAuthenticationExpired] = useState(false);
   const [readRetry, setReadRetry] = useState(0);
   const initialInvoiceReadRetryRef = useRef(0);
+  const lastRefreshKeyRef = useRef(refreshKey);
   const lastInvoiceReadIdRef = useRef<string | null>(null);
   // A list row is a provisional baseline until the authoritative editor read
   // succeeds. Once established, recovery reads must not rebase concurrent edits.
@@ -423,10 +439,6 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
     });
   };
 
-  useEffect(() => {
-    setClientOptions(clients);
-  }, [clients]);
-
   // Pre-select the client's default profile — the operator picks another only
   // when this invoice belongs to a different segment. Only a segmented client
   // gets a pick at all: with one profile there is nothing to choose and
@@ -507,6 +519,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           lastInvoiceReadIdRef.current = invoiceIdToFetch;
           invoiceReadBaselineEstablishedRef.current = false;
           initialInvoiceReadRetryRef.current = readRetry;
+          lastRefreshKeyRef.current = refreshKey;
           setReadAuthenticationExpired(false);
           // Switch the editor identity immediately, before any asynchronous
           // fetch can finish. This prevents a late response from the previous
@@ -515,6 +528,9 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           pendingLineItemDraftsRef.current.clear();
           setExpandedItems(new Set());
           setItems([{ ...baseDefaultItem, service_id: defaultManualServiceId, item_id: uuidv4(), invoice_id: invoiceIdToFetch }]);
+        } else if (refreshKey !== lastRefreshKeyRef.current) {
+          lastRefreshKeyRef.current = refreshKey;
+          initialInvoiceReadRetryRef.current = readRetry;
         }
         // Recovery requests check access, not the operator's draft. Keep this
         // decision independent of which concurrent read succeeds or fails first.
@@ -643,8 +659,10 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
 
     fetchItems();
     return () => { active = false; };
-    // Keep unsaved row state when the parent refreshes the same invoice object.
-  }, [invoice?.invoice_id, readRetry]);
+    // Keep unsaved row state when the parent refreshes the same invoice object,
+    // while allowing an explicit refreshKey bump (e.g. header profile save) to
+    // re-fetch updated line profiles in place.
+  }, [invoice?.invoice_id, readRetry, refreshKey]);
 
   // Attribution options for the draft-adjustment editor. Loaded only for an
   // existing contract draft, where the client is fixed and the operator needs
@@ -1411,8 +1429,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   console.log('[Render] Rendering ManualInvoicesContent. currentInvoiceData items:', currentInvoiceData?.invoice_charges?.length);
 
   // Get currency code from invoice data, selected client, or default to USD
-  const selectedClientData = clientOptions.find(c => c.client_id === (currentInvoiceData?.client_id || selectedClient));
-  const currencyCode = currentInvoiceData?.currencyCode || selectedClientData?.default_currency_code || 'USD';
+  const currencyCode = currentInvoiceData?.currencyCode || activeClientData?.default_currency_code || 'USD';
 
   const partialPeriodCalculation = (() => {
     try {
@@ -1479,8 +1496,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // cannot be reconstructed resolves to `undefined` so opening and saving it
   // preserves the stored treatment instead of stripping it.
   const resolveInitialTaxRateId = (item: EditableInvoiceItem): string | null | undefined => {
-    const invoiceClientId = currentInvoiceData?.client_id || invoice?.client_id || selectedClient;
-    const clientRegion = clientOptions.find((client) => client.client_id === invoiceClientId)?.region_code ?? null;
+    const clientRegion = activeClientData?.region_code ?? null;
     return resolveInitialManualTaxRateId({
       isDiscount: Boolean(item.is_discount),
       explicitTaxRateId: item.tax_rate_id,
@@ -1570,7 +1586,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   {t('manualInvoices.fields.client', { defaultValue: 'Client' })}
                 </label>
                 <div className="text-[rgb(var(--color-text-900))]">
-                  {clientOptions.find(c => c.client_id === currentInvoiceData.client_id)?.client_name
+                  {activeClientData?.client_name
                     || t('common.labels.unknownClient', { defaultValue: 'Unknown client' })}
                 </div>
               </div>
@@ -1722,7 +1738,6 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                     <>
                       <ClientPicker
                         id='client-picker'
-                        clients={clientOptions}
                         selectedClientId={selectedClient}
                         onSelect={setSelectedClient}
                         filterState={filterState}
@@ -1738,7 +1753,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         open: isQuickAddClientOpen,
                         onOpenChange: setIsQuickAddClientOpen,
                         onClientAdded: (newClient) => {
-                          setClientOptions(prev => [...prev, newClient]);
+                          primeLookedUpClient(newClient);
                           setSelectedClient(newClient.client_id);
                         },
                         skipSuccessDialog: true,

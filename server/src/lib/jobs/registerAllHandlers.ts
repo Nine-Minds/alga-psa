@@ -14,7 +14,18 @@ import {
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
+import { generateDocumentPreviewsHandler } from './handlers/generateDocumentPreviewsHandler';
+import {
+  GENERATE_DOCUMENT_PREVIEWS_JOB,
+  GenerateDocumentPreviewsJobData,
+} from '@alga-psa/documents/lib/documentPreviewJob';
 import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import {
+  handleMigrationPrepareJob,
+  MigrationPrepareJobData,
+} from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { handleMigrationStageJob, MigrationStageJobData } from './handlers/migrationStageHandler';
+import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -39,6 +50,16 @@ import {
   ExpiringHourBlocksNotificationJobData,
 } from '@alga-psa/jobs/handlers/expiringHourBlocksNotificationHandler';
 import { expireQuotesHandler, ExpireQuotesJobData } from './handlers/expireQuotesHandler';
+import {
+  FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  finalizeLinkAcceptedQuoteHandler,
+  FinalizeLinkAcceptedQuoteJobData,
+} from './handlers/finalizeLinkAcceptedQuoteHandler';
+import {
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  quoteDecisionMspNotificationHandler,
+  QuoteDecisionMspNotificationJobData,
+} from './handlers/quoteDecisionMspNotificationHandler';
 import { opportunityDisciplineHandler, OpportunityDisciplineJobData } from './handlers/opportunityDisciplineHandler';
 import { opportunityWeeklyDigestHandler, OpportunityWeeklyDigestJobData } from './handlers/opportunityWeeklyDigestHandler';
 import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './handlers/opportunityGeneratorsHandler';
@@ -162,6 +183,11 @@ import {
   searchVisibleUserReindexHandler,
   SearchVisibleUserReindexJobData,
 } from './handlers/searchVisibleUserReindexHandler';
+import {
+  SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,
+  searchClientScopeReindexHandler,
+  SearchClientScopeReindexJobData,
+} from './handlers/searchClientScopeReindexHandler';
 import {
   SEARCH_RECONCILE_JOB_NAME,
   searchReconcileHandler,
@@ -396,6 +422,29 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  JobHandlerRegistry.register<FinalizeLinkAcceptedQuoteJobData & BaseJobData>(
+    {
+      name: FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+      handler: async (_jobId, data) => {
+        await finalizeLinkAcceptedQuoteHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 300000, // PDF render + SMTP
+    },
+    registerOpts
+  );
+
+  JobHandlerRegistry.register<QuoteDecisionMspNotificationJobData & BaseJobData>(
+    {
+      name: QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+      handler: async (_jobId, data) => {
+        await quoteDecisionMspNotificationHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+    },
+    registerOpts
+  );
+
   JobHandlerRegistry.register<OpportunityDisciplineJobData & BaseJobData>(
     {
       name: 'opportunity-discipline',
@@ -442,6 +491,39 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // AMP migration preparation: convert, validate and store a job's package.
+  // The CPU-bound half runs in a worker thread inside this handler, so a
+  // pg-boss host keeps answering health checks while it works. Retries are
+  // safe: an already-prepared job is a no-op and a crashed one restarts from
+  // its stored source files.
+  JobHandlerRegistry.register<MigrationPrepareJobData & BaseJobData>(
+    {
+      name: MIGRATION_PREPARE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPrepareJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
+    },
+    registerOpts
+  );
+
+  // Staging a validated package into Postgres. Separate from preparation so
+  // Enterprise can convert in the Temporal worker and still stage against the
+  // server's database graph; the validation result it trusts is bound to the
+  // package checksum.
+  JobHandlerRegistry.register<MigrationStageJobData & BaseJobData>(
+    {
+      name: MIGRATION_STAGE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationStageJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 1800000, // 30 minutes for a large package's batched inserts
+    },
+    registerOpts
+  );
+
   // AMP migration apply handler. Retries are safe by construction: the
   // identity ledger skips every record already applied under its source key.
   JobHandlerRegistry.register<MigrationApplyJobData & BaseJobData>(
@@ -471,6 +553,18 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  JobHandlerRegistry.register<GenerateDocumentPreviewsJobData & BaseJobData>(
+    {
+      name: GENERATE_DOCUMENT_PREVIEWS_JOB,
+      handler: async (_jobId, data) => {
+        await generateDocumentPreviewsHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 300000,
+    },
+    registerOpts
+  );
+
   // ============================================================================
   // USAGE & RECONCILIATION HANDLERS
   // ============================================================================
@@ -483,6 +577,18 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 300000,
+    },
+    registerOpts
+  );
+
+  JobHandlerRegistry.register<SearchClientScopeReindexJobData & BaseJobData>(
+    {
+      name: SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,
+      handler: async (_jobId, data) => {
+        await searchClientScopeReindexHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 600000,
     },
     registerOpts
   );
@@ -979,6 +1085,16 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // CM L6b: declare the co-managed SLA observation job as data. It is capability-gated in the fan-out,
+  // so a plain PSA tenant is filtered out before any tenant SQL. Best-effort: absent, nothing is scheduled.
+  // Runs after every worker registration: its import graph is large and must not delay them.
+  try {
+    (await import('./capabilityJobFilter')).wireJobCapabilityFilter();
+    (await import('./handlers/coManagedSlaObservationJob')).defineCoManagedSlaObservationJob();
+  } catch (error) {
+    logger.error('Failed to define the co-managed SLA observation job', { error });
+  }
+
   // Mark registry as initialized
   JobHandlerRegistry.markInitialized();
 
@@ -997,6 +1113,8 @@ export function getAvailableJobHandlers(): string[] {
     'generate-invoice',
     'invoice_zip',
     'invoice_email',
+    FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
     // Credits
     'expired-credits',
@@ -1009,9 +1127,11 @@ export function getAvailableJobHandlers(): string[] {
     'opportunity-generators',
     // Assets & Import
     'asset_import',
+    GENERATE_DOCUMENT_PREVIEWS_JOB,
     KB_ARTICLE_IMPORT_JOB,
     // Usage & Reconciliation
     SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
+    SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,
     SEARCH_RECONCILE_JOB_NAME,
     'reconcile-bucket-usage',
     'reconcile-hour-block-allocations',

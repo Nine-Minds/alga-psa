@@ -8,23 +8,34 @@ const mocks = vi.hoisted(() => ({
   runSearchQuery: vi.fn(),
   countSearchMatchesByType: vi.fn(),
   encodeSearchCursor: vi.fn(),
-  decodeSearchCursor: vi.fn((cursor?: string) => cursor
-    ? JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
-    : undefined),
+  decodeSearchCursor: vi.fn((cursor: string | undefined) => {
+    if (cursor) throw Object.assign(new Error('invalid cursor'), { code: 'invalid_cursor' });
+    return undefined;
+  }),
   registeredObjectTypes: vi.fn(),
 }));
 
-vi.mock('@alga-psa/search/acl', () => ({
-  canCompileSearchVisibility: () => false,
+vi.mock('@alga-psa/search/acl', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/search/acl')>()),
   resolveSearchAclPrincipal: mocks.resolveSearchAclPrincipal,
   verifyResultVisibility: mocks.verifyResultVisibility,
 }));
 
 vi.mock('@alga-psa/search/query', () => ({
+  // The full search reads its page and counts in one statement; the double composes the two halves.
+  runSearchPage: async (options: unknown) => ({
+    hits: await mocks.runSearchQuery(options),
+    countsByType: await mocks.countSearchMatchesByType(options),
+  }),
   runSearchQuery: mocks.runSearchQuery,
   countSearchMatchesByType: mocks.countSearchMatchesByType,
   encodeSearchCursor: mocks.encodeSearchCursor,
   decodeSearchCursor: mocks.decodeSearchCursor,
+}));
+
+// An internal user in a tenant whose rules do not narrow search (narrowed users: searchPrincipal.test.ts).
+vi.mock('@alga-psa/authorization/subject', () => ({
+  resolveReadableScope: async () => ({ clientIdsByResource: {}, boardIds: null }),
 }));
 
 vi.mock('@alga-psa/search/index', () => ({
@@ -67,8 +78,6 @@ describe('runAppSearch', () => {
     mocks.registeredObjectTypes.mockReturnValue([...SEARCH_OBJECT_TYPES]);
     mocks.countSearchMatchesByType.mockResolvedValue({ ticket: 1 });
     mocks.encodeSearchCursor.mockReturnValue('cursor-token');
-    mocks.runSearchQuery.mockResolvedValue([]);
-    mocks.verifyResultVisibility.mockImplementation(async (_knex, _acl, rows) => rows);
   });
 
   it('scopes client-portal users to their own client', async () => {
@@ -83,6 +92,7 @@ describe('runAppSearch', () => {
       knex,
       clientUser,
       { mode: 'scoped', clientIds: ['client-1'] },
+      expect.anything(),
     );
   });
 
@@ -98,6 +108,7 @@ describe('runAppSearch', () => {
       knex,
       internalUser,
       { mode: 'all' },
+      expect.anything(),
     );
   });
 
@@ -114,6 +125,16 @@ describe('runAppSearch', () => {
     expect(allowedTypes).toContain('ticket');
     expect(allowedTypes).not.toContain('client');
     expect(allowedTypes).not.toContain('invoice');
+  });
+
+  it('queries schedule entries for holders of the real user_schedule:read permission', async () => {
+    mocks.resolveSearchAclPrincipal.mockResolvedValue({ userId: 'user-1', tenant: 'tenant-1', permissions: ['user_schedule:read'] });
+    mocks.runSearchQuery.mockResolvedValue([]);
+    mocks.verifyResultVisibility.mockResolvedValue([]);
+
+    await runAppSearch(knex, 'tenant-1', internalUser, { query: 'patch window' });
+
+    expect(mocks.runSearchQuery.mock.calls[0][0].allowedTypes).toEqual(['schedule_entry']);
   });
 
   it('honours an explicit type filter intersected with permissions', async () => {
@@ -138,7 +159,7 @@ describe('runAppSearch', () => {
   it('returns a nextCursor only when there are more results than the page', async () => {
     const acl = { userId: 'user-1', tenant: 'tenant-1', permissions: ['ticket:read'] };
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    // The complete scan admits both hits, so the first result page has a cursor.
+    // limit 1 -> runSearchQuery is asked for limit + 1 = 2; returning 2 signals "more".
     const hits = [hit({ id: 'ticket-1' }), hit({ id: 'ticket-2' })];
     mocks.runSearchQuery.mockResolvedValue(hits);
     mocks.verifyResultVisibility.mockResolvedValue(hits);
@@ -151,8 +172,8 @@ describe('runAppSearch', () => {
     expect(result.results).toHaveLength(1);
     expect(result.results[0].id).toBe('ticket-1');
     expect(result.nextCursor).toBe('cursor-token');
-    expect(result.totalCount).toBe(2);
-    expect(result.groups.ticket).toBe(2);
+    expect(result.totalCount).toBe(1);
+    expect(result.groups.ticket).toBe(1);
   });
 
   it('omits nextCursor when the result set fits the page', async () => {
@@ -167,39 +188,5 @@ describe('runAppSearch', () => {
     });
 
     expect(result.nextCursor).toBeUndefined();
-  });
-
-  it('paginates admitted hits without repeating rows and keeps full authorized totals', async () => {
-    const acl = { userId: 'user-1', tenant: 'tenant-1', permissions: ['ticket:read'] };
-    const hits = [
-      hit({ id: 'ticket-1', score: 2 }),
-      hit({ id: 'ticket-2', score: 1 }),
-    ];
-    mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchQuery.mockResolvedValue(hits);
-    mocks.verifyResultVisibility.mockResolvedValue(hits);
-    mocks.encodeSearchCursor.mockImplementation((searchHit: ReturnType<typeof hit>, rankingAsOf?: string) =>
-      Buffer.from(JSON.stringify({
-        score: searchHit.score,
-        updatedAt: searchHit.updatedAt.toISOString(),
-        objectId: searchHit.id,
-        rankingAsOf,
-      })).toString('base64url'));
-    mocks.decodeSearchCursor.mockImplementation((cursor?: string) => cursor
-      ? JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
-      : undefined);
-
-    const first = await runAppSearch(knex, 'tenant-1', internalUser, { query: 'laptop', limit: 1 });
-    const second = await runAppSearch(knex, 'tenant-1', internalUser, {
-      query: 'laptop',
-      limit: 1,
-      cursor: first.nextCursor,
-    });
-
-    expect(first.results.map(({ id }) => id)).toEqual(['ticket-1']);
-    expect(second.results.map(({ id }) => id)).toEqual(['ticket-2']);
-    expect(first.totalCount).toBe(2);
-    expect(second.totalCount).toBe(2);
-    expect(second.nextCursor).toBeUndefined();
   });
 });

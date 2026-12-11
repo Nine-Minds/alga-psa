@@ -174,7 +174,7 @@ export const updateRmmAlertRule = withAuth(
     const { knex } = await createTenantKnex();
     const [rule] = await tenantDb(knex, tenant).table('rmm_alert_rules')
       .where({ rule_id: input.ruleId })
-      .update(update)
+      .update({ ...update, updated_at: new Date().toISOString() })
       .returning('*');
     if (!rule) {
       return actionFailure('Rule not found', 'msp/integrations:errors.rmm.ruleNotFound');
@@ -305,6 +305,7 @@ export const updateRmmMaintenanceWindow = withAuth(
         starts_at: parsed.data.startsAt ?? null,
         ends_at: parsed.data.endsAt ?? null,
         recurrence: parsed.data.recurrence ? JSON.stringify(parsed.data.recurrence) : null,
+        updated_at: new Date().toISOString(),
       })
       .returning('*');
     if (!window) {
@@ -335,7 +336,11 @@ export const getRmmAlertRuleFormOptions = withAuth(
     const db = tenantDb(knex, tenant);
     const [boards, priorities, closedStatuses, users, organizations] = await Promise.all([
       db.table('boards').select('board_id', 'board_name').orderBy('board_name'),
-      db.table('priorities').select('priority_id', 'priority_name').orderBy('priority_name'),
+      // R3/F100: a rule routes a ticket, so a project-task priority is never an option.
+      db.table('priorities')
+        .where({ item_type: 'ticket' })
+        .select('priority_id', 'priority_name')
+        .orderBy('priority_name'),
       db.table('statuses')
         .where({ status_type: 'ticket', is_closed: true })
         .select('status_id', 'name', 'board_id')
@@ -418,6 +423,7 @@ export const updateRmmAlertPollingSettings = withAuth(
            )`,
           [input.enabled, intervalMinutes]
         ),
+        updated_at: new Date().toISOString(),
       });
     if (!updated) {
       return actionFailure('Integration not found', 'msp/integrations:errors.rmm.integrationNotFound');

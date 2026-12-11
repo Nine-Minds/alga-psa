@@ -334,7 +334,8 @@
     },
     "address": {
       "title": "Indirizzo dell'azienda",
-      "description": "Precompilato dai dati di fatturazione — controlla e correggi se necessario. Questo indirizzo compare su fatture e preventivi.",
+      "description": "Questo indirizzo compare su fatture e preventivi.",
+      "prefilledFromBilling": "Alcuni di questi valori sono stati compilati dai dati di fatturazione. Controllali.",
       "fields": {
         "addressLine1": {
           "label": "Indirizzo riga 1",
@@ -554,7 +555,8 @@
         "success": {
           "one": "Importata correttamente 1 bacheca.",
           "other": "Importate correttamente {{count}} bacheche."
-        }
+        },
+        "empty": "Tutte le bacheche standard sono già state importate."
       },
       "table": {
         "headers": {
@@ -584,9 +586,11 @@
           "placeholder": "Seleziona una bacheca per le categorie importate",
           "help": "Tutte le categorie importate verranno assegnate a questa bacheca"
         },
-        "parentAutoSelectTitle": "La categoria padre verrà selezionata automaticamente"
+        "parentAutoSelectTitle": "La categoria padre verrà selezionata automaticamente",
+        "empty": "Questa bacheca ha già tutte le categorie standard."
       },
       "errors": {
+        "import": "Impossibile importare le categorie. Riprovi.",
         "missingParents": "Non è possibile importare le sottocategorie senza le relative categorie padre. Seleziona anche: {{parents}}",
         "duplicate": "La categoria esiste già in questa bacheca",
         "create": "Impossibile creare la categoria. Riprova.",
@@ -702,7 +706,8 @@
         "success": {
           "one": "Importato con successo 1 stato.",
           "other": "Importati con successo {{count}} stati."
-        }
+        },
+        "empty": "Questa bacheca ha già tutti gli stati standard."
       },
       "table": {
         "headers": {
@@ -771,7 +776,8 @@
         "success": {
           "one": "Importata con successo 1 priorità.",
           "other": "Importate con successo {{count}} priorità."
-        }
+        },
+        "empty": "Tutte le priorità standard sono già state importate."
       },
       "table": {
         "headers": {
@@ -797,6 +803,9 @@
       },
       "table": {
         "actions": "Azioni"
+      },
+      "import": {
+        "loading": "Caricamento degli elementi disponibili..."
       }
     },
     "header": {
@@ -912,7 +921,7 @@
     "supportEmail": {
       "label": "Email di supporto",
       "placeholder": "support@tuaazienda.com",
-      "help": "Salvata come indirizzo di contatto del supporto: mostrata ai clienti nel portale e usata nelle e-mail degli appuntamenti. Per trasformare automaticamente le e-mail in arrivo in ticket, collega una casella di posta più avanti in Impostazioni > E-mail."
+      "help": "Salvata come indirizzo di contatto del supporto: usata nelle e-mail degli appuntamenti e mostrata nel pannello «Hai bisogno di aiuto?» del portale clienti quando la selezioni in Impostazioni > Portale clienti > Branding. Per trasformare automaticamente le e-mail in arrivo in ticket, collega una casella di posta più avanti in Impostazioni > E-mail."
     },
     "finalRequirement": {
       "label": "Richiesto:",

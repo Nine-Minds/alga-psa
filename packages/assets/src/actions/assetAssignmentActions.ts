@@ -4,11 +4,13 @@ import type { Knex } from 'knex';
 import type { AssetAssignment } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { loadReadableAssetById, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import {
   permissionError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { setAssetAssignee } from '../lib/assetAssignment';
+import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { publishAssetChanged } from '../lib/assetChangeEvents';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
 
@@ -60,6 +62,9 @@ export const getAssetAssignments = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const asset = await loadReadableAssetById(trx, tenant, user, assetId);
+    if (!asset) return [];
+
     const db = tenantDb(trx, tenant);
     // An asset of another tenant simply has no rows under this scope.
     const query = table(trx, tenant, 'asset_assignments as aa')
@@ -115,28 +120,48 @@ export const getContactAssignedAssets = withAuth(async (
   });
 });
 
+export interface AssignAssetContactOptions {
+  source?: 'manual' | 'rmm';
+  provider?: string | null;
+  note?: string | null;
+}
+
 /**
- * FR-C7: the details page Assign popover and the list's bulk Assign action.
- * One round trip, source `manual`, and the typed shared-workspace / wrong-client
- * failures come back as action errors the UI can render inline.
+ * FR-C7 / F026 / F072: the details page Assign popover, RMM suggestion accept,
+ * and bulk Assign action. Enforces coarse `asset:update` plus record-level
+ * `read` and `update` authorization, routes through the checkout engine via
+ * `setAssetAssignee`, and normalizes `source` strictly to `'manual' | 'rmm'`.
  */
 export const assignAssetContact = withAuth(async (
   user,
   { tenant },
   assetId: string,
-  contactId: string | null
+  contactId: string | null,
+  options?: AssignAssetContactOptions
 ): Promise<{ contact_name_id: string | null; contact_name: string | null } | AssetActionError> => {
   if (!await hasPermission(user, 'asset', 'update')) {
     return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
   }
 
+  const source: 'manual' | 'rmm' = options?.source === 'rmm' ? 'rmm' : 'manual';
+  const provider = source === 'rmm' && typeof options?.provider === 'string' && options.provider.trim()
+    ? options.provider.trim()
+    : null;
+  const note = typeof options?.note === 'string' && options.note.trim()
+    ? options.note.trim()
+    : null;
+
   const { knex } = await createTenantKnex();
 
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertAssetUpdateAllowed(trx, tenant, user as AssetAuthUser, assetId);
+
       const applied = await setAssetAssignee(trx, tenant, assetId, contactId, {
         actorUserId: user.user_id,
-        source: 'manual',
+        source,
+        ...(provider ? { provider } : {}),
+        ...(note ? { note } : {}),
       });
 
       const contact = contactId

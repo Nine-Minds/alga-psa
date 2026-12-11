@@ -61,7 +61,20 @@
     "trialDaysRemaining_few": "Prueba Pro activa: quedan {{count}} días.",
     "trialDaysRemaining_many": "Prueba Pro activa: quedan {{count}} días.",
     "trialExpiresIn_few": "La prueba Pro vence en {{count}} días. Introduzca una clave de licencia para conservar las funciones Pro.",
-    "trialExpiresIn_many": "La prueba Pro vence en {{count}} días. Introduzca una clave de licencia para conservar las funciones Pro."
+    "trialExpiresIn_many": "La prueba Pro vence en {{count}} días. Introduzca una clave de licencia para conservar las funciones Pro.",
+    "subscriptionEnding": "Su suscripción Pro se ha cancelado. Pro finaliza el {{date}}. Vuelva a suscribirse para conservar Pro.",
+    "subscriptionEndingNoDate": "Su suscripción Pro se ha cancelado. Vuelva a suscribirse para conservar Pro.",
+    "subscriptionLapsed": "Ahora usa la edición gratuita. Vuelva a suscribirse para restaurar Pro.",
+    "resubscribe": "Volver a suscribirse",
+    "termEnds": "Su acceso a Pro termina el {{date}}. Renueve para conservar Pro.",
+    "termEndsNoDate": "Su periodo de Pro está por terminar. Renueve para conservar Pro.",
+    "paymentFailed": "Pago fallido — lo reintentaremos el {{date}}. Actualice su método de pago para conservar Pro.",
+    "paymentFailedNoRetry": "Pago fallido. Actualice su método de pago para conservar Pro.",
+    "paymentFailedEndsOn": "Pro finaliza el {{date}} si el pago sigue fallando.",
+    "paymentFailedEnded": "Pro ha finalizado — pago fallido. Su appliance funciona con Essentials.",
+    "paymentFailedEndedEnding": "Su suscripción Pro ha finalizado — pago fallido. Pro seguirá activo hasta el {{date}}. Vuelva a suscribirse para conservar Pro.",
+    "paymentFailedEndedEndingNoDate": "Su suscripción Pro ha finalizado — pago fallido. Vuelva a suscribirse para conservar Pro.",
+    "updatePaymentMethod": "Actualizar método de pago"
   },
   "nav": {
     "dashboard": "Panel",
@@ -125,7 +138,9 @@
     "completing": "Finalizando...",
     "more": "Más",
     "closeDialog": "Cerrar diálogo",
-    "clearSearch": "Borrar búsqueda"
+    "insertField": "Insertar campo",
+    "clearSearch": "Borrar búsqueda",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -189,7 +204,22 @@
       "verify": "Verificar",
       "title": "Muy fácil",
       "instructions": "Ingrese el código de 6 dígitos de su aplicación de autenticación.",
-      "digitsLeft": "{{count}} dígitos restantes"
+      "digitsLeft": "{{count}} dígitos restantes",
+      "enroll": {
+        "title": "Configurar la autenticación de dos factores",
+        "instructions": "Su organización exige autenticación de dos factores. Escanee el código QR con una aplicación de autenticación y luego introduzca el código de 6 dígitos.",
+        "qrAlt": "Código QR para su aplicación de autenticación",
+        "manualKey": "O introduzca esta clave manualmente:",
+        "cancel": "Cancelar",
+        "errors": {
+          "invalid_credentials": "Su correo electrónico o contraseña ya no es válido. Inicie sesión de nuevo.",
+          "enrollment_not_required": "Esta cuenta no necesita configuración. Inicie sesión de nuevo.",
+          "invalid_code": "Ese código no es válido. Inténtelo de nuevo.",
+          "rate_limited": "Demasiados intentos. Espere unos minutos e inténtelo de nuevo.",
+          "captcha_required": "Complete primero la verificación en la página de inicio de sesión.",
+          "unavailable": "La configuración no está disponible en este momento. Inténtelo de nuevo."
+        }
+      }
     },
     "messages": {
       "handoffMissingToken": "El token de transferencia de sesión falta o no es válido. Inicie sesión nuevamente.",
@@ -199,6 +229,8 @@
     "checkEmail": {
       "resendSuccess": "¡Correo enviado! Revise su bandeja de entrada.",
       "resendFailed": "No se pudo reenviar el correo. Inténtelo de nuevo.",
+      "rateLimited_one": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo.",
       "whatsNext": "¿Qué sigue?",
       "didntReceive": "¿No recibió el correo?"
     },
@@ -326,7 +358,8 @@
       "textTooLong": "El texto de la etiqueta es demasiado largo (máximo 50 caracteres)",
       "textInvalidCharacters": "El texto de la etiqueta contiene caracteres no válidos",
       "backgroundColorInvalid": "Formato de color de fondo no válido. Debe ser un código de color hexadecimal válido (p. ej., #FF0000)",
-      "textColorInvalid": "Formato de color de texto no válido. Debe ser un código de color hexadecimal válido (p. ej., #FFFFFF)"
+      "textColorInvalid": "Formato de color de texto no válido. Debe ser un código de color hexadecimal válido (p. ej., #FFFFFF)",
+      "creationRestricted": "Solo puede aplicar etiquetas que ya existen."
     }
   },
   "time": {
@@ -843,6 +876,7 @@
       "pending": "Pendiente",
       "error": "No se pudo subir el documento",
       "fileError": "No se pudo subir el archivo",
+      "fileTooLarge": "Este archivo ocupa {{size}}. El límite actual es de {{limit}} por archivo.",
       "associatedEntityTypeLabel": "Asociar con",
       "noAssociation": "Sin asociación",
       "selectAssociatedEntityError": "Seleccione una entidad asociada antes de subir.",
@@ -854,7 +888,16 @@
       "emptyDropMessage": "No se recibió ningún archivo. Guarde el adjunto o el correo en su equipo y, a continuación, arrastre el archivo guardado aquí o use «Buscar archivos».",
       "uploadInProgress": "Ya hay una carga en curso. Espere a que finalice antes de añadir más archivos.",
       "refreshFailed": "Sus archivos se subieron, pero la lista de documentos no se pudo actualizar. Recargue la página para verlos.",
-      "clearResults": "Borrar resultados"
+      "clearResults": "Borrar resultados",
+      "typeNotAllowed": "Este tipo de archivo no está permitido. Elija otro archivo.",
+      "permissionDenied": "No tiene permiso para subir documentos aquí.",
+      "networkFailed": "Se interrumpió la conexión y no se pudo reanudar la carga. Compruebe su conexión e inténtelo de nuevo.",
+      "sessionGone": "Esta carga caducó antes de terminar. Vuelva a iniciarla.",
+      "cancelled": "Cancelado",
+      "cancelUpload": "Cancelar carga",
+      "tryAgain": "Reintentar",
+      "progress": "{{committed}} de {{total}}",
+      "progressLabel": "Progreso de la carga de {{name}}"
     },
     "folders": {
       "root": "Raíz",
@@ -868,7 +911,8 @@
       "collapse": "Contraer carpetas",
       "allDocuments": "Todos los documentos",
       "expand": "Mostrar carpetas",
-      "deleteTitle": "Eliminar carpeta"
+      "deleteTitle": "Eliminar carpeta",
+      "show": "Mostrar carpetas"
     },
     "folderManager": {
       "title": "Crear nueva carpeta",
@@ -930,6 +974,28 @@
     "huduTab": {
       "documentsTabLabel": "Documentos",
       "tabLabel": "Hudu"
+    },
+    "fallbackUserName": "Usuario",
+    "selectOrCreate": "Seleccione un documento o cree uno nuevo.",
+    "actions": {
+      "markdown": "Markdown",
+      "print": "Imprimir",
+      "edit": "Editar",
+      "upload": "Subir",
+      "closePreview": "Cerrar vista previa",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando..."
+    },
+    "viewMode": {
+      "grid": "Cuadrícula",
+      "list": "Lista"
+    },
+    "unsavedChanges": {
+      "title": "Cambios sin guardar",
+      "message": "¿Está seguro de que desea cancelar? Se perderán los cambios sin guardar.",
+      "confirm": "Descartar cambios",
+      "cancel": "Continuar editando"
     }
   },
   "surveys": {
@@ -1392,10 +1458,12 @@
     "toDate": "Hasta",
     "noResults": "No se encontraron resultados",
     "searchPlaceholder": "Buscar...",
-    "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar"
+    "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar",
+    "selected": "Seleccionado"
   },
   "pickers": {
     "addNewClient": "Agregar nuevo cliente",
+    "clientsSelectedCount": "{{count}} clientes",
     "addNewContact": "Añadir nuevo contacto",
     "loadingUsers": "Cargando usuarios...",
     "errorLoadingUsers": "Error al cargar usuarios",
@@ -1410,7 +1478,19 @@
     "unnamedUser": "Usuario sin nombre",
     "unnamedTeam": "Equipo sin nombre",
     "userPicker": "Selector de usuarios",
-    "noUsersFound": "No se encontraron usuarios"
+    "noUsersFound": "No se encontraron usuarios",
+    "contactRemoteLocation": "Remoto",
+    "selectBoard": "Seleccionar tablero",
+    "activeBoards": "Tableros activos",
+    "inactiveBoards": "Tableros inactivos",
+    "allBoards": "Todos los tableros",
+    "boardPicker": "Selector de tableros",
+    "filterByStatus": "Filtrar por estado",
+    "statusFilter": "Filtro de estado",
+    "boards": "Tableros",
+    "inactiveSuffix": "(Inactivo)",
+    "searchClients": "Buscar clientes...",
+    "noClientsFound": "No se encontraron clientes."
   },
   "serviceTypeSelect": {
     "placeholder": "Seleccione un tipo de servicio...",
@@ -1611,14 +1691,49 @@
       "printing": "Preparando…",
       "print": "Imprimir",
       "reason": "Motivo",
+      "sizeMismatch": "Este diseño es más pequeño que la etiqueta para la que está diseñada esta plantilla. Imprima con el tamaño propio de la plantilla.",
       "skipFailures": "Omitir estos e imprimir el resto",
       "skipped_one": "Se omitió {{count}} registro porque no se pudo abrir.",
       "skipped_other": "Se omitieron {{count}} registros porque no se pudieron abrir.",
+      "missingImages_one": "No se pudo incluir {{count}} imagen de las descripciones de los tickets. Está señalada en la hoja.",
+      "missingImages_other": "No se pudieron incluir {{count}} imágenes de las descripciones de los tickets. Están señaladas en las hojas.",
+      "unavailableImages_one": "No se pudo leer del almacenamiento {{count}} imagen de las descripciones de los tickets. Está señalada en la hoja; vuelva a imprimir más tarde.",
+      "unavailableImages_other": "No se pudieron leer del almacenamiento {{count}} imágenes de las descripciones de los tickets. Están señaladas en las hojas; vuelva a imprimir más tarde.",
       "template": "Plantilla",
       "ticketTitle": "Imprimir etiquetas de trabajo",
       "tooMany": "Puede imprimir como máximo {{max}} etiquetas a la vez.",
       "unnamedAsset": "Activo sin nombre",
-      "useTemplate": "Usar {{template}}"
+      "useTemplate": "Usar {{template}}",
+      "copiesPerAsset": "Copias por activo",
+      "adjacentCopies": "Las copias de cada activo se imprimen juntas.",
+      "productTitle": "Imprimir etiquetas de productos",
+      "quantityPerProduct": "Etiquetas por producto",
+      "quantityPerRow": "O defina una cantidad por producto",
+      "adjacentQuantities": "Las etiquetas de cada producto se imprimen juntas.",
+      "batches": "{{total}} etiquetas se imprimen en {{batches}} lotes de {{max}} como máximo, un PDF por lote, en orden.",
+      "confirmLargeJob": "Sí, imprima las {{total}} etiquetas",
+      "openEachBatch": "Cada lote es un PDF propio y solo el primero se abrió por sí mismo. Abra los demás para imprimirlos.",
+      "openBatch": "Abrir el lote {{index}} de {{total}}",
+      "templatePaperWarning": "Esta plantilla se imprime en una hoja completa. Elija «Usar el tamaño de la plantilla» (o un diseño de hoja completa); de lo contrario, el contenido no cabrá en la etiqueta.",
+      "paperMismatchWarning": "Esta plantilla está diseñada para papel {{template}}, pero el diseño seleccionado imprime en {{layout}}. Elija «Usar el tamaño de la plantilla» o el diseño de hoja completa equivalente; si no, el contenido no cabrá.",
+      "smallerThanLayoutWarning": "Esta plantilla está diseñada para etiquetas de {{template}}, pero el diseño seleccionado imprime etiquetas de {{layout}}. Cada etiqueta se imprimiría en la esquina de su espacio y no coincidiría con ninguna etiqueta del material. Elija «Usar el tamaño de la plantilla» para imprimir con el tamaño propio de la plantilla.",
+      "worksheetPageSizeError": "La hoja de trabajo no cabe en el diseño de impresión seleccionado. Use «Usar el tamaño de la plantilla» o un diseño con el mismo papel que la plantilla.",
+      "worksheetTextOverflowError": "Esta hoja de trabajo contiene texto que no cabe. Ajuste el diseño o acorte el contenido antes de imprimir.",
+      "worksheetMixedBatchError": "Las hojas de trabajo para cliente no se pueden imprimir junto con otras etiquetas. Imprímalas por separado."
+    },
+    "layout": {
+      "template-preferred": "Usar el tamaño de la plantilla",
+      "roll-4x2": "Una por etiqueta (rollo de 4 × 2 pulg.)",
+      "letter-2x5": "Hoja Carta, 2 × 5 (estilo Avery 5163)",
+      "a4-2x7": "Hoja A4, 2 × 7 (estilo 99,1 × 38,1 mm)",
+      "a4-full": "Hoja A4, una por página",
+      "letter-full": "Hoja Carta, una por página"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Carta",
+      "legal": "Oficio",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1681,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaciones ({{unread}} sin leer)",
+    "unreadDot": "Notificaciones sin leer",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificación sin leer",
+    "unreadCount_other": "{{count}} notificaciones sin leer",
+    "unreadCount_few": "{{count}} notificaciones sin leer",
+    "unreadCount_many": "{{count}} notificaciones sin leer",
     "needsAttention": "Requiere atención ({{count}})",
     "lowPriority": "Prioridad baja ({{count}})",
     "detail": {
@@ -1711,7 +1833,14 @@
       "assigned": "Asignado:",
       "performedBy": "por {{name}}",
       "internal": "Interno"
-    }
+    },
+    "title": "Notificaciones",
+    "reconnectingToServer": "Reconectando al servidor...",
+    "refresh": "Actualizar",
+    "markAllAsRead": "Marcar todas como leídas",
+    "markAllRead": "Marcar todas como leídas",
+    "emptyTitle": "No hay notificaciones",
+    "emptyDescription": "¡Está al día!"
   },
   "importConflicts": {
     "title": "Resolver conflictos de importación",
@@ -1785,6 +1914,9 @@
       },
       "newTag": {
         "placeholder": "Nueva etiqueta"
+      },
+      "existingTag": {
+        "placeholder": "Etiqueta existente"
       }
     },
     "actions": {
@@ -2214,5 +2346,11 @@
   },
   "entityChip": {
     "moreTags": "{{count}} etiquetas más: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Modo de enfoque",
+      "exit": "Salir del modo de enfoque"
+    }
   }
 }

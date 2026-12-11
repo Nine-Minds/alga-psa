@@ -41,6 +41,10 @@ export interface PickerStockFields {
    */
   free_total?: number | null;
   reorder_point?: number | null;
+  /** Serialized products: whether delivering a unit creates a managed asset. */
+  creates_asset_on_delivery?: boolean;
+  /** The product's default asset ownership (same values as AssetOwnership); null = none set. */
+  default_asset_ownership?: 'client' | 'msp' | null;
 }
 
 // ---- Client 360 (S3) ----

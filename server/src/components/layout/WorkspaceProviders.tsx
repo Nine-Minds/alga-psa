@@ -20,13 +20,15 @@ import { QuickAddClientProviderWithCallbacks } from '@alga-psa/clients/providers
 import { MspAssetCrossFeatureProvider } from '@alga-psa/msp-composition/assets/MspAssetCrossFeatureProvider';
 import { MspDocumentsCrossFeatureProvider } from '@alga-psa/msp-composition/documents/MspDocumentsCrossFeatureProvider';
 import { MspSchedulingCrossFeatureProvider } from '@alga-psa/msp-composition/scheduling/MspSchedulingCrossFeatureProvider';
+import CoManagedProjectEffortProvider from '@/components/co-managed/CoManagedProjectEffortProvider';
 import { MspActivityCrossFeatureProvider } from '@alga-psa/msp-composition/workflows/MspActivityCrossFeatureProvider';
 
 interface WorkspaceProvidersProps {
   children: React.ReactNode;
+  includeDrawerOutlet?: boolean;
 }
 
-export default function WorkspaceProviders({ children }: WorkspaceProvidersProps) {
+export default function WorkspaceProviders({ children, includeDrawerOutlet = true }: WorkspaceProvidersProps) {
   const { isAlgaDesk } = useProduct();
   // App-owned co-managed client integration, injected through the composition
   // seam so packages/clients never imports server or enterprise code.
@@ -57,8 +59,10 @@ export default function WorkspaceProviders({ children }: WorkspaceProvidersProps
                     <MspSchedulingCrossFeatureProvider>
                       <MspActivityCrossFeatureProvider>
                         <QuickAddClientProviderWithCallbacks>
-                          {children}
-                          <DrawerOutlet />
+                          <CoManagedProjectEffortProvider>
+                            {children}
+                            {includeDrawerOutlet && <DrawerOutlet />}
+                          </CoManagedProjectEffortProvider>
                         </QuickAddClientProviderWithCallbacks>
                       </MspActivityCrossFeatureProvider>
                     </MspSchedulingCrossFeatureProvider>

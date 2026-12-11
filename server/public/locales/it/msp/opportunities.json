@@ -471,7 +471,8 @@
       "whitespaceSuggestionCreated": "Suggerimento pronto per la revisione",
       "whitespaceSuggestionDismissed": "Questo suggerimento era stato precedentemente respinto",
       "whitespaceSuggestionKnown": "Questo suggerimento è già noto",
-      "won": "Vinto"
+      "won": "Vinto",
+      "evidenceSaved": "Evidenze salvate"
     },
     "type": {
       "expansion": "Espansione",
@@ -566,6 +567,44 @@
       "projectStatus": "Stato iniziale",
       "projectTemplate": "Crea un progetto di onboarding (facoltativo)",
       "title": "Segna come vinta"
+    },
+    "declare": {
+      "title": "Sposta a {{stage}}",
+      "sourceHelp": "Facoltativo. Cita interazioni o documenti di questa opportunità. Se un documento non è elencato, allegalo prima all'opportunità.",
+      "submit": "Dichiara",
+      "source": "Fonte",
+      "sourceRemoved": "Fonte rimossa",
+      "interactionFallback": "Interazione",
+      "documentFallback": "Documento",
+      "editTitle": "Evidenze per {{stage}}",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Cosa dimostra che l'opportunità è in questa fase?",
+      "sourcesLabel": "Fonti a supporto",
+      "groupInteractions": "Interazioni",
+      "groupDocuments": "Documenti",
+      "removeSource": "Rimuovi fonte",
+      "sourcesLoading": "Caricamento delle fonti…",
+      "addSource": "Aggiungi una fonte",
+      "noSourcesAvailable": "Nessun'altra interazione o documento su questa opportunità",
+      "save": "Salva",
+      "editEvidence": "Modifica evidenze",
+      "addEvidence": "Aggiungi evidenza"
+    }
+  },
+  "reports": {
+    "title": "Pipeline di vendita",
+    "csv": {
+      "currency": "Valuta",
+      "stage": "Fase",
+      "byStage": "Per fase",
+      "openCount": "Trattative aperte",
+      "openMrr": "MRR aperto",
+      "openOneTime": "Importo una tantum aperto",
+      "weightedMrr": "MRR ponderato",
+      "weightedOneTime": "Importo una tantum ponderato",
+      "closing30dCount": "Chiusure entro 30 giorni",
+      "wonQuarterCount": "Vinte questo trimestre",
+      "wonQuarterMrr": "MRR vinto questo trimestre"
     }
   }
 }

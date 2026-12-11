@@ -2,6 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 import { Clock } from 'lucide-react';
 import { useTier } from '@/context/TierContext';
 import { TIER_LABELS } from '@alga-psa/types';
@@ -18,6 +20,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 export function TrialBanner() {
   const { t } = useTranslation('msp/core');
   const { isTrialing, trialDaysLeft, tier, isPaymentFailed } = useTier();
+  const onDirectoryRoute = isDirectoryListRoute(usePathname() ?? '');
 
   // Don't show trial banner when payment has failed (PaymentFailedBanner takes priority)
   if (isPaymentFailed) return null;
@@ -37,6 +40,9 @@ export function TrialBanner() {
   return (
     <Link
       href="/msp/account"
+      // On the directory lists the banner's account route is not prefetched: it would be a speculative
+      // route-tree request on the screen-open path for a link most visits never click.
+      prefetch={onDirectoryRoute ? false : undefined}
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
         isUrgent
           ? 'bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700'

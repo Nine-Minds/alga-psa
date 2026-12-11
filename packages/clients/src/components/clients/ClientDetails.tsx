@@ -55,7 +55,7 @@ import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { getAllClients } from '../../actions/queryActions';
+import { searchClientsForPicker } from '../../actions/clientPickerActions';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import ClientLocations from './ClientLocations';
@@ -107,6 +107,7 @@ import { useHuduClientTab } from './useHuduClientTab';
 import { useCredentialsVaultTab } from './useCredentialsVaultTab';
 import { ClientCredentialsTab } from './ClientCredentialsTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
+import { useClientAuditsTab } from './useClientAuditsTab';
 import { ClientEquipmentTab } from './ClientEquipmentTab';
 
 const EMPTY_CONTACTS: IContact[] = [];
@@ -191,6 +192,8 @@ interface ClientDetailsProps {
   quickView?: boolean;
   surveySummary?: SurveyClientSatisfactionSummary | null;
   isAlgaDeskMode?: boolean;
+  /** Prebuilt "submit a service request for this client" route; the page only passes it when the user may read services. */
+  submitServiceRequestHref?: string;
 }
 
 const ClientDetails: React.FC<ClientDetailsProps> = ({
@@ -202,11 +205,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   quickView = false,
   surveySummary = null,
   isAlgaDeskMode = false,
+  submitServiceRequestHref,
 }) => {
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
-  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
+  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
   const { renderDocuments } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(client);
   // `client` is a prop and does not advance after this component saves. Keep
@@ -226,7 +230,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isDocumentSelectorOpen, setIsDocumentSelectorOpen] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   // Options for the parent-client picker (Additional Info).
-  const [allClients, setAllClients] = useState<IClient[]>([]);
   const [parentFilterState, setParentFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [parentTypeFilter, setParentTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isDeletingLogo, setIsDeletingLogo] = useState(false);
@@ -248,6 +251,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     priorityOptions: SelectOption[];
     boardOptions: IBoard[];
     categories: ITicketCategory[];
+    // R9: the list carries a standard category once, so a ticket can hold another ITIL board's
+    // copy of it; the aliases map that copy to the listed one.
+    categoryAliases?: Readonly<Record<string, string>>;
     tags?: ITag[];
     users?: IUser[];
   } | null>(null);
@@ -289,6 +295,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const credentialsVaultTab = useCredentialsVaultTab();
   // F023: shown only when the current user has inventory:read.
   const clientEquipmentTab = useClientEquipmentTab();
+  // Site audits: shown only when the current user has asset:read.
+  const clientAuditsTab = useClientAuditsTab(hasClientAuditsAccess);
 
   const fetchEntraSyncRunStatus = useCallback(async (runId: string): Promise<string | null> => {
     const response = await fetch(`/api/integrations/entra/sync/runs/${encodeURIComponent(runId)}`, {
@@ -741,14 +749,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     fetchUser();
   }, []);
 
-  // Options for the parent-client picker; an empty list just leaves the
-  // picker's dropdown empty, so a failed load is visible rather than silent.
-  useEffect(() => {
-    getAllClients(false)
-      .then(setAllClients)
-      .catch((error) => console.error('Error fetching clients for parent picker:', error));
-  }, []);
-
   // Fetch MSP users once or when needed
   useEffect(() => {
     const fetchAllUsers = async () => {
@@ -781,6 +781,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           priorityOptions: options.priorityOptions,
           boardOptions: options.boardOptions,
           categories: options.categories,
+          categoryAliases: (options as { categoryAliases?: Record<string, string> }).categoryAliases,
           tags: options.tags,
           users: options.users
         });
@@ -1411,6 +1412,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               initialStatuses: ticketFormOptions.statusOptions,
               initialPriorities: ticketFormOptions.priorityOptions,
               initialCategories: ticketFormOptions.categories,
+              initialCategoryAliases: ticketFormOptions.categoryAliases,
               initialTags: ticketFormOptions.tags || [],
               initialUsers: ticketFormOptions.users || [],
             })
@@ -1448,6 +1450,18 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           getSummary={getClientSoftwareSummary}
           t={t}
         />
+      ),
+    }] : []),
+    // Site audits focus view: audits are client-keyed, so the client's own runs
+    // belong here. PSA-only, injected by the composition layer (the list lives
+    // in the assets package), and gated on a real asset:read probe.
+    ...((shouldRenderPsaOnlyClientSurfaces && renderClientAudits && clientAuditsTab.visible) ? [{
+      id: 'audits',
+      label: t('clientDetails.audits', { defaultValue: 'Audits' }),
+      content: (
+        <div className="bg-white p-6 rounded-lg shadow-sm">
+          {renderClientAudits({ clientId: client.client_id })}
+        </div>
       ),
     }] : []),
     // F022/F023: inventory Equipment tab — PSA-only, and only when inventory:read.
@@ -1594,12 +1608,19 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               <div className="flex items-center gap-2">
                 <ClientPicker
                   id="parent-client-picker"
-                  clients={allClients}
+                  searchClients={searchClientsForPicker}
                   selectedClientId={editedClient.properties?.parent_client_id ?? null}
                   onSelect={(parentId) => {
-                    const parent = allClients.find((candidate) => candidate.client_id === parentId);
                     handleFieldChange('properties.parent_client_id', parentId ?? '');
-                    handleFieldChange('properties.parent_client_name', parent?.client_name ?? '');
+                    handleFieldChange('properties.parent_client_name', '');
+                    if (!parentId) return;
+                    // The picker hands back only the id; the name is read by id, not from a client list.
+                    searchClientsForPicker({ ids: [parentId] })
+                      .then(({ clients }) => {
+                        const name = clients.find((candidate) => candidate.client_id === parentId)?.client_name;
+                        if (name) handleFieldChange('properties.parent_client_name', name);
+                      })
+                      .catch((error) => console.error('Error resolving parent client name:', error));
                   }}
                   filterState={parentFilterState}
                   onFilterStateChange={setParentFilterState}
@@ -1779,7 +1800,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     interactions,
     huduClientTab.visible,
     credentialsVaultTab.visible,
-    clientEquipmentTab.visible
+    clientEquipmentTab.visible,
+    renderClientAudits,
+    clientAuditsTab.visible
   ]);
 
   const tabContent = useMemo(() => {
@@ -1800,8 +1823,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return baseTabContent.filter((tab) => !excludedTabs.has(tab.id));
   }, [baseTabContent, isAlgaDeskMode]);
 
-  // The app-owned co-managed integration supplies a header summary and a stable
-  // `co-managed` tab once capability admission and client read authority resolve.
+  // The app-owned co-managed integration supplies the stable `co-managed`
+  // tab only (the header carries no co-managed UI) once capability admission and client read authority resolve.
   // Until then (and when unavailable) the ordinary client renders unchanged.
   const renderClientBody = (coManagedSlots: ClientCoManagedSlots | null) => {
     const clientTabs = coManagedSlots?.tab ? [...tabContent, coManagedSlots.tab] : tabContent;
@@ -1867,7 +1890,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           )}
 
           <div className="flex items-center gap-2 mr-8" data-print-hide>
-            {coManagedSlots?.summary}
             {showEntraSyncAction && (
               <div className="flex flex-col items-end gap-1">
                 <Button
@@ -1895,6 +1917,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   </p>
                 ) : null}
               </div>
+            )}
+            {submitServiceRequestHref && (
+              <Button
+                id={`${id}-submit-service-request-button`}
+                onClick={() => router.push(submitServiceRequestHref)}
+                variant="outline"
+                size="sm"
+                className="flex items-center"
+              >
+                {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
+              </Button>
             )}
             <PrintButton
               id={`${id}-print-button`}
@@ -2010,7 +2043,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isMergeDialogOpen}
           onClose={() => setIsMergeDialogOpen(false)}
           targetClientId={client.client_id}
-          clients={allClients.length ? allClients : [client]}
           onMerged={() => setPulseRefreshNonce((nonce) => nonce + 1)}
         />
 
@@ -2021,7 +2053,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             setIsAddContactOpen(false);
             setPulseRefreshNonce((nonce) => nonce + 1);
           }}
-          clients={allClients.length ? allClients : [client]}
           selectedClientId={client.client_id}
         />
 

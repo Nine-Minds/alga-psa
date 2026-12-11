@@ -1,0 +1,17 @@
+[
+  {
+    "id": "F001",
+    "description": "Expose a ticket-scoped account of each phase using the inputs effective when it ran.",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Render local times, pauses, resumes and outcomes in a readable clock detail view.",
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Handle legacy tickets and enforce existing ticket read access.",
+    "implemented": true
+  }
+]
