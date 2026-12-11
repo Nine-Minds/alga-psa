@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
   const assetLockBatches: string[][] = [];
   const afterCommitQueues = new WeakMap<object, Array<{ hook: () => void | Promise<void>; label?: string }>>();
   const publishWorkflowEvent = vi.fn().mockResolvedValue(undefined);
+  const lockOrder: string[] = [];
   let uuid = 0;
   let insertHook: ((table: string, rows: Row[]) => void) | null = null;
 
@@ -36,12 +37,15 @@ const h = vi.hoisted(() => {
     dbState.users = [];
     dbState.client_locations = [];
     dbState.clients = [];
+    dbState.tenant_companies = [];
+    dbState.software_licenses = [];
     dbState.checkouts = [];
     dbState.asset_statuses = [];
     dbState.asset_history = [];
     assetLockBatches.length = 0;
     publishWorkflowEvent.mockReset();
     publishWorkflowEvent.mockResolvedValue(undefined);
+    lockOrder.length = 0;
     uuid = 0;
     insertHook = null;
   };
@@ -59,6 +63,7 @@ const h = vi.hoisted(() => {
     private inWheres: Array<{ col: string; values: unknown[] }> = [];
     private nullWheres: Array<{ col: string; isNull: boolean }> = [];
     private orderings: Array<{ col: string; dir: 'asc' | 'desc' }> = [];
+    private sumSpec: { col: string; alias: string } | null = null;
     private locking = false;
 
     constructor(spec: string) {
@@ -108,6 +113,17 @@ const h = vi.hoisted(() => {
       return this;
     }
 
+    sum(spec: string) {
+      const match = /^\s*([a-zA-Z0-9_.]+)\s+as\s+([a-zA-Z0-9_]+)\s*$/i.exec(spec);
+      if (match) {
+        this.sumSpec = { col: strip(match[1]), alias: match[2] };
+      } else {
+        const col = strip(spec.trim());
+        this.sumSpec = { col, alias: 'sum' };
+      }
+      return this;
+    }
+
     orderBy(col: string, dir: 'asc' | 'desc' = 'asc') {
       this.orderings.push({ col: strip(col), dir });
       return this;
@@ -143,13 +159,24 @@ const h = vi.hoisted(() => {
     }
 
     private recordLocks(rows: Row[]) {
-      if (this.locking && this.table === 'assets') {
-        assetLockBatches.push(rows.map((r) => String(r.asset_id)));
+      if (this.locking) {
+        lockOrder.push(this.table);
+        if (this.table === 'assets') {
+          assetLockBatches.push(rows.map((r) => String(r.asset_id)));
+        }
       }
     }
 
     first() {
       const rows = this.filtered();
+      if (this.sumSpec) {
+        const { col, alias } = this.sumSpec;
+        if (rows.length === 0) {
+          return Promise.resolve({ [alias]: null });
+        }
+        const total = rows.reduce((acc, row) => acc + Number(row[col] ?? 0), 0);
+        return Promise.resolve({ [alias]: String(total) });
+      }
       this.recordLocks(rows.slice(0, 1));
       return Promise.resolve(rows.map((row) => ({ ...row }))[0]);
     }
@@ -241,6 +268,7 @@ const h = vi.hoisted(() => {
     TENANT,
     dbState,
     assetLockBatches,
+    lockOrder,
     afterCommitQueues,
     publishWorkflowEvent,
     knexMock,
@@ -333,6 +361,11 @@ const LOCATION_A1 = '33000000-0000-4000-8000-000000000001';
 const LOCATION_A2 = '33000000-0000-4000-8000-000000000002';
 const LOCATION_B1 = '33000000-0000-4000-8000-000000000003';
 const LOCATION_INACTIVE = '33000000-0000-4000-8000-000000000004';
+const CLIENT_MSP = 'b0000000-0000-4000-8000-000000000099';
+const ASSET_MSP_DEFAULT = 'f0000000-0000-4000-8000-000000000099';
+const LICENSE_CLIENT = '44000000-0000-4000-8000-000000000001';
+const LICENSE_MSP = '44000000-0000-4000-8000-000000000002';
+const LICENSE_NON_REASSIGNABLE = '44000000-0000-4000-8000-000000000003';
 const ACTOR = 'd0000000-0000-4000-8000-00000000000d';
 
 function assetRow(assetId: string): Row {
@@ -351,11 +384,63 @@ async function expectCheckoutError(
   return err as InstanceType<typeof AssetCheckoutError>;
 }
 
+function assertPublishedEventsSchemaValid() {
+  for (const [call] of h.publishWorkflowEvent.mock.calls) {
+    const built = buildWorkflowPayload(call.payload, call.ctx);
+    const busSchema = CorePayloadSchemas[call.eventType as keyof typeof CorePayloadSchemas];
+    expect(busSchema.safeParse(built).success, `${call.eventType} failed CorePayloadSchemas`).toBe(true);
+    const refMap: Record<string, string> = {
+      ASSET_CHECKED_OUT: 'payload.AssetCheckedOut.v1',
+      ASSET_CHECKED_IN: 'payload.AssetCheckedIn.v1',
+      ASSET_ASSIGNED: 'payload.AssetAssigned.v1',
+      ASSET_UNASSIGNED: 'payload.AssetUnassigned.v1',
+    };
+    const workflowSchema = workflowEventPayloadSchemas[refMap[call.eventType]];
+    expect(workflowSchema.safeParse(built).success, `${call.eventType} failed workflowEventPayloadSchemas`).toBe(true);
+  }
+}
+
 beforeEach(() => {
   h.resetDb();
   h.dbState.clients.push(
     { tenant: TENANT, client_id: CLIENT_A, client_name: 'Acme Corp' },
     { tenant: TENANT, client_id: CLIENT_B, client_name: 'Beta LLC' },
+    { tenant: TENANT, client_id: CLIENT_MSP, client_name: 'MSP Internal Co' },
+  );
+  h.dbState.tenant_companies.push({
+    tenant: TENANT,
+    client_id: CLIENT_MSP,
+    is_default: true,
+    deleted_at: null,
+  });
+  h.dbState.software_licenses.push(
+    {
+      tenant: TENANT,
+      license_id: LICENSE_CLIENT,
+      name: 'Microsoft 365 E3',
+      client_id: CLIENT_A,
+      seats: 2,
+      reassignable: true,
+      requires_acceptance: false,
+    },
+    {
+      tenant: TENANT,
+      license_id: LICENSE_MSP,
+      name: 'Internal JetBrains All Products',
+      client_id: null,
+      seats: 3,
+      reassignable: true,
+      requires_acceptance: false,
+    },
+    {
+      tenant: TENANT,
+      license_id: LICENSE_NON_REASSIGNABLE,
+      name: 'OEM Windows Pro',
+      client_id: CLIENT_A,
+      seats: 1,
+      reassignable: false,
+      requires_acceptance: false,
+    },
   );
   h.dbState.contacts.push(
     {
@@ -537,6 +622,19 @@ beforeEach(() => {
       holder_id: null,
       contact_name_id: null,
     },
+    {
+      tenant: TENANT,
+      asset_id: ASSET_MSP_DEFAULT,
+      client_id: CLIENT_MSP,
+      ownership: 'msp',
+      name: 'MSP Internal Workstation',
+      asset_tag: 'AST-MSP-02',
+      status: 'active',
+      location_id: null,
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+    },
   );
   h.dbState.asset_statuses.push(
     {
@@ -598,11 +696,11 @@ describe('isAssetCheckoutError', () => {
 describe('checkOut validation', () => {
   it('rejects unsupported item kinds', async () => {
     await expectCheckoutError(
-      checkOut(h.knexMock, TENANT, { kind: 'license', id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 }),
+      checkOut(h.knexMock, TENANT, { kind: 'product', id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 }),
       'unsupported_item_kind',
     );
     await expectCheckoutError(
-      checkOut(h.knexMock, TENANT, { kind: 'product', id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 }),
+      checkOut(h.knexMock, TENANT, { kind: 'unknown' as any, id: ASSET_1 }, { kind: 'contact', id: CONTACT_1 }),
       'unsupported_item_kind',
     );
   });
@@ -839,8 +937,8 @@ describe('checkIn validation and status/location resolution', () => {
 
     h.dbState.checkouts.push({
       tenant: TENANT,
-      checkout_id: 'co-license',
-      item_kind: 'license',
+      checkout_id: 'co-product',
+      item_kind: 'product',
       item_id: ASSET_1,
       holder_kind: 'contact',
       holder_id: CONTACT_1,
@@ -848,7 +946,7 @@ describe('checkIn validation and status/location resolution', () => {
       state: 'open',
       checked_in_at: null,
     });
-    await expectCheckoutError(checkIn(h.knexMock, TENANT, 'co-license'), 'unsupported_item_kind');
+    await expectCheckoutError(checkIn(h.knexMock, TENANT, 'co-product'), 'unsupported_item_kind');
 
     const { checkout } = await checkOut(
       h.knexMock,
@@ -1353,22 +1451,6 @@ describe('F009: effective contact resolution and propagation', () => {
 });
 
 describe('T008 / F013 / F014: post-commit checkout event publishing', () => {
-  function assertPublishedEventsSchemaValid() {
-    for (const [call] of h.publishWorkflowEvent.mock.calls) {
-      const built = buildWorkflowPayload(call.payload, call.ctx);
-      const busSchema = CorePayloadSchemas[call.eventType as keyof typeof CorePayloadSchemas];
-      expect(busSchema.safeParse(built).success, `${call.eventType} failed CorePayloadSchemas`).toBe(true);
-      const refMap: Record<string, string> = {
-        ASSET_CHECKED_OUT: 'payload.AssetCheckedOut.v1',
-        ASSET_CHECKED_IN: 'payload.AssetCheckedIn.v1',
-        ASSET_ASSIGNED: 'payload.AssetAssigned.v1',
-        ASSET_UNASSIGNED: 'payload.AssetUnassigned.v1',
-      };
-      const workflowSchema = workflowEventPayloadSchemas[refMap[call.eventType]];
-      expect(workflowSchema.safeParse(built).success, `${call.eventType} failed workflowEventPayloadSchemas`).toBe(true);
-    }
-  }
-
   it.each([
     { kind: 'contact' as const, id: CONTACT_1, expectedName: 'Jane Doe' },
     { kind: 'user' as const, id: USER_1, expectedName: 'Alex Tech' },
@@ -1659,5 +1741,620 @@ describe('T008 / F013 / F014: post-commit checkout event publishing', () => {
 
     expect(result.checkout.state).toBe('open');
     expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('software license checkOut and checkIn (F047 / T021)', () => {
+  it('checks out client-owned license seats to contact, user, and asset holders and enforces seat limits', async () => {
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: '   ' }, { kind: 'contact', id: CONTACT_1 }),
+      'license_not_found',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: 'missing-lic' }, { kind: 'contact', id: CONTACT_1 }),
+      'license_not_found',
+    );
+
+    // Reject location and client holders for licenses
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'location', id: LOCATION_A1 }),
+      'invalid_holder_kind',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'client', id: CLIENT_A }),
+      'invalid_holder_kind',
+    );
+
+    // Reject wrong-client contact/asset, shared mailbox, inactive/non-MSP user
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'contact', id: CONTACT_B1 }),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'asset', id: ASSET_B1 }),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'contact', id: CONTACT_SHARED_A }),
+      'shared_mailbox_contact',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'user', id: USER_INACTIVE }),
+      'inactive_user',
+    );
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'user', id: USER_PORTAL }),
+      'non_msp_user',
+    );
+
+    // Requested/rejected checkouts do not consume seats
+    h.dbState.checkouts.push(
+      {
+        tenant: TENANT,
+        checkout_id: 'co-lic-req',
+        item_kind: 'license',
+        item_id: LICENSE_CLIENT,
+        quantity: 1,
+        holder_kind: 'contact',
+        holder_id: CONTACT_1,
+        client_id: CLIENT_A,
+        state: 'requested',
+        checked_in_at: null,
+      },
+      {
+        tenant: TENANT,
+        checkout_id: 'co-lic-rej',
+        item_kind: 'license',
+        item_id: LICENSE_CLIENT,
+        quantity: 1,
+        holder_kind: 'contact',
+        holder_id: CONTACT_1,
+        client_id: CLIENT_A,
+        state: 'rejected',
+        checked_in_at: null,
+      },
+    );
+
+    const seat1 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_CLIENT },
+      { kind: 'contact', id: CONTACT_1 },
+      { actorUserId: ACTOR, note: 'Seat 1', expectedCheckinAt: '2027-06-01T00:00:00.000Z' },
+    );
+    expect(seat1.previousCheckout).toBeNull();
+    expect(seat1.checkout).toMatchObject({
+      item_kind: 'license',
+      item_id: LICENSE_CLIENT,
+      quantity: 1,
+      holder_kind: 'contact',
+      holder_id: CONTACT_1,
+      client_id: CLIENT_A,
+      checked_out_by: ACTOR,
+      checkout_note: 'Seat 1',
+      expected_checkin_at: '2027-06-01T00:00:00.000Z',
+      state: 'open',
+      acceptance_state: 'not_required',
+    });
+
+    const seat2 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_CLIENT },
+      { kind: 'asset', id: ASSET_1 },
+      { actorUserId: ACTOR, source: 'api' },
+    );
+    expect(seat2.checkout).toMatchObject({
+      item_kind: 'license',
+      item_id: LICENSE_CLIENT,
+      holder_kind: 'asset',
+      holder_id: ASSET_1,
+      client_id: CLIENT_A,
+      source: 'api',
+      state: 'open',
+    });
+
+    // Does not modify assets or asset_history
+    expect(assetRow(ASSET_1).holder_kind).toBeNull();
+    expect(assetRow(ASSET_1).holder_id).toBeNull();
+    expect(h.dbState.asset_history).toHaveLength(0);
+
+    // 3rd seat fails with no_seats_available
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'user', id: USER_1 }),
+      'no_seats_available',
+    );
+
+    // Checking in seat1 frees a seat and locks software_licenses before checkouts
+    h.lockOrder.length = 0;
+    const checkedIn = await checkIn(h.knexMock, TENANT, seat1.checkout.checkout_id, {
+      actorUserId: ACTOR,
+      note: 'Offboarded',
+    });
+    expect(h.lockOrder).toEqual(['software_licenses', 'checkouts']);
+    expect(checkedIn).toMatchObject({
+      status: null,
+      previousStatus: null,
+      locationId: null,
+      previousLocationId: null,
+    });
+    expect(checkedIn.checkout).toMatchObject({
+      checkout_id: seat1.checkout.checkout_id,
+      state: 'closed',
+      checked_in_by: ACTOR,
+      checkin_note: 'Offboarded',
+    });
+    expect(checkedIn.checkout.checked_in_at).not.toBeNull();
+    expect(h.dbState.asset_history).toHaveLength(0);
+
+    // Second check-in of closed license checkout fails with checkout_not_open
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, seat1.checkout.checkout_id),
+      'checkout_not_open',
+    );
+
+    // Freed seat can now be checked out to an MSP user
+    const seat3 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_CLIENT },
+      { kind: 'user', id: USER_1 },
+    );
+    expect(seat3.checkout).toMatchObject({
+      item_kind: 'license',
+      item_id: LICENSE_CLIENT,
+      holder_kind: 'user',
+      holder_id: USER_1,
+      state: 'open',
+    });
+  });
+
+  it('resolves MSP-internal licenses via tenant_companies default company and fails fast when missing', async () => {
+    // MSP-internal license accepts contacts from any client, active MSP users, and default-company assets
+    const c1 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_MSP },
+      { kind: 'contact', id: CONTACT_B1 },
+    );
+    expect(c1.checkout.client_id).toBe(CLIENT_MSP);
+
+    const c2 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_MSP },
+      { kind: 'user', id: USER_1 },
+    );
+    expect(c2.checkout.client_id).toBe(CLIENT_MSP);
+
+    const c3 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_MSP },
+      { kind: 'asset', id: ASSET_MSP_DEFAULT },
+    );
+    expect(c3.checkout.client_id).toBe(CLIENT_MSP);
+
+    // Fails fast when no active default company exists
+    h.dbState.tenant_companies = [
+      { tenant: TENANT, client_id: CLIENT_MSP, is_default: true, deleted_at: '2026-01-01T00:00:00.000Z' },
+    ];
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_MSP }, { kind: 'user', id: USER_1 }),
+      'missing_default_company',
+    );
+  });
+
+  it('refuses check-in for non-reassignable licenses and keeps the seat consumed', async () => {
+    const out = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LICENSE_NON_REASSIGNABLE },
+      { kind: 'contact', id: CONTACT_1 },
+    );
+
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id, { actorUserId: ACTOR }),
+      'license_not_reassignable',
+    );
+
+    // Ledger row stays open and seat stays consumed
+    const row = h.dbState.checkouts.find((c) => c.checkout_id === out.checkout.checkout_id);
+    expect(row).toMatchObject({ state: 'open', checked_in_at: null });
+
+    await expectCheckoutError(
+      checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_NON_REASSIGNABLE }, { kind: 'contact', id: CONTACT_2 }),
+      'no_seats_available',
+    );
+
+    // If license row was deleted, checkIn throws license_not_found
+    h.dbState.software_licenses = [];
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, out.checkout.checkout_id),
+      'license_not_found',
+    );
+  });
+
+  describe('post-commit workflow event publishing for software licenses', () => {
+    it.each([
+      {
+        label: 'client-owned license to contact (USER actor)',
+        licenseId: LICENSE_CLIENT,
+        expectedClientId: CLIENT_A,
+        holder: { kind: 'contact' as const, id: CONTACT_1 },
+        expectedName: 'Jane Doe',
+        actorUserId: ACTOR,
+        source: 'manual' as const,
+        note: 'Seat for Jane',
+        expectedCheckinAt: '2027-06-01T00:00:00.000Z',
+      },
+      {
+        label: 'client-owned license to user (SYSTEM actor)',
+        licenseId: LICENSE_CLIENT,
+        expectedClientId: CLIENT_A,
+        holder: { kind: 'user' as const, id: USER_1 },
+        expectedName: 'Alex Tech',
+        actorUserId: undefined,
+        source: 'api' as const,
+        note: 'Automated provisioning',
+        expectedCheckinAt: null,
+      },
+      {
+        label: 'client-owned license to asset (USER actor)',
+        licenseId: LICENSE_CLIENT,
+        expectedClientId: CLIENT_A,
+        holder: { kind: 'asset' as const, id: ASSET_2 },
+        expectedName: 'AST-002',
+        actorUserId: ACTOR,
+        source: 'manual' as const,
+        note: 'Device-bound seat',
+        expectedCheckinAt: '2027-01-15T12:00:00.000Z',
+      },
+      {
+        label: 'MSP-internal license to contact (SYSTEM actor)',
+        licenseId: LICENSE_MSP,
+        expectedClientId: CLIENT_MSP,
+        holder: { kind: 'contact' as const, id: CONTACT_B1 },
+        expectedName: 'Beta Contact',
+        actorUserId: undefined,
+        source: 'system' as const,
+        note: 'Cross-client MSP seat',
+        expectedCheckinAt: null,
+      },
+      {
+        label: 'MSP-internal license to user (USER actor)',
+        licenseId: LICENSE_MSP,
+        expectedClientId: CLIENT_MSP,
+        holder: { kind: 'user' as const, id: USER_NO_NAME },
+        expectedName: 'fallback_user',
+        actorUserId: ACTOR,
+        source: 'manual' as const,
+        note: 'Staff IDE seat',
+        expectedCheckinAt: '2027-03-01T00:00:00.000Z',
+      },
+      {
+        label: 'MSP-internal license to default-company asset (USER actor)',
+        licenseId: LICENSE_MSP,
+        expectedClientId: CLIENT_MSP,
+        holder: { kind: 'asset' as const, id: ASSET_MSP_DEFAULT },
+        expectedName: 'MSP Internal Workstation',
+        actorUserId: ACTOR,
+        source: 'manual' as const,
+        note: 'Internal workstation seat',
+        expectedCheckinAt: null,
+      },
+    ])(
+      'publishes schema-valid ASSET_CHECKED_OUT (and no ASSET_ASSIGNED) for $label',
+      async ({
+        licenseId,
+        expectedClientId,
+        holder,
+        expectedName,
+        actorUserId,
+        source,
+        note,
+        expectedCheckinAt,
+      }) => {
+        h.publishWorkflowEvent.mockClear();
+
+        const checkedOutAt = '2026-12-10T10:30:00.000Z';
+        const { checkout } = await checkOut(
+          h.knexMock,
+          TENANT,
+          { kind: 'license', id: licenseId },
+          holder,
+          {
+            ...(actorUserId !== undefined ? { actorUserId } : {}),
+            source,
+            note,
+            expectedCheckinAt,
+            checkedOutAt,
+          },
+        );
+
+        expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+        const [call] = h.publishWorkflowEvent.mock.calls.map(([arg]) => arg);
+
+        expect(call).toMatchObject({
+          eventType: 'ASSET_CHECKED_OUT',
+          idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+          payload: {
+            checkoutId: checkout.checkout_id,
+            itemKind: 'license',
+            itemId: licenseId,
+            clientId: expectedClientId,
+            quantity: 1,
+            holderKind: holder.kind,
+            holderId: holder.id,
+            holderName: expectedName,
+            ...(expectedCheckinAt ? { expectedCheckinAt } : {}),
+            source,
+            acceptanceState: 'not_required',
+            checkedOutAt,
+            ...(actorUserId ? { checkedOutByUserId: actorUserId } : {}),
+            note,
+          },
+          ctx: {
+            tenantId: TENANT,
+            occurredAt: checkedOutAt,
+            actor: actorUserId
+              ? { actorType: 'USER', actorUserId }
+              : { actorType: 'SYSTEM' },
+          },
+        });
+        expect(call.payload).not.toHaveProperty('assetId');
+        if (!actorUserId) {
+          expect(call.payload).not.toHaveProperty('checkedOutByUserId');
+        }
+        if (!expectedCheckinAt) {
+          expect(call.payload).not.toHaveProperty('expectedCheckinAt');
+        }
+        assertPublishedEventsSchemaValid();
+      },
+    );
+
+    it('publishes schema-valid ASSET_CHECKED_IN (and no ASSET_UNASSIGNED) on license checkIn, and tolerates a deleted holder', async () => {
+      const { checkout: seat1 } = await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'contact', id: CONTACT_1 },
+        {
+          actorUserId: ACTOR,
+          source: 'manual',
+          expectedCheckinAt: '2027-06-01T00:00:00.000Z',
+          checkedOutAt: '2026-12-10T09:00:00.000Z',
+        },
+      );
+      const { checkout: seat2 } = await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'contact', id: CONTACT_2 },
+        {
+          source: 'api',
+          checkedOutAt: '2026-12-10T09:05:00.000Z',
+        },
+      );
+
+      // Existing holder: holderName resolved, USER actor
+      h.publishWorkflowEvent.mockClear();
+      await checkIn(h.knexMock, TENANT, seat1.checkout_id, {
+        actorUserId: ACTOR,
+        note: 'Seat reclaimed',
+        checkedInAt: '2026-12-10T16:00:00.000Z',
+      });
+
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+      const [call1] = h.publishWorkflowEvent.mock.calls.map(([arg]) => arg);
+      expect(call1).toMatchObject({
+        eventType: 'ASSET_CHECKED_IN',
+        idempotencyKey: `asset_checked_in:${seat1.checkout_id}`,
+        payload: {
+          checkoutId: seat1.checkout_id,
+          itemKind: 'license',
+          itemId: LICENSE_CLIENT,
+          clientId: CLIENT_A,
+          quantity: 1,
+          holderKind: 'contact',
+          holderId: CONTACT_1,
+          holderName: 'Jane Doe',
+          expectedCheckinAt: '2027-06-01T00:00:00.000Z',
+          source: 'manual',
+          acceptanceState: 'not_required',
+          checkedInAt: '2026-12-10T16:00:00.000Z',
+          checkedInByUserId: ACTOR,
+          note: 'Seat reclaimed',
+        },
+        ctx: {
+          tenantId: TENANT,
+          occurredAt: '2026-12-10T16:00:00.000Z',
+          actor: { actorType: 'USER', actorUserId: ACTOR },
+        },
+      });
+      expect(call1.payload).not.toHaveProperty('assetId');
+      expect(call1.payload).not.toHaveProperty('status');
+      expect(call1.payload).not.toHaveProperty('previousStatus');
+      expect(call1.payload).not.toHaveProperty('locationId');
+      expect(call1.payload).not.toHaveProperty('transfer');
+      assertPublishedEventsSchemaValid();
+
+      // Deleted holder: check-in still succeeds, omits holderName cleanly, SYSTEM actor
+      h.dbState.contacts = h.dbState.contacts.filter((c) => c.contact_name_id !== CONTACT_2);
+      h.publishWorkflowEvent.mockClear();
+
+      const res2 = await checkIn(h.knexMock, TENANT, seat2.checkout_id, {
+        checkedInAt: '2026-12-10T16:30:00.000Z',
+      });
+      expect(res2.checkout.state).toBe('closed');
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+      const [call2] = h.publishWorkflowEvent.mock.calls.map(([arg]) => arg);
+      expect(call2).toMatchObject({
+        eventType: 'ASSET_CHECKED_IN',
+        idempotencyKey: `asset_checked_in:${seat2.checkout_id}`,
+        payload: {
+          checkoutId: seat2.checkout_id,
+          itemKind: 'license',
+          itemId: LICENSE_CLIENT,
+          clientId: CLIENT_A,
+          quantity: 1,
+          holderKind: 'contact',
+          holderId: CONTACT_2,
+          source: 'api',
+          acceptanceState: 'not_required',
+          checkedInAt: '2026-12-10T16:30:00.000Z',
+        },
+        ctx: {
+          tenantId: TENANT,
+          occurredAt: '2026-12-10T16:30:00.000Z',
+          actor: { actorType: 'SYSTEM' },
+        },
+      });
+      expect(call2.payload).not.toHaveProperty('holderName');
+      expect(call2.payload).not.toHaveProperty('assetId');
+      expect(call2.payload).not.toHaveProperty('checkedInByUserId');
+      assertPublishedEventsSchemaValid();
+    });
+
+    it('defers license event publishing until outermost commit, suppresses on rollback, and ignores post-commit bus rejections', async () => {
+      // Deferred checkOut until outer commit
+      h.publishWorkflowEvent.mockClear();
+      let committedCheckoutId = '';
+      await withTransaction(h.knexMock, async (trx) => {
+        const res = await checkOut(
+          trx,
+          TENANT,
+          { kind: 'license', id: LICENSE_CLIENT },
+          { kind: 'contact', id: CONTACT_1 },
+          { actorUserId: ACTOR },
+        );
+        committedCheckoutId = res.checkout.checkout_id;
+        expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+      });
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+      expect(h.publishWorkflowEvent.mock.calls[0][0].eventType).toBe('ASSET_CHECKED_OUT');
+
+      // Deferred checkIn until outer commit
+      h.publishWorkflowEvent.mockClear();
+      await withTransaction(h.knexMock, async (trx) => {
+        await checkIn(trx, TENANT, committedCheckoutId, { actorUserId: ACTOR });
+        expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+      });
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+      expect(h.publishWorkflowEvent.mock.calls[0][0].eventType).toBe('ASSET_CHECKED_IN');
+
+      // Outer transaction rollback after inner license checkOut + checkIn -> 0 events
+      h.publishWorkflowEvent.mockClear();
+      await expect(
+        withTransaction(h.knexMock, async (trx) => {
+          const res = await checkOut(
+            trx,
+            TENANT,
+            { kind: 'license', id: LICENSE_CLIENT },
+            { kind: 'user', id: USER_1 },
+            { actorUserId: ACTOR },
+          );
+          await checkIn(trx, TENANT, res.checkout.checkout_id, { actorUserId: ACTOR });
+          throw new Error('simulated outer license rollback');
+        }),
+      ).rejects.toThrow('simulated outer license rollback');
+      expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+
+      // Post-commit event bus rejection does not fail committed license checkOut or checkIn
+      h.publishWorkflowEvent.mockClear();
+      h.publishWorkflowEvent.mockRejectedValueOnce(new Error('redis down on checkout'));
+      const outRes = await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'contact', id: CONTACT_1 },
+        { actorUserId: ACTOR },
+      );
+      expect(outRes.checkout.state).toBe('open');
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+
+      h.publishWorkflowEvent.mockClear();
+      h.publishWorkflowEvent.mockRejectedValueOnce(new Error('redis down on checkin'));
+      const inRes = await checkIn(h.knexMock, TENANT, outRes.checkout.checkout_id, {
+        actorUserId: ACTOR,
+      });
+      expect(inRes.checkout.state).toBe('closed');
+      expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('publishes zero events when license checkOut or checkIn fails', async () => {
+      // Seed one non-reassignable checkout and two client-license seats to trigger seat exhaustion
+      const nonReassignable = await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_NON_REASSIGNABLE },
+        { kind: 'contact', id: CONTACT_1 },
+      );
+      const seat1 = await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'contact', id: CONTACT_1 },
+      );
+      await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'contact', id: CONTACT_2 },
+      );
+      await checkIn(h.knexMock, TENANT, seat1.checkout.checkout_id);
+      await checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'user', id: USER_1 },
+      );
+
+      h.publishWorkflowEvent.mockClear();
+
+      // Failed checkOut cases
+      await expectCheckoutError(
+        checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'contact', id: CONTACT_1 }),
+        'no_seats_available',
+      );
+      await expectCheckoutError(
+        checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'location', id: LOCATION_A1 }),
+        'invalid_holder_kind',
+      );
+      await expectCheckoutError(
+        checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_CLIENT }, { kind: 'contact', id: CONTACT_B1 }),
+        'holder_client_mismatch',
+      );
+      await expectCheckoutError(
+        checkOut(h.knexMock, TENANT, { kind: 'license', id: 'missing-lic' }, { kind: 'contact', id: CONTACT_1 }),
+        'license_not_found',
+      );
+
+      h.dbState.tenant_companies = [];
+      await expectCheckoutError(
+        checkOut(h.knexMock, TENANT, { kind: 'license', id: LICENSE_MSP }, { kind: 'user', id: USER_1 }),
+        'missing_default_company',
+      );
+
+      // Failed checkIn cases
+      await expectCheckoutError(
+        checkIn(h.knexMock, TENANT, nonReassignable.checkout.checkout_id),
+        'license_not_reassignable',
+      );
+      await expectCheckoutError(
+        checkIn(h.knexMock, TENANT, seat1.checkout.checkout_id),
+        'checkout_not_open',
+      );
+
+      h.dbState.software_licenses = h.dbState.software_licenses.filter(
+        (l) => l.license_id !== LICENSE_NON_REASSIGNABLE,
+      );
+      await expectCheckoutError(
+        checkIn(h.knexMock, TENANT, nonReassignable.checkout.checkout_id),
+        'license_not_found',
+      );
+
+      expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+    });
   });
 });

@@ -718,6 +718,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   user_content_mutes: { scope: 'tenant' },
   users: { scope: 'tenant' },
   software_catalog: { scope: 'tenant' },
+  software_licenses: { scope: 'tenant' },
   v_asset_software_details: { scope: 'tenant' },
   vectors: { scope: 'tenant' },
   vendor_products: { scope: 'tenant' },
