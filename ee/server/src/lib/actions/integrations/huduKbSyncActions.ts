@@ -14,6 +14,7 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex } from 'server/src/lib/db';
 import { getHuduKbSyncSettings, setHuduKbSyncSettings } from '../../integrations/hudu/syncSettings';
 import type { HuduKbSyncSettings } from '../../integrations/hudu/kbSyncConfig';
@@ -370,7 +371,18 @@ export const syncHuduClientKb = withHuduSettingsAccess(
     input?: { clientId?: string | null }
   ): Promise<HuduKbSyncActionResult<HuduKbSyncResult>> => {
     try {
-      const result = await syncHuduKbRealmCore(tenant, user.user_id, input?.clientId ?? null);
+      const clientId = input?.clientId ?? null;
+      // A null clientId is the central KB (not any one client's data); a named
+      // client must be one the caller may act on — `system_settings` alone is
+      // tenant-wide, not client-scoped.
+      if (clientId) {
+        const { knex } = await createTenantKnex(tenant);
+        const clientScope = await createClientScopeContext(knex, tenant, user);
+        if (!(await clientScope.permits('client', clientId))) {
+          return { success: false, error: 'You do not have access to that client.' };
+        }
+      }
+      const result = await syncHuduKbRealmCore(tenant, user.user_id, clientId);
       return { success: true, data: result };
     } catch (error) {
       logger.error('[HuduKbSyncActions] syncHuduClientKb failed', { tenant, error: toErrorMessage(error) });

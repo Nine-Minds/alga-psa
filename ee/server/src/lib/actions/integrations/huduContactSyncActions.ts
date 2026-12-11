@@ -16,6 +16,7 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex } from 'server/src/lib/db';
 import { createHuduClient } from '../../integrations/hudu/huduClient';
 import {
@@ -313,7 +314,7 @@ export const listHuduContactMappings = withHuduSettingsAccess(
 export const setHuduContactMapping = withHuduSettingsAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: { contactId: string; huduAssetId: string | number; huduCompanyId?: string | number }
   ): Promise<
@@ -324,15 +325,25 @@ export const setHuduContactMapping = withHuduSettingsAccess(
         return { success: false, error: 'A contact id and a Hudu asset id are required.' };
       }
       const { knex } = await createTenantKnex(tenant);
+      // Every contact belongs to a client; read it up front (whether or not the
+      // caller also names a huduCompanyId) so the link can be scoped to a
+      // client the caller may act on — `system_settings` is tenant-wide, not
+      // client-scoped, so without this a co-managed seat could link a contact
+      // outside their own portfolio.
+      const contact = await knex('contacts')
+        .where({ tenant, contact_name_id: input.contactId })
+        .first('client_id');
+      if (!contact?.client_id) {
+        return { success: false, error: 'That contact is not attached to a client.' };
+      }
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      if (!(await clientScope.permits('client', String(contact.client_id)))) {
+        return { success: false, error: 'You do not have access to that contact’s client.' };
+      }
+
       // The realm is the client's own Hudu company unless the caller names one.
       let huduCompanyId = input.huduCompanyId;
       if (huduCompanyId === undefined || huduCompanyId === null || huduCompanyId === '') {
-        const contact = await knex('contacts')
-          .where({ tenant, contact_name_id: input.contactId })
-          .first('client_id');
-        if (!contact?.client_id) {
-          return { success: false, error: 'That contact is not attached to a client.' };
-        }
         const resolved = await resolveHuduCompanyIdForClient(knex, tenant, String(contact.client_id));
         if (!resolved) {
           return { success: false, error: 'That contact’s client is not mapped to a Hudu company yet.' };
@@ -491,6 +502,14 @@ export const syncHuduClientContacts = withHuduSettingsAccess(
     try {
       if (!input?.clientId) {
         return { success: false, error: 'A client id is required.' };
+      }
+      // `system_settings` gates WHO may run a sync, not WHICH client it may
+      // run against; a co-managed seat holding that permission must still be
+      // scoped to its own portfolio before this reads the client's contacts.
+      const { knex } = await createTenantKnex(tenant);
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      if (!(await clientScope.permits('client', input.clientId))) {
+        return { success: false, error: 'You do not have access to that client.' };
       }
       const result = await syncHuduClientContactsCore(tenant, user.user_id, input.clientId);
       return { success: true, data: result };
