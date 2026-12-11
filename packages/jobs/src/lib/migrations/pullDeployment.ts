@@ -39,12 +39,20 @@ export const PROXY_USERNAME_ENV = 'MIGRATION_PULL_PROXY_USERNAME';
  */
 export const PROXY_PASSWORD_SECRET = 'migration_pull_proxy_password';
 
+/**
+ * The settings lookup these readers take. Deliberately not `NodeJS.ProcessEnv`:
+ * this repo augments that type to require `NODE_ENV`, which has nothing to do
+ * with a pull's egress, and would make every caller — the tests above all —
+ * name it. `process.env` satisfies this.
+ */
+export type PullDeploymentSettings = Readonly<Record<string, string | undefined>>;
+
 function isOn(value: string | undefined): boolean {
   return value === 'true' || value === '1' || value === 'yes';
 }
 
 export async function loadPullOutboundPolicy(
-  env: NodeJS.ProcessEnv = process.env,
+  env: PullDeploymentSettings = process.env,
 ): Promise<PullOutboundPolicy> {
   const proxyUrl = (env[PROXY_URL_ENV] ?? '').trim();
   const policy: PullOutboundPolicy = {
@@ -63,13 +71,13 @@ export async function loadPullOutboundPolicy(
 }
 
 /** The echo endpoint, when the deployment named one. */
-export function addressEchoUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+export function addressEchoUrl(env: PullDeploymentSettings = process.env): string | null {
   const url = (env[ADDRESS_ECHO_URL_ENV] ?? '').trim();
   return url.length > 0 ? url : null;
 }
 
 /** The administrator's own list, when they have set one. */
-export function manualOutboundAddresses(env: NodeJS.ProcessEnv = process.env): string[] {
+export function manualOutboundAddresses(env: PullDeploymentSettings = process.env): string[] {
   return (env[MANUAL_OUTBOUND_ADDRESSES_ENV] ?? '')
     .split(',')
     .map((address) => address.trim())
