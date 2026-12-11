@@ -942,6 +942,25 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     }
     if (contactInfo) {
       [contactInfo] = await attachContactLocations(trx, tenant, [contactInfo], (contact) => contact.contact_name_id);
+      // `contacts.*` carries no numbers — they live in contact_phone_numbers —
+      // so the ticket page used to fall through to the client and show the
+      // wrong number, or none, for a contact who has a direct line.
+      const phoneRows = await tenantScopedTable(trx, 'contact_phone_numbers', tenant)
+        .where({ contact_name_id: contactInfo.contact_name_id })
+        .orderBy([{ column: 'is_default', order: 'desc' }, { column: 'display_order', order: 'asc' }])
+        .select('contact_phone_number_id', 'phone_number', 'extension', 'canonical_type', 'is_default', 'display_order');
+      contactInfo.phone_numbers = phoneRows;
+      contactInfo.default_phone_number =
+        phoneRows.find((row: { is_default?: boolean }) => row.is_default)?.phone_number
+        ?? phoneRows[0]?.phone_number
+        ?? null;
+    }
+
+    // `clients` has no phone column: the client-level number is its default
+    // location's, which is what the fallback has to read.
+    if (client) {
+      const defaultLocation = locations.find((location: any) => location.is_default) ?? locations[0];
+      client.phone_no = client.phone_no ?? defaultLocation?.phone ?? null;
     }
 
     const displayTags = {
